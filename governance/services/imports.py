@@ -98,7 +98,8 @@ STATUS_MAP = {code: code for code in ContractStatus.values} | dict.fromkeys(
     LEGACY_STATUS_DECISIONS, ContractStatus.NORMAL
 )
 DECISION_MAP = {code: code for code in ContractRenewalDecision.values}
-PHASE_MAP = {code: code for code in ContractPhase.values}
+# A contract reaches the closed phase only through its close action.
+PHASE_MAP = {code: code for code in ContractPhase.values if code != ContractPhase.CLOSED}
 REQUIRED_HEADERS = {"number", "supplier_name", "object"}
 # Spreadsheet placeholders meaning "no contract number yet".
 UNNUMBERED_ALIASES = {"SEM", "S/N", "SEM NÚMERO", "N/A", "TBD"}
@@ -162,7 +163,9 @@ def import_column_guidance() -> list[dict[str, Any]]:
     """
     hints = {
         "tax_country": gettext("2-letter country code (e.g. BR)."),
-        "unit": gettext("Unit code; left blank, the contract goes to the unassigned pool."),
+        "unit": gettext(
+            "Unit code; left blank, a new contract goes to the unassigned pool and an existing one keeps its unit."
+        ),
         "status": ", ".join(sorted(ContractStatus.values)),
         "renewal_decision": ", ".join(sorted(DECISION_MAP)),
         "phase": ", ".join(sorted(PHASE_MAP)),
@@ -272,10 +275,9 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
     if not company:
         messages.append(gettext("Absent company"))
         fatal = True
-    unit = _text(raw.get("unit")).upper()
-    if unit in {"", "SEM-AREA", UNASSIGNED_UNIT}:
+    unit = _text(raw.get("unit")).upper() or None
+    if unit == "SEM-AREA":
         unit = UNASSIGNED_UNIT
-        messages.append(gettext("Pending unit"))
     object_text = _text(raw.get("object"))
     if not object_text:
         messages.append(gettext("Absent object"))
@@ -334,17 +336,17 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
     normalized = {
         "number": number,
         "year": year,
-        # Blank lifecycle cells (None) keep what an existing contract records.
+        # Blank cells (None) keep what an existing contract records.
         "status": STATUS_MAP.get(raw_status),
         "renewal_decision": DECISION_MAP.get(
             _text(raw.get("renewal_decision")).upper(), LEGACY_STATUS_DECISIONS.get(raw_status)
         ),
-        "phase": PHASE_MAP.get(_text(raw.get("phase")).upper(), ContractPhase.EXECUTION),
+        "phase": PHASE_MAP.get(_text(raw.get("phase")).upper()),
         "company": company,
         "tax_id": tax_id,
         "tax_country": tax_country,
-        "procurement_process": _text(raw.get("procurement_process")),
-        "payment_process": _text(raw.get("payment_process")),
+        "procurement_process": _text(raw.get("procurement_process")) or None,
+        "payment_process": _text(raw.get("payment_process")) or None,
         "object": object_text,
         "unit": unit,
         "manager": _text(raw.get("manager")),
@@ -366,7 +368,7 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
         (ContractAssignment, "name", "inspector", "technical_reviewer"),
         (ContractAssignment, "registration", "inspector_registration", "technical_reviewer_registration"),
     ):
-        if normalized[key] == "":
+        if normalized[key] in ("", None):
             continue
         try:
             model._meta.get_field(field_name).clean(normalized[key], None)
@@ -497,9 +499,8 @@ def _renewal_window_issue(data: dict[str, Any]) -> str:
     )
     ends |= {
         (item["instrument_type"], item["sequence"]): date.fromisoformat(item["end_date"])
-        if item["end_date"]
-        else None
         for item in data["instruments"]
+        if item["end_date"]
     }
     end_date = max(
         ((key, end) for key, end in ends.items() if end),
@@ -520,6 +521,49 @@ def _renewal_window_issue(data: dict[str, Any]) -> str:
     return " ".join(issues)
 
 
+INSTRUMENT_COLUMN_PREFIXES = {
+    InstrumentType.ORIGINAL: "",
+    InstrumentType.ADDENDUM: "addendum_{}_",
+    InstrumentType.APOSTILLE: "amendment_{}_",
+}
+
+
+def _stored_changes(data: dict[str, Any], contract: Contract) -> tuple[str, str]:
+    """What the row's filled cells change on an existing contract (blank cells keep the stored value),
+    and an issue when an instrument merged with its stored dates would end before it starts."""
+    supplier = contract.supplier
+    pairs = [
+        ("object", contract.object, data["object"]),
+        ("supplier_name", supplier.legal_name, data["company"]),
+        ("tax_id", supplier.tax_id, data["tax_id"]),
+        ("tax_country", supplier.tax_country, data["tax_country"]),
+        ("unit", contract.unit.code, data["unit"]),
+        ("status", contract.status, data["status"]),
+        ("phase", contract.phase, data["phase"]),
+        ("procurement_process", contract.procurement_process, data["procurement_process"]),
+        ("payment_process", contract.payment_process, data["payment_process"]),
+    ]
+    stored = {(item.instrument_type, item.sequence): item for item in contract.instruments.all()}
+    issue = ""
+    for item in data["instruments"]:
+        instrument = stored.get((item["instrument_type"], item["sequence"]))
+        prefix = INSTRUMENT_COLUMN_PREFIXES[item["instrument_type"]].format(item["sequence"])
+        merged = {}
+        for field in ("start_date", "end_date", "value"):
+            old = _json_value(getattr(instrument, field, None))
+            new = item[field]
+            if field == "value" and old is not None and new is not None and Decimal(old) == Decimal(new):
+                new = old
+            pairs.append((prefix + field, old, new))
+            merged[field] = old if new is None else new
+        if merged["start_date"] and merged["end_date"] and merged["end_date"] < merged["start_date"]:
+            issue = gettext("Invalid chronology in instrument {value0}").format(value0=f"{item['sequence']}")
+    changes = "; ".join(
+        f"{label}: {old or '—'} → {new or '—'}" for label, old, new in pairs if new is not None and new != old
+    )
+    return gettext("Changes the existing contract: {value0}").format(value0=changes) if changes else "", issue
+
+
 def _populate_staging(batch: ImportBatch, content: bytes) -> ImportBatch:
     headers, rows = _csv_rows(content)
     counts = {ImportRowStatus.VALID: 0, ImportRowStatus.WARNING: 0, ImportRowStatus.INVALID: 0}
@@ -527,8 +571,13 @@ def _populate_staging(batch: ImportBatch, content: bytes) -> ImportBatch:
         _check_import_time()
         raw = dict(zip(headers, values, strict=False))
         normalized, messages, fatal = _normalize_row(raw)
+        contract = None if fatal else _existing_contract(normalized)
+        if (normalized["unit"] or (contract.unit.code if contract else UNASSIGNED_UNIT)) == UNASSIGNED_UNIT:
+            messages.append(gettext("Pending unit"))
+        changes, chronology = _stored_changes(normalized, contract) if contract else ("", "")
         if not fatal and (
-            blocked := _blocked_supplier_issue(normalized)
+            blocked := chronology
+            or _blocked_supplier_issue(normalized)
             or _lifecycle_issue(normalized)
             or _renewal_window_issue(normalized)
         ):
@@ -539,6 +588,9 @@ def _populate_staging(batch: ImportBatch, content: bytes) -> ImportBatch:
             if fatal
             else (ImportRowStatus.WARNING if messages else ImportRowStatus.VALID)
         )
+        if changes and not fatal:
+            # A preview of the update, not a reservation: it leaves the row status alone.
+            messages.append(changes)
         counts[status] += 1
         ImportRow.objects.create(
             batch=batch,
@@ -632,7 +684,6 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
             raise ValidationError(
                 gettext("Line {value0}: {value1}").format(value0=row.row_number, value1=blocked)
             )
-        unit, _ = OrganizationUnit.objects.get_or_create(code=data["unit"], defaults={"name": data["unit"]})
         supplier_lookup = {"tax_id": data["tax_id"], "tax_country": data["tax_country"]}
         if not data["tax_id"]:
             supplier_lookup["legal_name"] = data["company"]
@@ -654,16 +705,16 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
                     ),
                 )
             )
-        defaults = {
-            "object": data["object"],
-            "supplier": supplier,
-            "unit": unit,
-            "phase": data["phase"],
-            "procurement_process": data["procurement_process"],
-            "payment_process": data["payment_process"],
+        # Blank cells keep what an existing contract records; a new one takes the model defaults.
+        defaults = {"object": data["object"], "supplier": supplier} | {
+            key: data[key]
+            for key in ("status", "phase", "procurement_process", "payment_process")
+            if data[key] is not None
         }
-        if data["status"]:
-            defaults["status"] = data["status"]
+        if unit_code := data["unit"] or (None if existing else UNASSIGNED_UNIT):
+            defaults["unit"], _ = OrganizationUnit.objects.get_or_create(
+                code=unit_code, defaults={"name": unit_code}
+            )
         contract, _ = Contract.objects.update_or_create(**lookup, defaults=defaults)
         if data["manager"]:
             ContractAssignment.objects.update_or_create(
@@ -685,9 +736,9 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
                 instrument_type=instrument["instrument_type"],
                 sequence=instrument["sequence"],
                 defaults={
-                    "start_date": instrument["start_date"] or None,
-                    "end_date": instrument["end_date"] or None,
-                    "value": instrument["value"],
+                    field: instrument[field]
+                    for field in ("start_date", "end_date", "value")
+                    if instrument[field] is not None
                 },
             )
         contract.recalculate()

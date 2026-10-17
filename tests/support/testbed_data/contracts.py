@@ -89,7 +89,7 @@ def _seed_contracts(context: SyntheticContext):
             "DEMO-004",
             "cloud",
             "CLOSED",
-            "CLOSED",
+            "",  # the closed phase follows the status; the import refuses a CLOSED phase cell
             -760,
             -395,
             "180000.00",

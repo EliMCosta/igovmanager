@@ -17462,9 +17462,8 @@ msgstr "A data programada é {value0}."
 msgid "2-letter country code (e.g. BR)."
 msgstr "Código de país com 2 letras (ex.: BR)."
 
-msgid "Unit code; left blank, the contract goes to the unassigned pool."
-msgstr ""
-"Código da unidade; se em branco, o contrato vai para o pool não atribuído."
+msgid "Unit code; left blank, a new contract goes to the unassigned pool and an existing one keeps its unit."
+msgstr "Código da unidade; se em branco, um contrato novo vai para o pool não atribuído e um existente mantém sua unidade."
 
 msgid "TRUE or FALSE."
 msgstr "TRUE ou FALSE."
@@ -71228,3 +71227,7 @@ msgstr "O exercício não pode ser posterior ao ano da data do lançamento."
 
 msgid "This receipt was already reversed."
 msgstr "Este recebimento já foi estornado."
+
+#, python-brace-format
+msgid "Changes the existing contract: {value0}"
+msgstr "Altera o contrato existente: {value0}"

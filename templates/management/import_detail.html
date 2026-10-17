@@ -94,7 +94,7 @@
     {% if row.contract %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' row.contract.pk %}{% endscope_link %}">{{ row.normalized_data.number|record_code|default:_("No number") }}{% if row.normalized_data.year %}/{{ row.normalized_data.year }}{% endif %}</a>{% endmodule_link %}{% else %}{{ row.normalized_data.number|record_code|default:_("No number") }}{% if row.normalized_data.year %}/{{ row.normalized_data.year }}{% endif %}{% endif %}
   </td>
   <td data-label="{% translate "Company" %}">{{ row.normalized_data.company }}</td>
-  <td data-label="{% translate "Unit" %}">{{ row.normalized_data.unit }}</td>
+  <td data-label="{% translate "Unit" %}">{{ row.normalized_data.unit|default_if_none:"—" }}</td>
   <td data-label="{% translate "Instruments" %}">{{ row.normalized_data.instruments|length }}</td>
   <td data-label="{% translate "Validation" %}">
     <span class="ui-badge ui-tone-{{ row.status|status_class }}">{{ row.get_status_display }}</span>{% if row.messages %}<small class="block">{{ row.messages|join:", " }}</small>{% endif %}

@@ -17421,10 +17421,8 @@ msgstr "La fecha prevista es {value0}."
 msgid "2-letter country code (e.g. BR)."
 msgstr "Código de país de 2 letras (p. ej. BR)."
 
-msgid "Unit code; left blank, the contract goes to the unassigned pool."
-msgstr ""
-"Código de la unidad; si se deja en blanco, el contrato va al grupo no "
-"asignado."
+msgid "Unit code; left blank, a new contract goes to the unassigned pool and an existing one keeps its unit."
+msgstr "Código de la unidad; si se deja en blanco, un contrato nuevo va al grupo no asignado y uno existente conserva su unidad."
 
 msgid "TRUE or FALSE."
 msgstr "TRUE o FALSE."
@@ -70656,3 +70654,7 @@ msgstr "El ejercicio fiscal no puede ser posterior al año de la fecha del asien
 
 msgid "This receipt was already reversed."
 msgstr "Esta recepción ya fue revertida."
+
+#, python-brace-format
+msgid "Changes the existing contract: {value0}"
+msgstr "Modifica el contrato existente: {value0}"

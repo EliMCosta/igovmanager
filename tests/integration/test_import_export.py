@@ -634,6 +634,96 @@ def test_import_keeps_lifecycle_cells_left_blank_and_refuses_closing(unit, user_
         confirm_import(batch)
 
 
+def _stored_contract(unit, **extra):
+    from governance.models import ContractInstrument, Supplier
+
+    supplier = Supplier.objects.create(legal_name="Acme Ltd", tax_id="11222333000181", tax_country="BR")
+    contract = Contract.objects.create(
+        number="C-1", year=2026, object="Support", supplier=supplier, unit=unit, **extra
+    )
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.ORIGINAL,
+        sequence=0,
+        start_date=date(2026, 1, 1),
+        end_date=date(2026, 12, 31),
+        value=100000,
+    )
+    contract.recalculate()
+    return contract
+
+
+@pytest.mark.django_db
+def test_import_keeps_unit_phase_and_processes_left_blank_on_an_existing_contract(
+    unit, other_unit, user_factory
+):
+    contract = _stored_contract(
+        other_unit, phase="PLANNING", procurement_process="PROC-77", payment_process="PAY-9"
+    )
+    content = (
+        b"number;year;supplier_name;tax_id;tax_country;object;unit;phase;procurement_process;payment_process\n"
+        b"C-1;2026;Acme Ltd;11222333000181;BR;Support;;;;\n"
+        b"NEW-1;2026;Acme Ltd;11222333000181;BR;Support;;;;\n"
+    )
+    batch = stage_csv(content, "again.csv", user_factory(role=Role.ADMIN))
+    staged = {row.normalized_data["number"]: row for row in batch.rows.all()}
+    assert "Pending unit" not in staged["C-1"].messages
+    assert not any("Changes the existing contract" in message for message in staged["C-1"].messages)
+    assert "Pending unit" in staged["NEW-1"].messages
+    confirm_import(batch)
+    contract.refresh_from_db()
+    assert (contract.unit, contract.phase, contract.procurement_process, contract.payment_process) == (
+        other_unit,
+        "PLANNING",
+        "PROC-77",
+        "PAY-9",
+    )
+    created = Contract.objects.get(number="NEW-1")
+    assert (created.unit.code, created.phase) == ("UNASSIGNED", "EXECUTION")
+
+
+@pytest.mark.django_db
+def test_import_merges_the_original_instrument_cell_by_cell_and_previews_the_change(unit, user_factory):
+    contract = _stored_contract(unit)
+    admin = user_factory(role=Role.ADMIN)
+    header = b"number;year;supplier_name;tax_id;tax_country;object;unit;end_date\n"
+    batch = stage_csv(
+        header + b"C-1;2026;Acme Ltd;11222333000181;BR;Support;ADM;2027-12-31\n", "end.csv", admin
+    )
+    assert batch.rows.get().messages[-1] == (
+        "Changes the existing contract: unit: TIC → ADM; end_date: 2026-12-31 → 2027-12-31"
+    )
+    confirm_import(batch)
+    original = contract.instruments.get()
+    contract.refresh_from_db()
+    assert (original.start_date, original.end_date, original.value) == (
+        date(2026, 1, 1),
+        date(2027, 12, 31),
+        100000,
+    )
+    assert (contract.current_value, contract.current_end_date) == (100000, date(2027, 12, 31))
+    # The same cells again change nothing, and an end before the stored start is refused.
+    batch = stage_csv(
+        header + b"C-1;2026;Acme Ltd;11222333000181;BR;Support;adm;2027-12-31\n", "same.csv", admin
+    )
+    assert not any("Changes the existing contract" in message for message in batch.rows.get().messages)
+    batch = stage_csv(
+        header + b"C-1;2026;Acme Ltd;11222333000181;BR;Support;ADM;2025-12-31\n", "back.csv", admin
+    )
+    row = batch.rows.get()
+    assert row.status == ImportRowStatus.INVALID
+    assert "Invalid chronology in instrument 0" in row.messages
+
+
+@pytest.mark.django_db
+def test_import_refuses_a_closed_phase_cell(unit, user_factory):
+    _stored_contract(unit)
+    content = b"number;year;supplier_name;tax_id;tax_country;object;unit;phase\nC-1;2026;Acme Ltd;11222333000181;BR;Support;TIC;CLOSED\n"
+    row = stage_csv(content, "phase.csv", user_factory(role=Role.ADMIN)).rows.get()
+    assert row.status == ImportRowStatus.INVALID
+    assert "phase: invalid option (CLOSED)." in row.messages
+
+
 @pytest.fixture
 def reported_contracts(unit, other_unit):
     """Two units, an expired, a dated and an undated contract, with a ledger that has a reversal.
