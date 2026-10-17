@@ -271,6 +271,24 @@ def test_notify_reaches_the_starter_a_role_and_an_expression(actors, process, us
     }
 
 
+def test_notify_tells_its_recipients_only_once_its_job_commits(
+    actors, process, django_capture_on_commit_callbacks
+):
+    """The job holds the graph lock until it commits: its up to 50 notices wait for the commit, outside it."""
+    starter = actors[1]
+    deploy(actors, process, service("ST-0702", "notify", params(to="starter", title="Look")))
+    instance = engine.start(starter, process)
+    load_handlers()
+    with django_capture_on_commit_callbacks() as after_commit:  # the job, not yet committed
+        handlers["bpms.signal"](BackgroundJob.objects.get(job_type="bpms.signal").payload)
+    notices = Notification.objects.filter(dedup_key__startswith="bpms-notify:")
+    instance.refresh_from_db()
+    assert instance.state == "COMPLETED" and not notices.exists()
+    for callback in after_commit:
+        callback()
+    assert [notice.recipient for notice in notices] == [starter]
+
+
 def test_create_task_opens_a_module_task_and_a_test_run_only_pretends(actors, process):
     owner, starter = actors
     deploy(

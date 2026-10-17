@@ -166,7 +166,7 @@ Each event of the record wakes the wait through a job, which reads the record as
 | Action | Parameters | Effect |
 | --- | --- | --- |
 | **Set variables** (`set`) | One value per variable | Sets the variables. |
-| **Notify** (`notify`) | **Recipient** (`to`), **Title**, **Message** | Notifies the recipient: one user, or the eligible users of a role or capability in the instance unit (at most 50). A test run resolves the recipients too, so a pilot fails where a real run would, but notifies only its starter; the tasks of a test run still go to the real performers. |
+| **Notify** (`notify`) | **Recipient** (`to`), **Title**, **Message** | Notifies the recipient: one user, or the eligible users of a role or capability in the instance unit (at most 50), after the step's changes are saved. A test run resolves the recipients too, so a pilot fails where a real run would, but notifies only its starter; the tasks of a test run still go to the real performers. |
 | **Create task** (`createTask`) | **Title**, **Performer** (`to`), **Task template**, **Unit**, **Due in** (`due_in`), **Description** | Creates a task as the process owner; its id goes to the result variable (`govtic:result`). A test run creates none. |
 | **Update record** (`updateRecord`) | **Task action** (`action`), **Justification** | Moves the task the instance is about (started by a task event) as the process owner; approval refuses it in a process without a start on a task event. A test run moves nothing. |
 | **HTTP call** (`http`) | **Request body**: any values, sent as JSON | Calls a **Connector** with a **Method** and a relative **Path**; a 2xx answer fills the **Result variable**. |

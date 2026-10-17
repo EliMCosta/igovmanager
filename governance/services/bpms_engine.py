@@ -13,7 +13,6 @@ import logging
 import time
 from contextvars import ContextVar
 from datetime import timedelta
-from functools import partial
 from time import monotonic
 from uuid import UUID
 
@@ -1514,8 +1513,10 @@ def _cancel(tokens):
         had_task = token.wait == ProcessToken.Wait.TASK
         _close(token, CANCELLED)
         if had_task and close_source_task(source_key=_task_key(token), cancelled=True):
-            # Its notices wait for the commit when this job created the task: they settle after them.
-            transaction.on_commit(partial(settle_requests, request_subject(token)), robust=True)
+            # Its notices wait for the commit when this job created the task: they settle after them. A
+            # robust callback is logged by its ``__qualname__``, which a ``partial`` lacks.
+            about = request_subject(token)
+            transaction.on_commit(lambda about=about: settle_requests(about), robust=True)
     for incident in ProcessIncident.objects.filter(token__in=tokens, state=ProcessIncident.State.OPEN):
         incident.state, incident.resolved_at = ProcessIncident.State.RESOLVED, timezone.now()
         incident.details = {**incident.details, "closed": "token cancelled"}
@@ -1557,7 +1558,12 @@ def _incident(token, kind, message, **details):
 def _notify_after_commit(users, key, **notice):
     """Notifies ``users``, found now, once the job commits, each under ``key`` and their id: the graph lock
     covers only the engine's own work, and a step rolled back tells nobody. A failure is logged and tells none
-    of them; the step stays done."""
+    of them; the step stays done.
+
+    ponytail: at most once: if the worker stops between the commit and this callback, the step's notices are
+    lost, as the retry of the job does not enter the step again; queue a job of their own inside the step's
+    transaction if that ever shows.
+    """
     users = list(users)
 
     def send():
@@ -1726,8 +1732,10 @@ def _task(token, node):
         return _incident(token, Kind.VARIABLES, " ".join(exc.messages))
     _wait(token, ProcessToken.Wait.TASK)
     # ponytail: sent after the commit, so a claim (``ProcessTokenAdapter.apply_assignment``) or a close
-    # (``_task_closed``) committed between the job's commit and these notices leaves them unsettled; at human
-    # speed it cannot happen. If it ever shows, re-read the task in the callback and settle what it missed.
+    # (``_task_closed``, ``_cancel``) that commits between the job's commit and these notices leaves them
+    # unsettled. A person is never that fast, but with several workers another job can be: an interrupting
+    # boundary event, or a parent terminating the called instance. If it ever shows, re-read the task in the
+    # callback and settle what it missed.
     _notify_after_commit(
         _performers(task),
         f"bpms-task:{token.pk}:",
@@ -1840,14 +1848,13 @@ def _notify(token, params):
     recipients = _recipients(params["to"], instance)
     if instance.is_test:
         recipients = _recipients("starter", instance)
-    for user in recipients:
-        notify(
-            user,
-            key=f"bpms-notify:{token.pk}:{user.pk}",
-            title=title[:180],
-            message=message,
-            link=instance_url(instance),
-        )
+    _notify_after_commit(  # up to 50 of them: once the job commits, outside the graph lock
+        recipients,
+        f"bpms-notify:{token.pk}:",
+        title=title[:180],
+        message=message,
+        link=instance_url(instance),
+    )
 
 
 def _create_task(token, params):

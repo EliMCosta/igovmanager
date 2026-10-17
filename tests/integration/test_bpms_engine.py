@@ -1501,12 +1501,11 @@ def test_a_step_sends_its_task_pool_and_incident_notices_only_once_its_job_commi
     }
 
 
-def test_the_notices_of_a_task_its_own_job_cancels_are_sent_and_settled(actors, process):
-    """Another path fails the instance in the job that created the task: its pool is told and the notices
-    settle, as for any task cancelled once it was told."""
+def run_a_job_that_cancels_the_pool_task_it_creates(actors, process):
+    """A pool task, and in the job that creates it another path whose uncaught error ends the instance."""
     from work.models import TaskPoolPolicy
 
-    owner, member = actors
+    owner = actors[0]
     role = AccessRole.objects.get(pk="BPM_TEST")
     TaskPoolPolicy.objects.create(
         unit=process.unit, required_role=role, self_claim_enabled=True, configured_by=owner
@@ -1524,13 +1523,36 @@ def test_the_notices_of_a_task_its_own_job_cancels_are_sent_and_settled(actors, 
         flow("SF-0414", "GP-0408", "T-0410"),
         flow("SF-0415", "T-0410", "EE-0411"),
     )
-    instance = begin(owner, process)
+    return begin(owner, process)
+
+
+def test_the_notices_of_a_task_its_own_job_cancels_are_sent_and_settled(actors, process):
+    """Another path fails the instance in the job that created the task: its pool is told and the notices
+    settle, as for any task cancelled once it was told."""
+    owner, member = actors
+    instance = run_a_job_that_cancels_the_pool_task_it_creates(actors, process)
     held = token(instance, "UT-0409")
     task = Task.objects.get(source_key=f"governance.processtoken:{held.pk}:UT-0409")
     notices = Notification.objects.filter(about=f"governance.processtoken:{held.pk}")
     assert (instance.state, held.state, task.status) == ("FAILED", "CANCELLED", "CANCELLED")
     assert {notice.recipient for notice in notices} == {owner, member}
     assert all(notice.read_at for notice in notices)
+
+
+@pytest.mark.parametrize("failing", ["notify", "settle_requests"])
+def test_a_notice_or_a_settle_that_fails_after_the_commit_is_logged_and_fails_nothing_else(
+    actors, process, monkeypatch, caplog, failing
+):
+    """A callback of a committed job that fails is logged by its name: a callable without one (a partial) made
+    the log itself raise, after the commit, which failed the job and dropped the callbacks after it."""
+
+    def refuse(*args, **kwargs):
+        raise RuntimeError("refused after the commit")
+
+    monkeypatch.setattr(engine, failing, refuse)
+    instance = run_a_job_that_cancels_the_pool_task_it_creates(actors, process)  # run_jobs() does not raise
+    assert (instance.state, token(instance, "UT-0409").state) == ("FAILED", "CANCELLED")
+    assert "in on_commit() (refused after the commit)" in caplog.text
 
 
 def test_an_incident_notifies_the_owner_and_the_process_operators_of_its_unit_at_most_fifty_in_all(
