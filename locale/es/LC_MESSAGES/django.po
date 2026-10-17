@@ -70489,3 +70489,57 @@ msgstr[1] "%(count)s minutos"
 
 msgid "Time taken"
 msgstr "Tiempo empleado"
+
+msgid "Definitions"
+msgstr "Definiciones"
+
+msgid "Lane Set"
+msgstr "Conjunto de carriles"
+
+msgid "Child Lane Set"
+msgstr "Conjunto de carriles anidado"
+
+msgid "Ad Hoc Sub Process"
+msgstr "Subproceso ad hoc"
+
+msgid "Data Object"
+msgstr "Objeto de datos"
+
+msgid "Data Store"
+msgstr "Almacén de datos"
+
+msgid "Category Value"
+msgstr "Valor de categoría"
+
+msgid "Property"
+msgstr "Propiedad"
+
+msgid "Message Event Definition"
+msgstr "Definición de evento de mensaje"
+
+msgid "Timer Event Definition"
+msgstr "Definición de evento de temporizador"
+
+msgid "Conditional Event Definition"
+msgstr "Definición de evento condicional"
+
+msgid "Signal Event Definition"
+msgstr "Definición de evento de señal"
+
+msgid "Error Event Definition"
+msgstr "Definición de evento de error"
+
+msgid "Escalation Event Definition"
+msgstr "Definición de evento de escalamiento"
+
+msgid "Compensate Event Definition"
+msgstr "Definición de evento de compensación"
+
+msgid "Link Event Definition"
+msgstr "Definición de evento de enlace"
+
+msgid "Cancel Event Definition"
+msgstr "Definición de evento de cancelación"
+
+msgid "Terminate Event Definition"
+msgstr "Definición de evento terminal"

@@ -1,5 +1,6 @@
 import json
 import re
+from pathlib import Path
 
 import pytest
 from babel.messages.catalog import Catalog
@@ -27,6 +28,12 @@ def write_catalog(root, locale, messages):
     with path.open("wb") as output:
         write_po(output, catalog)
     return path
+
+
+def catalog_msgids(settings, locale):
+    """The msgids without a context in the project's catalog of ``locale`` (pt_BR, es)."""
+    with (Path(settings.BASE_DIR) / "locale" / locale / "LC_MESSAGES" / "django.po").open("rb") as source:
+        return {message.id for message in read_po(source) if message.id and not message.context}
 
 
 def clear_translation_cache():
@@ -277,12 +284,62 @@ def test_makemessages_handles_xgettext_plural_forms_placeholder(tmp_path, settin
         ),
     ],
 )
-def test_the_modeler_says_its_library_texts_in_the_reader_language(language, path, expected):
+def test_the_modeler_says_its_library_texts_in_the_reader_language(settings, language, path, expected):
     from governance.bpm_views import EDITOR_TEXTS, editor_texts
 
-    with open(f"locale/{path}/LC_MESSAGES/django.po", "rb") as source:
-        msgids = {message.id for message in read_po(source) if message.id and not message.context}
-    assert set(EDITOR_TEXTS) <= msgids  # every text the library or the panel asks for has its entry
+    assert set(EDITOR_TEXTS) <= catalog_msgids(settings, path)  # every text it asks for has its entry
     with translation.override(language):
         texts = editor_texts()
     assert {key: texts[key] for key in expected} == expected
+
+
+# The elements a drawn model keeps with an id, so its list of saved activities names them.
+MODEL_ELEMENTS = (
+    "definitions collaboration participant process laneSet childLaneSet lane startEvent endEvent "
+    "intermediateCatchEvent intermediateThrowEvent boundaryEvent task userTask serviceTask manualTask "
+    "scriptTask sendTask receiveTask businessRuleTask callActivity subProcess adHocSubProcess transaction "
+    "exclusiveGateway parallelGateway inclusiveGateway complexGateway eventBasedGateway sequenceFlow "
+    "messageFlow association dataInputAssociation dataOutputAssociation dataObject dataObjectReference "
+    "dataStore dataStoreReference textAnnotation group category categoryValue property message error "
+    "signal escalation messageEventDefinition timerEventDefinition conditionalEventDefinition "
+    "signalEventDefinition errorEventDefinition escalationEventDefinition compensateEventDefinition "
+    "linkEventDefinition cancelEventDefinition terminateEventDefinition"
+).split()
+
+
+@pytest.mark.parametrize(
+    ("language", "path", "expected"),
+    [
+        (
+            "pt-br",
+            "pt_BR",
+            {
+                "userTask": "Tarefa de usuário",
+                "subProcess": "Subprocesso",
+                "group": "Grupo",  # the BPMN element's, not the "Agrupador" of the catalog's plain Group
+                "laneSet": "Conjunto de raias",
+                "timerEventDefinition": "Definição de evento de temporizador",
+            },
+        ),
+        (
+            "es",
+            "es",
+            {
+                "userTask": "Tarea de usuario",
+                "subProcess": "Subproceso",
+                "group": "Grupo",
+                "laneSet": "Conjunto de carriles",
+                "timerEventDefinition": "Definición de evento de temporizador",
+            },
+        ),
+    ],
+)
+def test_the_models_activity_list_names_each_kind_in_the_reader_language(settings, language, path, expected):
+    from governance.services.bpms_summary import OUTLINE_KINDS, kind_text
+
+    msgids = catalog_msgids(settings, path)
+    assert set(OUTLINE_KINDS) <= msgids
+    with translation.override("en"):
+        assert {kind_text(kind) for kind in MODEL_ELEMENTS} <= msgids  # none is left in English
+    with translation.override(language):
+        assert {kind: kind_text(kind) for kind in expected} == expected

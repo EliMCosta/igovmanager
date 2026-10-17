@@ -1418,7 +1418,9 @@ def test_the_run_summary_says_what_each_step_does_in_the_words_of_the_panel(
     desk = AccessRole.objects.create(code="DESK", name="Desk team")
     another(process, "PAY")
     lanes = (
-        f'<bpmn:laneSet id="LS-0090"><bpmn:lane id="LN-0091" name="Desk" govtic:performer="role:{desk.id}">'
+        '<bpmn:laneSet id="LS-0090"><bpmn:lane id="LN-0092" name="Front">'
+        "<bpmn:flowNodeRef>CA-0014</bpmn:flowNodeRef></bpmn:lane>"
+        f'<bpmn:lane id="LN-0091" name="Desk" govtic:performer="role:{desk.id}">'
         "<bpmn:flowNodeRef>UT-0002</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>"
     )
     body = (
@@ -1471,6 +1473,7 @@ def test_the_run_summary_says_what_each_step_does_in_the_words_of_the_panel(
         + wait("IC-0008", "work.task", "state:status:DONE", govtic__correlation="case")
         + element("intermediateCatchEvent", "IC-0009", timer("IC-0009", "cycle", "R12/P1M"))
         + element("endEvent", "EE-0013")
+        + element("callActivity", "CA-0014", name="Collect", calledElement=f"task-template:{template.pk}")
         + flow("SF-0010", "SE-0001", "UT-0002")
         + flow("SF-0011", "UT-0002", "GX-0004")
         + flow("SF-0012", "GX-0004", "ST-0006")  # the default, listed last as it is tried
@@ -1478,7 +1481,8 @@ def test_the_run_summary_says_what_each_step_does_in_the_words_of_the_panel(
         + flow("SF-0016", "ST-0005", "SD-0007")
         + flow("SF-0017", "SD-0007", "IC-0008")
         + flow("SF-0018", "IC-0008", "IC-0009")
-        + flow("SF-0019", "IC-0009", "EE-0013")
+        + flow("SF-0019", "IC-0009", "CA-0014")
+        + flow("SF-0022", "CA-0014", "EE-0013")
         + flow("SF-0020", "ST-0006", "EE-0013")
         + flow("SF-0021", "BE-0003", "EE-0013")
     )
@@ -1546,8 +1550,40 @@ def test_the_run_summary_says_what_each_step_does_in_the_words_of_the_panel(
         ),
         ("IC-0009", "Timer Intermediate Catch Event", [("When", "Every 1 month, 12 times")]),
         ("EE-0013", "End Event", []),
+        # Its lane names no performer: no row for who performs it, and no "None, from the lane Front".
+        ("CA-0014", "Call Activity", [("Calls", "Task template · Intake"), ("Unit", str(unit))]),
     ]
     assert rows[1]["name"] == "Check"
+
+
+@pytest.mark.django_db
+def test_the_run_summary_names_a_task_template_that_no_longer_exists_by_its_id(actors, process):
+    from governance.services.bpms_summary import describe
+    from work.models import TaskTemplate
+
+    owner, unit = actors[0], process.unit
+    template = TaskTemplate.objects.create(name="Intake")
+    ident = str(template.pk)
+    steps = (
+        element(
+            "startEvent",
+            "SE-0001",
+            '<bpmn:conditionalEventDefinition id="CD_1" />',
+            govtic__trigger="created",
+            govtic__objectType="work.task",
+            govtic__filter=ident,
+        ),
+        element("userTask", "UT-0002", govtic__performer="owner", govtic__template=ident),
+        element("callActivity", "CA-0003", calledElement=f"task-template:{ident}"),
+        service("createTask", title="Follow up", to="owner", template=ident),
+        ("endEvent", "EE-0099"),
+    )
+    graph = compile_model(definitions(chain(*steps)), unit=unit, owner=owner)
+    template.delete()  # removed after the model was approved
+    rows = {row["code"]: dict(row["settings"]) for row in describe(graph, unit=unit)}
+    # Each row says which template, never a start that reads as taking every task or a step with no form.
+    assert [rows[code]["Task template"] for code in ("SE-0001", "UT-0002", "ST-0020")] == [ident] * 3
+    assert rows["CA-0003"]["Calls"] == f"Task template · {ident}"
 
 
 @pytest.mark.parametrize(

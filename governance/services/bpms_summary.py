@@ -36,6 +36,30 @@ ACTIONS = {
     "updateRecord": gettext_noop("Update record"),
     "http": gettext_noop("HTTP call"),
 }
+# The element types a model's list of saved activities names (``kind_text``) and the panel's header does not:
+# registered for the catalogs as the panel's own are.
+# ponytail: the other elements with an id (loop characteristics, data inputs, resources) read in English;
+# add them here and to the catalogs once models use them.
+OUTLINE_KINDS = (
+    gettext_noop("Definitions"),
+    gettext_noop("Lane Set"),
+    gettext_noop("Child Lane Set"),
+    gettext_noop("Ad Hoc Sub Process"),
+    gettext_noop("Data Object"),
+    gettext_noop("Data Store"),
+    gettext_noop("Category Value"),
+    gettext_noop("Property"),
+    gettext_noop("Message Event Definition"),
+    gettext_noop("Timer Event Definition"),
+    gettext_noop("Conditional Event Definition"),
+    gettext_noop("Signal Event Definition"),
+    gettext_noop("Error Event Definition"),
+    gettext_noop("Escalation Event Definition"),
+    gettext_noop("Compensate Event Definition"),
+    gettext_noop("Link Event Definition"),
+    gettext_noop("Cancel Event Definition"),
+    gettext_noop("Terminate Event Definition"),
+)
 
 
 def duration_text(text, working=False):
@@ -78,16 +102,24 @@ def timer_text(timer):
     )
 
 
-def _kind(node):
-    """The element's type as the panel's header names it ("Timer Boundary Event (Non Interrupting)",
-    translated with the editor's texts), with a service task's action: "Service Task · Notify"."""
-    kind = node["kind"]
-    if kind == "subProcess":  # the header tells expanded from collapsed, which a graph does not keep
+def kind_text(kind):
+    """An element type as the panel's header names it, translated with the editor's texts: ``userTask`` is
+    "User Task" and ``TimerBoundaryEventNonInterrupting`` is "Timer Boundary Event (Non Interrupting)"."""
+    kind = kind[0].upper() + kind[1:]
+    if kind == "SubProcess":  # expanded or collapsed is the diagram's: a graph or a file's list has neither
         return _("Subprocess")
+    text = re.sub(r"\bNon Interrupting", r"(\g<0>)", re.sub(r"\B([A-Z])", r" \1", kind))
+    # the catalog's plain "Group" is another thing: the BPMN element has its own context
+    return pgettext("BPMN element", text) if text == "Group" else _(text)
+
+
+def _kind(node):
+    """The element's type in the panel's words, then a service task's action: "Service Task · Notify"."""
+    kind = node["kind"]
     event = (node["event"] or {}).get("type") if kind.endswith("Event") else None
     name = f"{(event or '').capitalize()}{kind[0].upper()}{kind[1:]}"
     name += "NonInterrupting" if node["cancel"] is False else ""
-    text = _(re.sub(r"\bNon Interrupting", r"(\g<0>)", re.sub(r"\B([A-Z])", r" \1", name)))
+    text = kind_text(name)
     action = (node["action"] or {}).get("type") if kind == "serviceTask" else None
     return f"{text} · {_(ACTIONS[action])}" if action in ACTIONS else text
 
@@ -180,7 +212,7 @@ def _performer(value, names, lane=None):
         text = f"{_('Role') if kind == 'role' else _('Capability')} · {names[kind].get(reference, reference)}"
     else:
         text = value
-    if lane and value == lane["performer"]:
+    if lane and value and value == lane["performer"]:
         lane_name = " ".join(lane["name"].split()) or lane["id"]
         text = _("%(performer)s, from the lane %(lane)s") % {"performer": text, "lane": lane_name}
     return text
@@ -201,6 +233,9 @@ def _settings(graph, ident, names, unit):
     def unit_name(reference):  # a task's unit, else the process unit
         return names["unit"].get(str(reference), reference) if reference else str(unit or _("Process unit"))
 
+    def template_name(reference):  # one that no longer exists, by its id
+        return names["template"].get(reference, reference)
+
     if node["attached"]:
         add(_("Attached to"), element_label(node["attached"], nodes[node["attached"]]["name"]))
     if kind == "startEvent" and not node["scope"] and not event:
@@ -209,7 +244,7 @@ def _settings(graph, ident, names, unit):
         happening = bpms_events.describe(event["object_type"], event["trigger"])
         add(pgettext("record event", "Starts on") if kind == "startEvent" else _("Event"), happening)
         add(_("Record"), event["correlation"])
-        add(_("Task template"), names["template"].get(event["filter"]) if event["filter"] else None)
+        add(_("Task template"), template_name(event["filter"]))
         add(_("Condition"), event["condition"])
     if event.get("type") == "timer":
         add(_("When"), timer_text(event["timer"]))
@@ -218,12 +253,11 @@ def _settings(graph, ident, names, unit):
     if call.get("process"):
         add(_("Calls"), names["process"].get(call["process"], call["process"]))
     elif call.get("task_template"):
-        template = call["task_template"]
-        add(_("Calls"), _("Task template · {name}").format(name=names["template"].get(template, template)))
+        add(_("Calls"), _("Task template · {name}").format(name=template_name(call["task_template"])))
     if kind in {"userTask", "manualTask"} or call.get("task_template"):  # a template's task: as its lane says
         add(_("Performer"), _performer(task.get("performer", (lane or {}).get("performer")), names, lane))
         add(_("Unit"), unit_name(task.get("unit", (lane or {}).get("unit"))))
-    add(_("Task template"), names["template"].get(task.get("template")))
+    add(_("Task template"), template_name(task.get("template")))
     add(_("Due in"), duration_text(task.get("due_in"), working=True))
     presets = (task.get("presets") or {}).items()
     add(
@@ -242,7 +276,7 @@ def _settings(graph, ident, names, unit):
     if action.get("type") == "createTask":
         add(_("Title"), params.get("title"))
         add(_("Performer"), _performer(params.get("to"), names))
-        add(_("Task template"), names["template"].get(params.get("template")))
+        add(_("Task template"), template_name(params.get("template")))
         add(_("Unit"), unit_name(params.get("unit")))
         add(_("Due in"), duration_text(params.get("due_in"), working=True))
     if action.get("type") == "updateRecord":

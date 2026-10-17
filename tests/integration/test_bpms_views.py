@@ -600,7 +600,10 @@ def test_whoever_reads_an_executable_model_sees_what_it_will_do_and_else_its_pro
     page = client.get(url)  # a reader of a model that does not compile: its problems instead
     assert not (page.context["editable"] or page.context["can_approve"])
     assert page.context["run_summary"] is None and "What this process will do" not in page.text
-    assert "Review (UT-0602): Choose who performs this task." in page.text
+    assert (  # in the list the page renders, not only in the editor's configuration
+        '<li><button type="button" class="bpm-problem" data-element="UT-0602">'
+        "Review (UT-0602): Choose who performs this task.</button></li>"
+    ) in page.text
 
     revision = bpm.save_revision(owner, revision, xml=flow_of(REVIEW), version=revision.version)
     bpm.refer(owner, cycle, kind="task", reason="Implement the approved procedure", create=True)
@@ -615,6 +618,17 @@ def test_whoever_reads_an_executable_model_sees_what_it_will_do_and_else_its_pro
     ]
     assert '<h2 id="run-summary-heading">What this process will do</h2>' in page.text
     assert '<dt class="text-sm text-muted">Performer</dt><dd>Process owner</dd>' in page.text
+    # The saved activity list names each element's kind as the panel does, not by its XML tag.
+    assert "<strong>Review</strong> · User Task" in page.text
+    assert "<strong>SF-06010602</strong> · Sequence Flow" in page.text and "· userTask" not in page.text
+
+
+def test_a_path_without_a_condition_still_has_a_value_to_read():
+    from django.template.loader import render_to_string
+
+    row = {"code": "GP-0004", "name": "", "kind": "Parallel Gateway", "settings": [("→ Pay (ST-0005)", "")]}
+    html = render_to_string("management/_process_run_summary.html", {"run_summary": [row]})
+    assert '<dt class="text-sm text-muted">→ Pay (ST-0005)</dt><dd>—</dd>' in html  # a dt always has its dd
 
 
 def test_the_execution_section_says_what_the_version_in_force_will_do(client, actors, process, user_factory):

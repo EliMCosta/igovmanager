@@ -8,7 +8,7 @@
     <tr>
       <td>{{ row.code|record_code }}{% if row.name %} · {{ row.name }}{% endif %}</td>
       <td>{{ row.kind }}</td>
-      <td>{% if row.settings %}<dl class="grid gap-2">{% for label, value in row.settings %}<div><dt class="text-sm text-muted">{{ label }}</dt>{% if value %}<dd>{{ value }}</dd>{% endif %}</div>{% endfor %}</dl>{% else %}—{% endif %}</td>
+      <td>{% if row.settings %}<dl class="grid gap-2">{% for label, value in row.settings %}<div><dt class="text-sm text-muted">{{ label }}</dt><dd>{{ value|default:"—" }}</dd></div>{% endfor %}</dl>{% else %}—{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>

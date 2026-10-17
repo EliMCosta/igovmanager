@@ -1643,6 +1643,7 @@ def model(request, pk):
     deployment = m.ProcessDeployment.objects.filter(revision=revision).first()
     graph, problems = (deployment.graph, None) if deployment else model_check(revision)
     run_summary = bpms_summary.describe(graph, unit=cycle.unit) if graph and not problems else None
+    outline = [{**row, "kind": bpms_summary.kind_text(row["kind"])} for row in bpm.parse_xml(revision.xml)]
     element_links = []
     for link in revision.element_references.select_related("delivery"):
         target = link.delivery.target
@@ -1671,7 +1672,7 @@ def model(request, pk):
             "can_derive": cycle.state == "DESIGN"
             and revision.purpose == "TO_BE"
             and can_cycle_action(request.user, cycle, "update"),
-            "outline": bpm.parse_xml(revision.xml),
+            "outline": outline,
             "executable": bpms_compile.is_executable(revision.xml),
             "deployment": deployment,
             "editor_texts": editor_texts() if editable else {},
