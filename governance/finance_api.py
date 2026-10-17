@@ -104,13 +104,7 @@ class DirectEntrySerializer(_ModelErrors, WriteScopedRelationsMixin, ValidatedMo
     def validate(self, attrs):
         # Like the form: a blank fiscal year follows the entry date or what the entry charges.
         if not attrs.get("fiscal_year") and attrs.get("occurred_on"):
-            supplier, appropriation = attrs.get("supplier"), attrs.get("appropriation")
-            attrs["fiscal_year"] = finance.default_fiscal_year(
-                finance.payee_key(None, supplier and supplier.pk, appropriation and appropriation.pk),
-                attrs["occurred_on"],
-                attrs.get("entry_type"),
-                appropriation or attrs.get("budget_item"),
-            )
+            attrs["fiscal_year"] = finance.blank_fiscal_year(attrs)
         return super().validate(attrs)
 
 

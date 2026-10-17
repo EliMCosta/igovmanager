@@ -203,11 +203,12 @@ def payee_key(contract_id, supplier_id, appropriation_id):
 PAYEE_FIELDS = ("contract_id", "supplier_id", "appropriation_id")
 
 
-def default_fiscal_year(payee, occurred_on: date, entry_type, charged=None) -> int:
+def default_fiscal_year(payee, occurred_on: date, entry_type, *, amount=None, charged=None) -> int:
     """The fiscal year of an entry left blank: the year of its date, except for an execution.
 
-    A recognized obligation or payment takes the year of the appropriation or budget item it charges, else of
-    the payee's oldest earlier-year commitment still unpaid: January pays what December committed.
+    A recognized obligation or payment takes the year of the appropriation or budget item it charges, else the
+    oldest earlier year of the payee with enough left to execute (committed and not recognized, or recognized
+    and not paid): January pays what December committed.
     """
     year = occurred_on.year
     if entry_type not in (T.SETTLEMENT, T.PAYMENT):
@@ -220,14 +221,30 @@ def default_fiscal_year(payee, occurred_on: date, entry_type, charged=None) -> i
         if payee[0] == "contract"
         else entries.filter(contract__isnull=True, supplier_id=payee[1], appropriation_id=payee[2])
     )
-    paid = net_by(entries, T.PAYMENT, "fiscal_year")
+    source, executed = (
+        (T.COMMITMENT, T.SETTLEMENT) if entry_type == T.SETTLEMENT else (T.SETTLEMENT, T.PAYMENT)
+    )
+    done = net_by(entries, executed, "fiscal_year")
     return min(
         (
             fiscal_year
-            for fiscal_year, total in net_by(entries, T.COMMITMENT, "fiscal_year").items()
-            if total > paid.get(fiscal_year, ZERO)
+            for fiscal_year, total in net_by(entries, source, "fiscal_year").items()
+            if (left := total - done.get(fiscal_year, ZERO)) > 0 and left >= (amount or ZERO)
         ),
         default=year,
+    )
+
+
+def blank_fiscal_year(fields, contract=None) -> int:
+    """``default_fiscal_year`` of an entry from its submitted fields (form, API or import row)."""
+    contract = fields.get("contract") or contract
+    supplier, appropriation = fields.get("supplier"), fields.get("appropriation")
+    return default_fiscal_year(
+        payee_key(contract and contract.pk, supplier and supplier.pk, appropriation and appropriation.pk),
+        fields["occurred_on"],
+        fields.get("entry_type"),
+        amount=fields.get("amount"),
+        charged=appropriation or fields.get("budget_item"),
     )
 
 

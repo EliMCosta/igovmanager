@@ -688,7 +688,12 @@ def _settlement_initial(request: HttpRequest, contract_pk) -> dict | None:
     fiscal_year = (
         commitment.fiscal_year
         if commitment
-        else default_fiscal_year(payee_key(contract.pk, None, None), today, FinancialEntryType.SETTLEMENT)
+        else default_fiscal_year(
+            payee_key(contract.pk, None, None),
+            today,
+            FinancialEntryType.SETTLEMENT,
+            amount=max(pending, Decimal("0")),
+        )
     )
     items = list(contract_budget_items(contract, fiscal_year)[:2])
     return {

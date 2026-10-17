@@ -22,12 +22,11 @@ from core.permissions import has_action_capability
 from governance import models as m
 from governance.services.finance import (
     appropriations_for,
+    blank_fiscal_year,
     contracts_for,
-    default_fiscal_year,
     entries_for,
     in_force_items,
     items_within,
-    payee_key,
 )
 
 MAX_BYTES = 5 * 1024 * 1024
@@ -175,28 +174,44 @@ def _build(user, data: dict[str, str], hidden_actions: set) -> m.FinancialEntry:
                 )
             )
         entry.supplier = suppliers[0]
-    # Blank or 0 is chosen as in the entry forms; the appropriation is named by a code of that year.
-    fiscal_year = int(data.get("fiscal_year") or 0) or default_fiscal_year(
-        payee_key(entry.contract_id, entry.supplier_id, None), occurred_on, entry_type
-    )
-    entry.fiscal_year = fiscal_year
+    if fiscal_year := int(data.get("fiscal_year") or 0):
+        years = [fiscal_year]
+    else:
+        # Blank or 0 is chosen as in the entry forms. A code names what the row charges in one of the payee's
+        # open earlier years or in the date's year: the first one where it is found decides the fiscal year.
+        fields = {
+            "entry_type": entry_type,
+            "occurred_on": occurred_on,
+            "amount": amount,
+            "supplier": entry.supplier,
+        }
+        years = list(dict.fromkeys([blank_fiscal_year(fields, entry.contract), occurred_on.year]))
+    fiscal_year = years[0]
     if code := data.get("appropriation", ""):
-        entry.appropriation = (
-            appropriations_for(user, "create").filter(code=code, fiscal_year=fiscal_year).first()
+        found = appropriations_for(user, "create").filter(code=code, fiscal_year__in=years)
+        entry.appropriation = min(
+            found, key=lambda appropriation: years.index(appropriation.fiscal_year), default=None
         )
         if entry.appropriation is None:
             raise ValidationError(gettext("Appropriation not found: {value0}.").format(value0=code))
+        fiscal_year = entry.appropriation.fiscal_year
+        years = [fiscal_year]
     if action := data.get("budget_action", ""):
         # A foreign item, or one of a restricted action the user may not read, is "not found":
         # validating it would state its appropriation's credit.
-        items = list(
+        candidates = (
             items_within(in_force_items(), appropriations_for(user, "create"))
-            .filter(action__code=action, category=data.get("budget_category", ""), fiscal_year=fiscal_year)
-            .exclude(action_id__in=hidden_actions)[:2]
+            .filter(action__code=action, category=data.get("budget_category", ""))
+            .exclude(action_id__in=hidden_actions)
+        )
+        items = next(
+            (found for year in years if (found := list(candidates.filter(fiscal_year=year)[:2]))), []
         )
         if len(items) != 1:
             raise ValidationError(gettext("Budget item not found: {value0}.").format(value0=action))
+        fiscal_year = items[0].fiscal_year
         entry.budget_item = items[0]
+    entry.fiscal_year = fiscal_year
     if original := data.get("reversal_of", ""):
         # Only entries the user may write to: another unit's reference answers "not found", nothing more.
         sources = entries_for(user, "create").filter(reference=original).exclude(entry_type="REVERSAL")

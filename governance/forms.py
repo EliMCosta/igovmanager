@@ -1900,19 +1900,11 @@ class FinancialEntryForm(StyledModelForm):
         field.label_from_instance = label
 
     def clean(self):
-        from governance.services.finance import default_fiscal_year, payee_key
+        from governance.services.finance import blank_fiscal_year
 
         cleaned_data = super().clean()
         if not cleaned_data.get("fiscal_year") and cleaned_data.get("occurred_on"):
-            supplier, appropriation = cleaned_data.get("supplier"), cleaned_data.get("appropriation")
-            cleaned_data["fiscal_year"] = default_fiscal_year(
-                payee_key(
-                    self.instance.contract_id, supplier and supplier.pk, appropriation and appropriation.pk
-                ),
-                cleaned_data["occurred_on"],
-                cleaned_data.get("entry_type"),
-                appropriation or cleaned_data.get("budget_item"),
-            )
+            cleaned_data["fiscal_year"] = blank_fiscal_year(cleaned_data, self.instance.contract)
         return cleaned_data
 
 

@@ -409,8 +409,8 @@ def test_a_blank_fiscal_year_follows_the_payees_oldest_unpaid_earlier_commitment
     # A new commitment belongs to the year of its date; what an execution charges decides its year.
     assert finance.default_fiscal_year(payee, january, "COMMITMENT") == YEAR
     this_year = _appropriation(unit, code="AP-NEW")
-    assert finance.default_fiscal_year(payee, january, "SETTLEMENT", this_year) == YEAR
-    assert finance.default_fiscal_year(payee, january, "PAYMENT", appropriation) == YEAR - 1
+    assert finance.default_fiscal_year(payee, january, "SETTLEMENT", charged=this_year) == YEAR
+    assert finance.default_fiscal_year(payee, january, "PAYMENT", charged=appropriation) == YEAR - 1
     other = _contract(unit, number="CO-NONE")
     assert finance.default_fiscal_year(finance.payee_key(other.pk, None, None), january, "PAYMENT") == YEAR
 
@@ -421,6 +421,49 @@ def test_a_blank_fiscal_year_follows_the_payees_oldest_unpaid_earlier_commitment
     assert not result["error"] and result["entry"].fiscal_year == YEAR - 1
     [row] = finance.carried_over(reader, YEAR)
     assert (row["opening"], row["paid"], row["closing"]) == (Decimal("1000"), Decimal("400"), Decimal("600"))
+
+
+def test_a_blank_fiscal_year_takes_an_earlier_year_only_when_its_open_remainder_covers_the_entry(
+    unit, user_factory, client
+):
+    reader = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    contract = _contract(unit, start=date(YEAR - 1, 1, 1), end=date(YEAR, 12, 31), number="CO-REM")
+    last = {"fiscal_year": YEAR - 1}
+    financial_entry(contract, "COMMITMENT", "1000", "NE-1", occurred_on=date(YEAR - 1, 3, 1), **last)
+    financial_entry(contract, "SETTLEMENT", "600", "NL-1", occurred_on=date(YEAR - 1, 11, 1), **last)
+    financial_entry(contract, "PAYMENT", "600", "OB-1", occurred_on=date(YEAR - 1, 12, 1), **last)
+    january = date(YEAR, 1, 10)
+    financial_entry(contract, "COMMITMENT", "500", "NE-2", occurred_on=january)
+    financial_entry(contract, "SETTLEMENT", "500", "NL-2", occurred_on=january)
+    client.force_login(reader)
+    response = client.post(
+        reverse("management:financial-create", args=[contract.pk]),
+        {
+            "entry_type": "PAYMENT",
+            "reference": "OB-2",
+            "amount": "500",
+            "occurred_on": date(YEAR, 1, 15).isoformat(),
+        },
+    )
+    assert response.status_code == 302
+    assert m.FinancialEntry.objects.get(reference="OB-2").fiscal_year == YEAR
+    [row] = finance.carried_over(reader, YEAR)
+    assert (row["opening"], row["paid"], row["closing"]) == (Decimal("400"), Decimal("0"), Decimal("400"))
+    payee = finance.payee_key(contract.pk, None, None)
+    # Last year recognized everything it paid; 400 of its commitment is still to recognize.
+    assert finance.default_fiscal_year(payee, january, "SETTLEMENT", amount=Decimal("500")) == YEAR
+    assert finance.default_fiscal_year(payee, january, "SETTLEMENT", amount=Decimal("300")) == YEAR - 1
+
+
+def test_csv_import_with_a_blank_year_resolves_the_appropriation_code_before_the_year(unit, user_factory):
+    contract, _ = _last_year_recognized(unit, "IMP")
+    _appropriation(unit, code="AP-NEW2")
+    actor = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    header = "entry_type;reference;occurred_on;amount;fiscal_year;contract;appropriation"
+    content = f"{header}\nPAYMENT;OB-9;{date(YEAR, 1, 20)};100;;IMP/{YEAR};AP-NEW2".encode()
+    [result] = finance_imports.import_entries(actor, content, commit=True)
+    assert not result["error"], result["error"]
+    assert (result["entry"].fiscal_year, result["entry"].appropriation.code) == (YEAR, "AP-NEW2")
 
 
 def test_the_entry_form_pays_last_years_commitment_in_january_with_a_blank_fiscal_year(

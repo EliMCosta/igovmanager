@@ -1146,14 +1146,9 @@ class FinancialEntrySerializer(WriteScopedRelationsMixin, ValidatedModelSerializ
         # Like the form: a blank fiscal year follows the entry date or the commitment it executes.
         occurred_on = attrs.get("occurred_on") or getattr(self.instance, "occurred_on", None)
         if not attrs.get("fiscal_year") and not getattr(self.instance, "fiscal_year", None) and occurred_on:
-            from governance.services.finance import default_fiscal_year, payee_key
+            from governance.services.finance import blank_fiscal_year
 
-            attrs["fiscal_year"] = default_fiscal_year(
-                payee_key(contract and contract.pk, None, None),
-                occurred_on,
-                attrs.get("entry_type", getattr(self.instance, "entry_type", None)),
-                appropriation or attrs.get("budget_item"),
-            )
+            attrs["fiscal_year"] = blank_fiscal_year({**attrs, "occurred_on": occurred_on}, contract)
         return super().validate(attrs)
 
 
