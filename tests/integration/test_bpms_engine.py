@@ -293,6 +293,30 @@ def test_a_task_for_someone_who_cannot_carry_out_tasks_in_its_unit_waits_in_an_i
     assert task_at(instance, "UT-0802").assignee == requester
 
 
+@pytest.mark.parametrize("performer", ["owner", "starter"])
+def test_a_task_for_an_owner_or_a_starter_no_longer_active_waits_in_an_incident(
+    actors, process, unit, performer
+):
+    """Starter and owner performers name a person without the check a user or an expression gets: a deactivated
+    one (such as the owner a service account's, timer's or message's start falls back to) is refused as one
+    without the right is, an incident about the performer (not about the case data) naming them to operators."""
+    from core.forms import person_label
+
+    owner, starter = actors
+    gone = owner if performer == "owner" else starter
+    deploy(actors, process, ONE_TASK.replace('"owner"', f'"{performer}"'))
+    instance = engine.start(starter, process)
+    get_user_model().objects.filter(pk=gone.pk).update(is_active=False)
+    run_jobs()
+    incident = instance.incidents.get()
+    assert (incident.kind, incident.element_id) == ("EXPRESSION", "UT-0262")
+    assert (incident.message, incident.details) == (
+        "The person responsible must be active.",
+        {"performer": person_label(gone)},
+    )
+    assert not Task.objects.filter(source_type=engine.SOURCE).exists()
+
+
 def test_a_performer_expression_that_is_no_id_opens_an_expression_incident(actors, process):
     deploy(actors, process, ONE_TASK.replace('"owner"', '"=who"'))
     incident = begin(actors[0], process, variables={"who": "Ana"}).incidents.get()

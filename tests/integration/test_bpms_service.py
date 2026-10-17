@@ -7,6 +7,7 @@ from xml.sax.saxutils import quoteattr
 
 import httpx
 import pytest
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
@@ -372,6 +373,30 @@ def test_notify_and_create_task_refuse_a_person_outside_the_unit_line(
     )
     assert not Notification.objects.filter(recipient=outsider).exists()
     assert not Task.objects.filter(assignee=outsider).exists()
+
+
+@pytest.mark.parametrize("who", ["reader", "inactive owner"])
+def test_create_task_gives_no_task_to_someone_who_cannot_carry_out_tasks_in_its_unit(
+    actors, process, user_factory, who
+):
+    """As for a process task, the person must be active and carry out tasks in the task unit: one who only reads
+    tasks there, whom ``create_task`` would take as the assignee, makes the action fail, and so does an owner
+    no longer active, each with a plain reason."""
+    owner, starter = actors
+    reader = user_factory(unit=process.unit)  # a role in the process unit, but no tasks to carry out
+    to = "=who" if who == "reader" else "owner"
+    deploy(actors, process, service("ST-0702", "createTask", params(to=to, title="T")))
+    if who == "inactive owner":
+        get_user_model().objects.filter(pk=owner.pk).update(is_active=False)
+    tasks = Task.objects.count()
+    found = incident(begin(starter, process, variables={"who": reader.pk}))
+    refusal = {
+        "reader": f"The person this task goes to can't carry out tasks in {process.unit}: grant them that "
+        "right, then Retry.",
+        "inactive owner": "The person responsible must be active.",
+    }[who]
+    assert (found.kind, found.element_id, found.message) == ("SERVICE", "ST-0702", refusal)
+    assert Task.objects.count() == tasks
 
 
 def test_a_test_run_resolves_the_recipients_of_a_notify_but_tells_only_its_starter(

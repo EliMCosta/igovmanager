@@ -1713,13 +1713,8 @@ def _task(token, node):
     except ExpressionError as exc:
         return _incident(token, Kind.EXPRESSION, str(exc))
     person = get_user_model().objects.get(pk=people["assignee_id"]) if "assignee_id" in people else None
-    if person and not has_action_capability(person, CapabilityCode.TASKS_MANAGE, "execute", unit_id=unit):
-        # Whoever completes a task carries out tasks in its unit (``can_execute_task``), whoever the performer
-        # names. The message, which readers read and the audit trail keeps, names the unit; the details, the
-        # operators' and purged with the instance's data, name the person.
-        message = _(
-            "The person this task goes to can't carry out tasks in %(unit)s: grant them that right, then Retry."
-        ) % {"unit": OrganizationUnit.objects.get(pk=unit)}
+    if person and (message := _cannot_carry_out(person, unit)):
+        # The details, the operators' and purged with the instance's data, name the person.
         return _incident(token, Kind.EXPRESSION, message, performer=person_label(person))
     try:  # placeholders show the case data the modeler chose
         description = fill(doc, values)
@@ -1773,6 +1768,20 @@ def _task(token, node):
         link=reverse("management:task-detail", args=[task.pk]),
         about=token,
     )
+
+
+def _cannot_carry_out(person, unit):
+    """Why a task in ``unit`` (a pk) can't go to ``person``, or "": whoever completes a task is active and
+    carries out tasks in its unit (``can_execute_task``), whoever the performer names (the starter and the owner
+    are not checked as a user is). The message, which readers read and the audit trail keeps, never names the
+    person."""
+    if not person.is_active:
+        return _("The person responsible must be active.")
+    if not has_action_capability(person, CapabilityCode.TASKS_MANAGE, "execute", unit_id=unit):
+        return _(
+            "The person this task goes to can't carry out tasks in %(unit)s: grant them that right, then Retry."
+        ) % {"unit": OrganizationUnit.objects.get(pk=unit)}
+    return ""
 
 
 def _prefill(template, instance):
@@ -1916,6 +1925,10 @@ def _create_task(token, params):
     due = _due(params["due_in"], values) if params.get("due_in") else None
     if params.get("unit") and _left_the_line(params["unit"], instance.process):  # units move after approval
         raise ValidationError(MOVED)
+    unit = OrganizationUnit.objects.get(pk=params.get("unit") or instance.unit_id)
+    assignee = get_user_model().objects.get(pk=people["assignee_id"]) if "assignee_id" in people else None
+    if assignee and (message := _cannot_carry_out(assignee, str(unit.pk))):  # who only reads tasks would pass
+        raise ValidationError(message)
     if instance.is_test:
         return DRY_RUN
     # ponytail: no ``about``: a request notice settles only when a task sourced from its record
@@ -1924,10 +1937,10 @@ def _create_task(token, params):
         actor=instance.process.owner,
         title=title,
         **({"description": _text(params, "description", values)} if params.get("description") else {}),
-        unit=OrganizationUnit.objects.get(pk=params.get("unit") or instance.unit_id),
+        unit=unit,
         template=TaskTemplate.objects.get(pk=params["template"]) if params.get("template") else None,
         due_date=due,
-        assignee=get_user_model().objects.get(pk=people["assignee_id"]) if "assignee_id" in people else None,
+        assignee=assignee,
         required_role=AccessRole.objects.get(pk=people["required_role_id"])
         if "required_role_id" in people
         else None,
