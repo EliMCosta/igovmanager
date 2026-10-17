@@ -684,7 +684,9 @@ def test_import_keeps_unit_phase_and_processes_left_blank_on_an_existing_contrac
 
 @pytest.mark.django_db
 def test_import_merges_the_original_instrument_cell_by_cell_and_previews_the_change(unit, user_factory):
-    contract = _stored_contract(unit)
+    contract = _stored_contract(
+        unit, phase="PLANNING", procurement_process="PROC-77", payment_process="PAY-9"
+    )
     admin = user_factory(role=Role.ADMIN)
     header = b"number;year;supplier_name;tax_id;tax_country;object;unit;end_date\n"
     batch = stage_csv(
@@ -702,6 +704,12 @@ def test_import_merges_the_original_instrument_cell_by_cell_and_previews_the_cha
         100000,
     )
     assert (contract.current_value, contract.current_end_date) == (100000, date(2027, 12, 31))
+    # Columns missing from the file keep what the contract records.
+    assert (contract.phase, contract.procurement_process, contract.payment_process) == (
+        "PLANNING",
+        "PROC-77",
+        "PAY-9",
+    )
     # The same cells again change nothing, and an end before the stored start is refused.
     batch = stage_csv(
         header + b"C-1;2026;Acme Ltd;11222333000181;BR;Support;adm;2027-12-31\n", "same.csv", admin
@@ -713,6 +721,39 @@ def test_import_merges_the_original_instrument_cell_by_cell_and_previews_the_cha
     row = batch.rows.get()
     assert row.status == ImportRowStatus.INVALID
     assert "Invalid chronology in instrument 0" in row.messages
+
+
+@pytest.mark.django_db
+def test_import_confirmation_refuses_an_instrument_that_earlier_rows_turn_backwards(unit, user_factory):
+    contract = _stored_contract(unit)
+    content = (
+        b"number;year;supplier_name;tax_id;tax_country;object;unit;start_date;end_date\n"
+        b"C-1;2026;Acme Ltd;11222333000181;BR;Support;TIC;2026-06-01;\n"
+        b"C-1;2026;Acme Ltd;11222333000181;BR;Support;TIC;;2026-03-31\n"
+    )
+    batch = stage_csv(content, "two.csv", user_factory(role=Role.ADMIN))
+    assert ImportRowStatus.INVALID not in batch.rows.values_list("status", flat=True)
+    with pytest.raises(ValidationError, match="Line 3: Invalid chronology in instrument 0"):
+        confirm_import(batch)
+    original = contract.instruments.get()
+    assert (original.start_date, original.end_date) == (date(2026, 1, 1), date(2026, 12, 31))
+
+
+@pytest.mark.django_db
+def test_import_preview_lists_the_renewal_cells_it_changes(unit, user_factory):
+    contract = _stored_contract(unit)
+    Contract.objects.filter(pk=contract.pk).update(
+        renewal_decision="WILL_NOT_RENEW", renewal_started_at=date(2026, 9, 1)
+    )
+    content = (
+        b"number;year;supplier_name;tax_id;tax_country;object;unit;renewal_decision;renewal_started\n"
+        b"C-1;2026;Acme Ltd;11222333000181;BR;Support;TIC;UNDECIDED;FALSE\n"
+    )
+    row = stage_csv(content, "renewal.csv", user_factory(role=Role.ADMIN)).rows.get()
+    assert row.messages[-1] == (
+        "Changes the existing contract: renewal_decision: WILL_NOT_RENEW → UNDECIDED; "
+        "renewal_started: TRUE → FALSE"
+    )
 
 
 @pytest.mark.django_db

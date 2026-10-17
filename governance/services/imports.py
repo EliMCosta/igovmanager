@@ -528,10 +528,26 @@ INSTRUMENT_COLUMN_PREFIXES = {
 }
 
 
-def _stored_changes(data: dict[str, Any], contract: Contract) -> tuple[str, str]:
-    """What the row's filled cells change on an existing contract (blank cells keep the stored value),
-    and an issue when an instrument merged with its stored dates would end before it starts."""
+def _chronology_issue(data: dict[str, Any]) -> str:
+    """Blank cells keep the stored instrument dates, so the merged instrument must still end after it starts;
+    at confirmation this reads the instrument as earlier rows left it."""
+    contract = _existing_contract(data)
+    if not contract:
+        return ""
+    stored = {(item.instrument_type, item.sequence): item for item in contract.instruments.all()}
+    for item in data["instruments"]:
+        instrument = stored.get((item["instrument_type"], item["sequence"]))
+        start = item["start_date"] or _json_value(getattr(instrument, "start_date", None))
+        end = item["end_date"] or _json_value(getattr(instrument, "end_date", None))
+        if start and end and end < start:
+            return gettext("Invalid chronology in instrument {value0}").format(value0=f"{item['sequence']}")
+    return ""
+
+
+def _stored_changes(data: dict[str, Any], contract: Contract) -> str:
+    """What the row's filled cells change on an existing contract (blank cells keep the stored value)."""
     supplier = contract.supplier
+    started = {True: "TRUE", False: "FALSE", None: None}
     pairs = [
         ("object", contract.object, data["object"]),
         ("supplier_name", supplier.legal_name, data["company"]),
@@ -542,26 +558,23 @@ def _stored_changes(data: dict[str, Any], contract: Contract) -> tuple[str, str]
         ("phase", contract.phase, data["phase"]),
         ("procurement_process", contract.procurement_process, data["procurement_process"]),
         ("payment_process", contract.payment_process, data["payment_process"]),
+        ("renewal_decision", contract.renewal_decision, data["renewal_decision"]),
+        ("renewal_started", started[bool(contract.renewal_started_at)], started[data["renewal_started"]]),
     ]
     stored = {(item.instrument_type, item.sequence): item for item in contract.instruments.all()}
-    issue = ""
     for item in data["instruments"]:
         instrument = stored.get((item["instrument_type"], item["sequence"]))
         prefix = INSTRUMENT_COLUMN_PREFIXES[item["instrument_type"]].format(item["sequence"])
-        merged = {}
         for field in ("start_date", "end_date", "value"):
             old = _json_value(getattr(instrument, field, None))
             new = item[field]
             if field == "value" and old is not None and new is not None and Decimal(old) == Decimal(new):
                 new = old
             pairs.append((prefix + field, old, new))
-            merged[field] = old if new is None else new
-        if merged["start_date"] and merged["end_date"] and merged["end_date"] < merged["start_date"]:
-            issue = gettext("Invalid chronology in instrument {value0}").format(value0=f"{item['sequence']}")
     changes = "; ".join(
         f"{label}: {old or '—'} → {new or '—'}" for label, old, new in pairs if new is not None and new != old
     )
-    return gettext("Changes the existing contract: {value0}").format(value0=changes) if changes else "", issue
+    return gettext("Changes the existing contract: {value0}").format(value0=changes) if changes else ""
 
 
 def _populate_staging(batch: ImportBatch, content: bytes) -> ImportBatch:
@@ -574,12 +587,12 @@ def _populate_staging(batch: ImportBatch, content: bytes) -> ImportBatch:
         contract = None if fatal else _existing_contract(normalized)
         if (normalized["unit"] or (contract.unit.code if contract else UNASSIGNED_UNIT)) == UNASSIGNED_UNIT:
             messages.append(gettext("Pending unit"))
-        changes, chronology = _stored_changes(normalized, contract) if contract else ("", "")
+        changes = _stored_changes(normalized, contract) if contract else ""
         if not fatal and (
-            blocked := chronology
-            or _blocked_supplier_issue(normalized)
+            blocked := _blocked_supplier_issue(normalized)
             or _lifecycle_issue(normalized)
             or _renewal_window_issue(normalized)
+            or _chronology_issue(normalized)
         ):
             messages.append(blocked)
             fatal = True
@@ -679,7 +692,12 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
     for row in batch.rows.select_for_update().order_by("row_number").iterator(chunk_size=100):
         _check_import_time()
         data = row.normalized_data
-        if blocked := _blocked_supplier_issue(data) or _lifecycle_issue(data) or _renewal_window_issue(data):
+        if blocked := (
+            _blocked_supplier_issue(data)
+            or _lifecycle_issue(data)
+            or _renewal_window_issue(data)
+            or _chronology_issue(data)
+        ):
             # Blocked after validation: refuse the whole confirmation rather than skip silently.
             raise ValidationError(
                 gettext("Line {value0}: {value1}").format(value0=row.row_number, value1=blocked)

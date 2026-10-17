@@ -184,7 +184,7 @@
     "governance/services/contracts.py#close_contract": "e435327757c2f7682ee53ad6a92124b8716b701cd7801f94b611a783757c6555",
     "governance/services/contracts.py#notify_assignment": "89059961f7e18fc883cd7429c5d35ef73e4fb4135ad04f1e991e8a60bb7cc80e",
     "governance/services/contracts.py#reopen_contract": "67507aa75ca3519a545cb6e3c7283df5c5dccf218051734ceee52e4c19eb0a47",
-    "governance/services/imports.py#confirm_import": "214884a84b70756b9496c6b9f71a5fe1175785be0341553de8667d69afb38573",
+    "governance/services/imports.py#confirm_import": "456552dfffa46dfa28b1ab7b17724825d6179eb748b2d94d05b0fd81f4cf69d4",
     "governance/services/imports.py#create_import_upload": "6346d08017502cf3b9d0c44155c3754b42e061d4f4098165ecdd530b4b01d135",
     "governance/services/imports.py#stage_import_batch": "0665b263aced8e1eedef91d0ebc270d56834538e674ed6502d6c55b1ddad7f73"
   },
