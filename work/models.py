@@ -896,6 +896,18 @@ class Task(TimeStampedUUIDModel):
         }
 
     @property
+    def audit_digest_fields(self):
+        """What the audit trail, which can never be erased, keeps of this task as a keyed digest, not in clear:
+        a task the process engine creates carries its case (the filled documentation, the values of its fields,
+        and in its snapshot the recipe of a manual task's description) for the process operators only. Its
+        title stays, as it names the task in the history."""
+        from .source_adapters import ProcessTokenAdapter
+
+        if self.source_type != ProcessTokenAdapter.source_type:
+            return ()
+        return {"description", "custom_values", "source_snapshot"}
+
+    @property
     def display_title(self):
         """Title in the reader's language: the project's main delivery or a source-generated title."""
         if self.parent_id is None and self.project_id and self.title in _main_delivery_titles():

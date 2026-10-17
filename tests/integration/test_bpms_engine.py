@@ -1075,6 +1075,96 @@ def test_the_audit_trail_keeps_a_keyed_digest_of_the_variables_and_business_key_
     )
 
 
+def test_the_audit_trail_keeps_a_keyed_digest_of_a_process_tasks_description_and_fields_not_their_values(
+    actors, process, client, user_factory
+):
+    import json
+
+    from core.audit import digest
+
+    owner = actors[0]
+    template = TaskTemplate.objects.create(name="Intake")
+    for key in ("taxpayer", "opinion"):
+        TaskFieldDefinition.objects.create(template=template, key=key, label=key.title())
+    check = "<bpmn:documentation>Check {taxpayer}</bpmn:documentation>"
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0191"),
+        element("parallelGateway", "GP-0194"),
+        user_task("UT-0192", "owner", check, name="Check", govtic__template=str(template.pk)),
+        element(
+            "manualTask",
+            "MT-0195",
+            "<bpmn:documentation>Sign for {taxpayer}</bpmn:documentation>",
+            govtic__performer="owner",
+            name="Sign",
+        ),
+        element("endEvent", "EE-0193"),
+        flow("SF-0196", "SE-0191", "GP-0194"),
+        flow("SF-0197", "GP-0194", "UT-0192"),
+        flow("SF-0198", "GP-0194", "MT-0195"),
+        flow("SF-0199", "GP-0194", "EE-0193"),
+    )
+    instance = begin(owner, process, business_key="CASE-9", variables={"taxpayer": "123.456.789-00"})
+    checked, signed = task_at(instance, "UT-0192"), task_at(instance, "MT-0195")
+    assert checked.custom_values == {"taxpayer": "123.456.789-00"}  # pre-filled
+    filled = {"taxpayer": "123.456.789-00", "opinion": "Fraud suspected"}  # its performer fills the other
+    work.update_task(actor=owner, task=checked, custom_values=filled)
+
+    def events(task):
+        return AuditEvent.objects.filter(object_type="work.task", object_id=str(task.pk))
+
+    trail = json.dumps([[e.before, e.after, e.metadata] for task in (checked, signed) for e in events(task)])
+    assert "123.456.789-00" not in trail and "Fraud suspected" not in trail
+
+    # Its title names the task in the history; the description and the fields are the case's.
+    created = events(checked).get(action="CREATE")
+    assert created.after["title"] == "Check · CASE-9"
+    assert (created.after["description"], created.after["custom_values"]) == (
+        digest("Check 123.456.789-00"),
+        digest({"taxpayer": "123.456.789-00"}),
+    )
+    updated = next(
+        event
+        for event in events(checked).filter(action="UPDATE")
+        if event.after["custom_values"] != event.before["custom_values"]
+    )
+    assert (updated.before["custom_values"], updated.after["custom_values"]) == (
+        digest({"taxpayer": "123.456.789-00"}),
+        digest(filled),
+    )
+    # A manual task keeps a recipe of its description in the snapshot: a digest as well.
+    manual = events(signed).get(action="CREATE").after
+    assert manual["description"] == digest(signed.description)
+    assert manual["source_snapshot"].startswith("hmac-sha256:")
+
+    # Auditors read the digests where they read the values.
+    client.force_login(user_factory(role=Role.AUDITOR))
+    page = client.get(reverse("management:audit-detail", args=[created.pk]))
+    rows = {row["field"]: row["after"] for row in page.context["changes"]}
+    assert (page.status_code, rows["Description"], rows["Custom fields"]) == (
+        200,
+        created.after["description"],
+        created.after["custom_values"],
+    )
+    page = client.get(reverse("management:audit-detail", args=[updated.pk]))
+    changed = {
+        row["field"]: (row["before"], row["after"]) for row in page.context["changes"] if row["changed"]
+    }
+    assert changed["Custom fields"] == (updated.before["custom_values"], updated.after["custom_values"])
+    assert "Description" not in changed  # its digest stayed
+
+    # Any other task is audited as before.
+    ordinary = new_task(owner, title="Ordinary", description="Plain text", custom_values={"taxpayer": "Open"})
+    plain = events(ordinary).get(action="CREATE").after
+    assert (plain["description"], plain["custom_values"], plain["source_snapshot"]) == (
+        "Plain text",
+        {"taxpayer": "Open"},
+        {},
+    )
+
+
 def test_engine_writes_are_the_systems_not_those_of_who_started_the_job_chain(actors, process):
     from core.audit import audit_actor_id
 

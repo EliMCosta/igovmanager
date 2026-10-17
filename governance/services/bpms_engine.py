@@ -1647,6 +1647,9 @@ def _task(token, node):
                 template_id=spec["template"],
                 custom_values=_prefill(spec["template"], instance) | presets,  # its initial values win
                 # Who operates the process sees the task too (task adapter).
+                # ponytail: the owner is copied when the task is created, so after an ownership transfer the former
+                # owner keeps reading the open tasks created before it and the new owner reads them only if they
+                # execute processes; resolve the owner through the token's instance instead.
                 snapshot={
                     "process_unit": str(instance.process.unit_id),
                     "process_owner": instance.process.owner_id,
