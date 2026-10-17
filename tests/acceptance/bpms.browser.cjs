@@ -1,8 +1,9 @@
 // One executable process journey, in steps the test runs the engine's jobs between:
 // start (what the model will do, the modeler's codes and Execution group, saving an initial value and a
-// record-event start, which clears the start form, also after the replace menu, which offers only what runs, a
-// problem shown on the diagram and in the list, then what the version in force will do and a start from the
-// process page header with the start form's field),
+// record-event start, which clears the start form, also after the replace menu, which offers only what runs, with
+// a condition example of its record type, a task's roles that carry out tasks, a problem shown on the diagram and
+// in the list, a fit beside the palette, then what the version in force will do and a start from the process
+// page header with the start form's field),
 // task (complete the task with its custom field), result (instance page and monitoring), incident (a cancelled
 // task's incident marked on the diagram, with the legend and what to do).
 const { chromium, expect } = require('@playwright/test');
@@ -93,6 +94,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await startsOn.selectOption('work.task');
       await execution.locator('[data-entry-id="govtic-event"] select').selectOption('created');
       await execution.locator('[data-entry-id="govtic-filter"] select').selectOption(data.template);
+      // The condition's example reads the fields of its own record type.
+      await expect(execution.locator('[data-entry-id="govtic-condition"]')).toContainText('For example: record.priority == "HIGH"');
       await expect(startEvent.locator('.djs-visual path')).toHaveCount(1);
       await expect(page.locator('[data-bpm-element-code]')).toHaveText('Selected element: BPD.SE-0961');
       await expect(startsOn).toHaveValue('work.task');
@@ -108,6 +111,11 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.keyboard.press('Escape');
       await expect(page.locator('.djs-popup')).toHaveCount(0);
       const performer = execution.locator('[data-entry-id="govtic-performer"] select');
+      // A task goes only to a role whose holders carry out tasks: not Reader.
+      await performer.selectOption('role');
+      const roles = execution.locator('[data-entry-id="govtic-performer-role"] select');
+      await expect(roles.locator('option', { hasText: 'Editor' })).toHaveCount(1);
+      await expect(roles.locator('option', { hasText: 'Reader' })).toHaveCount(0);
       await performer.selectOption('');
       await page.locator('[data-bpm-save]').click();
       await expect(page.locator('[data-bpm-status]')).toHaveText('Model saved.');
@@ -126,6 +134,12 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(page.locator('[data-bpm-status]')).toHaveText('Model saved.');
       await expect(badge.locator('li[data-rule="platform"]')).toHaveCount(0);  // the library's own warnings stay
       await expect(page.locator('[data-bpm-problems-none]')).toBeVisible();
+      // On a narrower canvas, Fit diagram puts the diagram beside the palette, not under it.
+      await page.setViewportSize({ width: 1000, height: 1000 });
+      await page.locator('[data-bpm-fit]').click();
+      const palette = await page.locator('[data-bpm-canvas] .djs-palette').boundingBox();
+      await expect.poll(async () => (await startEvent.boundingBox()).x).toBeGreaterThanOrEqual(palette.x + palette.width);
+      await page.setViewportSize({ width: 1440, height: 1000 });
 
       await go(data.process);
       const section = page.locator('#execution');

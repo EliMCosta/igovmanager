@@ -133,6 +133,10 @@ EDITOR_TEXTS = (
     gettext_noop("Justification"),
     gettext_noop("Target process"),
     gettext_noop("The message the target process waits for."),
+    gettext_noop(
+        "A plain intermediate event can't run on the platform: under Change element, choose one that sends a "
+        "message or that waits for a message, a time or a record event."
+    ),
     gettext_noop("Connector"),
     gettext_noop("Path"),
     gettext_noop("Method"),
@@ -166,7 +170,7 @@ EDITOR_TEXTS = (
         "The variable holding the record id, e.g. the result of Create task; empty means this instance's record."
     ),
     gettext_noop("Condition (optional)"),
-    gettext_noop("For example: record.current_value > 100000"),
+    gettext_noop("For example: {example}"),
     gettext_noop("Condition expression"),
     gettext_noop('For example: amount > 1000 and status == "open"'),
     gettext_noop("When"),
@@ -459,6 +463,8 @@ def execution_choices(actor, process):
     people = eligible_users(line, capability=CapabilityCode.TASKS_MANAGE, action="execute")[:500]
     return {
         "roles": [[str(role.id), role.display_name] for role in AccessRole.objects.filter(active=True)],
+        # Who performs a task, as approval requires; a notice may go to any role.
+        "task_roles": [[str(role.id), role.display_name] for role in bpms_compile.task_roles()],
         "capabilities": [[row.code, row.display_name] for row in Capability.objects.all()],
         "templates": [[str(row.pk), row.name] for row in templates],
         "fields": {

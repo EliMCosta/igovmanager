@@ -628,8 +628,10 @@ def test_bpms_fanout_benchmark(actors, process, user_factory, other_unit):  # no
 
     # A user task of a role whose pool is open, in a team below the process unit.
     pool = AccessRole.objects.create(code="POOL", name="Pool")
-    pool.capabilities.add(
-        *Capability.objects.filter(code__in=["management.tasks.read", "management.tasks.assign"])
+    pool.capabilities.add(  # takes tasks on and carries them out, as approval wants of a task's role
+        *Capability.objects.filter(
+            code__in=["management.tasks.read", "management.tasks.assign", "management.tasks.execute"]
+        )
     )
     team = OrganizationUnit.objects.create(code="TEAM", name="Team", parent=process.unit)
     TaskPoolPolicy.objects.create(unit=team, required_role=pool, self_claim_enabled=True, configured_by=owner)

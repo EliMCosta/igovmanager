@@ -20,8 +20,8 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, gettext_noop
 
 from core.forms import person_label
-from core.models import AccessRole, Capability, CapabilityCode, OrganizationUnit
-from core.permissions import has_action_capability
+from core.models import AccessRole, Capability, CapabilityCode, OrganizationUnit, Role
+from core.permissions import action_capability_candidates, has_action_capability
 from governance import models as m
 from governance.bpms_models import RESERVED_VARIABLES, reserved_problem, unit_line, usable_connectors
 from governance.services import bpmn_ids, bpms_events
@@ -722,10 +722,32 @@ def _task(element, kind, lane, fail, line, process_unit):
     }
 
 
+def task_roles():
+    """The active roles whose holders may carry out tasks (TASKS_MANAGE "execute", as ``eligible_users`` counts
+    it: the administrator role grants configuration, never business work)."""
+    codes = action_capability_candidates(CapabilityCode.TASKS_MANAGE, "execute")
+    return (
+        AccessRole.objects.filter(active=True, capabilities__code__in=codes)
+        .exclude(code=Role.ADMIN)
+        .distinct()
+    )
+
+
 def _cannot_perform(performer, unit):
-    """Why the person a task names can't carry it out in ``unit`` (its unit, a pk or the process unit),
-    or None: who completes a task must carry out tasks there (``work.permissions.can_execute_task``)."""
+    """Why the person or role a task names can't carry it out in ``unit`` (its unit, a pk or the process unit),
+    or None: who completes a task must carry out tasks there (``work.permissions.can_execute_task``), and a
+    role's pool waits for ever unless its holders may (``task_roles``)."""
     kind, _sep, reference = (performer or "").partition(":")
+    if kind == "role":
+        try:
+            if task_roles().filter(id=reference).exists():
+                return None
+            role = AccessRole.objects.filter(id=reference, active=True).first()  # else refused as missing
+        except (ValueError, ValidationError):  # a malformed id, refused as such
+            return None
+        return role and _("The role {role} cannot carry out tasks: choose a role that can.").format(
+            role=role.display_name
+        )
     if kind != "user" or not reference.isdigit() or not unit:
         return None
     person = get_user_model().objects.filter(pk=reference, is_active=True).first()
@@ -814,6 +836,8 @@ def _action(element, kind, fail, unit, line):
         if params.get("template") and not _exists(TaskTemplate, pk=params["template"], active=True):
             fail(ident, _("No active task template has this id."))
         if params.get("unit") and (problem := _unit_problem(params["unit"], line)):
+            fail(ident, problem)
+        elif problem := _cannot_perform(params.get("to"), params.get("unit") or unit):  # as a task's
             fail(ident, problem)
         if params.get("due_in"):
             try:

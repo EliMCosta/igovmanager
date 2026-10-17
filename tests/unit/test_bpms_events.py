@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 from django.apps import apps
@@ -18,6 +19,7 @@ from governance.services.bpms_events import (
     record,
     triggers,
 )
+from governance.services.bpms_expr import check
 from integrations.operational_models import OperationalRecord
 
 
@@ -36,6 +38,10 @@ def test_the_catalog_names_real_fields(object_type):
         assert fields[source.person].related_model is get_user_model()
     for name, values in source.ended.items():
         assert set(values) <= {value for value, _label in fields[name].flatchoices}, name
+    # The modeler's example condition is one that compiles, on a field of the type (a state value it has).
+    check(source.example)
+    name, value = re.fullmatch(r'record\.(\w+) [=<>]=? "?(\w+)"?', source.example).groups()
+    assert name in fields and (not fields[name].choices or value in dict(fields[name].flatchoices)), name
 
 
 def test_a_write_raises_its_creation_its_person_and_its_new_states():
@@ -139,6 +145,9 @@ def test_the_modeler_choices():
     assert ["DONE", "Completed"] in task["states"]["status"]["values"]
     assert task["dates"] == {"due_date": "Due date", "deadline": "Deadline"}
     assert data["types"]["governance.contract"]["moments"] == ["created"]
+    # Each type's own example of a condition, never another type's fields.
+    assert task["example"] == 'record.priority == "HIGH"'
+    assert data["types"]["governance.contract"]["example"] == "record.current_value > 100000"
 
 
 def test_whether_a_record_already_holds_an_event():

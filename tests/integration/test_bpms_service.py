@@ -1085,9 +1085,15 @@ def test_the_modeler_offers_people_template_fields_waited_messages_and_operable_
 
     choices = execution_choices(actors[0], process)
     assert set(choices) == {
-        *("roles", "capabilities", "templates", "fields", "units", "users"),
+        *("roles", "task_roles", "capabilities", "templates", "fields", "units", "users"),
         *("processes", "messages", "connectors", "task_actions", "events"),
     }
+    # A task goes to a role whose holders carry out tasks (not Reader, Auditor nor Administrator); a notice
+    # may go to any role.
+    roles, task_roles = ({code for code, _label in choices[key]} for key in ("roles", "task_roles"))
+    builtin = {role.code: str(role.id) for role in AccessRole.objects.all()}
+    assert {builtin[code] for code in ("VIEWER", "AUDITOR", "ADMIN")} <= roles - task_roles
+    assert {builtin[code] for code in ("EDITOR", "GOVERNANCE_MANAGER", "BPM_TEST")} <= task_roles <= roles
     offered = dict(choices["users"])  # with global role holders, such as the planner ``adopt`` creates
     assert {str(actors[0].pk), str(actors[1].pk), str(deep.pk)} <= set(offered)
     assert str(outsider.pk) not in offered and str(editor.pk) not in offered

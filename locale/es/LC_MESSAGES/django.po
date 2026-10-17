@@ -69631,8 +69631,8 @@ msgstr "La variable con el id del registro, por ejemplo el resultado de Crear ta
 msgid "Condition (optional)"
 msgstr "Condición (opcional)"
 
-msgid "For example: record.current_value > 100000"
-msgstr "Por ejemplo: record.current_value > 100000"
+msgid "For example: {example}"
+msgstr "Por ejemplo: {example}"
 
 msgid "Starting"
 msgstr "A partir de"
@@ -70641,3 +70641,12 @@ msgstr "verificado a diario a las %(when)s"
 
 msgid "Don't write case or personal data here: it is kept in the audit trail."
 msgstr "No escriba aquí datos del caso ni datos personales: el texto queda en la pista de auditoría."
+
+msgid ""
+"A plain intermediate event can't run on the platform: under Change element, "
+"choose one that sends a message or that waits for a message, a time or a "
+"record event."
+msgstr "Un evento intermedio simple no puede ejecutarse en la plataforma: en Cambiar elemento, elija uno que envíe un mensaje o que espere un mensaje, un momento o un evento de registro."
+
+msgid "The role {role} cannot carry out tasks: choose a role that can."
+msgstr "El rol {role} no puede ejecutar tareas: elija un rol que pueda."

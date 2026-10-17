@@ -25,6 +25,7 @@ MODDLE = ROOT / "node_modules/bpmn-moddle/dist/index.js"
 MESSAGE = '<bpmn:message id="MSG-0050" name="Request received" />'
 ERROR = '<bpmn:error id="ERR-0051" name="Refused" errorCode="REFUSED" />'
 TIMER = '<bpmn:timerEventDefinition id="TED_1"><bpmn:timeDuration>{}</bpmn:timeDuration></bpmn:timerEventDefinition>'
+TASK_WORK = ("management.tasks.read", "management.tasks.execute")  # what a role that performs tasks holds
 
 
 def errors(xml, unit=None, owner=None, **options):
@@ -609,13 +610,14 @@ def test_a_send_names_its_message_in_govtic_message(actors, process):
 
 @pytest.mark.django_db
 def test_references_are_resolved_against_the_database(user_factory, unit, other_unit):
-    from core.models import AccessRole, OrganizationUnit, Role
+    from core.models import AccessRole, Capability, OrganizationUnit, Role
     from governance import models as m
     from work.models import TaskTemplate
 
     active, inactive = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit), user_factory(role=None)
     type(inactive).objects.filter(pk=inactive.pk).update(is_active=False)
     role = AccessRole.objects.create(code="DESK", name="Desk")
+    role.capabilities.add(*Capability.objects.filter(code__in=TASK_WORK))
     template = TaskTemplate.objects.create(name="Intake")
     closed = OrganizationUnit.objects.create(code="OLD", name="Closed", active=False)
 
@@ -1387,6 +1389,63 @@ def test_a_person_who_performs_a_task_carries_out_tasks_in_its_unit(user_factory
 
 
 @pytest.mark.django_db
+def test_a_role_that_performs_a_task_carries_out_tasks_and_so_does_the_person_of_create_task(
+    user_factory, unit
+):
+    """Reader, Auditor and Administrator hold no right to carry out tasks: a pool of theirs would wait for ever.
+    A notice may go to any role; Create task's person is checked as a task's."""
+    from core.forms import person_label
+    from core.models import AccessRole, Role
+    from work.models import TaskTemplate
+
+    reader, editor = (AccessRole.objects.get(code=code) for code in (Role.VIEWER, Role.EDITOR))
+    auditor = AccessRole.objects.get(code=Role.AUDITOR)
+    refusal = "The role {} cannot carry out tasks: choose a role that can."
+
+    def task(role):
+        return simple(("userTask", "UT-0002", {"name": "Review", "govtic__performer": f"role:{role.id}"}))
+
+    assert compile_model(task(editor), unit=unit)
+    assert errors(task(reader), unit) == [f"Review (UT-0002): {refusal.format(reader.display_name)}"]
+    # A lane's role, for the task in it and for a call of a task template.
+    template = TaskTemplate.objects.create(name="Intake")
+    lane = (
+        f'<bpmn:laneSet id="LS_1"><bpmn:lane id="LN-0003" govtic:performer="role:{auditor.id}">'
+        "<bpmn:flowNodeRef>UT-0002</bpmn:flowNodeRef><bpmn:flowNodeRef>CA-0004</bpmn:flowNodeRef>"
+        "</bpmn:lane></bpmn:laneSet>"
+    )
+    called = ("callActivity", "CA-0004", {"calledElement": f"task-template:{template.pk}"})
+    laned = definitions(
+        lane + chain(("startEvent", "SE-0001"), ("userTask", "UT-0002"), called, ("endEvent", "EE-0099"))
+    )
+    assert errors(laned, unit) == [
+        f"{code}: {refusal.format(auditor.display_name)}" for code in ("UT-0002", "CA-0004")
+    ]
+    admin = AccessRole.objects.get(code=Role.ADMIN)
+    clerk = user_factory(unit=unit)  # a reader of the unit
+
+    def action(kind, to):
+        params = f'<govtic:param name="to" value="{to}" /><govtic:param name="title" value="T" />'
+        return simple(
+            element(
+                "serviceTask",
+                "ST-0002",
+                f"<bpmn:extensionElements>{params}</bpmn:extensionElements>",
+                govtic__action=kind,
+            )
+        )
+
+    assert compile_model(action("notify", f"role:{admin.id}"), unit=unit)  # told, not given work
+    assert errors(action("createTask", f"role:{admin.id}"), unit) == [
+        f"ST-0002: {refusal.format(admin.display_name)}"
+    ]
+    assert errors(action("createTask", f"user:{clerk.pk}"), unit) == [
+        f"ST-0002: {person_label(clerk)} cannot carry out tasks in {unit}."
+    ]
+    assert compile_model(action("createTask", f"role:{editor.id}"), unit=unit)
+
+
+@pytest.mark.django_db
 def test_initial_values_fill_the_active_fields_of_the_task_template():
     from work.models import TaskFieldDefinition, TaskTemplate
 
@@ -1498,7 +1557,7 @@ def test_the_run_summary_says_what_each_step_does_in_the_words_of_the_panel(
     actors, process, settings, django_assert_num_queries
 ):
     from core.forms import person_label
-    from core.models import AccessRole
+    from core.models import AccessRole, Capability
     from governance.bpms_models import ProcessConnector
     from governance.services.bpms_summary import describe
     from tests.support.bpms import timer, wait
@@ -1512,6 +1571,7 @@ def test_the_run_summary_says_what_each_step_does_in_the_words_of_the_panel(
     template = TaskTemplate.objects.create(name="Intake")
     TaskFieldDefinition.objects.create(template=template, key="priority", label="Priority")
     desk = AccessRole.objects.create(code="DESK", name="Desk team")
+    desk.capabilities.add(*Capability.objects.filter(code__in=TASK_WORK))
     another(process, "PAY")
     lanes = (
         '<bpmn:laneSet id="LS-0090"><bpmn:lane id="LN-0092" name="Front" govtic:performer="starter">'

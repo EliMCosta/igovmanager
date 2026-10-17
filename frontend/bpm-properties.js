@@ -65,6 +65,9 @@ function Duration({ element, id, label, description, debounce, getValue, setValu
 // A button entry, such as "Remove unknown initial values".
 const Action = ({ id, label, onClick }) => jsx('div', { class: 'bio-properties-panel-entry', 'data-entry-id': id,
   children: jsx('button', { type: 'button', class: 'ui-button ui-button-secondary', onClick, children: label }) });
+// A line of text, such as what a plain intermediate event needs to run.
+const Note = ({ id, label }) => jsx('div', { class: 'bio-properties-panel-entry', 'data-entry-id': id,
+  children: jsx('p', { class: 'bio-properties-panel-description', children: label }) });
 
 export default function ExecutionProperties(propertiesPanel, translate, config, modeling, bpmnFactory, commandStack, debounceInput) {
   propertiesPanel.registerProvider(500, this);
@@ -127,11 +130,11 @@ ExecutionProperties.prototype.getGroups = function (element) {
       entries.push({ id: `govtic-${id}`, label: t(label), debounce, component,
         isEdited: component === CheckboxEntry ? isCheckboxEntryEdited : isTextFieldEntryEdited,
         ...(list && { getOptions: () => listed(list, props.getValue()) }),
-        ...props, description: props.description && t(props.description) });
+        ...props, description: props.description && t(props.description, props.words) });
     };
     // Who acts (a lane, a task, the `to` of notify and createTask): a kind, then the person, role,
-    // capability or expression.
-    const performer = (id, label, binding, empty) => {
+    // capability or expression. A task's role is one whose holders carry out tasks; a notice's, any role.
+    const performer = (id, label, binding, empty, roles = 'task_roles') => {
       const value = binding.getValue();
       const kind = !value ? '' : value.startsWith('=') ? 'expression' : ['starter', 'owner'].includes(value) ? value : value.split(':')[0];
       add(id, label, { getValue: () => kind, setValue: chosen => binding.setValue(PREFIX[chosen] ?? chosen), options: [
@@ -142,7 +145,7 @@ ExecutionProperties.prototype.getGroups = function (element) {
       const part = { getValue: () => binding.getValue().slice(prefix.length), setValue: text => binding.setValue(prefix + (text || '')) };
       if (kind === 'expression') add(`${id}-expression`, 'Expression', { ...part, description: 'An expression giving the user id.' });
       else add(`${id}-${kind}`, { user: 'Person', role: 'Role', capability: 'Capability' }[kind],
-        { ...part, options: options(choices[{ user: 'users', role: 'roles', capability: 'capabilities' }[kind]], 'Choose') });
+        { ...part, options: options(choices[{ user: 'users', role: roles, capability: 'capabilities' }[kind]], 'Choose') });
     };
 
     if (switchable) {
@@ -180,14 +183,15 @@ ExecutionProperties.prototype.getGroups = function (element) {
       }
       const action = is(element, 'bpmn:ServiceTask') && bo.get('govtic:action');
       if (is(element, 'bpmn:ServiceTask')) {
-        // Another action's parameters go with the action: hidden, they would still fail the approval.
+        // Another action's parameters and result variable go with the action: hidden, they would still fail
+        // the approval or show in what the process will do.
         add('action', 'Action', { ...attr('action'), options: options(
           [['set', t('Set variables')], ['notify', t('Notify')], ['createTask', t('Create task')], ['updateRecord', t('Update record')], ['http', t('HTTP call')]], 'Choose'),
-          setValue: value => writeExtensions('govtic:Param', [], { 'govtic:action': value || undefined }) });
+          setValue: value => writeExtensions('govtic:Param', [], { 'govtic:action': value || undefined, 'govtic:result': undefined }) });
       }
       if (action === 'set') add('params', 'Variables', lines);
       if (action === 'notify') {
-        performer('to', 'Recipient', param('to'), 'Choose');
+        performer('to', 'Recipient', param('to'), 'Choose', 'roles');
         add('title', 'Title', { ...param('title'), description: TEXT });
         add('message', 'Message', { ...param('message'), description: TEXT });
       }
@@ -198,12 +202,18 @@ ExecutionProperties.prototype.getGroups = function (element) {
         add('task-unit', 'Unit', { ...param('unit'), options: options(choices.units, 'Process unit') });
         add('due', 'Due in', { ...param('due_in'), ...due });
         add('description', 'Description', { ...param('description'), description: TEXT });
+        add('result', 'Result variable', attr('result'));  // the new task's id, which a wait's Record names
       }
       if (action === 'updateRecord') {
         add('task-action', 'Task action', { ...param('action'), options: options(choices.task_actions, 'Choose') });
         add('justification', 'Justification', { ...param('justification'), description: TEXT });
       }
-      const sends = isAny(element, ['bpmn:SendTask', 'bpmn:IntermediateThrowEvent']);
+      // A throw event sends only with a message; a plain one runs nothing, which approval refuses.
+      const throws = is(element, 'bpmn:IntermediateThrowEvent');
+      if (throws && !bo.eventDefinitions?.length) {
+        entries.push({ id: 'govtic-plain-event', component: Note, label: t('A plain intermediate event can\'t run on the platform: under Change element, choose one that sends a message or that waits for a message, a time or a record event.') });
+      }
+      const sends = is(element, 'bpmn:SendTask') || (throws && !!definitionOf(element, 'bpmn:MessageEventDefinition'));
       if (sends) {
         add('target', 'Target process', { ...attr('targetProcess'), options: options(choices.processes, 'None') });
         // The messages the target waits for; free text for a connector or a target not deployed yet.
@@ -305,8 +315,10 @@ ExecutionProperties.prototype.getGroups = function (element) {
         || conditional) {
         const target = conditional || bo;
         const key = conditional ? 'condition' : 'conditionExpression';
+        const example = conditional && types[type]?.example;  // on the record type's own fields
         add('condition', conditional ? 'Condition (optional)' : 'Condition expression', {
-          description: conditional ? 'For example: record.current_value > 100000' : 'For example: amount > 1000 and status == "open"',
+          description: !conditional ? 'For example: amount > 1000 and status == "open"' : example && 'For example: {example}',
+          words: { example },
           getValue: () => target.get(key)?.body || '',
           setValue: value => update(target, { [key]: value ? bpmnFactory.create('bpmn:FormalExpression', { body: value }) : undefined }) });
       }

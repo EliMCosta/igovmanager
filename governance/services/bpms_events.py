@@ -34,6 +34,7 @@ class Source:
     ended: dict = field(default_factory=dict)
     label_of: Callable = str  # the record's label; a GLPI ticket's title is free text from its requester
     related: tuple = ()  # the relations ``label_of`` reads, for lists of labels (select_related)
+    example: str = ""  # a condition on its fields, which the modeler shows as an example
 
 
 CATALOG = {
@@ -45,6 +46,7 @@ CATALOG = {
         dates=("due_date", "deadline"),
         person="assignee",
         ended={"status": ("DONE", "CANCELLED")},
+        example='record.priority == "HIGH"',
     ),
     "work.project": Source(
         gettext_lazy("Project"),
@@ -53,6 +55,7 @@ CATALOG = {
         states=("status",),
         dates=("planned_start", "planned_end"),
         ended={"status": ("COMPLETED", "CANCELLED")},
+        example='record.priority == "URGENT"',
     ),
     "governance.contract": Source(
         gettext_lazy("Contract"),
@@ -62,6 +65,7 @@ CATALOG = {
         dates=("current_end_date",),
         ended={"status": ("CLOSED",)},
         related=("supplier",),
+        example="record.current_value > 100000",
     ),
     "governance.changeassessment": Source(
         gettext_lazy("Change"),
@@ -70,6 +74,7 @@ CATALOG = {
         states=("status",),
         dates=("planned_start",),  # a date-time: date events compare its date
         ended={"status": ("IMPLEMENTED", "FAILED", "CANCELLED", "REJECTED")},
+        example="record.impact_score >= 4",
     ),
     "governance.governancerisk": Source(
         gettext_lazy("Risk"),
@@ -77,15 +82,20 @@ CATALOG = {
         states=("status",),
         dates=("next_review", "due_date"),
         ended={"status": ("CLOSED",)},
+        example='record.response == "MITIGATE"',
     ),
     "governance.planningdemand": Source(
-        gettext_lazy("Demand"), ("title", "state", "unit", "category"), states=("state",)
+        gettext_lazy("Demand"),
+        ("title", "state", "unit", "category"),
+        states=("state",),
+        example='record.category == "INFRASTRUCTURE"',
     ),
     "integrations.operationalrecord": Source(
         gettext_lazy("GLPI ticket"),
         ("kind", "status", "priority", "unit", "service", "external_id", "opened_at", "resolved_at"),
         states=("kind",),
         label_of=lambda ticket: f"{ticket.get_external_type_display()} {ticket.external_id}",
+        example="record.priority >= 4",
     ),
 }
 OFFSETS = (-360, -180, -120, -90, -60, -30, -15, -7, -3, -1, 0, 1, 3, 7, 15, 30)
@@ -123,7 +133,7 @@ def triggers(object_type, *, start):
 
 def choices():
     """The modeler's record events: each type with its label, plain moments, state fields (with the label of
-    each value) and date fields, and the day offsets of date events."""
+    each value), date fields and example condition, and the day offsets of date events."""
     types = {}
     for object_type, source in CATALOG.items():
         found = moments(object_type)
@@ -135,6 +145,7 @@ def choices():
                 for name, (label, values) in found["states"].items()
             },
             "dates": {name: str(label) for name, label in found["dates"].items()},
+            "example": source.example,
         }
     return {"types": types, "offsets": list(OFFSETS)}
 

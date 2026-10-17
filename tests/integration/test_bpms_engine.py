@@ -842,7 +842,7 @@ def test_pool_members_see_the_task_without_process_rights(actors, process, user_
         RoleAssignment.objects.create(user=user, role=role, unit=process.unit)
         return role, user
 
-    pool_role, role_member = member("POOL")
+    pool_role, role_member = member("POOL", "management.tasks.execute")  # who carries out its tasks
     _role, capability_member = member("CONTRACTS", "contracts.records.read", "contracts.records.update")
     _role, outsider = member("READER")
     # Pools are claimed by their members (the existing pool behaviour): enable it for both pools.
@@ -1444,8 +1444,8 @@ def test_an_open_pool_notifies_who_may_take_its_task_at_most_fifty_and_a_closed_
     capabilities = {
         code: Capability.objects.filter(code__in=names)
         for code, names in (
-            ("OPEN", ["management.tasks.read"]),
-            ("CLOSED", ["management.tasks.read"]),
+            ("OPEN", ["management.tasks.read", "management.tasks.execute"]),  # a role that carries out tasks
+            ("CLOSED", ["management.tasks.read", "management.tasks.execute"]),
             ("CLAIM", ["management.tasks.read", "management.tasks.assign"]),  # takes tasks on from pools
         )
     }

@@ -97,15 +97,18 @@ if (root) {
   let sourceDirty = false;
   // Fits the diagram, but never below ``minimum`` zoom: a wider diagram then starts at ``focus``
   // (or its left/top edge) and is dragged or scrolled, instead of shrinking into unreadable labels.
+  // The editor's open palette floats over the canvas's left edge: the diagram fits beside it.
   const fit = (viewer = modeler, minimum = 0, focus = null) => {
     const canvas = viewer.get('canvas');
     const { inner, outer } = canvas.viewbox(false);
-    const scale = Math.max(minimum, Math.min(1, Math.max(1, outer.width - 64) / Math.max(1, inner.width), Math.max(1, outer.height - 64) / Math.max(1, inner.height)));
-    const width = outer.width / scale, height = outer.height / scale;
+    const palette = canvas.getContainer().querySelector('.djs-palette');
+    const left = palette?.offsetWidth ? palette.offsetLeft + palette.offsetWidth : 0;
+    const scale = Math.max(minimum, Math.min(1, Math.max(1, outer.width - left - 64) / Math.max(1, inner.width), Math.max(1, outer.height - 64) / Math.max(1, inner.height)));
+    const width = (outer.width - left) / scale, height = outer.height / scale;
     const start = (low, size, view, center) => (view >= size ? low + (size - view) / 2
       : center == null ? low - 32 / scale : Math.min(Math.max(center - view / 2, low - 32 / scale), low + size - view + 32 / scale));
-    canvas.viewbox({ x: start(inner.x, inner.width, width, focus && focus.x + focus.width / 2),
-      y: start(inner.y, inner.height, height, focus && focus.y + focus.height / 2), width, height });
+    canvas.viewbox({ x: start(inner.x, inner.width, width, focus && focus.x + focus.width / 2) - left / scale,
+      y: start(inner.y, inner.height, height, focus && focus.y + focus.height / 2), width: outer.width / scale, height });
   };
   // Read-only diagrams open readable (R3-PROC-10), at the first activity holding waiting executions.
   const READABLE_ZOOM = 0.8;
@@ -224,8 +227,8 @@ if (root) {
       modeler.get('overlays').add(id, { position: { top: -10, left: -10 }, html: badge, scale: { min: 1 } });
       modeler.get('canvas').addMarker(id, 'bpm-overlay-incident');
     }
+    if (config.editable && root.clientWidth < 600) modeler.get('palette').close();  // before the fit, which skirts it
     initialView();
-    if (config.editable && root.clientWidth < 600) modeler.get('palette').close();
     announce(root.dataset.ready);
   }).catch(error => announce(`${root.dataset.loadError} ${error.message}`, true));
   let resizeTimer;
@@ -234,8 +237,8 @@ if (root) {
     resizeTimer = setTimeout(() => {
       if (!loaded) return;
       modeler.get('canvas').resized();
-      initialView();
       if (config.editable && root.clientWidth < 600) modeler.get('palette').close();
+      initialView();
     }, 100);
   }).observe(root.querySelector('[data-bpm-canvas]'));
   saveButton?.addEventListener('click', save);
