@@ -180,7 +180,7 @@ An action that fails is the error `SERVICE`, caught by a boundary with that code
 A task template is a request form:
 
 - a person creates a task of the template, or receives one; it goes to the handling team's pool (a role or capability, with its pool open to self-claim) or to a person, as the task form requires one of them (its assignee list waits for the **Executor unit**, under **Additional details**);
-- the process starts on **Task · created** or **Task · received** limited to that template: the requester is its starter, and the answers are its variables (`{access_days}`) and stay in `record.fields`;
+- the process starts on **Task · created** or **Task · received** limited to that template: the requester is its starter, and the answers are its variables (`{access_days}`) and stay in `record.fields`, so they count twice toward the 256 KB an instance's variables may hold: a request past it starts nothing, its start job failing without an instance or an incident;
 - the process works on the request with its own tasks, titled with the request's label, whose fields of the same keys come [pre-filled](#process-tasks) with the answers;
 - at the end, **Update record** with the task action **Finish** (`done`) closes the request, whoever holds it, and a **Notify** to the **Starter** tells the requester: closing it notifies only its followers, and a requester who assigned the request to themselves follows nothing.
 
