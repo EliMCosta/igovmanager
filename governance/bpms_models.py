@@ -48,9 +48,7 @@ class ProcessStartTrigger(TimeStampedUUIDModel):
         NONE = "none", _("Started by a person")
         MESSAGE = "message", _("Message")
         TIMER = "timer", _("Timer")
-        TASK_CREATED = "task.created", _("Task created")
-        RECORD_CREATED = "record.created", _("Record created")
-        RECORD_UPDATED = "record.updated", _("Record updated")
+        EVENT = "event", _("Record event")
 
     deployment = models.ForeignKey(ProcessDeployment, on_delete=models.PROTECT, related_name="triggers")
     element_id = models.CharField(max_length=255)
@@ -58,6 +56,7 @@ class ProcessStartTrigger(TimeStampedUUIDModel):
     object_type = models.CharField(max_length=100, blank=True)
     filter = models.JSONField(default=dict, blank=True)
     condition = models.TextField(blank=True)
+    # A message start's message; a record event's event text (``bpms_events``), its type in ``object_type``.
     message_name = models.CharField(max_length=255, blank=True)
     # First due time of a timer start; the runtime moves it forward.
     next_due = models.DateTimeField(null=True, blank=True)
@@ -121,6 +120,12 @@ class ProcessInstance(TimeStampedUUIDModel):
 
         node = self.deployment.graph["nodes"].get(element_id) or {}
         return node.get("name") or display_code(self.process, element_id)
+
+    @property
+    def title(self):
+        """What the instance is about: the label of its record event, else its business key."""
+        record = self.variables.get("record")
+        return (isinstance(record, dict) and record.get("label")) or self.business_key
 
     @property
     def current_elements(self):
@@ -236,6 +241,7 @@ class ProcessSubscription(TimeStampedUUIDModel):
     class Kind(models.TextChoices):
         MESSAGE = "MESSAGE", _("Message")
         TIMER = "TIMER", _("Timer")
+        EVENT = "EVENT", _("Record event")
 
     instance = models.ForeignKey(ProcessInstance, on_delete=models.PROTECT, related_name="subscriptions")
     # The waiting token of a catch event, or the host's token of a boundary.

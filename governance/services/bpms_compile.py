@@ -19,7 +19,7 @@ from django.utils.translation import gettext as _
 from core.models import AccessRole, Capability, OrganizationUnit
 from governance import models as m
 from governance.bpms_models import RESERVED_VARIABLES, reserved_problem, unit_line, usable_connectors
-from governance.services import bpmn_ids
+from governance.services import bpmn_ids, bpms_events
 from governance.services.bpms_expr import (
     ExpressionError,
     check,
@@ -60,8 +60,6 @@ ALLOWED = FLOW_NODES | {
     *("errorEventDefinition", "definitions"),
 }
 TIMERS = {"timeDate": "date", "timeDuration": "duration", "timeCycle": "cycle"}
-RECORD_TRIGGERS = {"record.created", "record.updated"}
-OBJECT_TYPES = {"work.task", "work.project", "governance.changeassessment", "governance.contract"}
 ACTIONS = {"set", "notify", "createTask", "updateRecord", "http"}
 REQUIRED_PARAMS = {"notify": ("to", "title"), "createTask": ("title", "to"), "updateRecord": ("action",)}
 METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
@@ -457,19 +455,15 @@ def _event(element, kind, scope, messages, errors, fail):
         _attr(element, "objectType"),
         _attr(element, "filter"),
     )
-    if kind == "startEvent" and not scope:
-        if event_type == "message" and trigger not in {None, "task.created"}:
-            fail(ident, _("A message start takes only the “task created” trigger."))
-        elif event_type == "conditional" and (
-            trigger not in RECORD_TRIGGERS or object_type not in OBJECT_TYPES
-        ):
-            fail(ident, _("Choose the record event (created or updated) and a supported record type."))
-        elif event_type not in {"message", "conditional"} and trigger:
-            fail(ident, _("Only message and conditional start events take a trigger."))
-        if template and not _exists(TaskTemplate, pk=template, active=True):
-            fail(ident, _("No active task template has this id."))
-    elif trigger:
-        fail(ident, _("Only message and conditional start events take a trigger."))
+    if not (kind == "startEvent" and event_type == "conditional"):  # a top-level one: see ``allowed``
+        if trigger or object_type or template:
+            fail(ident, _("Only record events take a record type."))
+    elif trigger not in bpms_events.triggers(object_type, start=True):
+        fail(ident, _("Choose the record type, the event and its value."))
+    elif template and object_type != "work.task":
+        fail(ident, _("Only task events take a task template."))
+    elif template and not _exists(TaskTemplate, pk=template, active=True):
+        fail(ident, _("No active task template has this id."))
     if event_type is None:
         return None
     event = {
@@ -514,11 +508,9 @@ def _event(element, kind, scope, messages, errors, fail):
                     )
                 elif start and (problem := start_due(event["timer"])[1]):
                     fail(ident, problem)
-    elif event_type == "conditional":
+    elif event_type == "conditional":  # a record event; its condition is optional
         event["condition"] = _text(definition.find("b:condition", NS)) or None
-        if not event["condition"]:
-            fail(ident, _("Enter the condition."))
-        else:
+        if event["condition"]:
             try:
                 check(event["condition"])
             except ValidationError as exc:
@@ -682,12 +674,7 @@ def deploy(revision, *, unit, owner=None):
     for ident in graph["starts"]:
         event = graph["nodes"][ident]["event"] or {"type": None}
         values = {"kind": m.ProcessStartTrigger.Kind.NONE}
-        if event["type"] == "message" and event["trigger"]:
-            values = {
-                "kind": event["trigger"],
-                "filter": {"template": event["filter"]} if event["filter"] else {},
-            }
-        elif event["type"] == "message":
+        if event["type"] == "message":
             values = {"kind": m.ProcessStartTrigger.Kind.MESSAGE, "message_name": event["message"]}
         elif event["type"] == "timer":
             due, problem = start_due(event["timer"], deployment)
@@ -696,9 +683,11 @@ def deploy(revision, *, unit, owner=None):
             values = {"kind": m.ProcessStartTrigger.Kind.TIMER, "next_due": due}
         elif event["type"] == "conditional":
             values = {
-                "kind": event["trigger"],
+                "kind": m.ProcessStartTrigger.Kind.EVENT,
                 "object_type": event["object_type"],
-                "condition": event["condition"],
+                "message_name": event["trigger"],
+                "filter": {"template": event["filter"]} if event["filter"] else {},
+                "condition": event["condition"] or "",
             }
         m.ProcessStartTrigger.objects.create(deployment=deployment, element_id=ident, **values)
     return deployment

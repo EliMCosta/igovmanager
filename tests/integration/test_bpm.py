@@ -1791,7 +1791,7 @@ def test_a_save_that_takes_no_number_leaves_the_process_unaudited(actors, proces
 
 
 def _executable(*, performer="owner"):
-    """Four top-level starts (a person, a task created, a timer cycle, a record updated) into one task."""
+    """Four top-level starts (a person, a message, a timer cycle, a record event) into one task."""
     task = {"govtic__performer": performer} if performer else {}
     body = (
         element("startEvent", "SE-0951")
@@ -1799,7 +1799,6 @@ def _executable(*, performer="owner"):
             "startEvent",
             "SE-0952",
             '<bpmn:messageEventDefinition id="MED_1" messageRef="MSG-0950" />',
-            govtic__trigger="task.created",
         )
         + element(
             "startEvent",
@@ -1810,8 +1809,8 @@ def _executable(*, performer="owner"):
             "startEvent",
             "SE-0954",
             '<bpmn:conditionalEventDefinition id="CED_1"><bpmn:condition xsi:type="bpmn:tFormalExpression">'
-            "record.status == 'DONE'</bpmn:condition></bpmn:conditionalEventDefinition>",
-            govtic__trigger="record.updated",
+            "record.priority == 'HIGH'</bpmn:condition></bpmn:conditionalEventDefinition>",
+            govtic__trigger="state:status:DONE",
             govtic__objectType="work.task",
         )
         + element("userTask", "UT-0955", name="Handle", **task)
@@ -1861,14 +1860,18 @@ def test_approving_an_executable_to_be_deploys_it_live_from_owner_adoption(actor
     triggers = {t.element_id: t for t in deployment.triggers.all()}
     assert {key: t.kind for key, t in triggers.items()} == {
         "SE-0951": "none",
-        "SE-0952": "task.created",
+        "SE-0952": "message",
         "SE-0953": "timer",
-        "SE-0954": "record.updated",
+        "SE-0954": "event",
     }
+    assert triggers["SE-0952"].message_name == "Intake"
     assert triggers["SE-0953"].next_due > timezone.now()
-    assert (triggers["SE-0954"].object_type, triggers["SE-0954"].condition) == (
+    event = triggers["SE-0954"]
+    assert (event.object_type, event.message_name, event.filter, event.condition) == (
         "work.task",
-        "record.status == 'DONE'",
+        "state:status:DONE",
+        {},
+        "record.priority == 'HIGH'",
     )
     assert not deployment.is_live
     with pytest.raises(ValidationError):

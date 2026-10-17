@@ -173,12 +173,10 @@ def waited_messages(processes):
     for code, graph in deployments.values_list("process__code", "graph"):
         for node in graph["nodes"].values():
             event = node["event"] or {}
-            # A start with a trigger waits for its record or task event, not for a message by name.
             if (
                 node["kind"] in {"startEvent", "receiveTask", "intermediateCatchEvent", "boundaryEvent"}
                 and event.get("type") == "message"
                 and event.get("message")
-                and not event.get("trigger")
             ):
                 names.setdefault(code, set()).add(event["message"])
     return {code: sorted(found) for code, found in names.items()}

@@ -171,30 +171,48 @@ def test_start_events_and_triggers():
             root=MESSAGE,
         )
 
+    def on(object_type, trigger, inner='<bpmn:conditionalEventDefinition id="CD_1" />', **attributes):
+        return start(inner, govtic__objectType=object_type, govtic__trigger=trigger, **attributes)
+
     message = '<bpmn:messageEventDefinition id="MD_1" messageRef="MSG-0050" />'
     conditional = (
         '<bpmn:conditionalEventDefinition id="CD_1"><bpmn:condition xsi:type="bpmn:tFormalExpression">'
-        "record.status == 'open'</bpmn:condition></bpmn:conditionalEventDefinition>"
+        "record.status == 'NORMAL'</bpmn:condition></bpmn:conditionalEventDefinition>"
     )
     for valid in (
         start(),
         start(message),
-        start(message, govtic__trigger="task.created"),
         start(TIMER.replace("timeDuration", "timeCycle").format("R2/PT1H")),
-        start(conditional, govtic__trigger="record.updated", govtic__objectType="work.task"),
+        on("work.task", "created"),  # a condition is optional
+        on("work.task", "received"),
+        on("governance.contract", "state:renewal_decision:RENEW", conditional),
+        on("governance.contract", "date:current_end_date:-90"),
+        on("integrations.operationalrecord", "state:kind:INCIDENT"),
     ):
         compile_model(valid, unit=None)
-    for invalid in (
-        start(govtic__trigger="task.created"),
-        start(message, govtic__trigger="record.created", govtic__objectType="work.task"),
-        start(conditional),
-        start(conditional, govtic__trigger="record.created"),
-        start(conditional, govtic__trigger="record.created", govtic__objectType="core.user"),
-        start(
-            conditional.replace("record.status == 'open'", "record.__class__"),
-            govtic__trigger="record.created",
-            govtic__objectType="work.task",
+    record_type = "SE-0001: Only record events take a record type."
+    choose = "SE-0001: Choose the record type, the event and its value."
+    for invalid, expected in (
+        (start(govtic__trigger="created"), record_type),
+        (start(message, govtic__trigger="created"), record_type),  # a message start is only that
+        (start(message, govtic__objectType="work.task"), record_type),
+        (start(govtic__filter="5c3a8bd5-9d0f-4a3c-8f4e-2f1d6c1b7a90"), record_type),
+        (start('<bpmn:conditionalEventDefinition id="CD_1" />'), choose),
+        (start(conditional, govtic__trigger="created"), choose),  # no type
+        (on("core.user", "created"), choose),  # not a type of the catalog
+        (on("work.task", "updated"), choose),  # not an event
+        (on("work.task", "state:status:OPEN"), choose),  # not a value of the field
+        (on("work.task", "state:title:Request"), choose),  # not a state field
+        (on("governance.contract", "received"), choose),  # nobody receives a contract
+        (on("governance.contract", "date:current_end_date:-5"), choose),  # not an offset
+        (
+            on("governance.contract", "created", govtic__filter="5c3a8bd5-9d0f-4a3c-8f4e-2f1d6c1b7a90"),
+            "SE-0001: Only task events take a task template.",
         ),
+    ):
+        assert errors(invalid) == [expected]
+    for invalid in (
+        on("work.task", "created", conditional.replace("record.status == 'NORMAL'", "record.__class__")),
         start('<bpmn:signalEventDefinition id="SG_1" />'),
         start(message + TIMER.format("PT1H")),
     ):
@@ -318,7 +336,7 @@ def test_lane_performer_is_inherited():
 def test_bpmn_js_reads_the_govtic_extension():
     xml = definitions(
         chain(
-            ("startEvent", "SE-0001", {"govtic__trigger": "task.created"}),
+            ("startEvent", "SE-0001", {"govtic__trigger": "created", "govtic__objectType": "work.task"}),
             element(
                 "userTask",
                 "UT-0002",
@@ -527,9 +545,10 @@ def test_graph_of_a_sample_model(unit):
         + element(
             "startEvent",
             "SE-0001",
-            '<bpmn:messageEventDefinition id="MD_1" messageRef="MSG-0050" />',
+            '<bpmn:conditionalEventDefinition id="CD_1" />',
             name="Intake task created",
-            govtic__trigger="task.created",
+            govtic__trigger="created",
+            govtic__objectType="work.task",
             govtic__filter=str(template.pk),
         )
         + element(
@@ -576,14 +595,14 @@ def test_graph_of_a_sample_model(unit):
     assert graph["boundaries"] == {"UT-0002": ["BE-0003"]}
     assert graph["flows"]["SF-0015"] == {"src": "GX-0004", "dst": "GP-0005", "cond": "amount > 10"}
     assert nodes["SE-0001"]["event"] == {
-        "type": "message",
-        "message": "Request received",
+        "type": "conditional",
+        "message": None,
         "correlation": None,
         "timer": None,
         "condition": None,
         "error_code": None,
-        "trigger": "task.created",
-        "object_type": None,
+        "trigger": "created",
+        "object_type": "work.task",
         "filter": str(template.pk),
     }
     assert nodes["UT-0002"] == {

@@ -139,6 +139,7 @@ class PlanningDemand(ValidatedRecord):
         "governance.GovernanceDecision", on_delete=models.PROTECT, null=True, blank=True, editable=False
     )
     state = models.CharField(
+        gettext_lazy("State"),
         max_length=16,
         default="OPEN",
         editable=False,

@@ -1,0 +1,118 @@
+import json
+
+import pytest
+from django.apps import apps
+from django.contrib.auth import get_user_model
+from django.db import models
+
+from core.models import OrganizationUnit
+from governance.bpms_models import ProcessInstance
+from governance.services.bpms_events import (
+    CATALOG,
+    OFFSETS,
+    choices,
+    describe,
+    holds,
+    raised,
+    record,
+    triggers,
+)
+
+
+@pytest.mark.parametrize("object_type", sorted(CATALOG))
+def test_the_catalog_names_real_fields(object_type):
+    source, meta = CATALOG[object_type], apps.get_model(object_type)._meta
+    fields = {name: meta.get_field(name) for name in source.fields}  # each one exists
+    person = [source.person] if source.person else []
+    assert {*source.states, *source.dates, *person, *source.ended, "unit"} <= set(fields)
+    assert fields["unit"].related_model is OrganizationUnit
+    for name in source.states:
+        assert fields[name].choices, name
+    for name in source.dates:  # a DateTimeField is a DateField too
+        assert isinstance(fields[name], models.DateField), name
+    if source.person:
+        assert fields[source.person].related_model is get_user_model()
+    for name, values in source.ended.items():
+        assert set(values) <= {value for value, _label in fields[name].flatchoices}, name
+
+
+def test_a_write_raises_its_creation_its_person_and_its_new_states():
+    new = {"title": "Request", "status": "TODO", "priority": "NORMAL", "assignee": None}
+    assert raised("work.task", {}, new, created=True) == {
+        "created",
+        "state:status:TODO",
+        "state:priority:NORMAL",
+    }
+    assert raised("work.task", new, {**new, "title": "Renamed"}, created=False) == set()
+    claimed = {**new, "assignee": 7}
+    assert raised("work.task", new, claimed, created=False) == {"received"}  # assignment or claim
+    assert raised("work.task", claimed, {**claimed, "assignee": 8}, created=False) == {"received"}
+    assert raised("work.task", claimed, new, created=False) == set()  # back to the pool
+    assert raised("work.task", claimed, {**claimed, "status": "DONE"}, created=False) == {"state:status:DONE"}
+    assert "received" in raised("work.task", {}, claimed, created=True)
+    assert raised("core.organizationunit", {}, {"code": "IT"}, created=True) == set()
+    assert raised("work.task", new, {}, created=False) == set()  # a delete: nothing after
+
+
+def test_a_record_keeps_its_whitelisted_fields_with_amounts_as_numbers():
+    values = {"number": "7", "current_value": "1500.0000", "notes": "Call Ana", "final_objectives": "Met"}
+    whole = record("governance.contract", values)
+    assert set(whole) == set(CATALOG["governance.contract"].fields)
+    assert whole["current_value"] == 1500 and isinstance(whole["current_value"], int)
+    assert record("governance.contract", {**values, "current_value": "1500.5000"})["current_value"] == 1500.5
+    assert record("governance.contract", {"current_value": None})["current_value"] is None
+    assert whole["number"] == "7" and whole["object"] is None
+
+
+def test_the_events_of_a_type_and_their_words():
+    starts = triggers("governance.contract", start=True)
+    assert {
+        "created",
+        "state:renewal_decision:RENEW",
+        "state:phase:CLOSED",
+        "date:current_end_date:-90",
+    } <= starts
+    assert not {"received", "state:status:EXPIRED", "date:current_end_date:-5"} & starts
+    waits = triggers("work.task", start=False)
+    assert {"received", "state:status:DONE", "state:priority:HIGH"} <= waits
+    assert not {"created", "date:due_date:-7"} & waits
+    assert {f"date:deadline:{days}" for days in OFFSETS} <= triggers("work.task", start=True)
+    assert triggers("core.user", start=True) == set()
+    assert describe("governance.contract", "state:renewal_decision:RENEW") == (
+        "Contract · Renewal decision becomes · Renew"
+    )
+    assert describe("work.task", "received") == "Task · received"
+    assert describe("work.task", "created") == "Task · created"
+    assert describe("governance.contract", "date:current_end_date:-90") == (
+        "Contract · 90 days before Current end date"
+    )
+    assert describe("work.task", "date:due_date:1") == "Task · 1 day after Due date"
+    assert describe("work.task", "date:deadline:0") == "Task · Deadline is today"
+    assert describe("integrations.operationalrecord", "state:kind:INCIDENT") == (
+        "GLPI ticket · Kind becomes · Incident"
+    )
+    assert describe("work.task", "state:status:GONE") == "state:status:GONE"  # not, or no longer, an event
+
+
+def test_the_modeler_choices():
+    data = json.loads(json.dumps(choices()))
+    assert data["offsets"] == list(OFFSETS)
+    assert list(data["types"]) == list(CATALOG)
+    task = data["types"]["work.task"]
+    assert (task["label"], task["moments"]) == ("Task", ["created", "received"])
+    assert task["states"]["status"]["label"] == "Status"
+    assert ["DONE", "Completed"] in task["states"]["status"]["values"]
+    assert task["dates"] == {"due_date": "Due date", "deadline": "Deadline"}
+    assert data["types"]["governance.contract"]["moments"] == ["created"]
+
+
+def test_whether_a_record_already_holds_an_event():
+    assert holds("work.task", "received", {"assignee": 3})
+    assert not holds("work.task", "received", {"assignee": None})
+    assert holds("work.task", "state:status:DONE", {"status": "DONE"})
+    assert not holds("work.task", "state:status:DONE", {"status": "TODO"})
+
+
+def test_an_instance_is_titled_by_its_record_else_its_business_key():
+    assert ProcessInstance(variables={"record": {"label": "Hosting"}}, business_key="7").title == "Hosting"
+    assert ProcessInstance(variables={}, business_key="7").title == "7"

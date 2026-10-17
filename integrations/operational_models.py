@@ -14,6 +14,7 @@ class OperationalRecord(ManagedRecord):
     )
     external_id = models.CharField(max_length=120)
     kind = models.CharField(
+        _("Kind"),
         max_length=12,
         choices=[
             ("INCIDENT", _("Incident")),

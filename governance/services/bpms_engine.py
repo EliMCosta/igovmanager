@@ -30,11 +30,10 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from core.audit import audit_actor_id
+from core.audit import audit_actor_id, serialize_instance
 from core.audit import digest as audit_digest
 from core.models import (
     AccessRole,
-    AuditEvent,
     BackgroundJob,
     Capability,
     CapabilityCode,
@@ -60,7 +59,7 @@ from governance.bpms_models import (
     usable_connectors,
 )
 from governance.release_models import ReleaseStage
-from governance.services import bpm, bpms_projection
+from governance.services import bpm, bpms_events, bpms_projection
 from governance.services.bpmn_ids import display_code
 from governance.services.bpms_compile import start_due
 from governance.services.bpms_expr import (
@@ -524,91 +523,100 @@ def _deliver(payload):
         return {"refused": exc.messages[0]}
 
 
-# Application-event and conditional starts ---------------------------------------------------
+# Record-event starts ------------------------------------------------------------------------
 
-# What a record event hands to the process it starts (``record`` variable) and its condition.
-TRIGGER_FIELDS = {
-    "work.task": [
-        *("title", "status", "priority", "kind", "unit", "project", "template", "assignee"),
-        *("start_date", "due_date"),
-    ],
-    "work.project": [
-        *("code", "title", "status", "priority", "unit", "manager", "planned_start", "planned_end"),
-        "completed_at",
-    ],
-    "governance.changeassessment": [
-        *("title", "status", "unit", "change_type", "owner", "requester", "likelihood", "impact_score"),
-        *("planned_start", "planned_end"),
-    ],
-    "governance.contract": [
-        *("number", "year", "object", "status", "phase", "unit", "supplier", "current_value"),
-        *("current_end_date", "active"),
-    ],
+TRIGGER_EVENTS = {
+    (object_type, action) for object_type in bpms_events.CATALOG for action in ("CREATE", "UPDATE")
 }
-RECORD_KINDS = {"CREATE": "record.created", "UPDATE": "record.updated"}
-TRIGGER_EVENTS = {(object_type, action) for object_type in TRIGGER_FIELDS for action in RECORD_KINDS}
-
-
-def _record(object_type, values):
-    return {field: values.get(field) for field in TRIGGER_FIELDS[object_type]}
-
-
-def _condition(trigger, object_type, values):
-    try:
-        return bool(evaluate(trigger.condition, {"record": _record(object_type, values)}))
-    except ExpressionError:
-        return False
 
 
 def observe(event):
     """Audit observer: enqueues the starts an audited record event triggers.
 
-    It runs inside the writer's transaction, so it only reads one indexed query of triggers,
-    evaluates conditions and enqueues jobs. If it fails, ``core.audit`` keeps the audit row and the
-    start is missed: v1 does not replay triggers from the audit log.
+    It runs inside the writer's transaction while the audit trail's locks are held, so it costs nothing
+    unless the write raises an event of the catalog (most saves, such as a title edit, raise none), and then
+    one indexed read of the live triggers; the start job checks the rest. If it fails, ``core.audit`` keeps
+    the audit row and the start is missed: v1 does not replay triggers from the audit log.
     """
-    if (event.object_type, event.action) not in TRIGGER_EVENTS or ENGINE_WRITING.get():
-        return  # records the engine creates or changes never start processes
-    if event.after.get("source_type") == SOURCE:  # nor do its own tasks
+    if ENGINE_WRITING.get() or event.after.get("source_type") == SOURCE:
+        return  # records the engine creates or changes never start processes, nor do its own tasks
+    keys = bpms_events.raised(event.object_type, event.before, event.after, created=event.action == "CREATE")
+    if not keys:
         return
-    kinds = Q(kind=RECORD_KINDS[event.action], object_type=event.object_type)
-    if event.object_type == "work.task" and event.action == "CREATE":
-        kinds |= Q(kind=Starts.TASK_CREATED)
-    for trigger in live_triggers().filter(kinds):
-        if trigger.filter.get("template") not in (None, event.after.get("template")):
-            continue
-        if trigger.condition and not (
-            _condition(trigger, event.object_type, event.after)
-            and (event.action == "CREATE" or not _condition(trigger, event.object_type, event.before))
-        ):
-            continue
-        _enqueue(
-            f"bpms-trigger:{trigger.pk}:{event.pk}",
-            kind="trigger",
-            trigger=str(trigger.pk),
-            audit_event=event.pk,
+    for trigger in live_triggers().filter(
+        kind=Starts.EVENT, object_type=event.object_type, message_name__in=keys
+    ):
+        if trigger.filter.get("template") in (None, event.after.get("template")):
+            _enqueue(
+                f"bpms-trigger:{trigger.pk}:{event.pk}",
+                kind="trigger",
+                trigger=str(trigger.pk),
+                record=event.object_id,
+                actor=event.actor_id,
+                start=f"bpms-trigger-start:{trigger.pk}:{event.pk}",
+            )
+
+
+def _condition(trigger, process, values):
+    """Whether the trigger's condition holds over the record's ``values``. One that cannot be evaluated is
+    false, and its error (never the record's data) goes to the process owner once a day."""
+    try:
+        return bool(evaluate(trigger.condition, {"record": values}))
+    except ExpressionError as exc:
+        logger.warning("The condition of %s of process %s fails: %s", trigger.element_id, process.pk, exc)
+        notify(
+            process.owner,
+            key=f"bpms-condition:{process.pk}:{trigger.element_id}:{timezone.localdate()}",
+            title=format_lazy(
+                gettext_lazy("Start condition failed: {value0}"),
+                value0=display_code(process, trigger.element_id),
+            ),
+            message=str(exc),
+            link=reverse("management:process-detail", args=[process.pk]) + "#execution",
+            severity=NotificationSeverity.WARNING,
         )
+        return False
+
+
+def _refusal(trigger, process, record):
+    """Why a record event does not reach ``process`` through ``trigger``, the first failing check as a plain
+    sentence, or "". The condition is evaluated over the saved record."""
+    if getattr(record, "source_type", "") == SOURCE:
+        return _("Tasks of process instances start no processes.")
+    if not _sees(process, record.unit_id):
+        return _("The record is outside the process unit and the units below it.")
+    if trigger.filter.get("template") not in (None, str(getattr(record, "template_id", ""))):
+        return _("The task is of another template.")
+    if trigger.condition and not _condition(
+        trigger, process, bpms_events.record(trigger.object_type, serialize_instance(record))
+    ):
+        return _("The condition does not hold.")
+    return ""
 
 
 def _triggered(payload):
-    """A trigger job starts its instance while the trigger's deployment is still live and startable."""
+    """A trigger job starts its instance while the trigger's deployment is still live and startable and the
+    record, as saved now, still passes the trigger's checks."""
     trigger = m.ProcessStartTrigger.objects.select_related("deployment").get(pk=payload["trigger"])
-    event = AuditEvent.objects.select_related("actor").get(pk=payload["audit_event"])
     process = m.ITProcess.objects.select_for_update().get(pk=trigger.deployment.process_id)
-    if _deployment(process, is_test=False)[0] != trigger.deployment or not _sees(
-        process, event.after.get("unit")
-    ):
-        return {"skipped": True}
-    key = f"bpms-trigger-start:{trigger.pk}:{event.pk}"
+    record = apps.get_model(trigger.object_type).objects.filter(pk=payload["record"]).first()
+    if record is None:
+        return {"skipped": _("The record no longer exists.")}
+    deployment, blocker = _deployment(process, is_test=False)
+    if deployment != trigger.deployment:
+        return {"skipped": blocker or _("Another version of the process is in force.")}
+    if refusal := _refusal(trigger, process, record):
+        return {"skipped": refusal}
+    key = payload["start"]
     if started := BackgroundJob.objects.filter(unique_key=key).values_list("payload", flat=True).first():
         return {"instance": started["instance"]}  # the job ran again after its start committed
     instance = _start_at(
         trigger.deployment,
         trigger.element_id,
-        actor=event.actor,
-        variables={"record": _record(event.object_type, event.after)},
-        business_key=event.object_id,
-        subject=apps.get_model(event.object_type).objects.filter(pk=event.object_id).first(),
+        actor=get_user_model().objects.filter(pk=payload["actor"]).first(),
+        variables={"record": bpms_events.payload(trigger, record)},
+        business_key=str(record.pk),
+        subject=record,
         key=key,
     )
     return {"instance": str(instance.pk)}

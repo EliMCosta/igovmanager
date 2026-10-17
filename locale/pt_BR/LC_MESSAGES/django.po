@@ -69372,11 +69372,11 @@ msgstr "Um evento de início dentro de um subprocesso não tem gatilho."
 msgid "This kind of event is not supported in an executable process."
 msgstr "Este tipo de evento não é aceito em um processo executável."
 
-msgid "A message start takes only the “task created” trigger."
-msgstr "Um início por mensagem aceita só o gatilho “tarefa criada”."
+msgid "Only task events take a task template."
+msgstr "Só eventos de tarefa aceitam modelo de tarefa."
 
-msgid "Only message and conditional start events take a trigger."
-msgstr "Só eventos de início por mensagem ou condicionais têm gatilho."
+msgid "Only record events take a record type."
+msgstr "Só eventos de registro têm tipo de registro."
 
 msgid "Choose a message with a name."
 msgstr "Escolha uma mensagem com nome."
@@ -69396,8 +69396,8 @@ msgstr "Anexe este evento a uma tarefa, subprocesso ou atividade de chamada."
 msgid "An error boundary event interrupts its activity."
 msgstr "Um evento de borda de erro interrompe sua atividade."
 
-msgid "Choose the record event (created or updated) and a supported record type."
-msgstr "Escolha o evento do registro (criado ou atualizado) e um tipo de registro aceito."
+msgid "Choose the record type, the event and its value."
+msgstr "Escolha o tipo de registro, o evento e o seu valor."
 
 msgid "Set when this timer fires."
 msgstr "Defina quando este temporizador dispara."
@@ -69408,9 +69408,6 @@ msgstr "“%(element)s” não é aceito em um processo executável."
 
 msgid "Give this flow a condition or make it the default."
 msgstr "Dê uma condição a este fluxo ou torne-o o padrão."
-
-msgid "Enter the condition."
-msgstr "Informe a condição."
 
 msgid "Name every preset and parameter."
 msgstr "Dê nome a cada valor predefinido e parâmetro."
@@ -70092,3 +70089,58 @@ msgstr "Vezes"
 
 msgid "From 1 to 1,000 repetitions."
 msgstr "De 1 a 1.000 repetições."
+
+msgid "Record event"
+msgstr "Evento de registro"
+
+msgid "GLPI ticket"
+msgstr "Chamado do GLPI"
+
+#, python-format
+msgid "%(type)s · created"
+msgstr "%(type)s · criação"
+
+#, python-format
+msgid "%(type)s · received"
+msgstr "%(type)s · recebimento"
+
+#, python-format
+msgid "%(type)s · %(field)s becomes · %(value)s"
+msgstr "%(type)s · %(field)s passa a · %(value)s"
+
+#, python-format
+msgid "%(type)s · %(days)s day before %(field)s"
+msgid_plural "%(type)s · %(days)s days before %(field)s"
+msgstr[0] "%(type)s · %(days)s dia antes de %(field)s"
+msgstr[1] "%(type)s · %(days)s dias antes de %(field)s"
+
+#, python-format
+msgid "%(type)s · %(days)s day after %(field)s"
+msgid_plural "%(type)s · %(days)s days after %(field)s"
+msgstr[0] "%(type)s · %(days)s dia depois de %(field)s"
+msgstr[1] "%(type)s · %(days)s dias depois de %(field)s"
+
+#, python-format
+msgid "%(type)s · %(field)s is today"
+msgstr "%(type)s · %(field)s é hoje"
+
+msgid "Start condition failed: {value0}"
+msgstr "Falha na condição de início: {value0}"
+
+msgid "Tasks of process instances start no processes."
+msgstr "Tarefas de instâncias de processo não iniciam processos."
+
+msgid "The record is outside the process unit and the units below it."
+msgstr "O registro está fora da unidade do processo e das unidades abaixo dela."
+
+msgid "The task is of another template."
+msgstr "A tarefa é de outro modelo."
+
+msgid "The condition does not hold."
+msgstr "A condição não é atendida."
+
+msgid "The record no longer exists."
+msgstr "O registro não existe mais."
+
+msgid "Another version of the process is in force."
+msgstr "Outra versão do processo está vigente."

@@ -892,7 +892,7 @@ def test_the_modeler_offers_people_template_fields_waited_messages_and_operable_
     TaskFieldDefinition.objects.create(template=template, key="old", label="Old", active=False)
     retired = TaskTemplate.objects.create(name="Retired", active=False)
     TaskFieldDefinition.objects.create(template=retired, key="note", label="Note")
-    # The live version of TGT waits for "paid"; its task-created start takes no message by name.
+    # The live version of TGT waits for "paid"; its record-event start takes no message by name.
     adopt(
         actors,
         another(process, "TGT"),
@@ -906,12 +906,13 @@ def test_the_modeler_offers_people_template_fields_waited_messages_and_operable_
                 element(
                     "startEvent",
                     "SE-0714",
-                    '<bpmn:messageEventDefinition id="MED_1" messageRef="MSG-0002" />',
-                    govtic__trigger="task.created",
+                    '<bpmn:conditionalEventDefinition id="CED_1" />',
+                    govtic__trigger="created",
+                    govtic__objectType="work.task",
                 ),
                 ("endEvent", "EE-0715"),
             ),
-            root='<bpmn:message id="MSG-0001" name="paid" /><bpmn:message id="MSG-0002" name="task opened" />',
+            root='<bpmn:message id="MSG-0001" name="paid" />',
         ),
     )
     # Processes of the line the owner (actors[0]) cannot operate are not offered: approval refuses them.

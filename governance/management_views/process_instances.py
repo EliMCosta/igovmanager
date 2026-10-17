@@ -6,7 +6,6 @@ from collections import Counter
 from types import SimpleNamespace
 
 from django import forms
-from django.apps import apps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -35,6 +34,7 @@ from governance.forms import StyledModelForm
 from governance.management_views.common import _page, global_capabilities_required
 from governance.models import ITProcess
 from governance.services import bpms_engine as engine
+from governance.services import bpms_events
 from governance.services.audit_presentation import record_url
 from governance.services.bpmn_ids import display_code
 from governance.services.grc_journey import journey_url
@@ -55,13 +55,14 @@ def _back(instance):
 
 
 def _trigger_detail(trigger):
-    if trigger.message_name:
+    """A message start's message; a record event in words, with the task template it is limited to."""
+    if trigger.kind != ProcessStartTrigger.Kind.EVENT:
         return trigger.message_name
+    detail = bpms_events.describe(trigger.object_type, trigger.message_name)
     if template := trigger.filter.get("template"):
-        return TaskTemplate.objects.filter(pk=template).values_list("name", flat=True).first() or template
-    if trigger.object_type:
-        return apps.get_model(trigger.object_type)._meta.verbose_name
-    return ""
+        name = TaskTemplate.objects.filter(pk=template).values_list("name", flat=True).first() or template
+        detail = f"{detail} · {name}"
+    return detail
 
 
 def execution_context(user, process):

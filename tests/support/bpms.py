@@ -1,8 +1,9 @@
 """Executable process shortcuts for engine tests: a deployment in force, the engine job runner, an
-engine clock and timer elements."""
+engine clock, timer elements and record-event models."""
 
 from datetime import timedelta
 from unittest.mock import patch
+from xml.sax.saxutils import escape
 
 import pytest
 from django.utils import timezone
@@ -12,7 +13,7 @@ from core.models import AccessRole, BackgroundJob, Capability, JobStatus, RoleAs
 from governance import models as m
 from governance.services import bpm
 from tests.support.bpm import approve, start
-from tests.support.bpmn import element
+from tests.support.bpmn import chain, definitions, element
 from tests.support.planning_helpers import plan_execution
 from work import services as work
 
@@ -97,3 +98,19 @@ def timer(ident, kind, value):
 def boundary(ident, host, kind, value, *, cancel=True):
     options = {} if cancel else {"cancelActivity": "false"}
     return element("boundaryEvent", ident, timer(ident, kind, value), attachedToRef=host, **options)
+
+
+def record_event(object_type, trigger, *, condition="", template=None, then=()):
+    """A model started at SE-0801 by the record event ``trigger`` of ``object_type`` (a task of ``template``
+    only, when given, while ``condition`` holds), then ``then`` and the end EE-0809."""
+    condition = (
+        condition
+        and f'<bpmn:condition xsi:type="bpmn:tFormalExpression">{escape(condition)}</bpmn:condition>'
+    )
+    attributes = {"govtic__objectType": object_type, "govtic__trigger": trigger}
+    if template is not None:
+        attributes["govtic__filter"] = template.pk
+    definition = f'<bpmn:conditionalEventDefinition id="CED_1">{condition}</bpmn:conditionalEventDefinition>'
+    return definitions(
+        chain(element("startEvent", "SE-0801", definition, **attributes), *then, ("endEvent", "EE-0809"))
+    )
