@@ -9,6 +9,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import Role
+from governance.acquisition_forms import ReversalForm
+from governance.forms import ContractPerformanceReviewForm
 from governance.models import (
     AcceptanceRecommendation,
     Contract,
@@ -445,3 +447,22 @@ def test_submitting_a_deduction_above_the_gross_value_is_still_refused(unit, use
     review.save()
     with pytest.raises(ValidationError, match="cannot exceed the gross value"):
         submit_contract_review(review, inspector, approver)
+
+
+@pytest.mark.parametrize(
+    ("form_class", "absent", "present"),
+    [
+        (ContractPerformanceReviewForm, "deduction_amount", "summary"),
+        (ReversalForm, "quantity", "reason"),
+    ],
+)
+def test_error_keyed_to_a_field_the_form_lacks_becomes_a_form_error(form_class, absent, present):
+    form = form_class({})
+    assert form.errors and absent not in form.fields
+    form.add_error(
+        None,
+        ValidationError({absent: "Not on this form.", present: "Stays here.", "__all__": "Whole form."}),
+    )
+    assert (form.non_field_errors()[-2], form.non_field_errors()[-1]) == ("Not on this form.", "Whole form.")
+    assert form.errors[present][-1] == "Stays here."
+    assert absent not in form.errors
