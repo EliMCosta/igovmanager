@@ -122,9 +122,12 @@ class FinancialForecastViewSet(ScopedModelViewSet):
         return finance.forecasts_for(self.request.user, _request_action(self, self.request) or "read")
 
     def _validated_unit_id(self, serializer):
-        data = serializer.validated_data
-        contract = data.get("contract") or getattr(serializer.instance, "contract", None)
-        appropriation = data.get("appropriation") or getattr(serializer.instance, "appropriation", None)
+        # An explicit null clears the field: authorize the resulting state, not the stored one.
+        data, instance = serializer.validated_data, serializer.instance
+        contract = data["contract"] if "contract" in data else getattr(instance, "contract", None)
+        appropriation = (
+            data["appropriation"] if "appropriation" in data else getattr(instance, "appropriation", None)
+        )
         if contract is not None:
             return str(contract.unit_id)
         return str(appropriation.unit_id) if appropriation else ""
