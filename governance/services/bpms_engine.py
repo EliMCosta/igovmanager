@@ -1947,6 +1947,8 @@ def _update_record(token, params):
     instance = token.instance
     if (task := _subject_task(instance)) is None:
         raise ValidationError(_("This service task updates only the task its process instance is about."))
+    if not _sees(instance.process, task.unit_id):  # units and tasks move: checked again, as at its start
+        raise ValidationError(_("The record is outside the process unit and the units below it."))
     values = _scope_values(instance)
     action = value(params["action"], values)
     if not isinstance(action, str) or action not in TASK_ACTIONS:

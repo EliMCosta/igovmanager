@@ -449,13 +449,24 @@ def test_update_record_closes_a_request_whoever_holds_it(
     )
 
 
-def test_update_record_keeps_the_rules_of_the_task_workflow(actors, process):
-    """Only the permission and the performer checks give way: a move the task's state refuses is the error
-    SERVICE, as for anyone."""
-    deploy(actors, process, service("ST-0702", "updateRecord", params(action="reopen")), task_start=True)
-    request = Task.objects.create(unit=process.unit, title="Access request", assignee=actors[1])
+@pytest.mark.parametrize(
+    ("action", "elsewhere", "refusal"),
+    [
+        ("reopen", False, "Only completed task can be reopened."),
+        ("done", True, "The record is outside the process unit and the units below it."),
+    ],
+)
+def test_update_record_keeps_the_rules_of_the_task_workflow_and_the_reach_of_its_start(
+    actors, process, other_unit, action, elsewhere, refusal
+):
+    """Only the permission and the performer checks give way: a move the task's state refuses, or of a task
+    no longer in the process unit or a unit below it, where its event started the instance (units and tasks
+    move), is the error SERVICE."""
+    deploy(actors, process, service("ST-0702", "updateRecord", params(action=action)), task_start=True)
+    unit = other_unit if elsewhere else process.unit
+    request = Task.objects.create(unit=unit, title="Access request", assignee=actors[1])
     found = incident(begin(actors[1], process, about=request))
-    assert (found.kind, found.message) == ("SERVICE", "Only completed task can be reopened.")
+    assert (found.kind, found.message) == ("SERVICE", refusal)
     assert Task.objects.get(pk=request.pk).status == "TODO"
 
 
