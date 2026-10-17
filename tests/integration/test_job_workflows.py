@@ -629,8 +629,9 @@ def test_scheduler_enqueues_each_periodic_key_once_with_a_registered_handler():
     assert set(job_types) | {"release.dispatch"} <= set(handlers)
 
     assert "bpms.start_timers" in job_types
-    purge = BackgroundJob.objects.get(job_type="bpms.purge")  # once a day
-    assert purge.unique_key == f"bpms-purge:{timezone.localdate(now).isoformat()}"
+    for job_type, key in (("bpms.purge", "bpms-purge"), ("bpms.date_starts", "bpms-date-starts")):
+        daily = BackgroundJob.objects.get(job_type=job_type)  # once a day
+        assert daily.unique_key == f"{key}:{timezone.localdate(now).isoformat()}"
     tomorrow = now + timedelta(days=1)
     with patch("django.utils.timezone.now", return_value=tomorrow):
         # The GLPI sync is still pending.

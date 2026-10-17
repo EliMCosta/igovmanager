@@ -1,5 +1,5 @@
 """Executable process shortcuts for engine tests: a deployment in force, the engine job runner, an
-engine clock, timer elements and record-event models."""
+engine clock, timer elements, record-event models and record-event waits."""
 
 from datetime import timedelta
 from unittest.mock import patch
@@ -16,6 +16,7 @@ from tests.support.bpm import approve, start
 from tests.support.bpmn import chain, definitions, element
 from tests.support.planning_helpers import plan_execution
 from work import services as work
+from work.models import Task
 
 
 def implement(actors, process, xml):
@@ -35,8 +36,12 @@ def implement(actors, process, xml):
 
 def adopt(actors, process, xml):
     """``xml`` approved and adopted by the process owner (the non-critical path): its deployment is live."""
+    return go_live(actors, *implement(actors, process, xml))
+
+
+def go_live(actors, cycle, delivery):
+    """The process owner adopts the version ``cycle`` implements once ``delivery`` is done: it goes live."""
     author = actors[0]
-    cycle, delivery = implement(actors, process, xml)
     plan_execution(task=delivery.task)
     task = work.transition_task(actor=author, task=delivery.task, target_status="IN_PROGRESS")
     work.transition_task(actor=author, task=task, target_status="DONE")
@@ -100,17 +105,39 @@ def boundary(ident, host, kind, value, *, cancel=True):
     return element("boundaryEvent", ident, timer(ident, kind, value), attachedToRef=host, **options)
 
 
-def record_event(object_type, trigger, *, condition="", template=None, then=()):
-    """A model started at SE-0801 by the record event ``trigger`` of ``object_type`` (a task of ``template``
-    only, when given, while ``condition`` holds), then ``then`` and the end EE-0809."""
+def new_task(owner, **fields):
+    """A task of ``owner``'s unit assigned to them, saved as any record (its events reach the processes)."""
+    return Task.objects.create(unit=owner.role_assignments.get().unit, assignee=owner, **fields)
+
+
+def conditional(ident, condition=""):
+    """The conditional event definition of a record event of element ``ident``, with its optional condition."""
     condition = (
         condition
         and f'<bpmn:condition xsi:type="bpmn:tFormalExpression">{escape(condition)}</bpmn:condition>'
     )
+    return f'<bpmn:conditionalEventDefinition id="CED_{ident[-4:]}">{condition}</bpmn:conditionalEventDefinition>'
+
+
+def record_event(object_type, trigger, *, condition="", template=None, then=(), extra=""):
+    """A model started at SE-0801 by the record event ``trigger`` of ``object_type`` (a task of ``template``
+    only, when given, while ``condition`` holds), then ``then`` and the end EE-0809; ``extra`` holds more
+    elements and flows (boundaries)."""
     attributes = {"govtic__objectType": object_type, "govtic__trigger": trigger}
     if template is not None:
         attributes["govtic__filter"] = template.pk
-    definition = f'<bpmn:conditionalEventDefinition id="CED_1">{condition}</bpmn:conditionalEventDefinition>'
-    return definitions(
-        chain(element("startEvent", "SE-0801", definition, **attributes), *then, ("endEvent", "EE-0809"))
+    start = element("startEvent", "SE-0801", conditional("SE-0801", condition), **attributes)
+    return definitions(chain(start, *then, ("endEvent", "EE-0809")) + extra)
+
+
+def wait(ident, object_type, trigger, *, condition="", kind="intermediateCatchEvent", **attributes):
+    """A catch event (or a boundary, by ``kind``) waiting for the record event ``trigger`` of ``object_type``
+    while ``condition`` holds: of the record whose id ``govtic__correlation`` gives, else the instance's."""
+    return element(
+        kind,
+        ident,
+        conditional(ident, condition),
+        govtic__objectType=object_type,
+        govtic__trigger=trigger,
+        **attributes,
     )

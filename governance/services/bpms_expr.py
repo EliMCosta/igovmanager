@@ -30,6 +30,7 @@ FUNCTIONS = {
     "lower": lambda value: _kind(value, "str").lower(),
     "upper": lambda value: _kind(value, "str").upper(),
     "today": lambda: timezone.localdate().isoformat(),
+    "days": lambda moment, count: _days(moment, count),
 }
 NODES = (
     *(ast.Expression, ast.BoolOp, ast.UnaryOp, ast.Compare, ast.BinOp, ast.Constant, ast.Name),
@@ -67,6 +68,21 @@ def _kind_of(value):
     if isinstance(value, dict):
         return "dict"
     return "other"
+
+
+def _days(moment, count):
+    """``days(date, n)``: the ISO date ``n`` days after the ISO date or date-time ``moment`` (before it when ``n``
+    is negative); a date-time counts from its local date. days("2026-11-01", -30) is "2026-10-02"."""
+    try:
+        parsed = datetime.fromisoformat(_kind(moment, "str"))
+        if _kind(count, "number") != int(count):
+            raise ValueError(count)
+        day = timezone.localdate(parsed) if timezone.is_aware(parsed) else parsed.date()
+        return (day + timedelta(days=int(count))).isoformat()
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ExpressionError(
+            _("days() takes a date such as 2026-11-01 and a whole number of days.")
+        ) from exc
 
 
 def _parse(text):

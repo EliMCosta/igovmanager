@@ -21,6 +21,7 @@ from governance import models as m
 from governance.bpms_models import RESERVED_VARIABLES, reserved_problem, unit_line, usable_connectors
 from governance.services import bpmn_ids, bpms_events
 from governance.services.bpms_expr import (
+    CYCLE,
     ExpressionError,
     check,
     check_timer,
@@ -44,9 +45,9 @@ TASKS = {"task", "userTask", "manualTask", "serviceTask", "sendTask", "receiveTa
 ACTIVITIES = TASKS | {"callActivity", "subProcess"}
 EVENTS = {
     "startEvent": {None, "message", "timer", "conditional"},
-    "intermediateCatchEvent": {"message", "timer"},
+    "intermediateCatchEvent": {"message", "timer", "conditional"},
     "intermediateThrowEvent": {"message"},
-    "boundaryEvent": {"message", "timer", "error"},
+    "boundaryEvent": {"message", "timer", "error", "conditional"},
     "endEvent": {None, "error"},
 }
 FLOW_NODES = ACTIVITIES | set(EVENTS) | {"exclusiveGateway", "parallelGateway", "eventBasedGateway"}
@@ -321,7 +322,10 @@ def compile_model(xml, *, unit, owner=None):
                 elif target is None or _name(target) not in {"intermediateCatchEvent", "receiveTask"}:
                     fail(
                         flow,
-                        _("An event-based gateway leads only to message or timer events and receive tasks."),
+                        _(
+                            "An event-based gateway leads only to message, timer or record events and receive "
+                            "tasks."
+                        ),
                     )
         elif kind == "subProcess" and len(starts[ident]) != 1:
             fail(ident, _("A subprocess starts with exactly one start event without a trigger."))
@@ -455,9 +459,14 @@ def _event(element, kind, scope, messages, errors, fail):
         _attr(element, "objectType"),
         _attr(element, "filter"),
     )
-    if not (kind == "startEvent" and event_type == "conditional"):  # a top-level one: see ``allowed``
+    if event_type != "conditional":  # a start's is a top-level one, a wait's a catch or boundary: ``allowed``
         if trigger or object_type or template:
             fail(ident, _("Only record events take a record type."))
+    elif kind != "startEvent":  # a wait, for the record its correlation gives the id of, else the instance's
+        if trigger not in bpms_events.triggers(object_type, start=False):
+            fail(ident, _("Choose the record type and the event to wait for."))
+        if template:
+            fail(ident, _("Only start events take a task template."))
     elif trigger not in bpms_events.triggers(object_type, start=True):
         fail(ident, _("Choose the record type, the event and its value."))
     elif template and object_type != "work.task":
@@ -653,11 +662,12 @@ def _action(element, kind, fail, unit, line):
 def start_due(timer, deployment=None, after=None):
     """(due time, problem) of a timer start: its first one after ``after``, by default after it is armed.
 
-    A start is armed when its deployment is created (now, when a model is only being checked). A duration
-    and a cycle without a start count from that moment, each repetition being the arming plus that many
-    steps. ``deploy`` and ``bpms_engine._next_start`` both come through here, so the anchor is set only here.
+    A start is armed when its version goes live (``arm``), before that when its deployment is created (now,
+    when a model is only being checked). A duration and a cycle without a start count from that moment, each
+    repetition being the arming plus that many steps. ``deploy``, ``arm`` and ``bpms_engine._next_start`` all
+    come through here, so the anchor is set only here.
     """
-    anchor = deployment.created_at if deployment else timezone.now()
+    anchor = (deployment.adopted_at or deployment.created_at) if deployment else timezone.now()
     try:
         due = next_time(timer["kind"], timer["value"], after or anchor, anchor)
     except ExpressionError as exc:
@@ -691,3 +701,16 @@ def deploy(revision, *, unit, owner=None):
             }
         m.ProcessStartTrigger.objects.create(deployment=deployment, element_id=ident, **values)
     return deployment
+
+
+def arm(revision):
+    """The version of ``revision`` went live: its timer starts without a date of their own (a duration, a
+    cycle without a start) count from now (``start_due`` anchors them on the adoption); dates stay."""
+    deployment = m.ProcessDeployment.objects.filter(revision=revision).first()
+    triggers = deployment.triggers.filter(kind=m.ProcessStartTrigger.Kind.TIMER) if deployment else []
+    for trigger in triggers:
+        timer = deployment.graph["nodes"][trigger.element_id]["event"]["timer"]
+        dated = timer["kind"] == "date" or (timer["kind"] == "cycle" and CYCLE.match(timer["value"])["start"])
+        if not dated:
+            due = start_due(timer, deployment)[0]
+            m.ProcessStartTrigger.objects.filter(pk=trigger.pk).update(next_due=due)

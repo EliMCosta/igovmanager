@@ -502,6 +502,7 @@
     "export.generate": "Platform export mechanics; the report contents belong to the business process of the exported records.",
     "bpms.signal": "Runtime of executable process models; each deployed model documents its own workflow.",
     "bpms.start_timers": "Runtime of executable process models: timer starts; each deployed model documents its own workflow.",
+    "bpms.date_starts": "Runtime of executable process models: record date starts; each deployed model documents its own workflow.",
     "bpms.http": "Runtime of executable process models: connector calls; each deployed model documents its own workflow.",
     "bpms.purge": "Runtime of executable process models: retention of finished instance data; each deployed model documents its own workflow."
   },

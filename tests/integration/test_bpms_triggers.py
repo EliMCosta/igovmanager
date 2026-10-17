@@ -1,4 +1,5 @@
 from contextlib import contextmanager
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
@@ -6,19 +7,21 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.audit import audit_actor_id
-from core.jobs import handlers
+from core.jobs import handlers, load_handlers
 from core.models import AuditEvent, BackgroundJob, Notification
 from governance import models as m
 from governance.services import bpms_engine as engine
 from governance.services.bpms_events import CATALOG
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
-from tests.support.bpmn import chain, definitions, element
-from tests.support.bpms import adopt, implement, record_event, run_jobs
+from tests.support.bpmn import chain, definitions, element, flow
+from tests.support.bpms import adopt, conditional, implement, new_task, record_event, run_jobs
+from tests.support.bpms import clock as _fixture_clock
 from work import services as work
 from work.models import Task, TaskFieldDefinition, TaskTemplate
 
 actors = _fixture_actors
+clock = _fixture_clock
 process = _fixture_process
 
 pytestmark = pytest.mark.django_db
@@ -26,10 +29,6 @@ pytestmark = pytest.mark.django_db
 HIGH = record_event("work.task", "state:priority:HIGH")
 NOT_HELD = {"skipped": "The condition does not hold."}
 OUTSIDE = {"skipped": "The record is outside the process unit and the units below it."}
-
-
-def new_task(owner, **fields):
-    return Task.objects.create(unit=owner.role_assignments.get().unit, assignee=owner, **fields)
 
 
 @contextmanager
@@ -343,3 +342,136 @@ def test_a_root_unit_process_sees_no_record_of_another_root(actors, process, oth
     assert process.instances.get().subject_id == str(
         Task.objects.get(unit=None, title__startswith="Request").pk
     )
+
+
+# Date events ----------------------------------------------------------------------------------
+
+END = record_event("governance.contract", "date:current_end_date:-90")
+
+
+def contract(unit, number, end, **fields):
+    supplier = m.Supplier.objects.get_or_create(legal_name="Hosting Ltd")[0]
+    return m.Contract.objects.create(
+        number=number,
+        year=2026,
+        object="Hosting",
+        supplier=supplier,
+        unit=unit,
+        current_end_date=end,
+        **fields,
+    )
+
+
+def start_dates():
+    load_handlers()
+    result = handlers["bpms.date_starts"]({})
+    run_jobs()
+    return result
+
+
+def started(process):
+    return {instance.subject_id for instance in process.instances.all()}
+
+
+def test_a_date_event_starts_once_per_record_date_up_to_six_days_late(actors, process, unit, clock):
+    """90 days before the end: a contract whose day is today, or came up to six days ago (the worker was
+    down, the contract was registered late), starts once; a seventh day late, a later day or a closed
+    contract do not."""
+    adopt(actors, process, END)
+    clock.now = timezone.now()
+    today = timezone.localdate()
+    late = {days: contract(unit, str(days), today + timedelta(days=90 - days)) for days in (0, 6, 7, -1)}
+    contract(unit, "closed", today + timedelta(days=90), status="CLOSED")
+    assert start_dates() == {"enqueued": 2}
+    assert started(process) == {str(late[0].pk), str(late[6].pk)}
+    instance = process.instances.get(subject_id=str(late[0].pk))
+    assert (instance.state, instance.started_by, instance.business_key) == (
+        "COMPLETED",
+        None,
+        str(late[0].pk),
+    )
+    assert start_dates() == {"enqueued": 0}  # run again the same day
+    clock.now += timedelta(days=1)
+    assert start_dates() == {"enqueued": 1}
+    assert started(process) == {str(late[0].pk), str(late[6].pk), str(late[-1].pk)}
+    assert process.instances.count() == 3
+
+
+def test_a_date_event_starts_again_for_a_new_date_but_not_for_a_new_version(actors, process, unit, clock):
+    from governance.services import bpm
+
+    adopt(actors, process, END)
+    clock.now = timezone.now()
+    today = timezone.localdate()
+    renewed = contract(unit, "1", today + timedelta(days=90))
+    start_dates()
+    cycle = process.bpm_cycles.get()
+    bpm.transition(actors[1], cycle, "verify", evidence="Cases", version=cycle.version, outcome="EFFECTIVE")
+    adopt(actors, process, END)  # a new version in force, with the same start event
+    assert start_dates() == {"enqueued": 0}
+    renewed.current_end_date = today + timedelta(days=92)  # extended by two days
+    renewed.save()
+    clock.now += timedelta(days=2)
+    assert start_dates() == {"enqueued": 1}
+    assert process.instances.filter(subject_id=str(renewed.pk)).count() == 2
+
+
+def test_a_task_date_event_skips_engine_tasks_other_templates_and_finished_tasks(actors, process, clock):
+    owner = actors[0]
+    template = TaskTemplate.objects.create(name="Renewal")
+    adopt(actors, process, record_event("work.task", "date:due_date:0", template=template))
+    clock.now = timezone.now()
+    today = timezone.localdate()
+    due = new_task(owner, title="Due today", template=template, due_date=today)
+    new_task(owner, title="Another template", due_date=today)
+    new_task(owner, title="Done", template=template, due_date=today, status="DONE")
+    new_task(
+        owner,
+        title="Engine task",
+        template=template,
+        due_date=today,
+        source_type=engine.SOURCE,
+        source_object_id="x",
+        source_key=f"{engine.SOURCE}:x:UT-0001",
+    )
+    assert start_dates() == {"enqueued": 1}
+    assert started(process) == {str(due.pk)}
+
+
+def test_date_starts_wait_while_the_processes_module_is_disabled(actors, process, unit, clock):
+    from core.models import ModuleConfiguration
+
+    adopt(actors, process, END)
+    clock.now = timezone.now()
+    contract(unit, "1", timezone.localdate() + timedelta(days=90))
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["processes"]})
+    assert start_dates() == {"skipped": "processes module disabled"}
+    assert not process.instances.exists()
+    ModuleConfiguration.objects.filter(pk=1).update(disabled_keys=[])
+    clock.now += timedelta(days=1)
+    assert start_dates() == {"enqueued": 1}  # the window catches up
+
+
+def test_a_broken_date_event_does_not_hold_the_others_back(actors, process, unit, clock, caplog):
+    later = element(
+        "startEvent",
+        "SE-0802",
+        conditional("SE-0802"),
+        govtic__objectType="governance.contract",
+        govtic__trigger="date:current_end_date:-30",
+    )
+    deployment = adopt(
+        actors,
+        process,
+        record_event(
+            "governance.contract",
+            "date:current_end_date:-90",
+            extra=later + flow("SF-0803", "SE-0802", "EE-0809"),
+        ),
+    )
+    broken = deployment.triggers.filter(element_id="SE-0802")
+    assert broken.update(message_name="date:gone:-30") == 1  # a field its record type no longer has
+    clock.now = timezone.now()
+    contract(unit, "1", timezone.localdate() + timedelta(days=90))
+    assert start_dates() == {"enqueued": 1}
+    assert "Date start SE-0802" in caplog.text and process.instances.count() == 1

@@ -68852,8 +68852,12 @@ msgstr "Elija un error con código."
 msgid "Flows leaving an event-based gateway take no condition."
 msgstr "Los flujos que salen de una compuerta basada en eventos no tienen condición."
 
-msgid "An event-based gateway leads only to message or timer events and receive tasks."
-msgstr "Una compuerta basada en eventos lleva solo a eventos de mensaje o temporizador y a tareas de recepción."
+msgid ""
+"An event-based gateway leads only to message, timer or record events and "
+"receive tasks."
+msgstr ""
+"Una compuerta basada en eventos lleva solo a eventos de mensaje, temporizador "
+"o registro y a tareas de recepción."
 
 msgid "Process deployment"
 msgstr "Despliegue ejecutable del proceso"
@@ -69576,3 +69580,39 @@ msgstr "Otra versión del proceso está vigente."
 #, python-format
 msgid "The condition cannot be evaluated: %(error)s"
 msgstr "No se puede evaluar la condición: %(error)s"
+
+msgid "days() takes a date such as 2026-11-01 and a whole number of days."
+msgstr "days() recibe una fecha como 2026-11-01 y un número entero de días."
+
+msgid "Choose the record type and the event to wait for."
+msgstr "Elija el tipo de registro y el evento que se espera."
+
+msgid "Only start events take a task template."
+msgstr "Solo los eventos de inicio admiten plantilla de tarea."
+
+msgid "Wait condition failed: {value0}"
+msgstr "Falló la condición de espera: {value0}"
+
+msgid "The record changed again; the event no longer holds."
+msgstr "El registro cambió de nuevo y el evento ya no se cumple."
+
+#, python-format
+msgid ""
+"This instance isn't about a record of the type %(type)s: choose the record "
+"under Record."
+msgstr ""
+"Esta instancia no trata de un registro del tipo %(type)s: elija el registro "
+"en Registro."
+
+msgid "The record to wait for doesn't exist."
+msgstr "El registro que se espera no existe."
+
+msgid "A test run creates no records."
+msgstr "Una ejecución de prueba no crea registros."
+
+msgid "Process date starts"
+msgstr "Inicios de proceso por fecha"
+
+#, python-format
+msgid "next start %(when)s"
+msgstr "próximo inicio %(when)s"

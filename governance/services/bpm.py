@@ -1274,6 +1274,7 @@ def adopt_selected(cycle, actor, evidence):
         evidence=evidence,
         delivery_snapshot=cycle.approval_snapshot["deliveries"],
     )
+    bpms_compile.arm(cycle.selected)  # its timer starts count from going live, not from approval
     cycle.state = "MEASURE"
     if process.lifecycle == m.Lifecycle.PLANNED:
         process.lifecycle = m.Lifecycle.ACTIVE

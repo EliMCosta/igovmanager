@@ -62,6 +62,34 @@ def test_today_is_the_local_date():
 
 
 @pytest.mark.parametrize(
+    ("moment", "count", "expected"),
+    [
+        ("2026-11-01", -30, "2026-10-02"),
+        ("2026-11-01", 30.0, "2026-12-01"),  # a number field holds a float
+        ("2026-02-28", 1, "2026-03-01"),
+        ("2026-11-01T09:00:00", 0, "2026-11-01"),
+        ("2026-11-01T01:00:00+00:00", 0, "2026-10-31"),  # the local date: three hours behind
+        ("2026-11-01T01:00:00Z", 1, "2026-11-01"),
+    ],
+)
+def test_days_counts_days_from_a_date_or_a_date_time(moment, count, expected):
+    with timezone.override(ZoneInfo("America/Sao_Paulo")):
+        assert evaluate("days(when, n)", {"when": moment, "n": count}) == expected
+
+
+@pytest.mark.parametrize(
+    ("moment", "count"),
+    [("next week", 1), ("2026-13-01", 1), (None, 1), (20261101, 1), ("2026-11-01", "1"), ("2026-11-01", 1.5)]
+    + [("2026-11-01", True), ("9999-12-31", 1), ("2026-11-01", 10**15)],
+)
+def test_days_refuses_what_is_no_date_or_no_whole_number_of_days(moment, count):
+    with pytest.raises(
+        ExpressionError, match=re.escape("days() takes a date such as 2026-11-01 and a whole number of days.")
+    ):
+        evaluate("days(when, n)", {"when": moment, "n": count})
+
+
+@pytest.mark.parametrize(
     "text",
     [
         "__import__('os')",

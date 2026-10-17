@@ -20,7 +20,7 @@
     </div>
     <div>
       <dt>{% translate "Start triggers" %}</dt>
-      <dd>{% for trigger in bpms.triggers %}{{ trigger.get_kind_display }}{% if trigger.detail %}: {{ trigger.detail }}{% endif %}{% if trigger.endpoint %} (<code>POST {{ trigger.endpoint }}</code>){% endif %}{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</dd>
+      <dd>{% for trigger in bpms.triggers %}{{ trigger.get_kind_display }}{% if trigger.detail %}: {{ trigger.detail }}{% endif %}{% if trigger.endpoint %} (<code>POST {{ trigger.endpoint }}</code>){% endif %}{% if trigger.next_due %} ({% blocktranslate with when=trigger.next_due|date:"SHORT_DATETIME_FORMAT" %}next start {{ when }}{% endblocktranslate %}){% endif %}{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</dd>
     </div>{% endif %}
   </dl>
   {% if bpms.can_start %}

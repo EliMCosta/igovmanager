@@ -289,6 +289,15 @@ def bpms_start_timers(payload):
     return start_timers()
 
 
+@job_handler("bpms.date_starts")
+def bpms_date_starts(payload):
+    if not current_availability().enabled("processes"):
+        return {"skipped": "processes module disabled"}  # its seven-day window catches up once enabled
+    from governance.services.bpms_engine import start_dates
+
+    return start_dates()
+
+
 @job_handler("bpms.purge")
 def bpms_purge(payload):
     # Not gated on the processes module: retention applies to the data already held while it is disabled.

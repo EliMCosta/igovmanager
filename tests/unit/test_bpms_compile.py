@@ -115,7 +115,7 @@ def test_unsupported_elements_name_their_code(snippet, code):
 @pytest.mark.parametrize(
     ("middle", "root", "expected"),
     [
-        # A message end, a none throw, and conditional or error catches are not executable here.
+        # A message end, a none throw, and a conditional catch without its record event are not executable.
         ((element("endEvent", "EE-0020", '<bpmn:messageEventDefinition id="MD_1" />'),), "", "EE-0020"),
         ((("intermediateThrowEvent", "IT-0020"),), "", "IT-0020"),
         (
@@ -219,6 +219,96 @@ def test_start_events_and_triggers():
         assert errors(invalid)[0].startswith("SE-0001: ")
 
 
+CONDITIONAL = '<bpmn:conditionalEventDefinition id="CD_1" />'
+
+
+def test_catch_and_boundary_events_wait_for_record_events():
+    """A wait names a record type and an event that is no creation nor date; its correlation gives the id of
+    the record, else it is the instance's own; its condition is optional and it takes no task template."""
+
+    def catch(inner=CONDITIONAL, **attributes):
+        return simple(element("intermediateCatchEvent", "IC-0002", inner, **attributes))
+
+    def boundary(**attributes):
+        body = chain(
+            ("startEvent", "SE-0001"),
+            ("userTask", "UT-0002", {"govtic__performer": "starter"}),
+            ("endEvent", "EE-0099"),
+        )
+        body += element("boundaryEvent", "BE-0003", CONDITIONAL, attachedToRef="UT-0002", **attributes)
+        return definitions(body + element("endEvent", "EE-0098") + flow("SF-0004", "BE-0003", "EE-0098"))
+
+    done = {"govtic__objectType": "work.task", "govtic__trigger": "state:status:DONE"}
+    condition = (
+        '<bpmn:conditionalEventDefinition id="CD_1"><bpmn:condition xsi:type="bpmn:tFormalExpression">'
+        "record.priority == 'HIGH'</bpmn:condition></bpmn:conditionalEventDefinition>"
+    )
+    event = compile_model(catch(condition, govtic__correlation="created_task", **done), unit=None)["nodes"]
+    assert event["IC-0002"]["event"] == {
+        "type": "conditional",
+        "message": None,
+        "correlation": "created_task",
+        "timer": None,
+        "condition": "record.priority == 'HIGH'",
+        "error_code": None,
+        "trigger": "state:status:DONE",
+        "object_type": "work.task",
+        "filter": None,
+    }
+    assert compile_model(catch(**done), unit=None)["nodes"]["IC-0002"]["event"]["correlation"] is None
+    received = {"govtic__objectType": "work.task", "govtic__trigger": "received"}
+    for cancel in ("true", "false"):
+        graph = compile_model(boundary(cancelActivity=cancel, **received), unit=None)
+        assert graph["nodes"]["BE-0003"]["event"]["trigger"] == "received"
+        assert graph["nodes"]["BE-0003"]["cancel"] is (cancel == "true")
+    contract = {
+        "govtic__objectType": "governance.contract",
+        "govtic__trigger": "state:renewal_decision:RENEW",
+    }
+    compile_model(catch(**contract), unit=None)
+    choose = "Choose the record type and the event to wait for."
+    for refused in (
+        {},
+        {"govtic__trigger": "state:status:DONE"},  # no type
+        {"govtic__objectType": "work.task", "govtic__trigger": "created"},  # a wait takes no creation
+        {"govtic__objectType": "work.task", "govtic__trigger": "date:due_date:-1"},  # nor a date
+        {"govtic__objectType": "governance.contract", "govtic__trigger": "received"},
+        {"govtic__objectType": "work.task", "govtic__trigger": "state:status:OPEN"},
+    ):
+        assert errors(catch(**refused)) == [f"IC-0002: {choose}"]
+        assert errors(boundary(**refused)) == [f"BE-0003: {choose}"]
+    template = {"govtic__filter": "5c3a8bd5-9d0f-4a3c-8f4e-2f1d6c1b7a90"}
+    assert errors(catch(**done, **template)) == ["IC-0002: Only start events take a task template."]
+    assert errors(boundary(**done, **template)) == ["BE-0003: Only start events take a task template."]
+    assert errors(catch(govtic__correlation="a ** b", **done))[0].startswith("IC-0002: ")
+    throw = simple(element("intermediateThrowEvent", "IT-0002", CONDITIONAL, **done))
+    assert errors(throw)[0].startswith("IT-0002: ")
+
+
+def test_an_event_based_gateway_waits_for_a_record_event_or_a_timer():
+    record = element(
+        "intermediateCatchEvent",
+        "IC-0003",
+        CONDITIONAL,
+        govtic__objectType="work.task",
+        govtic__trigger="state:status:DONE",
+    )
+    body = (
+        element("startEvent", "SE-0001")
+        + element("eventBasedGateway", "GE-0002")
+        + record
+        + element("intermediateCatchEvent", "IC-0004", TIMER.format("PT1H"))
+        + element("endEvent", "EE-0005")
+        + flow("SF-0006", "SE-0001", "GE-0002")
+        + flow("SF-0007", "GE-0002", "IC-0003")
+        + flow("SF-0008", "GE-0002", "IC-0004")
+        + flow("SF-0009", "IC-0003", "EE-0005")
+        + flow("SF-0010", "IC-0004", "EE-0005")
+    )
+    graph = compile_model(definitions(body), unit=None)
+    assert graph["nodes"]["IC-0003"]["event"]["type"] == "conditional"
+
+
 @pytest.mark.django_db
 def test_a_task_event_is_limited_only_to_an_active_template():
     from work.models import TaskTemplate
@@ -302,7 +392,7 @@ def test_gateway_rules():
     compile_model(split("eventBasedGateway", events, root=MESSAGE), unit=None)
     direct = events.replace('targetRef="RC-0010"', 'targetRef="EE-0004"')
     assert (
-        "SF-0007: An event-based gateway leads only to message or timer events and receive tasks."
+        "SF-0007: An event-based gateway leads only to message, timer or record events and receive tasks."
         in errors(split("eventBasedGateway", direct, root=MESSAGE))
     )
 
@@ -379,6 +469,14 @@ def test_bpmn_js_reads_the_govtic_extension():
                 govtic__result="answer",
             ),
             ("sendTask", "SD-0004", {"govtic__targetProcess": "CAL", "govtic__message": "paid"}),
+            element(
+                "intermediateCatchEvent",
+                "IC-0005",
+                CONDITIONAL,
+                govtic__trigger="state:status:DONE",
+                govtic__objectType="work.task",
+                govtic__correlation="created_task",
+            ),
             ("endEvent", "EE-0099"),
         )
     )
@@ -388,11 +486,11 @@ def test_bpmn_js_reads_the_govtic_extension():
         f"const govtic = JSON.parse(readFileSync({json.dumps(str(ROOT / 'frontend/govtic-moddle.json'))}));"
         "let xml = ''; for await (const chunk of process.stdin) xml += chunk;"
         "const { rootElement, warnings } = await new BpmnModdle({ govtic }).fromXML(xml);"
-        "const [, task, call, send] = rootElement.rootElements[0].flowElements;"
+        "const [, task, call, send, wait] = rootElement.rootElements[0].flowElements;"
         "const pairs = e => e.extensionElements.values.map(v => [v.$type, v.name, v.value]);"
         "console.log(JSON.stringify({ warnings: warnings.map(w => w.message), performer: task.performer,"
         " due: task.dueIn, preset: pairs(task), result: call.result, params: pairs(call),"
-        " message: send.get('govtic:message') }));"
+        " message: send.get('govtic:message'), wait: [wait.trigger, wait.objectType, wait.correlation] }));"
     )
     result = subprocess.run(
         ["node", "--input-type=module", "-e", script], input=xml, capture_output=True, text=True, check=True
@@ -405,6 +503,7 @@ def test_bpmn_js_reads_the_govtic_extension():
         "result": "answer",
         "params": [["govtic:Param", "amount", "{total}"]],
         "message": "paid",
+        "wait": ["state:status:DONE", "work.task", "created_task"],
     }
 
 
@@ -709,15 +808,18 @@ def test_a_timer_start_must_still_fire(timer, value):
 
 
 def test_a_timer_start_is_counted_from_its_arming_by_one_helper():
-    """A duration and a cycle without a start count from the creation of the deployment, or from now when
-    a model is only being checked; every repetition is that moment plus that many steps."""
+    """A duration and a cycle without a start count from the moment the version went live, before that from
+    the creation of the deployment, or from now when a model is only being checked; every repetition is that
+    moment plus that many steps."""
 
     def at(*args):
         return datetime(*args, tzinfo=UTC)
 
-    deployment = SimpleNamespace(created_at=at(2026, 1, 31, 12))
+    deployment = SimpleNamespace(created_at=at(2025, 12, 1), adopted_at=at(2026, 1, 31, 12))
     cycle, duration = {"kind": "cycle", "value": "R3/P1M"}, {"kind": "duration", "value": "P1M"}
     with timezone.override(UTC):
+        approved = SimpleNamespace(created_at=at(2026, 1, 31, 12), adopted_at=None)  # not live yet
+        assert start_due(cycle, approved) == (at(2026, 2, 28, 12), None)
         assert start_due(cycle, deployment) == (at(2026, 2, 28, 12), None)
         assert start_due(cycle, deployment, at(2026, 2, 28, 12)) == (at(2026, 3, 31, 12), None)
         assert start_due(cycle, deployment, at(2026, 3, 31, 12)) == (at(2026, 4, 30, 12), None)
@@ -727,7 +829,7 @@ def test_a_timer_start_is_counted_from_its_arming_by_one_helper():
         with patch("django.utils.timezone.now", return_value=at(2026, 5, 31, 8)):
             assert start_due(cycle) == (at(2026, 6, 30, 8), None)  # checking a model: from now
         beyond = {"kind": "duration", "value": "P12M"}
-        assert start_due(beyond, SimpleNamespace(created_at=at(9999, 6, 1)))[0] is None
+        assert start_due(beyond, SimpleNamespace(created_at=at(9999, 6, 1), adopted_at=None))[0] is None
 
 
 @pytest.mark.parametrize("value", ["=wait", "{wait}", "P{months}M"])

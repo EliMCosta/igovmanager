@@ -21,7 +21,7 @@ from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
-from django.db import OperationalError, transaction
+from django.db import OperationalError, models, transaction
 from django.db.models import OuterRef, Q, Subquery
 from django.urls import reverse
 from django.utils import timezone
@@ -30,7 +30,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from core.audit import audit_actor_id
+from core.audit import audit_actor_id, serialize_instance
 from core.audit import digest as audit_digest
 from core.models import (
     AccessRole,
@@ -45,7 +45,7 @@ from core.models import (
     ServiceAccount,
 )
 from core.outbound import normalized_origin, pinned_request, resolve_destination
-from core.permissions import has_action_capability, unit_tree
+from core.permissions import has_action_capability, unit_tree, unit_tree_scope
 from core.review import notify, record_transition
 from governance import models as m
 from governance.bpms_models import (
@@ -195,7 +195,7 @@ def consent_problem(owner, target):
 
 
 def _enqueue(key, run_at=None, **payload):
-    BackgroundJob.enqueue(JOB, payload, unique_key=key, run_at=run_at)
+    return BackgroundJob.enqueue(JOB, payload, unique_key=key, run_at=run_at)
 
 
 def check_variables_size(variables):
@@ -332,6 +332,56 @@ def _next_start(trigger, after):
     cycle has run out."""
     timer = trigger.deployment.graph["nodes"][trigger.element_id]["event"]["timer"]
     return start_due(timer, trigger.deployment, after)[0]
+
+
+def start_dates():
+    """The daily bpms.date_starts job: a live date event (days before or after a record date) starts its
+    process for each record whose day came within the last seven days, which covers a worker that was down
+    and a record registered late. It takes no lock and only enqueues: the start job checks the rest, as for
+    any record event. Once per process, start event, record and date: a version adopted later starts no
+    second instance, and a date moved on (a contract extended) starts again."""
+    today, enqueued = timezone.localdate(), 0
+    with unit_tree_scope():
+        events = live_triggers().filter(kind=Starts.EVENT, message_name__startswith="date:")
+        for trigger in events.select_related("deployment__process"):
+            try:
+                with transaction.atomic():  # one broken trigger does not hold the others back
+                    enqueued += _start_dates(trigger, today)
+            except Exception:
+                logger.exception(
+                    "Date start %s of deployment %s failed.", trigger.element_id, trigger.deployment_id
+                )
+    return {"enqueued": enqueued}
+
+
+def _start_dates(trigger, today):
+    """How many start jobs of the date event ``trigger`` were enqueued today."""
+    process, enqueued = trigger.deployment.process, 0
+    _date, name, days = trigger.message_name.split(":")
+    due = today - timedelta(days=int(days))  # the record date whose event day is today
+    model = apps.get_model(trigger.object_type)
+    timed = isinstance(model._meta.get_field(name), models.DateTimeField)  # its local date counts
+    window = {f"{name}__date__range" if timed else f"{name}__range": (due - timedelta(days=6), due)}
+    # ponytail: daily range scan per trigger; add an index on (due_date) if tasks reach millions
+    records = model.objects.filter(_seen(process), **window)
+    for field, ended in bpms_events.CATALOG[trigger.object_type].ended.items():
+        records = records.exclude(**{f"{field}__in": ended})
+    if trigger.object_type == "work.task":  # the start job refuses the others: no job for each
+        records = records.exclude(source_type=SOURCE)
+        if template := trigger.filter.get("template"):
+            records = records.filter(template_id=template)
+    for pk, when in records.values_list("pk", name):
+        day = timezone.localdate(when) if timed else when
+        key = f"{process.pk}:{trigger.element_id}:{pk}:{day.isoformat()}"
+        enqueued += _enqueue(
+            f"bpms-date:{key}",
+            kind="trigger",
+            trigger=str(trigger.pk),
+            record=str(pk),
+            actor=None,
+            start=f"bpms-date-start:{key}",
+        )[1]
+    return enqueued
 
 
 def _locked(instance):
@@ -531,15 +581,17 @@ TRIGGER_EVENTS = {
 
 
 def observe(event):
-    """Audit observer: enqueues the starts an audited record event triggers.
+    """Audit observer: enqueues the starts an audited record event triggers and wakes the instances waiting
+    for it.
 
     It runs inside the writer's transaction while the audit trail's locks are held, so it costs nothing
     unless the write raises an event of the catalog (most saves, such as a title edit, raise none), and then
-    one indexed read of the live triggers; the start job checks the rest. If it fails, ``core.audit`` keeps
-    the audit row and the start is missed: v1 does not replay triggers from the audit log.
+    one indexed read of the live triggers, and for a change (nothing waits for a record being created) one
+    of the waits; the jobs check the rest. If it fails, ``core.audit`` keeps the audit row and the event is
+    missed: v1 does not replay events from the audit log.
     """
     if ENGINE_WRITING.get() or event.after.get("source_type") == SOURCE:
-        return  # records the engine creates or changes never start processes, nor do its own tasks
+        return  # records the engine creates or changes never start nor advance processes, nor do its tasks
     keys = bpms_events.raised(event.object_type, event.before, event.after, created=event.action == "CREATE")
     if not keys:
         return
@@ -555,24 +607,41 @@ def observe(event):
                 actor=event.actor_id,
                 start=f"bpms-trigger-start:{trigger.pk}:{event.pk}",
             )
+    if event.action != "UPDATE":
+        return
+    waits = ProcessSubscription.objects.filter(  # the partial index bpms_sub_message
+        kind=ProcessSubscription.Kind.EVENT,
+        active=True,
+        message_name__in=keys,
+        correlation=f"{event.object_type}:{event.object_id}",
+    )
+    for pk, instance in waits.values_list("pk", "instance_id"):
+        _enqueue(
+            f"bpms-event:{pk}:{event.pk}",
+            kind="event",
+            instance=str(instance),
+            subscription=str(pk),
+            at=event.occurred_at.isoformat(),  # an interrupted task done before this stays done
+        )
 
 
-def _condition(trigger, process, values):
-    """Why the trigger's condition refuses the ``record`` variable ``values``, or "" when it holds. One that
-    cannot be evaluated also tells the process owner, once a day; neither carries the record's data."""
+START_FAILED = gettext_lazy("Start condition failed: {value0}")
+WAIT_FAILED = gettext_lazy("Wait condition failed: {value0}")
+
+
+def _condition(process, element_id, condition, scope, title=START_FAILED):
+    """Why ``condition`` of the element refuses ``scope``, or "" when it holds. One that cannot be evaluated
+    also tells the process owner, once a day per element; neither carries the record's data."""
     try:
-        if evaluate(trigger.condition, {"record": values}):
+        if evaluate(condition, scope):
             return ""
         return _("The condition does not hold.")
     except ExpressionError as exc:
-        logger.warning("The condition of %s of process %s fails: %s", trigger.element_id, process.pk, exc)
+        logger.warning("The condition of %s of process %s fails: %s", element_id, process.pk, exc)
         notify(
             process.owner,
-            key=f"bpms-condition:{process.pk}:{trigger.element_id}:{timezone.localdate()}",
-            title=format_lazy(
-                gettext_lazy("Start condition failed: {value0}"),
-                value0=display_code(process, trigger.element_id),
-            ),
+            key=f"bpms-condition:{process.pk}:{element_id}:{timezone.localdate()}",
+            title=format_lazy(title, value0=display_code(process, element_id)),
             message=str(exc),
             link=reverse("management:process-detail", args=[process.pk]) + "#execution",
             severity=NotificationSeverity.WARNING,
@@ -589,7 +658,9 @@ def _refusal(trigger, process, record, values):
         return _("The record is outside the process unit and the units below it.")
     if trigger.filter.get("template") not in (None, str(getattr(record, "template_id", ""))):
         return _("The task is of another template.")
-    return _condition(trigger, process, values) if trigger.condition else ""
+    if trigger.condition:
+        return _condition(process, trigger.element_id, trigger.condition, {"record": values})
+    return ""
 
 
 def _triggered(payload):
@@ -630,6 +701,13 @@ def _sees(process, unit_id):
     return not tree.parent.get(str(process.unit_id))
 
 
+def _seen(process):
+    """``_sees`` as a filter of records."""
+    tree = unit_tree()
+    seen = Q(unit_id__in=tree.descendant_ids([process.unit_id]))
+    return seen if tree.parent.get(str(process.unit_id)) else seen | Q(unit__isnull=True)
+
+
 # The job --------------------------------------------------------------------------------------
 
 
@@ -665,13 +743,13 @@ def _signal(payload):
     outcome = {}
     if instance.state == RUNNING and kind in {"task", "child", "http", "resolve"}:
         _guarded(instance, payload["token"], _apply, instance, kind, payload)
-    elif instance.state == RUNNING and kind in {"timer", "message"}:
+    elif instance.state == RUNNING and kind in {"timer", "message", "event"}:
         subscription = instance.subscriptions.get(pk=payload["subscription"])
         fired = _guarded(instance, subscription.token_id, _fire, instance, subscription, payload)
         outcome = fired if isinstance(fired, dict) else {}
     elif instance.state == RUNNING and kind == "cancel":
         _terminate(instance)
-    elif kind == "message":  # the instance ended before its message
+    elif kind in {"message", "event"}:  # the instance ended before its message or record event
         outcome = {"dropped": payload["subscription"]}
     _run(instance)
     state = ProcessInstance.objects.values_list("state", flat=True).get(pk=instance.pk)
@@ -1065,20 +1143,68 @@ def _subscribe_timer(token, element_id, event):
     once. A cycle without a start counts every repetition from that creation (``_repeat``)."""
     timer = event["timer"]
     text = _timer_text(token.instance, timer)
-    subscription = ProcessSubscription.objects.create(
-        instance=token.instance, token=token, element_id=element_id, kind=ProcessSubscription.Kind.TIMER
-    )
-    created = subscription.created_at  # the anchor of every repetition
-    subscription.due_at = next_time(timer["kind"], text, created) or created
-    if timer["kind"] == "cycle":  # a valid cycle, or the line above has raised
-        subscription.repeats_left = int(CYCLE.match(text.strip())["count"])
-    subscription.save(update_fields=["due_at", "repeats_left", "updated_at"])
+    with transaction.atomic():  # a value that is no timer leaves no subscription behind
+        subscription = ProcessSubscription.objects.create(
+            instance=token.instance, token=token, element_id=element_id, kind=ProcessSubscription.Kind.TIMER
+        )
+        created = subscription.created_at  # the anchor of every repetition
+        subscription.due_at = next_time(timer["kind"], text, created) or created
+        if timer["kind"] == "cycle":  # a valid cycle, or the line above has raised
+            subscription.repeats_left = int(CYCLE.match(text.strip())["count"])
+        subscription.save(update_fields=["due_at", "repeats_left", "updated_at"])
     _schedule(subscription, 0)
 
 
+def _subscribe_event(token, element_id, event):
+    """A record event waits for the record whose id its correlation gives, by default the record the instance
+    is about; it must exist and be of the process unit or a unit below it, as for a start. A record already
+    in the state, or with its person, passes at once, as a conditional event does."""
+    instance, object_type = token.instance, event["object_type"]
+    if event["correlation"]:
+        pk = evaluate(event["correlation"], _scope_values(instance))
+    elif instance.subject_type == object_type:
+        pk = instance.subject_id
+    else:
+        raise ExpressionError(
+            _("This instance isn't about a record of the type %(type)s: choose the record under Record.")
+            % {"type": bpms_events.CATALOG[object_type].label}
+        )
+    try:
+        record = apps.get_model(object_type).objects.filter(pk=str(pk)).first()
+    except (ValueError, ValidationError):  # a malformed id
+        record = None
+    if record is None:
+        problem = _("The record to wait for doesn't exist.")
+        if instance.is_test:
+            problem = f"{problem} {_('A test run creates no records.')}"
+        raise ExpressionError(problem)
+    if not _sees(instance.process, record.unit_id):
+        raise ExpressionError(_("The record is outside the process unit and the units below it."))
+    subscription = ProcessSubscription.objects.create(
+        instance=instance,
+        token=token,
+        element_id=element_id,
+        kind=ProcessSubscription.Kind.EVENT,
+        message_name=event["trigger"],
+        correlation=f"{object_type}:{record.pk}",  # as the observer names the record
+    )
+    # No write slips between the record read above and this subscription: every audited write takes the
+    # graph lock (``AuditEvent.lock_trail``) before its observer reads the waits, and this job holds it from
+    # ``signal`` to its commit. A write committed before is in the record read here; one after finds this.
+    if bpms_events.holds(object_type, event["trigger"], serialize_instance(record)):
+        _enqueue(
+            f"bpms-event:{subscription.pk}:held",
+            kind="event",
+            instance=str(instance.pk),
+            subscription=str(subscription.pk),
+            at=timezone.now().isoformat(),
+        )
+
+
 def _fire(instance, subscription, payload):
-    """A due timer or a message of an active subscription: its catch event (or event-based gateway)
-    leaves, or its boundary runs. A message that finds nothing to do says so in the job result."""
+    """A due timer, a message or a record event of an active subscription: its catch event (or event-based
+    gateway) leaves, or its boundary runs. A message or record event that finds nothing to do says so in the
+    job result."""
     token = instance.tokens.get(pk=subscription.token_id)
     timer = subscription.kind == ProcessSubscription.Kind.TIMER
     dropped = None if timer else {"dropped": str(subscription.pk)}
@@ -1097,7 +1223,10 @@ def _fire(instance, subscription, payload):
         if task.status == "DONE" and task.closed_at <= limit:  # done before the event; its job lags
             _task_closed(token)
             return dropped
-    if not timer:
+    if subscription.kind == ProcessSubscription.Kind.EVENT:
+        if (waiting := _received(instance, subscription, node["event"])) is not None:
+            return waiting
+    elif not timer:
         try:
             _merge(instance, payload["payload"])
         except ValidationError as exc:  # the message is refused; the token keeps waiting
@@ -1124,6 +1253,35 @@ def _fire(instance, subscription, payload):
     )
 
 
+def _received(instance, subscription, event):
+    """None when the record event still holds for the waited record as saved now (it has the state or the
+    person, and passes the condition over the instance and that ``record``): the instance's own record is
+    refreshed in its ``record`` variable. Otherwise the job result of a wait that goes on."""
+    object_type, _sep, pk = subscription.correlation.partition(":")
+    record = apps.get_model(object_type).objects.filter(pk=pk).first()
+    if record is None:
+        return {"dropped": str(subscription.pk)}
+    values = bpms_events.record(object_type, serialize_instance(record))
+    if not bpms_events.holds(object_type, subscription.message_name, values):
+        return {"waiting": _("The record changed again; the event no longer holds.")}
+    if event["condition"] and (
+        refusal := _condition(
+            instance.process,
+            subscription.element_id,
+            event["condition"],
+            {**_scope_values(instance), "record": values},
+            WAIT_FAILED,
+        )
+    ):
+        return {"waiting": refusal}
+    if (instance.subject_type, instance.subject_id) == (object_type, pk):
+        try:  # its label and template fields are not in ``values``: they stay
+            _merge(instance, {"record": {**(instance.variables.get("record") or {}), **values}})
+        except ValidationError as exc:
+            return {"refused": exc.messages[0]}
+    return None
+
+
 def _repeat(instance, subscription, n):
     """A non-interrupting timer: a cycle fires again while repetitions are left, anything else ends."""
     timer = instance.deployment.graph["nodes"][subscription.element_id]["event"]["timer"]
@@ -1141,7 +1299,7 @@ def _repeat(instance, subscription, n):
         _schedule(subscription, n + 1)
 
 
-SUBSCRIBE = {"timer": _subscribe_timer, "message": _subscribe_message}
+SUBSCRIBE = {"timer": _subscribe_timer, "message": _subscribe_message, "conditional": _subscribe_event}
 
 
 # Scopes, errors and endings -----------------------------------------------------------------

@@ -42,6 +42,17 @@ class ProcessDeployment(TimeStampedUUIDModel):
 
         return latest_baseline(self.process) == self.revision
 
+    @property
+    def adopted_at(self):
+        """When its version went live, or None before its adoption."""
+        from governance.bpm_models import ProcessBaselineAdoption
+
+        return (
+            ProcessBaselineAdoption.objects.filter(revision_id=self.revision_id)
+            .values_list("created_at", flat=True)
+            .first()
+        )
+
 
 class ProcessStartTrigger(TimeStampedUUIDModel):
     class Kind(models.TextChoices):

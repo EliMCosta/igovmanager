@@ -69424,8 +69424,12 @@ msgstr "Escolha um erro com código."
 msgid "Flows leaving an event-based gateway take no condition."
 msgstr "Fluxos que saem de um gateway baseado em eventos não têm condição."
 
-msgid "An event-based gateway leads only to message or timer events and receive tasks."
-msgstr "Um gateway baseado em eventos leva só a eventos de mensagem ou temporizador e a tarefas de recebimento."
+msgid ""
+"An event-based gateway leads only to message, timer or record events and "
+"receive tasks."
+msgstr ""
+"Um gateway baseado em eventos leva só a eventos de mensagem, temporizador ou "
+"registro e a tarefas de recebimento."
 
 msgid "Process deployment"
 msgstr "Implantação executável do processo"
@@ -70148,3 +70152,39 @@ msgstr "Outra versão do processo está vigente."
 #, python-format
 msgid "The condition cannot be evaluated: %(error)s"
 msgstr "Não é possível avaliar a condição: %(error)s"
+
+msgid "days() takes a date such as 2026-11-01 and a whole number of days."
+msgstr "days() recebe uma data como 2026-11-01 e um número inteiro de dias."
+
+msgid "Choose the record type and the event to wait for."
+msgstr "Escolha o tipo de registro e o evento a aguardar."
+
+msgid "Only start events take a task template."
+msgstr "Só eventos de início aceitam modelo de tarefa."
+
+msgid "Wait condition failed: {value0}"
+msgstr "Falha na condição de espera: {value0}"
+
+msgid "The record changed again; the event no longer holds."
+msgstr "O registro mudou de novo e o evento não se aplica mais."
+
+#, python-format
+msgid ""
+"This instance isn't about a record of the type %(type)s: choose the record "
+"under Record."
+msgstr ""
+"Esta instância não trata de um registro do tipo %(type)s: escolha o registro "
+"em Registro."
+
+msgid "The record to wait for doesn't exist."
+msgstr "O registro a aguardar não existe."
+
+msgid "A test run creates no records."
+msgstr "Uma execução de teste não cria registros."
+
+msgid "Process date starts"
+msgstr "Inícios de processo por data"
+
+#, python-format
+msgid "next start %(when)s"
+msgstr "próximo início %(when)s"

@@ -2,7 +2,9 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from core.jobs import handlers, load_handlers
 from core.models import BackgroundJob
@@ -12,7 +14,7 @@ from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
-from tests.support.bpms import adopt, boundary, run_jobs, timer
+from tests.support.bpms import adopt, boundary, go_live, implement, run_jobs, timer
 from tests.support.bpms import clock as _fixture_clock
 from work import services as work
 from work.models import Task
@@ -319,7 +321,10 @@ def test_a_timer_value_that_is_no_timer_opens_an_expression_incident_and_waits_f
     instance = begin(actors[0], process, variables=variables)
     incident = instance.incidents.get()
     assert (incident.kind, incident.element_id, incident.message) == ("EXPRESSION", "IC-0502", message)
-    assert not instance.subscriptions.filter(active=True).exists()
+    engine.retry(actors[0], incident)
+    run_jobs()
+    assert instance.incidents.filter(state="OPEN").get().message == message
+    assert not instance.subscriptions.exists()  # neither failed attempt left a subscription behind
     assert not BackgroundJob.objects.filter(unique_key__startswith="bpms-timer:").exists()
 
 
@@ -420,14 +425,45 @@ def test_a_timer_start_fires_on_each_due_slot_until_its_cycle_ends(actors, proce
     assert process.instances.count() == 2 and trigger.next_due is None
 
 
-def rearm(deployment, created_at, next_due):
-    """The deployment as if it had been created at ``created_at``, its trigger due at ``next_due``."""
-    m.ProcessDeployment.objects.filter(pk=deployment.pk).update(created_at=created_at)
+def rearm(deployment, live_at, next_due):
+    """The deployment as if its version had gone live at ``live_at``, its trigger due at ``next_due``."""
+    m.ProcessBaselineAdoption.objects.filter(revision_id=deployment.revision_id).update(created_at=live_at)
     m.ProcessStartTrigger.objects.filter(deployment=deployment).update(next_due=next_due)
     return deployment.triggers.get()
 
 
-def test_a_timer_start_cycle_counts_every_slot_from_its_deployment_and_does_not_drift(actors, process, clock):
+@pytest.mark.parametrize(
+    ("kind", "value", "relative"),
+    [
+        ("duration", "PT1H", True),
+        ("cycle", "R2/PT1H", True),
+        ("date", "2999-01-01T09:00:00Z", False),
+        ("cycle", "R2/2999-01-01T09:00:00Z/PT1H", False),
+    ],
+)
+def test_a_timer_start_counts_from_going_live_unless_it_has_a_date(
+    actors, process, clock, client, kind, value, relative
+):
+    """Approved, then adopted three hours later: a duration or a cycle without a start date counts from the
+    adoption; a date stays. The process page shows when it starts next."""
+    clock.now = timezone.now()
+    xml = definitions(
+        chain(element("startEvent", "SE-0501", timer("SE-0501", kind, value)), ("endEvent", "EE-0502"))
+    )
+    cycle, delivery = implement(actors, process, xml)
+    trigger = m.ProcessStartTrigger.objects.get(deployment__revision=cycle.selected)
+    armed = trigger.next_due
+    clock.now += timedelta(hours=3)
+    deployment = go_live(actors, cycle, delivery)
+    trigger.refresh_from_db()
+    assert trigger.next_due == (deployment.adopted_at + timedelta(hours=1) if relative else armed)
+    assert deployment.adopted_at == clock.now
+    client.force_login(actors[0])
+    page = client.get(reverse("management:process-detail", args=[process.pk])).content.decode()
+    assert f"next start {date_format(timezone.localtime(trigger.next_due), 'SHORT_DATETIME_FORMAT')}" in page
+
+
+def test_a_timer_start_cycle_counts_every_slot_from_going_live_and_does_not_drift(actors, process, clock):
     with timezone.override(UTC):
         deployment = timer_start(actors, process, "cycle", "R4/P1M")
         trigger = rearm(
@@ -447,7 +483,7 @@ def test_a_timer_start_cycle_counts_every_slot_from_its_deployment_and_does_not_
     assert process.instances.count() == 4
 
 
-def test_a_timer_start_cycle_skips_the_slots_a_long_gap_passed_and_keeps_counting_from_the_deployment(
+def test_a_timer_start_cycle_skips_the_slots_a_long_gap_passed_and_keeps_counting_from_going_live(
     actors, process, clock
 ):
     with timezone.override(UTC):
@@ -462,9 +498,9 @@ def test_a_timer_start_cycle_skips_the_slots_a_long_gap_passed_and_keeps_countin
     assert trigger.next_due == datetime(2999, 3, 31, 12, tzinfo=UTC)
 
 
-def test_a_duration_timer_start_fires_once_a_duration_after_the_deployment(actors, process, clock):
+def test_a_duration_timer_start_fires_once_a_duration_after_going_live(actors, process, clock):
     trigger = timer_start(actors, process, "duration", "PT2H").triggers.get()
-    assert trigger.next_due == trigger.deployment.created_at + timedelta(hours=2)
+    assert trigger.next_due == trigger.deployment.adopted_at + timedelta(hours=2)
     clock.now = trigger.next_due - timedelta(seconds=1)
     assert start_timers() == {"started": []}
     clock.now = trigger.next_due

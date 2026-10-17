@@ -55,7 +55,7 @@
     {
       "name": "Triggered",
       "isAbstract": true,
-      "extends": ["bpmn:StartEvent"],
+      "extends": ["bpmn:StartEvent", "bpmn:IntermediateCatchEvent", "bpmn:BoundaryEvent"],
       "properties": [
         { "name": "trigger", "isAttr": true, "type": "String" },
         { "name": "objectType", "isAttr": true, "type": "String" },
