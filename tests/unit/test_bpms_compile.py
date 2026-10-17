@@ -27,9 +27,9 @@ ERROR = '<bpmn:error id="ERR-0051" name="Refused" errorCode="REFUSED" />'
 TIMER = '<bpmn:timerEventDefinition id="TED_1"><bpmn:timeDuration>{}</bpmn:timeDuration></bpmn:timerEventDefinition>'
 
 
-def errors(xml, unit=None, owner=None):
+def errors(xml, unit=None, owner=None, **options):
     with pytest.raises(ValidationError) as caught:
-        compile_model(xml, unit=unit, owner=owner)
+        compile_model(xml, unit=unit, owner=owner, **options)
     return caught.value.messages
 
 
@@ -1258,7 +1258,7 @@ def test_problems_use_the_words_of_the_panel(snippet, message):
 @pytest.mark.django_db
 def test_a_person_who_performs_a_task_carries_out_tasks_in_its_unit(user_factory, unit, other_unit):
     from core.forms import person_label
-    from core.models import Role
+    from core.models import OrganizationUnit, Role
 
     worker, reader = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit), user_factory(unit=unit)
     other_unit.parent = unit  # below the process unit: in its line
@@ -1284,6 +1284,10 @@ def test_a_person_who_performs_a_task_carries_out_tasks_in_its_unit(user_factory
         lane + chain(("startEvent", "SE-0001"), ("userTask", "UT-0002"), ("endEvent", "EE-0099"))
     )
     assert errors(laned, unit) == [f"UT-0002: {person_label(reader)} cannot carry out tasks in {unit}."]
+    # A lane's refused unit is the lane's problem alone: nobody is checked against it.
+    outside = OrganizationUnit.objects.create(code="OUT", name="Outside")
+    laned = laned.replace('govtic:performer="user:', f'govtic:unit="{outside.pk}" govtic:performer="user:')
+    assert errors(laned, unit) == ["LN-0003: Choose the process unit, a unit above it or a unit below it."]
 
 
 @pytest.mark.django_db
@@ -1320,6 +1324,7 @@ def test_initial_values_fill_the_active_fields_of_the_task_template():
     assert errors(user_task(risk="High")) == [
         "UT-0002: Initial values need a task template: choose one or remove them."
     ]
+    assert errors(user_task(template, **{"": "x"})) == ["UT-0002: Name every initial value."]
 
 
 def test_update_record_needs_a_start_from_a_task_event():
@@ -1365,4 +1370,28 @@ def test_a_send_to_a_deployed_process_names_a_message_it_waits_for(actors, proce
     assert compile_model(send("paid"), unit=process.unit, owner=process.owner)
     assert errors(send("shipped"), process.unit, process.owner) == [
         "Notify (SD-0002): The process “TGT” doesn't wait for the message “shipped”."
+    ]
+    # A send to the process itself reaches this model once in force: the model's own waits count, not those
+    # of its version in force (which waits for nothing).
+    implement(actors, process, definitions(chain(("startEvent", "SE-0020"), ("endEvent", "EE-0029"))))
+
+    def again(message):
+        body = chain(
+            ("startEvent", "SE-0001"),
+            element(
+                "sendTask",
+                "SD-0002",
+                name="Notify",
+                govtic__targetProcess=process.code,
+                govtic__message=message,
+            ),
+            element("receiveTask", "RC-0003", messageRef="MSG-0010"),
+            ("endEvent", "EE-0099"),
+        )
+        return definitions(body, root='<bpmn:message id="MSG-0010" name="again" />')
+
+    options = {"unit": process.unit, "owner": process.owner, "process_id": process.pk}
+    assert compile_model(again("again"), **options)
+    assert errors(again("later"), **options) == [
+        f"Notify (SD-0002): The process “{process.code}” doesn't wait for the message “later”."
     ]

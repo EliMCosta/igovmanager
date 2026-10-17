@@ -13,7 +13,7 @@ from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
-from tests.support.bpms import adopt, new_task, record_event, run_jobs, timer, wait
+from tests.support.bpms import adopt, conditional, new_task, record_event, run_jobs, timer, wait
 from tests.support.bpms import clock as _fixture_clock
 from work import services as work
 from work.models import Task, TaskFieldDefinition, TaskTemplate
@@ -143,15 +143,22 @@ def test_a_wait_takes_a_record_of_the_unit_line_and_else_opens_an_expression_inc
 ):
     owner = actors[0]
     waited = wait("IC-0812", "work.task", DONE, govtic__correlation="t")
-    steps, options = [waited], {}
+    start, steps, options = ("startEvent", "SE-0810"), [waited], {}
     if case in {"above", "no unit, below a root"}:
         unit.parent = OrganizationUnit.objects.create(code="ROOT", name="Root")
         unit.save()
     if case == "no record":
         steps = [wait("IC-0812", "work.task", DONE)]
-    elif case == "a task":
+    elif case == "a task":  # started for a task, created before the process is in force, by hand at its event
+        start = element(
+            "startEvent",
+            "SE-0810",
+            conditional("SE-0810"),
+            govtic__objectType="work.task",
+            govtic__trigger="created",
+        )
         steps = [wait("IC-0812", "governance.contract", "state:renewal_decision:RENEW")]
-        options = {"subject": new_task(owner, title="Request")}
+        options = {"element_id": "SE-0810", "subject": new_task(owner, title="Request")}
     elif case == "malformed":
         options = {"variables": {"t": "not-an-id"}}
     elif case == "test run":  # its createTask creates nothing, so the variable holds no task id
@@ -163,7 +170,7 @@ def test_a_wait_takes_a_record_of_the_unit_line_and_else_opens_an_expression_inc
         where = {"above": unit.parent, "another root": other_unit}.get(case)
         elsewhere = Task.objects.create(title="Elsewhere", unit=where, assignee=owner)
         options = {"variables": {"t": str(elsewhere.pk)}}
-    adopt(actors, process, definitions(chain(("startEvent", "SE-0810"), *steps, ("endEvent", "EE-0819"))))
+    adopt(actors, process, definitions(chain(start, *steps, ("endEvent", "EE-0819"))))
     instance = engine.start(owner, process, **options)
     run_jobs()
     if message is None:

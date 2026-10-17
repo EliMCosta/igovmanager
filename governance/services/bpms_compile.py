@@ -210,27 +210,30 @@ def _label(ident, name):
     return f"{name} ({ident})" if name else ident
 
 
-def compile_model(xml, *, unit, owner=None):
+def compile_model(xml, *, unit, owner=None, process_id=None):
     """The graph of the model's executable process; ValidationError lists every problem found.
 
     ``owner`` is the process owner: a process this one calls or messages must be one the owner can
-    operate (not checked when unknown)."""
-    graph, found = _compile(xml, unit=unit, owner=owner)
+    operate (not checked when unknown). ``process_id`` is the pk of the process the model is of: a send
+    to it reaches this model once in force, so it names a message the model itself waits for."""
+    graph, found = _compile(xml, unit=unit, owner=owner, process_id=process_id)
     if found:
         raise ValidationError([problem["text"] for problem in found])
     return graph
 
 
-def problems(xml, *, unit, owner=None):
+def problems(xml, *, unit, owner=None, process_id=None):
     """The problems ``compile_model`` refuses the model for, each {"element": id, "text": "Name (CODE): …"}."""
-    return _compile(xml, unit=unit, owner=owner)[1]
+    return _compile(xml, unit=unit, owner=owner, process_id=process_id)[1]
 
 
-def _compile(xml, *, unit, owner):
+def _compile(xml, *, unit, owner, process_id):
     """(graph, problems) of the model's executable process; the graph is complete only without problems."""
     root = _parse(xml)
     found = {}  # (element id, message): None, in the order found
     line = unit_line(unit.pk) if unit is not None else None
+    itself = str(process_id) if process_id else None
+    to_itself = []  # (send, target code, message): checked on the model's own waits once all nodes are read
 
     def fail(ident, message):
         found.setdefault((ident, message))
@@ -433,6 +436,8 @@ def _compile(xml, *, unit, owner):
                     fail(ident, problem)
                 if not (event and event["message"]):  # the receiver waits for a message by name
                     fail(ident, _("Choose a message with a name."))
+                elif pk and pk == itself:
+                    to_itself.append((ident, target, event["message"]))
                 elif pk and (problem := _unwaited(pk, target, event["message"])):
                     fail(ident, problem)
                 send = {"target_process": pk} if pk else None
@@ -469,6 +474,9 @@ def _compile(xml, *, unit, owner):
             "send": send,
             "default": default,
         }
+    for ident, target, message in to_itself:
+        if problem := _unwaited(itself, target, message, graph_nodes):
+            fail(ident, problem)
     if not any(
         (graph_nodes[ident]["event"] or {}).get("type") == "conditional"
         and graph_nodes[ident]["event"]["object_type"] == "work.task"
@@ -645,11 +653,11 @@ def _task(element, kind, lane, fail, line, process_unit):
         fail(ident, problem)
     if not (performer or lane.get("performer")):
         fail(ident, _("Choose who performs this task."))
-    if unit and (problem := _unit_problem(unit, line)):
-        fail(ident, problem)
-    elif problem := _cannot_perform(
-        performer or lane.get("performer"), unit or lane.get("unit") or process_unit
-    ):
+    where = unit or lane.get("unit")  # else the process unit
+    if where and (problem := _unit_problem(where, line)):
+        if unit:  # a lane's unit is the lane's problem
+            fail(ident, problem)
+    elif problem := _cannot_perform(performer or lane.get("performer"), where or process_unit):
         fail(ident, problem)
     fields = None  # the active fields of a valid template
     if template and (kind != "userTask" or not _exists(TaskTemplate, pk=template, active=True)):
@@ -672,7 +680,7 @@ def _task(element, kind, lane, fail, line, process_unit):
     if presets and not template:
         fail(ident, _("Initial values need a task template: choose one or remove them."))
     for name in presets if fields is not None else ():
-        if name not in fields:  # a field deactivated or removed since its value was set
+        if name and name not in fields:  # a field deactivated or removed since its value was set
             fail(
                 ident,
                 _("Remove the initial value “%(field)s”: the template has no such active field.")
@@ -705,15 +713,27 @@ def _cannot_perform(performer, unit):
     return None
 
 
-def _unwaited(pk, code, message):
+def message_waits(nodes):
+    """The message names that the compiled ``nodes`` wait for (a start, receive or catch of that name)."""
+    return {
+        node["event"]["message"]
+        for node in nodes.values()
+        if node["kind"] in {"startEvent", "receiveTask", "intermediateCatchEvent", "boundaryEvent"}
+        and (node["event"] or {}).get("type") == "message"
+        and node["event"]["message"]
+    }
+
+
+def _unwaited(pk, code, message, nodes=None):
     """Why a send of ``message`` to the process ``pk`` (code ``code``) finds nothing waiting for it, or None:
-    its live or pilot version must wait for that name; a target without either is designed alongside."""
+    ``nodes``, the model's own when it sends to its own process, else the live or pilot version of the target
+    must wait for that name; a target without either is designed alongside."""
     from governance.services.bpms_engine import waited_messages  # the engine imports this module
 
-    # ponytail: a process messaging itself is checked against its version in force, not the model being
-    # approved; pass the compiled process in and read the model's own waits if self-messages need it.
-
-    waited = waited_messages(m.ITProcess.objects.filter(pk=pk)).get(code)
+    if nodes is not None:
+        waited = message_waits(nodes)
+    else:
+        waited = waited_messages(m.ITProcess.objects.filter(pk=pk)).get(code)
     if waited is not None and message not in waited:
         return _("The process “%(code)s” doesn't wait for the message “%(message)s”.") % {
             "code": code,
@@ -806,7 +826,7 @@ def start_due(timer, deployment=None, after=None):
 
 def deploy(revision, *, unit, owner=None):
     """Compiles the approved executable TO BE into its deployment, with one trigger per start event."""
-    graph = compile_model(revision.xml, unit=unit, owner=owner)
+    graph = compile_model(revision.xml, unit=unit, owner=owner, process_id=revision.cycle.process_id)
     deployment = m.ProcessDeployment.objects.create(
         revision=revision, process_id=revision.cycle.process_id, graph=graph, digest=revision.digest
     )

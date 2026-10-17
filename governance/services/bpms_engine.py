@@ -61,7 +61,7 @@ from governance.bpms_models import (
 from governance.release_models import ReleaseStage
 from governance.services import bpm, bpms_events, bpms_projection
 from governance.services.bpmn_ids import display_code
-from governance.services.bpms_compile import start_due
+from governance.services.bpms_compile import message_waits, start_due
 from governance.services.bpms_expr import (
     CYCLE,
     DURATION,
@@ -150,15 +150,7 @@ def waited_messages(processes):
     it may name. A process without either is absent; one whose versions wait for no message maps to []."""
     names = {}
     for code, graph in deployments(processes).values_list("process__code", "graph"):
-        found = names.setdefault(code, set())
-        for node in graph["nodes"].values():
-            event = node["event"] or {}
-            if (
-                node["kind"] in {"startEvent", "receiveTask", "intermediateCatchEvent", "boundaryEvent"}
-                and event.get("type") == "message"
-                and event.get("message")
-            ):
-                found.add(event["message"])
+        names.setdefault(code, set()).update(message_waits(graph["nodes"]))
     return {code: sorted(found) for code, found in names.items()}
 
 

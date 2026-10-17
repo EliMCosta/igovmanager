@@ -1300,7 +1300,9 @@ def model_problems(revision):
     if revision.purpose != "TO_BE" or not bpms_compile.is_executable(revision.xml):
         return None
     cycle = revision.cycle
-    return bpms_compile.problems(revision.xml, unit=cycle.unit, owner=cycle.process.owner)
+    return bpms_compile.problems(
+        revision.xml, unit=cycle.unit, owner=cycle.process.owner, process_id=cycle.process_id
+    )
 
 
 @login_required

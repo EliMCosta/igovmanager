@@ -1410,7 +1410,9 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
         if bpms_compile.is_executable(revision.xml):
             if revision.purpose != "TO_BE":
                 raise ValidationError(_("Only a TO BE model can be executable."))
-            bpms_compile.compile_model(revision.xml, unit=cycle.unit, owner=cycle.process.owner)
+            bpms_compile.compile_model(
+                revision.xml, unit=cycle.unit, owner=cycle.process.owner, process_id=cycle.process_id
+            )
         if not cycle.analysis.strip() or not cycle.baseline_evidence.strip():
             raise ValidationError(_("Record the analysis and baseline evidence before review."))
         if revision.purpose == "TO_BE" and not cycle.deliveries.exists():

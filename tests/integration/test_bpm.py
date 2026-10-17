@@ -24,7 +24,7 @@ from tests.support.bpm import approve as approve
 from tests.support.bpm import designed as designed
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpm import start as start
-from tests.support.bpmn import definitions, element, flow
+from tests.support.bpmn import definitions, element, flow, simple
 from tests.support.compliance import catalog_factory as _catalog_factory
 from tests.support.compliance import configured_baseline
 from tests.support.planning_helpers import plan_execution
@@ -1928,6 +1928,39 @@ def test_adoption_waits_for_the_task_pools_the_version_gives_tasks_to_to_be_open
     assert bpm.readiness(cycle) == []
     bpm.transition(author, cycle, "adopt", evidence="Procedure accepted", version=cycle.version)
     assert m.ProcessDeployment.objects.get(revision=revision).is_live
+
+
+def test_a_cycle_decision_lists_each_blocker_and_a_capability_pool_links_by_its_code(actors, process, client):
+    from urllib.parse import urlencode
+
+    author, reviewer = actors
+    role = AccessRole.objects.get(pk="BPM_TEST")
+    capability = Capability.objects.get(code="portfolio.processes.update")
+    xml = simple(
+        ("userTask", "UT-0002", {"name": "Review", "govtic__performer": f"role:{role.id}"}),
+        ("userTask", "UT-0003", {"name": "Check", "govtic__performer": f"capability:{capability.code}"}),
+    )
+    cycle, delivery, revision = _design_executable(actors, process, xml)
+    approve(author, reviewer, revision)
+    plan_execution(task=delivery.task)
+    task = work.transition_task(actor=author, task=delivery.task, target_status="IN_PROGRESS")
+    work.transition_task(actor=author, task=task, target_status="DONE")
+    cycle.refresh_from_db()
+    closed = [
+        f"Open the task pool {process.unit.code} · {holder.display_name}: the process gives it tasks that "
+        "nobody can take while it is closed."
+        for holder in (capability, role)
+    ]
+    issues = bpm.readiness(cycle, viewer=author)
+    assert [str(issue) for issue in issues] == closed
+    query = urlencode({"unit": process.unit_id, "required_capability": capability.code})
+    assert issues[0].url == f"{reverse('management:pool-policy-create')}?{query}"
+    client.force_login(author)
+    page = client.post(
+        reverse("management:bpm-cycle", args=[cycle.pk]),
+        {"operation": "adopt", "evidence": "Procedure accepted", "version": cycle.version},
+    ).text
+    assert all(f"<li>{escape(text)}</li>" in page for text in closed)  # each blocker its own item
 
 
 def test_a_documentary_model_is_not_deployed(actors, process, client):
