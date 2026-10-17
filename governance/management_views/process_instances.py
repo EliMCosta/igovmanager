@@ -445,14 +445,13 @@ def instance_start(request: HttpRequest, pk) -> HttpResponse:
     is_test = not test_blocker and bool(asked or blocker)
     # The version the start will use, whose start events and forms are the page's: a pilot's may differ.
     deployment = engine.start_deployment(process, is_test=is_test)
-    page = {
-        "process": process,
-        "title": gettext("Start instance"),
-        "cancel_url": reverse("management:process-detail", args=[process.pk]) + "#execution",
-    }
+    page = {"process": process, "title": gettext("Start instance")}
+    cancel_url = reverse("management:process-detail", args=[process.pk]) + "#execution"
     if deployment is None:
         return render(
-            request, "management/form.html", {**page, "description": blocker, "guidance_only": True}
+            request,
+            "management/form.html",
+            {**page, "cancel_url": cancel_url, "description": blocker, "guidance_only": True},
         )
     nodes, starts = deployment.graph["nodes"], engine.person_starts(deployment)
     element = request.GET.get("element") or (starts[0] if len(starts) == 1 else "")
@@ -466,6 +465,7 @@ def instance_start(request: HttpRequest, pk) -> HttpResponse:
             "management/form.html",
             {
                 **page,
+                "cancel_url": cancel_url,
                 "description": gettext("Choose one of the start events that a person starts."),
                 "heading_links": links,
                 "guidance_only": True,
@@ -500,6 +500,7 @@ def instance_start(request: HttpRequest, pk) -> HttpResponse:
         "management/form.html",
         {
             **page,
+            "cancel_url": cancel_url,
             "form": form,
             "description": f"{' · '.join(named)}.",
             "form_warning": blocker,  # only a test run can start, and why
