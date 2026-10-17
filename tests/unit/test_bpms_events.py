@@ -99,15 +99,34 @@ def test_the_events_of_a_type_and_their_words():
     )
     assert describe("work.task", "received") == "Task · received"
     assert describe("work.task", "created") == "Task · created"
+    # Mid-sentence a field's label reads in lower case; it keeps its capital where a part starts.
     assert describe("governance.contract", "date:current_end_date:-90") == (
-        "Contract · 90 days before Current end date"
+        "Contract · 90 days before current end date"
     )
-    assert describe("work.task", "date:due_date:1") == "Task · 1 day after Due date"
+    assert describe("work.task", "date:due_date:1") == "Task · 1 day after due date"
     assert describe("work.task", "date:deadline:0") == "Task · Deadline is today"
     assert describe("integrations.operationalrecord", "state:kind:INCIDENT") == (
         "GLPI ticket · Kind becomes · Incident"
     )
     assert describe("work.task", "state:status:GONE") == "state:status:GONE"  # not, or no longer, an event
+
+
+def test_a_date_label_mid_sentence_reads_in_lower_case_in_each_language_but_an_acronym_as_written(
+    monkeypatch,
+):
+    from django.utils import translation
+
+    from governance.services import bpms_events
+
+    with translation.override("pt-br"):
+        assert describe("governance.contract", "date:current_end_date:-90") == (
+            "Contrato · 90 dias antes de data de término atual"
+        )
+    found = bpms_events.moments("work.task")
+    monkeypatch.setattr(
+        bpms_events, "moments", lambda object_type: {**found, "dates": {"due_date": "SLA date"}}
+    )
+    assert describe("work.task", "date:due_date:-1") == "Task · 1 day before SLA date"
 
 
 def test_the_modeler_choices():

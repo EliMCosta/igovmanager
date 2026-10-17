@@ -441,7 +441,7 @@ def test_start_triggers_are_listed_in_words_with_the_endpoint_of_a_message_start
     )
     # When the daily job looks for the records whose day came (core.scheduler.DATE_STARTS_AT, local time).
     assert (
-        "<p>Record event: Contract · 90 days before Current end date (checked daily at midnight)</p>" in page
+        "<p>Record event: Contract · 90 days before current end date (checked daily at midnight)</p>" in page
     )
     endpoint = reverse("itprocess-messages", args=[process.pk])
     assert (

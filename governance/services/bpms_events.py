@@ -158,18 +158,19 @@ def describe(object_type, trigger):
             "field": label,
             "value": values[value],
         }
-    days = int(value)
-    words |= {"field": found["dates"][name], "days": abs(days)}
+    days, field = int(value), str(found["dates"][name])
+    if days == 0:
+        return _("%(type)s · %(field)s is today") % {**words, "field": field}
+    # Mid-sentence the label reads in lower case, an acronym ("SLA date") as written.
+    words |= {"field": field if field[1:2].isupper() else field[:1].lower() + field[1:], "days": abs(days)}
     if days < 0:
         text = ngettext(
             "%(type)s · %(days)s day before %(field)s", "%(type)s · %(days)s days before %(field)s", -days
         )
-    elif days > 0:
+    else:
         text = ngettext(
             "%(type)s · %(days)s day after %(field)s", "%(type)s · %(days)s days after %(field)s", days
         )
-    else:
-        text = _("%(type)s · %(field)s is today")
     return text % words
 
 
