@@ -13,7 +13,7 @@ Read governance before planning/work, then assurance and platform workflows rele
 | [Budget and finance](budget-and-finance.md) | Appropriations and movements, the ledger with expenses without a contract, accrual and cash projections, carried-over commitments, CSV import |
 | [Planning and work](planning-and-work.md) | 13. IT strategic and tactical plans; 14. Projects/tasks; execution authorization and management review |
 | [Flexible execution](flexible-execution.md) | Action alignment, standalone activities, routines and recovery |
-| [Executable processes](executable-processes.md) | Modeling an executable TO BE, element codes, values and expressions, performers, triggers, service actions, test runs, lifecycle and monitoring of instances |
+| [Executable processes](executable-processes.md) | Modeling an executable TO BE, element codes, values and expressions, performers, process tasks, triggers, start forms and record events, service actions, requests, test runs, operating instances, who sees their data, retention and monitoring |
 | [Process execution monitoring](process-execution-monitoring.md) | Observed executions of platform workflows, collection guarantees, operational measures, draft institutional measurements |
 | [Configurable flows](configurable-flows.md) | Flow templates, institutional calendar, task generation, projection and latest start; registering new flow types |
 | [Compliance](compliance.md) | 8. Programs/baselines; 9. Campaigns/assessments; 10. Audits, findings, exceptions, reports |

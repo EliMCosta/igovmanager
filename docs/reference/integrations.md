@@ -95,7 +95,7 @@ def process_connector_signature(secret, method, target, timestamp, key, process,
     return "sha256=" + hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
 ```
 
-A 2xx answer fills the task's result variable (JSON, else text). Any other status is the error `HTTP_<status>` (`HTTP_ERROR` without an answer): an error boundary with that code, or a catch-all, takes it; otherwise the instance shows an HTTP incident whose message gives the status; the first 500 characters of the answer are in the incident's details, which only the process owner and its managers see.
+A 2xx answer fills the task's result variable (JSON, else text). Any other status is the error `HTTP_<status>` (`HTTP_ERROR` without an answer): an error boundary with that code, or a catch-all, takes it; otherwise the instance shows an HTTP incident whose message gives the status; the first 500 characters of the answer are in the incident's details, which only the process's [operators](../workflows/executable-processes.md#who-sees-instance-data) see.
 
 ## Object storage
 
