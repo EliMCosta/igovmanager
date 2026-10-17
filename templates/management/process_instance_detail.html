@@ -59,7 +59,7 @@
         <td>{{ token.code|record_code }}{% if token.name != token.code %} · {{ token.name }}{% endif %}</td>
         <td>{{ token.get_wait_display|default:"—" }}</td>
         <td>{{ token.entered_at|date:"SHORT_DATETIME_FORMAT" }}</td>
-        <td>{% if token.task %}<a href="{% scope_link %}{% url 'management:task-detail' token.task.pk %}{% endscope_link %}">{{ token.task.display_title }}</a>{% else %}—{% endif %}</td>
+        <td>{% if token.task and can_operate %}<a href="{% scope_link %}{% url 'management:task-detail' token.task.pk %}{% endscope_link %}">{{ token.task.display_title }}</a>{% else %}—{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

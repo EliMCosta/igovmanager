@@ -26,7 +26,7 @@ from tests.support.bpms import (
     wait,
 )
 from tests.support.client import without_analysis_html
-from work.models import Task, TaskFieldDefinition, TaskTemplate
+from work.models import Task, TaskFieldDefinition, TaskFollower, TaskTemplate
 
 actors = _fixture_actors
 process = _fixture_process
@@ -720,16 +720,22 @@ def test_the_cycle_links_what_the_version_will_do_before_its_adoption(client, ac
     assert guidance()["can_act"] is False
 
 
-def test_a_process_task_names_its_origin_and_links_its_instance_only_for_whoever_reads_the_process(
-    client, actors, process, user_factory
-):
-    owner = actors[0]
+def performer_in(process, user_factory):
+    """Someone who carries out tasks in the process unit and reads nothing else."""
     performs = AccessRole.objects.create(code="PERFORMER", name="Performer")
     performs.capabilities.add(
         *Capability.objects.filter(code__in=["management.tasks.read", "management.tasks.execute"])
     )
     performer = user_factory(role=None)
     RoleAssignment.objects.create(user=performer, role=performs, unit=process.unit)
+    return performer
+
+
+def test_a_process_task_names_its_origin_and_links_its_instance_only_for_whoever_reads_the_process(
+    client, actors, process, user_factory
+):
+    owner = actors[0]
+    performer = performer_in(process, user_factory)
     review = ("userTask", "UT-0602", {"govtic__performer": f"user:{performer.pk}", "name": "Review"})
     adopt(actors, process, flow_of(review))
     instance = begin(owner, process, business_key="CASE-7")
@@ -749,3 +755,38 @@ def test_a_process_task_names_its_origin_and_links_its_instance_only_for_whoever
     assert page.context["provenance"] == {"label": origin, "url": ""}
     assert origin in page.text and instance_url not in page.text and "Open at source" not in page.text
     assert client.get(instance_url).status_code == 404
+
+
+def test_a_process_task_and_its_case_are_for_its_performer_and_the_operators_not_for_a_reader(
+    client, actors, process, user_factory
+):
+    owner, manager = actors
+    performer = performer_in(process, user_factory)
+    review = ("userTask", "UT-0802", {"govtic__performer": f"user:{performer.pk}", "name": "Review"})
+    adopt(actors, process, record_event("work.task", "created", then=(review,)))
+    new_task(owner, title="Laptops")
+    run_jobs()
+    instance = process.instances.get()
+    task = Task.objects.get(source_type=engine.SOURCE)
+    assert task.title == "Review · Laptops"  # the record's label: case data
+    instance_url = reverse("management:process-instance-detail", args=[instance.pk])
+    task_url = reverse("management:task-detail", args=[task.pk])
+
+    def sees(user, tab):
+        """Whether ``user`` finds the task in their task list and opens it."""
+        client.force_login(user)
+        listed = task.title in client.get(reverse("management:task-list"), {"tab": tab}).content.decode()
+        return listed, client.get(task_url).status_code
+
+    # A reader of the process who follows the task (after commenting on it, say) no longer sees it, nor its
+    # case on the instance page: the current step only.
+    reader = user_factory(role=Role.VIEWER, unit=process.unit)
+    TaskFollower.objects.create(task=task, user=reader)
+    assert sees(reader, "following") == (False, 403)
+    page = client.get(instance_url).content.decode()
+    assert "BPM.UT-0802" in page and "Laptops" not in page and task_url not in page
+    for operator in (owner, manager):  # the process owner, and whoever executes processes in its unit
+        assert sees(operator, "managed") == (True, 200)
+        page = client.get(instance_url).content.decode()
+        assert f"{task.title}</a>" in page and task_url in page
+    assert sees(performer, "mine") == (True, 200)

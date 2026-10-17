@@ -145,6 +145,7 @@ from .services import (
     update_project,
     update_task,
 )
+from .source_adapters import ProcessTokenAdapter
 from .task_templates import can_manage_templates, save_template
 from .task_workflow import transition_options
 
@@ -155,7 +156,6 @@ def _page(request: HttpRequest, records, *, per_page: int = PAGE_SIZE):
 
 TASK_SORT_FIELDS = {"due": "due_date", "priority": "priority_rank", "status": "status_rank"}
 PROJECT_SORT_FIELDS = {"code": "code", "unit": "unit__code", "status": "status", "end": "planned_end"}
-PROCESS_TASKS = "governance.processtoken"  # the source of the tasks of process instances
 
 
 def _validation_text(exc: ValidationError) -> str:
@@ -1058,7 +1058,7 @@ def task_provenance(user, task):
     occurrence or improvement cycle."""
     from django.utils.formats import date_format
 
-    if task.source_type == PROCESS_TASKS:
+    if task.source_type == ProcessTokenAdapter.source_type:
         from governance.bpms_models import ProcessToken
         from governance.models import ITProcess
         from governance.services.bpmn_ids import display_code
@@ -1159,7 +1159,11 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         field_definitions, missing_fields, field_error = [], [], " ".join(exc.messages)
     provenance = task_provenance(request.user, task)
     # A process task's source is its instance, which its origin links only for whoever may open it.
-    source_url = (provenance or {}).get("url") if task.source_type == PROCESS_TASKS else task.source_url
+    source_url = (
+        (provenance or {}).get("url")
+        if task.source_type == ProcessTokenAdapter.source_type
+        else task.source_url
+    )
     context = {
         "task": task,
         "provenance": provenance,

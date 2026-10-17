@@ -46,7 +46,7 @@ from core.models import (
 )
 from core.outbound import normalized_origin, pinned_request, resolve_destination
 from core.permissions import has_action_capability, unit_tree, unit_tree_scope
-from core.review import notify, record_transition
+from core.review import notify, record_transition, request_subject, settle_requests
 from governance import models as m
 from governance.bpms_models import (
     RESERVED_VARIABLES,
@@ -65,7 +65,6 @@ from governance.services.bpms_compile import message_waits, start_due
 from governance.services.bpms_expr import (
     CYCLE,
     DURATION,
-    PLACEHOLDER,
     ExpressionError,
     add_months,
     as_text,
@@ -1620,10 +1619,12 @@ def _task(token, node):
         people = _people(spec["performer"], instance)
         due = _due(spec["due_in"], values) if spec["due_in"] else None
         presets = {name: value(text, values) for name, text in spec["presets"].items()}
-        # Placeholders show the case data the modeler chose; a text without one stays as written, however long
-        description = fill(doc, values) if PLACEHOLDER.search(doc) else doc
     except ExpressionError as exc:
         return _incident(token, Kind.EXPRESSION, str(exc))
+    try:  # placeholders show the case data the modeler chose
+        description = fill(doc, values)
+    except ExpressionError:  # past the size limit, filled or not: as written, and the case goes on
+        description = doc
     case = instance.title
     title = node["name"] or display_code(instance.process, token.element_id)
     title = f"{title} · {case}"[: Task._meta.get_field("title").max_length] if case else title
@@ -1645,7 +1646,11 @@ def _task(token, node):
                 due_date=due,
                 template_id=spec["template"],
                 custom_values=_prefill(spec["template"], instance) | presets,  # its initial values win
-                snapshot={"process_unit": str(instance.process.unit_id)},  # who reads it (task adapter)
+                # Who operates the process sees the task too (task adapter).
+                snapshot={
+                    "process_unit": str(instance.process.unit_id),
+                    "process_owner": instance.process.owner_id,
+                },
                 **people,
             )
         )
@@ -1665,15 +1670,24 @@ def _task(token, node):
 
 def _prefill(template, instance):
     """What a task of ``template`` starts with: each active field takes the variable of its key, else that key
-    of the record's ``fields`` (a request's answers), when the field accepts it; never ``record`` itself."""
+    of the record's ``fields`` (a request's answers), when the field accepts it; never ``record`` itself. A text
+    field reads a number or a yes/no as a text does (``12``, ``true``); a record fits no field, and a list only
+    a labels field, which takes nothing but a list of texts."""
     if not template:
         return {}
     record = instance.variables.get("record") or {}  # the engine's: a record start's or a wait's
     values = {**record.get("fields", {}), **instance.variables}
     filled = {}
     for field in definitions(None, TaskTemplate.objects.filter(pk=template).first()):
+        found, labels = values.get(field.key), field.field_type == "LABELS"
+        if field.field_type == "TEXT" and isinstance(found, (bool, int, float)):
+            found = as_text(found)
+        if isinstance(found, dict) or isinstance(found, list) != labels:
+            continue
+        if labels and not all(isinstance(label, str) for label in found):
+            continue
         try:
-            found = _field_value(field, values.get(field.key))
+            found = _field_value(field, found)
         except ValidationError:  # left for the performer to fill in
             continue
         if found is not None and field.key not in RESERVED_VARIABLES:
@@ -1697,6 +1711,7 @@ def _task_closed(token):
     task = Task.objects.get(source_key=_task_key(token))
     if not task.is_terminal:  # reopened before the job ran
         return None
+    settle_requests(request_subject(token))  # its notices: nobody has it to do any more
     if task.status != "DONE":
         return _incident(
             token,

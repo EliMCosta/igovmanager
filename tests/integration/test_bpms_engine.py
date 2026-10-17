@@ -1171,10 +1171,12 @@ def test_a_task_names_its_case_in_its_title_and_notice_and_fills_its_documentati
         user_task(
             "UT-0344", "owner", f"<bpmn:documentation>{'x' * 10_001}</bpmn:documentation>", name=long_name
         ),
+        user_task("UT-0338", "owner", f"<bpmn:documentation>{'x' * 9_999} {{amount}}</bpmn:documentation>"),
         element("endEvent", "EE-0348"),
         flow("SF-0345", "SE-0341", "GP-0342"),
         flow("SF-0346", "GP-0342", "UT-0343"),
         flow("SF-0347", "GP-0342", "UT-0344"),
+        flow("SF-0339", "GP-0342", "UT-0338"),
         flow("SF-0349", "GP-0342", "EE-0348"),
     )
     instance = begin(owner, process, business_key="CASE-7", variables={"amount": 1200})
@@ -1184,8 +1186,11 @@ def test_a_task_names_its_case_in_its_title_and_notice_and_fills_its_documentati
     notice = Notification.objects.get(dedup_key=f"bpms-task:{token(instance, 'UT-0343').pk}:{owner.pk}")
     assert (notice.title, notice.message) == ("Process task: Review · CASE-7", "Case handling · CASE-7")
     long = task_at(instance, "UT-0344")
-    # A documentation without placeholders stays as written, past the 10,000 characters a filled text may have.
+    # A documentation stays as written when its filled text would pass the 10,000 characters a text may have:
+    # without placeholders, or with case data that passes them (the case goes on).
     assert (long.title, len(long.description)) == (f"{long_name} · CASE-7"[:240], 10_001)
+    assert task_at(instance, "UT-0338").description == f"{'x' * 9_999} {{amount}}"
+    assert not instance.incidents.exists()
     pilot = begin(owner, process, business_key="CASE-8", is_test=True)
     assert task_at(pilot, "UT-0343").title == "Test · Review · CASE-8"
 
@@ -1218,6 +1223,22 @@ def test_a_task_template_starts_with_the_variables_of_its_keys_that_its_fields_a
     # Each active field takes the variable of its key, typed, when it accepts it (``due`` is no date); its
     # initial value wins, and no other variable reaches the task.
     assert task_at(instance, "UT-0352").custom_values == {"amount": 1200.5, "level": "high", "risk": "High"}
+
+
+def test_a_text_field_starts_with_a_number_or_yes_no_as_a_text_reads_it_and_labels_only_with_texts(
+    actors, process
+):
+    template = TaskTemplate.objects.create(name="Intake")
+    fields = {"flag": "TEXT", "ratio": "TEXT", "order": "TEXT", "items": "TEXT"}
+    for key, kind in (fields | {"tags": "LABELS", "codes": "LABELS", "note": "LABELS"}).items():
+        TaskFieldDefinition.objects.create(template=template, key=key, label=key.title(), field_type=kind)
+    task = user_task("UT-0372", "owner", govtic__template=str(template.pk))
+    deploy(actors, process, chain(("startEvent", "SE-0371"), task, ("endEvent", "EE-0373")))
+    variables = {"flag": True, "ratio": 12.0, "order": {"id": 1}, "items": ["a"]}
+    variables |= {"tags": ["b", "a"], "codes": ["a", 1], "note": "a, b"}
+    instance = begin(actors[0], process, variables=variables)
+    # A record fits no field, and a list only a labels field, which takes nothing but a list of texts.
+    assert task_at(instance, "UT-0372").custom_values == {"flag": "true", "ratio": "12", "tags": ["a", "b"]}
 
 
 def test_a_request_names_its_tasks_and_fills_them_with_its_answers(actors, process):
@@ -1264,18 +1285,22 @@ def test_an_open_pool_notifies_who_may_take_its_task_at_most_fifty_and_a_closed_
     roles = {code: AccessRole.objects.create(code=code, name=code.title()) for code in capabilities}
     for code, role in roles.items():
         role.capabilities.add(*capabilities[code])
+    # The tasks go to a team below the process unit: its pools, not the process unit's, are told.
+    team = OrganizationUnit.objects.create(code="TEAM", name="Team", parent=process.unit)
     for code in ("OPEN", "CLOSED"):  # adoption needs both pools open
         TaskPoolPolicy.objects.create(
-            unit=process.unit, required_role=roles[code], self_claim_enabled=True, configured_by=owner
+            unit=team, required_role=roles[code], self_claim_enabled=True, configured_by=owner
         )
 
-    def person(*codes, unit=process.unit):
+    def person(*codes, unit=team):
         user = user_factory(role=None)
         for code in codes:
             RoleAssignment.objects.create(user=user, role=roles[code], unit=unit)
         return user
 
-    person("OPEN")  # a member who cannot take tasks on, first in the stable order
+    # Created first, so that the cap of 50 in a stable order cannot hide that they are left out.
+    person("OPEN")  # a member who cannot take tasks on
+    person("OPEN", "CLAIM", unit=process.unit)  # who may take them on in the process unit, not in the team
     person("OPEN", "CLAIM", unit=other_unit)  # a member of another unit
     person("CLOSED", "CLAIM")
     members = [person("OPEN", "CLAIM") for _n in range(51)]
@@ -1284,8 +1309,8 @@ def test_an_open_pool_notifies_who_may_take_its_task_at_most_fifty_and_a_closed_
         process,
         element("startEvent", "SE-0361"),
         element("parallelGateway", "GP-0362"),
-        user_task("UT-0363", f"role:{roles['OPEN'].id}", name="Triage"),
-        user_task("UT-0364", f"role:{roles['CLOSED'].id}"),
+        user_task("UT-0363", f"role:{roles['OPEN'].id}", name="Triage", govtic__unit=str(team.pk)),
+        user_task("UT-0364", f"role:{roles['CLOSED'].id}", govtic__unit=str(team.pk)),
         element("endEvent", "EE-0368"),
         flow("SF-0365", "SE-0361", "GP-0362"),
         flow("SF-0366", "GP-0362", "UT-0363"),
@@ -1305,3 +1330,29 @@ def test_an_open_pool_notifies_who_may_take_its_task_at_most_fifty_and_a_closed_
         )
     }
     assert not Notification.objects.filter(dedup_key__startswith=f"bpms-task:{token(instance, 'UT-0364').pk}")
+
+
+def test_the_notices_of_a_pool_task_settle_for_the_others_when_one_takes_it_on_and_all_when_it_closes(
+    actors, process
+):
+    from work.models import TaskPoolPolicy
+
+    owner, member = actors
+    role = AccessRole.objects.get(pk="BPM_TEST")
+    TaskPoolPolicy.objects.create(
+        unit=process.unit, required_role=role, self_claim_enabled=True, configured_by=owner
+    )
+    pool_task = user_task("UT-0392", f"role:{role.id}")
+    deploy(actors, process, chain(("startEvent", "SE-0391"), pool_task, ("endEvent", "EE-0393")))
+    instance = begin(owner, process)
+    task, about = task_at(instance, "UT-0392"), f"governance.processtoken:{token(instance, 'UT-0392').pk}"
+
+    def asked():
+        """Who still has an open request to act on the task."""
+        return set(Notification.objects.filter(about=about, read_at=None).values_list("recipient", flat=True))
+
+    assert asked() == {owner.pk, member.pk}
+    work.claim_task(actor=member, task=task)
+    assert asked() == {member.pk}  # it is no longer the others' to take on
+    complete(member, instance, "UT-0392")
+    assert (instance.state, asked()) == ("COMPLETED", set())

@@ -202,6 +202,23 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
         ),
         Task(title="Capability pool", required_capability_id="governance.strategy.execute", unit=unit),
     ]
+    # Process tasks: their operators (owner or process executors of the process unit) and performers.
+    for title, process_unit, process_owner in (
+        ("Process task", other_unit, owner),
+        ("Owned process task", unit, follower),
+    ):
+        tasks.append(
+            Task(
+                title=title,
+                assignee=executor,
+                source_managed=True,
+                source_type="governance.processtoken",
+                source_key=f"query-{title}",
+                unit=other_unit,
+                source_snapshot={"process_unit": str(process_unit.pk), "process_owner": process_owner.pk},
+                origin=TaskOrigin.MODULE,
+            )
+        )
     # Source rows decided in SQL (domain scope) and per object (dead jobs, planning needs).
     job = BackgroundJob.objects.create(job_type="query.fixture", status=JobStatus.DEAD)
     for index, (domain, scope) in enumerate((("decisoes", unit), ("decisoes", other_unit), ("", unit))):
@@ -285,6 +302,15 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
         assert titles(task_queryset_for_user(user, claimable_only=True)) == {
             t.title for t in tasks if can_claim_task(user, t) and can_view_task(user, t)
         }, user
+    # Reading processes no longer shows them (the follower reads them in other_unit): owning or executing does.
+    process_tasks = tasks.filter(source_type="governance.processtoken")
+    assert [
+        titles(task_queryset_for_user(user, process_tasks)) for user in (follower, outsider, auditor)
+    ] == [
+        {"Owned process task"},
+        {"Process task"},
+        set(),
+    ]
     assert not task_queryset_for_user(AnonymousUser()).exists()
     owner.is_active = False
     assert not task_queryset_for_user(owner).exists()

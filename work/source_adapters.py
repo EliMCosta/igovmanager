@@ -326,12 +326,13 @@ register_adapter(FlowStepAdapter())
 class ProcessTokenAdapter:
     """User and manual tasks of a running process instance, completed here.
 
-    Seen by the assignee, by members of the task's pool, and by whoever reads processes in the
-    process unit (kept in the snapshot when the task is created).
+    They carry case data (the instance's title, a filled description, pre-filled fields), which is for the
+    process operators only: seen by the assignee, by members of the task's pool, and by the process owner or
+    whoever executes processes in the process unit (both kept in the snapshot when the task is created), not
+    by the process's readers and reviewers.
     """
 
     source_type = "governance.processtoken"
-    READERS = (CapabilityCode.PROCESSES_MANAGE, CapabilityCode.PROCESSES_REVIEW)
 
     def can_view(self, *, user, task) -> bool:
         from .permissions import user_meets_task_requirement
@@ -343,8 +344,9 @@ class ProcessTokenAdapter:
                 (task.required_role_id or task.required_capability_id)
                 and user_meets_task_requirement(user, task)
             )
+            or task.source_snapshot.get("process_owner") == user.pk
             or bool(unit)
-            and any(has_action_capability(user, code, "read", unit_id=unit) for code in self.READERS)
+            and has_action_capability(user, CapabilityCode.PROCESSES_MANAGE, "execute", unit_id=unit)
         )
 
     def visibility_q(self, *, user, grants):
@@ -373,15 +375,23 @@ class ProcessTokenAdapter:
             visible |= Q(required_role__isnull=True, required_capability_id=capability) & grants.scope_q(
                 capability, required_capability_action(capability)
             )
-        for code in self.READERS:
-            visible |= Q(source_snapshot__has_key="process_unit") & grants.scope_q(
-                code, "read", field="source_snapshot__process_unit"
-            )
+        operators = grants.scope_q(
+            CapabilityCode.PROCESSES_MANAGE, "execute", field="source_snapshot__process_unit"
+        )
+        visible |= Q(source_snapshot__process_owner=user.pk) | (
+            Q(source_snapshot__has_key="process_unit") & operators
+        )
         return visible, Q(pk__in=[])
 
     def apply_assignment(self, *, task, assignee, actor, reason="") -> None:
-        # Local reassignment and pool claims are allowed: the token only waits for completion.
-        return None
+        """Local reassignment and pool claims are allowed: the token only waits for completion. What the task
+        asked of anyone else (its pool's notices, a previous assignee's) is no longer theirs to do."""
+        from django.contrib.auth import get_user_model
+
+        from .services import settle_task_requests
+
+        others = get_user_model().objects.exclude(pk=getattr(assignee, "pk", None))
+        settle_task_requests(task, others.values("pk"))
 
 
 register_adapter(ProcessTokenAdapter())

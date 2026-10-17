@@ -284,7 +284,7 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
                         request, scope_url(request, reverse("management:task-detail", args=[token.task.pk]))
                     )
                     for token in live
-                    if token.task
+                    if token.task and can_operate  # the others may not open the task
                 },
             },
         },
