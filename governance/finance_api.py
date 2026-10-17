@@ -120,6 +120,7 @@ class _AppropriationScoped(ScopedModelViewSet):
 
 
 class BudgetAppropriationViewSet(ScopedModelViewSet):
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]  # retire instead of delete
     queryset = BudgetAppropriation.objects.select_related("unit")
     serializer_class = BudgetAppropriationSerializer
     write_roles = (BUDGET,)

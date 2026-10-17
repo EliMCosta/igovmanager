@@ -267,3 +267,98 @@ def test_indicator_weight_total_is_none_only_without_indicators(unit, user_facto
     indicator.active = False
     indicator.save(update_fields=["active"])
     assert indicator.contract.active_indicator_weight_total == 0
+
+
+def test_indicator_cannot_be_deleted_through_the_api_and_keeps_approved_measurements(
+    client, unit, user_factory
+):
+    inspector, approver, contract, indicator = _contract_case(unit, user_factory)
+    measurement = _approved_measurement(indicator, inspector, approver, value=Decimal("90.00"))
+    review = _review(contract, inspector, measurement)
+    client.force_login(approver)
+
+    response = client.delete(f"/api/v1/management/indicators/{indicator.pk}/")
+
+    assert response.status_code == 405
+    assert PerformanceIndicator.objects.filter(pk=indicator.pk).exists()
+    assert IndicatorMeasurement.objects.filter(pk=measurement.pk).exists()
+    assert review.measurements.count() == 1
+
+
+def test_measurements_are_protected_from_the_cascade_of_their_indicator(unit, user_factory):
+    from django.db.models import ProtectedError
+
+    inspector, approver, _, indicator = _contract_case(unit, user_factory)
+    draft = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=timezone.localdate().replace(day=1),
+        period_end=timezone.localdate(),
+        actual_value=Decimal("99.95"),
+        measured_by=inspector,
+    )
+
+    with pytest.raises(ProtectedError):
+        indicator.delete()
+    assert IndicatorMeasurement.objects.filter(pk=draft.pk).exists()
+
+
+def test_api_does_not_delete_contract_instruments_assignments_obligations_or_appropriations(
+    client, unit, user_factory
+):
+    from datetime import date
+
+    from core.models import RoleAssignment
+    from governance.models import (
+        BudgetAppropriation,
+        ContractAssignment,
+        ContractInstrument,
+        ContractObligation,
+    )
+
+    contract = Contract.objects.create(
+        number="23", year=2026, object="Kept", supplier=Supplier.objects.create(legal_name="S"), unit=unit
+    )
+    instrument = ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type="ORIGINAL",
+        sequence=0,
+        start_date=date(2026, 1, 1),
+        end_date=date(2027, 1, 1),
+        value=Decimal("1000"),
+    )
+    assignment = ContractAssignment.objects.create(contract=contract, role="MANAGER", name="Manager")
+    obligation = ContractObligation.objects.create(contract=contract, title="t", description="d")
+    appropriation = BudgetAppropriation.objects.create(
+        fiscal_year=2026, unit=unit, code="DEL-01", name="IT", initial_amount=Decimal("1000")
+    )
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=manager, role=Role.BUDGET_MANAGER, unit=unit)
+    client.force_login(manager)
+
+    kept = {
+        f"/api/v1/portfolio/contracts/instruments/{instrument.pk}/": ContractInstrument,
+        f"/api/v1/portfolio/contracts/responsible-people/{assignment.pk}/": ContractAssignment,
+        f"/api/v1/portfolio/contracts/obligations/{obligation.pk}/": ContractObligation,
+        f"/api/v1/management/finance/appropriations/{appropriation.pk}/": BudgetAppropriation,
+    }
+    for url, model in kept.items():
+        assert client.delete(url).status_code == 405, url
+        assert model.objects.count() == 1, url
+    contract.refresh_from_db()
+    assert contract.current_value == Decimal("1000.0000")
+
+
+def test_api_still_deletes_a_draft_contract_review_in_an_open_contract(client, unit, user_factory):
+    inspector, _, contract, _ = _contract_case(unit, user_factory)
+    draft = ContractPerformanceReview.objects.create(
+        contract=contract,
+        **month_period(timezone.localdate().replace(day=1)),
+        prepared_by=inspector,
+        summary="Draft.",
+        gross_amount=Decimal("1000.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT,
+    )
+    client.force_login(inspector)
+
+    assert client.delete(f"/api/v1/portfolio/contracts/performance-reviews/{draft.pk}/").status_code == 204
+    assert not ContractPerformanceReview.objects.filter(pk=draft.pk).exists()

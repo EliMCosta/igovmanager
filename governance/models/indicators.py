@@ -621,7 +621,7 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
     )
     indicator = models.ForeignKey(
         PerformanceIndicator,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="measurements",
         verbose_name=gettext_lazy("Plan indicator"),
     )

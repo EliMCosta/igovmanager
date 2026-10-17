@@ -1061,11 +1061,13 @@ class ContractChildViewSet(viewsets.ModelViewSet):
 
 
 class InstrumentViewSet(ContractChildViewSet):
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]  # retire instead of delete
     queryset = ContractInstrument.objects.select_related("contract")
     serializer_class = ContractInstrumentSerializer
 
 
 class AssignmentViewSet(ContractChildViewSet):
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]  # retire instead of delete
     queryset = ContractAssignment.objects.select_related("contract", "user")
     serializer_class = ContractAssignmentSerializer
 
@@ -1081,6 +1083,7 @@ class FinancialEntryViewSet(ContractChildViewSet):
 
 
 class ContractObligationViewSet(ContractChildViewSet):
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]  # retire instead of delete
     queryset = ContractObligation.objects.select_related("contract", "owner", "frequency")
     serializer_class = ContractObligationSerializer
 
@@ -2898,6 +2901,7 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
 
 
 class PerformanceIndicatorViewSet(ScopedModelViewSet):
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]  # retire instead of delete
     queryset = PerformanceIndicator.objects.select_related(
         "unit", "owner", "service", "process", "contract", "objective", "unit_of_measure"
     )

@@ -224,7 +224,7 @@ def test_contract_record_and_inspection_capabilities_remain_separate(client, uni
     )
     inspector_role.capabilities.add(
         Capability.objects.get(pk="contracts.inspection.read"),
-        Capability.objects.get(pk="contracts.inspection.delete"),
+        Capability.objects.get(pk="contracts.inspection.update"),
     )
     manager = user_factory(role=None)
     inspector = user_factory(role=None)
@@ -256,15 +256,20 @@ def test_contract_record_and_inspection_capabilities_remain_separate(client, uni
         {"notes": "Change authorized by the manager."},
         content_type="application/json",
     )
-    denied_instrument_delete = client.delete(f"/api/v1/portfolio/contracts/instruments/{instrument.pk}/")
+    instrument_url = f"/api/v1/portfolio/contracts/instruments/{instrument.pk}/"
+    denied_instrument_update = client.patch(
+        instrument_url, {"notes": "Improper change."}, content_type="application/json"
+    )
 
     client.force_login(inspector)
-    allowed_instrument_delete = client.delete(f"/api/v1/portfolio/contracts/instruments/{instrument.pk}/")
+    allowed_instrument_update = client.patch(
+        instrument_url, {"notes": "Recorded by the inspector."}, content_type="application/json"
+    )
 
     assert denied_contract_update.status_code == 403
     assert allowed_contract_update.status_code == 200
-    assert denied_instrument_delete.status_code == 403
-    assert allowed_instrument_delete.status_code == 204
+    assert denied_instrument_update.status_code == 403
+    assert allowed_instrument_update.status_code == 200
 
 
 def _unit_draft_governance(owner, unit):
