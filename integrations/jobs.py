@@ -170,7 +170,7 @@ def sync_connection(payload: dict) -> dict:
         failed += retry_failed
         if time.monotonic() >= deadline:
             raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
-        pushed, push_failed = push_unmapped(
+        pushed, push_failed, push_errors = push_unmapped(
             connection,
             client,
             deadline=deadline,
@@ -181,11 +181,12 @@ def sync_connection(payload: dict) -> dict:
         if resource_errors:
             raise GLPIError("; ".join(resource_errors))
         connection.last_sync_at = timezone.now()
-        connection.last_error = (
-            gettext("{value0} GLPI records failed; see the mappings in error.").format(value0=failed)
+        connection.last_error = "; ".join(
+            [gettext("{value0} GLPI records failed; see the mappings in error.").format(value0=failed)]
+            + push_errors
             if failed
-            else ""
-        )
+            else []
+        )[:8000]
         connection.save(update_fields=["last_sync_at", "last_error", "updated_at"])
     except Exception as exc:
         connection.last_error = str(exc)[:8000]

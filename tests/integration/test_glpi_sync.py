@@ -711,6 +711,8 @@ def test_push_sends_a_blocked_supplier_as_active_and_one_refusal_does_not_stop_t
     # A supplier GLPI keeps refusing counts as a failed record; the run still completes.
     assert _sync_run(glpi_connection, remote) == {"processed": 0, "pushed": 3, "failed": 1}
     assert glpi_connection.last_sync_at and "1 GLPI records failed" in glpi_connection.last_error
+    # No mapping exists for the refused supplier, so the connection error names it.
+    assert "C Refused: GLPI legacy API returned HTTP 400." in glpi_connection.last_error
     assert [(payload["name"], payload["is_deleted"]) for payload in remote.created] == [
         ("A Active", False),
         ("B Blocked", False),
@@ -796,7 +798,7 @@ def test_push_skips_a_local_supplier_glpi_already_lists(glpi_connection):
         glpi_connection, remote, glpi_suppliers=[{"id": 7, "registration_number": "11222333000181"}]
     )
 
-    assert pushed == (0, 0) and remote.created == []
+    assert pushed == (0, 0, []) and remote.created == []
 
 
 @pytest.mark.django_db

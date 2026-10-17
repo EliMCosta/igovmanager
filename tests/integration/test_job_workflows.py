@@ -96,7 +96,7 @@ def test_sync_contains_one_bad_record_and_keeps_the_rest(glpi_connection, monkey
     client = Mock()
     client.list.side_effect = lambda item_type, **_: [{"id": 1}, {"id": 2}] if item_type == "Computer" else []
     monkeypatch.setattr(jobs, "client_for", lambda _: client)
-    monkeypatch.setattr(jobs, "push_unmapped", lambda *args, **kwargs: (0, 0))
+    monkeypatch.setattr(jobs, "push_unmapped", lambda *args, **kwargs: (0, 0, []))
 
     def sync(connection, client, entity_type, item_type, item):
         if item["id"] == 1:
@@ -125,7 +125,7 @@ def test_sync_failure_of_one_item_type_keeps_the_others(glpi_connection, monkeyp
 
     client = Mock()
     client.list.side_effect = listing
-    sync, push = Mock(), Mock(return_value=(0, 0))
+    sync, push = Mock(), Mock(return_value=(0, 0, []))
     monkeypatch.setattr(jobs, "client_for", lambda _: client)
     monkeypatch.setattr(jobs, "sync_external_item", sync)
     monkeypatch.setattr(jobs, "push_unmapped", push)
@@ -156,7 +156,7 @@ def test_operational_watermark_advances_only_after_a_complete_read(glpi_connecti
     client.list.side_effect = listing
     client.get.side_effect = GLPIError("GLPI legacy API returned HTTP 404.")
     monkeypatch.setattr(jobs, "client_for", lambda _: client)
-    monkeypatch.setattr(jobs, "push_unmapped", lambda *args, **kwargs: (0, 0))
+    monkeypatch.setattr(jobs, "push_unmapped", lambda *args, **kwargs: (0, 0, []))
     monkeypatch.setattr(jobs, "sync_external_item", Mock())
 
     broken = True
@@ -211,7 +211,7 @@ def test_operational_retries_share_the_global_item_budget(
     client.get.return_value = {"id": 1}
     monkeypatch.setattr(jobs, "client_for", lambda _: client)
     monkeypatch.setattr(jobs, "sync_external_item", Mock())
-    push = Mock(return_value=(0, 0))
+    push = Mock(return_value=(0, 0, []))
     monkeypatch.setattr(jobs, "push_unmapped", push)
     settings.GLPI_SYNC_MAX_ITEMS = 2
 
@@ -245,7 +245,7 @@ def test_failed_retry_consumes_budget_before_the_next_resource(glpi_connection, 
     client.legacy = client
     client.list.side_effect = lambda item_type, **_: [{"id": 2}] if item_type == "Problem" else []
     client.get.side_effect = GLPIError("Gone")
-    sync, push = Mock(), Mock(return_value=(0, 0))
+    sync, push = Mock(), Mock(return_value=(0, 0, []))
     monkeypatch.setattr(jobs, "client_for", lambda _: client)
     monkeypatch.setattr(jobs, "sync_external_item", sync)
     monkeypatch.setattr(jobs, "push_unmapped", push)
