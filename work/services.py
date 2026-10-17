@@ -1326,9 +1326,21 @@ def _require_mitigation_decision(task: Task) -> None:
 
 
 def prepare_task_transition(
-    *, actor, task, action="", target_status=None, justification="", dependencies=None, grouped=None
+    *,
+    actor,
+    task,
+    action="",
+    target_status=None,
+    justification="",
+    dependencies=None,
+    grouped=None,
+    authorized=False,
 ):
-    """Validate and change an in-memory task; persistence belongs to the caller."""
+    """Validate and change an in-memory task; persistence belongs to the caller.
+
+    ``authorized``: the caller decided that ``actor`` may make this move (a process moving the task its
+    instance is about, whoever holds it): the actor's permission and executor checks give way, every rule of
+    the task's workflow stays."""
     action = action.strip().casefold()
     justification = justification.strip()
     from .task_workflow import ACTIONS, resolve_target
@@ -1349,6 +1361,7 @@ def prepare_task_transition(
             justification=justification,
             dependencies=dependencies,
             grouped=grouped,
+            authorized=authorized,
         )
         if target in {"IN_PROGRESS", "DONE"}:
             _require_mitigation_decision(task)
@@ -1379,13 +1392,21 @@ def prepare_task_transition(
         "cancel": "delete",
         "reopen": "update",
     }.get(action)
-    if permission_action is None or not has_action_capability(
-        actor,
-        CapabilityCode.TASKS_MANAGE,
-        permission_action,
-        unit_id=_scope_value(task.unit_id),
+    if permission_action is None or not (
+        authorized
+        or has_action_capability(
+            actor,
+            CapabilityCode.TASKS_MANAGE,
+            permission_action,
+            unit_id=_scope_value(task.unit_id),
+        )
     ):
         raise PermissionDenied(gettext("You do not have the permission for this task action."))
+
+    def require_executor():
+        if not authorized:
+            _require_task_executor(actor, task)
+
     from .project_services import guard_transition
 
     guard_transition(task, action, dependencies=dependencies, grouped=grouped)
@@ -1400,7 +1421,7 @@ def prepare_task_transition(
         require_completion_note(task, justification)
 
     if action == "start":
-        _require_task_executor(actor, task)
+        require_executor()
         if task.project_id and task.project.status != ProjectStatus.ACTIVE:
             raise ValidationError(gettext("Activate the project before starting the task."))
         if task.status not in {TaskStatus.TODO, TaskStatus.WAITING, TaskStatus.BLOCKED}:
@@ -1409,7 +1430,7 @@ def prepare_task_transition(
         task.status = TaskStatus.IN_PROGRESS
         task.status_note = ""
     elif action == "wait":
-        _require_task_executor(actor, task)
+        require_executor()
         if task.status != TaskStatus.IN_PROGRESS:
             raise ValidationError(gettext("Only task in progress can stand by."))
         if not justification:
@@ -1417,7 +1438,7 @@ def prepare_task_transition(
         task.status = TaskStatus.WAITING
         task.status_note = justification
     elif action == "block":
-        _require_task_executor(actor, task)
+        require_executor()
         if task.status not in {TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.WAITING}:
             raise ValidationError(gettext("This task cannot be blocked."))
         if not justification:
@@ -1425,7 +1446,7 @@ def prepare_task_transition(
         task.status = TaskStatus.BLOCKED
         task.status_note = justification
     elif action == "done":
-        _require_task_executor(actor, task)
+        require_executor()
         if task.completion_managed_by_source:
             raise ValidationError(gettext("Complete this task in the source module."))
         if task.project_id and task.status == TaskStatus.TODO and task.project.status != ProjectStatus.ACTIVE:
@@ -1451,7 +1472,7 @@ def prepare_task_transition(
         task.closed_at = timezone.now()
         task.status_note = justification
     elif action == "cancel":
-        if not can_manage_task(actor, task, action="delete"):
+        if not (authorized or can_manage_task(actor, task, action="delete")):
             raise PermissionDenied(gettext("You can't cancel this task."))
         if task.source_managed:
             raise ValidationError(gettext("Cancel this task in the source module."))
@@ -1464,7 +1485,7 @@ def prepare_task_transition(
         task.status_note = justification
     elif action == "reopen":
         task.planning_started_at = None
-        if not can_manage_task(actor, task):
+        if not (authorized or can_manage_task(actor, task)):
             raise PermissionDenied(gettext("You can't reopen this task."))
         if task.source_managed:
             raise ValidationError(gettext("The reopening shall occur in the source module."))
@@ -1506,8 +1527,9 @@ def prepare_task_transition(
 
 @transaction.atomic
 def transition_task(
-    *, actor, task: Task, action: str = "", target_status=None, justification: str = ""
+    *, actor, task: Task, action: str = "", target_status=None, justification: str = "", authorized=False
 ) -> Task:
+    """``authorized``: see ``prepare_task_transition``; the move is recorded as ``actor``'s all the same."""
     lock_graph()
     task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
     previous = task.status
@@ -1515,7 +1537,12 @@ def transition_task(
     action = action.strip().casefold()
     justification = justification.strip()
     prepare_task_transition(
-        actor=actor, task=task, action=action, target_status=target_status, justification=justification
+        actor=actor,
+        task=task,
+        action=action,
+        target_status=target_status,
+        justification=justification,
+        authorized=authorized,
     )
     if previous == task.status:
         return task

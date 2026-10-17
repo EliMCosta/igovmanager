@@ -109,6 +109,7 @@ def evaluate_project_transition(
     check_reason=True,
     _checks=None,
     _validated=False,
+    authorized=False,
 ):
     from .models import ProjectStatus, TaskStructure
     from .permissions import can_manage_task
@@ -125,6 +126,9 @@ def evaluate_project_transition(
         validate_task_workflow(policy)
 
     def checked(key, callback):
+        # ``authorized`` (prepare_task_transition): the actor's own checks give way, the rules below stay.
+        if authorized and key in {"manage", "delete", "execute"}:
+            return True
         return _checks.run(key, callback) if _checks is not None else callback()
 
     group = (

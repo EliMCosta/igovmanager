@@ -70626,3 +70626,7 @@ msgstr[1] "%(counter)s incidentes abiertos"
 #, python-format
 msgid "The person this task goes to can't carry out tasks in %(unit)s: grant them that right, then Retry."
 msgstr "La persona a quien va esta tarea no puede ejecutar tareas en %(unit)s: concédale ese derecho y use Reintentar."
+
+#, python-format
+msgid "Closed by the process %(code)s."
+msgstr "Cerrada por el proceso %(code)s."

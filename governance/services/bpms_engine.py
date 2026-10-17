@@ -46,7 +46,7 @@ from core.models import (
     ServiceAccount,
 )
 from core.outbound import normalized_origin, pinned_request, resolve_destination
-from core.permissions import has_action_capability, unit_tree, unit_tree_scope
+from core.permissions import has_action_capability, scope_queryset, unit_tree, unit_tree_scope
 from core.review import notify, record_transition, request_subject, settle_requests
 from governance import models as m
 from governance.bpms_models import (
@@ -80,6 +80,7 @@ from work.custom_fields import _value as _field_value
 from work.custom_fields import clean_custom_values, definitions
 from work.models import Task, TaskOrigin, TaskTemplate
 from work.permissions import (
+    can_view_task,
     eligible_users,
     pool_eligible_user_ids,
     required_capability_action,
@@ -280,7 +281,7 @@ def start(actor, process, *, element_id=None, variables=None, business_key="", i
         values = bpms_events.payload(trigger.object_type, subject, trigger.filter.get("template"))
         if refusal := _unlike(trigger, subject) or _refusal(trigger, process, subject, values):
             raise ValidationError(refusal)
-        variables, business_key = {"record": values}, str(subject.pk)
+        variables, business_key = _record_variables(values), str(subject.pk)
     elif subject is not None:  # the version that starts (a pilot) may start otherwise at this event
         raise ValidationError(_("This start event does not start the process for records of this type."))
     else:
@@ -801,12 +802,20 @@ def _triggered(payload):
         trigger.deployment,
         trigger.element_id,
         actor=get_user_model().objects.filter(pk=payload["actor"]).first(),
-        variables={"record": values},
+        variables=_record_variables(values),
         business_key=str(record.pk),
         subject=record,
         key=key,
     )
     return {"instance": str(instance.pk)}
+
+
+def _record_variables(values):
+    """What a record start gives its instance: the ``record`` variable and, for a task of the trigger's
+    template, that template's answers by their keys too, as a start form's fields (a reserved name only in
+    ``record.fields``)."""
+    answers = values.get("fields") or {}
+    return {**{key: v for key, v in answers.items() if key not in RESERVED_VARIABLES}, "record": values}
 
 
 def _sees(process, unit_id, *, line=False):
@@ -1560,10 +1569,11 @@ def _incident(token, kind, message, **details):
     _open(token.instance, token, kind, message, **details)
 
 
-def _notify_after_commit(users, key, **notice):
-    """Notifies ``users``, found now, once the job commits, each under ``key`` and their id: the graph lock
-    covers only the engine's own work, and a step rolled back tells nobody. A failure is logged and tells none
-    of them; the step stays done.
+def _notify_after_commit(users, key, *, link, **notice):
+    """Notifies ``users``, found now, once the job commits, each under ``key`` and their id, with ``link`` or,
+    when it is a function of the recipient, what it gives each of them then: the graph lock covers only the
+    engine's own work, and a step rolled back tells nobody. A failure is logged and tells none of them; the
+    step stays done.
 
     ponytail: at most once: if the worker stops between the commit and this callback, the step's notices are
     lost, as the retry of the job does not enter the step again; queue a job of their own inside the step's
@@ -1574,7 +1584,7 @@ def _notify_after_commit(users, key, **notice):
     def send():
         with transaction.atomic():  # the step's notices together, as one commit
             for user in users:
-                notify(user, key=f"{key}{user.pk}", **notice)
+                notify(user, key=f"{key}{user.pk}", link=link(user) if callable(link) else link, **notice)
 
     transaction.on_commit(send, robust=True)
 
@@ -1856,20 +1866,41 @@ def _set(token, params):
 
 def _notify(token, params):
     """A test run resolves the recipients too, so that a pilot fails where a real run would, but tells
-    only its starter."""
+    only its starter. Each notice leads where its recipient may go (``_notice_link``)."""
     instance = token.instance
     values = _scope_values(instance)
     title, message = _text(params, "title", values), _text(params, "message", values)
     recipients = _recipients(params["to"], instance)
     if instance.is_test:
         recipients = _recipients("starter", instance)
+    task = _subject_task(instance)
     _notify_after_commit(  # up to 50 of them: once the job commits, outside the graph lock
         recipients,
         f"bpms-notify:{token.pk}:",
         title=title[:180],
         message=message,
-        link=instance_url(instance),
+        link=lambda user: _notice_link(user, instance, task),
     )
+
+
+def _subject_task(instance):
+    """The task the instance is about (a task event started it), or None."""
+    return (
+        Task.objects.filter(pk=instance.subject_id).first() if instance.subject_type == "work.task" else None
+    )
+
+
+def _notice_link(user, instance, task):
+    """The instance page for whoever reads the process; else the task the instance is about for whoever may
+    open it, such as the requester of a request; else none, as the instance page would answer 404.
+
+    Worked out after the step commits, outside the graph lock: four or five reads per recipient (SQLite).
+    """
+    if scope_queryset(m.ITProcess.objects.filter(pk=instance.process_id), user).exists():
+        return instance_url(instance)
+    if task is not None and can_view_task(user, task):
+        return reverse("management:task-detail", args=[task.pk])
+    return ""
 
 
 def _create_task(token, params):
@@ -1906,12 +1937,11 @@ def _create_task(token, params):
 
 
 def _update_record(token, params):
-    """Moves the task the instance is about, as the process owner; a test run moves nothing."""
+    """Moves the task the instance is about, whoever holds it (approval wants a start on a task event, which
+    only operators start by hand): the process owner needs no rights on it, and the move, recorded as theirs,
+    keeps every rule of the task's workflow. A test run moves nothing."""
     instance = token.instance
-    task = (
-        Task.objects.filter(pk=instance.subject_id).first() if instance.subject_type == "work.task" else None
-    )
-    if task is None:
+    if (task := _subject_task(instance)) is None:
         raise ValidationError(_("This service task updates only the task its process instance is about."))
     values = _scope_values(instance)
     action = value(params["action"], values)
@@ -1919,11 +1949,11 @@ def _update_record(token, params):
         raise ValidationError(_("Choose the task action: start, wait, block, done, cancel or reopen."))
     if instance.is_test:
         return DRY_RUN
+    justification = _text(params, "justification", values)
+    if action in {"done", "cancel"} and not justification:  # what the task's note says closed it
+        justification = _("Closed by the process %(code)s.") % {"code": instance.process.code}
     transition_task(
-        actor=instance.process.owner,
-        task=task,
-        action=action,
-        justification=_text(params, "justification", values),
+        actor=instance.process.owner, task=task, action=action, justification=justification, authorized=True
     )
     return None
 

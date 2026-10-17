@@ -72,6 +72,28 @@ def test_a_task_of_the_template_starts_an_instance_with_its_label_and_fields(act
     assert "Record event: Task · created · Intake" in page
 
 
+def test_a_request_gives_its_answers_as_variables_as_a_start_form_does(actors, process):
+    """A task of the trigger's template, started by its event or by hand: its fields' values become variables
+    of their keys too, except a reserved name, and stay in ``record.fields``."""
+    owner = actors[0]
+    template = TaskTemplate.objects.create(name="Access request")
+    for key in ("system", "business_key"):
+        TaskFieldDefinition.objects.create(template=template, key=key, label=key.title())
+    adopt(actors, process, record_event("work.task", "created", template=template))
+    answers = {"system": "ERP", "business_key": "ERP-7"}
+    with acting(owner):
+        request = new_task(
+            owner, title="ERP access", template=template, custom_values={**answers, "other": 1}
+        )
+    run_jobs()
+    by_hand = engine.start(owner, process, element_id="SE-0801", subject=request, is_test=True)
+    for instance in (process.instances.get(is_test=False), by_hand):
+        assert {key: value for key, value in instance.variables.items() if key != "record"} == {
+            "system": "ERP"
+        }
+        assert instance.variables["record"]["fields"] == answers
+
+
 def test_a_task_received_by_a_person_starts_once_per_assignment(actors, process):
     """Its claim and its reassignment each start an instance; its return to the pool does not."""
     owner, other = actors

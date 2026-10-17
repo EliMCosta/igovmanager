@@ -12,7 +12,17 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.jobs import handlers, load_handlers
-from core.models import AccessRole, AuditEvent, BackgroundJob, JobStatus, Notification, OrganizationUnit
+from core.models import (
+    AccessRole,
+    AuditEvent,
+    BackgroundJob,
+    Capability,
+    JobStatus,
+    Notification,
+    OrganizationUnit,
+    RoleAssignment,
+)
+from governance import models as m
 from governance.bpm_views import execution_choices
 from governance.bpms_models import ProcessConnector, ProcessInstance, ProcessToken
 from governance.services import bpms_engine as engine
@@ -271,6 +281,32 @@ def test_notify_reaches_the_starter_a_role_and_an_expression(actors, process, us
     }
 
 
+def test_a_notice_leads_each_recipient_where_they_may_go(actors, process, user_factory):
+    """The instance page for whoever reads the process; the request for its requester, who reads no process
+    but may open their request; nowhere for whoever may open neither, as the instance page would answer 404."""
+    owner = actors[0]
+    notified = AccessRole.objects.create(code="NOTIFIED", name="Notified")
+    reads_tasks = AccessRole.objects.create(code="TASK_READER", name="Task reader")
+    reads_tasks.capabilities.add(Capability.objects.get(code="management.tasks.read"))
+    requester, outsider = user_factory(role=None), user_factory(role=None)
+    for person, role in (
+        (owner, notified),
+        (requester, notified),
+        (requester, reads_tasks),
+        (outsider, notified),
+    ):
+        RoleAssignment.objects.create(user=person, role=role, unit=process.unit)
+    deploy(actors, process, service("ST-0702", "notify", params(to=f"role:{notified.id}", title="Granted")))
+    request = Task.objects.create(unit=process.unit, assignee=requester, title="Access request")
+    instance = begin(owner, process, about=request)
+    notices = Notification.objects.filter(dedup_key__startswith="bpms-notify:")
+    assert dict(notices.values_list("recipient_id", "link")) == {
+        owner.pk: engine.instance_url(instance),
+        requester.pk: reverse("management:task-detail", args=[request.pk]),
+        outsider.pk: "",
+    }
+
+
 def test_notify_tells_its_recipients_only_once_its_job_commits(
     actors, process, django_capture_on_commit_callbacks
 ):
@@ -388,6 +424,39 @@ def test_update_record_moves_the_task_the_instance_is_about(actors, process, act
     instance = begin(owner, process, about=subject)
     assert instance.state == "COMPLETED"
     assert Task.objects.get(pk=subject.pk).status == status
+
+
+@pytest.mark.parametrize(("action", "status"), [("done", "DONE"), ("cancel", "CANCELLED")])
+@pytest.mark.parametrize("held_by", ["requester", "pool"])
+def test_update_record_closes_a_request_whoever_holds_it(
+    actors, process, user_factory, held_by, action, status
+):
+    """A request is its requester's or a pool's, and here the process owner holds no task rights at all: the
+    process still moves the task its instance is about, recorded as the owner's, with the process's own
+    justification when the model gives none."""
+    deploy(actors, process, service("ST-0702", "updateRecord", params(action=action)), task_start=True)
+    owner = user_factory(role=None)
+    m.ITProcess.objects.filter(pk=process.pk).update(owner=owner)
+    holder = {"assignee": actors[1]} if held_by == "requester" else {"required_role_id": "BPM_TEST"}
+    request = Task.objects.create(unit=process.unit, title="Access request", **holder)
+    instance = begin(actors[1], process, about=request)
+    assert instance.state == "COMPLETED" and not instance.incidents.exists()
+    request.refresh_from_db()
+    assert (request.status, request.status_note, request.updated_by) == (
+        status,
+        "Closed by the process BPM.",
+        owner,
+    )
+
+
+def test_update_record_keeps_the_rules_of_the_task_workflow(actors, process):
+    """Only the permission and the performer checks give way: a move the task's state refuses is the error
+    SERVICE, as for anyone."""
+    deploy(actors, process, service("ST-0702", "updateRecord", params(action="reopen")), task_start=True)
+    request = Task.objects.create(unit=process.unit, title="Access request", assignee=actors[1])
+    found = incident(begin(actors[1], process, about=request))
+    assert (found.kind, found.message) == ("SERVICE", "Only completed task can be reopened.")
+    assert Task.objects.get(pk=request.pk).status == "TODO"
 
 
 @pytest.mark.parametrize("boundary", [None, "ERR-0901", "any"])
