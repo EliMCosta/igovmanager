@@ -945,8 +945,12 @@ def purge():
 
     A finished job only keeps its deduplication key. Each key names its own token, incident, subscription,
     instance, trigger event or time slot, so a live instance never asks for one twice (a later save of a
-    closed task asks for its signal again and finds its token gone on: a no-op). A client's Idempotency-Key
-    is the one real exception: it is remembered for the retention period only.
+    closed task asks for its signal again and finds its token gone on: a no-op). Two keys are asked for
+    again: a client's Idempotency-Key, remembered for the retention period only, and a date event's
+    (``bpms-date:``), which the daily scan asks for on the event day and the six after it. Its first job
+    finishes after the event day's midnight and the last scan runs before the seventh midnight after it, so
+    the settings refuse a retention under 8 days (seven local days may last an hour more across a daylight
+    saving change), and the record and date start once.
     """
     cutoff = timezone.now() - timedelta(days=settings.BPMS_RETENTION_DAYS)
     # ponytail: the updates run as one transaction under the graph lock (300 ended instances took 0.35 s on

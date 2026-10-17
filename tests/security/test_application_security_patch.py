@@ -412,7 +412,12 @@ def test_webhook_provisioning_secret_is_returned_only_on_create(client, user_fac
     assert client.post(url, {"connection": str(glpi.pk), "item_type": "Ticket"}).status_code == 403
 
 
-RETENTION_SCENARIOS = {"retention_zero": "0", "retention_negative": "-30", "retention_configured": "30"}
+RETENTION_SCENARIOS = {
+    "retention_zero": "0",
+    "retention_negative": "-30",
+    "retention_under_the_date_window": "7",  # date events would start a record's date twice
+    "retention_configured": "8",
+}
 
 
 @pytest.mark.parametrize(
@@ -455,7 +460,7 @@ def test_security_configuration_fails_closed_in_subprocess(scenario):
         env["LDAP_URI"] = "ldap://directory.example"
     elif scenario == "explicit_development":
         env.update(DJANGO_DEBUG="true", LDAP_URI="ldap://directory.example")
-    elif scenario in RETENTION_SCENARIOS:  # below a day, the next purge would wipe every finished instance
+    elif scenario in RETENTION_SCENARIOS:  # below 8 days a date event may start twice; below 1, wipe all
         env["BPMS_RETENTION_DAYS"] = RETENTION_SCENARIOS[scenario]
     result = subprocess.run(
         [sys.executable, "-c", "from config import settings; print(settings.DEBUG)"],

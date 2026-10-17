@@ -15,10 +15,12 @@ from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
-from tests.support.bpms import adopt, run_jobs
+from tests.support.bpms import adopt, new_task, record_event, run_jobs
+from tests.support.bpms import clock as _fixture_clock
 from work.models import Task
 
 actors = _fixture_actors
+clock = _fixture_clock
 process = _fixture_process
 
 pytestmark = pytest.mark.django_db
@@ -192,6 +194,24 @@ def test_the_purge_deletes_old_finished_engine_jobs_and_notices_only(actors, set
         "bpms-task:recent:1",
         "work-task:old",
     }
+
+
+def test_at_the_shortest_retention_a_date_event_starts_once_across_the_daily_purges(
+    actors, process, settings, clock
+):
+    """The daily scan asks for a record's date on the event day and the six after it, and only the jobs of
+    its first start answer: they finished just after midnight of the event day, and on the last day the
+    purge runs late, before the scan. At the least retention the settings accept, they are still there."""
+    settings.BPMS_RETENTION_DAYS = 8
+    adopt(actors, process, record_event("work.task", "date:due_date:0"))
+    first = timezone.localtime().replace(hour=0, minute=1, second=0, microsecond=0)
+    new_task(actors[0], title="Renewal", due_date=first.date())
+    for day in range(7):
+        clock.now = first + timedelta(days=day, hours=23 if day else 0, minutes=58 if day else 0)
+        engine.purge()
+        engine.start_dates()
+        run_jobs()
+    assert process.instances.count() == 1
 
 
 def test_a_client_idempotency_key_is_remembered_for_the_retention_period(actors, process, settings):
