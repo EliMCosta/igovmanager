@@ -271,3 +271,30 @@ def test_maintenance_ignores_executable_processes(actors, process):
     observed.refresh_from_db()
     assert (observed.state, observed.divergence, observed.needs_rebuild) == ("RUNNING", "", False)
     assert observed.occurrences.count() == 1 and observed.events.count() == 2
+
+
+def test_open_incidents_of_real_runs_make_an_executable_process_need_attention(client, actors, process):
+    owner, starter = actors
+    adopt(actors, process, ONE_TASK)
+    real, test = begin(starter, process, business_key="CASE-1"), begin(starter, process, is_test=True)
+    key = f"itprocess:{process.pk}"
+    client.force_login(owner)
+
+    def overview():
+        page = client.get(reverse("management:process-monitoring"))
+        return page, next(
+            row for group in page.context["groups"] for row in group["rows"] if row["entry"]["key"] == key
+        )
+
+    page, row = overview()
+    assert (row["health"], row["figures"]["open_incidents"]) == ("ok", 0)
+    for instance in (real, test):  # a person cancels its task: an incident holds the instance
+        task = open_task(instance)
+        task.status, task.closed_at = "CANCELLED", timezone.now()
+        task.save()
+    run_jobs()
+    page, row = overview()  # the test run's incident is not counted
+    assert (row["health"], row["figures"]["open_incidents"]) == ("attention", 1)
+    listing = f"{reverse('management:process-instance-list')}?process={process.pk}&amp;incident=open"
+    html = page.content.decode()
+    assert f'<a class="ui-badge ui-tone-danger" href="{listing}' in html and ">1 open incident</a>" in html

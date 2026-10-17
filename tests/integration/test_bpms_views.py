@@ -5,16 +5,17 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.forms.models import model_to_dict
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
+from django.utils.html import escape
 
 from core.models import AccessRole, AuditEvent, Capability, OrganizationUnit, Role, RoleAssignment
 from governance import models as m
-from governance.management_views.process_instances import start_records
+from governance.management_views.process_instances import _variables, start_records
 from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import another, approve, start
 from tests.support.bpm import process as _fixture_process
-from tests.support.bpmn import chain, definitions, element
+from tests.support.bpmn import chain, definitions, element, flow
 from tests.support.bpms import (
     adopt,
     conditional,
@@ -89,6 +90,11 @@ def test_the_start_button_and_page_follow_permission_and_blockers(client, actors
     form = client.get(start_url).content.decode()
     assert 'name="business_key"' in form and "Reference (optional)" in form and 'name="test"' in form
     assert "Its tasks go to the real performers, titled “Test · …”; its notices reach only you." in form
+    # The reference names the case wherever its tasks are listed and in the audit trail.
+    assert (
+        escape("Names the case in its tasks' titles, such as a protocol number. Don't use personal data.")
+        in form
+    )
     m.ITProcess.objects.filter(pk=process.pk).update(lifecycle=m.Lifecycle.SUSPENDED)
     page = detail(client, process)
     blocked = "A suspended or retiring process starts no new instances."
@@ -162,9 +168,10 @@ def test_starting_opens_the_instance_page_with_tokens_variables_and_diagram(clie
     assert "CASE-7" in page and "Review" in page and "BPM.UT-0602" in page
     assert "<th>Time taken</th>" in page  # the history column, not a validity's "Duration"
     assert reverse("management:task-detail", args=[task.pk]) in page
-    assert "amount" in page and "12" in page and "x" * 300 not in page  # values are truncated
+    assert "amount" in page and "12" in page and "x" * 300 in page  # values are shown whole
     config = json.loads(page.split('id="bpm-config" type="application/json">', 1)[1].split("</script>", 1)[0])
-    assert config["overlays"] == {"UT-0602": 1} and config["done"] == ["SE-0601"]
+    assert config["overlays"] == {"UT-0602": 1} and config["done"] == ["SE-0601", "SF-06010602"]
+    assert config["incidents"] == []
     assert config["xml"].startswith("<?xml") and config["editable"] is False
 
     process_page = detail(client, process)
@@ -790,3 +797,188 @@ def test_a_process_task_and_its_case_are_for_its_performer_and_the_operators_not
         page = client.get(instance_url).content.decode()
         assert f"{task.title}</a>" in page and task_url in page
     assert sees(performer, "mine") == (True, 200)
+
+
+def gated():
+    """GX-0603 takes a path only for an amount over 10 or below 0, and has no default path."""
+    return definitions(
+        element("startEvent", "SE-0601")
+        + element("exclusiveGateway", "GX-0603", name="Amount check")
+        + element("endEvent", "EE-0698")
+        + element("endEvent", "EE-0699")
+        + flow("SF-06010603", "SE-0601", "GX-0603")
+        + flow("SF-06030699", "GX-0603", "EE-0699", "amount &gt; 10")
+        + flow("SF-06030698", "GX-0603", "EE-0698", "amount &lt; 0")
+    )
+
+
+def editor_config(page):
+    return json.loads(page.split('id="bpm-config" type="application/json">', 1)[1].split("</script>", 1)[0])
+
+
+def test_the_diagram_marks_open_incidents_and_the_flows_taken_and_a_hint_says_what_to_do(
+    client, actors, process, user_factory
+):
+    owner = actors[0]
+    adopt(actors, process, gated())
+    instance = begin(owner, process, variables={"amount": 5})
+    assert instance.incidents.get().kind == "NO_PATH"
+    url = reverse("management:process-instance-detail", args=[instance.pk])
+    hint = escape(
+        "No path's condition held and there is no default path: correct the data and Retry, "
+        "or Resolve to end this path."
+    )
+    legend = [
+        f'<span class="bpm-legend-key bpm-legend-{kind}" aria-hidden="true"></span>{label}</li>'
+        for kind, label in (("active", "Active"), ("done", "Done"), ("incident", "Incident"))
+    ]
+    # The hint is a plain sentence about the kind of incident, without case data: whoever reads it sees it.
+    for user in (owner, user_factory(role=Role.VIEWER, unit=process.unit)):
+        client.force_login(user)
+        page = client.get(url).content.decode()
+        config = editor_config(page)
+        assert (config["overlays"], config["done"], config["incidents"]) == (
+            {"GX-0603": 1},
+            ["SE-0601", "SF-06010603"],  # the elements and the flows the instance passed
+            ["GX-0603"],
+        )
+        assert hint in page and all(key in page for key in legend)
+    engine.resolve(owner, instance.incidents.get(), note="Settled by phone")
+    run_jobs()
+    page = client.get(url).content.decode()
+    assert editor_config(page)["incidents"] == [] and hint not in page  # nothing is left to do
+
+
+def test_operators_read_each_variable_whole_and_in_words_and_the_key_a_message_wait_expects(
+    client, actors, process, user_factory
+):
+    owner = actors[0]
+    paid = element(
+        "intermediateCatchEvent",
+        "IC-0603",
+        '<bpmn:messageEventDefinition id="MED_0603" messageRef="MSG-0001" />',
+        govtic__correlation="order",
+    )
+    adopt(
+        actors,
+        process,
+        definitions(
+            chain(("startEvent", "SE-0601"), paid, ("endEvent", "EE-0699")),
+            root='<bpmn:message id="MSG-0001" name="paid" />',
+        ),
+    )
+    instance = begin(owner, process, variables={"order": "ORDER-5521"})
+    note = "First line\nSecond line " + "x" * 300
+    items, supplier = ["laptop", "dock"], {"name": "ACME", "rating": 4}
+    m.ProcessInstance.objects.filter(pk=instance.pk).update(
+        variables={
+            "order": "ORDER-5521",
+            "note": note,
+            "approved": True,
+            "rejected": False,
+            "missing": None,
+            "amount": 1200.5,
+            "items": items,
+            "supplier": supplier,
+        }
+    )
+    url = reverse("management:process-instance-detail", args=[instance.pk])
+    wait = 'Message · <span class="record-code" translate="no">BPM.IC-0603</span> · paid'
+
+    client.force_login(owner)
+    page = client.get(url).content.decode()
+
+    def cell(name, value):
+        return f'<td><code>{name}</code></td><td class="whitespace-pre-wrap break-words">{value}</td>' in page
+
+    assert cell("note", note) and cell("approved", "Yes") and cell("rejected", "No")  # whole, never cut
+    assert cell("missing", "—") and cell("amount", "1200.5") and cell("order", "ORDER-5521")
+    for name, summary, value in (("items", "List", items), ("supplier", "Record", supplier)):
+        assert (
+            f"<td><code>{name}</code></td><td><details><summary>{summary}</summary>"
+            f'<pre class="payload-preview compact-json">{escape(json.dumps(value, indent=2))}</pre></details></td>'
+        ) in page
+    assert f'<li class="py-2">{wait} · Correlation: ORDER-5521</li>' in page
+    with translation.override("pt-br"):  # numbers and words as the reader writes them
+        assert _variables({"amount": 1200.5, "approved": True, "items": []}) == [
+            ("amount", "1200,5", ""),
+            ("approved", "Sim", ""),
+            ("items", [], "Lista"),
+        ]
+
+    client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))
+    page = client.get(url).content.decode()
+    assert f'<li class="py-2">{wait}</li>' in page and "ORDER-5521" not in page
+
+
+def test_operators_correct_a_variable_of_an_instance_held_by_an_incident_and_retry(
+    client, actors, process, user_factory, other_unit
+):
+    owner = actors[0]
+    adopt(actors, process, gated())
+    instance = begin(owner, process, variables={"amount": 5})
+    incident = instance.incidents.get()
+    page_url = reverse("management:process-instance-detail", args=[instance.pk])
+    correct_url = reverse("management:process-instance-correct", args=[instance.pk])
+
+    def correct(name, value, reason="Typed wrong in the request"):
+        data = {"name": name, "value": value, "reason": reason}
+        return client.post(correct_url, data, HTTP_REFERER=page_url, follow=True).content.decode()
+
+    # Not for a reader of the process, and not found by anyone outside it.
+    client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))
+    assert correct_url not in client.get(page_url).content.decode()
+    assert "Only the process owner or its managers can operate its instances." in correct("amount", "=20")
+    client.force_login(user_factory(role=Role.VIEWER, unit=other_unit))
+    assert client.post(correct_url, {"name": "amount", "value": "=20", "reason": "No"}).status_code == 404
+
+    client.force_login(owner)
+    assert correct_url in client.get(page_url).content.decode()  # next to Retry, while the incident is open
+    assert "These variable names are reserved by the platform: record." in correct("record", "x")
+    assert "A variable name has only letters, digits and underscores" in correct("total amount", "=20")
+    assert "Please state a justification." in correct("amount", "=20", reason=" ")
+    instance.refresh_from_db()
+    assert instance.variables == {"amount": 5}
+
+    # A value as a modeler writes one, over the case data: text as written, = to compute.
+    correct("checked", "Confirmed by phone CHECK-7731")
+    correct("amount", "=amount * 4")
+    instance.refresh_from_db()
+    assert instance.variables == {"amount": 20, "checked": "Confirmed by phone CHECK-7731"}
+    corrections = AuditEvent.objects.filter(action="WORKFLOW_BPMS_VARIABLE_CORRECTED").order_by("pk")
+    assert [(event.object_id, event.actor, event.metadata) for event in corrections] == [
+        (str(instance.pk), owner, {"variable": name, "reason": "Typed wrong in the request"})
+        for name in ("checked", "amount")
+    ]
+    trail = json.dumps([[event.before, event.after, event.metadata] for event in AuditEvent.objects.all()])
+    assert "CHECK-7731" not in trail  # the value reaches the trail only as the variables' digest
+
+    client.post(reverse("management:process-incident-retry", args=[incident.pk]))
+    run_jobs()
+    instance.refresh_from_db()
+    assert (instance.state, instance.end_element) == ("COMPLETED", "EE-0699")
+    assert correct_url not in client.get(page_url).content.decode()
+    assert "Variables can be corrected only while an open incident holds the instance." in correct(
+        "amount", "=1"
+    )
+
+
+def test_an_operator_who_cannot_open_a_current_task_reads_its_title_without_a_link(
+    client, actors, process, user_factory
+):
+    owner = actors[0]
+    adopt(actors, process, flow_of(REVIEW))
+    instance = begin(owner, process, business_key="CASE-7")
+    task_url = reverse("management:task-detail", args=[Task.objects.get(source_type=engine.SOURCE).pk])
+    # Someone who executes processes in the process unit and has no task rights there.
+    operates = AccessRole.objects.create(code="PROCESS_OPERATOR", name="Operate processes")
+    operates.capabilities.add(
+        *Capability.objects.filter(code__in=["portfolio.processes.read", "portfolio.processes.execute"])
+    )
+    operator = user_factory(role=None)
+    RoleAssignment.objects.create(user=operator, role=operates, unit=process.unit)
+    client.force_login(operator)
+    assert client.get(task_url).status_code == 403  # no task rights in its unit
+    page = client.get(reverse("management:process-instance-detail", args=[instance.pk])).content.decode()
+    assert "<td>Review · CASE-7</td>" in page and task_url not in page
+    assert editor_config(page)["links"] == {}

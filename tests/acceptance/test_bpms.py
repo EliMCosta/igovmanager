@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from governance.services.bpms_compile import compile_model
 from tests.support.bpm import actors as _fixture_actors
@@ -110,8 +111,8 @@ def browse(payload, step):
 def test_bpms_browser(actors, process, client, live_server):
     from core.models import UserIdentity
     from governance import models as m
-    from governance.services import bpm
-    from work.models import TaskFieldDefinition, TaskTemplate
+    from governance.services import bpm, bpms_engine
+    from work.models import Task, TaskFieldDefinition, TaskTemplate
 
     owner, reviewer = actors
     UserIdentity.objects.filter(user__in=actors).update(preferred_language="en")
@@ -174,4 +175,15 @@ def test_bpms_browser(actors, process, client, live_server):
     assert instance.variables == {"amount": 1200, "approved": "yes", "decision": "granted"}
     browse(
         {**payload, "instance": reverse("management:process-instance-detail", args=[instance.pk])}, "result"
+    )
+    # A second instance whose task its performer cancels: an incident holds it at the task.
+    stuck = bpms_engine.start(owner, process, variables={"amount": 5})
+    run_jobs()
+    task = Task.objects.get(source_type=bpms_engine.SOURCE, status="TODO")
+    task.status, task.closed_at = "CANCELLED", timezone.now()
+    task.save()
+    run_jobs()
+    assert stuck.incidents.get().kind == "TASK_CANCELLED"
+    browse(
+        {**payload, "instance": reverse("management:process-instance-detail", args=[stuck.pk])}, "incident"
     )

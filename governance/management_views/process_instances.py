@@ -1,7 +1,7 @@
 """Executions of executable processes: the process page's section, the instance pages and their
 actions, and the connectors their HTTPS calls go through."""
 
-import json
+import secrets
 from collections import Counter
 from types import SimpleNamespace
 from urllib.parse import urlencode
@@ -16,6 +16,7 @@ from django.db.models import Q
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import formats
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
@@ -44,10 +45,51 @@ from governance.services.bpmn_ids import display_code
 from governance.services.grc_journey import journey_url
 from work.forms import add_custom_value_fields, pop_custom_values
 from work.models import Task, TaskTemplate
+from work.permissions import can_view_task
 
 # A process runs partly outside the platform when its model keeps steps the engine only passes through.
 DOCUMENTARY = {"task", "manualTask"}
 SENDS = {"sendTask", "intermediateThrowEvent"}
+Kind = ProcessIncident.Kind
+# What to do about an open incident of each kind, said under it: plain sentences, without case data.
+HINTS = {
+    Kind.EXPRESSION: gettext_lazy(
+        "A value or condition of this step could not be worked out from the case data: correct the data "
+        "and Retry, or Resolve to end this path."
+    ),
+    Kind.NO_PATH: gettext_lazy(
+        "No path's condition held and there is no default path: correct the data and Retry, or Resolve to "
+        "end this path."
+    ),
+    Kind.SERVICE: gettext_lazy(
+        "The step's action was refused for the reason above: fix it (the data, a person's roles, the other "
+        "process), then Retry, or Resolve."
+    ),
+    Kind.HTTP: gettext_lazy(
+        "The other system didn't accept the call: check the connector or the other system, then Retry."
+    ),
+    Kind.CALL: gettext_lazy(
+        "The called process could not run or was stopped: once it can run, Retry, or Resolve to end this path."
+    ),
+    Kind.LOOP: gettext_lazy(
+        "The model goes round without waiting for anything: Resolve to end this path, and fix the loop in a "
+        "new version of the model."
+    ),
+    Kind.UNHANDLED_ERROR: gettext_lazy(
+        "The instance ended on an error that no boundary event catches: Resolve once it is dealt with, and "
+        "catch the error in a new version of the model if it can happen again."
+    ),
+    Kind.TASK_CANCELLED: gettext_lazy(
+        "Retry opens the task again for its performers; Resolve ends this path."
+    ),
+    Kind.VARIABLES: gettext_lazy(
+        "The case data was refused (too large, or named like a reserved variable): correct the variables "
+        "and Retry, or Resolve to end this path."
+    ),
+    Kind.INTERNAL: gettext_lazy(
+        "If it happens again, ask the platform administrator to look for the error in the log."
+    ),
+}
 
 
 def _instances(user):
@@ -220,7 +262,17 @@ def instance_list(request: HttpRequest) -> HttpResponse:
 
 
 def _variables(values):
-    return [(key, json.dumps(value, ensure_ascii=False)) for key, value in sorted(values.items())]
+    """(name, value, summary) of each variable, whole: a text as written, Yes or No, — for null, a number as
+    the reader writes it, and a record or a list as itself, which the page shows as JSON under ``summary``."""
+    rows = []
+    for key, value in sorted(values.items()):
+        if isinstance(value, (dict, list)):
+            rows.append((key, value, gettext("Record") if isinstance(value, dict) else gettext("List")))
+        elif isinstance(value, bool):
+            rows.append((key, gettext("Yes") if value else gettext("No"), ""))
+        else:
+            rows.append((key, "—" if value is None else formats.localize(value), ""))
+    return rows
 
 
 @login_required
@@ -237,18 +289,21 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
             source_type=engine.SOURCE, source_object_id__in=[str(token.pk) for token in tokens]
         )
     }
+    can_operate = engine.can_start_manually(request.user, process)
     for token in tokens:
         token.code = display_code(process, token.element_id)
         token.name = instance.element_name(token.element_id)
         token.task = tasks.get(str(token.pk)) if token.wait == "TASK" else None
     live = [token for token in tokens if token.state in LIVE_STATES]
+    for token in live:  # an operator reads a current task's title; its link only when they may open it
+        token.task_open = bool(token.task and can_operate and can_view_task(request.user, token.task))
     incidents = list(instance.incidents.order_by("-created_at"))
     waiting = {token.pk for token in live if token.state == "WAITING"}
     for incident in incidents:
         incident.code = display_code(process, incident.element_id)
         incident.name = instance.element_name(incident.element_id)
         incident.retryable = incident.token_id in waiting  # e.g. not a refused send: its path went on
-    can_operate = engine.can_start_manually(request.user, process)
+        incident.hint = HINTS.get(incident.kind) if incident.state == ProcessIncident.State.OPEN else ""
     waits = list(instance.subscriptions.filter(active=True))
     for wait in waits:
         wait.code = display_code(process, wait.element_id)
@@ -273,18 +328,35 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
             "waits": waits,
             "incidents": incidents,
             "can_cancel": can_operate and instance.state == ProcessInstance.State.RUNNING,
+            # An open incident holds a running instance: its operators may correct a variable before Retry.
+            "can_correct": can_operate and instance.state == ProcessInstance.State.RUNNING,
             "can_operate": can_operate,  # instance data and incident details are for the operators
             "editor_config": {
                 "xml": instance.deployment.revision.xml,
                 "editable": False,
                 "overlays": dict(Counter(token.element_id for token in live)),
-                "done": list(dict.fromkeys(token.element_id for token in tokens if token.state == "DONE")),
+                # The elements passed and the flows taken to each element entered.
+                "done": list(
+                    dict.fromkeys(
+                        [
+                            *(token.element_id for token in tokens if token.state == "DONE"),
+                            *(token.via_flow for token in tokens if token.via_flow),
+                        ]
+                    )
+                ),
+                "incidents": list(
+                    dict.fromkeys(
+                        incident.element_id
+                        for incident in incidents
+                        if incident.state == ProcessIncident.State.OPEN
+                    )
+                ),
                 "links": {
                     token.element_id: journey_url(
                         request, scope_url(request, reverse("management:task-detail", args=[token.task.pk]))
                     )
                     for token in live
-                    if token.task and can_operate  # the others may not open the task
+                    if token.task_open  # the others may not open the task
                 },
             },
         },
@@ -320,6 +392,10 @@ class StartForm(forms.Form):
         max_length=120,
         required=False,
         widget=forms.TextInput(attrs={"class": "ui-input"}),
+        # Task titles and lists show it, and the audit trail keeps them past the retention purge.
+        help_text=gettext_lazy(
+            "Names the case in its tasks' titles, such as a protocol number. Don't use personal data."
+        ),
     )
     test = forms.BooleanField(
         label=gettext_lazy("Test run"),
@@ -445,6 +521,25 @@ def instance_cancel(request: HttpRequest, pk) -> HttpResponse:
     return _back(instance)
 
 
+@login_required
+@require_POST
+def instance_correct(request: HttpRequest, pk) -> HttpResponse:
+    """Correct a variable of an instance an open incident holds, before Retry (the engine's refusals come back
+    as messages)."""
+    instance = get_object_or_404(_instances(request.user).select_related("process"), pk=pk)
+    if not (reason := _required(request, "reason")):
+        return _back(instance)
+    engine.correct_variable(
+        request.user,
+        instance,
+        name=request.POST.get("name", "").strip(),
+        text=request.POST.get("value", ""),
+        reason=reason,
+    )
+    messages.success(request, gettext("Variable corrected: Retry runs the step with it."))
+    return _back(instance)
+
+
 def _incident(request, pk):
     return get_object_or_404(
         ProcessIncident.objects.filter(instance__in=_instances(request.user)).select_related("instance"),
@@ -478,7 +573,8 @@ manage_connectors = global_capabilities_required(CapabilityCode.PROCESSES_MANAGE
 
 
 class ProcessConnectorForm(StyledModelForm):
-    """The secret is written, never shown: left blank on edit, the current one stays."""
+    """The secret is shown once, generated, when the connector is created; then written, never shown: left
+    blank on edit, the current one stays."""
 
     secret = forms.CharField(
         label=gettext_lazy("Secret"),
@@ -507,7 +603,12 @@ class ProcessConnectorForm(StyledModelForm):
                 "Already set up — Leave blank to keep"
             )
         else:
-            self.fields["secret"].required = True
+            secret = self.fields["secret"]
+            secret.required, secret.initial = True, secrets.token_urlsafe(32)  # 43 characters
+            secret.widget = forms.TextInput(attrs={**secret.widget.attrs, "autocomplete": "off"})
+            secret.help_text = gettext_lazy(
+                "Copy it now and configure it in the other system; it won't be shown again."
+            )
 
     def clean_secret(self):
         return self.cleaned_data["secret"] or self.instance.secret

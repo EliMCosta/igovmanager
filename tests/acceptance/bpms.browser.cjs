@@ -3,7 +3,8 @@
 // record-event start, which clears the start form, also after the replace menu, which offers only what runs, a
 // problem shown on the diagram and in the list, then what the version in force will do and a start from the
 // process page header with the start form's field),
-// task (complete the task with its custom field), result (instance page and monitoring).
+// task (complete the task with its custom field), result (instance page and monitoring), incident (a cancelled
+// task's incident marked on the diagram, with the legend and what to do).
 const { chromium, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
 const fs = require('fs');
@@ -145,16 +146,29 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       if (await start.isVisible()) await start.click();
       await page.getByRole('button', { name: 'Finish', exact: true }).click();
       await expect(page.locator('.detail-header-meta .ui-badge').first()).toHaveText('Completed');
+    } else if (data.step === 'incident') {
+      await go(data.instance);
+      await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
+      await expect(page.locator('[data-bpm-canvas] [data-element-id="UT-0962"].bpm-overlay-incident')).toHaveCount(1);
+      await expect(page.locator('[data-bpm-canvas] .bpm-incident-badge')).toHaveAttribute('title', 'Incident');
+      await expect(page.locator('.bpm-legend')).toContainText('Incident');
+      await expect(page.getByText('Retry opens the task again for its performers; Resolve ends this path.')).toBeVisible();
+      await check();
+      await page.screenshot({ path: `${data.artifacts}/instance-incident.png`, fullPage: true });
     } else {
       await go(data.instance);
       await expect(page.locator('.detail-header-meta .ui-badge').first()).toHaveText('Completed');
       const variables = page.getByRole('table', { name: 'Variables' });
-      await expect(variables.getByRole('row').filter({ hasText: 'approved' })).toContainText('"yes"');
+      await expect(variables.getByRole('row').filter({ hasText: 'approved' }).getByRole('cell').nth(1)).toHaveText('yes');
       await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
       for (const id of ['UT-0962', 'GX-0963', 'ST-0964']) {
         await expect(page.locator(`[data-bpm-canvas] [data-element-id="${id}"].bpm-overlay-done`)).toHaveCount(1);
       }
       await expect(page.locator('[data-bpm-canvas] [data-element-id="EE-0966"].bpm-overlay-done')).toHaveCount(0);
+      for (const id of ['SF-0967', 'SF-0968', 'SF-0969', 'SF-0970']) {  // the flows it took
+        await expect(page.locator(`[data-bpm-canvas] [data-element-id="${id}"].bpm-overlay-done`)).toHaveCount(1);
+      }
+      await expect(page.locator('[data-bpm-canvas] [data-element-id="SF-0971"].bpm-overlay-done')).toHaveCount(0);
       await page.screenshot({ path: `${data.artifacts}/instance-completed.png`, fullPage: true });
 
       await go(data.monitoring);

@@ -8,7 +8,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -35,6 +35,7 @@ from governance.models import (
     PerformanceIndicator,
     ProcessEvent,
     ProcessExecution,
+    ProcessIncident,
 )
 from governance.process_links import documentation_allowed, linked_process_ids
 from governance.services import bpm, bpms_projection
@@ -127,7 +128,7 @@ HEALTH = {
 def _health(figures) -> str:
     if figures["volume"]:
         return "ok" if figures["operations"] else "quiet"
-    if figures["overdue"] or figures["divergent"]:
+    if figures["overdue"] or figures["divergent"] or figures.get("open_incidents"):  # the last: executable
         return "attention"
     return "ok" if figures["observed_since"] else "quiet"
 
@@ -155,11 +156,24 @@ def overview(request: HttpRequest) -> HttpResponse:
         row["mine"] = request.user.pk in owners.get(key, ())
         rows.append(row)
     executable = {"key": "executable", "name": gettext("Executable processes")}
-    for process in monitoring.executable_processes(bpm.processes(request.user)).order_by("code"):
+    processes = monitoring.executable_processes(bpm.processes(request.user)).order_by("code")
+    # The open incidents of each process's real runs, as monitoring counts no test run.
+    incidents = dict(
+        ProcessIncident.objects.filter(
+            state=ProcessIncident.State.OPEN, instance__is_test=False, instance__process__in=processes
+        )
+        .values("instance__process")
+        .annotate(total=Count("pk"))
+        .values_list("instance__process", "total")
+    )
+    for process in processes:
         key = f"{monitoring.EXECUTABLE}{process.pk}"
+        if key in figures:
+            figures[key]["open_incidents"] = incidents.get(process.pk, 0)
         rows.append(
             {
                 "entry": {"key": key, "code": process.code, "name": process.name},
+                "process_id": process.pk,  # its instances with open incidents are listed apart
                 "status": "INSTRUMENTED",
                 "note": "",
                 "category": executable,

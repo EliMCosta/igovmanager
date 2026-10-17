@@ -240,6 +240,7 @@ def test_process_engine_audit_actions_are_told_apart_in_words():
         "WORKFLOW_BPMS_INCIDENT_RETRIED": ("Incident retried", "Nova tentativa do incidente"),
         "WORKFLOW_BPMS_INCIDENT_RESOLVED": ("Incident resolved", "Incidente resolvido"),
         "WORKFLOW_BPMS_MESSAGE_ACCEPTED": ("Message accepted", "Mensagem aceita"),
+        "WORKFLOW_BPMS_VARIABLE_CORRECTED": ("Variable corrected", "Variável corrigida"),
         "WORKFLOW_BPMS_CONNECTOR_SECRET_CHANGED": (
             "Connector secret changed",
             "Segredo do conector alterado",

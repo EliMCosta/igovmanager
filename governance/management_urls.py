@@ -1475,6 +1475,13 @@ urlpatterns = [
         label=gettext_lazy("Process instance"),
     ),
     nav_path(
+        "portfolio/processes/instances/<uuid:pk>/correct/",
+        process_instances.instance_correct,
+        name="process-instance-correct",
+        item="processes",
+        label=gettext_lazy("Process instance"),
+    ),
+    nav_path(
         "portfolio/processes/incidents/<uuid:pk>/retry/",
         process_instances.incident_retry,
         name="process-incident-retry",

@@ -69846,8 +69846,8 @@ msgstr "Conector de processo"
 msgid "Process connectors"
 msgstr "Conectores de processo"
 
-msgid "This origin is not in BPMS_ALLOWED_ORIGINS or BPMS_ALLOWED_PRIVATE_ORIGINS."
-msgstr "Esta origem não está em BPMS_ALLOWED_ORIGINS nem em BPMS_ALLOWED_PRIVATE_ORIGINS."
+msgid "Calls to this address are not allowed; ask the platform administrator to allow it."
+msgstr "Chamadas a este endereço não são permitidas; peça ao administrador da plataforma que o permita."
 
 msgid "Enter a path relative to the connector, such as /cases?status=open."
 msgstr "Informe um caminho relativo ao conector, como /cases?status=open."
@@ -69962,9 +69962,8 @@ msgstr "Processos iniciaram uns aos outros por mensagens mais de 10 vezes seguid
 msgid "Internal error"
 msgstr "Erro interno"
 
-#, python-format
-msgid "Unexpected error: %(error)s"
-msgstr "Erro inesperado: %(error)s"
+msgid "An unexpected error stopped this step; the error was logged. Retry, or Resolve to end this path."
+msgstr "Um erro inesperado interrompeu esta etapa; o erro foi registrado. Use Repetir, ou Resolver para encerrar este caminho."
 
 msgid "Only the process owner or its managers can change the owner and unit of a process the platform executes."
 msgstr "Somente o dono do processo ou seus gestores podem alterar o responsável e a unidade de um processo executado pela plataforma."
@@ -71128,3 +71127,70 @@ msgstr "Só um início por uma pessoa ou pela API aceita um formulário."
 #, python-format
 msgid "Process %(process)s · step %(step)s"
 msgstr "Processo %(process)s · etapa %(step)s"
+
+msgid "A value or condition of this step could not be worked out from the case data: correct the data and Retry, or Resolve to end this path."
+msgstr "Um valor ou condição desta etapa não pôde ser calculado com os dados do caso: corrija os dados e use Repetir, ou Resolver para encerrar este caminho."
+
+msgid "No path's condition held and there is no default path: correct the data and Retry, or Resolve to end this path."
+msgstr "Nenhuma condição de caminho se aplicou e não há caminho padrão: corrija os dados e use Repetir, ou Resolver para encerrar este caminho."
+
+msgid "The step's action was refused for the reason above: fix it (the data, a person's roles, the other process), then Retry, or Resolve."
+msgstr "A ação da etapa foi recusada pelo motivo acima: corrija-o (os dados, os papéis de uma pessoa, o outro processo) e use Repetir, ou Resolver."
+
+msgid "The other system didn't accept the call: check the connector or the other system, then Retry."
+msgstr "O outro sistema não aceitou a chamada: verifique o conector ou o outro sistema e use Repetir."
+
+msgid "The called process could not run or was stopped: once it can run, Retry, or Resolve to end this path."
+msgstr "O processo chamado não pôde ser executado ou foi interrompido: quando puder ser executado, use Repetir, ou Resolver para encerrar este caminho."
+
+msgid "The model goes round without waiting for anything: Resolve to end this path, and fix the loop in a new version of the model."
+msgstr "O modelo se repete sem esperar por nada: use Resolver para encerrar este caminho e corrija a repetição em uma nova versão do modelo."
+
+msgid "The instance ended on an error that no boundary event catches: Resolve once it is dealt with, and catch the error in a new version of the model if it can happen again."
+msgstr "A instância terminou com um erro que nenhum evento de borda captura: use Resolver depois de tratá-lo e capture o erro em uma nova versão do modelo se ele puder se repetir."
+
+msgid "Retry opens the task again for its performers; Resolve ends this path."
+msgstr "Repetir abre a tarefa de novo para seus executores; Resolver encerra este caminho."
+
+msgid "The case data was refused (too large, or named like a reserved variable): correct the variables and Retry, or Resolve to end this path."
+msgstr "Os dados do caso foram recusados (grandes demais ou com o nome de uma variável reservada): corrija as variáveis e use Repetir, ou Resolver para encerrar este caminho."
+
+msgid "If it happens again, ask the platform administrator to look for the error in the log."
+msgstr "Se acontecer de novo, peça ao administrador da plataforma que procure o erro no registro do sistema."
+
+msgid "Names the case in its tasks' titles, such as a protocol number. Don't use personal data."
+msgstr "Identifica o caso nos títulos das suas tarefas, como um número de protocolo. Não use dados pessoais."
+
+msgid "Variable corrected: Retry runs the step with it."
+msgstr "Variável corrigida: Repetir executa a etapa com ela."
+
+msgid "Copy it now and configure it in the other system; it won't be shown again."
+msgstr "Copie-o agora e configure-o no outro sistema; ele não será mostrado de novo."
+
+msgid "Variables can be corrected only while an open incident holds the instance."
+msgstr "As variáveis só podem ser corrigidas enquanto um incidente aberto retém a instância."
+
+msgid "A variable name has only letters, digits and underscores, and does not start with a digit."
+msgstr "Um nome de variável tem só letras, dígitos e sublinhados, e não começa com um dígito."
+
+msgctxt "audit action"
+msgid "Variable corrected"
+msgstr "Variável corrigida"
+
+msgid "Correct a variable"
+msgstr "Corrigir uma variável"
+
+msgid "Variable"
+msgstr "Variável"
+
+msgid "Text is taken as written; {name} inserts a value; start with = to compute, such as =1200 for a number."
+msgstr "O texto vale como escrito; {name} insere um valor; comece com = para calcular, como =1200 para um número."
+
+msgid "Auditors read the variable's name and the reason, not the value."
+msgstr "Os auditores leem o nome da variável e a justificativa, não o valor."
+
+#, python-format
+msgid "%(counter)s open incident"
+msgid_plural "%(counter)s open incidents"
+msgstr[0] "%(counter)s incidente aberto"
+msgstr[1] "%(counter)s incidentes abertos"

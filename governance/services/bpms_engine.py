@@ -68,6 +68,7 @@ from governance.services.bpms_expr import (
     ExpressionError,
     add_months,
     as_text,
+    check_value,
     evaluate,
     fill,
     next_time,
@@ -510,6 +511,33 @@ def resolve(actor, incident, *, note):
     return incident
 
 
+@transaction.atomic
+def correct_variable(actor, instance, *, name, text, reason):
+    """An operator sets the variable ``name`` of a running instance held by an open incident, so that Retry
+    runs the step with it: ``text`` is a value as a modeler writes one, over the case data (as written,
+    ``{name}`` or ``=expression``). The trail names the variable and the reason; the value reaches it only
+    in the digest of the variables."""
+    instance = _locked(instance)
+    require_operator(actor, instance.process)
+    if instance.state != RUNNING or not instance.incidents.filter(state=ProcessIncident.State.OPEN).exists():
+        raise ValidationError(_("Variables can be corrected only while an open incident holds the instance."))
+    if not name.isidentifier():  # as expressions and placeholders read names
+        raise ValidationError(
+            _("A variable name has only letters, digits and underscores, and does not start with a digit.")
+        )
+    check_value(text)
+    try:
+        values = {name: value(text, _scope_values(instance))}
+    except ExpressionError as exc:
+        raise ValidationError(str(exc)) from exc
+    check_input(values)
+    _merge(instance, values)
+    record_transition(
+        instance, actor, "BPMS_VARIABLE_CORRECTED", metadata={"variable": name, "reason": reason}
+    )
+    return instance
+
+
 # Messages -----------------------------------------------------------------------------------
 
 
@@ -885,8 +913,10 @@ def _guarded(instance, token_id, step, *args):
             raise
         logger.exception("Process instance %s failed unexpectedly at token %s.", instance.pk, token_id)
         instance.refresh_from_db()  # its rolled-back changes
-        error = _("Unexpected error: %(error)s") % {"error": type(exc).__name__}
-        _incident(token, Kind.INTERNAL, error)
+        message = _(
+            "An unexpected error stopped this step; the error was logged. Retry, or Resolve to end this path."
+        )
+        _incident(token, Kind.INTERNAL, message, error=type(exc).__name__)
         return None
 
 
@@ -1527,18 +1557,29 @@ def _open(instance, token, kind, message, **details):
         message=message,
         details=details,
     )
-    notify(
-        instance.process.owner,
-        key=f"bpms-incident:{incident.pk}",
-        title=format_lazy(
-            gettext_lazy("Process incident: {value0}"),
-            value0=display_code(instance.process, token.element_id),
-        ),
-        message=message,
-        link=instance_url(instance),
-        severity=NotificationSeverity.WARNING,
+    title = format_lazy(
+        gettext_lazy("Process incident: {value0}"), value0=display_code(instance.process, token.element_id)
     )
+    for user in _operators(instance):
+        notify(
+            user,
+            key=f"bpms-incident:{incident.pk}:{user.pk}",
+            title=title,
+            message=message,
+            link=instance_url(instance),
+            severity=NotificationSeverity.WARNING,
+        )
     return incident
+
+
+def _operators(instance):
+    """Whom an incident is told to: the process owner, then whoever executes processes in the process unit,
+    at most 50 in all; a test run's only to the owner, as a pilot's other notices reach one person."""
+    process = instance.process
+    if instance.is_test:
+        return [process.owner]
+    others = eligible_users({process.unit_id}, capability=CapabilityCode.PROCESSES_MANAGE, action="execute")
+    return [process.owner, *others.exclude(pk=process.owner_id).order_by("pk")[: MAX_RECIPIENTS - 1]]
 
 
 # Platform tasks ----------------------------------------------------------------------------

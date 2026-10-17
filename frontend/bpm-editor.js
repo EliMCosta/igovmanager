@@ -213,8 +213,17 @@ if (root) {
       modeler.get('overlays').add(id, { position: { top: -10, right: 10 }, html: badge, scale: { min: 1 } });
       modeler.get('canvas').addMarker(id, 'bpm-overlay-active');
     }
-    // Elements a process instance has already passed through.
+    // Elements a process instance has already passed through, and the flows it took.
     for (const id of config.done || []) if (registry.get(id)) modeler.get('canvas').addMarker(id, 'bpm-overlay-done');
+    // Elements an open incident holds: a red outline and a "!" badge.
+    for (const id of config.incidents || []) {
+      if (!registry.get(id)) continue;
+      const badge = Object.assign(document.createElement('span'), { className: 'bpm-incident-badge', textContent: '!', title: root.dataset.incident || '' });
+      badge.setAttribute('role', 'img');
+      badge.setAttribute('aria-label', badge.title);
+      modeler.get('overlays').add(id, { position: { top: -10, left: -10 }, html: badge, scale: { min: 1 } });
+      modeler.get('canvas').addMarker(id, 'bpm-overlay-incident');
+    }
     initialView();
     if (config.editable && root.clientWidth < 600) modeler.get('palette').close();
     announce(root.dataset.ready);

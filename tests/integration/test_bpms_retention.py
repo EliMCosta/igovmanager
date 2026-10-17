@@ -111,7 +111,14 @@ def test_the_purge_clears_the_data_of_instances_that_ended_a_retention_period_ag
     gone = {f"bpms-start:{old.pk}", f"bpms-start:{running.pk}", f"bpms-msg:{process.pk}::K-A"}
     kept = {f"bpms-start:{recent.pk}", f"bpms-msg:{process.pk}::K-B"}
     assert gone | kept <= engine_jobs()
-    assert len(engine_notices()) == 5  # a task notice each, an incident notice for A and B
+    told = {
+        instance: {
+            key for key in engine_notices() if key.startswith(f"bpms-incident:{instance.incidents.get().pk}:")
+        }
+        for instance in (old, recent)
+    }
+    assert all(told.values())  # the operators were told of the incidents of A and B
+    assert len(engine_notices()) == 3 + len(told[old]) + len(told[recent])  # and a task notice each
 
     result = engine.purge()
 
@@ -119,7 +126,7 @@ def test_the_purge_clears_the_data_of_instances_that_ended_a_retention_period_ag
     assert gone.isdisjoint(engine_jobs()) and kept <= engine_jobs()  # finished long ago, running or not
     assert engine_notices() == {
         f"bpms-task:{recent.tokens.get(element_id='UT-0712').pk}:{actors[0].pk}",
-        f"bpms-incident:{recent.incidents.get().pk}",
+        *told[recent],
     }
     for instance in (old, running, recent, incident):
         instance.refresh_from_db()

@@ -501,7 +501,7 @@ def test_a_404_without_boundary_is_an_incident_and_retry_calls_again(actors, pro
     assert found.details == {"status": 404, "response": "x" * 500}  # the answer stays with the operators
     assert found.message == "The call answered HTTP 404."
     # What reaches the owner's notice (and email) is the message alone.
-    assert Notification.objects.get(dedup_key=f"bpms-incident:{found.pk}").message == found.message
+    assert Notification.objects.get(dedup_key=f"bpms-incident:{found.pk}:{owner.pk}").message == found.message
 
     engine.retry(owner, found)
     sent = run_with(httpx.Response(200, json=[1]))
@@ -705,7 +705,10 @@ def test_an_origin_outside_the_allowlist_is_refused_at_save_and_at_send(
     )
     with pytest.raises(ValidationError) as refused:
         outside.full_clean()
-    assert "base_url" in refused.value.message_dict
+    # In plain words: the setting names are for the administrators, in the docs.
+    assert refused.value.message_dict["base_url"] == [
+        "Calls to this address are not allowed; ask the platform administrator to allow it."
+    ]
     moved = ProcessConnector.objects.get(pk=connector.pk)
     moved.base_url = "https://other.example"  # a changed destination is vetted as a new one
     with pytest.raises(ValidationError) as changed:
@@ -839,6 +842,20 @@ def test_connector_pages_create_and_edit_without_showing_the_secret(
         {"code": "x", "name": "X", "unit": unit.pk, "base_url": "https://other.example", "secret": secret},
     )
     assert refused.status_code == 200 and not ProcessConnector.objects.filter(code="x").exists()
+
+
+def test_the_create_page_offers_a_generated_secret_to_copy_and_the_edit_page_never_shows_one(
+    client, user_factory, connector
+):
+    client.force_login(manager(user_factory))
+    create = reverse("management:process-connector-create")
+    secret = client.get(create).context["form"]["secret"]
+    generated = secret.value()
+    assert len(generated) == 43 and generated != client.get(create).context["form"]["secret"].value()
+    assert secret.field.widget.input_type == "text" and f'value="{generated}"' in str(secret)  # to copy
+    assert secret.help_text == "Copy it now and configure it in the other system; it won't be shown again."
+    edit = client.get(reverse("management:process-connector-edit", args=[connector.pk])).context["form"]
+    assert edit["secret"].field.widget.input_type == "password" and "value=" not in str(edit["secret"])
 
 
 @pytest.mark.parametrize("state", ["unit deactivated", "origin withdrawn"])

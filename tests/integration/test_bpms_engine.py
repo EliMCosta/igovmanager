@@ -331,7 +331,9 @@ def test_an_exclusive_gateway_takes_the_first_true_flow_or_its_default(actors, p
     assert (incident.kind, incident.element_id, incident.state) == ("NO_PATH", "GX-0134", "OPEN")
     assert (token(stuck, "GX-0134").state, token(stuck, "GX-0134").wait) == ("WAITING", "INCIDENT")
     assert stuck.state == "RUNNING"
-    assert Notification.objects.filter(recipient=owner, dedup_key=f"bpms-incident:{incident.pk}").exists()
+    assert Notification.objects.filter(
+        recipient=owner, dedup_key=f"bpms-incident:{incident.pk}:{owner.pk}"
+    ).exists()
 
     broken = begin(owner, process, variables={"amount": "many"})
     incident = broken.incidents.get()
@@ -485,7 +487,9 @@ def test_an_unhandled_error_fails_the_instance(actors, process):
     assert not instance.tokens.filter(state__in=["ACTIVE", "WAITING"]).exists()
     incident = instance.incidents.get()
     assert (incident.kind, incident.element_id) == ("UNHANDLED_ERROR", "EE-0234")
-    assert Notification.objects.filter(recipient=owner, dedup_key=f"bpms-incident:{incident.pk}").exists()
+    assert Notification.objects.filter(
+        recipient=owner, dedup_key=f"bpms-incident:{incident.pk}:{owner.pk}"
+    ).exists()
 
 
 def test_a_loop_stops_after_a_thousand_steps_with_an_incident(actors, process):
@@ -1115,7 +1119,8 @@ def test_the_audit_trail_keeps_a_keyed_digest_of_a_process_tasks_description_and
     def events(task):
         return AuditEvent.objects.filter(object_type="work.task", object_id=str(task.pk))
 
-    trail = json.dumps([[e.before, e.after, e.metadata] for task in (checked, signed) for e in events(task)])
+    # Nowhere in the trail: neither in the tasks' rows nor in any other.
+    trail = json.dumps([[e.before, e.after, e.metadata] for e in AuditEvent.objects.all()])
     assert "123.456.789-00" not in trail and "Fraud suspected" not in trail
 
     # Its title names the task in the history; the description and the fields are the case's.
@@ -1211,10 +1216,11 @@ def test_an_unexpected_error_in_a_step_is_an_internal_incident_and_the_job_succe
     instance = begin(actors[0], process)  # run_jobs: the job returns, as it would succeed
     assert instance.state == "RUNNING"
     incident = instance.incidents.get()
-    assert (incident.kind, incident.element_id, incident.message) == (
+    assert (incident.kind, incident.element_id, incident.message, incident.details) == (
         "INTERNAL",
         "UT-0162",
-        "Unexpected error: LookupError",
+        "An unexpected error stopped this step; the error was logged. Retry, or Resolve to end this path.",
+        {"error": "LookupError"},  # for the operators, and the log has the rest
     )
     token = instance.tokens.get(element_id="UT-0162")
     assert (token.state, token.wait, token.note) == ("WAITING", "INCIDENT", "")
@@ -1446,3 +1452,52 @@ def test_the_notices_of_a_pool_task_settle_for_the_others_when_one_takes_it_on_a
     assert asked() == {member.pk}  # it is no longer the others' to take on
     complete(member, instance, "UT-0392")
     assert (instance.state, asked()) == ("COMPLETED", set())
+
+
+def test_an_incident_notifies_the_owner_and_the_process_operators_of_its_unit_at_most_fifty_in_all(
+    actors, process, user_factory, other_unit
+):
+    owner, manager = actors  # both execute processes in the process unit
+    roles = {
+        code: AccessRole.objects.create(code=code, name=code.title())
+        for code in ("OPERATE", "READ")  # operates the processes of a unit, or only reads them
+    }
+    roles["OPERATE"].capabilities.add(
+        *Capability.objects.filter(code__in=["portfolio.processes.read", "portfolio.processes.execute"])
+    )
+    roles["READ"].capabilities.add(*Capability.objects.filter(code="portfolio.processes.read"))
+
+    def person(code, unit=process.unit):
+        user = user_factory(role=None)
+        RoleAssignment.objects.create(user=user, role=roles[code], unit=unit)
+        return user
+
+    # Created first, so that the cap of 50 in a stable order cannot hide that they are left out.
+    person("READ")
+    person("OPERATE", unit=other_unit)
+    operators = [person("OPERATE") for _n in range(50)]
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0371"),
+        element("exclusiveGateway", "GX-0372"),
+        element("endEvent", "EE-0373"),
+        element("endEvent", "EE-0374"),
+        flow("SF-0375", "SE-0371", "GX-0372"),
+        flow("SF-0376", "GX-0372", "EE-0373", "amount &gt; 10"),
+        flow("SF-0377", "GX-0372", "EE-0374", "amount &lt; 0"),
+    )
+
+    def told(instance):
+        incident = instance.incidents.get()
+        notices = Notification.objects.filter(dedup_key__startswith=f"bpms-incident:{incident.pk}:")
+        assert all(
+            notice.dedup_key == f"bpms-incident:{incident.pk}:{notice.recipient_id}" for notice in notices
+        )
+        return [notice.recipient for notice in notices]
+
+    recipients = told(begin(manager, process, variables={"amount": 6}))
+    # The owner, who operates the unit's processes too, once; then the others in a stable order: 50 in all.
+    assert len(recipients) == 50 and set(recipients) == {owner, manager, *operators[:48]}
+    # A test run's tells its owner only, as before.
+    assert told(begin(manager, process, variables={"amount": 6}, is_test=True)) == [owner]

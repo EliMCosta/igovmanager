@@ -330,10 +330,10 @@ class ProcessConnector(TimeStampedUUIDModel):
             raise ValidationError({"base_url": exc.messages}) from exc
         allowed = settings.BPMS_ALLOWED_ORIGINS | settings.BPMS_ALLOWED_PRIVATE_ORIGINS
         if origin not in {normalized_origin(value) for value in allowed}:
-            raise ValidationError(
+            raise ValidationError(  # the docs name the settings for the administrators
                 {
                     "base_url": gettext(
-                        "This origin is not in BPMS_ALLOWED_ORIGINS or BPMS_ALLOWED_PRIVATE_ORIGINS."
+                        "Calls to this address are not allowed; ask the platform administrator to allow it."
                     )
                 }
             )
