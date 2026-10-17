@@ -1260,3 +1260,19 @@ def test_import_matches_a_supplier_tax_identifier_typed_with_other_punctuation(u
     confirm_import(batch)
     assert Supplier.objects.count() == 2
     assert Contract.objects.get(number="31").supplier == stored
+
+
+@pytest.mark.django_db
+def test_import_confirmation_names_the_line_of_an_error_raised_while_saving(unit, user_factory, monkeypatch):
+    from governance.models import ContractAssignment, ImportStatus
+
+    content = IMPORT_HEADER + b";manager\nS-1;2026;Acme Ltd;11222333000181;BR;Support;TIC;Ann\n"
+    batch = stage_csv(content, "save.csv", user_factory(role=Role.ADMIN))
+
+    def refuse(*args, **kwargs):
+        raise ValidationError({"name": "Refused while saving."})
+
+    monkeypatch.setattr(ContractAssignment, "save", refuse)
+    batch = confirm_import(batch)
+    assert (batch.status, batch.error) == (ImportStatus.FAILED, "Line 2: Refused while saving.")
+    assert not Contract.objects.exists()

@@ -388,7 +388,7 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
 def create_import_upload(content: bytes, filename: str, user) -> ImportBatch:
     _csv_rows(content)
     digest = hashlib.sha256(content).hexdigest()
-    if ImportBatch.objects.filter(source_hash=digest).exists():
+    if ImportBatch.objects.filter(source_hash=digest).exclude(status=ImportStatus.FAILED).exists():
         raise ValidationError(gettext("This file has already been sent before."))
     return ImportBatch.objects.create(
         original_name=filename[:255],
@@ -449,15 +449,13 @@ def _row_match(data: dict[str, Any]) -> tuple[Supplier | None, list[Contract]]:
     """The stored supplier and contracts a row matches, read once per row for every check and for the write.
 
     The tax identifier matches however it is spelled; unnumbered rows find their contract by supplier."""
-    if data["tax_id"]:
-        suppliers = list(Supplier.objects.same_tax_id(data["tax_id"], data["tax_country"]))
-    else:
-        suppliers = list(
-            Supplier.objects.filter(tax_id="", tax_country=data["tax_country"], legal_name=data["company"])
-        )
-    supplier = next((item for item in suppliers if item.tax_id == data["tax_id"]), None) or next(
-        iter(suppliers), None
-    )
+    lookup = {"tax_id": data["tax_id"], "tax_country": data["tax_country"]}
+    if not data["tax_id"]:
+        lookup["legal_name"] = data["company"]
+    # The indexed exact spelling first; the regex scan only when it misses.
+    supplier = Supplier.objects.filter(**lookup).first()
+    if supplier is None and data["tax_id"]:
+        supplier = Supplier.objects.same_tax_id(data["tax_id"], data["tax_country"]).first()
     lookup = {"number": data["number"], "year": data["year"]}
     if not data["number"]:
         if supplier is None:
@@ -761,43 +759,33 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
     batch.confirmed_at = timezone.now()
     batch.save(update_fields=["status", "confirmed_at", "updated_at"])
     can_create_units = _can_create_units(batch.uploaded_by)
+    line = None
     try:
         # A refused row rolls the whole batch back and fails it with the line, rather than retrying the job.
         with transaction.atomic():
             imported = 0
             for row in batch.rows.select_for_update().order_by("row_number").iterator(chunk_size=100):
+                line = row.row_number
                 _check_import_time()
                 data = row.normalized_data
                 supplier, contracts = _row_match(data)
                 if blocked := _row_issue(data, supplier, contracts, can_create_units):
                     # Blocked after validation: refuse the whole confirmation rather than skip silently.
-                    raise ValidationError(
-                        gettext("Line {value0}: {value1}").format(value0=row.row_number, value1=blocked)
+                    raise ValidationError(blocked)
+                # Supplier.save runs clean, so an unchanged supplier (a legacy block without a basis) is not saved.
+                if supplier is None:
+                    supplier = Supplier.objects.create(
+                        legal_name=data["company"], tax_id=data["tax_id"], tax_country=data["tax_country"]
                     )
-                try:
-                    # Supplier.save runs clean, so an unchanged supplier (a legacy block without a basis) is not saved.
-                    if supplier is None:
-                        supplier = Supplier.objects.create(
-                            legal_name=data["company"], tax_id=data["tax_id"], tax_country=data["tax_country"]
-                        )
-                    elif supplier.legal_name != data["company"]:
-                        supplier.legal_name = data["company"]
-                        supplier.save(update_fields=["legal_name", "updated_at"])
-                except ValidationError as exc:
-                    raise ValidationError(
-                        gettext("Line {value0}: {value1}").format(
-                            value0=row.row_number, value1=" ".join(exc.messages)
-                        )
-                    ) from exc
+                elif supplier.legal_name != data["company"]:
+                    supplier.legal_name = data["company"]
+                    supplier.save(update_fields=["legal_name", "updated_at"])
                 existing = contracts[0] if contracts else None
                 if existing and existing.supplier_id != supplier.pk and existing.has_supplier_history():
                     raise ValidationError(
-                        gettext("Line {value0}: {value1}").format(
-                            value0=row.row_number,
-                            value1=gettext(
-                                "The supplier cannot change once the contract has financial entries, "
-                                "evaluations or execution monitoring."
-                            ),
+                        gettext(
+                            "The supplier cannot change once the contract has financial entries, "
+                            "evaluations or execution monitoring."
                         )
                     )
                 # Blank cells keep what an existing contract records; a new one takes the model defaults.
@@ -848,8 +836,9 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
     except ImportLimitExceeded:
         raise
     except ValidationError as exc:
+        # Every refusal of a row, from the checks or any save, names its line.
         batch.status = ImportStatus.FAILED
-        batch.error = "; ".join(exc.messages)
+        batch.error = gettext("Line {value0}: {value1}").format(value0=line, value1=" ".join(exc.messages))
         batch.save(update_fields=["status", "error", "updated_at"])
         return batch
     _check_import_time()

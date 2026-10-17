@@ -27,7 +27,7 @@ class ImportBatch(TimeStampedUUIDModel):
         default=ImportStatus.UPLOADED,
         verbose_name=gettext_lazy("Status"),
     )
-    source_hash = models.CharField(max_length=64, unique=True, verbose_name=gettext_lazy("Source hash"))
+    source_hash = models.CharField(max_length=64, verbose_name=gettext_lazy("Source hash"))
     source_content = models.BinaryField(
         null=True, blank=True, editable=False, verbose_name=gettext_lazy("Source content")
     )
@@ -47,6 +47,14 @@ class ImportBatch(TimeStampedUUIDModel):
         verbose_name = gettext_lazy("Import batch")
         verbose_name_plural = gettext_lazy("Import batches")
         ordering = ["-created_at"]
+        constraints = [
+            # The file of a failed batch can be sent again.
+            models.UniqueConstraint(
+                fields=["source_hash"],
+                condition=~models.Q(status=ImportStatus.FAILED),
+                name="uniq_import_source_hash_unless_failed",
+            )
+        ]
 
 
 class ImportRowStatus(models.TextChoices):

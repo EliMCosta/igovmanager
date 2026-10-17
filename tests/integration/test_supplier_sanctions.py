@@ -131,3 +131,24 @@ def test_supplier_refuses_a_tax_identifier_another_supplier_records_with_other_p
     assert refused.value.message_dict == {"tax_id": ["Another supplier already records this tax identifier."]}
     # Another country may issue the same identifier.
     Supplier.objects.create(legal_name="Acme US", tax_id="11222333000181", tax_country="US")
+
+
+def test_the_file_of_a_failed_import_can_be_sent_again_once_the_cause_is_fixed(unit, user_factory):
+    from core.models import Role
+    from governance.models import ImportStatus
+    from governance.services.imports import confirm_import, stage_csv
+
+    supplier = Supplier.objects.create(legal_name="Legacy Co", tax_id="11222333000181", tax_country="BR")
+    Contract.objects.create(number="7", year=2026, object="Obj", supplier=supplier, unit=unit)
+    Supplier.objects.filter(pk=supplier.pk).update(status="BLOCKED")
+    admin = user_factory(role=Role.ADMIN)
+    content = b"number;year;supplier_name;tax_id;tax_country;object;unit\n7;2026;Legacy Corp;11222333000181;BR;Obj;TIC\n"
+    assert confirm_import(stage_csv(content, "renamed.csv", admin)).status == ImportStatus.FAILED
+    supplier.refresh_from_db()
+    supplier.sanction, supplier.sanction_reason = "BARRED", "Recorded basis"
+    supplier.save()
+    batch = stage_csv(content, "renamed-again.csv", admin)
+    assert batch.rows.get().status != "INVALID"
+    assert confirm_import(batch).status == ImportStatus.COMPLETED
+    supplier.refresh_from_db()
+    assert supplier.legal_name == "Legacy Corp"
