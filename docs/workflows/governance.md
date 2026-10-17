@@ -303,7 +303,7 @@ RETIRED ends a plan after planned exercises have been handled; authorized admini
 
 Supplier overall score is the mean of four dimensions. Improvement plans can be completed after assessment approval. An evaluation can name the contract it covers; its page lists the period's measured evidence (approved monitoring records with indicator attainment and deductions, and obligations due with the noncompliant ones) from the contracts the user can see.
 
-Blocking a supplier records the sanction of Lei 14.133 art. 156 (legal basis, sanctioning process, reason, optional end date). While the block lasts, the supplier cannot be chosen for a new contract (form or API) or receive a lot award; existing contracts stay editable and show a "Supplier blocked" badge, and the supplier page warns about its active contracts. Imported or synchronized blocks without a recorded basis stay valid until edited. A tax identifier belongs to one supplier per issuing country, ignoring punctuation, spacing and case.
+Blocking a supplier records the sanction of Lei 14.133 art. 156 (legal basis, sanctioning process, reason, optional end date). While the block lasts, the supplier cannot be chosen for a new contract (form or API) or receive a lot award; existing contracts stay editable and show a "Supplier blocked" badge, and the supplier page warns about its active contracts. Imported blocks without a recorded basis stay valid until edited; GLPI synchronization sends a blocked supplier as active and never lifts the block. A tax identifier belongs to one supplier per issuing country, ignoring punctuation, spacing and case.
 
 ```mermaid
 flowchart TB

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import logging
 import time
+from collections.abc import Iterable
 from typing import Any
 
 from django.core.exceptions import ValidationError
@@ -14,6 +16,7 @@ from governance.models import (
     SupplierStatus,
     TopologyNode,
 )
+from governance.models.contracts import tax_id_key
 from integrations.glpi import BaseGLPIClient, GLPIError
 from integrations.models import (
     ExternalEntityType,
@@ -22,6 +25,8 @@ from integrations.models import (
     SyncDirection,
     SyncState,
 )
+
+logger = logging.getLogger(__name__)
 
 SYNC_RESOURCES = [
     (ExternalEntityType.CI, "Computer"),
@@ -56,6 +61,10 @@ def webhook_entity(item_type: str):
     return WEBHOOK_ENTITY_TYPES.get(item_type.replace("-", "_").lower())
 
 
+def _glpi_tax_id(item: dict) -> str:
+    return str(item.get("registration_number") or item.get("tax_id") or "").strip()
+
+
 def normalize_external(
     entity_type: str, item_type: str, item: dict, external_id: str, *, tax_country: str
 ) -> dict:
@@ -70,7 +79,7 @@ def normalize_external(
                 item.get("name") or gettext("GLPI {value0} supplier").format(value0=f"{external_id}")
             )[:255],
             "trade_name": str(item.get("commercial_name") or item.get("comment") or "")[:255],
-            "tax_id": str(item.get("registration_number") or item.get("tax_id") or "").strip(),
+            "tax_id": _glpi_tax_id(item),
             "tax_country": tax_country,
             "status": (SupplierStatus.INACTIVE if item.get("is_deleted", False) else SupplierStatus.ACTIVE),
         }
@@ -100,7 +109,8 @@ def local_payload(mapping: ExternalMapping) -> dict:
             "trade_name": item.trade_name,
             "tax_id": item.tax_id,
             "tax_country": item.tax_country,
-            "status": item.status,
+            # GLPI only knows active and inactive: a block is a local sanction, shared as active.
+            "status": SupplierStatus.ACTIVE if item.status == SupplierStatus.BLOCKED else item.status,
         }
     return {}
 
@@ -117,7 +127,7 @@ def _project_local(local: dict, external: dict) -> dict:
     return {key: local.get(key) for key in external}
 
 
-def _link_existing(mapping: ExternalMapping) -> None:
+def _link_existing(mapping: ExternalMapping, external: dict) -> None:
     if mapping.local_id:
         return
     item = None
@@ -126,6 +136,16 @@ def _link_existing(mapping: ExternalMapping) -> None:
             external_source=f"GLPI:{mapping.connection_id}",
             external_id=f"{mapping.external_type}:{mapping.external_id}",
         ).first()
+    elif mapping.entity_type == ExternalEntityType.SUPPLIER and external["tax_id"]:
+        # The caller then compares both sides as a first content: a difference becomes a conflict.
+        mapped = ExternalMapping.objects.filter(
+            entity_type=ExternalEntityType.SUPPLIER, local_id__isnull=False
+        ).values("local_id")
+        item = (
+            Supplier.objects.same_tax_id(external["tax_id"], external["tax_country"])
+            .exclude(pk__in=mapped)
+            .first()
+        )
     if item:
         mapping.local_id = item.pk
         mapping.save(update_fields=["local_id", "updated_at"])
@@ -164,9 +184,12 @@ def _apply_observed_external(mapping: ExternalMapping, external: dict, raw: dict
         item.legal_name = external["legal_name"]
         item.trade_name = external["trade_name"]
         if item.tax_id != external["tax_id"] or not item.tax_country:
-            item.tax_country = external["tax_country"] if external["tax_id"] else ""
+            # Conflict versions leave the tax country out of the shared fields.
+            tax_country = external.get("tax_country", mapping.connection.supplier_tax_country)
+            item.tax_country = tax_country if external["tax_id"] else ""
         item.tax_id = external["tax_id"]
-        item.status = external["status"]
+        if item.status != SupplierStatus.BLOCKED:
+            item.status = external["status"]
         item.full_clean()
         item.save()
     else:
@@ -199,12 +222,6 @@ def _mark_conflict(mapping: ExternalMapping, local: dict, external: dict, reason
 
 def to_glpi_payload(mapping: ExternalMapping, local: dict) -> dict:
     if mapping.entity_type == ExternalEntityType.SUPPLIER:
-        if local["status"] not in {SupplierStatus.ACTIVE, SupplierStatus.INACTIVE}:
-            raise GLPIError(
-                gettext("The local supplier status {value0} has no GLPI equivalent.").format(
-                    value0=f"{local['status']}"
-                )
-            )
         return {
             "name": local["legal_name"],
             "comment": local["trade_name"],
@@ -239,7 +256,7 @@ def sync_external_item(
         )
     if mapping.state == SyncState.CONFLICT:
         return mapping
-    _link_existing(mapping)
+    _link_existing(mapping, external)
     shared_external = _shared_external(entity_type, external)
 
     if entity_type == ExternalEntityType.CI:
@@ -309,6 +326,9 @@ def sync_external_item(
                 gettext("GLPI did not persist in all shared fields sent by GovTIC."),
             )
         return _mark_synced(mapping, written_external)
+    if mapping.state == SyncState.ERROR:
+        mapping.state, mapping.last_error = SyncState.SYNCED, ""
+        mapping.save(update_fields=["state", "last_error", "updated_at"])
     return mapping
 
 
@@ -370,10 +390,16 @@ def push_unmapped(
     *,
     deadline: float | None = None,
     max_items: int | None = None,
+    glpi_suppliers: Iterable[dict] = (),
 ) -> int:
+    """Create in GLPI the local suppliers it lacks; ``glpi_suppliers`` are the ones it listed."""
     if connection.direction != SyncDirection.BIDIRECTIONAL:
         return 0
     created = 0
+    failures = []
+    # The client has no search: skip what GLPI listed with the same tax identifier, which the
+    # incoming sync links, even when that item failed to sync this time.
+    listed_tax_ids = {tax_id_key(_glpi_tax_id(item)) for item in glpi_suppliers} - {""}
     mapped_suppliers = ExternalMapping.objects.filter(
         entity_type=ExternalEntityType.SUPPLIER,
         local_id__isnull=False,
@@ -385,8 +411,23 @@ def push_unmapped(
             max_items is not None and created >= max_items
         ):
             raise GLPIError(gettext("The GLPI shipment exceeded the total budget for synchronization."))
-        _create_mapping_for_local(connection, client, ExternalEntityType.SUPPLIER, "Supplier", supplier)
+        if supplier.tax_country == connection.supplier_tax_country and (
+            tax_id_key(supplier.tax_id) in listed_tax_ids
+        ):
+            continue
+        try:
+            _create_mapping_for_local(connection, client, ExternalEntityType.SUPPLIER, "Supplier", supplier)
+        except Exception as exc:
+            # One refused supplier must not stop the others; a record GLPI created keeps its mapping.
+            logger.warning("GLPI supplier %s failed to push", supplier.pk, exc_info=True)
+            ExternalMapping.objects.filter(
+                connection=connection, entity_type=ExternalEntityType.SUPPLIER, local_id=supplier.pk
+            ).update(state=SyncState.ERROR, last_error=str(exc)[:8000], updated_at=timezone.now())
+            failures.append(f"{supplier.legal_name}: {exc}")
+            continue
         created += 1
+    if failures:
+        raise GLPIError("; ".join(failures))
     return created
 
 

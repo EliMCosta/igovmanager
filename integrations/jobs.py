@@ -74,6 +74,7 @@ def sync_connection(payload: dict) -> dict:
     deadline = time.monotonic() + settings.GLPI_SYNC_MAX_SECONDS
     seen_pages = set()
     resource_errors = []
+    glpi_suppliers = []
     retry_failed = 0
     started_at = timezone.now()
     watermark = connection.operational_synced_at
@@ -112,6 +113,8 @@ def sync_connection(payload: dict) -> dict:
                     seen_pages.add(fingerprint)
                     if attempted + len(items) > settings.GLPI_SYNC_MAX_ITEMS:
                         raise GLPIError(gettext("GLPI synchronization exceeded the total limit of items."))
+                    if item_type == "Supplier":
+                        glpi_suppliers.extend(items)
                     for item in items:
                         external_id = str(item.get("id") or "")
                         seen_ids.add(external_id)
@@ -172,6 +175,7 @@ def sync_connection(payload: dict) -> dict:
             client,
             deadline=deadline,
             max_items=settings.GLPI_SYNC_MAX_ITEMS - attempted,
+            glpi_suppliers=glpi_suppliers,
         )
         if resource_errors:
             raise GLPIError("; ".join(resource_errors))

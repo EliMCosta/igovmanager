@@ -596,3 +596,182 @@ def test_connection_test_records_same_audit_and_handles_client_creation_failure(
         AuditEvent.objects.filter(action="GLPI_CONNECTION_TESTED", object_id=str(glpi_connection.pk)).count()
         == 1
     )
+
+
+class _GLPIStore:
+    """GLPI double that stores created suppliers and reads them back; ``refuse`` names it rejects."""
+
+    def __init__(self, listed=(), refuse=()):
+        self.listed, self.refuse, self.created, self.store = list(listed), set(refuse), [], {}
+
+    def list(self, item_type, **kwargs):
+        return self.listed if item_type == "Supplier" else []
+
+    def create(self, item_type, payload):
+        from integrations.glpi import GLPIError
+
+        if payload["name"] in self.refuse:
+            raise GLPIError("GLPI legacy API returned HTTP 400.")
+        external_id = str(100 + len(self.created))
+        self.created.append(payload)
+        self.store[external_id] = {"id": external_id, **payload}
+        return {"id": external_id}
+
+    def get(self, item_type, external_id):
+        return self.store[external_id]
+
+
+def _block(supplier):
+    supplier.status = "BLOCKED"
+    supplier.sanction = "BARRED"
+    supplier.sanction_reason = "Fraud in a previous bid"
+    supplier.sanction_reference = "PROC-1"
+    supplier.save()
+
+
+def _assert_still_blocked(supplier):
+    supplier.refresh_from_db()
+    assert supplier.status == "BLOCKED"
+    assert (supplier.sanction, supplier.sanction_reason, supplier.sanction_reference) == (
+        "BARRED",
+        "Fraud in a previous bid",
+        "PROC-1",
+    )
+
+
+@pytest.mark.django_db
+def test_glpi_sync_never_lifts_a_local_supplier_block(glpi_connection):
+    initial = {"id": 7, "name": "Acme", "registration_number": "11222333000181"}
+    mapping = sync_external_item(glpi_connection, None, ExternalEntityType.SUPPLIER, "Supplier", initial)
+    supplier = Supplier.objects.get(pk=mapping.local_id)
+    _block(supplier)
+
+    # GLPI only knows active and inactive: the block is not a shared change on a read-only connection.
+    mapping = sync_external_item(glpi_connection, None, ExternalEntityType.SUPPLIER, "Supplier", initial)
+    assert mapping.state == SyncState.SYNCED
+    _assert_still_blocked(supplier)
+
+    mapping = sync_external_item(
+        glpi_connection, None, ExternalEntityType.SUPPLIER, "Supplier", {**initial, "is_deleted": True}
+    )
+    assert mapping.state == SyncState.SYNCED
+    _assert_still_blocked(supplier)
+
+    supplier.legal_name = "Acme renamed locally"
+    supplier.save()
+    mapping = sync_external_item(
+        glpi_connection, None, ExternalEntityType.SUPPLIER, "Supplier", {**initial, "name": "Acme GLPI"}
+    )
+    assert mapping.state == SyncState.CONFLICT
+    reconcile_mapping(mapping, "external", None)
+    _assert_still_blocked(supplier)
+    assert supplier.legal_name == "Acme GLPI"
+
+
+@pytest.mark.django_db
+def test_reconciling_to_glpi_takes_its_spelling_of_the_tax_identifier(glpi_connection):
+    supplier = Supplier.objects.create(legal_name="Acme", tax_id="12.345.678/0001-90", tax_country="BR")
+    ExternalMapping.objects.create(
+        connection=glpi_connection,
+        entity_type=ExternalEntityType.SUPPLIER,
+        external_type="Supplier",
+        external_id="7",
+        local_id=supplier.pk,
+    )
+    item = {"id": 7, "name": "Acme", "registration_number": "12345678000190"}
+    mapping = sync_external_item(glpi_connection, None, ExternalEntityType.SUPPLIER, "Supplier", item)
+    assert mapping.state == SyncState.CONFLICT
+
+    mapping = reconcile_mapping(ExternalMapping.objects.get(pk=mapping.pk), "external", None)
+
+    supplier.refresh_from_db()
+    assert mapping.state == SyncState.SYNCED
+    assert (supplier.tax_id, supplier.tax_country) == ("12345678000190", "BR")
+
+
+@pytest.mark.django_db
+def test_push_sends_a_blocked_supplier_as_active_and_one_refusal_does_not_stop_the_rest(glpi_connection):
+    from integrations.glpi import GLPIError
+    from integrations.sync import push_unmapped
+
+    glpi_connection.direction = SyncDirection.BIDIRECTIONAL
+    glpi_connection.save(update_fields=["direction", "updated_at"])
+    for name in ("A Active", "B Blocked", "C Refused", "D Active"):
+        Supplier.objects.create(legal_name=name)
+    blocked = Supplier.objects.get(legal_name="B Blocked")
+    _block(blocked)
+    remote = _GLPIStore(refuse={"C Refused"})
+
+    with pytest.raises(GLPIError, match="C Refused"):
+        push_unmapped(glpi_connection, remote)
+
+    assert [(payload["name"], payload["is_deleted"]) for payload in remote.created] == [
+        ("A Active", False),
+        ("B Blocked", False),
+        ("D Active", False),
+    ]
+    assert ExternalMapping.objects.get(local_id=blocked.pk).state == SyncState.SYNCED
+    _assert_still_blocked(blocked)
+    assert not ExternalMapping.objects.filter(
+        local_id=Supplier.objects.get(legal_name="C Refused").pk
+    ).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("local_tax_id", "glpi_name", "state"),
+    [
+        ("11222333000181", "Acme Ltd", SyncState.SYNCED),
+        ("11.222.333/0001-81", "Acme Ltd", SyncState.CONFLICT),
+        ("11222333000181", "ACME LTD", SyncState.CONFLICT),
+    ],
+)
+def test_glpi_supplier_links_to_the_local_supplier_with_its_tax_identifier(
+    glpi_connection, local_tax_id, glpi_name, state
+):
+    from integrations.jobs import sync_connection
+
+    glpi_connection.direction = SyncDirection.BIDIRECTIONAL
+    glpi_connection.save(update_fields=["direction", "updated_at"])
+    local = Supplier.objects.create(legal_name="Acme Ltd", tax_id=local_tax_id, tax_country="BR")
+    Supplier.objects.create(legal_name="Other Co")
+    remote = _GLPIStore(listed=[{"id": 7, "name": glpi_name, "registration_number": "11222333000181"}])
+
+    with patch("integrations.jobs.client_for", return_value=remote), patch("integrations.jobs.close_client"):
+        result = sync_connection({"connection_id": str(glpi_connection.pk)})
+
+    mapping = ExternalMapping.objects.get(connection=glpi_connection, external_id="7")
+    assert (mapping.local_id, mapping.state) == (local.pk, state)
+    assert result["failed"] == 0
+    assert [payload["name"] for payload in remote.created] == ["Other Co"]
+    assert Supplier.objects.count() == 2
+    local.refresh_from_db()
+    assert local.legal_name == "Acme Ltd"
+
+
+@pytest.mark.django_db
+def test_push_skips_a_local_supplier_glpi_already_lists(glpi_connection):
+    from integrations.sync import push_unmapped
+
+    glpi_connection.direction = SyncDirection.BIDIRECTIONAL
+    glpi_connection.save(update_fields=["direction", "updated_at"])
+    Supplier.objects.create(legal_name="Acme Ltd", tax_id="11.222.333/0001-81", tax_country="BR")
+    remote = _GLPIStore()
+
+    pushed = push_unmapped(
+        glpi_connection, remote, glpi_suppliers=[{"id": 7, "registration_number": "11222333000181"}]
+    )
+
+    assert pushed == 0 and remote.created == []
+
+
+@pytest.mark.django_db
+def test_a_mapping_in_error_clears_once_it_syncs(glpi_connection):
+    item = {"id": 7, "name": "Acme", "registration_number": "11222333000181"}
+    mapping = sync_external_item(glpi_connection, None, ExternalEntityType.SUPPLIER, "Supplier", item)
+    ExternalMapping.objects.filter(pk=mapping.pk).update(state=SyncState.ERROR, last_error="Earlier failure")
+
+    mapping = sync_external_item(glpi_connection, None, ExternalEntityType.SUPPLIER, "Supplier", item)
+
+    mapping.refresh_from_db()
+    assert (mapping.state, mapping.last_error) == (SyncState.SYNCED, "")
