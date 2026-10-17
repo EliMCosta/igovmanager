@@ -65,17 +65,25 @@ from governance.services.bpms_compile import message_waits, start_due
 from governance.services.bpms_expr import (
     CYCLE,
     DURATION,
+    PLACEHOLDER,
     ExpressionError,
     add_months,
     as_text,
     evaluate,
+    fill,
     next_time,
     value,
 )
 from work.adapters import SourceTaskSpec
-from work.custom_fields import clean_custom_values
+from work.custom_fields import _value as _field_value
+from work.custom_fields import clean_custom_values, definitions
 from work.models import Task, TaskOrigin, TaskTemplate
-from work.permissions import eligible_users, required_capability_action
+from work.permissions import (
+    eligible_users,
+    pool_eligible_user_ids,
+    required_capability_action,
+    task_pool_policy,
+)
 from work.project_services import WorkCalendar, lock_graph
 from work.services import close_source_task, create_task, transition_task, upsert_source_task
 from work.task_workflow import ACTIONS as TASK_ACTIONS
@@ -1607,15 +1615,18 @@ def _task(token, node):
         spec |= {"due_in": None, "presets": {}}
     if spec["unit"] and _left_the_line(spec["unit"], instance.process):  # units move after approval
         return _incident(token, Kind.EXPRESSION, MOVED)
-    values = _scope_values(instance)
+    values, doc = _scope_values(instance), node.get("doc", "")
     try:
         people = _people(spec["performer"], instance)
         due = _due(spec["due_in"], values) if spec["due_in"] else None
         presets = {name: value(text, values) for name, text in spec["presets"].items()}
+        # Placeholders show the case data the modeler chose; a text without one stays as written, however long
+        description = fill(doc, values) if PLACEHOLDER.search(doc) else doc
     except ExpressionError as exc:
         return _incident(token, Kind.EXPRESSION, str(exc))
+    case = instance.title
     title = node["name"] or display_code(instance.process, token.element_id)
-    description = node.get("doc", "")
+    title = f"{title} · {case}"[: Task._meta.get_field("title").max_length] if case else title
     if node["kind"] == "manualTask":
         prompt = gettext_lazy("Confirm when done outside the platform.")
         description = format_lazy("{}\n\n{}", prompt, description) if description else prompt
@@ -1633,7 +1644,7 @@ def _task(token, node):
                 source_url=instance_url(instance),
                 due_date=due,
                 template_id=spec["template"],
-                custom_values=presets,
+                custom_values=_prefill(spec["template"], instance) | presets,  # its initial values win
                 snapshot={"process_unit": str(instance.process.unit_id)},  # who reads it (task adapter)
                 **people,
             )
@@ -1641,15 +1652,45 @@ def _task(token, node):
     except ValidationError as exc:  # presets the template no longer accepts
         return _incident(token, Kind.VARIABLES, " ".join(exc.messages))
     _wait(token, ProcessToken.Wait.TASK)
-    if task.assignee_id:
+    for user in _performers(task):
         notify(
-            task.assignee,
-            key=f"bpms-task:{token.pk}:{task.assignee_id}",
+            user,
+            key=f"bpms-task:{token.pk}:{user.pk}",
             title=format_lazy(gettext_lazy("Process task: {value0}"), value0=task.title_text),
-            message=instance.process.name,
+            message=f"{instance.process.name} · {case}" if case else instance.process.name,
             link=reverse("management:task-detail", args=[task.pk]),
             about=token,
         )
+
+
+def _prefill(template, instance):
+    """What a task of ``template`` starts with: each active field takes the variable of its key, else that key
+    of the record's ``fields`` (a request's answers), when the field accepts it; never ``record`` itself."""
+    if not template:
+        return {}
+    record = instance.variables.get("record") or {}  # the engine's: a record start's or a wait's
+    values = {**record.get("fields", {}), **instance.variables}
+    filled = {}
+    for field in definitions(None, TaskTemplate.objects.filter(pk=template).first()):
+        try:
+            found = _field_value(field, values.get(field.key))
+        except ValidationError:  # left for the performer to fill in
+            continue
+        if found is not None and field.key not in RESERVED_VARIABLES:
+            filled[field.key] = found
+    return filled
+
+
+def _performers(task):
+    """Whom a new task is announced to: its assignee, else the people who may take it on from its pool when
+    the pool is open to self-claim (at most 50)."""
+    if task.assignee_id:
+        return [task.assignee]
+    policy = task_pool_policy(task)
+    if not (policy and policy.self_claim_enabled):
+        return []
+    claimers = eligible_users({task.unit_id}, capability=CapabilityCode.TASKS_MANAGE, action="assign")
+    return list(claimers.filter(pk__in=pool_eligible_user_ids(task)).order_by("pk")[:MAX_RECIPIENTS])
 
 
 def _task_closed(token):

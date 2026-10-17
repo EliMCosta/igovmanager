@@ -718,3 +718,34 @@ def test_the_cycle_links_what_the_version_will_do_before_its_adoption(client, ac
     work.transition_task(actor=owner, task=task, target_status="DONE")
     client.force_login(reviewer)
     assert guidance()["can_act"] is False
+
+
+def test_a_process_task_names_its_origin_and_links_its_instance_only_for_whoever_reads_the_process(
+    client, actors, process, user_factory
+):
+    owner = actors[0]
+    performs = AccessRole.objects.create(code="PERFORMER", name="Performer")
+    performs.capabilities.add(
+        *Capability.objects.filter(code__in=["management.tasks.read", "management.tasks.execute"])
+    )
+    performer = user_factory(role=None)
+    RoleAssignment.objects.create(user=performer, role=performs, unit=process.unit)
+    review = ("userTask", "UT-0602", {"govtic__performer": f"user:{performer.pk}", "name": "Review"})
+    adopt(actors, process, flow_of(review))
+    instance = begin(owner, process, business_key="CASE-7")
+    task = Task.objects.get(source_type=engine.SOURCE)
+    instance_url = reverse("management:process-instance-detail", args=[instance.pk])
+    task_url = reverse("management:task-detail", args=[task.pk])
+    origin = "Process Case handling · step BPM.UT-0602 · CASE-7"
+
+    client.force_login(owner)
+    page = client.get(task_url)
+    assert page.context["provenance"] == {"label": origin, "url": instance_url}
+    assert f'href="{instance_url}' in page.text and "Open at source" in page.text
+    # The performer reads only their task: its origin is named, but nothing links to the instance page,
+    # which would answer 404.
+    client.force_login(performer)
+    page = client.get(task_url)
+    assert page.context["provenance"] == {"label": origin, "url": ""}
+    assert origin in page.text and instance_url not in page.text and "Open at source" not in page.text
+    assert client.get(instance_url).status_code == 404

@@ -155,6 +155,7 @@ def _page(request: HttpRequest, records, *, per_page: int = PAGE_SIZE):
 
 TASK_SORT_FIELDS = {"due": "due_date", "priority": "priority_rank", "status": "status_rank"}
 PROJECT_SORT_FIELDS = {"code": "code", "unit": "unit__code", "status": "status", "end": "planned_end"}
+PROCESS_TASKS = "governance.processtoken"  # the source of the tasks of process instances
 
 
 def _validation_text(exc: ValidationError) -> str:
@@ -1053,9 +1054,26 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
 
 
 def task_provenance(user, task):
-    """Where the task came from, when the reader may open it: its routine occurrence or improvement cycle."""
+    """Where the task came from, linked when the reader may open it: its process instance, routine
+    occurrence or improvement cycle."""
     from django.utils.formats import date_format
 
+    if task.source_type == PROCESS_TASKS:
+        from governance.bpms_models import ProcessToken
+        from governance.models import ITProcess
+        from governance.services.bpmn_ids import display_code
+
+        tokens = ProcessToken.objects.select_related("instance__process")
+        if (token := tokens.filter(pk=task.source_object_id).first()) is None:
+            return None
+        process, case = token.instance.process, token.instance.title
+        label = gettext("Process %(process)s · step %(step)s") % {
+            "process": process.name,
+            "step": display_code(process, token.element_id),
+        }
+        # The instance page answers 404 to whoever does not read the process, as a performer may not.
+        readable = scope_queryset(ITProcess.objects.all(), user).filter(pk=process.pk).exists()
+        return {"label": f"{label} · {case}" if case else label, "url": task.source_url if readable else ""}
     if occurrence := getattr(task, "routine_occurrence", None):
         from .routines import visible_routines
 
@@ -1139,9 +1157,13 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         missing_fields, field_error = missing_required(task), ""
     except ValidationError as exc:  # its project and template define one key
         field_definitions, missing_fields, field_error = [], [], " ".join(exc.messages)
+    provenance = task_provenance(request.user, task)
+    # A process task's source is its instance, which its origin links only for whoever may open it.
+    source_url = (provenance or {}).get("url") if task.source_type == PROCESS_TASKS else task.source_url
     context = {
         "task": task,
-        "provenance": task_provenance(request.user, task),
+        "provenance": provenance,
+        "source_url": source_url,
         "planning_context": task_planning_context(request.user, task),
         "planning_link_required": link_required,
         "planning_contacts": contacts,

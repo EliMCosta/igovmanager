@@ -28,7 +28,7 @@ A duration is a number and a unit; a due time is a day, in working days, weeks o
 | Element | Prefix | What the engine does |
 | --- | --- | --- |
 | Start event: none, message, timer, conditional | `SE` | Starts an instance: by a person or the API (none), a message, a timer, or a record event. A start inside a subprocess takes no trigger. |
-| User task | `UT` | Creates a platform task for its performer, with an optional task template, initial values of the template's fields (`govtic:preset`) and due time. Completing the task merges the task's custom fields into the instance variables. |
+| User task | `UT` | Creates a platform task for its performer (see [process tasks](#process-tasks)), with an optional task template, initial values of the template's fields (`govtic:preset`) and due time. Completing the task merges the task's custom fields into the instance variables. |
 | Manual task | `MT` | Like a user task, confirmed when done outside the platform. |
 | Task (generic) | `T` | Passes through: it documents a step done outside the platform. |
 | Service task | `ST` | Runs its action (`set`, `notify`, `createTask`, `updateRecord`, `http`). |
@@ -94,6 +94,16 @@ A user task, a manual task, a lane, or the `to` parameter of `notify` and `creat
 A task without its own performer takes its lane's (or the enclosing lane's); a task without either is refused. The task unit is the task's own, else its lane's, else the process unit.
 
 A person named by `user:` or by an `=expression`, as the performer of a task or the `to` of `notify` and `createTask`, must be an active person of the process unit line: someone holding a role in the process unit, a unit above it or below it, or a global role, and not a technical account. Anyone else fails the step at run time: an EXPRESSION incident for a task, a SERVICE error for an action. Approval checks that a `user:` performer exists and is active and, for a task (its own performer or its lane's), that the person carries out tasks in the task unit, as completing the task requires; the check at run time is the gate, since roles change.
+
+## Process tasks
+
+A user task, a manual task and a call of a task template create a platform task titled with the step's name (else its code) and the instance's title (the label of its record, else its reference), such as `Review request · CASE-7`, cut at 240 characters; a test run's begins with `Test · `. Its description is the element's documentation, with its `{name}` placeholders filled in as [values](#values-and-expressions) are, so `{amount}` shows the case data the modeler chose to show.
+
+**Pre-filled fields.** The active fields of the task's template start with a value: each takes its initial value, else the variable of its key, else that key of the record's `fields` (the answers of a [request](#requests)), typed as the field is (a number field takes `"1200.50"` as 1200.5). A value the field refuses, such as a text in a date field, is left for the performer to fill in. No other variable reaches the task, and `record` itself never does.
+
+**Notices.** The assignee is notified (`Process task: Review request · CASE-7`, with the process name and the instance's title). A pool task notifies, when a task pool policy opens its pool to self-claim in the task unit, the people who may take it on: those who hold its role or capability and take on tasks in that unit, at most 50. A closed pool notifies nobody.
+
+**The task page** names its origin: the process, the step code (`BPM.UT-0003`) and the instance's title. The origin links to the instance, and **Open at source** opens it, only for whoever reads the process; a performer who does not sees neither, since the instance page would answer 404.
 
 ## Triggers
 
@@ -163,6 +173,15 @@ Parameters are [values](#values-and-expressions), except `to` (a performer), `te
 
 An action that fails is the error `SERVICE`, caught by a boundary with that code or a catch-all boundary, else a SERVICE incident. Calls, their signature (method, request target, timestamp, Idempotency-Key, process id and body) and their errors (`HTTP_<status>`, `HTTP_ERROR`) are described under [process connectors](../reference/integrations.md#process-connectors). Connectors are managed under **Processes → Process instances → Connectors**; their origins must be listed in `BPMS_ALLOWED_ORIGINS`, or `BPMS_ALLOWED_PRIVATE_ORIGINS` for private addresses (see [configuration](../reference/configuration.md)).
 
+## Requests
+
+A task template is a request form:
+
+- a person creates a task of the template, or receives one;
+- the process starts on **Task · created** or **Task · received** limited to that template, and its `record.fields` holds the answers;
+- the process works on the request with its own tasks, titled with the request's label, whose fields of the same keys come [pre-filled](#process-tasks) with the answers;
+- at the end, `updateRecord` with `done` closes the request, and the requester is notified as for any finished task.
+
 ## Governance
 
 An executable TO BE goes live as any process version: a **critical** process through a release with a pilot (test) stage and a production stage under an approved normal change; any other process when its owner adopts the version, which records a standard change. See [process lifecycle](process-catalog.md#process-lifecycle). Either way it waits until a task pool policy opens to self-claim, in the task unit, the pool of each role and capability the version gives tasks to (a task, the lane of a task template call, the performer of `createTask`): the cycle lists each closed pool with a link to its policy for whoever configures the pools of that unit.
@@ -181,7 +200,7 @@ Operators (the process owner or process managers of its unit) cancel instances a
 
 ## Who sees instance data
 
-The data an instance holds (its variables, which copy record fields, task fields, message payloads and call answers, and the details of its incidents, such as a call's answer or the copy of a resolution note) is shown only to its **operators**: the process owner and whoever executes processes in the process unit. Everyone who reads the process, readers and auditors included, sees the instance's state, version, reference, history and waits, and each incident's kind, message and state. Operators also see an instance's title (the label of its record, else its reference) as the heading of its page and in the lists, and the label of each record it waits for; the others see its reference. A person performing a task sees only the fields of that task. The message of an HTTP incident gives the status alone (`The call answered HTTP 404.`); the first 500 characters of the answer stay in its details. The note of a resolution is different from that copy: it is also the operator's justification in the audit trail, which auditors read (see [lifecycle effects](#lifecycle-effects)).
+The data an instance holds (its variables, which copy record fields, task fields, message payloads and call answers, and the details of its incidents, such as a call's answer or the copy of a resolution note) is shown only to its **operators**: the process owner and whoever executes processes in the process unit. Everyone who reads the process, readers and auditors included, sees the instance's state, version, reference, history and waits, and each incident's kind, message and state. Operators also see an instance's title (the label of its record, else its reference) as the heading of its page and in the lists, and the label of each record it waits for; the others see its reference. A person performing a task sees only the fields of that task (which may start with the instance's values of their keys) and, in the task's title, the instance's title. The message of an HTTP incident gives the status alone (`The call answered HTTP 404.`); the first 500 characters of the answer stay in its details. The note of a resolution is different from that copy: it is also the operator's justification in the audit trail, which auditors read (see [lifecycle effects](#lifecycle-effects)).
 
 The API follows the page. Instance lists and the response of a start carry no variables; an instance's own `GET` returns them as `variables` to operators and `null` to the others, and incident `details` are `{}` for the others (MCP reads through the same API). A service account acts on its own roles, not on its owner's: to start instances or send messages it needs the process execute permission itself, for example through the governance manager role. The processing queue masks message payloads and call answers (`payload`, `body`) on its job pages.
 

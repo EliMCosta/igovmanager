@@ -4,6 +4,7 @@ from unittest.mock import patch
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.urls import reverse
 from django.utils import timezone
 
 from core.jobs import handlers
@@ -11,6 +12,7 @@ from core.models import (
     AccessRole,
     AuditEvent,
     BackgroundJob,
+    Capability,
     Notification,
     OrganizationUnit,
     Role,
@@ -25,7 +27,7 @@ from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import planned_critical, release_version, run_stage
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
-from tests.support.bpms import adopt, implement, run_jobs, timer
+from tests.support.bpms import adopt, implement, new_task, record_event, run_jobs, timer
 from tests.support.planning_helpers import plan_execution
 from work import services as work
 from work.models import Task, TaskFieldDefinition, TaskTemplate
@@ -189,9 +191,9 @@ def test_user_and_manual_tasks_reach_their_performers_and_completion_merges_vari
     assert Notification.objects.filter(
         recipient=clerk, dedup_key=f"bpms-task:{clerk_token.pk}:{clerk.pk}"
     ).exists()
-    assert not Notification.objects.filter(
-        dedup_key__startswith=f"bpms-task:{token(instance, 'UT-0114').pk}"
-    ).exists()
+    # The role's pool is open: its members who may take the task on are told, as a pilot's real performers.
+    pool = Notification.objects.filter(dedup_key__startswith=f"bpms-task:{token(instance, 'UT-0114').pk}:")
+    assert {notice.recipient for notice in pool} == {owner, starter}
 
     complete(starter, instance, "UT-0111")
     assert token(instance, "UT-0111").state == "DONE"
@@ -1154,3 +1156,152 @@ def test_retry_after_an_internal_incident_on_a_task_token_closes_its_open_task(a
     first.refresh_from_db()
     assert first.status == "CANCELLED"
     assert Task.objects.filter(source_type=engine.SOURCE).exclude(status="CANCELLED").count() == 1
+
+
+def test_a_task_names_its_case_in_its_title_and_notice_and_fills_its_documentation(actors, process):
+    owner = actors[0]
+    doc = "<bpmn:documentation>Pay {amount} for {business_key}{missing}, {not a name}</bpmn:documentation>"
+    long_name = "Check" * 47  # 235 characters: the reference is cut at the title's 240
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0341"),
+        element("parallelGateway", "GP-0342"),
+        user_task("UT-0343", "owner", doc, name="Review"),
+        user_task(
+            "UT-0344", "owner", f"<bpmn:documentation>{'x' * 10_001}</bpmn:documentation>", name=long_name
+        ),
+        element("endEvent", "EE-0348"),
+        flow("SF-0345", "SE-0341", "GP-0342"),
+        flow("SF-0346", "GP-0342", "UT-0343"),
+        flow("SF-0347", "GP-0342", "UT-0344"),
+        flow("SF-0349", "GP-0342", "EE-0348"),
+    )
+    instance = begin(owner, process, business_key="CASE-7", variables={"amount": 1200})
+    task = task_at(instance, "UT-0343")
+    # The step, then the instance's title: its reference here (a record's label below); any other brace stays.
+    assert (task.title, task.description) == ("Review · CASE-7", "Pay 1200 for CASE-7, {not a name}")
+    notice = Notification.objects.get(dedup_key=f"bpms-task:{token(instance, 'UT-0343').pk}:{owner.pk}")
+    assert (notice.title, notice.message) == ("Process task: Review · CASE-7", "Case handling · CASE-7")
+    long = task_at(instance, "UT-0344")
+    # A documentation without placeholders stays as written, past the 10,000 characters a filled text may have.
+    assert (long.title, len(long.description)) == (f"{long_name} · CASE-7"[:240], 10_001)
+    pilot = begin(owner, process, business_key="CASE-8", is_test=True)
+    assert task_at(pilot, "UT-0343").title == "Test · Review · CASE-8"
+
+
+def test_a_task_template_starts_with_the_variables_of_its_keys_that_its_fields_accept(actors, process):
+    owner = actors[0]
+    template = TaskTemplate.objects.create(name="Intake")
+    for key, kind, options, active in (
+        ("amount", "NUMBER", "", True),
+        ("due", "DATE", "", True),
+        ("level", "CHOICE", "low\nhigh", True),
+        ("risk", "TEXT", "", True),
+        ("old", "TEXT", "", False),
+    ):
+        TaskFieldDefinition.objects.create(
+            template=template, key=key, label=key.title(), field_type=kind, options=options, active=active
+        )
+    preset = '<bpmn:extensionElements><govtic:preset name="risk" value="High" /></bpmn:extensionElements>'
+    deploy(
+        actors,
+        process,
+        chain(
+            ("startEvent", "SE-0351"),
+            user_task("UT-0352", "owner", preset, govtic__template=str(template.pk)),
+            ("endEvent", "EE-0353"),
+        ),
+    )
+    variables = {"amount": "1200.50", "due": "next week", "level": "high", "risk": "Low", "old": "Kept"}
+    instance = begin(owner, process, variables=variables | {"salary": 9000})
+    # Each active field takes the variable of its key, typed, when it accepts it (``due`` is no date); its
+    # initial value wins, and no other variable reaches the task.
+    assert task_at(instance, "UT-0352").custom_values == {"amount": 1200.5, "level": "high", "risk": "High"}
+
+
+def test_a_request_names_its_tasks_and_fills_them_with_its_answers(actors, process):
+    """A process started by a task of a template (a request) titles its tasks with the request's label, and
+    their fields start with its answers of their keys, unless the process set a variable of that key."""
+    owner = actors[0]
+    request, review = TaskTemplate.objects.create(name="Purchase"), TaskTemplate.objects.create(name="Review")
+    for template in (request, review):
+        for key, kind in (("amount", "NUMBER"), ("note", "TEXT")):
+            TaskFieldDefinition.objects.create(template=template, key=key, label=key.title(), field_type=kind)
+    then = (
+        element(
+            "serviceTask",
+            "ST-0802",
+            '<bpmn:extensionElements><govtic:param name="note" value="Checked" /></bpmn:extensionElements>',
+            govtic__action="set",
+        ),
+        user_task("UT-0803", "owner", name="Review", govtic__template=str(review.pk)),
+    )
+    adopt(actors, process, record_event("work.task", "created", template=request, then=then))
+    # Added since approval, which refuses it: the record's data never reaches the task through it.
+    TaskFieldDefinition.objects.create(template=review, key="record", label="Record", field_type="LABELS")
+    new_task(owner, title="Laptops", template=request, custom_values={"amount": 900, "note": "Urgent"})
+    run_jobs()
+    task = task_at(process.instances.get(), "UT-0803")
+    assert task.title == "Review · Laptops"  # the record's label, not the reference (its id)
+    assert task.custom_values == {"amount": 900, "note": "Checked"}
+
+
+def test_an_open_pool_notifies_who_may_take_its_task_at_most_fifty_and_a_closed_one_nobody(
+    actors, process, user_factory, other_unit
+):
+    from work.models import TaskPoolPolicy
+
+    owner = actors[0]
+    capabilities = {
+        code: Capability.objects.filter(code__in=names)
+        for code, names in (
+            ("OPEN", ["management.tasks.read"]),
+            ("CLOSED", ["management.tasks.read"]),
+            ("CLAIM", ["management.tasks.read", "management.tasks.assign"]),  # takes tasks on from pools
+        )
+    }
+    roles = {code: AccessRole.objects.create(code=code, name=code.title()) for code in capabilities}
+    for code, role in roles.items():
+        role.capabilities.add(*capabilities[code])
+    for code in ("OPEN", "CLOSED"):  # adoption needs both pools open
+        TaskPoolPolicy.objects.create(
+            unit=process.unit, required_role=roles[code], self_claim_enabled=True, configured_by=owner
+        )
+
+    def person(*codes, unit=process.unit):
+        user = user_factory(role=None)
+        for code in codes:
+            RoleAssignment.objects.create(user=user, role=roles[code], unit=unit)
+        return user
+
+    person("OPEN")  # a member who cannot take tasks on, first in the stable order
+    person("OPEN", "CLAIM", unit=other_unit)  # a member of another unit
+    person("CLOSED", "CLAIM")
+    members = [person("OPEN", "CLAIM") for _n in range(51)]
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0361"),
+        element("parallelGateway", "GP-0362"),
+        user_task("UT-0363", f"role:{roles['OPEN'].id}", name="Triage"),
+        user_task("UT-0364", f"role:{roles['CLOSED'].id}"),
+        element("endEvent", "EE-0368"),
+        flow("SF-0365", "SE-0361", "GP-0362"),
+        flow("SF-0366", "GP-0362", "UT-0363"),
+        flow("SF-0367", "GP-0362", "UT-0364"),
+        flow("SF-0369", "GP-0362", "EE-0368"),
+    )
+    TaskPoolPolicy.objects.filter(required_role=roles["CLOSED"]).update(self_claim_enabled=False)
+    instance = begin(owner, process, business_key="CASE-9")
+    task = task_at(instance, "UT-0363")
+    notices = Notification.objects.filter(dedup_key__startswith=f"bpms-task:{token(instance, 'UT-0363').pk}:")
+    assert {notice.recipient for notice in notices} == set(members[:50])  # in a stable order: the first 50
+    assert {(n.title, n.message, n.link) for n in notices} == {
+        (
+            "Process task: Triage · CASE-9",
+            "Case handling · CASE-9",
+            reverse("management:task-detail", args=[task.pk]),
+        )
+    }
+    assert not Notification.objects.filter(dedup_key__startswith=f"bpms-task:{token(instance, 'UT-0364').pk}")

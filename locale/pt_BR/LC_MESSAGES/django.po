@@ -71124,3 +71124,7 @@ msgstr "Formulário de início"
 
 msgid "Only a start by a person or the API takes a form."
 msgstr "Só um início por uma pessoa ou pela API aceita um formulário."
+
+#, python-format
+msgid "Process %(process)s · step %(step)s"
+msgstr "Processo %(process)s · etapa %(step)s"
