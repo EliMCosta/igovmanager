@@ -138,6 +138,7 @@ EDITOR_TEXTS = (
     gettext_noop("An expression matching the message to this process instance."),
     gettext_noop("A person or the API"),
     gettext_noop("Record type"),
+    gettext_noop("Only record events take a record type."),
     gettext_noop("Event"),
     gettext_noop("{field} becomes"),
     gettext_noop("{field} — days before/after"),

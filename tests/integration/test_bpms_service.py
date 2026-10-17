@@ -14,7 +14,7 @@ from django.utils import timezone
 from core.jobs import handlers, load_handlers
 from core.models import AccessRole, AuditEvent, BackgroundJob, JobStatus, Notification, OrganizationUnit
 from governance.bpm_views import execution_choices
-from governance.bpms_models import ProcessConnector, ProcessToken
+from governance.bpms_models import ProcessConnector, ProcessInstance, ProcessToken
 from governance.services import bpms_engine as engine
 from governance.services.bpms_events import CATALOG, OFFSETS
 from tests.support.bpm import actors as _fixture_actors
@@ -73,8 +73,14 @@ def deploy(actors, process, *middle, boundary=None):
     return adopt(actors, process, definitions(body, root=ERRORS))
 
 
-def begin(actor, process, **options):
+def begin(actor, process, *, about=None, **options):
+    """``process`` started and run; ``about``, a record the instance is made about before its first step runs,
+    as a record-event start would make it (the engine takes a record only at one)."""
     instance = engine.start(actor, process, **options)
+    if about is not None:
+        ProcessInstance.objects.filter(pk=instance.pk).update(
+            subject_type=about._meta.label_lower, subject_id=str(about.pk)
+        )
     run_jobs()
     instance.refresh_from_db()
     return instance
@@ -348,9 +354,9 @@ def test_update_record_moves_the_task_the_instance_is_about(actors, process, act
         service("ST-0702", "updateRecord", params(action=action, justification="By the process")),
     )
     subject = work.create_task(actor=owner, title="Subject", assignee=owner, unit=process.unit)
-    trial = begin(owner, process, subject=subject, is_test=True)
+    trial = begin(owner, process, about=subject, is_test=True)
     assert trial.state == "COMPLETED" and Task.objects.get(pk=subject.pk).status == "TODO"
-    instance = begin(owner, process, subject=subject)
+    instance = begin(owner, process, about=subject)
     assert instance.state == "COMPLETED"
     assert Task.objects.get(pk=subject.pk).status == status
 
@@ -645,7 +651,7 @@ def test_an_update_record_action_that_is_no_task_action_at_run_time_is_the_error
     owner = actors[0]
     deploy(actors, process, service("ST-0702", "updateRecord", params(action=action)))
     subject = work.create_task(actor=owner, title="Subject", assignee=owner, unit=process.unit)
-    instance = begin(owner, process, subject=subject, variables={"tags": ["done"], "decision": "finish"})
+    instance = begin(owner, process, about=subject, variables={"tags": ["done"], "decision": "finish"})
     found = incident(instance)
     assert (found.kind, found.message) == (
         "SERVICE",
@@ -658,7 +664,7 @@ def test_an_update_record_action_can_come_from_the_case(actors, process, action,
     owner = actors[0]
     deploy(actors, process, service("ST-0702", "updateRecord", params(action=action)))
     subject = work.create_task(actor=owner, title="Subject", assignee=owner, unit=process.unit)
-    instance = begin(owner, process, subject=subject, variables={"decision": decision})
+    instance = begin(owner, process, about=subject, variables={"decision": decision})
     assert instance.state == "COMPLETED" and Task.objects.get(pk=subject.pk).status == "DONE"
 
 

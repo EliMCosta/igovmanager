@@ -1,4 +1,5 @@
 import json
+from datetime import timedelta
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -6,7 +7,7 @@ from django.forms.models import model_to_dict
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import AccessRole, AuditEvent, Capability, Role, RoleAssignment
+from core.models import AccessRole, AuditEvent, Capability, OrganizationUnit, Role, RoleAssignment
 from governance import models as m
 from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
@@ -350,7 +351,7 @@ def test_start_triggers_are_listed_in_words_with_the_endpoint_of_a_message_start
     )
 
 
-def test_operators_start_a_record_event_for_a_record_they_read_in_the_unit_line_and_read_why_one_does_not(
+def test_operators_start_a_record_event_for_a_record_it_reaches_that_they_read_and_read_why_one_does_not(
     client, actors, process, user_factory, other_unit
 ):
     owner = actors[0]
@@ -370,10 +371,16 @@ def test_operators_start_a_record_event_for_a_record_they_read_in_the_unit_line_
         source_object_id="x",
         source_key=f"{engine.SOURCE}:x:UT-0001",
     )
-    RoleAssignment.objects.create(user=owner, role=owner.role_assignments.get().role, unit=other_unit)
+    # Tasks the owner reads that the event does not reach: of another root unit, and of the unit above.
+    role, above = owner.role_assignments.get().role, OrganizationUnit.objects.create(code="ROOT", name="Root")
+    process.unit.parent = above
+    process.unit.save()
+    for where in (other_unit, above):
+        RoleAssignment.objects.create(user=owner, role=role, unit=where)
     elsewhere = Task.objects.create(
         unit=other_unit, assignee=owner, title="Sibling request", template=template
     )
+    upper = Task.objects.create(unit=above, assignee=owner, title="Upper request", template=template)
     adopt(
         actors,
         process,
@@ -389,12 +396,12 @@ def test_operators_start_a_record_event_for_a_record_they_read_in_the_unit_line_
     page = detail(client, process)
     assert "Start for this record" in page
     assert all(f'value="{task.pk}">{task.title}</option>' in page for task in (accepted, refused))
-    assert not any(str(task.pk) in page for task in (unrelated, engine_task, elsewhere))
+    assert not any(str(task.pk) in page for task in (unrelated, engine_task, elsewhere, upper))
     # A record the event would not start the process for: the reason, as a message.
     refusal = client.get(start(refused.pk).url).content.decode()
     assert "The condition does not hold." in refusal and not process.instances.exists()
-    # Records outside the trigger's template, the engine's tasks, another unit, or no record: not found.
-    for record in (unrelated.pk, engine_task.pk, elsewhere.pk, "not-an-id"):
+    # Records outside the trigger's template, the engine's tasks, other units, or no record: not found.
+    for record in (unrelated.pk, engine_task.pk, elsewhere.pk, upper.pk, "not-an-id"):
         assert start(record).status_code == 404
     assert client.post(start_url, {"element": "EE-0809", "record": accepted.pk}).status_code == 404
     with pytest.raises(ValidationError, match="Choose one of the start events that a person starts."):
@@ -427,6 +434,54 @@ def test_operators_start_a_record_event_for_a_record_they_read_in_the_unit_line_
     page = detail(client, process)
     assert "Start for this record" in page and str(accepted.pk) not in page  # reads no tasks
     assert start(accepted.pk).status_code == 404
+
+
+def test_a_start_by_hand_takes_a_record_as_its_event_leaves_it_and_makes_up_for_a_missed_event(
+    client, actors, process
+):
+    owner = actors[0]
+    today = timezone.localdate()
+    # Saved before the version goes live: their events started nothing.
+    done = new_task(owner, title="Done request", status="DONE", due_date=today)
+    pending = new_task(owner, title="Pending request", due_date=today - timedelta(days=100))
+    dated = element(
+        "startEvent",
+        "SE-0802",
+        conditional("SE-0802"),
+        govtic__objectType="work.task",
+        govtic__trigger="date:due_date:0",
+    )
+    person = chain(("startEvent", "SE-0601"), ("endEvent", "EE-0699"))
+    adopt(
+        actors,
+        process,
+        record_event("work.task", "state:status:DONE", extra=chain(dated, ("endEvent", "EE-0819")) + person),
+    )
+    start_url = reverse("management:process-instance-start", args=[process.pk])
+    page_url = reverse("management:process-detail", args=[process.pk])
+
+    def refusal(record, element_id):
+        response = client.post(start_url, {"element": element_id, "record": record.pk}, HTTP_REFERER=page_url)
+        return client.get(response.url).content.decode()
+
+    client.force_login(owner)
+    # A record without the state its event names, and an ended one for a date event, as the daily job skips it.
+    assert "The record does not match the event: Task · Status becomes · Completed." in refusal(
+        pending, "SE-0801"
+    )
+    assert "Date events skip ended records (Status: Completed)." in refusal(done, "SE-0802")
+    assert not process.instances.exists()
+    # Real runs, for the events they missed: a date event's day is not checked, as a recovery may be late.
+    for record, element_id in ((done, "SE-0801"), (pending, "SE-0802")):
+        client.post(start_url, {"element": element_id, "record": record.pk})
+    assert set(process.instances.values_list("subject_id", "business_key", "is_test")) == {
+        (str(done.pk), str(done.pk), False),
+        (str(pending.pk), str(pending.pk), False),
+    }
+    # A start event that takes no record (a pilot's, where the live version's took one) refuses one.
+    with pytest.raises(ValidationError, match="This start event does not start the process for records of"):
+        engine.start(owner, process, element_id="SE-0601", subject=done)
+    assert process.instances.count() == 2
 
 
 def test_instance_titles_and_waited_records_are_shown_to_operators_and_references_to_the_others(

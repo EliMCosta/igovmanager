@@ -26,7 +26,7 @@ from django.db.models import F, OuterRef, Q, Subquery
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from django.utils.text import format_lazy
+from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
@@ -235,7 +235,8 @@ def check_input(values):
 def start(actor, process, *, element_id=None, variables=None, business_key="", is_test=False, subject=None):
     """A person (or an API client) starts the process at one of its start events without a trigger, or an
     operator at a record-event start for ``subject``, a record of its type, to pilot it or to make up for a
-    missed event: it starts as the event would, its refusal raised as such."""
+    missed event: it starts as the event would, for a record as its event leaves it (``_unlike``), its
+    refusal raised as such."""
     lock_graph()
     process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
     require_operator(actor, process)
@@ -248,9 +249,11 @@ def start(actor, process, *, element_id=None, variables=None, business_key="", i
     trigger = subject is not None and events.filter(object_type=subject._meta.label_lower).first()
     if trigger:
         values = bpms_events.payload(trigger.object_type, subject, trigger.filter.get("template"))
-        if refusal := _refusal(trigger, process, subject, values):
+        if refusal := _unlike(trigger, subject) or _refusal(trigger, process, subject, values):
             raise ValidationError(refusal)
         variables, business_key = {"record": values}, str(subject.pk)
+    elif subject is not None:  # the version that starts (a pilot) may start otherwise at this event
+        raise ValidationError(_("This start event does not start the process for records of this type."))
     else:
         nodes = deployment.graph["nodes"]
         manual = [ident for ident in deployment.graph["starts"] if nodes[ident]["event"] is None]
@@ -683,6 +686,27 @@ def _refusal(trigger, process, record, values):
     return ""
 
 
+def _unlike(trigger, record):
+    """Why a record started by hand is not one its event describes, or "": it has the person or the state its
+    event names (any record was created), and a date event skips an ended record as the daily job does, but
+    not one whose day is past: a recovery may come late."""
+    kind = trigger.message_name.partition(":")[0]
+    if kind in {"received", "state"} and not bpms_events.holds(
+        trigger.object_type, trigger.message_name, serialize_instance(record)
+    ):
+        return _("The record does not match the event: %(event)s.") % {
+            "event": bpms_events.describe(trigger.object_type, trigger.message_name)
+        }
+    if kind == "date":
+        for name, states in bpms_events.CATALOG[trigger.object_type].ended.items():
+            if getattr(record, name) in states:
+                return _("Date events skip ended records (%(field)s: %(value)s).") % {
+                    "field": capfirst(record._meta.get_field(name).verbose_name),
+                    "value": getattr(record, f"get_{name}_display")(),
+                }
+    return ""
+
+
 def _triggered(payload):
     """A trigger job starts its instance while the trigger's deployment is still live and startable and the
     record, as saved now, still passes the trigger's checks. Run again after its start, it names that start."""
@@ -724,10 +748,10 @@ def _sees(process, unit_id, *, line=False):
     return not tree.parent.get(str(process.unit_id))
 
 
-def in_reach(process, *, line=False):
-    """``_sees`` as a filter of records."""
+def in_reach(process):
+    """``_sees`` of a record event as a filter of records."""
     tree = unit_tree()
-    seen = Q(unit_id__in=unit_line(process.unit_id) if line else tree.descendant_ids([process.unit_id]))
+    seen = Q(unit_id__in=tree.descendant_ids([process.unit_id]))
     return seen if tree.parent.get(str(process.unit_id)) else seen | Q(unit__isnull=True)
 
 

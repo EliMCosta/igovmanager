@@ -1,6 +1,6 @@
 // One executable process journey, in steps the test runs the engine's jobs between:
-// start (the modeler's codes and Execution group, saving an initial value and a record-event start, then a
-// start from the process page),
+// start (the modeler's codes and Execution group, saving an initial value and a record-event start, also
+// after the replace menu, then a start from the process page),
 // task (complete the task with its custom field), result (instance page and monitoring).
 const { chromium, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
@@ -56,6 +56,21 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await execution.locator('[data-entry-id="govtic-event-value"] select').selectOption({ label: '90 days before' });
       await startsOn.selectOption('work.task');
       await expect(execution.locator('[data-entry-id="govtic-event"] select')).toHaveValue('');
+      // A timer start that replaces it keeps its record type, offered to clear; a conditional start then
+      // asks for one.
+      const replace = async action => {
+        await page.locator('.djs-context-pad [data-action="replace"]').click();
+        await page.locator(`.djs-popup [data-id="${action}"]`).click();
+      };
+      await replace('replace-with-timer-start');
+      const stray = execution.locator('[data-entry-id="govtic-object-type"] select');
+      await expect(stray.locator('option:checked')).toHaveText('Task');
+      await expect(execution.locator('[data-entry-id="govtic-starts-on"]')).toHaveCount(0);
+      await stray.selectOption('');
+      await expect(stray).toHaveCount(0);
+      await replace('replace-with-conditional-start');
+      await expect(startsOn.locator('option:checked')).toHaveText('Choose');
+      await startsOn.selectOption('work.task');
       await execution.locator('[data-entry-id="govtic-event"] select').selectOption('created');
       await execution.locator('[data-entry-id="govtic-filter"] select').selectOption(data.template);
       await expect(startEvent.locator('.djs-visual path')).toHaveCount(1);

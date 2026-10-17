@@ -69665,3 +69665,14 @@ msgstr "cuando %(condition)s"
 
 msgid "Start for this record"
 msgstr "Iniciar para este registro"
+
+#, python-format
+msgid "The record does not match the event: %(event)s."
+msgstr "El registro no corresponde al evento: %(event)s."
+
+#, python-format
+msgid "Date events skip ended records (%(field)s: %(value)s)."
+msgstr "Los eventos de fecha omiten los registros finalizados (%(field)s: %(value)s)."
+
+msgid "This start event does not start the process for records of this type."
+msgstr "Este evento de inicio no inicia el proceso para registros de este tipo."

@@ -81,11 +81,11 @@ def _record_starts(triggers):
 
 
 def start_records(user, process, trigger):
-    """The records an operator may start ``trigger`` for: those of its type they read in the process unit
-    line (a start explains why one of a unit above, or one its condition refuses, does not start), never the
-    engine's tasks nor the tasks of another template; the latest updated first."""
+    """The records an operator may start ``trigger`` for: those of its type they read that its event reaches
+    (a start explains why one it refuses, such as one its condition does not hold for, does not start), never
+    the engine's tasks nor the tasks of another template; the latest updated first."""
     model = apps.get_model(trigger.object_type)
-    records = engine.startable(trigger, bpm.related(user, model).filter(engine.in_reach(process, line=True)))
+    records = engine.startable(trigger, bpm.related(user, model).filter(engine.in_reach(process)))
     return records.select_related(*bpms_events.CATALOG[trigger.object_type].related).order_by("-updated_at")
 
 

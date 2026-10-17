@@ -232,11 +232,13 @@ ExecutionProperties.prototype.getGroups = function (element) {
       const conditional = definitionOf(element, 'bpmn:ConditionalEventDefinition');
       const starts = is(element, 'bpmn:StartEvent') && is(bo.$parent, 'bpmn:Process') && (conditional || !bo.eventDefinitions?.length);
       const waits = conditional && isAny(element, ['bpmn:IntermediateCatchEvent', 'bpmn:BoundaryEvent']);
+      const type = bo.get('govtic:objectType');
       const types = choices.events?.types || {};
       const typeOptions = Object.entries(types).map(([name, { label }]) => [name, label]);
       if (starts) {
         // A record type makes it a conditional start, which the diagram marks; a person or the API, a plain one.
-        add('starts-on', 'Starts on', { getValue: () => bo.get('govtic:objectType') || '', options: options(typeOptions, 'A person or the API'),
+        // A conditional start without a type (from the palette) asks for one.
+        add('starts-on', 'Starts on', { getValue: () => type || '', options: options(typeOptions, conditional && !type ? 'Choose' : 'A person or the API'),
           setValue: chosen => {
             const definition = chosen && !conditional && bpmnFactory.create('bpmn:ConditionalEventDefinition');
             if (definition) definition.$parent = bo;
@@ -245,11 +247,15 @@ ExecutionProperties.prototype.getGroups = function (element) {
           } });
       }
       if (waits) {
-        add('object-type', 'Record type', { getValue: () => bo.get('govtic:objectType') || '', options: options(typeOptions, 'Choose'),
+        add('object-type', 'Record type', { getValue: () => type || '', options: options(typeOptions, 'Choose'),
           setValue: chosen => update(bo, { 'govtic:objectType': chosen || undefined, 'govtic:trigger': undefined }) });
+      } else if (type && !starts) {
+        // Kept by the replace menu or a copy from a record event, which approval refuses: offered to clear.
+        add('object-type', 'Record type', { getValue: () => type, options: options(typeOptions.filter(([name]) => name === type), 'None'),
+          description: 'Only record events take a record type.',
+          setValue: () => update(bo, { 'govtic:objectType': undefined, 'govtic:trigger': undefined, 'govtic:filter': undefined }) });
       }
-      const type = bo.get('govtic:objectType');
-      const catalog = (starts || waits) && types[type];
+      const catalog = conditional && (starts || waits) && types[type];
       if (catalog) {
         // The moments a start (or a wait: no creation, no date) may name, then the value of a state or date.
         const [event, value] = moment(bo.get('govtic:trigger'));
