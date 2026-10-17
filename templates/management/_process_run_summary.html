@@ -1,0 +1,15 @@
+{% load i18n govtic %}{# What an executable process will do: run_summary, the rows of bpms_summary.describe #}
+{% translate "What this process will do" as summary_label %}<div data-scroll-region class="ui-table-scroll"><table class="ui-table" aria-label="{{ summary_label }}">
+  <thead>
+    <tr><th>{% translate "Step" %}</th><th>{% translate "Kind" %}</th><th>{% translate "Settings" %}</th></tr>
+  </thead>
+  <tbody>
+    {% for row in run_summary %}
+    <tr>
+      <td>{{ row.code|record_code }}{% if row.name %} · {{ row.name }}{% endif %}</td>
+      <td>{{ row.kind }}</td>
+      <td>{% if row.settings %}<dl class="grid gap-2">{% for label, value in row.settings %}<div><dt class="text-sm text-muted">{{ label }}</dt>{% if value %}<dd>{{ value }}</dd>{% endif %}</div>{% endfor %}</dl>{% else %}—{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>

@@ -1,6 +1,7 @@
 // One executable process journey, in steps the test runs the engine's jobs between:
-// start (the modeler's codes and Execution group, saving an initial value and a record-event start, also
-// after the replace menu, a problem shown on the diagram and in the list, then a start from the process page),
+// start (what the model will do, the modeler's codes and Execution group, saving an initial value and a
+// record-event start, also after the replace menu, which offers only what runs, a problem shown on the diagram
+// and in the list, then what the version in force will do and a start from the process page),
 // task (complete the task with its custom field), result (instance page and monitoring).
 const { chromium, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
@@ -26,6 +27,9 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     if (data.step === 'start') {
       await go(data.model);
       await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
+      // What the saved model will do, until the diagram changes.
+      const summary = page.locator('[data-bpm-summary]');
+      await expect(summary.getByRole('table', { name: 'What this process will do' })).toContainText('Approve request');
       // The process runs on the platform: the Execution group comes first, open, instead of the library's checkbox.
       const execution = page.locator('[data-bpm-properties] [data-group-id="group-govtic-execution"]');
       await expect(execution.locator('[data-entry-id="govtic-executable"] input')).toBeChecked();
@@ -40,6 +44,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(execution.locator('[data-entry-id="govtic-performer-user"] select')).toHaveValue(String(data.owner));
       // The task template's fields take their initial values; the test checks the saved model.
       await page.locator('[data-group-id="group-govtic-presets"] [data-entry-id="govtic-preset-approved"] select').selectOption('yes');
+      await expect(summary).toBeHidden();
       await page.screenshot({ path: `${data.artifacts}/modeler-execution.png`, fullPage: true });
       await page.locator('[data-bpm-canvas] [data-element-id="ST-0964"]').click();
       await expect(execution.locator('[data-entry-id="govtic-action"] select')).toHaveValue('set');
@@ -80,6 +85,14 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       // A draft saves with its problems: a badge on the element and an item of the list, which selects it.
       const task = page.locator('[data-bpm-canvas] [data-element-id="UT-0962"]');
       await task.click();
+      // Change element offers only what the platform runs.
+      await page.locator('.djs-context-pad [data-action="replace"]').click();
+      await expect(page.locator('.djs-popup [data-id="replace-with-service-task"]')).toHaveCount(1);
+      await expect(page.locator('.djs-popup [data-id="replace-with-script-task"]')).toHaveCount(0);
+      await expect(page.locator('.djs-popup [data-id="toggle-loop"]')).toHaveCount(0);
+      await page.screenshot({ path: `${data.artifacts}/modeler-replace-menu.png` });
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.djs-popup')).toHaveCount(0);
       const performer = execution.locator('[data-entry-id="govtic-performer"] select');
       await performer.selectOption('');
       await page.locator('[data-bpm-save]').click();
@@ -102,6 +115,9 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
 
       await go(data.process);
       const section = page.locator('#execution');
+      await section.getByText('What this process will do', { exact: true }).click();
+      await expect(section.getByRole('table', { name: 'What this process will do' })).toContainText('Approve request');
+      await section.screenshot({ path: `${data.artifacts}/process-run-summary.png` });
       await section.getByLabel('Business key').fill('ACC-1');
       await section.getByRole('button', { name: 'Start instance', exact: true }).click();
       await expect(page).toHaveURL(/\/processes\/instances\//);

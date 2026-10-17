@@ -69743,3 +69743,749 @@ msgstr "Quitar valores iniciales desconocidos"
 
 msgid "Only recorded: a generic task does nothing on the platform."
 msgstr "Solo se registra: una tarea genérica no hace nada en la plataforma."
+
+msgid "Activate hand tool"
+msgstr "Activar la herramienta de mano"
+
+msgid "Activate lasso tool"
+msgstr "Activar la herramienta de lazo"
+
+msgid "Activate create/remove space tool"
+msgstr "Activar la herramienta de crear/quitar espacio"
+
+msgid "Activate global connect tool"
+msgstr "Activar la herramienta de conexión global"
+
+msgid "Create start event"
+msgstr "Crear evento de inicio"
+
+msgid "Create intermediate/boundary event"
+msgstr "Crear evento intermedio/de borde"
+
+msgid "Create end event"
+msgstr "Crear evento de fin"
+
+msgid "Create gateway"
+msgstr "Crear compuerta"
+
+msgid "Create data object reference"
+msgstr "Crear referencia a objeto de datos"
+
+msgid "Create data store reference"
+msgstr "Crear referencia a almacén de datos"
+
+msgid "Create expanded sub-process"
+msgstr "Crear subproceso expandido"
+
+msgid "Create pool/participant"
+msgstr "Crear pool/participante"
+
+msgid "Create group"
+msgstr "Crear grupo"
+
+msgid "Add lane above"
+msgstr "Añadir carril arriba"
+
+msgid "Add lane below"
+msgstr "Añadir carril abajo"
+
+msgid "Divide into two lanes"
+msgstr "Dividir en dos carriles"
+
+msgid "Divide into three lanes"
+msgstr "Dividir en tres carriles"
+
+msgid "Append task"
+msgstr "Añadir tarea a continuación"
+
+msgid "Append end event"
+msgstr "Añadir evento de fin a continuación"
+
+msgid "Append gateway"
+msgstr "Añadir compuerta a continuación"
+
+msgid "Append intermediate/boundary event"
+msgstr "Añadir evento intermedio/de borde a continuación"
+
+msgid "Append receive task"
+msgstr "Añadir tarea de recepción a continuación"
+
+msgid "Append message intermediate catch event"
+msgstr "Añadir evento intermedio de captura de mensaje a continuación"
+
+msgid "Append timer intermediate catch event"
+msgstr "Añadir evento intermedio de captura de temporizador a continuación"
+
+msgid "Append conditional intermediate catch event"
+msgstr "Añadir evento intermedio de captura condicional a continuación"
+
+msgid "Append signal intermediate catch event"
+msgstr "Añadir evento intermedio de captura de señal a continuación"
+
+msgid "Append compensation activity"
+msgstr "Añadir actividad de compensación a continuación"
+
+msgid "Change element"
+msgstr "Cambiar elemento"
+
+msgid "Add text annotation"
+msgstr "Añadir anotación de texto"
+
+msgid "Connect to other element"
+msgstr "Conectar con otro elemento"
+
+msgid "Connect using association"
+msgstr "Conectar mediante asociación"
+
+msgid "Connect using data input association"
+msgstr "Conectar mediante asociación de entrada de datos"
+
+msgid "Align elements"
+msgstr "Alinear elementos"
+
+msgid "Align elements left"
+msgstr "Alinear elementos a la izquierda"
+
+msgid "Align elements center"
+msgstr "Centrar elementos horizontalmente"
+
+msgid "Align elements right"
+msgstr "Alinear elementos a la derecha"
+
+msgid "Align elements top"
+msgstr "Alinear elementos arriba"
+
+msgid "Align elements middle"
+msgstr "Centrar elementos verticalmente"
+
+msgid "Align elements bottom"
+msgstr "Alinear elementos abajo"
+
+msgid "Distribute elements horizontally"
+msgstr "Distribuir elementos horizontalmente"
+
+msgid "Distribute elements vertically"
+msgstr "Distribuir elementos verticalmente"
+
+#, python-brace-format
+msgid "Open {element}"
+msgstr "Abrir {element}"
+
+msgid "Search in diagram"
+msgstr "Buscar en el diagrama"
+
+msgid "User task"
+msgstr "Tarea de usuario"
+
+msgid "Service task"
+msgstr "Tarea de servicio"
+
+msgid "Send task"
+msgstr "Tarea de envío"
+
+msgid "Receive task"
+msgstr "Tarea de recepción"
+
+msgid "Manual task"
+msgstr "Tarea manual"
+
+msgid "Business rule task"
+msgstr "Tarea de regla de negocio"
+
+msgid "Script task"
+msgstr "Tarea de script"
+
+msgid "Call activity"
+msgstr "Actividad de llamada"
+
+msgid "Sub-process (collapsed)"
+msgstr "Subproceso (contraído)"
+
+msgid "Sub-process (expanded)"
+msgstr "Subproceso (expandido)"
+
+msgid "Ad-hoc sub-process (collapsed)"
+msgstr "Subproceso ad hoc (contraído)"
+
+msgid "Ad-hoc sub-process (expanded)"
+msgstr "Subproceso ad hoc (expandido)"
+
+msgid "Ad-hoc sub-process"
+msgstr "Subproceso ad hoc"
+
+msgid "Sub-process"
+msgstr "Subproceso"
+
+msgid "Transaction"
+msgstr "Transacción"
+
+msgid "Event sub-process"
+msgstr "Subproceso de evento"
+
+msgid "Exclusive gateway"
+msgstr "Compuerta exclusiva"
+
+msgid "Parallel gateway"
+msgstr "Compuerta paralela"
+
+msgid "Inclusive gateway"
+msgstr "Compuerta inclusiva"
+
+msgid "Complex gateway"
+msgstr "Compuerta compleja"
+
+msgid "Event-based gateway"
+msgstr "Compuerta basada en eventos"
+
+msgid "Data store reference"
+msgstr "Referencia a almacén de datos"
+
+msgid "Data object reference"
+msgstr "Referencia a objeto de datos"
+
+msgid "Expanded pool/participant"
+msgstr "Pool/participante expandido"
+
+msgid "Empty pool/participant"
+msgstr "Pool/participante vacío"
+
+msgid "Empty pool/participant (removes content)"
+msgstr "Pool/participante vacío (elimina el contenido)"
+
+msgid "Intermediate throw event"
+msgstr "Evento intermedio de lanzamiento"
+
+msgid "End event"
+msgstr "Evento de fin"
+
+msgid "Sequence flow"
+msgstr "Flujo de secuencia"
+
+msgid "Default flow"
+msgstr "Flujo predeterminado"
+
+msgid "Conditional flow"
+msgstr "Flujo condicional"
+
+msgid "Parallel multi-instance"
+msgstr "Multiinstancia paralela"
+
+msgid "Sequential multi-instance"
+msgstr "Multiinstancia secuencial"
+
+msgid "Participant multiplicity"
+msgstr "Multiplicidad del participante"
+
+msgid "Toggle non-interrupting"
+msgstr "Alternar entre interruptor y no interruptor"
+
+msgid "Message start event"
+msgstr "Evento de inicio de mensaje"
+
+msgid "Timer start event"
+msgstr "Evento de inicio de temporizador"
+
+msgid "Conditional start event"
+msgstr "Evento de inicio condicional"
+
+msgid "Signal start event"
+msgstr "Evento de inicio de señal"
+
+msgid "Error start event"
+msgstr "Evento de inicio de error"
+
+msgid "Escalation start event"
+msgstr "Evento de inicio de escalamiento"
+
+msgid "Compensation start event"
+msgstr "Evento de inicio de compensación"
+
+msgid "Message start event (non-interrupting)"
+msgstr "Evento de inicio de mensaje (no interruptor)"
+
+msgid "Timer start event (non-interrupting)"
+msgstr "Evento de inicio de temporizador (no interruptor)"
+
+msgid "Conditional start event (non-interrupting)"
+msgstr "Evento de inicio condicional (no interruptor)"
+
+msgid "Signal start event (non-interrupting)"
+msgstr "Evento de inicio de señal (no interruptor)"
+
+msgid "Escalation start event (non-interrupting)"
+msgstr "Evento de inicio de escalamiento (no interruptor)"
+
+msgid "Message intermediate catch event"
+msgstr "Evento intermedio de captura de mensaje"
+
+msgid "Timer intermediate catch event"
+msgstr "Evento intermedio de captura de temporizador"
+
+msgid "Conditional intermediate catch event"
+msgstr "Evento intermedio de captura condicional"
+
+msgid "Link intermediate catch event"
+msgstr "Evento intermedio de captura de enlace"
+
+msgid "Signal intermediate catch event"
+msgstr "Evento intermedio de captura de señal"
+
+msgid "Message intermediate throw event"
+msgstr "Evento intermedio de lanzamiento de mensaje"
+
+msgid "Escalation intermediate throw event"
+msgstr "Evento intermedio de lanzamiento de escalamiento"
+
+msgid "Link intermediate throw event"
+msgstr "Evento intermedio de lanzamiento de enlace"
+
+msgid "Compensation intermediate throw event"
+msgstr "Evento intermedio de lanzamiento de compensación"
+
+msgid "Signal intermediate throw event"
+msgstr "Evento intermedio de lanzamiento de señal"
+
+msgid "Message boundary event"
+msgstr "Evento de borde de mensaje"
+
+msgid "Timer boundary event"
+msgstr "Evento de borde de temporizador"
+
+msgid "Escalation boundary event"
+msgstr "Evento de borde de escalamiento"
+
+msgid "Conditional boundary event"
+msgstr "Evento de borde condicional"
+
+msgid "Error boundary event"
+msgstr "Evento de borde de error"
+
+msgid "Cancel boundary event"
+msgstr "Evento de borde de cancelación"
+
+msgid "Signal boundary event"
+msgstr "Evento de borde de señal"
+
+msgid "Compensation boundary event"
+msgstr "Evento de borde de compensación"
+
+msgid "Message boundary event (non-interrupting)"
+msgstr "Evento de borde de mensaje (no interruptor)"
+
+msgid "Timer boundary event (non-interrupting)"
+msgstr "Evento de borde de temporizador (no interruptor)"
+
+msgid "Escalation boundary event (non-interrupting)"
+msgstr "Evento de borde de escalamiento (no interruptor)"
+
+msgid "Conditional boundary event (non-interrupting)"
+msgstr "Evento de borde condicional (no interruptor)"
+
+msgid "Signal boundary event (non-interrupting)"
+msgstr "Evento de borde de señal (no interruptor)"
+
+msgid "Message end event"
+msgstr "Evento de fin de mensaje"
+
+msgid "Escalation end event"
+msgstr "Evento de fin de escalamiento"
+
+msgid "Error end event"
+msgstr "Evento de fin de error"
+
+msgid "Cancel end event"
+msgstr "Evento de fin de cancelación"
+
+msgid "Compensation end event"
+msgstr "Evento de fin de compensación"
+
+msgid "Signal end event"
+msgstr "Evento de fin de señal"
+
+msgid "Terminate end event"
+msgstr "Evento de fin terminal"
+
+msgid "Send Task"
+msgstr "Tarea de envío"
+
+msgid "Receive Task"
+msgstr "Tarea de recepción"
+
+msgid "Business Rule Task"
+msgstr "Tarea de regla de negocio"
+
+msgid "Script Task"
+msgstr "Tarea de script"
+
+msgid "Call Activity"
+msgstr "Actividad de llamada"
+
+msgid "Event Sub Process"
+msgstr "Subproceso de evento"
+
+msgid "Collapsed Ad Hoc Sub Process"
+msgstr "Subproceso ad hoc contraído"
+
+msgid "Expanded Ad Hoc Sub Process"
+msgstr "Subproceso ad hoc expandido"
+
+msgid "Inclusive Gateway"
+msgstr "Compuerta inclusiva"
+
+msgid "Complex Gateway"
+msgstr "Compuerta compleja"
+
+msgid "Event Based Gateway"
+msgstr "Compuerta basada en eventos"
+
+msgid "Intermediate Throw Event"
+msgstr "Evento intermedio de lanzamiento"
+
+msgid "Intermediate Catch Event"
+msgstr "Evento intermedio de captura"
+
+msgid "Boundary Event"
+msgstr "Evento de borde"
+
+msgid "Default Flow"
+msgstr "Flujo predeterminado"
+
+msgid "Conditional Flow"
+msgstr "Flujo condicional"
+
+msgid "Message Flow"
+msgstr "Flujo de mensaje"
+
+msgid "Association"
+msgstr "Asociación"
+
+msgid "Data Input Association"
+msgstr "Asociación de entrada de datos"
+
+msgid "Data Output Association"
+msgstr "Asociación de salida de datos"
+
+msgid "Data Object Reference"
+msgstr "Referencia a objeto de datos"
+
+msgid "Data Store Reference"
+msgstr "Referencia a almacén de datos"
+
+msgid "Collaboration"
+msgstr "Colaboración"
+
+msgid "Message Start Event"
+msgstr "Evento de inicio de mensaje"
+
+msgid "Timer Start Event"
+msgstr "Evento de inicio de temporizador"
+
+msgid "Conditional Start Event"
+msgstr "Evento de inicio condicional"
+
+msgid "Signal Start Event"
+msgstr "Evento de inicio de señal"
+
+msgid "Error Start Event"
+msgstr "Evento de inicio de error"
+
+msgid "Escalation Start Event"
+msgstr "Evento de inicio de escalamiento"
+
+msgid "Compensate Start Event"
+msgstr "Evento de inicio de compensación"
+
+msgid "Message Start Event (Non Interrupting)"
+msgstr "Evento de inicio de mensaje (no interruptor)"
+
+msgid "Timer Start Event (Non Interrupting)"
+msgstr "Evento de inicio de temporizador (no interruptor)"
+
+msgid "Conditional Start Event (Non Interrupting)"
+msgstr "Evento de inicio condicional (no interruptor)"
+
+msgid "Signal Start Event (Non Interrupting)"
+msgstr "Evento de inicio de señal (no interruptor)"
+
+msgid "Escalation Start Event (Non Interrupting)"
+msgstr "Evento de inicio de escalamiento (no interruptor)"
+
+msgid "Message Intermediate Catch Event"
+msgstr "Evento intermedio de captura de mensaje"
+
+msgid "Timer Intermediate Catch Event"
+msgstr "Evento intermedio de captura de temporizador"
+
+msgid "Conditional Intermediate Catch Event"
+msgstr "Evento intermedio de captura condicional"
+
+msgid "Link Intermediate Catch Event"
+msgstr "Evento intermedio de captura de enlace"
+
+msgid "Signal Intermediate Catch Event"
+msgstr "Evento intermedio de captura de señal"
+
+msgid "Message Intermediate Throw Event"
+msgstr "Evento intermedio de lanzamiento de mensaje"
+
+msgid "Escalation Intermediate Throw Event"
+msgstr "Evento intermedio de lanzamiento de escalamiento"
+
+msgid "Link Intermediate Throw Event"
+msgstr "Evento intermedio de lanzamiento de enlace"
+
+msgid "Compensate Intermediate Throw Event"
+msgstr "Evento intermedio de lanzamiento de compensación"
+
+msgid "Signal Intermediate Throw Event"
+msgstr "Evento intermedio de lanzamiento de señal"
+
+msgid "Message Boundary Event"
+msgstr "Evento de borde de mensaje"
+
+msgid "Timer Boundary Event"
+msgstr "Evento de borde de temporizador"
+
+msgid "Escalation Boundary Event"
+msgstr "Evento de borde de escalamiento"
+
+msgid "Conditional Boundary Event"
+msgstr "Evento de borde condicional"
+
+msgid "Error Boundary Event"
+msgstr "Evento de borde de error"
+
+msgid "Cancel Boundary Event"
+msgstr "Evento de borde de cancelación"
+
+msgid "Signal Boundary Event"
+msgstr "Evento de borde de señal"
+
+msgid "Compensate Boundary Event"
+msgstr "Evento de borde de compensación"
+
+msgid "Message Boundary Event (Non Interrupting)"
+msgstr "Evento de borde de mensaje (no interruptor)"
+
+msgid "Timer Boundary Event (Non Interrupting)"
+msgstr "Evento de borde de temporizador (no interruptor)"
+
+msgid "Escalation Boundary Event (Non Interrupting)"
+msgstr "Evento de borde de escalamiento (no interruptor)"
+
+msgid "Conditional Boundary Event (Non Interrupting)"
+msgstr "Evento de borde condicional (no interruptor)"
+
+msgid "Signal Boundary Event (Non Interrupting)"
+msgstr "Evento de borde de señal (no interruptor)"
+
+msgid "Message End Event"
+msgstr "Evento de fin de mensaje"
+
+msgid "Escalation End Event"
+msgstr "Evento de fin de escalamiento"
+
+msgid "Error End Event"
+msgstr "Evento de fin de error"
+
+msgid "Cancel End Event"
+msgstr "Evento de fin de cancelación"
+
+msgid "Compensate End Event"
+msgstr "Evento de fin de compensación"
+
+msgid "Signal End Event"
+msgstr "Evento de fin de señal"
+
+msgid "Terminate End Event"
+msgstr "Evento de fin terminal"
+
+msgid "Toggle section"
+msgstr "Expandir o contraer la sección"
+
+msgid "Section contains edits"
+msgstr "La sección tiene cambios"
+
+msgid "Section contains an error"
+msgstr "La sección contiene un error"
+
+msgid "Participant Name"
+msgstr "Nombre del participante"
+
+msgid "Global message reference"
+msgstr "Referencia global de mensaje"
+
+msgid "<none>"
+msgstr "<ninguno>"
+
+msgid "Create new ..."
+msgstr "Crear ..."
+
+msgid "Global error reference"
+msgstr "Referencia global de error"
+
+msgid "Signal"
+msgstr "Señal"
+
+msgid "Global signal reference"
+msgstr "Referencia global de señal"
+
+msgid "Escalation"
+msgstr "Escalamiento"
+
+msgid "Global escalation reference"
+msgstr "Referencia global de escalamiento"
+
+msgid "Compensation"
+msgstr "Compensación"
+
+msgid "Wait for completion"
+msgstr "Esperar la finalización"
+
+msgid "Activity reference"
+msgstr "Referencia de la actividad"
+
+msgid "Multi-instance"
+msgstr "Multiinstancia"
+
+msgid "Loop cardinality"
+msgstr "Cardinalidad del bucle"
+
+msgid "Completion condition"
+msgstr "Condición de finalización"
+
+msgid "Completion"
+msgstr "Finalización"
+
+msgid "Cancel remaining instances"
+msgstr "Cancelar las instancias restantes"
+
+msgid "A specific point in time defined as ISO 8601 combined date and time representation."
+msgstr "Un momento concreto, definido como fecha y hora combinadas en formato ISO 8601."
+
+msgid "UTC time"
+msgstr "Hora UTC"
+
+msgid "UTC plus 2 hours zone offset"
+msgstr "UTC con un desfase horario de más 2 horas"
+
+msgid "Documentation: Timer events"
+msgstr "Documentación: eventos de temporizador"
+
+msgid "A cycle defined as ISO 8601 repeating intervals format."
+msgstr "Un ciclo definido en el formato de intervalos repetidos ISO 8601."
+
+msgid "every 10 seconds, up to 5 times"
+msgstr "cada 10 segundos, hasta 5 veces"
+
+msgid "every day, infinitely"
+msgstr "todos los días, indefinidamente"
+
+msgid "A time duration defined as ISO 8601 durations format."
+msgstr "Una duración definida en el formato de duraciones ISO 8601."
+
+msgid "15 seconds"
+msgstr "15 segundos"
+
+msgid "1 hour and 30 minutes"
+msgstr "1 hora y 30 minutos"
+
+msgid "14 days"
+msgstr "14 días"
+
+msgid "Sub process is missing start event"
+msgstr "Al subproceso le falta el evento de inicio"
+
+msgid "Sub process is missing end event"
+msgstr "Al subproceso le falta el evento de fin"
+
+msgid "flow elements must be children of pools/participants"
+msgstr "los elementos de flujo deben estar dentro de pools/participantes"
+
+msgid "Data object must be placed within a pool/participant."
+msgstr "El objeto de datos debe colocarse dentro de un pool/participante."
+
+msgctxt "timer"
+msgid "Duration"
+msgstr "Duración"
+
+msgctxt "BPMN marker"
+msgid "Loop"
+msgstr "Bucle"
+
+msgctxt "BPMN marker"
+msgid "Collection"
+msgstr "Colección"
+
+msgctxt "BPMN element"
+msgid "Group"
+msgstr "Grupo"
+
+msgid "What this process will do"
+msgstr "Qué hará este proceso"
+
+msgid "Review what this process will do before adopting it"
+msgstr "Revise qué hará este proceso antes de adoptarlo"
+
+#, python-format
+msgid "%(performer)s, from the lane %(lane)s"
+msgstr "%(performer)s, del carril %(lane)s"
+
+msgid "otherwise"
+msgstr "en otro caso"
+
+msgid "Attached to"
+msgstr "Adjunto a"
+
+#, python-format
+msgid "After %(duration)s"
+msgstr "Tras %(duration)s"
+
+#, python-format
+msgid "On %(date)s"
+msgstr "El %(date)s"
+
+#, python-format
+msgid "Every %(duration)s, %(count)s time"
+msgid_plural "Every %(duration)s, %(count)s times"
+msgstr[0] "Cada %(duration)s, %(count)s vez"
+msgstr[1] "Cada %(duration)s, %(count)s veces"
+
+#, python-format
+msgid "Every %(duration)s, %(count)s time, from %(start)s"
+msgid_plural "Every %(duration)s, %(count)s times, from %(start)s"
+msgstr[0] "Cada %(duration)s, %(count)s vez, desde %(start)s"
+msgstr[1] "Cada %(duration)s, %(count)s veces, desde %(start)s"
+
+#, python-format
+msgid "%(count)s year"
+msgid_plural "%(count)s years"
+msgstr[0] "%(count)s año"
+msgstr[1] "%(count)s años"
+
+#, python-format
+msgid "%(count)s month"
+msgid_plural "%(count)s months"
+msgstr[0] "%(count)s mes"
+msgstr[1] "%(count)s meses"
+
+#, python-format
+msgid "%(count)s week"
+msgid_plural "%(count)s weeks"
+msgstr[0] "%(count)s semana"
+msgstr[1] "%(count)s semanas"
+
+#, python-format
+msgid "%(count)s hour"
+msgid_plural "%(count)s hours"
+msgstr[0] "%(count)s hora"
+msgstr[1] "%(count)s horas"
+
+#, python-format
+msgid "%(count)s minute"
+msgid_plural "%(count)s minutes"
+msgstr[0] "%(count)s minuto"
+msgstr[1] "%(count)s minutos"
+
+msgid "Time taken"
+msgstr "Tiempo empleado"

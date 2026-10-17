@@ -112,6 +112,7 @@ def test_starting_opens_the_instance_page_with_tokens_variables_and_diagram(clie
 
     page = client.get(response.url).content.decode()  # the task links back here
     assert "CASE-7" in page and "Review" in page and "BPM.UT-0602" in page
+    assert "<th>Time taken</th>" in page  # the history column, not a validity's "Duration"
     assert reverse("management:task-detail", args=[task.pk]) in page
     assert "amount" in page and "12" in page and "x" * 300 not in page  # values are truncated
     config = json.loads(page.split('id="bpm-config" type="application/json">', 1)[1].split("</script>", 1)[0])
@@ -577,3 +578,77 @@ def test_a_date_event_starts_by_hand_only_for_a_record_with_its_date(actors, pro
     with pytest.raises(ValidationError, match="The record has no “Due date”."):
         engine.start(owner, process, element_id="SE-0802", subject=undated)
     assert not process.instances.exists()
+
+
+def summary_rows(page):
+    return [(row["code"], row["kind"], row["settings"]) for row in page.context["run_summary"]]
+
+
+def test_whoever_reads_an_executable_model_sees_what_it_will_do_and_else_its_problems(
+    client, actors, process, user_factory
+):
+    from governance.services import bpm
+
+    owner, reviewer = actors
+    cycle = start(owner, process)
+    approve(owner, reviewer, cycle.revisions.get(purpose="AS_IS"))
+    revision = cycle.revisions.get(purpose="TO_BE")
+    url = reverse("management:bpm-model", args=[revision.pk])
+    unassigned = ("userTask", "UT-0602", {"name": "Review"})
+    revision = bpm.save_revision(owner, revision, xml=flow_of(unassigned), version=revision.version)
+    client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))
+    page = client.get(url)  # a reader of a model that does not compile: its problems instead
+    assert not (page.context["editable"] or page.context["can_approve"])
+    assert page.context["run_summary"] is None and "What this process will do" not in page.text
+    assert "Review (UT-0602): Choose who performs this task." in page.text
+
+    revision = bpm.save_revision(owner, revision, xml=flow_of(REVIEW), version=revision.version)
+    bpm.refer(owner, cycle, kind="task", reason="Implement the approved procedure", create=True)
+    bpm.model_decision(owner, revision, "submit", "", revision.version)
+    client.force_login(reviewer)
+    page = client.get(url)  # in review: the reviewer reads what approving it puts in place
+    assert page.context["can_approve"]
+    assert summary_rows(page) == [
+        ("SE-0601", "Start Event", [("Starts on", "A person or the API")]),
+        ("UT-0602", "User Task", [("Performer", "Process owner"), ("Unit", str(process.unit))]),
+        ("EE-0699", "End Event", []),
+    ]
+    assert '<h2 id="run-summary-heading">What this process will do</h2>' in page.text
+    assert '<dt class="text-sm text-muted">Performer</dt><dd>Process owner</dd>' in page.text
+
+
+def test_the_execution_section_says_what_the_version_in_force_will_do(client, actors, process, user_factory):
+    adopt(actors, process, flow_of(REVIEW))
+    client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))  # a reader: no instance data in it
+    page = detail(client, process)
+    assert '<details class="mt-4">\n    <summary>What this process will do</summary>' in page
+    assert (
+        '<span class="record-code" translate="no">UT-0602</span> · Review</td>\n      <td>User Task</td>'
+        in page
+    )
+    assert "<dd>Process owner</dd>" in page
+
+
+def test_the_cycle_links_what_the_version_will_do_before_its_adoption(client, actors, process):
+    from tests.support.planning_helpers import plan_execution
+    from work import services as work
+
+    owner, reviewer = actors
+    cycle, delivery = implement(actors, process, flow_of(REVIEW))
+    url = reverse("management:bpm-model", args=[cycle.selected_id]) + "#run-summary"
+    text = "Review what this process will do before adopting it"
+
+    def guidance():
+        page = client.get(reverse("management:bpm-cycle", args=[cycle.pk]))
+        assert [str(issue) for issue in page.context["next_action"]["pending"] if issue.url == url] == [text]
+        assert f'#run-summary">{text}</a>' in page.text  # linked
+        return page.context["next_action"]
+
+    client.force_login(owner)
+    assert guidance()["action"] == "Complete the delivery work required before adoption"
+    # Once nothing blocks the adoption, whoever reads the cycle is still led to it, deciding or not.
+    plan_execution(task=delivery.task)
+    task = work.transition_task(actor=owner, task=delivery.task, target_status="IN_PROGRESS")
+    work.transition_task(actor=owner, task=task, target_status="DONE")
+    client.force_login(reviewer)
+    assert guidance()["can_act"] is False

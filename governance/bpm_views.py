@@ -27,7 +27,15 @@ from governance.bpm_models import ProcessCycle, ProcessDelivery, ProcessModelRev
 from governance.bpms_models import unit_line, usable_connectors
 from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
-from governance.services import bpm, bpmn_ids, bpms_compile, bpms_engine, bpms_events, process_execution
+from governance.services import (
+    bpm,
+    bpmn_ids,
+    bpms_compile,
+    bpms_engine,
+    bpms_events,
+    bpms_summary,
+    process_execution,
+)
 from governance.templatetags.semantic_versions import semver_order
 from work.models import TaskFieldDefinition, TaskTemplate
 from work.permissions import eligible_users
@@ -175,17 +183,256 @@ EDITOR_TEXTS = (
     gettext_noop(
         "Optional: when the repetitions start, such as 2026-11-01 or 2026-11-01T09:00:00Z (with a time zone)."
     ),
+    # The library's own texts, as its translate service receives them.
+    # The palette and the context pad.
+    gettext_noop("Activate hand tool"),
+    gettext_noop("Activate lasso tool"),
+    gettext_noop("Activate create/remove space tool"),
+    gettext_noop("Activate global connect tool"),
+    gettext_noop("Create start event"),
+    gettext_noop("Create intermediate/boundary event"),
+    gettext_noop("Create end event"),
+    gettext_noop("Create gateway"),
+    gettext_noop("Create data object reference"),
+    gettext_noop("Create data store reference"),
+    gettext_noop("Create expanded sub-process"),
+    gettext_noop("Create pool/participant"),
+    gettext_noop("Create group"),
+    gettext_noop("Delete"),
+    gettext_noop("Add lane above"),
+    gettext_noop("Add lane below"),
+    gettext_noop("Divide into two lanes"),
+    gettext_noop("Divide into three lanes"),
+    gettext_noop("Append task"),
+    gettext_noop("Append end event"),
+    gettext_noop("Append gateway"),
+    gettext_noop("Append intermediate/boundary event"),
+    gettext_noop("Append receive task"),
+    gettext_noop("Append message intermediate catch event"),
+    gettext_noop("Append timer intermediate catch event"),
+    gettext_noop("Append conditional intermediate catch event"),
+    gettext_noop("Append signal intermediate catch event"),
+    gettext_noop("Append compensation activity"),
+    gettext_noop("Change element"),
+    gettext_noop("Add text annotation"),
+    gettext_noop("Connect to other element"),
+    gettext_noop("Connect using association"),
+    gettext_noop("Connect using data input association"),
+    gettext_noop("Align elements"),
+    gettext_noop("Align elements left"),
+    gettext_noop("Align elements center"),
+    gettext_noop("Align elements right"),
+    gettext_noop("Align elements top"),
+    gettext_noop("Align elements middle"),
+    gettext_noop("Align elements bottom"),
+    gettext_noop("Distribute elements horizontally"),
+    gettext_noop("Distribute elements vertically"),
+    gettext_noop("Open {element}"),
+    gettext_noop("Search in diagram"),
+    # The "Change element" menu.
+    gettext_noop("User task"),
+    gettext_noop("Service task"),
+    gettext_noop("Send task"),
+    gettext_noop("Receive task"),
+    gettext_noop("Manual task"),
+    gettext_noop("Business rule task"),
+    gettext_noop("Script task"),
+    gettext_noop("Call activity"),
+    gettext_noop("Sub-process (collapsed)"),
+    gettext_noop("Sub-process (expanded)"),
+    gettext_noop("Ad-hoc sub-process (collapsed)"),
+    gettext_noop("Ad-hoc sub-process (expanded)"),
+    gettext_noop("Ad-hoc sub-process"),
+    gettext_noop("Sub-process"),
+    gettext_noop("Transaction"),
+    gettext_noop("Event sub-process"),
+    gettext_noop("Exclusive gateway"),
+    gettext_noop("Parallel gateway"),
+    gettext_noop("Inclusive gateway"),
+    gettext_noop("Complex gateway"),
+    gettext_noop("Event-based gateway"),
+    gettext_noop("Data store reference"),
+    gettext_noop("Data object reference"),
+    gettext_noop("Expanded pool/participant"),
+    gettext_noop("Empty pool/participant"),
+    gettext_noop("Empty pool/participant (removes content)"),
+    gettext_noop("Start event"),
+    gettext_noop("Intermediate throw event"),
+    gettext_noop("End event"),
+    gettext_noop("Sequence flow"),
+    gettext_noop("Default flow"),
+    gettext_noop("Conditional flow"),
+    gettext_noop("Parallel multi-instance"),
+    gettext_noop("Sequential multi-instance"),
+    gettext_noop("Participant multiplicity"),
+    gettext_noop("Toggle non-interrupting"),
+    gettext_noop("Message start event"),
+    gettext_noop("Timer start event"),
+    gettext_noop("Conditional start event"),
+    gettext_noop("Signal start event"),
+    gettext_noop("Error start event"),
+    gettext_noop("Escalation start event"),
+    gettext_noop("Compensation start event"),
+    gettext_noop("Message start event (non-interrupting)"),
+    gettext_noop("Timer start event (non-interrupting)"),
+    gettext_noop("Conditional start event (non-interrupting)"),
+    gettext_noop("Signal start event (non-interrupting)"),
+    gettext_noop("Escalation start event (non-interrupting)"),
+    gettext_noop("Message intermediate catch event"),
+    gettext_noop("Timer intermediate catch event"),
+    gettext_noop("Conditional intermediate catch event"),
+    gettext_noop("Link intermediate catch event"),
+    gettext_noop("Signal intermediate catch event"),
+    gettext_noop("Message intermediate throw event"),
+    gettext_noop("Escalation intermediate throw event"),
+    gettext_noop("Link intermediate throw event"),
+    gettext_noop("Compensation intermediate throw event"),
+    gettext_noop("Signal intermediate throw event"),
+    gettext_noop("Message boundary event"),
+    gettext_noop("Timer boundary event"),
+    gettext_noop("Escalation boundary event"),
+    gettext_noop("Conditional boundary event"),
+    gettext_noop("Error boundary event"),
+    gettext_noop("Cancel boundary event"),
+    gettext_noop("Signal boundary event"),
+    gettext_noop("Compensation boundary event"),
+    gettext_noop("Message boundary event (non-interrupting)"),
+    gettext_noop("Timer boundary event (non-interrupting)"),
+    gettext_noop("Escalation boundary event (non-interrupting)"),
+    gettext_noop("Conditional boundary event (non-interrupting)"),
+    gettext_noop("Signal boundary event (non-interrupting)"),
+    gettext_noop("Message end event"),
+    gettext_noop("Escalation end event"),
+    gettext_noop("Error end event"),
+    gettext_noop("Cancel end event"),
+    gettext_noop("Compensation end event"),
+    gettext_noop("Signal end event"),
+    gettext_noop("Terminate end event"),
+    # The element types the panel header names.
+    gettext_noop("Send Task"),
+    gettext_noop("Receive Task"),
+    gettext_noop("Business Rule Task"),
+    gettext_noop("Script Task"),
+    gettext_noop("Call Activity"),
+    gettext_noop("Event Sub Process"),
+    gettext_noop("Collapsed Ad Hoc Sub Process"),
+    gettext_noop("Expanded Ad Hoc Sub Process"),
+    gettext_noop("Inclusive Gateway"),
+    gettext_noop("Complex Gateway"),
+    gettext_noop("Event Based Gateway"),
+    gettext_noop("Intermediate Throw Event"),
+    gettext_noop("Intermediate Catch Event"),
+    gettext_noop("Boundary Event"),
+    gettext_noop("Default Flow"),
+    gettext_noop("Conditional Flow"),
+    gettext_noop("Message Flow"),
+    gettext_noop("Association"),
+    gettext_noop("Data Input Association"),
+    gettext_noop("Data Output Association"),
+    gettext_noop("Data Object Reference"),
+    gettext_noop("Data Store Reference"),
+    gettext_noop("Collaboration"),
+    gettext_noop("Message Start Event"),
+    gettext_noop("Timer Start Event"),
+    gettext_noop("Conditional Start Event"),
+    gettext_noop("Signal Start Event"),
+    gettext_noop("Error Start Event"),
+    gettext_noop("Escalation Start Event"),
+    gettext_noop("Compensate Start Event"),
+    gettext_noop("Message Start Event (Non Interrupting)"),
+    gettext_noop("Timer Start Event (Non Interrupting)"),
+    gettext_noop("Conditional Start Event (Non Interrupting)"),
+    gettext_noop("Signal Start Event (Non Interrupting)"),
+    gettext_noop("Escalation Start Event (Non Interrupting)"),
+    gettext_noop("Message Intermediate Catch Event"),
+    gettext_noop("Timer Intermediate Catch Event"),
+    gettext_noop("Conditional Intermediate Catch Event"),
+    gettext_noop("Link Intermediate Catch Event"),
+    gettext_noop("Signal Intermediate Catch Event"),
+    gettext_noop("Message Intermediate Throw Event"),
+    gettext_noop("Escalation Intermediate Throw Event"),
+    gettext_noop("Link Intermediate Throw Event"),
+    gettext_noop("Compensate Intermediate Throw Event"),
+    gettext_noop("Signal Intermediate Throw Event"),
+    gettext_noop("Message Boundary Event"),
+    gettext_noop("Timer Boundary Event"),
+    gettext_noop("Escalation Boundary Event"),
+    gettext_noop("Conditional Boundary Event"),
+    gettext_noop("Error Boundary Event"),
+    gettext_noop("Cancel Boundary Event"),
+    gettext_noop("Signal Boundary Event"),
+    gettext_noop("Compensate Boundary Event"),
+    gettext_noop("Message Boundary Event (Non Interrupting)"),
+    gettext_noop("Timer Boundary Event (Non Interrupting)"),
+    gettext_noop("Escalation Boundary Event (Non Interrupting)"),
+    gettext_noop("Conditional Boundary Event (Non Interrupting)"),
+    gettext_noop("Signal Boundary Event (Non Interrupting)"),
+    gettext_noop("Message End Event"),
+    gettext_noop("Escalation End Event"),
+    gettext_noop("Error End Event"),
+    gettext_noop("Cancel End Event"),
+    gettext_noop("Compensate End Event"),
+    gettext_noop("Signal End Event"),
+    gettext_noop("Terminate End Event"),
+    # The library's properties groups, tooltips and linter messages.
+    gettext_noop("Toggle section"),
+    gettext_noop("Section contains edits"),
+    gettext_noop("Section contains an error"),
+    gettext_noop("Participant Name"),
+    gettext_noop("Global message reference"),
+    gettext_noop("<none>"),
+    gettext_noop("Create new ..."),
+    gettext_noop("Error"),
+    gettext_noop("Global error reference"),
+    gettext_noop("Code"),
+    gettext_noop("Signal"),
+    gettext_noop("Global signal reference"),
+    gettext_noop("Escalation"),
+    gettext_noop("Global escalation reference"),
+    gettext_noop("Link"),
+    gettext_noop("Compensation"),
+    gettext_noop("Wait for completion"),
+    gettext_noop("Activity reference"),
+    gettext_noop("Multi-instance"),
+    gettext_noop("Loop cardinality"),
+    gettext_noop("Completion condition"),
+    gettext_noop("Completion"),
+    gettext_noop("Cancel remaining instances"),
+    gettext_noop("Timer"),
+    gettext_noop("Type"),
+    gettext_noop("Cycle"),
+    gettext_noop("A specific point in time defined as ISO 8601 combined date and time representation."),
+    gettext_noop("UTC time"),
+    gettext_noop("UTC plus 2 hours zone offset"),
+    gettext_noop("Documentation: Timer events"),
+    gettext_noop("A cycle defined as ISO 8601 repeating intervals format."),
+    gettext_noop("every 10 seconds, up to 5 times"),
+    gettext_noop("every day, infinitely"),
+    gettext_noop("A time duration defined as ISO 8601 durations format."),
+    gettext_noop("15 seconds"),
+    gettext_noop("1 hour and 30 minutes"),
+    gettext_noop("14 days"),
+    gettext_noop("Sub process is missing start event"),
+    gettext_noop("Sub process is missing end event"),
+    gettext_noop("flow elements must be children of pools/participants"),
+    gettext_noop("Data object must be placed within a pool/participant."),
 )
 
 
 def editor_texts():
     """EDITOR_TEXTS in the reader's language, and the words of record events in their own sense: a start
-    "Starts on" a record type, not a date, and a record's moments are events (its creation, its receipt)."""
+    "Starts on" a record type, not a date, and a record's moments are events (its creation, its receipt);
+    so are the library's words that the application uses in another sense (a timer's duration, not a
+    validity, a loop marker, not an incident)."""
     return {
         **{text: _(text) for text in EDITOR_TEXTS},
         "Starts on": pgettext("record event", "Starts on"),
         "Created": pgettext("record event", "Created"),
         "Received": pgettext("record event", "Received"),
+        "Duration": pgettext("timer", "Duration"),
+        "Loop": pgettext("BPMN marker", "Loop"),
+        "Collection": pgettext("BPMN marker", "Collection"),
+        "Group": pgettext("BPMN element", "Group"),
     }
 
 
@@ -752,6 +999,15 @@ def cycle_guidance(user, cycle, revisions, labels):
             % {"kind": bpm.LABELS[event.metadata["kind"]], "reason": event.metadata["reason"]}
             for event in bpm.waivers(cycle).values()
         ]
+        # An executable version says what it will do on its model page, which whoever reads the cycle opens.
+        review = []
+        if m.ProcessDeployment.objects.filter(revision=cycle.selected_id).exists():
+            item = Issue(
+                _("Review what this process will do before adopting it"),
+                url=reverse("management:bpm-model", args=[cycle.selected_id]) + "#run-summary",
+            )
+            item.linked = True
+            review = [item]
         if bpm.cycle_requires_change(cycle):
             # A critical process goes live when its production stage is accepted (ITIL release).
             from governance.release_models import ItemVersion
@@ -770,14 +1026,14 @@ def cycle_guidance(user, cycle, revisions, labels):
                     "Release the version: its production stage, accepted by the process owner, adopts it"
                 ),
                 "can_act": None,
-                "pending": [route, *bpm.readiness(cycle, viewer=user, released=True), *waived],
+                "pending": [route, *bpm.readiness(cycle, viewer=user, released=True), *review, *waived],
             }
         if issues := bpm.readiness(cycle, viewer=user):
             return result | {
                 "action": _("Complete the delivery work required before adoption"),
                 "responsible": None,
                 "can_act": None,
-                "pending": issues + waived,
+                "pending": issues + review + waived,
             }
         decides = bpm.may_adopt(user, cycle)
         return result | {
@@ -786,7 +1042,7 @@ def cycle_guidance(user, cycle, revisions, labels):
             "viewer_decides": decides,
             "decide_url": url + "#decision-adopt",
             "operation": "adopt",
-            "pending": waived,
+            "pending": review + waived,
         }
     if cycle.state == "MEASURE":
         decides = bpm.may_verify(user, cycle)
@@ -1295,14 +1551,20 @@ def referral_waive(request, pk):
     return redirect(cycle_url(row.cycle) + "#delivery")
 
 
-def model_problems(revision):
-    """What approval would refuse in an executable TO BE model, each naming its element; None for another."""
+def model_check(revision):
+    """(graph, problems) of an executable TO BE model as approval compiles it, each problem naming its
+    element; (None, None) for another."""
     if revision.purpose != "TO_BE" or not bpms_compile.is_executable(revision.xml):
-        return None
+        return None, None
     cycle = revision.cycle
-    return bpms_compile.problems(
+    return bpms_compile.compiled(
         revision.xml, unit=cycle.unit, owner=cycle.process.owner, process_id=cycle.process_id
     )
+
+
+def model_problems(revision):
+    """What approval would refuse in an executable TO BE model, each naming its element; None for another."""
+    return model_check(revision)[1]
 
 
 @login_required
@@ -1376,8 +1638,11 @@ def model(request, pk):
         and request.user.pk not in authors
     )
     comparison = cycle.baseline if revision.purpose == "TO_BE" else None
-    # Who edits or decides the model reads its problems, on the diagram and in a list.
-    problems = model_problems(revision) if editable or can_approve or can_return else None
+    # What an executable TO BE will do, from its deployment once approved, else as approval would compile
+    # it; a model that does not compile shows its problems instead, on the diagram and in a list.
+    deployment = m.ProcessDeployment.objects.filter(revision=revision).first()
+    graph, problems = (deployment.graph, None) if deployment else model_check(revision)
+    run_summary = bpms_summary.describe(graph, unit=cycle.unit) if graph and not problems else None
     element_links = []
     for link in revision.element_references.select_related("delivery"):
         target = link.delivery.target
@@ -1408,10 +1673,11 @@ def model(request, pk):
             and can_cycle_action(request.user, cycle, "update"),
             "outline": bpm.parse_xml(revision.xml),
             "executable": bpms_compile.is_executable(revision.xml),
-            "deployment": m.ProcessDeployment.objects.filter(revision=revision).first(),
+            "deployment": deployment,
             "editor_texts": editor_texts() if editable else {},
             "element_links": element_links,
             "problems": problems,
+            "run_summary": run_summary,
             "editor_config": {
                 "xml": revision.xml,
                 "version": revision.version,

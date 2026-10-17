@@ -23,6 +23,10 @@
       <dd>{% for trigger in bpms.triggers %}<p>{{ trigger.get_kind_display }}{% if trigger.detail %}: {{ trigger.detail }}{% endif %}{% if bpms.live and trigger.next_due %} ({% blocktranslate with when=trigger.next_due|date:"SHORT_DATETIME_FORMAT" %}next start {{ when }}{% endblocktranslate %}){% endif %}{% if trigger.endpoint %}<span class="block text-sm text-muted"><code>POST {{ trigger.endpoint }}</code></span>{% endif %}</p>{% empty %}—{% endfor %}</dd>
     </div>{% endif %}
   </dl>
+  {% if bpms.summary %}<details class="mt-4">
+    <summary>{% translate "What this process will do" %}</summary>
+    {% include "management/_process_run_summary.html" with run_summary=bpms.summary %}
+  </details>{% endif %}
   {% if bpms.can_start or bpms.record_starts %}
   {% if bpms.blocker %}
   <div class="mt-4"><p class="ui-hint">{{ bpms.blocker }}</p>{% if bpms.can_start %}<button class="ui-button ui-button-primary" type="button" disabled>{% translate "Start instance" %}</button>{% endif %}</div>

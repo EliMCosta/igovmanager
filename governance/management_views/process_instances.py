@@ -36,7 +36,7 @@ from governance.bpms_models import (
 from governance.forms import StyledModelForm
 from governance.management_views.common import _page, global_capabilities_required
 from governance.models import ITProcess
-from governance.services import bpm, bpms_events
+from governance.services import bpm, bpms_events, bpms_summary
 from governance.services import bpms_engine as engine
 from governance.services.audit_presentation import record_url
 from governance.services.bpmn_ids import display_code
@@ -145,6 +145,8 @@ def execution_context(user, process):
             "test_only": blocker if allow_test else "",
             "allow_test": allow_test,
             "instances": listed(instances)[:10],
+            # What the version the section is about will do, as its model page says.
+            "summary": bpms_summary.describe(deployment.graph, unit=process.unit) if deployment else None,
             "open_incidents": ProcessIncident.objects.filter(
                 instance__in=instances, state=ProcessIncident.State.OPEN
             ).count(),

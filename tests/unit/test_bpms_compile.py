@@ -1395,3 +1395,174 @@ def test_a_send_to_a_deployed_process_names_a_message_it_waits_for(actors, proce
     assert errors(again("later"), **options) == [
         f"Notify (SD-0002): The process “{process.code}” doesn't wait for the message “later”."
     ]
+
+
+@pytest.mark.django_db
+def test_the_run_summary_says_what_each_step_does_in_the_words_of_the_panel(
+    actors, process, settings, django_assert_num_queries
+):
+    from core.forms import person_label
+    from core.models import AccessRole
+    from governance.bpms_models import ProcessConnector
+    from governance.services.bpms_summary import describe
+    from tests.support.bpms import timer, wait
+    from work.models import TaskFieldDefinition, TaskTemplate
+
+    owner, unit = actors[0], process.unit
+    settings.BPMS_ALLOWED_ORIGINS = {"https://api.example"}
+    ProcessConnector.objects.create(
+        code="crm", name="CRM", unit=unit, base_url="https://api.example", secret="s" * 32
+    )
+    template = TaskTemplate.objects.create(name="Intake")
+    TaskFieldDefinition.objects.create(template=template, key="priority", label="Priority")
+    desk = AccessRole.objects.create(code="DESK", name="Desk team")
+    another(process, "PAY")
+    lanes = (
+        f'<bpmn:laneSet id="LS-0090"><bpmn:lane id="LN-0091" name="Desk" govtic:performer="role:{desk.id}">'
+        "<bpmn:flowNodeRef>UT-0002</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>"
+    )
+    body = (
+        lanes
+        + element(
+            "startEvent",
+            "SE-0001",
+            '<bpmn:conditionalEventDefinition id="CD_1" />',
+            govtic__trigger="created",
+            govtic__objectType="work.task",
+            govtic__filter=str(template.pk),
+        )
+        + element(
+            "userTask",
+            "UT-0002",
+            '<bpmn:extensionElements><govtic:preset name="priority" value="HIGH" /></bpmn:extensionElements>',
+            name="Check",
+            govtic__dueIn="P3D",
+            govtic__template=str(template.pk),
+            govtic__unit=str(unit.pk),
+        )
+        + element(
+            "boundaryEvent", "BE-0003", TIMER.format("P2D"), attachedToRef="UT-0002", cancelActivity="false"
+        )
+        + element("exclusiveGateway", "GX-0004", default="SF-0012")
+        + element(
+            "serviceTask",
+            "ST-0005",
+            params(amount="{amount}", status="open"),
+            name="Register",
+            govtic__action="http",
+            govtic__connector="crm",
+            govtic__path="/cases",
+            govtic__result="case",
+        )
+        + element(
+            "serviceTask",
+            "ST-0006",
+            params(to=f"user:{owner.pk}", title="Request {business_key} received"),
+            name="Tell",
+            govtic__action="notify",
+        )
+        + element(
+            "sendTask",
+            "SD-0007",
+            params(order="{business_key}"),
+            messageRef="MSG-0050",
+            govtic__targetProcess="PAY",
+        )
+        + wait("IC-0008", "work.task", "state:status:DONE", govtic__correlation="case")
+        + element("intermediateCatchEvent", "IC-0009", timer("IC-0009", "cycle", "R12/P1M"))
+        + element("endEvent", "EE-0013")
+        + flow("SF-0010", "SE-0001", "UT-0002")
+        + flow("SF-0011", "UT-0002", "GX-0004")
+        + flow("SF-0012", "GX-0004", "ST-0006")  # the default, listed last as it is tried
+        + flow("SF-0015", "GX-0004", "ST-0005", "amount &gt; 10")
+        + flow("SF-0016", "ST-0005", "SD-0007")
+        + flow("SF-0017", "SD-0007", "IC-0008")
+        + flow("SF-0018", "IC-0008", "IC-0009")
+        + flow("SF-0019", "IC-0009", "EE-0013")
+        + flow("SF-0020", "ST-0006", "EE-0013")
+        + flow("SF-0021", "BE-0003", "EE-0013")
+    )
+    graph = compile_model(definitions(body, root=MESSAGE), unit=unit, owner=owner)
+    # One query per kind of record named: people, roles, units, task templates, their fields, processes and
+    # connectors.
+    with django_assert_num_queries(7):
+        rows = describe(graph, unit=unit)
+    assert [(row["code"], row["kind"], row["settings"]) for row in rows] == [
+        (
+            "SE-0001",
+            "Conditional Start Event",
+            [("Starts on", "Task · created"), ("Task template", "Intake")],
+        ),
+        (
+            "UT-0002",
+            "User Task",
+            [
+                ("Performer", "Role · Desk team, from the lane Desk"),
+                ("Unit", str(unit)),
+                ("Task template", "Intake"),
+                ("Due in", "3 working days"),
+                ("Initial values", "Priority: HIGH"),
+            ],
+        ),
+        (
+            "BE-0003",
+            "Timer Boundary Event (Non Interrupting)",
+            [("Attached to", "Check (UT-0002)"), ("When", "After 2 days")],
+        ),
+        (
+            "GX-0004",
+            "Exclusive Gateway",
+            [("→ Register (ST-0005)", "amount > 10"), ("→ Tell (ST-0006)", "otherwise")],
+        ),
+        (
+            "ST-0005",
+            "Service Task · HTTP call",
+            [
+                ("Connector", "CRM"),
+                ("Method", "POST"),
+                ("Path", "/cases"),
+                ("Request body", "amount, status"),  # the names it sends, never their values
+                ("Result variable", "case"),
+            ],
+        ),
+        (
+            "ST-0006",
+            "Service Task · Notify",
+            [("Recipient", person_label(owner)), ("Title", "Request {business_key} received")],
+        ),
+        (
+            "SD-0007",
+            "Send Task",
+            [
+                ("Target process", "PAY — PAY handling"),
+                ("Message", "Request received"),
+                ("Parameters", "order"),
+            ],
+        ),
+        (
+            "IC-0008",
+            "Conditional Intermediate Catch Event",
+            [("Event", "Task · Status becomes · Completed"), ("Record", "case")],
+        ),
+        ("IC-0009", "Timer Intermediate Catch Event", [("When", "Every 1 month, 12 times")]),
+        ("EE-0013", "End Event", []),
+    ]
+    assert rows[1]["name"] == "Check"
+
+
+@pytest.mark.parametrize(
+    ("text", "working", "words"),
+    [
+        ("P3D", True, "3 working days"),
+        ("P1D", False, "1 day"),
+        ("P1Y2M10D", False, "1 year, 2 months, 10 days"),
+        ("PT1H30M", False, "1 hour, 30 minutes"),
+        ("P2W", True, "2 weeks"),
+        ("{deadline}", True, "{deadline}"),  # a value, worked out when the task is created
+        ("=days(record.due_date, 3)", False, "=days(record.due_date, 3)"),
+    ],
+)
+def test_a_duration_is_said_in_words(text, working, words):
+    from governance.services.bpms_summary import duration_text
+
+    assert duration_text(text, working) == words

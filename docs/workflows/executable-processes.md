@@ -6,7 +6,7 @@ An organizational process can be **executed by the platform**: its approved TO B
 
 ## Modeling an executable TO BE
 
-Check **Run on the platform** on the process (or its pool) in the modeler of the TO BE. Each save of the draft checks it as approval does and keeps it all the same: the modeler marks each element that has a problem with a badge and lists the problems under the diagram, each named by the element's name and code, such as `Review request (UT-0003): Choose who performs this task.`; selecting one selects its element. The reviewer sees the same list. Approving the model compiles it again, and every problem blocks the approval, each listed apart. A generic task gets a warning: it is only recorded. A model holds one executable process; draw it in an expanded pool when the model has a collaboration.
+Check **Run on the platform** on the process (or its pool) in the modeler of the TO BE. Each save of the draft checks it as approval does and keeps it all the same: the modeler marks each element that has a problem with a badge and lists the problems under the diagram, each named by the element's name and code, such as `Review request (UT-0003): Choose who performs this task.`; selecting one selects its element. Whoever reads the model sees the same list. Approving the model compiles it again, and every problem blocks the approval, each listed apart. A generic task gets a warning: it is only recorded. A model holds one executable process; draw it in an expanded pool when the model has a collaboration.
 
 **Element codes.** Every element gets a readable code: a type prefix and a number of the process sequence, such as `UT-0003` for a user task or `GX-0007` for an exclusive gateway. The server assigns the codes and keeps them while the element stays in the model's lineage, so a number is never reused. The modeler shows the code read-only; the id field cannot be edited. Incidents, tasks, monitoring and the API name elements by code, shown with the process code (`BPM.UT-0003`).
 
@@ -23,7 +23,7 @@ The **Execution** group comes first in the properties panel and holds what the e
 - when a timer fires: **After a duration**, **On a date**, or **Repeat every** a duration a number of **Times** (1 to 1,000), from an optional **Starting** date;
 - what a start event **Starts on** (a person or the API, or a [record event](#record-events)) and the record event a conditional catch or boundary event waits for, the correlation of a message, the condition of a flow.
 
-A duration is a number and a unit; a due time is a day, in working days, weeks or months. **Other value (advanced)** takes any ISO 8601 duration or a [value](#values-and-expressions). The modeler offers only the processes the process owner can operate.
+A duration is a number and a unit; a due time is a day, in working days, weeks or months. **Other value (advanced)** takes any ISO 8601 duration or a [value](#values-and-expressions). The modeler offers only the processes the process owner can operate. In an executable process, **Change element** offers only the elements and event definitions in the table below, and no loop or multi-instance marker; a documentary model offers them all. The palette, the context pad, the menus, the element types and the library's own groups are in the reader's language.
 
 | Element | Prefix | What the engine does |
 | --- | --- | --- |
@@ -45,6 +45,8 @@ A duration is a number and a unit; a due time is a day, in working days, weeks o
 | End event: none, error | `EE` | Ends its path; an error end throws its error code to the boundaries around it, else the instance fails. |
 
 Gateways other than these, signal, escalation, compensation and link events, event subprocesses, script and business rule tasks, and multi-instance and loop markers are refused, each problem saying what to use instead.
+
+**What this process will do.** Whoever reads an executable TO BE that compiles sees, on its model page, a table of what it will do: each step's code, name and kind (`Service Task · Notify`), and its settings in the panel's words: who performs it (a person, `Role · Analysts`, a capability, the starter or the owner, and when it comes from the lane), its unit, task template, due time (`3 working days`) and initial values; a service action's recipient, title, performer, template, unit, task action, connector, method and path; what a send or a call targets, with its message and result variable; when a timer fires (`After 2 days`, `Every 1 month, 12 times`); the record event of a start or a wait; and the paths of a gateway, `→ Approve (UT-0004): amount > 1000` or `otherwise`, in the order they are tried. It names records instead of giving ids and never shows an instance's data: what an HTTP call, a send or a call passes and what a set writes appear by their names only. A model that does not compile lists its problems instead; an approved one shows its deployment. In the modeler the table describes the model as saved when the page opened and is hidden once the diagram changes. The process page shows it under **Execution** for the version in force, else the pilot one, and at implementation the cycle links to it before adoption.
 
 ## Values and expressions
 

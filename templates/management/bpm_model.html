@@ -73,6 +73,12 @@
 </details>
 {% endif %}
 </section>
+{% if run_summary %}
+<section class="panel mt-4" id="run-summary" data-bpm-summary aria-labelledby="run-summary-heading">
+  <h2 id="run-summary-heading">{% translate "What this process will do" %}</h2>
+  {% include "management/_process_run_summary.html" %}
+</section>
+{% endif %}
 <details class="panel mt-4">
   <summary>{% translate "Saved activity and documentation list" %}</summary>
   <ul>

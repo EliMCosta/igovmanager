@@ -246,3 +246,43 @@ def test_makemessages_handles_xgettext_plural_forms_placeholder(tmp_path, settin
     with (root / "fr" / "LC_MESSAGES" / "django.po").open() as source:
         catalog = read_po(source, abort_invalid=True)
     assert catalog.get("One item").id == ("One item", "Many items")
+
+
+@pytest.mark.parametrize(
+    ("language", "path", "expected"),
+    [
+        (
+            "pt-br",
+            "pt_BR",
+            {
+                "Change element": "Alterar elemento",
+                "Script task": "Tarefa de script",
+                "Call Activity": "Atividade de chamada",
+                "Global message reference": "Referência global de mensagem",
+                "Create new ...": "Criar ...",
+                "Duration": "Duração",  # a timer's, not the "Vigência" of a contract
+            },
+        ),
+        (
+            "es",
+            "es",
+            {
+                "Change element": "Cambiar elemento",
+                "Script task": "Tarea de script",
+                "Call Activity": "Actividad de llamada",
+                "Global message reference": "Referencia global de mensaje",
+                "Create new ...": "Crear ...",
+                "Duration": "Duración",
+            },
+        ),
+    ],
+)
+def test_the_modeler_says_its_library_texts_in_the_reader_language(language, path, expected):
+    from governance.bpm_views import EDITOR_TEXTS, editor_texts
+
+    with open(f"locale/{path}/LC_MESSAGES/django.po", "rb") as source:
+        msgids = {message.id for message in read_po(source) if message.id and not message.context}
+    assert set(EDITOR_TEXTS) <= msgids  # every text the library or the panel asks for has its entry
+    with translation.override(language):
+        texts = editor_texts()
+    assert {key: texts[key] for key in expected} == expected

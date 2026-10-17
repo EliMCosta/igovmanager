@@ -66,14 +66,29 @@ if (root) {
     if (general) general.entries = general.entries.filter(entry => !['id', 'processId', 'isExecutable'].includes(entry.id));
     return groups;
   };
+  // In an executable process the "Change element" menu offers only what the platform runs: the compiler's
+  // elements and, where each event stands, the event definitions it takes (bpms_compile ALLOWED and EVENTS).
+  const RUNS = new Set(['task', 'user-task', 'service-task', 'send-task', 'receive-task', 'manual-task', 'call-activity',
+    'collapsed-subprocess', 'expanded-subprocess', 'subprocess', 'exclusive-gateway', 'parallel-gateway', 'event-based-gateway',
+    'none-start', 'message-start', 'timer-start', 'conditional-start', 'none-end', 'error-end', 'message-intermediate-catch',
+    'message-intermediate-throw', 'timer-intermediate-catch', 'conditional-intermediate-catch', 'message-boundary',
+    'timer-boundary', 'conditional-boundary', 'error-boundary', 'non-interrupting-message-boundary',
+    'non-interrupting-timer-boundary', 'non-interrupting-conditional-boundary', 'sequence-flow', 'default-flow',
+    'conditional-flow', 'data-object-reference', 'data-store-reference', 'expanded-pool'].map(id => `replace-with-${id}`)
+    .concat('toggle-non-interrupting', 'toggle-is-collection'));  // the header's markers: no loops, no multiplicity
+  function RunnableReplace(popupMenu) { popupMenu.registerProvider('bpmn-replace', 500, this); }  // after the library's
+  RunnableReplace.$inject = ['popupMenu'];
+  RunnableReplace.prototype.getPopupMenuEntries = RunnableReplace.prototype.getPopupMenuHeaderEntries = target => entries =>
+    ((target.businessObject?.processRef || processOf(target.businessObject))?.isExecutable
+      ? Object.fromEntries(Object.entries(entries).filter(([id]) => RUNS.has(id))) : entries);
   // The govtic: attributes of executable models; only the editor gets their properties group.
   const moddleExtensions = { govtic };
   const modeler = config.editable ? new Modeler({ container: root.querySelector('[data-bpm-canvas]'),
     propertiesPanel: { parent: root.querySelector('[data-bpm-properties]') }, moddleExtensions,
     additionalModules: [BpmnPropertiesPanelModule, BpmnPropertiesProviderModule, lintModule,
       { translate: ['value', translate], bpmnFactory: ['type', CodedBpmnFactory], govticConfig: ['value', config],
-        __init__: ['readOnlyCodes', 'executionProperties'], readOnlyCodes: ['type', ReadOnlyCodes],
-        executionProperties: ['type', ExecutionProperties] }], linting })
+        __init__: ['readOnlyCodes', 'executionProperties', 'runnableReplace'], readOnlyCodes: ['type', ReadOnlyCodes],
+        executionProperties: ['type', ExecutionProperties], runnableReplace: ['type', RunnableReplace] }], linting })
     : new Viewer({ container: root.querySelector('[data-bpm-canvas]'), moddleExtensions });
   let dirty = false;
   let sequence = 0;
@@ -105,7 +120,12 @@ if (root) {
     const a = document.createElement('a'); a.href = url; a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  const markDirty = () => { dirty = true; sequence += 1; announce(root.dataset.unsaved); if (saveButton) saveButton.disabled = busy; };
+  // "What this process will do" tells the model as saved when the page opened: a change leaves it behind.
+  const summary = document.querySelector('[data-bpm-summary]');
+  const markDirty = () => {
+    dirty = true; sequence += 1; announce(root.dataset.unsaved); if (saveButton) saveButton.disabled = busy;
+    if (summary) summary.hidden = true;
+  };
   const load = async xml => { await modeler.importXML(xml); fit(); if (source) source.value = xml; };
   const save = async () => {
     if (busy || !loaded) return false;

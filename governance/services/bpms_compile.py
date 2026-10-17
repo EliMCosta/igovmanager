@@ -3,7 +3,8 @@
 ``compile_model`` validates the executable process (elements, events, structure, expressions,
 timers and the records it references) and returns the graph whose shape the runtime relies on;
 each problem is labelled with the name and code of the element it concerns (``Review (UT-0003): …``).
-``problems`` lists them by element for the modeler.
+``problems`` lists them by element for the modeler, and ``compiled`` returns the graph with its problems
+for a page that shows either.
 """
 
 from collections import defaultdict
@@ -204,7 +205,7 @@ def _process(code, unit, line, owner):
     return None, _("The process %(code)s exists in several units; use one in this unit.") % {"code": code}
 
 
-def _label(ident, name):
+def element_label(ident, name):
     """How a problem names its element: "Name (CODE)", or the code of an unnamed one."""
     name = " ".join((name or "").split())  # a label drawn on several lines
     return f"{name} ({ident})" if name else ident
@@ -216,7 +217,7 @@ def compile_model(xml, *, unit, owner=None, process_id=None):
     ``owner`` is the process owner: a process this one calls or messages must be one the owner can
     operate (not checked when unknown). ``process_id`` is the pk of the process the model is of: a send
     to it reaches this model once in force, so it names a message the model itself waits for."""
-    graph, found = _compile(xml, unit=unit, owner=owner, process_id=process_id)
+    graph, found = compiled(xml, unit=unit, owner=owner, process_id=process_id)
     if found:
         raise ValidationError([problem["text"] for problem in found])
     return graph
@@ -224,10 +225,10 @@ def compile_model(xml, *, unit, owner=None, process_id=None):
 
 def problems(xml, *, unit, owner=None, process_id=None):
     """The problems ``compile_model`` refuses the model for, each {"element": id, "text": "Name (CODE): …"}."""
-    return _compile(xml, unit=unit, owner=owner, process_id=process_id)[1]
+    return compiled(xml, unit=unit, owner=owner, process_id=process_id)[1]
 
 
-def _compile(xml, *, unit, owner, process_id):
+def compiled(xml, *, unit, owner=None, process_id=None):
     """(graph, problems) of the model's executable process; the graph is complete only without problems."""
     root = _parse(xml)
     found = {}  # (element id, message): None, in the order found
@@ -487,7 +488,7 @@ def _compile(xml, *, unit, owner, process_id):
                 fail(ident, _("Update record needs the process to start from a task event."))
     names = {e.get("id"): e.get("name") for e in root.iter() if e.get("id")}
     labelled = [
-        {"element": ident, "text": f"{_label(ident, names.get(ident))}: {message}"}
+        {"element": ident, "text": f"{element_label(ident, names.get(ident))}: {message}"}
         for ident, message in found
     ]
     graph = {
@@ -838,7 +839,7 @@ def deploy(revision, *, unit, owner=None):
         elif event["type"] == "timer":
             due, problem = start_due(event["timer"], deployment)
             if problem:  # time passed since the compilation
-                raise ValidationError([f"{_label(ident, graph['nodes'][ident]['name'])}: {problem}"])
+                raise ValidationError([f"{element_label(ident, graph['nodes'][ident]['name'])}: {problem}"])
             values = {"kind": m.ProcessStartTrigger.Kind.TIMER, "next_due": due}
         elif event["type"] == "conditional":
             values = {
