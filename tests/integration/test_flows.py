@@ -1335,10 +1335,22 @@ def test_a_hand_typed_renewal_start_records_the_decision_before_the_flow_and_the
     assert str(contract_next_action(contract, manager)["action"]) == "Formalize the renewal instrument"
 
 
-def test_a_restricted_procurement_flow_stays_with_who_sees_the_demand(client, unit, user_factory):
-    from core.models import RoleAssignment
+def _restricted_procurement(owner, unit, number=1):
     from governance.models import PlanningProcurement
     from tests.support.planning_value import demand
+
+    return PlanningProcurement.objects.create(
+        demand=demand(owner, unit, visibility="RESTRICTED", title="Restricted demand"),
+        title="SECRET-PROCUREMENT-TITLE",
+        fiscal_year=2026,
+        pca_reference=f"PCA-{number}",
+        dfd_url="https://example.org/dfd",
+        external_url="https://example.org/procurement",
+    )
+
+
+def test_a_restricted_procurement_flow_stays_with_who_sees_the_demand(client, unit, user_factory):
+    from core.models import RoleAssignment
 
     def planner():
         user = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
@@ -1346,14 +1358,7 @@ def test_a_restricted_procurement_flow_stays_with_who_sees_the_demand(client, un
         return user
 
     owner, colleague = planner(), planner()
-    procurement = PlanningProcurement.objects.create(
-        demand=demand(owner, unit, visibility="RESTRICTED", title="Restricted demand"),
-        title="SECRET-PROCUREMENT-TITLE",
-        fiscal_year=2026,
-        pca_reference="PCA-1",
-        dfd_url="https://example.org/dfd",
-        external_url="https://example.org/procurement",
-    )
+    procurement = _restricted_procurement(owner, unit)
     flows.save_template(
         FlowTemplate(flow_type="procurement", name="Procurement flow", safety_margin_days=1, is_default=True),
         [
@@ -1378,10 +1383,48 @@ def test_a_restricted_procurement_flow_stays_with_who_sees_the_demand(client, un
     client.post(reverse("management:flow-run-cancel", args=[run.pk]), {"reason": "Colleague cancels"})
     run.refresh_from_db()
     assert run.state == FlowRunState.RUNNING
+    # Nor does the colleague start a flow on another restricted procurement.
+    other = _restricted_procurement(owner, unit, number=2)
+    start = reverse("management:flow-run-start", args=["procurement", other.pk])
+    refused = client.post(start, {"template": run.template_id})
+    # A refused POST goes back to the submitting page with the reason (core.middleware), not to a run.
+    assert refused.status_code == 403 or refused.url.startswith(reverse("management:index") + "?")
+    with pytest.raises(PermissionDenied):
+        flows.start_run(actor=colleague, flow_type_code="procurement", subject=other, today=MONDAY)
+    assert not FlowRun.objects.filter(subject_id=str(other.pk)).exists()
     # A step's assignee keeps their own task, not the others.
     assert client.get(reverse("management:task-detail", args=[review.pk])).status_code == 200
     assert client.get(reverse("management:task-detail", args=[prepare.pk])).status_code in {403, 404}
     bystander = user_factory(role=Role.PROJECT_MANAGER, unit=unit)  # Manages the unit's tasks, no planning.
     client.force_login(bystander)
     assert client.get(reverse("management:task-detail", args=[prepare.pk])).status_code in {403, 404}
+    assert "SECRET-PROCUREMENT-TITLE" not in client.get(reverse("management:task-list")).content.decode()
+
+
+def test_a_restricted_procurement_pool_step_stays_with_its_pool(client, unit, user_factory):
+    from core.models import AccessRole, Capability, RoleAssignment
+
+    owner = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=owner, role=Role.GOVERNANCE_MANAGER, unit=unit)
+    pool = AccessRole.objects.create(code="FLOW_POOL_TEST", name="Flow pool")
+    pool.capabilities.add(*Capability.objects.filter(code__startswith="management.tasks."))
+    member = user_factory(role=None)
+    RoleAssignment.objects.create(user=member, role=pool, unit=unit)
+    procurement = _restricted_procurement(owner, unit)
+    flows.save_template(
+        FlowTemplate(flow_type="procurement", name="Procurement flow", safety_margin_days=1, is_default=True),
+        [
+            {
+                "instance": FlowTemplateStep(
+                    position=1, title="Price research", duration_days=2, required_role=pool
+                )
+            }
+        ],
+    )
+    run = flows.start_run(actor=owner, flow_type_code="procurement", subject=procurement, today=MONDAY)
+    step = run.steps.get().task
+    client.force_login(member)  # In the pool, without access to the demand.
+    assert client.get(reverse("management:task-detail", args=[step.pk])).status_code == 200
+    client.force_login(user_factory(role=Role.PROJECT_MANAGER, unit=unit))  # Neither pool nor reader.
+    assert client.get(reverse("management:task-detail", args=[step.pk])).status_code in {403, 404}
     assert "SECRET-PROCUREMENT-TITLE" not in client.get(reverse("management:task-list")).content.decode()

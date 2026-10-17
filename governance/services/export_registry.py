@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-from django.db.models import Q, QuerySet
+from django.db.models import Case, Q, QuerySet, Value, When
 from django.utils.translation import gettext, gettext_lazy
 
 from core.localization import format_date, format_money
@@ -194,8 +194,6 @@ def _entry_records(user, parameters=None) -> QuerySet:
         scope=filters.get("scope", ""),
         item=filters.get("item", ""),
     )
-    from django.db.models import Case, Value, When
-
     from governance.services.planning_access import hidden_action_ids
 
     return (

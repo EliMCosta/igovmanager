@@ -301,6 +301,35 @@ def _register_grc_adapters():
 _register_grc_adapters()
 
 
+def _pool_member_q(source_type, user, grants):
+    """SQL twin of user_meets_task_requirement for the pool tasks of one source type."""
+    from django.db.models import Exists, OuterRef
+
+    from core.models import RoleAssignment
+
+    from .models import Task
+    from .permissions import required_capability_action
+
+    role_holder = RoleAssignment.objects.filter(
+        Q(unit__isnull=True) | Q(unit_id=OuterRef("unit_id")),
+        user=user,
+        role_id=OuterRef("required_role_id"),
+        role__active=True,
+    )
+    visible = Q(required_role__isnull=False) & Exists(role_holder)
+    for capability in (
+        Task.objects.filter(source_type=source_type, required_role__isnull=True)
+        .exclude(required_capability__isnull=True)
+        .order_by()
+        .values_list("required_capability_id", flat=True)
+        .distinct()
+    ):
+        visible |= Q(required_role__isnull=True, required_capability_id=capability) & grants.scope_q(
+            capability, required_capability_action(capability)
+        )
+    return visible
+
+
 class FlowStepAdapter:
     """Steps of a configurable flow: seen by the step's assignee or pool and by readers of the run's record."""
 
@@ -328,11 +357,12 @@ class FlowStepAdapter:
         from .flow_models import FlowRunStep
         from .flows import subject_visible_runs
 
-        visible = Q(assignee_id=user.pk) | Exists(
-            FlowRunStep.objects.filter(task_id=OuterRef("pk"), run__in=subject_visible_runs(user))
+        visible = (
+            Q(assignee_id=user.pk)
+            | _pool_member_q(self.source_type, user, grants)
+            | Exists(FlowRunStep.objects.filter(task_id=OuterRef("pk"), run__in=subject_visible_runs(user)))
         )
-        # Pool tasks are checked one by one in can_view (their pool members see them).
-        return visible, Q(required_role__isnull=False) | Q(required_capability__isnull=False)
+        return visible, Q(pk__in=[])
 
     def apply_assignment(self, *, task, assignee, actor, reason="") -> None:
         # The run froze the template's responsibility; local reassignment is allowed.
@@ -370,30 +400,7 @@ class ProcessTokenAdapter:
 
     def visibility_q(self, *, user, grants):
         """SQL twin of can_view."""
-        from django.db.models import Exists, OuterRef
-
-        from core.models import RoleAssignment
-
-        from .models import Task
-        from .permissions import required_capability_action
-
-        role_holder = RoleAssignment.objects.filter(
-            Q(unit__isnull=True) | Q(unit_id=OuterRef("unit_id")),
-            user=user,
-            role_id=OuterRef("required_role_id"),
-            role__active=True,
-        )
-        visible = Q(assignee_id=user.pk) | (Q(required_role__isnull=False) & Exists(role_holder))
-        for capability in (
-            Task.objects.filter(source_type=self.source_type, required_role__isnull=True)
-            .exclude(required_capability__isnull=True)
-            .order_by()
-            .values_list("required_capability_id", flat=True)
-            .distinct()
-        ):
-            visible |= Q(required_role__isnull=True, required_capability_id=capability) & grants.scope_q(
-                capability, required_capability_action(capability)
-            )
+        visible = Q(assignee_id=user.pk) | _pool_member_q(self.source_type, user, grants)
         operators = grants.scope_q(
             CapabilityCode.PROCESSES_MANAGE, "execute", field="source_snapshot__process_unit"
         )

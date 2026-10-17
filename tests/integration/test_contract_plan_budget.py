@@ -306,3 +306,32 @@ def test_the_action_api_lists_only_the_contracts_the_reader_reads(
     client.force_login(planner)
     payload = client.get(f"/api/v1/management/planning/actions/{action.pk}/").json()
     assert payload["contracts"] == [str(contract.pk)]
+
+
+def test_the_import_reads_the_restricted_actions_once_per_file(charged, contract_case, user_factory):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from core.models import Role
+    from governance.services import finance_imports
+
+    *_, action, item, contract = charged
+    m.PlanningAction.objects.filter(pk=action.pk).update(visibility="RESTRICTED")
+    reader = user_factory(role=Role.BUDGET_MANAGER, unit=contract.unit)
+    header = "entry_type;reference;occurred_on;amount;contract;budget_action;budget_category"
+
+    def queries(rows):
+        lines = [
+            f"COMMITMENT;NE-{i};{item.fiscal_year}-01-10;10;{contract.display_number};{action.code};{item.category}"
+            for i in range(rows)
+        ]
+        with CaptureQueriesContext(connection) as captured:
+            results = finance_imports.import_entries(
+                reader, "\n".join([header, *lines]).encode(), commit=False
+            )
+        assert {result["error"] for result in results} == {f"Budget item not found: {action.code}."}
+        return len(captured)
+
+    one, five = queries(1), queries(5)
+    # Each further row costs only its own lookups, not the restricted-action check again.
+    assert (five - one) / 4 <= 9  # 8 per row; checking per row cost 20

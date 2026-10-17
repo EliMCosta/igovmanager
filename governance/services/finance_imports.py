@@ -110,7 +110,7 @@ def _date(value: str, label: str, *, month=False) -> date | None:
         ) from exc
 
 
-def _build(user, data: dict[str, str]) -> m.FinancialEntry:
+def _build(user, data: dict[str, str], hidden_actions: set) -> m.FinancialEntry:
     if missing := [name for name in REQUIRED if not data.get(name)]:
         raise ValidationError(gettext("Fill in: {value0}.").format(value0=", ".join(missing)))
     entry_type = data.get("entry_type", "").upper()
@@ -178,14 +178,12 @@ def _build(user, data: dict[str, str]) -> m.FinancialEntry:
         if entry.appropriation is None:
             raise ValidationError(gettext("Appropriation not found: {value0}.").format(value0=code))
     if action := data.get("budget_action", ""):
-        from governance.services.planning_access import hidden_action_ids
-
         # A foreign item, or one of a restricted action the user may not read, is "not found":
         # validating it would state its appropriation's credit.
         items = list(
             items_within(in_force_items(), appropriations_for(user, "create"))
             .filter(action__code=action, category=data.get("budget_category", ""), fiscal_year=fiscal_year)
-            .exclude(action_id__in=hidden_action_ids(user))[:2]
+            .exclude(action_id__in=hidden_actions)[:2]
         )
         if len(items) != 1:
             raise ValidationError(gettext("Budget item not found: {value0}.").format(value0=action))
@@ -226,13 +224,19 @@ def _ensure_appropriation_scope(user, entry) -> None:
 
 def import_entries(user, content: bytes, *, commit: bool) -> list[dict]:
     """Rows with their saved entry or error; nothing is kept unless ``commit`` and every row passes."""
+    from governance.services.planning_access import hidden_action_ids
+
     rows = parse(content)
     results = []
+    # Read once per file: restricted actions the user may not read are "not found" on every row.
+    hidden_actions = (
+        hidden_action_ids(user) if any(data.get("budget_action") for _line, data in rows) else set()
+    )
     with transaction.atomic():
         for line, data in rows:
             try:
                 with transaction.atomic():
-                    entry = _build(user, data)
+                    entry = _build(user, data, hidden_actions)
                     entry.save()
                     _ensure_appropriation_scope(user, entry)
             except (ValidationError, PermissionDenied) as exc:

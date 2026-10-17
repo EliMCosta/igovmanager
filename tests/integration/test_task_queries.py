@@ -3,6 +3,8 @@ from unittest.mock import patch
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -340,10 +342,35 @@ def test_manual_manager_authorization_is_bounded_before_pagination(
     other = user_factory()
     grant_work_management(manager)
     Task.objects.bulk_create([Task(title=f"Other person's task {i}", assignee=other) for i in range(40)])
+
+    # Pool steps of flows are decided in SQL too, however many there are.
+    def pool_steps(start):
+        Task.objects.bulk_create(
+            [
+                Task(
+                    title=f"Pool step {i}",
+                    source_managed=True,
+                    source_type="work.flowrun",
+                    source_key=f"pool-step-{i}",
+                    required_role_id=Role.CONTRACT_MANAGER,
+                )
+                for i in range(start, start + 40)
+            ]
+        )
+
+    def queries():
+        with CaptureQueriesContext(connection) as captured:
+            list(task_queryset_for_user(manager, managed_only=managed_only)[:10])
+        return len(captured)
+
+    pool_steps(0)
+    few = queries()
+    pool_steps(40)
+    assert queries() == few
     # A manager with read/update authority can see these manual tasks, without
     # loading the whole result set to repeat the same authorization per row (flow steps resolve
-    # the flow records the manager reads once).
-    with django_assert_max_num_queries(10):
+    # the flow records and pool capabilities the manager reads once).
+    with django_assert_max_num_queries(11):
         result = list(task_queryset_for_user(manager, managed_only=managed_only)[:10])
     assert len(result) == 10
     assert all(can_view_task(manager, task) and can_manage_task(manager, task) for task in result)
