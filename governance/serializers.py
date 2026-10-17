@@ -120,7 +120,11 @@ from governance.models import (
     TopologyEdge,
     TopologyNode,
 )
-from governance.portfolio_serializers import CatalogueVersionsMixin, PortfolioReferencesMixin
+from governance.portfolio_serializers import (
+    PORTFOLIO_FIELDS,
+    CatalogueVersionsMixin,
+    PortfolioReferencesMixin,
+)
 from governance.services.objectives import resolve_objective_definition
 from governance.services.planning_access import can_view_cycle
 from governance.services.topology import (
@@ -360,6 +364,8 @@ class PlanningNeedSerializer(ImmutableParentSerializerMixin, serializers.ModelSe
 
 class PlanningActionSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
     immutable_parent_fields = ("plan_revision",)
+    # The action page lists only the linked records the reader may read.
+    portfolio_fields = (*PORTFOLIO_FIELDS, "contracts", "services", "processes", "governance_risks")
 
     def create(self, values):
         from governance.services.planning_solutions import save_action

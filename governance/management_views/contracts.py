@@ -112,7 +112,7 @@ from governance.services.oversight import (
     submit_contract_review,
     visible_contract_reviews,
 )
-from governance.services.planning_access import visible_indicator_measurements_for_units
+from governance.services.planning_access import hidden_action_ids, visible_indicator_measurements_for_units
 from work.flow_models import FlowRun
 from work.project_services import lock_graph
 
@@ -279,7 +279,7 @@ def contract_create(request: HttpRequest) -> HttpResponse:
             # The PCA item is not the administrative process number this field asks for.
             "document_url": procurement.external_url,
         }
-    form = ContractForm(request.POST or None, initial=initial)
+    form = ContractForm(request.POST or None, initial=initial, user=request.user)
     _limit_form_units(
         form,
         request.user,
@@ -395,6 +395,7 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
         {
             "contract": contract,
             "budget_rows": contract_budget_rows(contract),
+            "hidden_action_ids": hidden_action_ids(request.user),
             # Inherited read shows child-unit contracts; writing needs the action in their unit.
             "can_edit": has_action_capability(
                 request.user, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)
@@ -485,7 +486,7 @@ def contract_edit(request: HttpRequest, pk) -> HttpResponse:
         CapabilityCode.CONTRACTS_MANAGE,
     )
     _require_open(contract)
-    form = ContractForm(request.POST or None, instance=contract)
+    form = ContractForm(request.POST or None, instance=contract, user=request.user)
     _limit_form_units(
         form,
         request.user,
@@ -571,6 +572,7 @@ def _contract_child(
     initial=None,
     after_save=None,
     capabilities=(CapabilityCode.CONTRACTS_INSPECT,),
+    form_kwargs=None,
 ):
     contract = get_object_or_404(Contract, pk=pk)
     action = "update" if child_pk else "create"
@@ -580,7 +582,9 @@ def _contract_child(
     if model is not FinancialEntry:
         _require_open(contract)
     child = get_object_or_404(model, pk=child_pk, contract=contract) if child_pk else model(contract=contract)
-    form = form_class(request.POST or None, instance=child, initial=None if child_pk else initial)
+    form = form_class(
+        request.POST or None, instance=child, initial=None if child_pk else initial, **(form_kwargs or {})
+    )
     if request.method == "POST" and form.is_valid():
         child = form.save(commit=False)
         try:
@@ -741,6 +745,7 @@ def financial_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
         initial=initial,
         after_save=_financial_saved,
         capabilities=FINANCIAL_WRITE_ROLES,
+        form_kwargs={"user": request.user},
     )
 
 

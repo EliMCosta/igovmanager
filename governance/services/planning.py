@@ -1740,7 +1740,11 @@ def plan_payload(
         ],
         "budget": [
             {
-                "action": item.action.code if item.action_id else "",
+                # A budget line names its action only where the action itself is shown.
+                "action": item.action.code
+                if item.action_id
+                and _content_is_visible(item.action.visibility, public=public, restricted=restricted)
+                else "",
                 "fiscal_year": item.fiscal_year,
                 "category": item.category,
                 "funding_source": item.funding_source,

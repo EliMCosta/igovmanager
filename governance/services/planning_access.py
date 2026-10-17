@@ -17,6 +17,7 @@ from core.permissions import (
 )
 from core.unit_scope import active_unit_scope
 from governance.models import (
+    PlanningAction,
     PlanningCycle,
     PlanningDemand,
     PlanningNeed,
@@ -146,6 +147,17 @@ def can_view_cycle(user, cycle: PlanningCycle, *, restricted: bool = False) -> b
     if cycle.scope == PlanningScope.INSTITUTIONAL:
         return bool(visible_units)
     return bool(visible_units.intersection(cycle_unit_ids(cycle)))
+
+
+def hidden_action_ids(user) -> set:
+    """Restricted plan actions whose code and title the user may not read: shown as "Restricted".
+
+    Restricted content of a cycle needs restricted access to that cycle; balances stay visible.
+    """
+    restricted = PlanningAction.objects.filter(visibility=PlanningVisibility.RESTRICTED)
+    cycles = PlanningCycle.objects.filter(pk__in=restricted.values("plan_revision__plan__cycle_id"))
+    readable = [cycle.pk for cycle in cycles if user and can_view_cycle(user, cycle, restricted=True)]
+    return set(restricted.exclude(plan_revision__plan__cycle_id__in=readable).values_list("pk", flat=True))
 
 
 def scoped_planning_cycles(user):

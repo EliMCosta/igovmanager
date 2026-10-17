@@ -42,7 +42,7 @@ from core.models import (
     UserIdentity,
 )
 from core.people import people
-from core.permissions import missing_read_capabilities, missing_read_message
+from core.permissions import authorized_queryset, missing_read_capabilities, missing_read_message
 from core.semver_forms import configure_version_form
 from core.widgets import PrivateFileInput
 from governance.models import (
@@ -1542,7 +1542,7 @@ class ContractForm(StyledModelForm):
             supplier.ensure_can_contract()
         return supplier
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         # Status is the source of truth (Contract.save derives active and a closed phase from
         # it); closing and reopening are explicit actions with a reason, not plain field edits.
@@ -1559,14 +1559,25 @@ class ContractForm(StyledModelForm):
                 contract=self.instance, state=EvaluationState.APPROVED
             ).order_by("-period_end")
         )
-        # The evaluation page shows the same average, to two decimals.
-        evaluation.label_from_instance = lambda item: gettext(
-            "{value0} to {value1} · average {value2}"
-        ).format(
-            value0=date_format(item.period_start, "SHORT_DATE_FORMAT"),
-            value1=date_format(item.period_end, "SHORT_DATE_FORMAT"),
-            value2=number_format(item.overall_score, 2),
-        )
+        # The evaluation page shows the same average, to two decimals, to the evaluations' readers only.
+        readable = []
+
+        def evaluation_label(item):
+            if not readable:
+                readable.append(
+                    set(authorized_queryset(evaluation.queryset, user).values_list("pk", flat=True))
+                    if user
+                    else set()
+                )
+            start = date_format(item.period_start, "SHORT_DATE_FORMAT")
+            end = date_format(item.period_end, "SHORT_DATE_FORMAT")
+            if item.pk not in readable[0]:
+                return gettext("%(start)s to %(end)s") % {"start": start, "end": end}
+            return gettext("{value0} to {value1} · average {value2}").format(
+                value0=start, value1=end, value2=number_format(item.overall_score, 2)
+            )
+
+        evaluation.label_from_instance = evaluation_label
         if not self.instance._state.adding:
             # The decision rests on an approved evaluation: offer the way to start one.
             evaluation.help_text = format_html(
@@ -1764,7 +1775,8 @@ class FinancialEntryForm(StyledModelForm):
         model = FinancialEntry
         exclude = ["contract", "supplier", "description"]
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
+        self.user = user
         super().__init__(*args, **kwargs)
 
         self.fields["fiscal_year"].required = False
@@ -1835,16 +1847,23 @@ class FinancialEntryForm(StyledModelForm):
 
     def _limit_budget_items(self, items) -> None:
         from governance.services.contracts import committed_by_item
+        from governance.services.planning_access import hidden_action_ids
 
         field = self.fields["budget_item"]
         field.queryset = items.distinct().order_by("fiscal_year", "action__code", "category")
-        # Totals load once, on the first label rendered.
-        committed = {}
+        # Totals and restricted actions load once, on the first label rendered.
+        committed, hidden = {}, []
 
         def label(item):
             if not committed:
                 committed.update(committed_by_item(field.queryset))
-            text = f"{item.action.code if item.action_id else '—'} · {item.category} · {item.fiscal_year}"
+                hidden.append(hidden_action_ids(self.user))
+            code = (
+                (gettext("Restricted") if item.action_id in hidden[0] else item.action.code)
+                if item.action_id
+                else "—"
+            )
+            text = f"{code} · {item.category} · {item.fiscal_year}"
             if not self._commitment_chosen():
                 return text
             return gettext("{value0} · available for commitment {value1}").format(

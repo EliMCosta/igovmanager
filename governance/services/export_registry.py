@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from django.db.models import Q, QuerySet
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext, gettext_lazy
 
 from core.localization import format_date, format_money
 from core.models import CapabilityCode
@@ -194,9 +194,27 @@ def _entry_records(user, parameters=None) -> QuerySet:
         scope=filters.get("scope", ""),
         item=filters.get("item", ""),
     )
-    return queryset.select_related(
-        "contract__supplier", "supplier", "appropriation", "budget_item__action"
-    ).order_by("-occurred_on", "reference")
+    from django.db.models import Case, Value, When
+
+    from governance.services.planning_access import hidden_action_ids
+
+    return (
+        queryset.select_related("contract__supplier", "supplier", "appropriation", "budget_item__action")
+        # Restricted actions the user may not read export as "Restricted", as the ledger page shows them.
+        .annotate(
+            action_hidden=Case(
+                When(budget_item__action_id__in=hidden_action_ids(user), then=Value(True)),
+                default=Value(False),
+            )
+        )
+        .order_by("-occurred_on", "reference")
+    )
+
+
+def _entry_action(entry) -> str:
+    if not entry.budget_item.action_id:
+        return ""
+    return gettext("Restricted") if entry.action_hidden else entry.budget_item.action.code
 
 
 def _entry_rows(entries):
@@ -209,9 +227,7 @@ def _entry_rows(entries):
             entry.payee.legal_name if entry.payee else "",
             entry.description,
             entry.appropriation.code if entry.appropriation_id else "",
-            f"{entry.budget_item.action.code if entry.budget_item.action_id else ''} · {entry.budget_item.category}"
-            if entry.budget_item_id
-            else "",
+            f"{_entry_action(entry)} · {entry.budget_item.category}" if entry.budget_item_id else "",
             entry.fiscal_year,
             entry.accrual_period.strftime("%Y-%m") if entry.accrual_period else "",
             format_money(entry.amount),

@@ -42,7 +42,7 @@
   </td>
   <td data-label="{% translate "Appropriation" %}">{{ entry.appropriation.code|record_code|default:"—" }}</td>
   <td data-label="{% translate "Plan budget item" %}">
-    {% if entry.budget_item %}{{ entry.budget_item.action.code|record_code|default:"—" }} · {{ entry.budget_item.category }}{% else %}—{% endif %}
+    {% if entry.budget_item %}{% if entry.budget_item.action_id in hidden_action_ids %}{% translate "Restricted" %}{% else %}{{ entry.budget_item.action.code|record_code|default:"—" }}{% endif %} · {{ entry.budget_item.category }}{% else %}—{% endif %}
   </td>
   <td data-label="{% translate "Year" %}">{{ entry.fiscal_year }}</td>
   <td data-label="{% translate "Accrual month" %}">{{ entry.accrual_period|date:"m/Y"|default:"—" }}</td>

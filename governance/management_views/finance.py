@@ -39,6 +39,7 @@ from governance.models import (
 from governance.services import finance
 from governance.services.exports import _xlsx
 from governance.services.finance_imports import COLUMNS, import_entries
+from governance.services.planning_access import hidden_action_ids
 
 BUDGET = CapabilityCode.BUDGET_MANAGE
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -295,10 +296,11 @@ def export_appropriations(request: HttpRequest) -> HttpResponse:
 
 def _plan_links(items, user) -> list:
     """Link each budget item to its plan for its readers; restricted actions stay hidden from the rest."""
-    from governance.services.planning_access import can_view_cycle, scoped_planning_cycles
+    from governance.services.planning_access import scoped_planning_cycles
     from governance.services.planning_workspace import cycle_url
 
     readable = set(scoped_planning_cycles(user).values_list("pk", flat=True))
+    hidden = hidden_action_ids(user)
     for item in items:
         cycle = item.plan_revision.plan.cycle
         visible = cycle.pk in readable
@@ -307,10 +309,7 @@ def _plan_links(items, user) -> list:
             if visible
             else None
         )
-        item.action_visible = bool(
-            item.action_id
-            and (item.action.visibility != "RESTRICTED" or can_view_cycle(user, cycle, restricted=True))
-        )
+        item.action_visible = bool(item.action_id and item.action_id not in hidden)
     return items
 
 
@@ -408,6 +407,7 @@ def entry_list(request: HttpRequest) -> HttpResponse:
             "entries",
             page=page,
             readable_contract_ids=_readable_contracts(request.user),
+            hidden_action_ids=hidden_action_ids(request.user),
             can_create=_can(request.user, "create"),
             can_update=_can(request.user, "update"),
             can_import=_can(request.user, "import"),
@@ -437,6 +437,7 @@ def entry_edit(request: HttpRequest, pk=None) -> HttpResponse:
         request.POST or None,
         instance=entry,
         appropriations=appropriations,
+        user=request.user,
         initial=initial,
     )
     if request.method == "POST" and form.is_valid():

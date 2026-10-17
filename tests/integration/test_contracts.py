@@ -876,7 +876,7 @@ def test_renewal_form_offers_the_assessment_plain_decisions_and_a_localized_scor
         approved_by=actor,
     )
     with translation.override("pt-br"):
-        form = ContractForm(instance=contract)
+        form = ContractForm(instance=contract, user=actor)
         assert "4,0" in form.fields["renewal_evaluation"].label_from_instance(evaluation)
     assert f"{reverse('management:supplier-evaluation-create')}?contract={contract.pk}" in str(
         form.fields["renewal_evaluation"].help_text
@@ -962,3 +962,42 @@ def test_original_instrument_asks_for_period_and_value_up_front(client, contract
     assert client.get(url).context["form"].initial.get("instrument_type") != InstrumentType.ORIGINAL
     addendum = client.post(url, {"instrument_type": "ADDENDUM", "sequence": "1"})
     assert addendum.status_code == 302
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_the_renewal_evaluation_choice_shows_the_average_only_to_evaluation_readers(
+    client, contract, user_factory
+):
+    from django.utils.formats import date_format
+
+    from core.models import AccessRole, Capability, RoleAssignment
+    from governance.models import SupplierEvaluation
+
+    actor = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    today = timezone.localdate()
+    SupplierEvaluation.objects.create(
+        supplier=contract.supplier,
+        unit=contract.unit,
+        contract=contract,
+        evaluator=actor,
+        period_start=today - timedelta(days=90),
+        period_end=today - timedelta(days=1),
+        quality_score=1,
+        timeliness_score=2,
+        support_score=1,
+        compliance_score=2,
+        state="APPROVED",
+        approved_by=actor,
+    )
+    role = AccessRole.objects.create(code="CONTRACT_RECORDS_ONLY", name="Contract records only")
+    role.capabilities.add(*Capability.objects.filter(code__startswith="contracts.records."))
+    editor = user_factory(role=None)
+    RoleAssignment.objects.create(user=editor, role=role, unit=contract.unit)
+    edit = reverse("management:contract-edit", args=[contract.pk])
+    client.force_login(editor)
+    assert client.get(reverse("management:supplier-evaluation-list")).status_code in {302, 403}
+    page = client.get(edit).content.decode()
+    assert date_format(today - timedelta(days=1), "SHORT_DATE_FORMAT") in page and "average" not in page
+    client.force_login(actor)
+    assert "average 1.50" in client.get(edit).content.decode()

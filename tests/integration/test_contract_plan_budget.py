@@ -246,3 +246,63 @@ def test_monitoring_freezes_contract_amounts_and_panels_add_them(charged, client
     [row] = planning_tactical.resources_panels(revision)["execution"]
     assert (row["committed"], row["executed"]) == (Decimal("35000"), Decimal("21000"))
     assert (row["contract_committed"], row["contract_executed"]) == (Decimal("30000"), Decimal("20000"))
+
+
+def test_contract_and_finance_screens_mask_a_restricted_plan_action(
+    charged, contract_case, client, user_factory
+):
+    from core.models import Role
+    from governance.services import finance_imports
+    from governance.services.export_registry import RESOURCES
+
+    *_, action, item, contract = charged
+    m.PlanningAction.objects.filter(pk=action.pk).update(visibility="RESTRICTED", title="Secret action title")
+    _entry(contract, "COMMITMENT", "250", "NE-R", item)
+    # The contract manager has no access to the plan: the balances stay, the action does not.
+    client.force_login(contract_case[0])
+    page = client.get(reverse("management:contract-detail", args=[contract.pk]))
+    html = page.content.decode()
+    assert page.context["budget_rows"] and "Restricted" in html
+    assert "Secret action title" not in html and action.code not in html
+    form = client.get(reverse("management:financial-create", args=[contract.pk])).context["form"]
+    assert form.fields["budget_item"].label_from_instance(item).startswith("Restricted · ")
+    reader = user_factory(role=Role.BUDGET_MANAGER, unit=contract.unit)
+    m.BudgetAppropriation.objects.create(
+        fiscal_year=item.fiscal_year,
+        unit=contract.unit,
+        code="IT-01",
+        name="IT",
+        initial_amount=Decimal("1000"),
+    )
+    client.force_login(reader)
+    listing = client.get(reverse("management:finance-entry-list")).content.decode()
+    assert "NE-R" in listing and action.code not in listing
+    direct = client.get(reverse("management:finance-entry-create")).context["form"].fields["budget_item"]
+    assert [direct.label_from_instance(choice)[:13] for choice in direct.queryset] == ["Restricted · "]
+    entries = RESOURCES["FINANCIAL_ENTRIES"]
+    [row] = entries.rows(entries.records(reader))
+    assert f"Restricted · {item.category}" in row and not any(action.code in str(cell) for cell in row)
+    # The import does not confirm the restricted action either.
+    header = "entry_type;reference;occurred_on;amount;contract;budget_action;budget_category"
+    line = f"COMMITMENT;NE-CSV;{item.fiscal_year}-01-10;10;{contract.display_number};{action.code};{item.category}"
+    [result] = finance_imports.import_entries(reader, f"{header}\n{line}".encode(), commit=False)
+    assert result["error"] == f"Budget item not found: {action.code}."
+
+
+def test_the_action_api_lists_only_the_contracts_the_reader_reads(
+    planning_case, contract_case, client, user_factory, other_unit
+):
+    from core.models import Role, RoleAssignment
+    from tests.support.planning_workspace import add_team_member
+
+    *_, cycle, _, _, _, action = planning_case
+    contract = contract_case[2]
+    foreign = _second_contract(contract, "FOREIGN-1")
+    m.Contract.objects.filter(pk=foreign.pk).update(unit=other_unit)
+    action.contracts.add(contract, foreign)
+    planner = user_factory(role=Role.GOVERNANCE_MANAGER)  # Plans everywhere, reads contracts of one unit.
+    RoleAssignment.objects.create(user=planner, role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    add_team_member(cycle, planner)
+    client.force_login(planner)
+    payload = client.get(f"/api/v1/management/planning/actions/{action.pk}/").json()
+    assert payload["contracts"] == [str(contract.pk)]

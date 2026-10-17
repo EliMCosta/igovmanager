@@ -307,7 +307,7 @@
           <td data-label="{% translate "Year" %}">{{ item.fiscal_year }}</td>
           <td data-label="{% translate "Accrual month" %}">{{ item.accrual_period|date:"m/Y"|default:"—" }}</td>
           <td data-label="{% translate "Plan budget item" %}">
-            {% if item.budget_item %}{{ item.budget_item.action.code|record_code }} · {{ item.budget_item.category }}{% else %}—{% endif %}
+            {% if item.budget_item %}{% if item.budget_item.action_id in hidden_action_ids %}{% translate "Restricted" %}{% else %}{{ item.budget_item.action.code|record_code }}{% endif %} · {{ item.budget_item.category }}{% else %}—{% endif %}
           </td>
           <td data-label="{% translate "Amount" %}" class="ui-cell-numeric">{{ item|entry_amount }}</td>
         </tr>
@@ -379,7 +379,7 @@
       <tbody>
         {% for row in budget_rows %}
         <tr>
-          <td data-label="{% translate "Action" %}">{{ row.item.action.code|record_code }} · {{ row.item.action.title }}</td>
+          <td data-label="{% translate "Action" %}">{% if row.item.action_id in hidden_action_ids %}{% translate "Restricted" %}{% else %}{{ row.item.action.code|record_code }} · {{ row.item.action.title }}{% endif %}</td>
           <td data-label="{% translate "Category" %}">{{ row.item.category }}</td>
           <td data-label="{% translate "Year" %}">{{ row.item.fiscal_year }}</td>
           <td data-label="{% translate "Limit" %}" class="ui-cell-numeric">{{ row.item.planned_amount|money }}</td>

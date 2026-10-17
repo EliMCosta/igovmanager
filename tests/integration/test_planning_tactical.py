@@ -784,3 +784,12 @@ def test_a_new_procurement_already_planned_asks_for_no_demand(planning_case):
     assert not asks_for_the_demand()
     m.PlanningNeed.objects.filter(pk=need.pk).update(state="REJECTED")
     assert asks_for_the_demand()
+
+
+def test_a_budget_line_names_its_action_only_where_the_action_is_shown(planning_case):
+    *_, revision, action = planning_case
+    m.PlanningAction.objects.filter(pk=action.pk).update(visibility="RESTRICTED")
+    m.PlanningBudgetItem.objects.filter(plan_revision=revision).update(visibility="PUBLIC")
+    public = planning.plan_payload(revision, public=True)
+    assert not public["actions"] and [line["action"] for line in public["budget"]] == [""]
+    assert [line["action"] for line in planning.plan_payload(revision)["budget"]] == [action.code]

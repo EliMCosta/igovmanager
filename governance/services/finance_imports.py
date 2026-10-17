@@ -178,11 +178,14 @@ def _build(user, data: dict[str, str]) -> m.FinancialEntry:
         if entry.appropriation is None:
             raise ValidationError(gettext("Appropriation not found: {value0}.").format(value0=code))
     if action := data.get("budget_action", ""):
-        # A foreign item is "not found": validating it would state its appropriation's credit.
+        from governance.services.planning_access import hidden_action_ids
+
+        # A foreign item, or one of a restricted action the user may not read, is "not found":
+        # validating it would state its appropriation's credit.
         items = list(
-            items_within(in_force_items(), appropriations_for(user, "create")).filter(
-                action__code=action, category=data.get("budget_category", ""), fiscal_year=fiscal_year
-            )[:2]
+            items_within(in_force_items(), appropriations_for(user, "create"))
+            .filter(action__code=action, category=data.get("budget_category", ""), fiscal_year=fiscal_year)
+            .exclude(action_id__in=hidden_action_ids(user))[:2]
         )
         if len(items) != 1:
             raise ValidationError(gettext("Budget item not found: {value0}.").format(value0=action))

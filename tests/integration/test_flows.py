@@ -737,7 +737,7 @@ def test_renewal_next_action_asks_for_the_evaluation_then_the_flow_then_the_adde
     approved = approved_evaluation(contract, manager, today)
     action = contract_next_action(contract, manager)
     assert [(str(item), item.url) for item in action["pending"]] == [("Record renewal decision", decision)]
-    picker = ContractForm(instance=contract).fields["renewal_evaluation"]
+    picker = ContractForm(instance=contract, user=manager).fields["renewal_evaluation"]
     assert picker.label_from_instance(approved).endswith("average 3.25")
     Contract.objects.filter(pk=contract.pk).update(renewal_decision="RENEW", renewal_evaluation=approved)
     contract.refresh_from_db()
