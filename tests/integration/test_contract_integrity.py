@@ -72,20 +72,20 @@ def test_supplier_evaluation_authorization_uses_original_author(client, contract
         {"evaluator": editor.pk, "findings": "Changed without authorization"},
         content_type="application/json",
     )
-    assert response.status_code == 403
+    assert response.status_code in {400, 403}
     item.refresh_from_db()
     assert item.evaluator == actor and item.findings == "Original findings"
-    # An authorized reassignment remains possible, but cannot also rewrite the evaluation.
+    # An authorized reassignment goes through its action and cannot also rewrite the evaluation.
     role.capabilities.add("governance.supplier-evaluations.reassign")
     response = client.patch(
         f"/api/v1/management/suppliers/assessments/{item.pk}/",
-        {"evaluator": editor.pk, "findings": "Changed with reassignment"},
+        {"findings": "Changed with reassignment"},
         content_type="application/json",
     )
     assert response.status_code == 403
-    response = client.patch(
-        f"/api/v1/management/suppliers/assessments/{item.pk}/",
-        {"evaluator": editor.pk},
+    response = client.post(
+        f"/api/v1/management/suppliers/assessments/{item.pk}/reassign-evaluator/",
+        {"evaluator": editor.pk, "reason": "Handover."},
         content_type="application/json",
     )
     assert response.status_code == 200, response.content

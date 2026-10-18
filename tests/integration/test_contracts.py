@@ -1326,3 +1326,364 @@ def test_a_name_only_designation_does_not_sync_the_unit_managers(contract, user_
     )
     ContractAssignment.objects.filter(name="Imported Manager").delete()
     assert not any(unit_manager.pk in user_ids for user_ids in synced)
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_instrument_global_value_cannot_be_negative(client, contract, user_factory):
+    from django.core.exceptions import ValidationError
+
+    instrument = ContractInstrument(
+        contract=contract, instrument_type=InstrumentType.ORIGINAL, value=Decimal("-100.00")
+    )
+    with pytest.raises(ValidationError) as error:
+        instrument.full_clean()
+    assert "value" in error.value.message_dict
+    client.force_login(user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit))
+    today = timezone.localdate()
+    response = client.post(
+        "/api/v1/portfolio/contracts/instruments/",
+        {
+            "contract": str(contract.pk),
+            "instrument_type": "ORIGINAL",
+            "sequence": 0,
+            "start_date": today.isoformat(),
+            "end_date": (today + timedelta(days=30)).isoformat(),
+            "value": "-500.00",
+        },
+        content_type="application/json",
+    )
+    assert response.status_code == 400, response.content
+    contract.refresh_from_db()
+    assert contract.current_value is None
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_hand_typed_renewal_start_waits_for_the_window_and_the_term(client, contract, user_factory):
+    from django.core.exceptions import ValidationError
+
+    from governance.forms import ContractForm
+
+    today = timezone.localdate()
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.ORIGINAL,
+        start_date=today - timedelta(days=400),
+        end_date=today + timedelta(days=700),
+        value=Decimal("1000.00"),
+    )
+    contract.refresh_from_db()
+    data = {
+        "number": contract.number,
+        "year": contract.year,
+        "object": contract.object,
+        "supplier": contract.supplier_id,
+        "unit": contract.unit_id,
+        "status": contract.status,
+        "phase": contract.phase,
+        "renewal_decision": contract.renewal_decision,
+        "renewal_started_at": today.isoformat(),
+    }
+    form = ContractForm(data, instance=contract)
+    assert not form.is_valid()
+    assert form.errors["renewal_started_at"] == [
+        "The renewal can only start from 360 days before the end of the term."
+    ]
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit))
+    response = client.patch(
+        f"/api/v1/portfolio/contracts/{contract.pk}/",
+        {"renewal_started_at": today.isoformat()},
+        content_type="application/json",
+    )
+    assert response.status_code == 400, response.content
+    contract.refresh_from_db()
+    assert contract.renewal_started_at is None and contract.renewal_state == RenewalState.ON_TRACK
+    # An ended term cannot start a renewal; one in the window can.
+    Contract.objects.filter(pk=contract.pk).update(current_end_date=today - timedelta(days=10))
+    contract.refresh_from_db()
+    contract.renewal_started_at = today
+    with pytest.raises(ValidationError, match="expired contract cannot be renewed"):
+        contract.full_clean()
+    Contract.objects.filter(pk=contract.pk).update(current_end_date=today + timedelta(days=100))
+    contract.refresh_from_db()
+    contract.renewal_started_at = today
+    contract.full_clean()
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_api_clearing_the_renewal_decision_clears_its_evaluation(client, contract, user_factory):
+    from governance.models import SupplierEvaluation
+
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    today = timezone.localdate()
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.ORIGINAL,
+        start_date=today - timedelta(days=300),
+        end_date=today + timedelta(days=60),
+        value=Decimal("1000.00"),
+    )
+    evaluation = SupplierEvaluation.objects.create(
+        supplier=contract.supplier,
+        unit=contract.unit,
+        contract=contract,
+        evaluator=manager,
+        approved_by=manager,
+        state="APPROVED",
+        period_start=today - timedelta(days=90),
+        period_end=today - timedelta(days=1),
+        quality_score=4,
+        timeliness_score=4,
+        support_score=4,
+        compliance_score=4,
+    )
+    Contract.objects.filter(pk=contract.pk).update(
+        renewal_decision=Decision.RENEW, renewal_evaluation=evaluation
+    )
+    client.force_login(manager)
+    response = client.patch(
+        f"/api/v1/portfolio/contracts/{contract.pk}/",
+        {"renewal_decision": Decision.UNDECIDED},
+        content_type="application/json",
+    )
+    assert response.status_code == 200, response.content
+    contract.refresh_from_db()
+    assert contract.renewal_decision == Decision.UNDECIDED and contract.renewal_evaluation_id is None
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_api_keeps_a_review_and_an_obligation_on_their_contract(client, contract, unit, user_factory):
+    from governance.models import ContractObligation
+
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    other = Contract.objects.create(
+        number="99", year=2026, object="Other", supplier=contract.supplier, unit=unit
+    )
+    review = ContractPerformanceReview.objects.create(
+        contract=contract,
+        **month_period(timezone.localdate().replace(day=1)),
+        prepared_by=inspector,
+        summary="Draft review.",
+        gross_amount=Decimal("1000.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT,
+    )
+    obligation = ContractObligation.objects.create(
+        contract=contract, title="Report", description="d", due_date=timezone.localdate() + timedelta(days=30)
+    )
+    client.force_login(inspector)
+    for path, item in (("performance-reviews", review), ("obligations", obligation)):
+        response = client.patch(
+            f"/api/v1/portfolio/contracts/{path}/{item.pk}/",
+            {"contract": str(other.pk)},
+            content_type="application/json",
+        )
+        assert response.status_code == 400, response.content
+        assert response.json()["error"]["detail"]["contract"] == ["This link cannot be changed."]
+        item.refresh_from_db()
+        assert item.contract_id == contract.pk
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_contract_entry_does_not_charge_the_appropriation_with_finance_off(
+    client, contract, unit, user_factory
+):
+    from core.models import ModuleConfiguration
+    from governance.models import BudgetAppropriation, FinancialEntry
+
+    today = timezone.localdate()
+    appropriation = BudgetAppropriation.objects.create(
+        fiscal_year=today.year, unit=unit, code="FIN-OFF", name="IT", initial_amount=Decimal("1000")
+    )
+    ModuleConfiguration.objects.create(pk=1, disabled_keys=["finance"])
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=unit))
+    response = client.post(
+        "/api/v1/portfolio/contracts/financial-entries/",
+        {
+            "contract": str(contract.pk),
+            "entry_type": "COMMITMENT",
+            "amount": "100",
+            "reference": "NE-FIN-OFF",
+            "occurred_on": today.isoformat(),
+            "fiscal_year": today.year,
+            "appropriation": str(appropriation.pk),
+        },
+        content_type="application/json",
+    )
+    assert response.status_code == 201, response.content
+    assert FinancialEntry.objects.get(reference="NE-FIN-OFF").appropriation_id is None
+    # Any other path is refused the charge by the model as well.
+    entry = FinancialEntry(
+        contract=contract,
+        entry_type="COMMITMENT",
+        amount=Decimal("50"),
+        reference="NE-MODEL",
+        occurred_on=today,
+        fiscal_year=today.year,
+        appropriation=appropriation,
+    )
+    entry.full_clean()
+    entry.save()
+    assert entry.appropriation_id is None
+    assert appropriation.committed() == 0
+
+
+def _draft_evaluation(evaluator, contract, **kwargs):
+    from governance.models import SupplierEvaluation
+
+    today = timezone.localdate()
+    return SupplierEvaluation.objects.create(
+        supplier=contract.supplier,
+        unit=contract.unit,
+        period_start=today - timedelta(days=60),
+        period_end=today - timedelta(days=30),
+        evaluator=evaluator,
+        quality_score=3,
+        timeliness_score=3,
+        support_score=3,
+        compliance_score=3,
+        findings="Draft findings.",
+        **kwargs,
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_api_hands_an_evaluation_over_only_through_the_reassign_action(client, contract, unit, user_factory):
+    from core.models import AuditEvent
+
+    first = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    second = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    evaluation = _draft_evaluation(first, contract)
+    base = f"/api/v1/management/suppliers/assessments/{evaluation.pk}/"
+    client.force_login(manager)
+    patched = client.patch(base, {"evaluator": second.pk}, content_type="application/json")
+    assert patched.status_code == 400, patched.content
+    evaluation.refresh_from_db()
+    assert evaluation.evaluator_id == first.pk
+    missing = client.post(
+        f"{base}reassign-evaluator/", {"evaluator": second.pk}, content_type="application/json"
+    )
+    assert missing.status_code == 400
+    assert "reason" in missing.json()["error"]["detail"]
+    handed = client.post(
+        f"{base}reassign-evaluator/",
+        {"evaluator": second.pk, "reason": "Evaluator on leave."},
+        content_type="application/json",
+    )
+    assert handed.status_code == 200, handed.content
+    evaluation.refresh_from_db()
+    assert evaluation.evaluator_id == second.pk
+    assert Notification.objects.filter(recipient=second, message="Evaluator on leave.").exists()
+    assert AuditEvent.objects.filter(action="WORKFLOW_REASSIGN", object_id=str(evaluation.pk)).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_an_evaluator_without_reassign_cannot_hand_the_evaluation_over_by_api(
+    client, contract, unit, user_factory
+):
+    from core.models import AccessRole, RoleAssignment
+
+    role = AccessRole.objects.create(code="EVAL_NO_REASSIGN", name="Evaluator without reassign")
+    role.capabilities.add(
+        "governance.supplier-evaluations.read",
+        "governance.supplier-evaluations.create",
+        "governance.supplier-evaluations.update",
+        "contracts.suppliers.read",
+    )
+    evaluator = user_factory(role=None)
+    RoleAssignment.objects.create(user=evaluator, role=role, unit=unit)
+    colleague = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    evaluation = _draft_evaluation(evaluator, contract)
+    client.force_login(evaluator)
+    # The evaluator still edits the draft, but cannot hand it over.
+    edited = client.patch(
+        f"/api/v1/management/suppliers/assessments/{evaluation.pk}/",
+        {"findings": "Edited."},
+        content_type="application/json",
+    )
+    assert edited.status_code == 200, edited.content
+    response = client.post(
+        f"/api/v1/management/suppliers/assessments/{evaluation.pk}/reassign-evaluator/",
+        {"evaluator": colleague.pk, "reason": "Away."},
+        content_type="application/json",
+    )
+    assert response.status_code == 403
+    evaluation.refresh_from_db()
+    assert evaluation.evaluator_id == evaluator.pk
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_evaluation_api_derives_the_unit_from_the_contract(client, contract, other_unit, user_factory):
+    from governance.models import SupplierEvaluation
+
+    user = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    client.force_login(user)
+    today = timezone.localdate()
+    response = client.post(
+        "/api/v1/management/suppliers/assessments/",
+        {
+            "supplier": str(contract.supplier_id),
+            "contract": str(contract.pk),
+            "period_start": str(today - timedelta(days=400)),
+            "period_end": str(today - timedelta(days=370)),
+            "evaluator": user.pk,
+            "quality_score": 3,
+            "timeliness_score": 3,
+            "support_score": 3,
+            "compliance_score": 3,
+            "findings": "f",
+        },
+        content_type="application/json",
+    )
+    assert response.status_code == 201, response.content
+    assert SupplierEvaluation.objects.get(contract=contract).unit_id == contract.unit_id
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_approval_refusals_use_the_common_error_envelope_and_the_page_checks_approve(
+    client, contract, unit, user_factory
+):
+    from core.models import AccessRole, RoleAssignment
+    from core.permissions import has_action_capability
+    from governance.management_views.contracts import _attach_contract_review_workflows
+
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    approver = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    indicator = _imr_indicator(unit, inspector, contract, code="SLA-ENVELOPE", weight="100.00")
+    review = ContractPerformanceReview.objects.create(
+        contract=contract,
+        **month_period(timezone.localdate().replace(day=1)),
+        prepared_by=inspector,
+        summary="Test review.",
+        gross_amount=Decimal("1000.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT,
+    )
+    review.measurements.add(_approved_measurement(indicator, inspector, "99.50"))
+    submit_contract_review(review, inspector, approver)
+    client.force_login(inspector)
+    response = client.post(
+        f"/api/v1/portfolio/contracts/performance-reviews/{review.pk}/approve/",
+        {},
+        content_type="application/json",
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["detail"] == ["Only the designated reviewer can decide this item."]
+
+    role = AccessRole.objects.create(code="REVIEW_NO_APPROVE", name="Reviewer without approve")
+    role.capabilities.add("contracts.inspection.read", "contracts.inspection.review")
+    reviewer = user_factory(role=None)
+    RoleAssignment.objects.create(user=reviewer, role=role, unit=unit)
+    assert not has_action_capability(reviewer, "contracts.inspection.review", "approve", unit_id=str(unit.pk))
+    review.refresh_from_db()
+    review.reviewer = reviewer
+    review.save(update_fields=["reviewer"])
+    _attach_contract_review_workflows(reviewer, [review])
+    assert review.workflow["can_decide"] is True and review.workflow["can_approve"] is False

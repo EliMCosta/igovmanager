@@ -188,3 +188,30 @@ def test_admin_follows_integration_jobs_without_the_rest_of_the_queue(client, us
     assert f"{reverse('management:job-list')}?q=glpi." in integrations
     for name in ("import-list", "export-list", "audit-list"):
         assert client.get(reverse(f"management:{name}")).status_code == 403
+
+
+@pytest.mark.django_db
+def test_renewal_alerts_skip_a_disabled_contracts_module(unit, user_factory):
+    from decimal import Decimal
+
+    from core.models import ModuleConfiguration, Notification
+    from governance.jobs import renewal_alerts
+    from governance.models import Contract, ContractAssignment, ContractInstrument, Supplier
+
+    ModuleConfiguration.objects.create(disabled_keys=["contracts-register"])
+    supplier = Supplier.objects.create(legal_name="S")
+    contract = Contract.objects.create(number="9", year=2026, object="Subject", supplier=supplier, unit=unit)
+    today = timezone.localdate()
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type="ORIGINAL",
+        sequence=0,
+        start_date=today - timedelta(days=300),
+        end_date=today + timedelta(days=20),
+        value=Decimal("1000"),
+    )
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    ContractAssignment.objects.create(contract=contract, role="MANAGER", name="M", user=manager)
+
+    assert renewal_alerts({}) == {"skipped": "contracts disabled"}
+    assert not Notification.objects.filter(recipient=manager).exists()

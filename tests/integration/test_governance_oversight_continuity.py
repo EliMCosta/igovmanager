@@ -409,9 +409,9 @@ def test_supplier_evaluation_rejects_ineligible_evaluator_and_manager_can_repair
         findings="Draft prior to evaluator validation.",
     )
     client.force_login(manager)
-    repaired = client.patch(
-        f"/api/v1/management/suppliers/assessments/{legacy_draft.pk}/",
-        {"evaluator": manager.pk},
+    repaired = client.post(
+        f"/api/v1/management/suppliers/assessments/{legacy_draft.pk}/reassign-evaluator/",
+        {"evaluator": manager.pk, "reason": "The appraiser has no management role."},
         content_type="application/json",
     )
 

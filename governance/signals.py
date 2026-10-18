@@ -151,6 +151,12 @@ def shrink_reachability(sender, **kwargs) -> None:
     rebuild_closure()
 
 
+@receiver(post_delete, sender=TopologyNode)
+def drop_node_reachability(sender, instance: TopologyNode, **kwargs) -> None:
+    # Deleting the node's edges first rebuilt the closure while the node still existed.
+    TopologyReachability.objects.filter(Q(ancestor_id=instance.pk) | Q(descendant_id=instance.pk)).delete()
+
+
 @receiver(pre_save, sender=ContractInstrument)
 def remember_instrument_contract(sender, instance: ContractInstrument, **kwargs) -> None:
     instance._previous_contract_id = (

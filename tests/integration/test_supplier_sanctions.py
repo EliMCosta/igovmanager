@@ -152,3 +152,48 @@ def test_the_file_of_a_failed_import_can_be_sent_again_once_the_cause_is_fixed(u
     assert confirm_import(batch).status == ImportStatus.COMPLETED
     supplier.refresh_from_db()
     assert supplier.legal_name == "Legacy Corp"
+
+
+@pytest.mark.locale("en")
+def test_the_contract_model_refuses_a_blocked_supplier_on_a_new_contract_or_a_new_supplier(
+    unit, user_factory
+):
+    from django.contrib import admin
+    from django.test import RequestFactory
+
+    from core.models import Role
+
+    blocked = _blocked()
+    message = "Blocked Ltd is blocked and cannot receive new contracts or awards."
+    with pytest.raises(ValidationError) as refused:
+        Contract(number="88", year=2026, object="Obj", supplier=blocked, unit=unit).full_clean()
+    assert refused.value.message_dict["supplier"] == [message]
+    # The admin form runs the model rule too.
+    staff = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    staff.is_staff = True
+    staff.save(update_fields=["is_staff"])
+    request = RequestFactory().post("/")
+    request.user = staff
+    form = admin.site._registry[Contract].get_form(request)(
+        {
+            "number": "88",
+            "year": "2026",
+            "object": "Obj",
+            "supplier": str(blocked.pk),
+            "unit": str(unit.pk),
+            "renewal_decision": "UNDECIDED",
+            "phase": "EXECUTION",
+            "status": "NORMAL",
+        }
+    )
+    assert not form.is_valid() and form.errors["supplier"] == [message]
+    free = Supplier.objects.create(legal_name="Free Ltd")
+    contract = Contract.objects.create(number="89", year=2026, object="Obj", supplier=free, unit=unit)
+    contract.supplier = blocked
+    with pytest.raises(ValidationError) as refused:
+        contract.full_clean()
+    assert refused.value.message_dict["supplier"] == [message]
+    # A contract keeps a supplier blocked after it was signed.
+    Supplier.objects.filter(pk=free.pk).update(status="BLOCKED", sanction="BARRED", sanction_reason="Fraud")
+    contract.refresh_from_db()
+    contract.full_clean()

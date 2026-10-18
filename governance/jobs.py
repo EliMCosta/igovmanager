@@ -74,6 +74,8 @@ def risk_reviews(payload: dict) -> dict:
 
 @job_handler("contract.renewal_alerts")
 def renewal_alerts(payload: dict) -> dict:
+    if not current_availability().enabled("contracts-register"):
+        return {"skipped": "contracts disabled"}
     return schedule_renewal_alerts()
 
 

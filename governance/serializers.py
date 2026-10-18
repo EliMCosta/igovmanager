@@ -45,6 +45,7 @@ from governance.models import (
     ContractObligation,
     ContractPerformanceReview,
     ContractPhase,
+    ContractRenewalDecision,
     ContractStatus,
     FinancialEntry,
     GovernanceBody,
@@ -1140,6 +1141,11 @@ class FinancialEntrySerializer(WriteScopedRelationsMixin, ValidatedModelSerializ
             and attrs["contract"].pk != self.instance.contract_id
         ):
             raise serializers.ValidationError({"contract": gettext("This link cannot be changed.")})
+        from core.module_access import current_availability
+
+        # Like the form: without budget and finance, the entry charges the plan budget item only.
+        if not current_availability().enabled("finance"):
+            attrs.pop("appropriation", None)
         # Like the form: a contract entry chooses among the appropriations of the contract's unit.
         appropriation = attrs.get("appropriation")
         contract = attrs.get("contract") or getattr(self.instance, "contract", None)
@@ -1161,7 +1167,8 @@ class FinancialEntrySerializer(WriteScopedRelationsMixin, ValidatedModelSerializ
         return super().validate(attrs)
 
 
-class ContractObligationSerializer(ValidatedModelSerializer):
+class ContractObligationSerializer(ImmutableParentSerializerMixin, ValidatedModelSerializer):
+    immutable_parent_fields = ("contract",)
     is_overdue = serializers.BooleanField(read_only=True)
 
     class Meta:
@@ -1170,7 +1177,8 @@ class ContractObligationSerializer(ValidatedModelSerializer):
         read_only_fields = ["id", "created_at", "updated_at", "is_overdue"]
 
 
-class ContractPerformanceReviewSerializer(ValidatedModelSerializer):
+class ContractPerformanceReviewSerializer(ImmutableParentSerializerMixin, ValidatedModelSerializer):
+    immutable_parent_fields = ("contract",)
     deduction_amount = serializers.DecimalField(
         source="calculated_deduction_amount", max_digits=20, decimal_places=4, read_only=True
     )
@@ -1224,6 +1232,12 @@ class ContractSerializer(ValidatedModelSerializer):
         return obj.quality_issues()
 
     def validate(self, attrs):
+        # Contract.clean() clears the evaluation of an undecided renewal on the instance the page saves.
+        decision = attrs.get(
+            "renewal_decision", getattr(self.instance, "renewal_decision", ContractRenewalDecision.UNDECIDED)
+        )
+        if decision == ContractRenewalDecision.UNDECIDED:
+            attrs["renewal_evaluation"] = None
         if attrs.get("phase") == ContractPhase.CLOSED:
             raise serializers.ValidationError(
                 {"phase": gettext("Use the close action to close the contract.")}
@@ -1265,6 +1279,13 @@ class ContractSerializer(ValidatedModelSerializer):
 
 
 class TopologyNodeSerializer(ValidatedModelSerializer):
+    def validate(self, attrs):
+        if self.instance is not None and self.instance.is_canonical:
+            raise serializers.ValidationError(
+                gettext("A node linked to a record follows that record; change the record instead.")
+            )
+        return super().validate(attrs)
+
     class Meta:
         model = TopologyNode
         fields = "__all__"
@@ -2278,7 +2299,8 @@ class ContinuityExerciseSerializer(ValidatedModelSerializer):
 class SupplierEvaluationSerializer(ValidatedModelSerializer):
     overall_score = serializers.DecimalField(max_digits=4, decimal_places=2, read_only=True)
 
-    def validate(self, attrs):
+    def to_internal_value(self, data):
+        attrs = super().to_internal_value(data)
         contract = attrs.get("contract", getattr(self.instance, "contract", None))
         if contract is not None and (self.instance is None or {"contract", "unit"} & set(attrs)):
             request = self.context.get("request")
@@ -2290,8 +2312,9 @@ class SupplierEvaluationSerializer(ValidatedModelSerializer):
                 and not scope_queryset(Contract.objects.filter(pk=contract.pk), request.user).exists()
             ):
                 raise exceptions.PermissionDenied(gettext("The contract is out of your scope."))
-            # A contract is evaluated in its own unit: the write scope, the evaluator check and the
-            # uniqueness check all see that one, and the scope answers before any validation does.
+            # A contract is evaluated in its own unit, so the unit may be left out. It is derived before
+            # the validators run: the write scope, the uniqueness and the evaluator checks all see that
+            # one, and the scope answers before any of them does.
             if request is not None and not has_action_capability(
                 request.user,
                 CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
@@ -2300,6 +2323,18 @@ class SupplierEvaluationSerializer(ValidatedModelSerializer):
             ):
                 raise exceptions.PermissionDenied(gettext("The record is outside the scope of your unit."))
             attrs["unit"] = contract.unit
+        return attrs
+
+    def validate(self, attrs):
+        # As on the page, another evaluator takes over only through the reassign-evaluator action.
+        if (
+            self.instance is not None
+            and "evaluator" in attrs
+            and getattr(attrs["evaluator"], "pk", None) != self.instance.evaluator_id
+        ):
+            raise serializers.ValidationError(
+                {"evaluator": gettext("Use the reassign-evaluator action to change the evaluator.")}
+            )
         return super().validate(attrs)
 
     class Meta:
@@ -2325,6 +2360,7 @@ class SupplierEvaluationSerializer(ValidatedModelSerializer):
             "action_evidence_url",
             "overall_score",
         ]
+        extra_kwargs = {"unit": {"required": False}}
 
 
 class PlanningNeedDispositionSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):

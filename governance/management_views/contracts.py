@@ -821,6 +821,7 @@ def _attach_contract_review_workflows(user, reviews) -> None:
                 and not review.contract.is_closed
             ),
             exclude_user_ids={review.prepared_by_id},
+            approval_action="approve",
         )
         # The preparer of a draft or returned record can be handed over by whoever may reassign reviewers.
         review.workflow["can_reassign_preparer"] = bool(

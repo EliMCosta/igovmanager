@@ -173,6 +173,22 @@ class TopologyNode(TimeStampedUUIDModel):
         if expected and self.kind != expected:
             raise ValidationError({"kind": gettext("The node type does not match the linked object.")})
 
+    @property
+    def is_canonical(self) -> bool:
+        """Linked to a domain record, whose signals maintain it."""
+        return any(
+            getattr(self, f"{name}_id")
+            for name in (
+                "service",
+                "product",
+                "application",
+                "configuration_item",
+                "process",
+                "contract",
+                "supplier",
+            )
+        )
+
     def __str__(self) -> str:
         return self.label
 

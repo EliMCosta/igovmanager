@@ -417,6 +417,7 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
                 and measurement.measured_by_id == request.user.pk
             ),
             exclude_user_ids={measurement.measured_by_id},
+            approval_action="approve",
         )
     unit_scope = "" if indicator.unit_id is None else str(indicator.unit_id)
     can_measure = indicator.active and any(

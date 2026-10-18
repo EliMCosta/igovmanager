@@ -224,3 +224,50 @@ def test_the_migration_reactivates_the_nodes_of_blocked_suppliers():
     migration.activate_blocked_supplier_nodes(apps, None)
     assert TopologyNode.objects.get(supplier=blocked).active is True
     assert TopologyNode.objects.get(supplier=inactive).active is False
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_deleting_connected_nodes_leaves_no_reachability_and_canonical_nodes_follow_their_record(
+    client, unit, user_factory
+):
+    from governance.models import Contract, Supplier, TopologyNode
+
+    supplier = Supplier.objects.create(legal_name="Topology supplier")
+    contract = Contract.objects.create(
+        number="T-9", year=2026, object="Support", supplier=supplier, unit=unit
+    )
+    business = Service.objects.create(
+        name="Portal", service_type=ServiceType.BUSINESS, description="d", unit=unit
+    )
+    technical = Service.objects.create(
+        name="Mail", service_type=ServiceType.TECHNICAL, description="d", unit=unit
+    )
+    external = TopologyNode.objects.create(
+        kind="CI", label="Imported switch", unit=unit, external_source="cmdb", external_id="sw-1"
+    )
+    for source, target, relation in (
+        (business.topology_node, contract.topology_node, RelationKind.SUPPORTED_BY),
+        (contract.topology_node, supplier.topology_node, RelationKind.PROVIDED_BY),
+        (technical.topology_node, supplier.topology_node, RelationKind.PROVIDED_BY),
+        (technical.topology_node, external, RelationKind.DEPENDS_ON),
+    ):
+        TopologyEdge.objects.create(source=source, target=target, relation=relation)
+    node = contract.topology_node
+    client.force_login(user_factory(role=Role.SERVICE_ARCHITECT, unit=unit))
+    url = "/api/v1/management/topology/inventory/{}/"
+    patched = client.patch(
+        url.format(node.pk), {"label": "Renamed by hand", "active": False}, content_type="application/json"
+    )
+    assert patched.status_code == 400, patched.content
+    assert client.delete(url.format(node.pk)).status_code == 400
+    node.refresh_from_db()
+    assert (node.label, node.active) == ("Contract T-9/2026", True)
+
+    assert client.delete(url.format(external.pk)).status_code == 204
+    contract.delete()
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER))
+    assert client.delete(f"/api/v1/portfolio/suppliers/{supplier.pk}/").status_code == 204
+    nodes = TopologyNode.objects.all()
+    assert not TopologyReachability.objects.exclude(ancestor__in=nodes).exists()
+    assert not TopologyReachability.objects.exclude(descendant__in=nodes).exists()

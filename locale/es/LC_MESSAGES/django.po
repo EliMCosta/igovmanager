@@ -70727,3 +70727,9 @@ msgstr "El contrato se cerró el {value0}: la recepción solo puede tener fecha 
 
 msgid "The person must be able to record contract inspection in the contract unit."
 msgstr "La persona debe poder registrar la fiscalización de contratos en la unidad del contrato."
+
+msgid "Use the reassign-evaluator action to change the evaluator."
+msgstr "Use la acción reassign-evaluator para cambiar el evaluador."
+
+msgid "A node linked to a record follows that record; change the record instead."
+msgstr "Un nodo vinculado a un registro sigue a ese registro; cambie el registro."

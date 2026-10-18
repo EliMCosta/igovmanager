@@ -511,10 +511,32 @@ class Contract(TimeStampedUUIDModel):
         super().clean()
         if not self._state.adding and (issue := self.unit_move_issue(self.unit_id)):
             raise ValidationError({"unit": issue})
+        stored_supplier, stored_start = (
+            (None, None)
+            if self._state.adding
+            else Contract.objects.filter(pk=self.pk).values_list("supplier_id", "renewal_started_at").first()
+            or (None, None)
+        )
+        # Existing contracts keep their supplier; only a new contract or a new supplier is refused.
+        if self.supplier_id and stored_supplier != self.supplier_id:
+            try:
+                self.supplier.ensure_can_contract()
+            except ValidationError as exc:
+                raise ValidationError({"supplier": exc.messages}) from exc
+        # A hand-typed start waits for the window and the term, as the import and the renewal flow do.
+        end = self.current_end_date
+        if self.renewal_started_at and self.renewal_started_at != stored_start and end:
+            if self.renewal_started_at > end:
+                raise ValidationError(
+                    {
+                        "renewal_started_at": gettext(
+                            "The term has ended; an expired contract cannot be renewed."
+                        )
+                    }
+                )
+            if not renewal_window_open(end, self.renewal_started_at):
+                raise ValidationError({"renewal_started_at": renewal_window_message(start=True)})
         if not self._state.adding and self.supplier_id:
-            stored_supplier = (
-                Contract.objects.filter(pk=self.pk).values_list("supplier_id", flat=True).first()
-            )
             if stored_supplier and stored_supplier != self.supplier_id and self.has_supplier_history():
                 raise ValidationError(
                     {
@@ -731,7 +753,12 @@ class ContractInstrument(TimeStampedUUIDModel):
     start_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Start date"))
     end_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("End date"))
     value = MoneyField(
-        max_digits=20, decimal_places=4, null=True, blank=True, verbose_name=gettext_lazy("Amount")
+        max_digits=20,
+        decimal_places=4,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+        verbose_name=gettext_lazy("Amount"),
     )
     signed_at = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Date of signature"))
     document_url = models.URLField(blank=True, verbose_name=gettext_lazy("Document address"))
@@ -1166,6 +1193,12 @@ class FinancialEntry(TimeStampedUUIDModel):
             raise ValidationError(
                 {"supplier": gettext("A contract entry takes its supplier from the contract.")}
             )
+        from core.module_access import current_availability
+
+        # Without budget and finance, a new contract entry charges the plan budget item only, as on its page.
+        uncharged = self.contract_id and self._state.adding and not current_availability().enabled("finance")
+        if uncharged:
+            self.appropriation_id = None
         if self.fiscal_year is None:
             return
         previous = None if self._state.adding else type(self).objects.filter(pk=self.pk).first()
@@ -1196,7 +1229,7 @@ class FinancialEntry(TimeStampedUUIDModel):
             # An edit that keeps the item and appropriation stays where it was charged, even when a later
             # revision of the item names another appropriation: its reversals remain on the original one.
             kept = unchanged and previous.appropriation_id == self.appropriation_id
-            if item.appropriation_id and not kept:
+            if item.appropriation_id and not kept and not uncharged:
                 if (
                     self.appropriation_id
                     and self.appropriation_id != item.appropriation_id

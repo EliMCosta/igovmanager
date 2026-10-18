@@ -266,6 +266,7 @@ from governance.services.oversight import (
     reassign_contract_review,
     reassign_measurement,
     reassign_supplier_evaluation,
+    reassign_supplier_evaluator,
     require_exercisable_plan,
     require_exercise_lead,
     retire_continuity_plan,
@@ -1227,7 +1228,7 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
         try:
             review = approve_contract_review(review, request.user)
         except DjangoValidationError as exc:
-            return response.Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
+            raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(review).data)
 
     @decorators.action(detail=True, methods=["post"])
@@ -3112,7 +3113,7 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
         try:
             measurement = approve_measurement(measurement, request.user)
         except DjangoValidationError as exc:
-            return response.Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
+            raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(measurement).data)
 
     @decorators.action(detail=True, methods=["post"])
@@ -3234,12 +3235,10 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
                 meeting_date=parse_date(str(request.data.get("meeting_date") or "")),
                 minutes_url=str(request.data.get("minutes_url") or ""),
             )
-        except ValueError:
-            return response.Response(
-                {"detail": [gettext("Enter a valid meeting date.")]}, status=status.HTTP_400_BAD_REQUEST
-            )
+        except ValueError as exc:
+            raise serializers.ValidationError([gettext("Enter a valid meeting date.")]) from exc
         except DjangoValidationError as exc:
-            return response.Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
+            raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(change).data)
 
     @decorators.action(detail=True, methods=["post"])
@@ -3365,7 +3364,7 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
         try:
             plan = approve_continuity_plan(plan, request.user)
         except DjangoValidationError as exc:
-            return response.Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
+            raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(plan).data)
 
     @decorators.action(detail=True, methods=["post"])
@@ -3466,7 +3465,8 @@ class ContinuityExerciseViewSet(viewsets.ModelViewSet):
 
 
 class SupplierEvaluationViewSet(ScopedModelViewSet):
-    admin_actions = {"reassign"}
+    admin_actions = {"reassign", "reassign_evaluator"}
+    action_permission_names = {"reassign_evaluator": "reassign"}
     queryset = SupplierEvaluation.objects.select_related(
         "unit", "supplier", "evaluator", "reviewer", "approved_by"
     )
@@ -3501,18 +3501,9 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
     def perform_update(self, serializer):
         if serializer.instance.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
             raise PermissionDenied(gettext("Only editable evaluations can be changed."))
+        # As on the page; another evaluator takes over through the reassign-evaluator action.
         if serializer.instance.evaluator_id != self.request.user.pk:
-            if not has_action_capability(
-                self.request.user,
-                CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
-                "reassign",
-                unit_id=str(serializer.instance.unit_id),
-            ):
-                raise PermissionDenied(
-                    gettext("Only the evaluator or those who can reassign can change the evaluation.")
-                )
-            if set(serializer.validated_data) - {"evaluator"}:
-                raise PermissionDenied(gettext("Reassignment can only change the evaluator."))
+            raise PermissionDenied(gettext("Only the assigned evaluator can change the evaluation."))
         self._check_supplier(serializer)
         super().perform_update(serializer)
 
@@ -3553,7 +3544,7 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
         try:
             evaluation = approve_supplier_evaluation(evaluation, request.user)
         except DjangoValidationError as exc:
-            return response.Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
+            raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(evaluation).data)
 
     @decorators.action(detail=True, methods=["post"])
@@ -3568,6 +3559,21 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
         try:
             evaluation = reassign_supplier_evaluation(
                 evaluation, request.user, reviewer, reason=_request_reason(request)
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(evaluation).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="reassign-evaluator")
+    def reassign_evaluator(self, request, pk=None):
+        evaluation = self.get_object()
+        evaluator_id = _request_reviewer_id(request, "evaluator", gettext("Select a valid evaluator."))
+        evaluator = get_user_model().objects.filter(pk=evaluator_id).first()
+        if evaluator is None:
+            raise serializers.ValidationError({"evaluator": gettext("Select a valid evaluator.")})
+        try:
+            evaluation = reassign_supplier_evaluator(
+                evaluation, request.user, evaluator, reason=_request_reason(request)
             )
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
@@ -4098,6 +4104,13 @@ class TopologyNodeViewSet(ScopedModelViewSet):
             roles = _required_action_capabilities(self, self.request)
         return scoped_topology_nodes(self.request.user, self.queryset.all(), roles=roles)
 
+    def perform_destroy(self, instance):
+        if instance.is_canonical:
+            raise serializers.ValidationError(
+                gettext("A node linked to a record follows that record; change the record instead.")
+            )
+        super().perform_destroy(instance)
+
     @decorators.action(detail=True, methods=["get"])
     def graph(self, request, pk=None):
         node = self.get_object()
@@ -4283,7 +4296,7 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
         try:
             snapshot = approve(self.get_object(), request.user)
         except DjangoValidationError as exc:
-            return response.Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
+            raise serializers.ValidationError(exc.messages) from exc
         return response.Response(
             {"snapshot_id": snapshot.pk, "revision": snapshot.revision, "semver": snapshot.semver}
         )

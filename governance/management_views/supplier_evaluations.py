@@ -223,6 +223,7 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
             and evaluation.evaluator_id == request.user.pk
         ),
         exclude_user_ids={evaluation.evaluator_id},
+        approval_action="approve",
     )
     can_complete_action = bool(
         evaluation.state == EvaluationState.APPROVED
