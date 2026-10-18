@@ -47,6 +47,7 @@ connection = GLPIConnection.objects.create(
     name="Security GLPI",
     base_url="https://glpi.example",
     version="10",
+    supplier_tax_country="BR",
     app_token="browser-app-token",
     user_token="browser-user-token",
     webhook_secret="browser-webhook-secret",

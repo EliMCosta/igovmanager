@@ -48,6 +48,7 @@ def test_complete_sync_against_official_glpi_image(version):
         version=version,
         api_version="v2.3",
         direction=SyncDirection.BIDIRECTIONAL,
+        supplier_tax_country="BR",
         verify_tls=True,
         app_token=os.getenv(f"GLPI{version}_E2E_APP_TOKEN", "govtic-e2e-app-token"),
         user_token=os.getenv(f"GLPI{version}_E2E_USER_TOKEN", "govtic-e2e-user-token"),
