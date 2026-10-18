@@ -1799,6 +1799,34 @@ class BackgroundJob(ImmutableIdentityModel):
             return cls.objects.get_or_create(unique_key=unique_key, defaults=defaults)
         return cls.objects.create(**defaults), True
 
+    def requeue(self, *, actor, reason: str, request_id: str = "") -> None:
+        """Put a dead job back in line from its first attempt, and record who did it and why."""
+        self.status = JobStatus.RETRY
+        self.attempts = 0
+        self.run_at = timezone.now()
+        self.locked_at = None
+        self.locked_by = ""
+        self.finished_at = None
+        self.save(
+            update_fields=[
+                "status",
+                "attempts",
+                "run_at",
+                "locked_at",
+                "locked_by",
+                "finished_at",
+                "updated_at",
+            ]
+        )
+        AuditEvent.append(
+            action="BACKGROUND_JOB_RETRY",
+            object_type="core.backgroundjob",
+            object_id=str(self.pk),
+            actor=actor,
+            request_id=request_id,
+            metadata={"job_type": self.job_type, "reason": reason},
+        )
+
     @classmethod
     @transaction.atomic
     def recover_stale(cls) -> int:

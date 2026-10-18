@@ -1287,7 +1287,7 @@ def test_import_creates_an_unknown_unit_only_for_a_unit_administrator(unit, user
 
 @pytest.mark.django_db
 def test_import_confirm_requeues_a_dead_import_job(client, unit, user_factory):
-    from core.models import BackgroundJob, JobStatus
+    from core.models import AuditEvent, BackgroundJob, JobStatus
 
     _stored_contract(unit)
     operator = user_factory(role=None)
@@ -1315,6 +1315,16 @@ def test_import_confirm_requeues_a_dead_import_job(client, unit, user_factory):
         0,
         1,
     )
+    # Recorded like Jobs > Retry, and the API confirmation does the same.
+    retries = AuditEvent.objects.filter(action="BACKGROUND_JOB_RETRY", object_id=str(job.pk), actor=operator)
+    assert retries.count() == 1
+    BackgroundJob.objects.filter(pk=job.pk).update(status=JobStatus.DEAD, attempts=job.max_attempts)
+    assert client.post(f"/api/v1/operation/imports/{batch.pk}/confirm/").status_code == 202
+    job.refresh_from_db()
+    assert (job.status, job.attempts, retries.count()) == (JobStatus.RETRY, 0, 2)
+    # A job still in line is left as it is.
+    client.post(url)
+    assert retries.count() == 2
 
 
 @pytest.mark.django_db

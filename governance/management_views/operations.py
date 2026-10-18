@@ -87,6 +87,7 @@ from governance.services.imports import (
     TEMPLATE_HEADERS,
     create_import_upload,
     import_column_guidance,
+    queue_import,
 )
 from integrations.models import GLPIConnection
 
@@ -315,31 +316,7 @@ def job_retry(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, " ".join(exc.messages))
             return redirect("management:job-detail", pk=pk)
-        job.status = JobStatus.RETRY
-        job.attempts = 0
-        job.run_at = timezone.now()
-        job.locked_at = None
-        job.locked_by = ""
-        job.finished_at = None
-        job.save(
-            update_fields=[
-                "status",
-                "attempts",
-                "run_at",
-                "locked_at",
-                "locked_by",
-                "finished_at",
-                "updated_at",
-            ]
-        )
-        AuditEvent.append(
-            action="BACKGROUND_JOB_RETRY",
-            object_type="core.backgroundjob",
-            object_id=str(job.pk),
-            actor=request.user,
-            request_id=request.request_id,
-            metadata={"job_type": job.job_type, "reason": reason},
-        )
+        job.requeue(actor=request.user, reason=reason, request_id=request.request_id)
     messages.success(request, gettext("Work back in line."))
     return redirect("management:job-detail", pk=pk)
 
@@ -739,22 +716,7 @@ def import_confirm(request: HttpRequest, pk) -> HttpResponse:
     if batch.status != ImportStatus.VALIDATED or batch.rows.filter(status="INVALID").exists():
         messages.error(request, gettext("The batch is not validated or contains invalid lines."))
     else:
-        job, _ = BackgroundJob.enqueue(
-            "contract.import_batch",
-            {"batch_id": str(batch.pk)},
-            unique_key=f"contract-import:{batch.pk}",
-            priority=30,
-        )
-        # The batch is still validated, so a job that died puts it back in line, as Jobs > Retry would.
-        BackgroundJob.objects.filter(pk=job.pk, status=JobStatus.DEAD).update(
-            status=JobStatus.RETRY,
-            attempts=0,
-            run_at=timezone.now(),
-            locked_at=None,
-            locked_by="",
-            finished_at=None,
-            updated_at=timezone.now(),
-        )
+        job = queue_import(batch, request.user, request.request_id)
         messages.success(
             request,
             format_html(

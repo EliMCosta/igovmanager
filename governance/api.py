@@ -243,7 +243,7 @@ from governance.services.guiding_documents import (
     submit_revision,
     update_revision,
 )
-from governance.services.imports import create_import_upload
+from governance.services.imports import create_import_upload, queue_import
 from governance.services.objectives import objective_catalog
 from governance.services.oversight import (
     approve_continuity_plan,
@@ -4410,12 +4410,7 @@ class ImportBatchViewSet(viewsets.ReadOnlyModelViewSet):
                 {"detail": gettext("The batch is not validated or contains invalid lines.")},
                 status=status.HTTP_409_CONFLICT,
             )
-        job, _ = BackgroundJob.enqueue(
-            "contract.import_batch",
-            {"batch_id": str(batch.pk)},
-            unique_key=f"contract-import:{batch.pk}",
-            priority=30,
-        )
+        job = queue_import(batch, request.user, request.request_id)
         return response.Response({"job_id": job.pk}, status=status.HTTP_202_ACCEPTED)
 
 

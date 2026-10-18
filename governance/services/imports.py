@@ -797,6 +797,24 @@ def _apply_row_renewal(contract: Contract, data: dict[str, Any]) -> None:
 
 @bounded_import
 @transaction.atomic
+def queue_import(batch: ImportBatch, actor, request_id: str = ""):
+    """Queue the confirmation of a validated batch. The batch is still validated, so a job that died is put
+    back in line, as Jobs > Retry would."""
+    from core.models import BackgroundJob, JobStatus
+
+    with transaction.atomic():
+        job, _ = BackgroundJob.enqueue(
+            "contract.import_batch",
+            {"batch_id": str(batch.pk)},
+            unique_key=f"contract-import:{batch.pk}",
+            priority=30,
+        )
+        job = BackgroundJob.objects.select_for_update().get(pk=job.pk)
+        if job.status == JobStatus.DEAD:
+            job.requeue(actor=actor, reason="Import confirmed again", request_id=request_id)
+    return job
+
+
 def confirm_import(batch: ImportBatch) -> ImportBatch:
     _check_import_time()
     batch = ImportBatch.objects.select_for_update().get(pk=batch.pk)
