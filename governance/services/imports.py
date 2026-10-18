@@ -795,8 +795,6 @@ def _apply_row_renewal(contract: Contract, data: dict[str, Any]) -> None:
         contract.save(update_fields=[*fields, "updated_at"])
 
 
-@bounded_import
-@transaction.atomic
 def queue_import(batch: ImportBatch, actor, request_id: str = ""):
     """Queue the confirmation of a validated batch. The batch is still validated, so a job that died is put
     back in line, as Jobs > Retry would."""
@@ -815,6 +813,8 @@ def queue_import(batch: ImportBatch, actor, request_id: str = ""):
     return job
 
 
+@bounded_import
+@transaction.atomic
 def confirm_import(batch: ImportBatch) -> ImportBatch:
     _check_import_time()
     batch = ImportBatch.objects.select_for_update().get(pk=batch.pk)
