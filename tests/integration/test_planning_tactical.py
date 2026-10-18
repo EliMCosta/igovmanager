@@ -868,7 +868,7 @@ def test_the_frozen_renewal_schedule_says_what_the_tab_says(planning_case):
 
 def test_legacy_manual_execution_counts_the_same_after_a_revision(planning_case, client):
     from governance.services.planning_workspace import execution_panel
-    from tests.integration.test_planning_execution_panel import _revise
+    from tests.support.planning_workspace import revise as _revise
 
     manager, _approver, cycle, _foundation, _need, revision, _action = planning_case
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")

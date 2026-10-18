@@ -13,6 +13,7 @@ from governance.models import (
 from governance.services.planning import create_monitoring_periods
 from governance.services.planning_workspace import execution_panel
 from tests.support.planning_workspace import planning_case as _planning_case
+from tests.support.planning_workspace import revise as _revise
 
 planning_case = _planning_case
 pytestmark = pytest.mark.django_db
@@ -59,19 +60,6 @@ def test_execution_panel_counts_budget_once_per_cycle(planning_case):
     # Tactical plans detail the strategy's envelopes, so strategic items stay out of the total.
     ICTPlan.objects.filter(pk=revision.plan_id).update(kind="STRATEGIC")
     assert execution_panel(manager, [cycle], today=in_year)["budget_planned"] == 0
-
-
-def _revise(revision, manager):
-    """A new approved revision of the plan, as approval leaves it: the old one superseded."""
-    from governance.services.planning import _supersede_approved_plan_revisions, create_plan_revision
-
-    successor = create_plan_revision(revision.plan, manager)
-    _supersede_approved_plan_revisions(revision.plan)
-    ICTPlanRevision.objects.filter(pk=successor.pk).update(state="APPROVED")
-    ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=successor)
-    successor.refresh_from_db()
-    create_monitoring_periods(successor)
-    return successor
 
 
 def test_execution_panel_keeps_the_approved_history_after_a_plan_revision(planning_case):

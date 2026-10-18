@@ -1276,11 +1276,16 @@ def test_a_pending_allocation_is_distributed_before_supplier_selection(planning_
 
 def test_the_plan_gate_ignores_appropriations_with_the_finance_module_off(planning_case, unit):
     from core.models import ModuleConfiguration
-    from tests.integration.test_finance import _appropriation
 
     *_, revision, _ = planning_case
     item = revision.planningbudgetitems.get()
-    appropriation = _appropriation(unit, fiscal_year=item.fiscal_year, amount=str(item.planned_amount - 1))
+    appropriation = m.BudgetAppropriation.objects.create(
+        fiscal_year=item.fiscal_year,
+        unit=unit,
+        code="IT-01",
+        name="IT services",
+        initial_amount=item.planned_amount - 1,
+    )
     m.PlanningBudgetItem.objects.filter(pk=item.pk).update(appropriation=appropriation)
     assert any("exceed appropriation" in str(issue) for issue in assurance.plan_issues(revision))
     ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["finance"]})

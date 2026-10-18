@@ -164,3 +164,21 @@ def charged(planning_case, contract_case):
     _approve_plan(revision, approver, **_decision("ATA-CONTRACT-BUDGET"))
     item = revision.planningbudgetitems.get()
     return manager, approver, revision, action, item, contract
+
+
+def revise(revision, manager):
+    """A new approved revision of the plan, as approval leaves it: the old one superseded."""
+    from governance.models import ICTPlan, ICTPlanRevision
+    from governance.services.planning import (
+        _supersede_approved_plan_revisions,
+        create_monitoring_periods,
+        create_plan_revision,
+    )
+
+    successor = create_plan_revision(revision.plan, manager)
+    _supersede_approved_plan_revisions(revision.plan)
+    ICTPlanRevision.objects.filter(pk=successor.pk).update(state="APPROVED")
+    ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=successor)
+    successor.refresh_from_db()
+    create_monitoring_periods(successor)
+    return successor
