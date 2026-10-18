@@ -2811,6 +2811,8 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
     )
     serializer_class = GovernanceRiskSerializer
     write_roles = (CapabilityCode.GOVERNANCE_MANAGE,)
+    # visible_risks scopes by the risk's unit or by a linked finding's program, as the risk list does.
+    analysis_scoped = True
 
     def get_queryset(self):
         from governance.services.institutional_risks import visible_risks

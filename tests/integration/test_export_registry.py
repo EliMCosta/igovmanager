@@ -207,3 +207,31 @@ def test_projection_export_takes_the_export_scope_and_audits_it(client, unit, ot
     event = AuditEvent.objects.filter(action="EXPORT", actor=user).latest("occurred_at")
     assert event.metadata["rows"] == 1
     assert event.metadata["unit_ids"] == [str(unit.pk)]
+
+
+def test_task_export_follows_the_selected_analysis_unit(unit, other_unit, user_factory):
+    from core.unit_scope import parse_scope
+
+    manager = user_factory(role=Role.PROJECT_MANAGER)
+    grant_work_management(manager)
+    mine = create_task(actor=manager, title="Renew certificates", unit=unit, assignee=manager)
+    create_task(actor=manager, title="Elsewhere", unit=other_unit, assignee=manager)
+    scope, _ = parse_scope(manager, {"scope_unit": str(unit.pk)})
+    export, _job = request_export(actor=manager, format=ExportFormat.CSV, resource="TASKS", scope=scope)
+    content = bytes(generate_export(export).content).decode("utf-8-sig")
+    assert "Renew certificates" in content and "Elsewhere" not in content
+    assert export.parameters["exported_ids"] == [str(mine.pk)]
+
+
+def test_risk_export_follows_the_selected_analysis_unit(unit, other_unit, user_factory):
+    from core.unit_scope import parse_scope
+    from tests.support.risk_governance import create_risk
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    mine = create_risk(unit, owner, code="R-MINE")
+    create_risk(other_unit, owner, code="R-THEIRS")
+    auditor = user_factory(role=Role.AUDITOR)
+    scope, _ = parse_scope(auditor, {"scope_unit": str(unit.pk)})
+    export, _job = request_export(actor=auditor, format=ExportFormat.CSV, resource="RISKS", scope=scope)
+    generate_export(export)
+    assert export.parameters["exported_ids"] == [str(mine.pk)]

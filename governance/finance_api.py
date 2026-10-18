@@ -157,9 +157,8 @@ class FinancialForecastViewSet(ScopedModelViewSet):
     serializer_class = FinancialForecastSerializer
     queryset = FinancialForecast.objects.all()
     write_roles = (BUDGET,)
-    analysis_scoped = (
-        True  # forecasts_for scopes contract forecasts by the contract, others by the appropriation
-    )
+    # forecasts_for scopes contract forecasts by the contract, others by the appropriation.
+    analysis_scoped = True
 
     def get_queryset(self):
         return finance.forecasts_for(self.request.user, _request_action(self, self.request) or "read")

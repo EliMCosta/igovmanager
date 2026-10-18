@@ -36,10 +36,10 @@ from governance.models import (
     FinancialForecast,
     MovementKind,
     PlanningProcurement,
-    Supplier,
     net_financial_amount,
 )
 from governance.services import finance
+from governance.services.contracts import scoped_suppliers
 from governance.services.exports import _xlsx
 from governance.services.finance_imports import COLUMNS, import_entries
 from governance.services.planning_access import hidden_action_ids
@@ -373,8 +373,9 @@ def entry_list(request: HttpRequest) -> HttpResponse:
     page = _page(
         request, apply_sort(entries, request, ENTRY_SORT_FIELDS, ("-occurred_on", "-created_at", "pk"))
     )
+    # The filter's label names only a supplier the user may read.
     supplier_name = (
-        Supplier.objects.filter(pk=supplier).values_list("legal_name", flat=True).first()
+        scoped_suppliers(request.user).filter(pk=supplier).values_list("legal_name", flat=True).first()
         if finance._is_uuid(supplier)
         else None
     )

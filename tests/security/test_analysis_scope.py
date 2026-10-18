@@ -378,3 +378,61 @@ def test_api_scope_keeps_the_units_direct_finance_records(client, user_factory, 
         url = f"/api/v1/management/finance/{path}/"
         assert client.get(url).json()["count"] == 2
         assert client.get(url, {"scope_unit": unit.pk, "scope_mode": "own"}).json()["count"] == 1
+
+
+def test_api_risk_list_keeps_risks_linked_to_findings_in_scope(client, user_factory, unit, other_unit):
+    # The risk list also shows another unit's risk raised from a finding of the selected unit.
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from compliance.models import (
+        ComplianceFinding,
+        ComplianceProgram,
+        ExternalAuditEngagement,
+        ExternalAuditReport,
+    )
+    from governance.grc_models import RiskInstitutionalOrigin
+    from tests.support.risk_governance import create_risk
+
+    today = timezone.localdate()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="LOCAL", name="Local", unit=unit)
+    engagement = ExternalAuditEngagement.objects.create(
+        program=program,
+        reference="AUD-1",
+        title="Audit",
+        audit_firm="External Audit",
+        scope="Program controls.",
+        starts_on=today - timedelta(days=10),
+        registered_by=manager,
+    )
+    report = ExternalAuditReport.objects.create(
+        engagement=engagement,
+        program=program,
+        reference="REL-1",
+        title="Report",
+        issuer="External Audit",
+        issued_on=today - timedelta(days=5),
+        received_on=today - timedelta(days=4),
+        response_due_date=today + timedelta(days=10),
+        file="compliance/external-audit-reports/report.pdf",
+        original_name="report.pdf",
+        mime_type="application/pdf",
+        size=1,
+        sha256="a" * 64,
+        registered_by=manager,
+    )
+    finding = ComplianceFinding.objects.create(
+        program=program, external_report=report, title="Control failure", description="Gap"
+    )
+    create_risk(unit, manager, code="R-OWN")
+    linked = create_risk(other_unit, manager, code="R-LINKED")
+    create_risk(other_unit, manager, code="R-OTHER")
+    RiskInstitutionalOrigin.objects.create(risk=linked, finding=finding)
+    client.force_login(manager)
+    params = {"scope_unit": unit.pk, "scope_mode": "own"}
+    page = client.get(reverse("management:risk-list"), params)
+    api = client.get("/api/v1/management/risks/", params).json()["results"]
+    assert {risk.code for risk in page.context["page"]} == {"R-OWN", "R-LINKED"}
+    assert {row["code"] for row in api} == {"R-OWN", "R-LINKED"}

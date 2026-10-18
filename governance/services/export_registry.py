@@ -16,7 +16,12 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.localization import format_date, format_money
 from core.models import CapabilityCode
-from core.permissions import action_capability_candidates, authorized_queryset, has_action_capability
+from core.permissions import (
+    action_capability_candidates,
+    apply_active_unit_scope,
+    authorized_queryset,
+    has_action_capability,
+)
 
 
 @dataclass(frozen=True)
@@ -46,7 +51,10 @@ def _task_records(user, parameters=None) -> QuerySet:
     from work.models import Task, TaskStatus, WorkPriority
     from work.permissions import task_queryset_for_user
 
-    queryset = task_queryset_for_user(user, Task.objects.filter(structure_type="ACTIVITY"))
+    # The task list's analysis scope (bound from the export's snapshot), as on the page.
+    queryset = apply_active_unit_scope(
+        task_queryset_for_user(user, Task.objects.filter(structure_type="ACTIVITY")), user
+    )
     queryset = authorized_queryset(
         queryset, user, roles=action_capability_candidates(CapabilityCode.TASKS_MANAGE, "export")
     )
