@@ -239,12 +239,14 @@ def django_db_modify_db_settings(django_db_modify_db_settings_parallel_suffix, d
     import fcntl
     import sqlite3
     import tempfile
-    from contextlib import closing
+    from contextlib import ExitStack, closing
     from pathlib import Path
 
     from django.apps import apps
     from django.core import management
     from django.db import connections
+
+    from tests.support.sqlite_template import remove_unused_templates
 
     original = management.call_command
 
@@ -256,25 +258,25 @@ def django_db_modify_db_settings(django_db_modify_db_settings_parallel_suffix, d
         digest = _migration_digest(app.path for app in apps.get_app_configs())
         template = Path(tempfile.gettempdir()) / f"govtic-test-template-{digest}.sqlite3"
         connection.ensure_connection()
+        # Shared until the session ends, so another digest's build leaves this template in place.
+        fcntl.flock(held.enter_context(open(f"{template}.use", "a")), fcntl.LOCK_SH)
+        _template.append(template)
         with open(f"{template}.lock", "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            if not template.exists():
+            if not template.exists() or template.stat().st_size == 0:
                 original(name, *args, **options)
                 partial = template.with_suffix(".partial")
                 with closing(sqlite3.connect(partial)) as target:
                     connection.connection.backup(target)
                 partial.replace(template)
-                for stale in template.parent.glob("govtic-test-template-*"):
-                    if not stale.name.startswith(template.name):
-                        stale.unlink(missing_ok=True)
-                _template.append(template)
+                remove_unused_templates(template)
                 return None
-        _template.append(template)
         _load_template(connection)
         return None
 
     management.call_command = call_command
-    yield
+    with ExitStack() as held:
+        yield
     management.call_command = original
 
 
@@ -282,14 +284,15 @@ _template: list = []  # the migrated SQLite template path, once the test DB is b
 
 
 def _load_template(connection):
-    import sqlite3
     from contextlib import closing
 
     from django.apps import apps
     from django.contrib.contenttypes.models import ContentType
     from django.core.management.sql import emit_post_migrate_signal
 
-    with closing(sqlite3.connect(_template[0])) as source:
+    from tests.support.sqlite_template import open_template
+
+    with closing(open_template(_template[0])) as source:
         source.backup(connection.connection)
     ContentType.objects.clear_cache()
     emit_post_migrate_signal(0, False, connection.alias, apps=apps, plan=[])
