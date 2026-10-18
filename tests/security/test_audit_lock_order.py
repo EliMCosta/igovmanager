@@ -383,6 +383,42 @@ def test_admin_contract_save_keeps_the_term_an_addendum_set_while_it_waited(cont
     )
 
 
+def test_admin_contract_save_keeps_the_renewal_reset_an_extension_made_while_it_waited(contract_case, rf):
+    """The renewal fields are editable in the admin, but one the user left alone comes from the committed row."""
+    from types import SimpleNamespace
+
+    from django.contrib import admin
+
+    actor, _, contract = contract_case
+    m.Contract.objects.filter(pk=contract.pk).update(renewal_decision="RENEW", renewal_started_at=TODAY)
+
+    def extension():
+        m.ContractInstrument.objects.create(
+            contract=m.Contract.objects.get(pk=contract.pk),
+            instrument_type="ADDENDUM",
+            sequence=1,
+            start_date=TODAY,
+            end_date=TODAY + timedelta(days=700),
+            value=Decimal("1000"),
+        )
+
+    request = rf.post("/admin/")
+    request.user = actor
+    edited = m.Contract.objects.get(pk=contract.pk)
+    edited.object = "Edited in the admin"
+    form = SimpleNamespace(
+        fields=dict.fromkeys(["object", "renewal_decision", "renewal_started_at"]), changed_data=["object"]
+    )
+    with commits_while_waiting_for_the_graph(extension, "governance.admin"):
+        admin.site._registry[m.Contract].save_model(request, edited, form, True)
+    contract.refresh_from_db()
+    assert (contract.object, contract.renewal_decision, contract.renewal_started_at) == (
+        "Edited in the admin",
+        "UNDECIDED",
+        None,
+    )
+
+
 def test_admin_monitoring_record_save_does_not_revert_a_submit_committed_while_it_waited(
     measured_contract, rf
 ):

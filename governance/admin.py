@@ -77,7 +77,8 @@ class IndicatorDataAdmin(GovernanceDataAdmin):
 
 class LockedSaveAdminMixin:
     """Lock, then re-read, as on the pages: Django admin loaded the record before the lock wait and saves every
-    column, so the fields its form does not edit come from the row committed meanwhile."""
+    column, so the fields its form does not edit, and those the user left unchanged, come from the row committed
+    meanwhile (a term extension resets the renewal decision, for example)."""
 
     def _check_locked(self, obj, locked):
         """Refuse the save when the row committed meanwhile (``locked``; None when adding) no longer allows it."""
@@ -90,7 +91,8 @@ class LockedSaveAdminMixin:
         self._check_locked(obj, locked)
         if locked is not None:
             fields = {field.name: field.attname for field in obj._meta.concrete_fields}
-            for name in self.get_readonly_fields(request, obj):
+            unchanged = set(form.fields) - set(form.changed_data) if form is not None else set()
+            for name in {*self.get_readonly_fields(request, obj), *unchanged}:
                 if name in fields:
                     setattr(obj, fields[name], getattr(locked, fields[name]))
         super().save_model(request, obj, form, change)
