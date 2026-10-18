@@ -264,7 +264,8 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
 
         from .reconciliation import reconcile_after_commit
 
-        if instance.entry_type in (FinancialEntryType.COMMITMENT, FinancialEntryType.REVERSAL):
+        # The task reads net commitments and the settlements that set the schedule's months; not payments.
+        if instance.entry_type not in (FinancialEntryType.PAYMENT, FinancialEntryType.ADJUSTMENT):
             reconcile_after_commit(_contract_task_user_ids(instance.contract_id))
     elif label in OPERATION_SOURCE_MODELS:
         field, active_state = OPERATION_ACTIVE_STATES[label]

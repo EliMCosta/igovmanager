@@ -110,6 +110,7 @@ def reconcile_after_commit(user_ids) -> None:
         return
     connection = transaction.get_connection()
     pending = getattr(connection, "_work_pending_reconciliation", None)
+    # Relies on run_on_commit entries being (savepoint ids, callback, robust): callback at index 1 (Django 5.x).
     if (
         pending
         and not pending["ran"]

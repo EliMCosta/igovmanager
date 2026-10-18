@@ -1939,3 +1939,25 @@ def test_a_contract_save_that_changes_nothing_a_task_reads_queues_no_reconciliat
         contract.current_end_date = timezone.localdate() + timedelta(days=30)
         contract.save()
     assert len(callbacks) == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+@pytest.mark.parametrize(
+    ("entry_type", "queued"),
+    [("PAYMENT", 0), ("ADJUSTMENT", 0), ("COMMITMENT", 1), ("SETTLEMENT", 1)],
+)
+def test_only_ledger_entries_a_task_reads_queue_a_reconciliation(
+    contract, unit, user_factory, django_capture_on_commit_callbacks, entry_type, queued
+):
+    """S11-06: the commitment task reads commitments, reversals and the settlements that set the schedule."""
+    from tests.support.contract_integrity import financial_entry
+
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    ContractAssignment.objects.create(contract=contract, role="MANAGER", name="Mgr", user=manager)
+    _dated_contract(contract, 100)
+    financial_entry(contract, "COMMITMENT", "100", "NE-0")
+    financial_entry(contract, "SETTLEMENT", "100", "NL-0")
+    with django_capture_on_commit_callbacks() as callbacks:
+        financial_entry(contract, entry_type, "10", "REF-1")
+    assert len(callbacks) == queued

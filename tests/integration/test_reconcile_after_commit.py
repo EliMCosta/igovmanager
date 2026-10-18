@@ -43,3 +43,17 @@ def test_the_next_transaction_registers_its_own_callback(django_capture_on_commi
         with django_capture_on_commit_callbacks(execute=True):
             reconcile_after_commit({2})
     assert [call.args[0] for call in sync.call_args_list] == [{1}, {2}]
+
+
+def test_a_callback_that_ran_is_not_joined_again():
+    from django.db import connection
+
+    with patch("work.reconciliation.reconcile_responsibilities", return_value={"failures": 0}) as sync:
+        reconcile_after_commit({1})
+        first = connection.run_on_commit[-1][1]
+        first()  # in a test transaction the entry stays listed after it ran
+        reconcile_after_commit({2})
+        second = connection.run_on_commit[-1][1]
+        second()
+    assert second is not first
+    assert [call.args[0] for call in sync.call_args_list] == [{1}, {2}]
