@@ -33,12 +33,12 @@ class SupplierStatus(models.TextChoices):
 
 
 class SupplierSanction(models.TextChoices):
-    """Administrative sanctions of Lei 14.133/2021, art. 156."""
+    """Administrative sanctions that can block a supplier; the legal basis is free text on the supplier."""
 
-    WARNING = "WARNING", gettext_lazy("Warning (art. 156, I)")
-    FINE = "FINE", gettext_lazy("Fine (art. 156, II)")
-    BARRED = "BARRED", gettext_lazy("Barred from bidding and contracting (art. 156, III)")
-    UNFIT = "UNFIT", gettext_lazy("Declaration of unfitness (art. 156, IV)")
+    WARNING = "WARNING", pgettext_lazy("supplier sanction", "Warning")
+    FINE = "FINE", gettext_lazy("Fine")
+    BARRED = "BARRED", gettext_lazy("Barred from bidding and contracting")
+    UNFIT = "UNFIT", gettext_lazy("Declaration of unfitness")
     OTHER = "OTHER", gettext_lazy("Other legal basis")
 
 

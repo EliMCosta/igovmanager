@@ -52,7 +52,17 @@ def glpi_connection():
         version=GLPIVersion.V10,
         app_token="app",
         user_token="user",
+        supplier_tax_country="BR",
     )
+
+
+@pytest.mark.django_db
+def test_glpi_connection_has_no_default_tax_country_and_requires_one(glpi_connection):
+    assert not GLPIConnection._meta.get_field("supplier_tax_country").has_default()
+    glpi_connection.supplier_tax_country = ""
+    with pytest.raises(ValidationError) as exc:
+        glpi_connection.full_clean()
+    assert "supplier_tax_country" in exc.value.message_dict
 
 
 @pytest.mark.django_db

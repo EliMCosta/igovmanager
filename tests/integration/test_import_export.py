@@ -490,6 +490,20 @@ def test_import_template_csv_header_matches_importer_and_example_row_validates(c
     assert row.status == ImportRowStatus.VALID, row.messages
     confirm_import(batch)
     assert Contract.objects.get().display_number == "123/2026"
+    assert 'filename="contracts-template.csv"' in response["Content-Disposition"]
+
+
+def test_import_template_example_and_hints_name_no_country_or_process_format():
+    import re
+
+    from governance.services.imports import TEMPLATE_EXAMPLE_ROW, import_column_guidance
+
+    assert TEMPLATE_EXAMPLE_ROW["tax_country"] == ""
+    assert not re.search(r"\d{5}\.\d{6}", TEMPLATE_EXAMPLE_ROW["procurement_process"])
+    assert not re.search(r"\d{5}\.\d{6}", TEMPLATE_EXAMPLE_ROW["payment_process"])
+    hints = {item["name"]: item["hint"] for item in import_column_guidance()}
+    assert "BR" not in hints["tax_country"]
+    assert not re.search(r"[À-ÿ]|Fornecedor|Nome do", " ".join(map(str, TEMPLATE_EXAMPLE_ROW.values())))
 
 
 @pytest.mark.django_db

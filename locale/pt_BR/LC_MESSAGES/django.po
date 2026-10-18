@@ -11538,17 +11538,18 @@ msgstr "Página organizacional"
 msgid "Blocked"
 msgstr "Bloqueada"
 
-msgid "Warning (art. 156, I)"
-msgstr "Advertência (art. 156, I)"
+msgctxt "supplier sanction"
+msgid "Warning"
+msgstr "Advertência"
 
-msgid "Fine (art. 156, II)"
-msgstr "Multa (art. 156, II)"
+msgid "Fine"
+msgstr "Multa"
 
-msgid "Barred from bidding and contracting (art. 156, III)"
-msgstr "Impedimento de licitar e contratar (art. 156, III)"
+msgid "Barred from bidding and contracting"
+msgstr "Impedimento de licitar e contratar"
 
-msgid "Declaration of unfitness (art. 156, IV)"
-msgstr "Declaração de inidoneidade (art. 156, IV)"
+msgid "Declaration of unfitness"
+msgstr "Declaração de inidoneidade"
 
 msgid "Other legal basis"
 msgstr "Outra base legal"
@@ -17460,8 +17461,8 @@ msgstr "Vigência do documento próxima do fim"
 msgid "The scheduled date is {value0}."
 msgstr "A data programada é {value0}."
 
-msgid "2-letter country code (e.g. BR)."
-msgstr "Código de país com 2 letras (ex.: BR)."
+msgid "2-letter code of the country that issued the tax identifier; required with it."
+msgstr "Código de 2 letras do país que emitiu o identificador fiscal; obrigatório com ele."
 
 msgid "Unit code; left blank, a new contract goes to the unassigned pool and an existing one keeps its unit."
 msgstr "Código da unidade; se em branco, um contrato novo vai para o pool não atribuído e um existente mantém sua unidade."

@@ -514,7 +514,7 @@ def import_template_csv(request: HttpRequest) -> HttpResponse:
     writer.writerow(TEMPLATE_HEADERS)
     writer.writerow([TEMPLATE_EXAMPLE_ROW[header] for header in TEMPLATE_HEADERS])
     response = HttpResponse("﻿" + output.getvalue(), content_type="text/csv; charset=utf-8")
-    response["Content-Disposition"] = 'attachment; filename="contratos-modelo.csv"'
+    response["Content-Disposition"] = 'attachment; filename="contracts-template.csv"'
     return response
 
 

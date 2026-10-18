@@ -314,7 +314,7 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
 
     @property
     def weighted_attainment(self) -> Decimal | None:
-        """Share of active IMR weight whose measurements this period are all MET.
+        """Share of active SLA indicator weight whose measurements this period are all MET.
 
         Frozen into ``evidence_snapshot['weighted_attainment']`` on approval, like
         ``calculated_deduction_amount`` freezes into ``deduction_amount``: once

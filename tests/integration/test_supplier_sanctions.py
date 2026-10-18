@@ -295,3 +295,24 @@ def test_supplier_list_does_not_call_a_finished_block_blocked(client, user_facto
     html = client.get("/manage/portfolio/suppliers/", {"status": "BLOCKED"}).content.decode()
     row = html.split("Blocked Ltd")[1].split("</tr>")[0]
     assert "Sanction period over" in row and ">Blocked<" not in row
+
+
+def test_sanction_labels_cite_no_national_law():
+    from governance.models import SupplierSanction
+
+    assert [str(label) for label in SupplierSanction.labels[:4]] == [
+        "Warning",
+        "Fine",
+        "Barred from bidding and contracting",
+        "Declaration of unfitness",
+    ]
+    assert "Lei" not in SupplierSanction.__doc__ and "art." not in SupplierSanction.__doc__
+
+
+def test_sanction_warning_keeps_its_own_translation():
+    from django.utils import translation
+
+    from governance.models import SupplierSanction
+
+    with translation.override("pt-br"):
+        assert str(SupplierSanction.WARNING.label) == "Advertência"

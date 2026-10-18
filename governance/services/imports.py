@@ -127,7 +127,8 @@ DECISION_MAP = {code: code for code in ContractRenewalDecision.values}
 # A contract reaches the closed phase only through its close action.
 PHASE_MAP = {code: code for code in ContractPhase.values if code != ContractPhase.CLOSED}
 REQUIRED_HEADERS = {"number", "supplier_name", "object"}
-# Spreadsheet placeholders meaning "no contract number yet".
+# Spreadsheet placeholders meaning "no contract number yet"; "SEM" and "SEM NÚMERO" are
+# Portuguese legacy input kept so old spreadsheets still import.
 UNNUMBERED_ALIASES = {"SEM", "S/N", "SEM NÚMERO", "N/A", "TBD"}
 UNASSIGNED_UNIT = "UNASSIGNED"
 
@@ -160,8 +161,8 @@ TEMPLATE_EXAMPLE_ROW = {
     "number": "123",
     "year": "2026",
     "supplier_name": "Example Supplier Ltd",
-    "tax_id": "11222333000181",
-    "tax_country": "BR",
+    "tax_id": "",
+    "tax_country": "",
     "object": "Technical support services",
     "unit": "TIC",
     "manager": "Manager Name",
@@ -171,8 +172,8 @@ TEMPLATE_EXAMPLE_ROW = {
     "status": ContractStatus.NORMAL,
     "renewal_decision": ContractRenewalDecision.UNDECIDED,
     "phase": ContractPhase.EXECUTION,
-    "procurement_process": "00001.000001/2026-00",
-    "payment_process": "00002.000001/2026-00",
+    "procurement_process": "PROC-0001",
+    "payment_process": "PAY-0001",
     "renewal_started": "FALSE",
     "start_date": "2026-01-01",
     "end_date": "2026-12-31",
@@ -188,7 +189,9 @@ def import_column_guidance() -> list[dict[str, Any]]:
     importer actually accepts.
     """
     hints = {
-        "tax_country": gettext("2-letter country code (e.g. BR)."),
+        "tax_country": gettext(
+            "2-letter code of the country that issued the tax identifier; required with it."
+        ),
         "unit": gettext(
             "Unit code; left blank, a new contract goes to the unassigned pool and an existing one keeps its unit."
         ),
@@ -302,7 +305,7 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
         messages.append(gettext("Absent company"))
         fatal = True
     unit = _text(raw.get("unit")).upper() or None
-    if unit == "SEM-AREA":
+    if unit == "SEM-AREA":  # Portuguese legacy spreadsheet token for "no unit"
         unit = UNASSIGNED_UNIT
     object_text = _text(raw.get("object"))
     if not object_text:

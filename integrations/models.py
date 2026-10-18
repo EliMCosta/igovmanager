@@ -45,9 +45,8 @@ class GLPIConnection(TimeStampedUUIDModel):
     )
     name = models.CharField(max_length=120, unique=True, verbose_name=gettext_lazy("Name"))
     base_url = models.URLField(verbose_name=gettext_lazy("GLPI base address"))
-    supplier_tax_country = models.CharField(
-        max_length=2, default="BR", verbose_name=gettext_lazy("Supplier tax country")
-    )
+    # No default: the issuing country is a deployment choice. Rows created before keep "BR".
+    supplier_tax_country = models.CharField(max_length=2, verbose_name=gettext_lazy("Supplier tax country"))
     version = models.CharField(
         max_length=4, choices=GLPIVersion.choices, verbose_name=gettext_lazy("GLPI version")
     )

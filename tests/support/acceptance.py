@@ -281,6 +281,7 @@ def _configure_glpi_connection() -> GLPIConnection:
             "base_url": base_url,
             "version": GLPIVersion.V10,
             "direction": SyncDirection.BIDIRECTIONAL,
+            "supplier_tax_country": "BR",
             "enabled": True,
             "verify_tls": True,
             "sync_interval_minutes": 15,
