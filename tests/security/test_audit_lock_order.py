@@ -351,3 +351,67 @@ def test_admin_save_refuses_a_contract_closed_while_it_waited(contract_case, rf)
         pytest.raises(PermissionDenied, match="A closed contract is read-only"),
     ):
         contract_admin.save_model(request, edited, None, True)
+
+
+def test_admin_contract_save_keeps_the_term_an_addendum_set_while_it_waited(contract_case, rf):
+    from django.contrib import admin
+
+    actor, _, contract = contract_case
+    end = TODAY + timedelta(days=700)
+
+    def addendum():
+        m.ContractInstrument.objects.create(
+            contract=m.Contract.objects.get(pk=contract.pk),
+            instrument_type="ADDENDUM",
+            sequence=1,
+            start_date=TODAY,
+            end_date=end,
+            value=Decimal("5000"),
+        )
+
+    request = rf.post("/admin/")
+    request.user = actor
+    edited = m.Contract.objects.get(pk=contract.pk)
+    edited.object = "Edited in the admin"
+    with commits_while_waiting_for_the_graph(addendum, "governance.admin"):
+        admin.site._registry[m.Contract].save_model(request, edited, None, True)
+    contract.refresh_from_db()
+    assert (contract.object, contract.current_end_date, contract.current_value) == (
+        "Edited in the admin",
+        end,
+        Decimal("5000"),
+    )
+
+
+def test_admin_monitoring_record_save_does_not_revert_a_submit_committed_while_it_waited(
+    measured_contract, rf
+):
+    from django.contrib import admin
+    from django.core.exceptions import PermissionDenied
+
+    from tests.support.contract_integrity import month_period
+
+    actor, contract, current, _ = measured_contract
+    review = m.ContractPerformanceReview.objects.create(
+        contract=contract,
+        prepared_by=actor,
+        **month_period(current.period_start),
+        summary="Draft",
+        gross_amount=Decimal("1000"),
+        recommendation="ACCEPT",
+    )
+
+    def submit():
+        m.ContractPerformanceReview.objects.filter(pk=review.pk).update(state="REVIEW")
+
+    request = rf.post("/admin/")
+    request.user = actor
+    edited = m.ContractPerformanceReview.objects.get(pk=review.pk)
+    edited.summary = "Edited while it was submitted"
+    with (
+        commits_while_waiting_for_the_graph(submit, "governance.admin"),
+        pytest.raises(PermissionDenied, match="Only editable monitoring records can be changed."),
+    ):
+        admin.site._registry[m.ContractPerformanceReview].save_model(request, edited, None, True)
+    review.refresh_from_db()
+    assert (review.state, review.summary) == ("REVIEW", "Draft")

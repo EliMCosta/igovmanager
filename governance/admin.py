@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import admin
+from django.utils.translation import gettext_lazy
 
 from core.admin import CapabilityAdminMixin
 from core.models import CapabilityCode
@@ -74,7 +75,28 @@ class IndicatorDataAdmin(GovernanceDataAdmin):
     read_capabilities = (CapabilityCode.INDICATORS_MANAGE, CapabilityCode.INDICATORS_REVIEW)
 
 
-class WorkflowReadOnlyMixin:
+class LockedSaveAdminMixin:
+    """Lock, then re-read, as on the pages: Django admin loaded the record before the lock wait and saves every
+    column, so the fields its form does not edit come from the row committed meanwhile."""
+
+    def _check_locked(self, obj, locked):
+        """Refuse the save when the row committed meanwhile (``locked``; None when adding) no longer allows it."""
+
+    def save_model(self, request, obj, form, change):
+        from work.project_services import lock_graph
+
+        lock_graph()
+        locked = type(obj).objects.select_for_update().get(pk=obj.pk) if change else None
+        self._check_locked(obj, locked)
+        if locked is not None:
+            fields = {field.name: field.attname for field in obj._meta.concrete_fields}
+            for name in self.get_readonly_fields(request, obj):
+                if name in fields:
+                    setattr(obj, fields[name], getattr(locked, fields[name]))
+        super().save_model(request, obj, form, change)
+
+
+class WorkflowReadOnlyMixin(LockedSaveAdminMixin):
     """The workflow sets these fields; editing them here would bypass reviewer segregation."""
 
     workflow_fields = (
@@ -88,10 +110,20 @@ class WorkflowReadOnlyMixin:
         "approved_at",
     )
     author_field = ""
+    locked_message = gettext_lazy("Only editable measurements can be changed.")
 
     def get_readonly_fields(self, request, obj=None):
         authored = (self.author_field,) if obj is not None and self.author_field else ()
         return (*super().get_readonly_fields(request, obj), *self.workflow_fields, *authored)
+
+    def _check_locked(self, obj, locked):
+        from django.core.exceptions import PermissionDenied
+
+        editable = {MeasurementState.DRAFT, MeasurementState.RETURNED}
+        # A submit or an approval committed while this save waited: the form was for an editable record.
+        if locked is not None and obj.state in editable and locked.state not in editable:
+            raise PermissionDenied(self.locked_message)
+        super()._check_locked(obj, locked)
 
 
 class IndicatorMeasurementDataAdmin(WorkflowReadOnlyMixin, IndicatorDataAdmin):
@@ -128,13 +160,14 @@ class SupplierEvaluationDataAdmin(WorkflowReadOnlyMixin, GovernanceDataAdmin):
         "action_completed_at",
     )
     author_field = "evaluator"
+    locked_message = gettext_lazy("Only editable evaluations can be changed.")
 
 
 class ContinuityExerciseDataAdmin(ContinuityDataAdmin):
     admin_unit_fields = ("plan__unit_id",)
 
 
-class OpenContractAdminMixin:
+class OpenContractAdminMixin(LockedSaveAdminMixin):
     """Closed contracts are read-only until reopened, as on their pages and in the API; viewing stays."""
 
     def _is_open(self, obj):
@@ -150,24 +183,22 @@ class OpenContractAdminMixin:
     def has_delete_permission(self, request, obj=None):
         return self._is_open(obj) and super().has_delete_permission(request, obj)
 
-    def save_model(self, request, obj, form, change):
+    def _check_locked(self, obj, locked):
         from django.core.exceptions import PermissionDenied, ValidationError
 
         from governance.services.contracts import ensure_contract_open
-        from work.project_services import lock_graph
 
         # The stored contract, and for a record the one it moves to: neither may be closed. Locked and
         # re-read as on the pages, so a close committed while this save waited refuses it.
         ids = {obj.pk if isinstance(obj, Contract) else obj.contract_id}
-        if change and not isinstance(obj, Contract):
-            ids.add(type(obj).objects.filter(pk=obj.pk).values_list("contract_id", flat=True).first())
-        lock_graph()
+        if locked is not None and not isinstance(obj, Contract):
+            ids.add(locked.contract_id)
         for contract in Contract.objects.select_for_update().filter(pk__in=ids - {None}).order_by("pk"):
             try:
                 ensure_contract_open(contract)
             except ValidationError as exc:
                 raise PermissionDenied(exc.messages[0]) from exc
-        super().save_model(request, obj, form, change)
+        super()._check_locked(obj, locked)
 
 
 class ContractInline(OpenContractAdminMixin, CapabilityAdminMixin, admin.TabularInline):
@@ -344,21 +375,16 @@ class FinancialEntryAdmin(InspectionDataAdmin):
 
 
 @admin.register(ContractPerformanceReview)
-class ContractPerformanceReviewAdmin(WorkflowReadOnlyMixin, InspectionDataAdmin):
+class ContractPerformanceReviewAdmin(WorkflowReadOnlyMixin, OpenContractAdminMixin, InspectionDataAdmin):
     author_field = "prepared_by"
+    locked_message = gettext_lazy("Only editable monitoring records can be changed.")
 
     def _is_open(self, obj):
-        # As on its page: a draft or returned record of a contract that is not closed.
-        return obj is None or (
-            obj.state in (MeasurementState.DRAFT, MeasurementState.RETURNED) and not obj.contract.is_closed
+        # As on its page: a draft or returned record of a contract that is not closed. Once submitted, the
+        # content is what the reviewer decides on; changes go through the workflow.
+        return super()._is_open(obj) and (
+            obj is None or obj.state in (MeasurementState.DRAFT, MeasurementState.RETURNED)
         )
-
-    # Once submitted, the content is what the reviewer decides on; changes go through the workflow.
-    def has_change_permission(self, request, obj=None):
-        return self._is_open(obj) and super().has_change_permission(request, obj)
-
-    def has_delete_permission(self, request, obj=None):
-        return self._is_open(obj) and super().has_delete_permission(request, obj)
 
 
 admin.site.register(GovernanceSettings, ReferenceDataAdmin)

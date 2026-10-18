@@ -888,6 +888,19 @@ def test_admin_only_views_a_closed_contract_and_its_records(user_factory, unit):
     contract.object = "Rewritten by admin"
     with pytest.raises(PermissionDenied, match="A closed contract is read-only"):
         contract_admin.save_model(request, contract, None, True)
+    # Nor does a new monitoring record reach it.
+    new_review = ContractPerformanceReview(
+        contract=contract,
+        period_start=date(2026, 2, 1),
+        period_end=date(2026, 2, 28),
+        prepared_by=staff,
+        summary="Added through the admin.",
+        gross_amount=1000,
+        recommendation="ACCEPT",
+    )
+    with pytest.raises(PermissionDenied, match="A closed contract is read-only"):
+        child_admins[review].save_model(request, new_review, None, False)
+    assert list(ContractPerformanceReview.objects.filter(contract=contract)) == [review]
     contract.refresh_from_db()
     assert contract.object == "Object"
     assert list(contract.instruments.values_list("instrument_type", flat=True)) == ["ORIGINAL"]
