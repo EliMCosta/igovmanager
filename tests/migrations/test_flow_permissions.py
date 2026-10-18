@@ -6,8 +6,9 @@ from django.db.migrations.executor import MigrationExecutor
 @pytest.mark.django_db(transaction=True)
 def test_existing_admin_gains_flow_access_on_upgrade_and_reapply():
     leaves = MigrationExecutor(connection).loader.graph.leaf_nodes()
-    previous = [(app, name) for app, name in leaves if app != "core"]
-    previous.append(("core", "0009_notification_preferences"))
+    # Core alone: Django unapplies the dependent migrations of other apps, so the database and the project
+    # state stay at the same core migration.
+    previous = [("core", "0009_notification_preferences")]
     codes = {
         f"settings.flows.{action}"
         for action in (

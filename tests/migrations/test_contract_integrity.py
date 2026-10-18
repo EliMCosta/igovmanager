@@ -117,9 +117,8 @@ def test_ledger_guards_follow_their_migration_and_return_after_a_table_rebuild()
         assert ledger_guarded_tables() == set(LEDGER_TABLES)
 
         # Below the ledger migration, reversing later schema changes restores identity guards only.
-        targets = [(app, migration) for app, migration in leaves if app != "governance"]
         MigrationExecutor(connection).migrate(
-            [*targets, ("governance", "0092_alter_contractperformancereview_gross_amount")]
+            [("governance", "0092_alter_contractperformancereview_gross_amount")]
         )
         assert not ledger_guarded_tables()
         assert "governance_financialentry" in protected_tables()
