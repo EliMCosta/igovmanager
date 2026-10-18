@@ -544,8 +544,13 @@ def portfolio(queryset, view="", history=False, *, scope=None):
     )
     if not history:
         queryset = queryset.exclude(action__plan_revision__state__in=["SUPERSEDED", "DISCARDED"])
-        # A need item copied into a later cycle is represented by its copy, as a revised action by its successor.
-        queryset = queryset.exclude(need__isnull=False, successors__in=scope.filter(need__isnull=False))
+        # A need item copied into a later cycle is represented by its copy, as a revised action by its successor,
+        # once no plan in force includes it: until the copy's plan is approved, or if it never is, it stays.
+        queryset = queryset.exclude(
+            need__isnull=False,
+            successors__in=scope.filter(need__isnull=False),
+            included_in_approved_plan=False,
+        )
     filters = {
         "planning": (
             Q(need__isnull=False) | Q(action__isnull=False) & ~Q(action__plan_revision__state="APPROVED")

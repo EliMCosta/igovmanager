@@ -877,16 +877,23 @@ def test_the_annual_review_points_cloned_action_items_at_the_cloned_need_items(p
     a2 = AcquisitionItem.objects.get(action__plan_revision=cloned, predecessor=a1)
     assert n2.predecessor == n1 and a2.source_item == n2
     assert a2.action.needs.filter(pk=n2.need_id).exists()
+    scope = items.scoped_items(manager)
+    # While the old plan is in force, the old need keeps its item, even beside a rejected copy.
+    assert n1 in execution.portfolio(scope.filter(need=need), "", scope=scope)
+    m.ICTPlanRevision.objects.filter(pk=cloned.pk).update(state="DISCARDED")
+    m.PlanningNeed.objects.filter(pk=n2.need_id).update(state="REJECTED")
+    assert n1 in execution.portfolio(scope.filter(need=need), "", scope=scope)
+    m.PlanningNeed.objects.filter(pk=n2.need_id).update(state="ACCEPTED")
     # Once the new plan is in force, the quantities count once: the old need item is represented by its copy.
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="SUPERSEDED")
     m.ICTPlanRevision.objects.filter(pk=cloned.pk).update(state="APPROVED")
-    scope = items.scoped_items(manager)
     stages = [
         (str(row["stage"]), row["count"])
         for row in execution.totals(execution.portfolio(scope, "", scope=scope))
         if str(row["stage"]) in ("In planning", "Planned")
     ]
     assert stages == [("Planned", 1)]
+    assert n1 not in execution.portfolio(scope.filter(need=need), "", scope=scope)
     assert not execution.portfolio(scope, "planning", scope=scope).exists()
 
     # Clones made before the fix are repaired, unless the cloned need holds two copies of the item.

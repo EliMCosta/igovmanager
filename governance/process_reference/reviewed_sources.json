@@ -17,7 +17,7 @@
     "governance/services/acquisition_execution.py#consume": "dd1c0c1c09244694a3f0f2414f2de7ed8525e996ee90ca026ae3437cf5a796b6",
     "governance/services/acquisition_execution.py#contract_ceiling": "b8ef8a6d0dbe8d684140035e72b8a1dd62a8cba3fb99ba62de302872ef65b8df",
     "governance/services/acquisition_execution.py#operate": "af3225e914b53b1ce44c88bdd302b4b0d14bf4f421386a9c3831be0159a2af26",
-    "governance/services/acquisition_execution.py#portfolio": "d3bde296d90c4679b623c139e6e4e0941f413c83400d3a3f9fd42d96c17b57b9",
+    "governance/services/acquisition_execution.py#portfolio": "ee17d37b189a34f390041b360ea12a5b815681ccc490057ce41ab046aacb8939",
     "governance/services/acquisition_execution.py#receipts_to_accept": "c24be3930489cf3d662a0139a4d3593c3f993f5ef2ff9fb2288c0c14360d77f6",
     "governance/services/acquisition_execution.py#reverse": "6ef7664bf0a36ec5963c6222a7ff366881f422e290db7542068d8f0d006a6d84",
     "governance/services/acquisition_execution.py#summary": "4b449e5e12e016e7097e701434aefea30fe5b2f2498888e94745692fdd2591fc",
