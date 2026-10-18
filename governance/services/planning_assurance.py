@@ -922,7 +922,12 @@ def procurement_issues(procurement):
         if not row.scope.strip() or row.amount <= 0:
             issues.append(_("Specify the authorized scope and positive annual amount."))
         # The pipeline spreads an allocation within its own year from the expected start: none would show.
-        if procurement.expected_start and row.fiscal_year < procurement.expected_start.year:
+        # Allocations are fixed from supplier selection on, so only earlier states are asked to fix it.
+        if (
+            procurement.state in {"PLANNED", "PREPARATION"}
+            and procurement.expected_start
+            and row.fiscal_year < procurement.expected_start.year
+        ):
             issues.append(
                 _(
                     "The allocation of action %(action)s for %(year)s falls before the expected contract start."

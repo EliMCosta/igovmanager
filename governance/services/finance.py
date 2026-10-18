@@ -425,19 +425,17 @@ def contract_schedule(contract, year: int, *, actual=None, overrides=None, today
 
 
 def _pipeline_rows(user, year: int, action: str = "read") -> list[dict]:
-    """Procurements not yet contracted spread their projected disbursement from the expected start.
+    """Procurements spread their projected disbursement from the expected start until contracted.
 
-    Until every lot is decided, the allocation less the schedules of the contracts already awarded stays
-    in the pipeline: a contract still without a valued, dated instrument schedules nothing.
+    The allocation less the schedules of the contracts already awarded stays in the pipeline until the
+    procurement is contracted and every awarded contract has a schedule (a valued, dated instrument).
     """
     today_month = current_month()
     procurements = _scoped(
         user,
         ("pipeline", action),
         lambda: scope_queryset(
-            m.PlanningProcurement.objects.exclude(state__in=["CONTRACTED", "CANCELLED"]).exclude(
-                demand__visibility="RESTRICTED"
-            ),
+            m.PlanningProcurement.objects.exclude(state="CANCELLED").exclude(demand__visibility="RESTRICTED"),
             user,
             "demand__unit_id",
             roles=roles(action, BUDGET),
@@ -454,19 +452,33 @@ def _pipeline_rows(user, year: int, action: str = "read") -> list[dict]:
         procurement__in=procurements.filter(pk__in=totals), contract__isnull=False
     ).values_list("procurement_id", "contract_id"):
         awarded[procurement_id].add(contract_id)
-    # ponytail: a contract awarded lots of several procurements counts in full against each of them;
-    # split its schedule by lot value if that case matters.
-    scheduled = {
-        contract.pk: sum((cell["value"] for cell in contract_schedule(contract, year)), ZERO)
-        for contract in m.Contract.objects.filter(pk__in=set().union(*awarded.values())).prefetch_related(
-            "instruments"
-        )
+    contracts = m.Contract.objects.filter(pk__in=set().union(*awarded.values())).prefetch_related(
+        "instruments"
+    )
+    with_term = {
+        contract.pk: contract
+        for contract in contracts
+        if contract_term(contract, contract.instruments.all())[0] is not None
     }
+    scheduled = {}
+
+    def schedule_total(contract_id):
+        # A contract without a schedule yet projects nothing: the allocation keeps its share.
+        if contract_id not in with_term:
+            return ZERO
+        if contract_id not in scheduled:
+            cells = contract_schedule(with_term[contract_id], year)
+            scheduled[contract_id] = sum((cell["value"] for cell in cells), ZERO)
+        return scheduled[contract_id]
+
     rows = []
     for procurement in procurements.filter(pk__in=totals).select_related("demand"):
-        remainder = totals[procurement.pk] - sum(
-            (scheduled[pk] for pk in awarded.get(procurement.pk, ())), ZERO
-        )
+        contract_ids = awarded.get(procurement.pk, set())
+        if procurement.state == "CONTRACTED" and contract_ids <= set(with_term):
+            continue
+        # ponytail: a contract awarded lots of several procurements counts in full against each of them;
+        # split its schedule by lot value if that case matters.
+        remainder = totals[procurement.pk] - sum((schedule_total(pk) for pk in contract_ids), ZERO)
         if remainder <= 0:
             continue
         first = date(year, 1, 1)

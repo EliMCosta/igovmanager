@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone, translation
 
-from core.models import AccessRole, Role, RoleAssignment
+from core.models import AccessRole, Capability, Role, RoleAssignment
 from governance import models as m
 from governance.services import finance, finance_imports
 from governance.templatetags.govtic import record_code
@@ -1877,7 +1877,7 @@ def test_an_adjusted_month_outside_the_dated_term_reaches_the_projection(unit, u
     assert finance.projection(reader, YEAR, finance.ACCRUAL)["total"] == Decimal("1000")
 
 
-def _awarded(planning_case, *, lots=1):
+def _procurement_with_lots(planning_case, *, lots=1):
     from tests.support.planning_value import investment, lot, procurement
 
     manager, *_ = planning_case
@@ -1890,7 +1890,7 @@ def _awarded(planning_case, *, lots=1):
 
 def test_an_awarded_contract_without_a_schedule_leaves_the_allocation_in_the_pipeline(planning_case):
     # Lot 2 still open: the procurement is not contracted yet.
-    manager, record, year = _awarded(planning_case, lots=2)
+    manager, record, year = _procurement_with_lots(planning_case, lots=2)
     supplier = m.Supplier.objects.create(legal_name="Awardee")
     contract = m.Contract.objects.create(
         number="AWARD-0", year=year, object="Lot", supplier=supplier, unit=record.demand.unit
@@ -1901,7 +1901,7 @@ def test_an_awarded_contract_without_a_schedule_leaves_the_allocation_in_the_pip
 
 
 def test_awarding_one_lot_of_two_keeps_the_rest_of_the_allocation_in_the_pipeline(planning_case):
-    manager, record, year = _awarded(planning_case, lots=2)
+    manager, record, year = _procurement_with_lots(planning_case, lots=2)
     contract = _contract(record.demand.unit, value="20000", number="LOT-1")
     m.ProcurementLot.objects.filter(procurement=record, number=1).update(state="AWARDED", contract=contract)
     [row] = finance._pipeline_rows(manager, year)
@@ -1969,12 +1969,64 @@ def test_a_pending_allocation_lifts_the_projection_cap_only_for_its_year(plannin
 def test_an_allocation_before_the_expected_start_year_is_flagged(planning_case):
     from governance.services import planning_assurance as assurance
 
-    _manager, record, year = _awarded(planning_case)
+    _manager, record, year = _procurement_with_lots(planning_case)
     flag = f"for {year} falls before the expected contract start"
     assert not [issue for issue in assurance.procurement_issues(record) if flag in issue]
     m.PlanningProcurement.objects.filter(pk=record.pk).update(expected_start=date(year + 1, 3, 1))
     record.refresh_from_db()
     assert [issue for issue in assurance.procurement_issues(record) if flag in issue]
+
+
+def _grant_every_capability(user):
+    role = AccessRole.objects.create(code="W33_ALL", name="Every capability")
+    role.capabilities.set(Capability.objects.all())
+    RoleAssignment.objects.create(user=user, role=role)
+
+
+def test_a_later_expected_start_does_not_block_the_award_after_supplier_selection(planning_case):
+    from governance.services import planning_assurance as assurance
+    from governance.services import planning_value as value
+
+    manager, record, year = _procurement_with_lots(planning_case)
+    _grant_every_capability(manager)
+    value.save_record(manager, record, {"state": "SELECTION"})
+    # Allocations are fixed from supplier selection on: the flag no longer applies.
+    m.PlanningProcurement.objects.filter(pk=record.pk).update(expected_start=date(year + 1, 3, 1))
+    record.refresh_from_db()
+    assert not [issue for issue in assurance.procurement_issues(record) if "expected contract start" in issue]
+    contract = _contract(record.demand.unit, number="LATE-START")
+    value.award_lot(manager, record.lots.get(), contract, "Best bid")
+    assert m.PlanningProcurement.objects.get(pk=record.pk).state == "CONTRACTED"
+
+
+def test_a_contracted_procurement_stays_in_the_pipeline_until_its_contract_has_a_schedule(
+    planning_case, monkeypatch
+):
+    from governance.services import planning_value as value
+
+    manager, record, year = _procurement_with_lots(planning_case)
+    monkeypatch.setattr(finance, "current_month", lambda: date(year, 1, 1))
+    _grant_every_capability(manager)
+    supplier = m.Supplier.objects.create(legal_name="Awardee")
+    contract = m.Contract.objects.create(
+        number="SINGLE-1", year=year, object="Lot", supplier=supplier, unit=record.demand.unit
+    )
+    value.save_record(manager, record, {"state": "SELECTION"})
+    value.award_lot(manager, record.lots.get(), contract, "Best bid")
+    assert m.PlanningProcurement.objects.get(pk=record.pk).state == "CONTRACTED"
+    data = finance.projection(manager, year, finance.ACCRUAL)
+    assert data["total"] == Decimal("60000")
+    assert [group[0] for group in data["groups"]] == ["pipeline"]
+    # Once the contract has a valued, dated instrument, its schedule takes over.
+    m.ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type="ORIGINAL",
+        sequence=0,
+        start_date=date(year, 1, 1),
+        end_date=date(year, 12, 31),
+        value=Decimal("50000"),
+    )
+    assert finance._pipeline_rows(manager, year) == []
 
 
 def test_the_payment_term_moves_each_accrual_month_by_whole_months(unit, user_factory, monkeypatch):
