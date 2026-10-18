@@ -576,7 +576,7 @@ def test_service_agreement_cannot_prepare_monitoring_on_a_closed_contract(releas
     approve_measurement(record.measurement, s["reviewer"])
     Contract.objects.filter(pk=contract.pk).update(status="CLOSED", active=False)
     agreement.refresh_from_db()
-    with pytest.raises(ValidationError, match="Closed contracts are read-only"):
+    with pytest.raises(ValidationError, match="A closed contract is read-only"):
         services.prepare_contract_review(
             actor=s["actor"],
             agreement=agreement,

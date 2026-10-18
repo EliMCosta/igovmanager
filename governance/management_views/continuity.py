@@ -623,7 +623,7 @@ def continuity_reassign(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={plan.owner_id, plan.submitted_by_id},
         )
         reassign_continuity_plan(plan, request.user, reviewer, reason=reason)
-        messages.success(request, gettext("Reviewer of the amended plan."))
+        messages.success(request, gettext("Reviewer changed."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:continuity-detail", pk=pk)

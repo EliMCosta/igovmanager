@@ -411,7 +411,7 @@ def _import_rows(content: bytes) -> list[tuple[int, dict[str, str]]]:
                     continue
                 if len(values) != len(headers):
                     raise ValidationError(
-                        gettext("The {value0} line has {value1} fields; {value2} were expected.").format(
+                        gettext("Line {value0} has {value1} fields; {value2} were expected.").format(
                             value0=number, value1=len(values), value2=len(headers)
                         )
                     )

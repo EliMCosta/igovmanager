@@ -4335,7 +4335,7 @@ class PlanningBudgetExecution(TimeStampedUUIDModel):
         decimal_places=4,
         default=0,
         validators=[MinValueValidator(0)],
-        verbose_name=gettext_lazy("Compromised value"),
+        verbose_name=gettext_lazy("Committed value"),
     )
     executed_amount = MoneyField(
         max_digits=20,

@@ -46,7 +46,7 @@ class ImportLimitExceeded(ValidationError):
 def _check_import_time():
     deadline = _import_deadline.get()
     if deadline is not None and time.monotonic() >= deadline:
-        raise ImportLimitExceeded("Import processing deadline exceeded.")
+        raise ImportLimitExceeded(gettext("Import processing deadline exceeded."))
 
 
 # The statement and lock limits are set this much shorter than what remains and set again once this old, so no
@@ -103,7 +103,7 @@ def bounded_import(fn):
                     current = ImportBatch.objects.get(pk=batch.pk)
                     if current.status != ImportStatus.COMPLETED:
                         current.status = ImportStatus.FAILED
-                        current.error = "Import exceeded its processing or database limits."
+                        current.error = gettext("Import exceeded its processing or database limits.")
                         current.source_content = None
                         current.save(update_fields=["status", "error", "source_content", "updated_at"])
             raise
@@ -457,12 +457,12 @@ def _csv_rows(content: bytes) -> tuple[list[str], list[tuple[int, list[str]]]]:
                     continue
                 if len(values) != len(headers):
                     raise ValidationError(
-                        gettext("The {value0} line has {value1} fields; {value2} were expected.").format(
+                        gettext("Line {value0} has {value1} fields; {value2} were expected.").format(
                             value0=f"{row_number}", value1=f"{len(values)}", value2=f"{len(headers)}"
                         )
                     )
                 if len(rows) >= settings.MAX_IMPORT_ROWS:
-                    raise ImportLimitExceeded("CSV exceeds the maximum number of data rows.")
+                    raise ImportLimitExceeded(gettext("CSV exceeds the maximum number of data rows."))
                 rows.append((row_number, values))
         except csv.Error as exc:
             raise ValidationError(
@@ -789,7 +789,7 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
     if batch.status != ImportStatus.VALIDATED:
         raise ValidationError(gettext("The batch is not ready for confirmation."))
     if batch.rows.count() > settings.MAX_IMPORT_ROWS:
-        raise ImportLimitExceeded("CSV exceeds the maximum number of data rows.")
+        raise ImportLimitExceeded(gettext("CSV exceeds the maximum number of data rows."))
     if batch.rows.filter(status=ImportRowStatus.INVALID).exists():
         raise ValidationError(gettext("Correct or remove invalid lines before confirming."))
     batch.status = ImportStatus.PROCESSING

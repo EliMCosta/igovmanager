@@ -412,9 +412,9 @@ def test_money_scale_does_not_invalidate_historical_approval():
 @pytest.mark.parametrize(
     "flag,issue",
     [
-        ("require_procurement_reference", "procurement process"),
+        ("require_procurement_reference", "procurement reference"),
         ("require_technical_reviewer", "technical reviewer"),
-        ("require_administrative_reviewer", "Administrative reviewer"),
+        ("require_administrative_reviewer", "administrative reviewer"),
     ],
 )
 def test_additional_contract_requirements_are_independent(flag, issue):
@@ -813,6 +813,39 @@ BANNED_MSGIDS = {
     "Pending forwardings and diligence",
     "Please inform only the official link.",
     "management:continuity-exercise-edit",
+    # English calques of Portuguese in contracts, suppliers and finance (audit 2026-10-17, S12-01/03).
+    "Deferred action",
+    "Ready by",
+    "Approving evaluation",
+    "Compromised value",
+    "Imped",
+    "suppliers prevented",
+    "My acting",
+    "No enrollment",
+    "Release date",
+    "Social reason, fantasy name or tax identification",
+    "Reviewer of the amended assessment.",
+    "Reviewer of the amended plan.",
+    "Report the period total before deductions.",
+    "Report the last day of the evaluated period.",
+    "Report the official contract number.",
+    "Measurement allocated for revision: {value0}",
+    "Review pending review: {value0}",
+    "Closed contracts are read-only; reopen it to make changes.",
+    "There is a committed amount not yet recognized of {value0}.",
+    "The {value0} line has {value1} fields; {value2} were expected.",
+    "Contact service",
+    "Scheduling contact",
+    "Improvement plan",
+    "Measurements shall end within the monitoring period.",
+    "All connected measurements shall be approved.",
+    "All measurements shall belong to indicators of this contract.",
+    "Supplier assessment",
+    "Performance assessments",
+    "Create an assessment of this contract",
+    "Returned assessment: {value0}",
+    "Approved assessment: {value0}",
+    "Assessment allocated for review: {value0}",
 }
 # Machine back-translations of Portuguese (achado, vencido, escalada, vínculo, quadro, agrupador...).
 BANNED_PATTERNS = [
@@ -841,6 +874,10 @@ BANNED_PATTERNS = [
     r"\bauthoris",
     r"\bsynchronis",
     r"\benrolment\b",
+    r"\bappraisers?\b",
+    r"\bfantasy name\b",
+    r"\bsocial reason\b",
+    r"\bcalculation memory\b",
     r"\bcannot be excluded\b",
 ]
 

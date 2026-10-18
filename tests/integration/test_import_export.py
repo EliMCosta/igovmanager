@@ -1156,7 +1156,7 @@ def test_import_refuses_a_row_matching_a_closed_contract(unit, user_factory):
     batch = stage_csv(content, "closed.csv", user_factory(role=Role.ADMIN))
     row = batch.rows.get()
     assert row.status == ImportRowStatus.INVALID
-    assert "Closed contracts are read-only; reopen it to make changes." in row.messages
+    assert "A closed contract is read-only; reopen it to make changes." in row.messages
     with pytest.raises(ValidationError, match="invalid lines"):
         confirm_import(batch)
     contract.refresh_from_db()

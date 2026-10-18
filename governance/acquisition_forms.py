@@ -282,6 +282,7 @@ class OperationForm(ExecutionForm):
 
 class ConsumptionForm(ExecutionForm):
     field_labels = {**ExecutionForm.field_labels, "effective_on": _("Receipt date")}
+    field_descriptions = {**ExecutionForm.field_descriptions, "amount": _("Enter the amount received.")}
 
     def default_currency(self):
         # Receipts are checked against the limits in force, so they take their currency.

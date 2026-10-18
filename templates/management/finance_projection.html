@@ -1,6 +1,6 @@
 {% extends "management/base.html" %}
 {% load i18n govtic %}
-{% block title %}{% if basis == 'cash' %}{% translate "Projected cash flow" %}{% else %}{% translate "Projected accrual budget" %}{% endif %}{% endblock %}
+{% block title %}{% if basis == 'cash' %}{% translate "Cash flow" %}{% else %}{% translate "Accrual projection" %}{% endif %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">

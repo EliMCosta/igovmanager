@@ -1042,7 +1042,7 @@ def report_xlsx(report) -> bytes:
             (gettext("Start date"), 12, lambda row: row["start_date"], DATE_FORMAT),
             end,
             days,
-            (gettext("Amendments"), 10, lambda row: row["amendments"], None),
+            (gettext("Addenda"), 10, lambda row: row["amendments"], None),
             *money_columns,
             (gettext("Paid (%)"), 9, lambda row: _share(row["paid_share"]), SHARE_FORMAT),
             (gettext("Manager"), 28, joined("managers"), None),

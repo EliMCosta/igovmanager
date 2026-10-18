@@ -1210,7 +1210,7 @@ class SupplierEvaluation(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Compliance (1–5)"),
     )
     findings = models.TextField(verbose_name=gettext_lazy("Findings"))
-    action_plan = models.TextField(blank=True, verbose_name=gettext_lazy("Improvement plan"))
+    action_plan = models.TextField(blank=True, verbose_name=gettext_lazy("Action plan"))
     action_due = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Action deadline"))
     state = models.CharField(
         max_length=12,
@@ -1322,7 +1322,7 @@ class SupplierEvaluation(TimeStampedUUIDModel):
             approving = same_assignment and previous.state == EvaluationState.REVIEW
         if validate_evaluator:
             if not approving and not self.evaluator.is_active:
-                raise ValidationError({"evaluator": gettext("The selected appraiser is not active.")})
+                raise ValidationError({"evaluator": gettext("The selected evaluator is not active.")})
             if not has_action_capability(
                 self.evaluator,
                 CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
@@ -1341,7 +1341,7 @@ class SupplierEvaluation(TimeStampedUUIDModel):
             raise ValidationError({"action_due": gettext("An action plan needs its deadline.")})
         if self.state == EvaluationState.APPROVED and not self.approved_by_id:
             raise ValidationError(
-                {"approved_by": gettext("An approved assessment shall record the approval authority.")}
+                {"approved_by": gettext("An approved evaluation must record the approval authority.")}
             )
         completion_values = [
             self.action_responsible_id,
@@ -1381,7 +1381,7 @@ class SupplierEvaluation(TimeStampedUUIDModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.state == EvaluationState.APPROVED:
-            raise ValidationError(gettext("Approved assessments cannot be deleted."))
+            raise ValidationError(gettext("Approved evaluations cannot be deleted."))
         return super().delete(*args, **kwargs)
 
     @property

@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.db.models import F, Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
 from rest_framework import decorators, mixins, permissions, response, serializers, viewsets
 
@@ -380,7 +381,7 @@ class AcquisitionItemSerializer(serializers.ModelSerializer):
             self.instance is None
             and sum(bool(values.get(k)) for k in ("contract", "action", "need", "lot")) != 1
         ):
-            raise serializers.ValidationError("Select exactly one need, action, lot or contract.")
+            raise serializers.ValidationError(gettext("Select exactly one need, action, lot or contract."))
         return values
 
     def create(self, values):
@@ -563,7 +564,7 @@ class ItemViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, ReadViewSet)
         if item.contract_id:
             sources["contract-ceiling"] = item.contract.acquisition_ceilings
         if kind not in sources:
-            raise serializers.ValidationError("Unknown history kind.")
+            raise serializers.ValidationError(gettext("Unknown history kind."))
         rows = self.paginate_queryset(sources[kind].order_by("-effective_on", "-created_at").values())
         return self.get_paginated_response(
             [

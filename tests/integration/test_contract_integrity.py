@@ -469,7 +469,7 @@ def test_closed_contract_takes_no_new_records(client, contract_case):
     assert refused_post(client.post(reverse("management:contract-review-delete", args=[draft.pk])))
     assert client.delete(f"/api/v1/portfolio/contracts/performance-reviews/{draft.pk}/").status_code == 400
     assert ContractPerformanceReview.objects.filter(pk=draft.pk).exists()
-    with pytest.raises(ValidationError, match="Closed contracts are read-only"):
+    with pytest.raises(ValidationError, match="A closed contract is read-only"):
         submit_contract_review(draft, actor, actor)
 
 

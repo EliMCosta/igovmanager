@@ -266,7 +266,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       await expect(page.locator('[data-filter-count]')).toHaveText('1');
       const reviewApplied = await applications('contract-reviews');
       await page.locator('.filter-toggle').click();
-      await page.getByLabel('My acting').uncheck();
+      await page.getByLabel('Assigned to me').uncheck();
       await expect.poll(() => reviewApplied.length).toBe(1);
       expect(new URL(reviewApplied[0]).searchParams.getAll('mine')).toEqual(['0']);
       for (const width of [320, 1440]) {

@@ -1110,7 +1110,7 @@ def reassign_measurement(
         reviewer,
         key=f"measurement-reassigned:{measurement.pk}:{measurement.updated_at.isoformat()}:{reviewer.pk}",
         title=format_lazy(
-            gettext_lazy("Measurement allocated for revision: {value0}"),
+            gettext_lazy("Measurement allocated for review: {value0}"),
             value0=f"{measurement.indicator.code}",
         ),
         message=reason,
@@ -1130,7 +1130,7 @@ def _review_measurement_conflicts(review, period_start, period_end, measurements
     """Out-of-period and cross-review reuse checks shared by submission and form validation."""
     errors = []
     if any(not period_start <= item.period_end <= period_end for item in measurements):
-        errors.append(gettext("Measurements shall end within the monitoring period."))
+        errors.append(gettext("Measurements must end within the monitoring period."))
     if (
         ContractPerformanceReview.objects.exclude(pk=review.pk)
         .filter(measurements__in=measurements, state__in=[MeasurementState.REVIEW, MeasurementState.APPROVED])
@@ -1149,9 +1149,9 @@ def _contract_review_totals(review):
         .order_by("pk")
     )
     if any(item.state != MeasurementState.APPROVED for item in measurements):
-        raise ValidationError(gettext("All connected measurements shall be approved."))
+        raise ValidationError(gettext("All connected measurements must be approved."))
     if any(item.indicator.contract_id != review.contract_id for item in measurements):
-        raise ValidationError(gettext("All measurements shall belong to indicators of this contract."))
+        raise ValidationError(gettext("All measurements must belong to indicators of this contract."))
     conflicts = _review_measurement_conflicts(review, review.period_start, review.period_end, measurements)
     if conflicts:
         raise ValidationError(conflicts[0])
@@ -1396,7 +1396,7 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
             gettext_lazy("Monitoring record approved: {value0}"),
             value0=f"{review.contract.display_number}",
         ),
-        message=gettext_lazy("The calculation memory was approved and frozen."),
+        message=gettext_lazy("The calculation record was approved and frozen."),
         link=reverse("management:contract-detail", kwargs={"pk": review.contract_id}),
     )
     record_transition(review, actor, "APPROVE")
@@ -1699,10 +1699,10 @@ def submit_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer) 
         reviewer,
         key=f"supplier-evaluation-submitted:{evaluation.pk}:{evaluation.submitted_at.isoformat()}",
         title=format_lazy(
-            gettext_lazy("Review pending review: {value0}"), value0=f"{evaluation.supplier.legal_name}"
+            gettext_lazy("Evaluation awaiting review: {value0}"), value0=f"{evaluation.supplier.legal_name}"
         ),
         message=format_lazy(
-            gettext_lazy("{value0} submitted the supplier's assessment."),
+            gettext_lazy("{value0} submitted the supplier evaluation."),
             value0=actor.get_full_name() or actor.get_username(),
         ),
         link=reverse("management:supplier-evaluation-detail", kwargs={"pk": evaluation.pk}),
@@ -1742,7 +1742,7 @@ def return_supplier_evaluation(evaluation: SupplierEvaluation, actor, *, reason:
         evaluation.evaluator,
         key=f"supplier-evaluation-returned:{evaluation.pk}:{evaluation.returned_at.isoformat()}",
         title=format_lazy(
-            gettext_lazy("Returned assessment: {value0}"), value0=f"{evaluation.supplier.legal_name}"
+            gettext_lazy("Returned evaluation: {value0}"), value0=f"{evaluation.supplier.legal_name}"
         ),
         message=reason,
         link=reverse("management:supplier-evaluation-detail", kwargs={"pk": evaluation.pk}),
@@ -1780,9 +1780,9 @@ def approve_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> Suppli
         evaluation.evaluator,
         key=f"supplier-evaluation-approved:{evaluation.pk}",
         title=format_lazy(
-            gettext_lazy("Approved assessment: {value0}"), value0=f"{evaluation.supplier.legal_name}"
+            gettext_lazy("Approved evaluation: {value0}"), value0=f"{evaluation.supplier.legal_name}"
         ),
-        message=gettext_lazy("The supplier's assessment was approved and became immutable."),
+        message=gettext_lazy("The supplier evaluation was approved and became immutable."),
         link=reverse("management:supplier-evaluation-detail", kwargs={"pk": evaluation.pk}),
     )
     record_transition(evaluation, actor, "APPROVE")
@@ -1883,7 +1883,7 @@ def reassign_supplier_evaluation(
         reviewer,
         key=f"supplier-evaluation-reassigned:{evaluation.pk}:{evaluation.updated_at.isoformat()}:{reviewer.pk}",
         title=format_lazy(
-            gettext_lazy("Assessment allocated for review: {value0}"),
+            gettext_lazy("Evaluation allocated for review: {value0}"),
             value0=f"{evaluation.supplier.legal_name}",
         ),
         message=reason,

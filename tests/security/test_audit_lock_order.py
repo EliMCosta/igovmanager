@@ -34,7 +34,7 @@ measured_contract = _measured_contract
 pytestmark = [pytest.mark.django_db, pytest.mark.locale("en")]
 TODAY = timezone.localdate()
 TOPOLOGY_LOCK = 734_821_048
-CLOSED_MESSAGE = "Closed contracts are read-only; reopen it to make changes."
+CLOSED_MESSAGE = "A closed contract is read-only; reopen it to make changes."
 
 
 def _close(actor, contract):

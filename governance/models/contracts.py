@@ -82,8 +82,8 @@ class Supplier(TimeStampedUUIDModel):
         limit_choices_to={"kind": ReferenceValueKind.SUPPLIER_CATEGORY},
         verbose_name=gettext_lazy("Category"),
     )
-    service_contact = models.TextField(blank=True, verbose_name=gettext_lazy("Contact service"))
-    escalation_contact = models.TextField(blank=True, verbose_name=gettext_lazy("Scheduling contact"))
+    service_contact = models.TextField(blank=True, verbose_name=gettext_lazy("Service desk contact"))
+    escalation_contact = models.TextField(blank=True, verbose_name=gettext_lazy("Escalation contact"))
     notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
     sanction = models.CharField(
         max_length=12,
@@ -452,7 +452,7 @@ class Contract(TimeStampedUUIDModel):
         profile = profile or organization_settings()
         issues: list[str] = []
         if not self.number:
-            issues.append(Issue(gettext("Contract number"), section="record"))
+            issues.append(Issue(gettext("contract number"), section="record"))
         if not self.supplier_id:
             issues.append(Issue(gettext("supplier"), section="record"))
         elif profile.require_tax_id and not self.supplier.tax_id:
@@ -460,7 +460,7 @@ class Contract(TimeStampedUUIDModel):
         if not self.unit_id:
             issues.append(Issue(gettext("unit"), section="record"))
         if profile.require_procurement_reference and not self.procurement_process:
-            issues.append(Issue(gettext("procurement process"), section="record"))
+            issues.append(Issue(gettext("procurement reference"), section="record"))
         if not self.current_end_date:
             issues.append(Issue(gettext("duration"), section="instrument"))
         if self.current_value is None:
@@ -479,7 +479,7 @@ class Contract(TimeStampedUUIDModel):
             profile.require_administrative_reviewer
             and ContractAssignmentRole.ADMINISTRATIVE_INSPECTOR not in roles
         ):
-            issues.append(Issue(gettext("Administrative reviewer"), section="assignment"))
+            issues.append(Issue(gettext("administrative reviewer"), section="assignment"))
         return issues
 
     def has_supplier_history(self) -> bool:
@@ -803,7 +803,7 @@ class ContractInstrument(TimeStampedUUIDModel):
         if self.instrument_type == InstrumentType.APOSTILLE and self.end_date:
             raise ValidationError({"end_date": gettext("An administrative change has no end date.")})
         if self.start_date and self.end_date and self.end_date < self.start_date:
-            raise ValidationError({"end_date": gettext("The end date cannot precede the initial date.")})
+            raise ValidationError({"end_date": gettext("The end date cannot precede the start date.")})
         if self.instrument_type == InstrumentType.ORIGINAL and self.sequence != 0:
             raise ValidationError({"sequence": gettext("The original contract must have a zero sequence.")})
 
@@ -929,7 +929,7 @@ class FinancialEntry(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="financial_entries",
-        verbose_name=gettext_lazy("Execution monitoring"),
+        verbose_name=gettext_lazy("Contract execution monitoring"),
         help_text=gettext_lazy(
             "Recognized obligations only: the approved monitoring that accepted the delivery."
         ),

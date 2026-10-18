@@ -1041,7 +1041,7 @@ def test_a_closed_contract_refuses_new_terms_ceilings_items_and_operations(
     )
     with translation.override("en"):
         for attempt in refused:
-            with pytest.raises(ValidationError, match="Closed contracts are read-only"):
+            with pytest.raises(ValidationError, match="A closed contract is read-only"):
                 attempt()
     assert item.supply_terms.count() == 1 and not item.operations.exists()
     assert AcquisitionItem.objects.filter(contract=item.contract).count() == 1
@@ -1091,7 +1091,7 @@ def test_a_closed_contract_without_its_closing_record_refuses_receipts(reviewer,
 
     formalize(manager, item, instrument)
     Contract.objects.filter(pk=item.contract_id).update(status="CLOSED", active=False)
-    with translation.override("en"), pytest.raises(ValidationError, match="Closed contracts are read-only"):
+    with translation.override("en"), pytest.raises(ValidationError, match="A closed contract is read-only"):
         receipt(reviewer, item, effective_on=date(2026, 1, 15))
     assert not item.consumptions.exists()
 

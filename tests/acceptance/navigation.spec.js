@@ -179,7 +179,7 @@ test("inspectors and editors enter the consolidated lists directly", async ({
   await login(page, "fabio.fiscal");
   let response = await page.goto("/manage/portfolio/contracts/performance-reviews/");
   expect(response.status()).toBe(200);
-  await expect(page.getByLabel("My acting")).toBeChecked();
+  await expect(page.getByLabel("Assigned to me")).toBeChecked();
   if (await page.locator("details.filter-options:not([open]) > summary").count()) await page.locator("details.filter-options:not([open]) > summary").click();
   await expect(page.getByLabel("Status")).toBeVisible();
   await expect(page.locator("#content").getByLabel("Unit", { exact: true })).toBeVisible();

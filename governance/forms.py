@@ -347,7 +347,7 @@ FIELD_LABELS = {
     "warning_value": gettext_lazy("Attention limit"),
     "webhook_secret": gettext_lazy("Webhook secret"),
     "budget_item": gettext_lazy("Budget item"),
-    "committed_amount": gettext_lazy("Compromised value"),
+    "committed_amount": gettext_lazy("Committed value"),
     "covered_units": gettext_lazy("Units concerned"),
     "diagnosis_visibility": gettext_lazy("Visibility of diagnosis"),
     "executed_amount": gettext_lazy("Executed value"),
@@ -531,11 +531,8 @@ FIELD_DESCRIPTIONS = {
     "effective_from": gettext_lazy("Enter the date from which the revision takes effect."),
     "effective_to": gettext_lazy("Tell the end of the term when it is."),
     "enabled": gettext_lazy("Specify whether the integration should perform synchronizations."),
-    "entry_type": gettext_lazy(
-        "Select whether the release is commitment, recognition of obligation, payment or adjustment."
-    ),
     "escalation_contact": gettext_lazy("Enter who to contact when support needs to be escalated."),
-    "evaluator": gettext_lazy("Select the person responsible for the supplier’s assessment."),
+    "evaluator": gettext_lazy("Select the person responsible for the supplier evaluation."),
     "exercise_type": gettext_lazy("Select the type of test that will validate the plan."),
     "external_reference": gettext_lazy(
         "Enter the internal or GLPI reference. Leave empty to generate a local reference."
@@ -544,7 +541,7 @@ FIELD_DESCRIPTIONS = {
     "findings": gettext_lazy("Register the facts, problems and opportunities identified in the evaluation."),
     "frequency": gettext_lazy("Select how often the obligation must be fulfilled."),
     "glpi_url": gettext_lazy("Please enter the direct address of the change in GLPI."),
-    "gross_amount": gettext_lazy("Report the period total before deductions."),
+    "gross_amount": gettext_lazy("Enter the period total before deductions."),
     "impact": gettext_lazy("Rate the inherent impact if the risk occurs, from 1 to 5."),
     "implementation_notes": gettext_lazy(
         "Record the result of the change and the conclusions of the post-implementation review."
@@ -579,7 +576,7 @@ FIELD_DESCRIPTIONS = {
         "Please enter the number of the administrative process used for payments."
     ),
     "penalty_terms": gettext_lazy("Describe the penalties provided for in the event of non-compliance."),
-    "period_end": gettext_lazy("Report the last day of the evaluated period."),
+    "period_end": gettext_lazy("Enter the last day of the evaluated period."),
     "period_start": gettext_lazy("Enter the first day of the evaluated period."),
     "periodicity": gettext_lazy("Select how often the indicator should be measured."),
     "phase": gettext_lazy("Select the current stage of the contractual cycle."),
@@ -1519,7 +1516,7 @@ class ReferenceValueForm(StyledModelForm):
 
 class ContractForm(StyledModelForm):
     field_descriptions = {
-        "number": gettext_lazy("Report the official contract number."),
+        "number": gettext_lazy("Enter the official contract number."),
         "renewal_decision": gettext_lazy(
             "Recorded in the renewal window. Any decision other than “Not decided” rests on an approved "
             "performance evaluation of this contract from the last 12 months."
@@ -1612,7 +1609,7 @@ class ContractForm(StyledModelForm):
                         "unit": self.instance.unit_id,
                     }
                 ),
-                gettext("Create an assessment of this contract"),
+                gettext("Create an evaluation of this contract"),
             )
         self.fields["renewal_decision"].choices = [
             (ContractRenewalDecision.UNDECIDED, ContractRenewalDecision.UNDECIDED.label),
@@ -1777,7 +1774,7 @@ class FinancialEntryForm(StyledModelForm):
     )
 
     field_labels = {
-        "occurred_on": gettext_lazy("Release date"),
+        "occurred_on": gettext_lazy("Entry date"),
         # The contract page and the ledger warnings call the monitoring record by this name.
         "performance_review": gettext_lazy("Contract execution monitoring"),
     }
@@ -1785,7 +1782,7 @@ class FinancialEntryForm(StyledModelForm):
         "budget_item": "",  # the model help text explains it; the shared one speaks of monitoring periods
         "occurred_on": gettext_lazy("Please state the date on which the financial entry occurred."),
         "fiscal_year": gettext_lazy(
-            "Leave blank to use the year of the release date or, for a recognized obligation or payment, the year of the commitment it executes."
+            "Leave blank to use the year of the entry date or, for a recognized obligation or payment, the year of the commitment it executes."
         ),
     }
 
@@ -1819,9 +1816,7 @@ class FinancialEntryForm(StyledModelForm):
             contract_id=self.instance.contract_id,
             entry_type__in=["COMMITMENT", "SETTLEMENT", "PAYMENT"],
         ).exclude(pk=self.instance.pk)
-        self.fields["entry_type"].help_text = gettext(
-            "Use Reversal to undo an identified entry. Adjustments change the available balance only."
-        )
+        self._describe_entry_types()
         if self.instance.contract_id:
             contract = self.instance.contract
             self.fields["amount"].help_text = gettext(
@@ -1867,6 +1862,16 @@ class FinancialEntryForm(StyledModelForm):
                 if name in self.fields:
                     self.fields[name].disabled = True
             self.fields["entry_type"].help_text = gettext(RECORDED_ENTRY_MESSAGE)
+
+    def _describe_entry_types(self) -> None:
+        """One hint, naming only what the type list offers (a closed contract or a direct expense takes no adjustment)."""
+        if FinancialEntryType.ADJUSTMENT in {value for value, _label in self.fields["entry_type"].choices}:
+            hint = gettext(
+                "Use Reversal to undo an identified entry. Adjustments change the available balance only."
+            )
+        else:
+            hint = gettext("Use Reversal to undo an identified entry.")
+        self.fields["entry_type"].help_text = hint
 
     def _commitment_chosen(self) -> bool:
         """The credit left is for commitments: payments and reversals do not draw on it."""
@@ -1975,6 +1980,8 @@ class DirectFinancialEntryForm(FinancialEntryForm):
         self.fields["entry_type"].choices = [
             choice for choice in self.fields["entry_type"].choices if choice[0] != "ADJUSTMENT"
         ]
+        if self.instance._state.adding:
+            self._describe_entry_types()
         self.fields["supplier"].queryset = Supplier.objects.order_by("legal_name")
         self.fields["description"].required = True
         self._limit_appropriations(appropriations)
@@ -4388,6 +4395,8 @@ class BudgetMovementForm(StyledModelForm):
 
 class FinancialForecastForm(StyledModelForm):
     """A contract's adjusted month, or spending expected without a contract."""
+
+    field_descriptions = {"amount": gettext_lazy("Enter the amount expected for this month.")}
 
     period = month_field(
         gettext_lazy("Accrual month"),

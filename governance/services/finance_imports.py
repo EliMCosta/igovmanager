@@ -85,7 +85,7 @@ def parse(content: bytes) -> list[tuple[int, dict[str, str]]]:
                     continue
                 if len(values) != len(headers):
                     raise ValidationError(
-                        gettext("The {value0} line has {value1} fields; {value2} were expected.").format(
+                        gettext("Line {value0} has {value1} fields; {value2} were expected.").format(
                             value0=number, value1=len(values), value2=len(headers)
                         )
                     )
@@ -108,15 +108,13 @@ def parse(content: bytes) -> list[tuple[int, dict[str, str]]]:
     )
 
 
-def _date(value: str, label: str, *, month=False) -> date | None:
+def _date(value: str, invalid: str, *, month=False) -> date | None:
     if not value:
         return None
     try:
         return date.fromisoformat(f"{value}-01" if month else value)
     except ValueError as exc:
-        raise ValidationError(
-            gettext("Invalid {value0}: {value1}.").format(value0=label, value1=value)
-        ) from exc
+        raise ValidationError(invalid.format(value0=value)) from exc
 
 
 def _build(user, data: dict[str, str], hidden_actions: set) -> m.FinancialEntry:
@@ -133,7 +131,7 @@ def _build(user, data: dict[str, str], hidden_actions: set) -> m.FinancialEntry:
         raise ValidationError(gettext("Invalid amount: {value0}.").format(value0=data["amount"])) from exc
     if not amount.is_finite():
         raise ValidationError(gettext("Invalid amount: {value0}.").format(value0=data["amount"]))
-    occurred_on = _date(data["occurred_on"], gettext("date"))
+    occurred_on = _date(data["occurred_on"], gettext("Invalid date: {value0}."))
     if data.get("fiscal_year", "") and not (data["fiscal_year"].isascii() and data["fiscal_year"].isdigit()):
         raise ValidationError(gettext("Invalid fiscal year: {value0}.").format(value0=data["fiscal_year"]))
     entry = m.FinancialEntry(
@@ -144,7 +142,9 @@ def _build(user, data: dict[str, str], hidden_actions: set) -> m.FinancialEntry:
         process_reference=data.get("process_reference", ""),
         notes=data.get("notes", ""),
         description=data.get("description", ""),
-        accrual_period=_date(data.get("accrual_month", ""), gettext("accrual month"), month=True),
+        accrual_period=_date(
+            data.get("accrual_month", ""), gettext("Invalid accrual month: {value0}."), month=True
+        ),
     )
     if number := data.get("contract", ""):
         if not current_availability().enabled("contracts-register"):

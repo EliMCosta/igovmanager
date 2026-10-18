@@ -39,9 +39,9 @@
   <form method="post" enctype="multipart/form-data" novalidate data-track-unsaved{% if contract_review_form %} data-contract-review{% endif %}{% if form_kind == 'glpi' %} data-glpi-form data-version="{{ form_version }}"{% endif %}>
     {% csrf_token %}
     {% if contract_review_form %}
-    <p>{% translate "Choose the reference month to load its eligible approved measurements." %}</p>
-    <button class="ui-button ui-button-secondary" type="submit" name="action" value="load_measurements" formnovalidate>{% translate "Load measurements for the month" %}</button>
-    <p data-measurement-error role="alert" hidden>{% translate "Could not load measurements. Check the month and try again before saving." %}</p>
+    <p>{% translate "Choose the period to load its eligible approved measurements." %}</p>
+    <button class="ui-button ui-button-secondary" type="submit" name="action" value="load_measurements" formnovalidate>{% translate "Load measurements for the period" %}</button>
+    <p data-measurement-error role="alert" hidden>{% translate "Could not load measurements. Check the period and try again before saving." %}</p>
     {% endif %}
     {% if form.schedule_preview %}{% include "management/_schedule_preview.html" with preview=form.schedule_preview %}{% endif %}
     {% if deduction_rows %}

@@ -132,7 +132,7 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
     labels = {
         "action-required": gettext("Approved evaluations pending action"),
         "overdue": gettext("overdue supplier actions"),
-        "latest-approved": gettext("last assessment approved by supplier, unit and contract"),
+        "latest-approved": gettext("last evaluation approved by supplier, unit and contract"),
     }
     filters = list_filter_context(
         clear_url=reverse("management:supplier-evaluation-list"),
@@ -143,7 +143,7 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
                 "q",
                 gettext("Search"),
                 query,
-                placeholder=gettext("Supplier, unit or appraiser"),
+                placeholder=gettext("Supplier, unit or evaluator"),
             ),
             choice_filter(
                 "focus",
@@ -151,7 +151,7 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
                 focus,
                 [
                     ("action-required", gettext("Pending action")),
-                    ("overdue", gettext("Deferred action")),
+                    ("overdue", gettext("Overdue action")),
                     ("latest-approved", gettext("Last approved by supplier, unit and contract")),
                 ],
                 empty_label=gettext("Full history"),
@@ -313,7 +313,7 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
             *SUPPLIER_EVALUATION_ROLES,
         )
         _check_editable(evaluation, request.user)
-    # "Create an assessment of this contract" arrives with the contract, supplier and unit; the
+    # "Create an evaluation of this contract" arrives with the contract, supplier and unit; the
     # supplier picker re-requests the page with its choice to narrow the contracts.
     initial = {
         k: request.GET[k]
@@ -430,7 +430,7 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
         {
             "form": form,
             **_draft_evidence(form, request.user),
-            "title": gettext_lazy("Supplier assessment"),
+            "title": gettext_lazy("Supplier evaluation"),
             "cancel_url": (
                 reverse("management:supplier-evaluation-detail", args=[evaluation.pk])
                 if evaluation
@@ -522,7 +522,7 @@ def supplier_evaluation_reassign(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={evaluation.evaluator_id},
         )
         reassign_supplier_evaluation(evaluation, request.user, reviewer, reason=reason)
-        messages.success(request, gettext("Reviewer of the amended assessment."))
+        messages.success(request, gettext("Reviewer changed."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:supplier-evaluation-detail", pk=pk)

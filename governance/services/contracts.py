@@ -594,7 +594,7 @@ def close_contract_warnings(contract: Contract) -> list[Issue]:
     if committed > settled:
         warnings.append(
             Issue(
-                gettext("There is a committed amount not yet recognized of {value0}.").format(
+                gettext("A committed amount of {value0} is not yet recognized.").format(
                     value0=format_money(committed - settled)
                 ),
                 url=f"{detail}#contract-financial",
@@ -1011,7 +1011,7 @@ def _new_procurement_follow_up(contract, demand, user):
 def ensure_contract_open(contract: Contract) -> None:
     """Closed contracts are read-only until reopened; only their ledger keeps settling (FinancialEntry.clean)."""
     if contract.is_closed:
-        raise ValidationError(gettext("Closed contracts are read-only; reopen it to make changes."))
+        raise ValidationError(gettext("A closed contract is read-only; reopen it to make changes."))
 
 
 @transaction.atomic

@@ -572,7 +572,16 @@ def accrual_rows(user, year: int, action: str = "read") -> list[dict]:
     direct_keys = {key for key in by_payee if key[0] == "direct"} | set(direct_forecasts)
     suppliers = m.Supplier.objects.in_bulk({key[1] for key in direct_keys})
     appropriations = m.BudgetAppropriation.objects.in_bulk({key[2] for key in direct_keys})
-    for key in sorted(direct_keys, key=lambda key: (str(suppliers.get(key[1], "")), str(key[2]))):
+
+    def direct_order(key):
+        supplier, appropriation = suppliers.get(key[1]), appropriations.get(key[2])
+        return (
+            supplier.legal_name if supplier else "",
+            appropriation.code if appropriation else "",
+            str(key),
+        )
+
+    for key in sorted(direct_keys, key=direct_order):
         cells = []
         for month in year_months(year):
             if month in by_payee.get(key, {}):
@@ -766,7 +775,7 @@ def carried_over(user, year: int) -> list[dict]:
     rows = []
     keys = set(committed) | set(settled_before)
     payees = _payees(payee for payee, _fiscal_year in keys)
-    for payee, fiscal_year in sorted(keys, key=lambda key: (key[1], str(key[0][1]))):
+    for payee, fiscal_year in sorted(keys, key=lambda key: (key[1], payees[key[0]][0], str(key[0]))):
         key = (payee, fiscal_year)
         opening = committed.get(key, ZERO) - paid_before.get(key, ZERO)
         if opening <= 0:

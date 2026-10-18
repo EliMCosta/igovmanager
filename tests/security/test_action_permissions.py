@@ -883,10 +883,10 @@ def test_admin_only_views_a_closed_contract_and_its_records(user_factory, unit):
         assert not model_admin.has_delete_permission(request, item)
     # Saving straight through the admin is refused as well: an addendum and a rewritten contract.
     addendum = ContractInstrument(contract=contract, instrument_type="ADDENDUM", sequence=1, value=9999)
-    with pytest.raises(PermissionDenied, match="Closed contracts are read-only"):
+    with pytest.raises(PermissionDenied, match="A closed contract is read-only"):
         child_admins[instrument].save_model(request, addendum, None, False)
     contract.object = "Rewritten by admin"
-    with pytest.raises(PermissionDenied, match="Closed contracts are read-only"):
+    with pytest.raises(PermissionDenied, match="A closed contract is read-only"):
         contract_admin.save_model(request, contract, None, True)
     contract.refresh_from_db()
     assert contract.object == "Object"

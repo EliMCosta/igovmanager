@@ -16,7 +16,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext
 
 from core.forms import picker_label
 from core.list_filters import (
@@ -706,7 +706,7 @@ def supplier_list(request: HttpRequest) -> HttpResponse:
     page = _page(request, queryset)
     focus_labels = {
         "visible": gettext("all visible suppliers"),
-        "blocked": gettext("suppliers prevented"),
+        "blocked": gettext("blocked suppliers"),
     }
     filters = list_filter_context(
         clear_url=reverse("management:supplier-list"),
@@ -717,13 +717,16 @@ def supplier_list(request: HttpRequest) -> HttpResponse:
                 "q",
                 gettext("Search"),
                 query,
-                placeholder=gettext("Social reason, fantasy name or tax identification"),
+                placeholder=gettext("Legal name, trade name or tax identifier"),
             ),
             choice_filter(
                 "focus",
                 gettext("Focus"),
                 focus,
-                [("visible", gettext("Visible in my scope")), ("blocked", gettext("Imped"))],
+                [
+                    ("visible", gettext("Visible in my scope")),
+                    ("blocked", pgettext("supplier status", "Blocked")),
+                ],
                 empty_label=gettext("Everyone in my scope"),
             ),
         ],

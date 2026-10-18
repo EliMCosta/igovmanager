@@ -699,8 +699,14 @@ def forecast_edit(request: HttpRequest, pk=None) -> HttpResponse:
 def forecast_delete(request: HttpRequest, pk) -> HttpResponse:
     forecast = get_object_or_404(finance.forecasts_for(request.user, "delete"), pk=pk)
     _check_action_unit(request.user, _forecast_unit(forecast), "delete", BUDGET)
+    # Only a contract's adjusted month had a generated amount that comes back.
+    message = (
+        gettext("Adjustment removed; the generated amount applies again.")
+        if forecast.contract_id
+        else gettext("Forecast removed.")
+    )
     forecast.delete()
-    messages.success(request, gettext("Forecast removed; the generated amount applies again."))
+    messages.success(request, message)
     return redirect(_safe_next(request, reverse("management:finance-accrual")))
 
 

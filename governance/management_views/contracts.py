@@ -676,7 +676,7 @@ def assignment_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
         return []
 
     return _contract_child(
-        request, pk, ContractAssignmentForm, gettext("Owner"), child_pk, after_save=designated
+        request, pk, ContractAssignmentForm, gettext("Responsible person"), child_pk, after_save=designated
     )
 
 
@@ -1164,7 +1164,7 @@ def contract_review_approve(request: HttpRequest, pk) -> HttpResponse:
     )
     try:
         approve_contract_review(review, request.user)
-        messages.success(request, gettext("Monitoring record approved and calculation memory frozen."))
+        messages.success(request, gettext("Monitoring record approved and calculation record frozen."))
     except ValidationError as exc:
         messages.error(request, "; ".join(exc.messages))
     return _contract_review_redirect(request, review)

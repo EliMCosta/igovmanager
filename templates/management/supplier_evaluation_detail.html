@@ -13,7 +13,7 @@
     </div>
   </div>
   <div class="page-header-actions">{% audit_history_link evaluation %}
-    {% url 'management:supplier-evaluation-edit' evaluation.pk as edit_url %}{% url 'management:supplier-evaluation-submit' evaluation.pk as submit_url %}{% url 'management:supplier-evaluation-return' evaluation.pk as return_url %}{% url 'management:supplier-evaluation-approve' evaluation.pk as approve_url %}{% url 'management:supplier-evaluation-reassign' evaluation.pk as reassign_url %}{% include "management/_workflow_controls.html" with workflow=workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label=_("Approving evaluation") csrf_token=csrf_token only %}
+    {% url 'management:supplier-evaluation-edit' evaluation.pk as edit_url %}{% url 'management:supplier-evaluation-submit' evaluation.pk as submit_url %}{% url 'management:supplier-evaluation-return' evaluation.pk as return_url %}{% url 'management:supplier-evaluation-approve' evaluation.pk as approve_url %}{% url 'management:supplier-evaluation-reassign' evaluation.pk as reassign_url %}{% include "management/_workflow_controls.html" with workflow=workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label=_("Approve evaluation") csrf_token=csrf_token only %}
     {% if evaluator_choices is not None %}<details class="workflow-action">
       <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Change evaluator" %}</summary>
       <form method="post" action="{% scope_link %}{% url 'management:supplier-evaluation-evaluator' evaluation.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}

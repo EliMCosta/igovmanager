@@ -673,7 +673,7 @@ def test_close_warnings_separate_unrecognized_from_unpaid_amounts(contract):
     for entry_type, amount in (("COMMITMENT", "500"), ("SETTLEMENT", "300"), ("PAYMENT", "100")):
         _ledger_entry(contract, entry_type, amount)
     warnings = [str(issue) for issue in close_contract_warnings(contract)]
-    assert f"There is a committed amount not yet recognized of {format_money(Decimal('200'))}." in warnings
+    assert f"A committed amount of {format_money(Decimal('200'))} is not yet recognized." in warnings
     assert f"There is a recognized amount not yet paid of {format_money(Decimal('200'))}." in warnings
 
 
@@ -841,7 +841,7 @@ def test_closed_contract_page_names_no_next_responsible_and_only_offers_settleme
     client.force_login(manager)
     html = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
     assert "Contract closed" in html and "Next in charge:" not in html
-    assert 'aria-label="Add financial entry"' not in html and "Record settlement" in html
+    assert 'aria-label="Add financial entry"' not in html and "Add entry" in html
 
 
 @pytest.mark.django_db
