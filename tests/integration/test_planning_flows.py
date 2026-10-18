@@ -1279,3 +1279,16 @@ def test_a_draft_submitted_under_the_earlier_hash_can_still_be_decided(planning_
     _approve_plan(revision, approver, **_decision("ATA-LEGACY"))
     revision.refresh_from_db()
     assert revision.state == ICTPlanRevisionState.APPROVED
+
+
+@pytest.mark.django_db
+def test_a_revision_that_hands_an_action_to_a_namesake_is_deliberated_again(planning_case, user_factory):
+    manager, approver, revision, revised, action = _approved_and_revised(planning_case)
+    new_action = revised.planningactions.get(code=action.code)
+    namesake = user_factory(superuser=True)
+    namesake.first_name, namesake.last_name = action.owner.first_name, action.owner.last_name
+    namesake.save()
+    PlanningAction.objects.filter(pk=new_action.pk).update(owner=namesake)
+    # Full names repeat: the hash reads the owner, as the comparison does.
+    assert _plan_content_hash(revised) != revision.content_hash
+    assert submit_plan_revision(revised, manager, approver).state == ICTPlanRevisionState.APPRAISAL

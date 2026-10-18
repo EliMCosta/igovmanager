@@ -333,6 +333,9 @@ def _hash_by_identity(payload, revision):
     for row in payload.get("actions", []):
         row.pop("solution_id", None)
         action = links.get(row.get("id"))
+        if action is not None and "owner" in row:
+            # Full names repeat: the owner counts as the user, as the comparison reads it.
+            row["owner"] = str(action.owner_id or "")
         for name in ACTION_LINKS:
             # Names and contract numbers repeat: the records themselves, which a copy shares.
             if action is not None and name in row:
