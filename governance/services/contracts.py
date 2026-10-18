@@ -634,8 +634,8 @@ def unlinked_settlement_warning(contract_id, period) -> str | None:
     references = entries.filter(entry_type=FinancialEntryType.SETTLEMENT).values_list("reference", flat=True)
     return gettext(
         "A recognized obligation of {value0} for {value1} was already recorded without the monitoring "
-        "({value2}). If it is the same one, link that entry instead: edit it and choose this monitoring "
-        "under “{value3}”."
+        "({value2}). If it is the same one, reverse it and record the obligation linked to this "
+        "monitoring under “{value3}”."
     ).format(
         value0=format_money(recorded),
         value1=month_text(period),
@@ -661,7 +661,7 @@ def unrecognized_review_warning(contract_id, period) -> str | None:
         if pending > 0:
             return gettext(
                 "The approved monitoring of {value0} still has {value1} to recognize. If this obligation "
-                "recognizes it, edit it and choose that monitoring under “{value2}”."
+                "recognizes it, reverse it and record the obligation linked to that monitoring under “{value2}”."
             ).format(value0=month_text(period), value1=format_money(pending), value2=MONITORING_FIELD)
     return None
 

@@ -1797,6 +1797,14 @@ class FinancialEntryForm(StyledModelForm):
         super().__init__(*args, **kwargs)
 
         self.fields["fiscal_year"].required = False
+        contract = self.instance.contract if self.instance.contract_id else None
+        if self.instance._state.adding and contract is not None and contract.is_closed:
+            # Refused on submit anyway (FinancialEntry.clean): do not offer what a closed contract cannot take.
+            self.fields["entry_type"].choices = [
+                choice
+                for choice in self.fields["entry_type"].choices
+                if choice[0] not in {FinancialEntryType.COMMITMENT, FinancialEntryType.ADJUSTMENT}
+            ]
         if self.initial.get("entry_type") == FinancialEntryType.SETTLEMENT:
             # A prefilled settlement leaves the reference to the document that recognizes it.
             self.fields["reference"].widget.attrs["placeholder"] = gettext("Settlement number")

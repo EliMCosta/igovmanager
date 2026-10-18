@@ -11840,8 +11840,9 @@ msgstr "Selecione um empenho, uma liquidação ou um pagamento original."
 msgid "The original entry must belong to this contract."
 msgstr "O lançamento original deve pertencer a este contrato."
 
-msgid "The reversal exceeds the remaining amount of the original entry."
-msgstr "O estorno excede o valor restante do lançamento original."
+#, python-brace-format
+msgid "The reversal exceeds the remaining amount of the original entry. Available: {value0}."
+msgstr "O estorno excede o valor restante do lançamento original. Disponível: {value0}."
 
 msgid ""
 "The reversal would leave less committed than recognized, or less recognized "
@@ -56811,12 +56812,12 @@ msgid "Start the renewal flow"
 msgstr "Iniciar o fluxo de renovação"
 
 #, python-brace-format
-msgid "A recognized obligation of {value0} for {value1} was already recorded without the monitoring ({value2}). If it is the same one, link that entry instead: edit it and choose this monitoring under “{value3}”."
-msgstr "Já existe uma obrigação reconhecida de {value0} para {value1}, registrada sem o acompanhamento ({value2}). Se for a mesma, vincule esse lançamento em vez de criar outro: edite-o e escolha este acompanhamento em “{value3}”."
+msgid "A recognized obligation of {value0} for {value1} was already recorded without the monitoring ({value2}). If it is the same one, reverse it and record the obligation linked to this monitoring under “{value3}”."
+msgstr "Já existe uma obrigação reconhecida de {value0} para {value1}, registrada sem o acompanhamento ({value2}). Se for a mesma, estorne-o e registre a obrigação vinculada a este acompanhamento em “{value3}”."
 
 #, python-brace-format
-msgid "The approved monitoring of {value0} still has {value1} to recognize. If this obligation recognizes it, edit it and choose that monitoring under “{value2}”."
-msgstr "O acompanhamento aprovado de {value0} ainda tem {value1} a reconhecer. Se esta obrigação o reconhece, edite-a e escolha esse acompanhamento em “{value2}”."
+msgid "The approved monitoring of {value0} still has {value1} to recognize. If this obligation recognizes it, reverse it and record the obligation linked to that monitoring under “{value2}”."
+msgstr "O acompanhamento aprovado de {value0} ainda tem {value1} a reconhecer. Se esta obrigação o reconhece, estorne-a e registre a obrigação vinculada a esse acompanhamento em “{value2}”."
 
 msgid "Evidence (optional)"
 msgstr "Evidências (opcional)"
@@ -71306,3 +71307,10 @@ msgstr "Use a ação reassign-evaluator para trocar o avaliador."
 
 msgid "A node linked to a record follows that record; change the record instead."
 msgstr "Um nó vinculado a um registro acompanha esse registro; altere o registro."
+
+msgid "A reversal cannot be dated before its original entry."
+msgstr "Um estorno não pode ser datado antes do lançamento original."
+
+#, python-brace-format
+msgid "Several budget items match {value0}; fill in the budget category or record this expense on screen."
+msgstr "Vários itens de orçamento correspondem a {value0}; informe a categoria do orçamento ou registre esta despesa na tela."

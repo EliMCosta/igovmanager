@@ -187,7 +187,9 @@ def _build(user, data: dict[str, str], hidden_actions: set) -> m.FinancialEntry:
         }
         years = list(dict.fromkeys([blank_fiscal_year(fields, entry.contract), occurred_on.year]))
     fiscal_year = years[0]
-    if code := data.get("appropriation", ""):
+    # A reversal charges what its original charged: no code of its row decides that.
+    reversing = bool(data.get("reversal_of", ""))
+    if (code := data.get("appropriation", "")) and not reversing:
         found = appropriations_for(user, "create").filter(code=code, fiscal_year__in=years)
         entry.appropriation = min(
             found, key=lambda appropriation: years.index(appropriation.fiscal_year), default=None
@@ -196,18 +198,26 @@ def _build(user, data: dict[str, str], hidden_actions: set) -> m.FinancialEntry:
             raise ValidationError(gettext("Appropriation not found: {value0}.").format(value0=code))
         fiscal_year = entry.appropriation.fiscal_year
         years = [fiscal_year]
-    if action := data.get("budget_action", ""):
+    if (action := data.get("budget_action", "")) and not reversing:
         # A foreign item, or one of a restricted action the user may not read, is "not found":
         # validating it would state its appropriation's credit.
         candidates = (
             items_within(in_force_items(), appropriations_for(user, "create"))
-            .filter(action__code=action, category=data.get("budget_category", ""))
+            .filter(action__code=action)
             .exclude(action_id__in=hidden_actions)
         )
+        if category := data.get("budget_category", ""):
+            candidates = candidates.filter(category=category)
         items = next(
             (found for year in years if (found := list(candidates.filter(fiscal_year=year)[:2]))), []
         )
-        if len(items) != 1:
+        if len(items) > 1:
+            raise ValidationError(
+                gettext(
+                    "Several budget items match {value0}; fill in the budget category or record this expense on screen."
+                ).format(value0=action)
+            )
+        if not items:
             raise ValidationError(gettext("Budget item not found: {value0}.").format(value0=action))
         fiscal_year = items[0].fiscal_year
         entry.budget_item = items[0]

@@ -1001,9 +1001,17 @@ class FinancialEntry(TimeStampedUUIDModel):
             reversed_amount = original.reversals.exclude(pk=self.pk).aggregate(total=models.Sum("amount"))[
                 "total"
             ] or Decimal("0")
+            if self.occurred_on and self.occurred_on < original.occurred_on:
+                raise ValidationError(
+                    {"occurred_on": gettext("A reversal cannot be dated before its original entry.")}
+                )
             if self.amount is not None and self.amount > original.amount - reversed_amount:
                 raise ValidationError(
-                    {"amount": gettext("The reversal exceeds the remaining amount of the original entry.")}
+                    {
+                        "amount": gettext(
+                            "The reversal exceeds the remaining amount of the original entry. Available: {value0}."
+                        ).format(value0=format_money(original.amount - reversed_amount))
+                    }
                 )
             # A reversal charges what its original entry charged, for the same payee and month.
             self.budget_item_id = original.budget_item_id
@@ -1239,7 +1247,7 @@ class FinancialEntry(TimeStampedUUIDModel):
                         {"appropriation": gettext("The plan budget item charges another appropriation.")}
                     )
                 self.appropriation_id = item.appropriation_id
-        elif self.contract_id and eligible.exists():
+        elif self._state.adding and self.contract_id and eligible.exists():
             # ponytail: contracts not linked to any plan action stay free; add a setting to require the link.
             raise ValidationError(
                 {"budget_item": gettext("Select the plan budget item that this entry charges.")}

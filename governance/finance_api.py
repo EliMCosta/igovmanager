@@ -86,8 +86,11 @@ class FinancialForecastSerializer(_ModelErrors, WriteScopedRelationsMixin, Valid
 
 
 class DirectEntrySerializer(_ModelErrors, WriteScopedRelationsMixin, ValidatedModelSerializer):
-    supplier = serializers.PrimaryKeyRelatedField(queryset=Supplier.objects.all())
-    appropriation = serializers.PrimaryKeyRelatedField(queryset=BudgetAppropriation.objects.all())
+    # A reversal takes both from its original entry.
+    supplier = serializers.PrimaryKeyRelatedField(queryset=Supplier.objects.all(), required=False)
+    appropriation = serializers.PrimaryKeyRelatedField(
+        queryset=BudgetAppropriation.objects.all(), required=False
+    )
 
     def scoped_relations(self, user, action):
         appropriations = finance.appropriations_for(user, action)

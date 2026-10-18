@@ -1287,11 +1287,12 @@ def test_a_manual_settlement_warns_when_its_month_has_a_monitoring_to_recognize(
     assert (
         f"The approved monitoring of {march} still has" in text and "“Contract execution monitoring”" in text
     )
-    # The other way round, the warning names the entry to link instead.
-    assert (
-        f"for {march} was already recorded without the monitoring (NL-MANUAL)"
-        in unlinked_settlement_warning(contract.pk, date(YEAR, 3, 1))
-    )
+    # A recorded entry cannot be linked later: the warning says to reverse it and record it again.
+    assert "reverse it and record the obligation linked to that monitoring" in text and "edit it" not in text
+    # The other way round, the warning names the entry to reverse instead.
+    other_way = unlinked_settlement_warning(contract.pk, date(YEAR, 3, 1))
+    assert f"for {march} was already recorded without the monitoring (NL-MANUAL)" in other_way
+    assert "reverse it and record the obligation linked to this monitoring" in other_way
     with translation.override("pt-br"):
         assert month_text(date(YEAR, 3, 1)) == f"março de {YEAR}"
     form = FinancialEntryForm(instance=m.FinancialEntry(contract=contract))
@@ -1606,3 +1607,183 @@ def test_unknown_entry_type_is_a_validation_error_not_a_crash(unit):
     with pytest.raises(ValidationError) as exc:
         entry.full_clean()
     assert "entry_type" in exc.value.message_dict
+
+
+# --- ledger edges (S02-09, S02-10, S02-15, S02-19, S02-24, S08-12) -----------------------------------
+
+
+def test_an_old_entry_without_item_still_takes_a_text_edit_after_its_contract_is_linked(
+    planning_case, contract_case, client
+):
+    from governance.services import planning
+    from tests.support.planning import _approve_plan, _decision
+
+    manager, approver, _, _, _, revision, action = planning_case
+    actor, _supplier, contract = contract_case
+    planning.submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-LINK-LATER"))
+    item = revision.planningbudgetitems.get()
+    entry = financial_entry(contract, "COMMITMENT", "10", "NE-OLD", fiscal_year=item.fiscal_year)
+    type(action).contracts.through.objects.create(planningaction=action, contract=contract)
+    entry = m.FinancialEntry.objects.get(pk=entry.pk)
+    entry.notes = "fixing the document number"
+    entry.save()
+    client.force_login(actor)
+    response = client.post(
+        reverse("management:financial-edit", args=[contract.pk, entry.pk]),
+        {
+            "entry_type": "COMMITMENT",
+            "reference": "NE-OLD-FIXED",
+            "amount": "10",
+            "occurred_on": str(entry.occurred_on),
+        },
+    )
+    entry.refresh_from_db()
+    assert response.status_code == 302 and entry.reference == "NE-OLD-FIXED"
+    # A new entry still has to name the item.
+    with pytest.raises(ValidationError, match="Select the plan budget item"):
+        financial_entry(contract, "COMMITMENT", "5", "NE-NEW", fiscal_year=item.fiscal_year)
+
+
+def test_a_reversal_cannot_be_dated_before_its_original(unit):
+    contract = _contract(unit, number="FIN-REVDATE")
+    commitment = financial_entry(contract, "COMMITMENT", "100", "NE-1", occurred_on=date(YEAR, 6, 10))
+    with pytest.raises(ValidationError) as refused:
+        financial_entry(
+            contract, "REVERSAL", "40", "EST-1", reversal_of=commitment, occurred_on=date(YEAR, 1, 2)
+        )
+    assert "occurred_on" in refused.value.message_dict
+    financial_entry(
+        contract, "REVERSAL", "40", "EST-2", reversal_of=commitment, occurred_on=date(YEAR, 6, 10)
+    )
+
+
+def test_csv_reversal_of_an_earlier_year_ignores_the_appropriation_and_item_columns(unit, user_factory):
+    appropriation = _appropriation(unit, code="IT-01", fiscal_year=YEAR - 1)
+    supplier = m.Supplier.objects.create(legal_name="Direct", tax_id="TAX-1", tax_country="US")
+    _direct(
+        supplier,
+        appropriation,
+        "COMMITMENT",
+        "100",
+        "NE-OLD",
+        occurred_on=date(YEAR - 1, 11, 3),
+        fiscal_year=YEAR - 1,
+    )
+    actor = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    header = "entry_type;reference;occurred_on;amount;supplier_tax_id;appropriation;budget_action;reversal_of"
+    row = f"REVERSAL;EST-1;{YEAR}-01-10;40;TAX-1;IT-01;NO-SUCH-ACTION;NE-OLD"
+    [result] = finance_imports.import_entries(actor, f"{header}\n{row}".encode(), commit=True)
+    assert not result["error"]
+    reversal = m.FinancialEntry.objects.get(reference="EST-1")
+    assert reversal.appropriation_id == appropriation.pk and reversal.fiscal_year == YEAR - 1
+
+
+def _two_line_import_case(planning_case, unit, user_factory, second_category="Hardware"):
+    *_, revision, _ = planning_case
+    item = revision.planningbudgetitems.get()
+    funded = _appropriation(unit, code="PLAN-01", fiscal_year=item.fiscal_year, amount="100000")
+    type(item).objects.filter(pk=item.pk).update(appropriation=funded)
+    other = None
+    if second_category:
+        other = m.PlanningBudgetItem.objects.create(
+            plan_revision=revision,
+            action=item.action,
+            fiscal_year=item.fiscal_year,
+            category=second_category,
+            planned_amount=Decimal("1"),
+            appropriation=funded,
+        )
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    m.Supplier.objects.create(legal_name="Direct", tax_id="TAX-9", tax_country="US")
+    actor = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    header = "entry_type;reference;occurred_on;amount;supplier_tax_id;description;budget_action;budget_category;fiscal_year"
+    return item, other, actor, header
+
+
+def test_csv_budget_line_without_category_matches_the_only_item_of_the_action(
+    planning_case, unit, user_factory
+):
+    item, _other, actor, header = _two_line_import_case(planning_case, unit, user_factory, second_category="")
+    row = f"COMMITMENT;NE-1;{TODAY};10;TAX-9;Licences;{item.action.code};;{item.fiscal_year}"
+    [result] = finance_imports.import_entries(actor, f"{header}\n{row}".encode(), commit=True)
+    assert not result["error"] and m.FinancialEntry.objects.get(reference="NE-1").budget_item_id == item.pk
+
+
+def test_csv_budget_line_matching_several_items_is_ambiguous_not_missing(planning_case, unit, user_factory):
+    item, _other, actor, header = _two_line_import_case(planning_case, unit, user_factory)
+    row = f"COMMITMENT;NE-1;{TODAY};10;TAX-9;Licences;{item.action.code};;{item.fiscal_year}"
+    error = _import_preview(actor, header, row)
+    assert error.startswith("Several budget items match") and "not found" not in error
+    named = row.replace(";;", f";{item.category};", 1)
+    assert not _import_preview(actor, header, named)
+
+
+def test_direct_reversal_through_the_api_needs_no_supplier_or_appropriation(unit, user_factory, client):
+    appropriation = _appropriation(unit)
+    supplier = m.Supplier.objects.create(legal_name="Direct supplier")
+    original = _direct(supplier, appropriation, "COMMITMENT", "100", "NE-1")
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    response = client.post(
+        "/api/v1/management/finance/entries/",
+        {
+            "entry_type": "REVERSAL",
+            "reversal_of": str(original.pk),
+            "reference": "EST-1",
+            "occurred_on": TODAY.isoformat(),
+            "amount": "10",
+        },
+        content_type="application/json",
+    )
+    assert response.status_code == 201
+    stored = m.FinancialEntry.objects.get(reference="EST-1")
+    assert stored.supplier_id == supplier.pk and stored.appropriation_id == appropriation.pk
+    # Anything but a reversal still names both.
+    bare = client.post(
+        "/api/v1/management/finance/entries/",
+        {
+            "entry_type": "COMMITMENT",
+            "reference": "NE-2",
+            "occurred_on": TODAY.isoformat(),
+            "amount": "10",
+            "description": "x",
+        },
+        content_type="application/json",
+    )
+    assert bare.status_code == 400
+
+
+def test_the_entry_form_of_a_closed_contract_offers_no_commitment_or_adjustment(contract_case, client):
+    from governance.services.contracts import close_contract
+
+    actor, _supplier, contract = contract_case
+    close_contract(actor=actor, contract=contract, reason="Done", objectives="ok", lessons_learned="ok")
+    client.force_login(actor)
+    form = client.get(reverse("management:financial-create", args=[contract.pk])).context["form"]
+    offered = {value for value, _label in form.fields["entry_type"].choices}
+    assert {"SETTLEMENT", "PAYMENT", "REVERSAL"} <= offered
+    assert not offered & {"COMMITMENT", "ADJUSTMENT"}
+
+
+def test_reverse_is_offered_only_while_something_is_left_to_reverse(contract_case, client):
+    actor, _supplier, contract = contract_case
+    whole = financial_entry(contract, "COMMITMENT", "100", "NE-WHOLE")
+    part = financial_entry(contract, "COMMITMENT", "100", "NE-PART")
+    financial_entry(contract, "REVERSAL", "100", "EST-WHOLE", reversal_of=whole)
+    financial_entry(contract, "REVERSAL", "40", "EST-PART", reversal_of=part)
+    client.force_login(actor)
+    html = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
+    assert f"?reversal_of={whole.pk}" not in html
+    assert f"?reversal_of={part.pk}" in html
+
+
+def test_over_reversal_refusal_states_the_amount_left(contract_case):
+    from core.localization import format_money
+
+    _actor, _supplier, contract = contract_case
+    commitment = financial_entry(contract, "COMMITMENT", "100", "NE-1")
+    financial_entry(contract, "REVERSAL", "70", "EST-1", reversal_of=commitment)
+    with pytest.raises(ValidationError) as refused:
+        financial_entry(contract, "REVERSAL", "50", "EST-2", reversal_of=commitment)
+    assert format_money(Decimal("30")) in " ".join(refused.value.messages)
