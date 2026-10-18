@@ -820,7 +820,9 @@ def _attach_contract_review_workflows(user, reviews) -> None:
             )
         )
         review.workflow["preparer_choices"] = (
-            reviewer_queryset(roles=CONTRACT_REVIEW_ROLES, unit_id=unit_id).exclude(pk=review.prepared_by_id)
+            reviewer_queryset(roles=CONTRACT_WRITE_ROLES, unit_id=unit_id, action="update").exclude(
+                pk=review.prepared_by_id
+            )
             if review.workflow["can_reassign_preparer"]
             else ()
         )
@@ -1163,7 +1165,9 @@ def contract_review_reassign_preparer(request: HttpRequest, pk) -> HttpResponse:
     )
     form = WorkflowPreparerReassignForm(
         request.POST,
-        preparer_queryset=reviewer_queryset(roles=CONTRACT_REVIEW_ROLES, unit_id=review.contract.unit_id),
+        preparer_queryset=reviewer_queryset(
+            roles=CONTRACT_WRITE_ROLES, unit_id=review.contract.unit_id, action="update"
+        ),
     )
     try:
         if not form.is_valid():

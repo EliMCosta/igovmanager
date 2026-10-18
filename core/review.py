@@ -30,12 +30,15 @@ def _unit_scope(unit_id) -> str:
 
 
 def reviewer_queryset(
-    *, roles: Iterable[str], unit_id=None, exclude_user_ids: Iterable[int] = (), people_only: bool = True
+    *,
+    roles: Iterable[str],
+    unit_id=None,
+    exclude_user_ids: Iterable[int] = (),
+    people_only: bool = True,
+    action: str = "review",
 ) -> QuerySet:
     capability_values = list(
-        dict.fromkeys(
-            candidate for role in roles for candidate in action_capability_candidates(role, "review")
-        )
+        dict.fromkeys(candidate for role in roles for candidate in action_capability_candidates(role, action))
     )
     assignment_scope = Q(role_assignments__unit__isnull=True)
     if unit_id:

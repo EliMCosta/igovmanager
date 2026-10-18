@@ -3,6 +3,7 @@ from django.utils import timezone
 
 from core.access_control import granular_codes_for_capability
 from core.models import AccessRole, Capability, CapabilityCode, RoleAssignment
+from governance.services import planning
 from tests.support.planning import _approve_plan as _approve_plan
 from tests.support.planning import _approved_foundation as _approved_foundation
 from tests.support.planning import _cycle as _cycle
@@ -151,3 +152,15 @@ def _grant_planning_portfolio(user):
             code__in=granular_codes_for_capability(CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE)
         )
     )
+
+
+@pytest.fixture
+def charged(planning_case, contract_case):
+    """An approved plan action with a 100000 budget item, serving a contract."""
+    manager, approver, _, _, _, revision, action = planning_case
+    contract = contract_case[2]
+    action.contracts.add(contract)
+    planning.submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-CONTRACT-BUDGET"))
+    item = revision.planningbudgetitems.get()
+    return manager, approver, revision, action, item, contract

@@ -12,24 +12,14 @@ from governance.services.planning_assurance import committed_budget_issues
 from tests.support.contract_integrity import contract_case as _contract_case
 from tests.support.contract_integrity import financial_entry
 from tests.support.planning import _approve_plan, _decision
+from tests.support.planning_workspace import charged as _charged
 from tests.support.planning_workspace import planning_case as _planning_case
 
+charged = _charged
 planning_case = _planning_case
 contract_case = _contract_case
 
 pytestmark = pytest.mark.django_db
-
-
-@pytest.fixture
-def charged(planning_case, contract_case):
-    """An approved plan action with a 100000 budget item, serving a contract."""
-    manager, approver, _, _, _, revision, action = planning_case
-    contract = contract_case[2]
-    action.contracts.add(contract)
-    planning.submit_plan_revision(revision, manager, approver)
-    _approve_plan(revision, approver, **_decision("ATA-CONTRACT-BUDGET"))
-    item = revision.planningbudgetitems.get()
-    return manager, approver, revision, action, item, contract
 
 
 def _entry(contract, entry_type, amount, reference, item, **kwargs):

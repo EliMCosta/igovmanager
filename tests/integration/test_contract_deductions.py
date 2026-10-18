@@ -8,7 +8,8 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Role
+from core.access_control import granular_codes_for_capability
+from core.models import AccessRole, Capability, CapabilityCode, Role
 from governance.acquisition_forms import ReversalForm
 from governance.forms import ContractPerformanceReviewForm
 from governance.models import (
@@ -574,7 +575,14 @@ def test_preparer_reassignment_refuses_the_wrong_state_actor_or_successor(unit, 
     reason = "The preparer left the team."
     with pytest.raises(ValidationError, match="permission to reassign"):
         reassign_contract_preparer(review, user_factory(role=None), successor, reason=reason)
-    for bad in (outsider, inactive):
+    review_only_role = AccessRole.objects.create(code="REVIEW_ONLY_TEST", name="Review only")
+    review_only_role.capabilities.set(
+        Capability.objects.filter(
+            code__in=granular_codes_for_capability(CapabilityCode.CONTRACTS_INSPECT_REVIEW)
+        )
+    )
+    review_only = user_factory(role=review_only_role, unit=unit)
+    for bad in (outsider, inactive, review_only):
         with pytest.raises(ValidationError, match="not eligible"):
             reassign_contract_preparer(review, approver, bad, reason=reason)
     with pytest.raises(ValidationError, match="different"):

@@ -11,9 +11,9 @@ from core.models import AccessRole, Role, RoleAssignment
 from governance import models as m
 from governance.services import finance, finance_imports
 from governance.templatetags.govtic import record_code
-from tests.integration.test_contract_plan_budget import charged as _charged
 from tests.support.contract_integrity import contract_case as _contract_case
 from tests.support.contract_integrity import financial_entry, month_period
+from tests.support.planning_workspace import charged as _charged
 from tests.support.planning_workspace import planning_case as _planning_case
 
 charged = _charged

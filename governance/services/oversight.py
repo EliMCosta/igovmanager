@@ -17,7 +17,6 @@ from core.review import (
     record_transition,
     request_subject,
     require_assigned_reviewer,
-    reviewer_queryset,
     settle_own_requests,
     settle_requests,
     validate_reviewer,
@@ -1476,11 +1475,11 @@ def reassign_contract_preparer(
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Give the reason for the reassignment."))
+    # Whoever prepares must be able to edit and submit it, as submit_contract_review requires.
     if (
         preparer is None
-        or not reviewer_queryset(roles=CONTRACT_REVIEW_ROLES, unit_id=review.contract.unit_id)
-        .filter(pk=preparer.pk)
-        .exists()
+        or not preparer.is_active
+        or not _can_action(preparer, CONTRACT_WRITE_ROLES, "update", review.contract.unit_id)
     ):
         raise ValidationError(gettext("The selected preparer is not eligible in this scope."))
     if review.prepared_by_id == preparer.pk:
