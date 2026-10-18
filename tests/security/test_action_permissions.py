@@ -20,6 +20,7 @@ from governance.models import (
     ServiceType,
     TopologyEdge,
 )
+from tests.support.client import staff_user
 
 
 @pytest.fixture
@@ -633,15 +634,6 @@ def test_planning_api_crud_permissions_are_independent(client, grant, user_facto
     assert not PlanningPrinciple.objects.filter(pk=created.json()["id"]).exists()
 
 
-def _staff(user_factory, unit, role="CONTRACT_MANAGER"):
-    from core.models import Role
-
-    user = user_factory(role=getattr(Role, role), unit=unit)
-    user.is_staff = True
-    user.save(update_fields=["is_staff"])
-    return user
-
-
 def _admin_request(user):
     request = RequestFactory().get("/admin/")
     request.user = user
@@ -679,7 +671,7 @@ def test_admin_cannot_bulk_delete_ledger_entries_or_contracts(client, user_facto
         amount=10,
         fiscal_year=2026,
     )
-    staff = _staff(user_factory, unit)
+    staff = staff_user(user_factory, unit)
     request = _admin_request(staff)
     for model in (FinancialEntry, Contract):
         model_admin = admin.site._registry[model]
@@ -696,7 +688,7 @@ def test_admin_cannot_bulk_delete_ledger_entries_or_contracts(client, user_facto
 def test_admin_does_not_edit_the_workflow_fields_of_evaluations_and_measurements(user_factory, unit):
     from governance.models import Supplier, SupplierEvaluation
 
-    staff = _staff(user_factory, unit)
+    staff = staff_user(user_factory, unit)
     request = _admin_request(staff)
     supplier = Supplier.objects.create(legal_name="Evaluated")
     evaluation = SupplierEvaluation.objects.create(
@@ -737,7 +729,7 @@ def test_admin_does_not_edit_the_workflow_fields_of_evaluations_and_measurements
 def test_admin_does_not_edit_the_workflow_fields_of_publications(user_factory, unit):
     from governance.models import Publication
 
-    request = _admin_request(_staff(user_factory, unit, "EDITOR"))
+    request = _admin_request(staff_user(user_factory, unit, "EDITOR"))
     editable = _editable(admin.site._registry[Publication], request)
     assert (
         not {
@@ -762,7 +754,7 @@ def test_admin_does_not_edit_the_workflow_fields_of_publications(user_factory, u
 def test_admin_review_is_read_only_and_undeletable_outside_draft_and_returned(client, user_factory, unit):
     from governance.models import ContractPerformanceReview, MeasurementState
 
-    staff = _staff(user_factory, unit)
+    staff = staff_user(user_factory, unit)
     contract = _contract(unit)
     request = _admin_request(staff)
     review_admin = admin.site._registry[ContractPerformanceReview]
@@ -804,7 +796,7 @@ def test_admin_adding_an_entry_without_a_contract_is_a_form_error(client, user_f
     appropriation = BudgetAppropriation.objects.create(
         fiscal_year=2026, unit=unit, code="IT-ADM", name="IT", initial_amount=1000
     )
-    client.force_login(_staff(user_factory, unit))
+    client.force_login(staff_user(user_factory, unit))
     response = client.post(
         reverse("admin:governance_financialentry_add"),
         {
@@ -844,7 +836,7 @@ def test_admin_only_views_a_closed_contract_and_its_records(user_factory, unit):
     obligation = ContractObligation.objects.create(
         contract=contract, title="Report", description="Monthly report", due_date=date(2026, 12, 31)
     )
-    staff = _staff(user_factory, unit)
+    staff = staff_user(user_factory, unit)
     review = ContractPerformanceReview.objects.create(
         contract=contract,
         period_start=date(2026, 1, 1),

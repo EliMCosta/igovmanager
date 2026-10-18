@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -701,13 +701,28 @@ def test_preparer_reassignment_through_the_page_and_the_api(client, unit, user_f
 
 
 def test_admin_bulk_delete_keeps_an_approved_measurement(client, unit, user_factory):
+    from tests.support.client import staff_user
+
     inspector, approver, _contract, indicator = _contract_case(unit, user_factory)
     approved = _approved_measurement(indicator, inspector, approver, value=Decimal("100.00"))
-    client.force_login(user_factory(superuser=True))
-
-    client.post(
-        reverse("admin:governance_indicatormeasurement_changelist"),
-        {"action": "delete_selected", "_selected_action": [str(approved.pk)], "post": "yes"},
+    previous_end = approved.period_start - timedelta(days=1)
+    draft = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=previous_end.replace(day=1),
+        period_end=previous_end,
+        actual_value=Decimal("100.00"),
+        measured_by=inspector,
     )
+    client.force_login(staff_user(user_factory, unit, "GOVERNANCE_MANAGER"))
 
+    def bulk_delete(measurement):
+        return client.post(
+            reverse("admin:governance_indicatormeasurement_changelist"),
+            {"action": "delete_selected", "_selected_action": [str(measurement.pk)], "post": "yes"},
+        )
+
+    # The same admin deletes a draft, so the refusal below is the approved-measurement guard.
+    assert bulk_delete(draft).status_code == 302
+    assert not IndicatorMeasurement.objects.filter(pk=draft.pk).exists()
+    assert bulk_delete(approved).status_code == 403
     assert IndicatorMeasurement.objects.filter(pk=approved.pk).exists()

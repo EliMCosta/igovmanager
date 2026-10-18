@@ -77,3 +77,13 @@ def refused_post(response):
         and without_analysis(response.url) == reverse("management:index")
         and any(message.level_tag == "error" for message in get_messages(response.wsgi_request))
     )
+
+
+def staff_user(user_factory, unit, role="CONTRACT_MANAGER"):
+    """A user of ``role`` at ``unit`` who can sign in to the admin site."""
+    from core.models import Role
+
+    user = user_factory(role=getattr(Role, role), unit=unit)
+    user.is_staff = True
+    user.save(update_fields=["is_staff"])
+    return user
