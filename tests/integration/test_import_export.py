@@ -753,6 +753,40 @@ def test_import_keeps_unit_phase_and_processes_left_blank_on_an_existing_contrac
 
 
 @pytest.mark.django_db
+def test_a_batch_staged_with_the_old_blank_cell_defaults_confirms_with_the_current_rules(
+    unit, other_unit, user_factory
+):
+    from core.models import OrganizationUnit
+
+    contract = _stored_contract(
+        other_unit, phase="PLANNING", procurement_process="PROC-77", payment_process="PAY-9"
+    )
+    OrganizationUnit.objects.get_or_create(code="UNASSIGNED", defaults={"name": "Unassigned"})
+    content = (
+        b"number;year;supplier_name;tax_id;tax_country;object;unit;phase;procurement_process;payment_process\n"
+        b"C-1;2026;Acme Ltd;11222333000181;BR;Support;;;;\n"
+    )
+    batch = stage_csv(content, "before-deploy.csv", user_factory(role=Role.ADMIN))
+    # Staged before the blank-cell rule: blank cells were stored as the defaults of a new contract.
+    row = batch.rows.get()
+    row.normalized_data |= {
+        "unit": "UNASSIGNED",
+        "phase": "EXECUTION",
+        "procurement_process": "",
+        "payment_process": "",
+    }
+    row.save(update_fields=["normalized_data"])
+    confirm_import(batch)
+    contract.refresh_from_db()
+    assert (contract.unit, contract.phase, contract.procurement_process, contract.payment_process) == (
+        other_unit,
+        "PLANNING",
+        "PROC-77",
+        "PAY-9",
+    )
+
+
+@pytest.mark.django_db
 def test_import_merges_the_original_instrument_cell_by_cell_and_previews_the_change(unit, user_factory):
     contract = _stored_contract(
         unit, phase="PLANNING", procurement_process="PROC-77", payment_process="PAY-9"

@@ -820,7 +820,10 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
             for row in batch.rows.select_for_update().order_by("row_number").iterator(chunk_size=100):
                 line = row.row_number
                 _check_import_time()
-                data = row.normalized_data
+                # Normalized again from the file's cells, so a batch staged under earlier rules applies today's.
+                data, messages, fatal = _normalize_row(row.raw_data)
+                if fatal:
+                    raise ValidationError(messages)
                 supplier, contracts = _row_match(data)
                 if blocked := _row_issue(data, supplier, contracts, can_create_units):
                     # Blocked after validation: refuse the whole confirmation rather than skip silently.
@@ -883,8 +886,9 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
                 contract.recalculate()
                 _apply_row_renewal(contract, data)
                 row.contract = contract
+                row.normalized_data = data
                 row.status = ImportRowStatus.IMPORTED
-                row.save(update_fields=["contract", "status"])
+                row.save(update_fields=["contract", "normalized_data", "status"])
                 imported += 1
     except ImportLimitExceeded:
         raise
