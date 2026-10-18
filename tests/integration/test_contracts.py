@@ -29,7 +29,7 @@ from governance.models import (
 from governance.models import (
     ContractRenewalDecision as Decision,
 )
-from governance.services.contracts import dashboard_summary, schedule_renewal_alerts
+from governance.services.contracts import schedule_renewal_alerts
 from governance.services.oversight import approve_contract_review, submit_contract_review
 from tests.support.contract_integrity import month_period
 from tests.support.contracts import contract as _fixture_contract
@@ -505,12 +505,6 @@ def test_moving_instrument_recalculates_previous_contract(contract):
     other.refresh_from_db()
     assert (contract.current_value, contract.current_end_date) == (None, None)
     assert (other.current_value, other.current_end_date) == (Decimal("100.00"), end_date)
-
-
-@pytest.mark.django_db
-def test_empty_scoped_dashboard_does_not_fall_back_to_all_contracts(contract):
-    empty = Contract.objects.none()
-    assert dashboard_summary(empty)["count"] == 0
 
 
 @pytest.mark.django_db

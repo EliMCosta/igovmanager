@@ -180,7 +180,7 @@
     "governance/management_views/contracts.py#obligation_create": "c12cff6ed50eebfa3ecffbb1a3805c996530d8d0a05bc1aeedd938f71a78d590",
     "governance/management_views/operations.py#import_confirm": "fbc7ed606b7456f92b9b00cd4ed25d0c0aca2c9136070420639e479787d3a71e",
     "governance/management_views/operations.py#import_upload": "8bb3957e868d29bab7d5ecb92c223711fee84d5e7ced88fd0f0ddfc200f9ff77",
-    "governance/services/contracts.py": "1614dbeb58e3f9a6d529c837ff1fb6b9d2476b344d768b640322e24fbdf6e82e",
+    "governance/services/contracts.py": "fe720bb8a81e1b026a19097db61bd66e2df78c371057f21b640d45662edab326",
     "governance/services/contracts.py#close_contract": "889a19d8a1fe8c13822dc2653c385cdcbabaa9d971d9cfde276917216e3882b7",
     "governance/services/contracts.py#notify_assignment": "89059961f7e18fc883cd7429c5d35ef73e4fb4135ad04f1e991e8a60bb7cc80e",
     "governance/services/contracts.py#reopen_contract": "953edf874614fb39c420a701120e5474314812f445a140897f72a535fdb95643",
@@ -573,7 +573,7 @@
   "publication": {
     "governance/services/publication.py#approve": "c7f13c5f79b96c11db143b05fe5e62271f3930f9cfef02427496a41f16c3f857",
     "governance/services/publication.py#can_prepare_resource": "4c04443b11fd13c686a919d6c70c214409356c319f59dc30b942e42a292405e9",
-    "governance/services/publication.py#prepare_draft": "fc524b0047f179c373631dfd73425a6611b45fd35c11390db3e08d6eb6ea1be1",
+    "governance/services/publication.py#prepare_draft": "4698a134e8147b491556f7d7ece667f1bee45df1e09a220eecdef024cdfae2f3",
     "governance/services/publication.py#reassign_publication": "eef77631822ef15ac5ab30b283fbbf379a7042bd53309f13db367cd237021a83",
     "governance/services/publication.py#return_for_revision": "a2a77ed32ac125f1645678f4b1f4f4bc23a6b3690291c27fa9c9ab1737ba9be7",
     "governance/services/publication.py#submit_for_review": "5f8227ca78c363cc962fdbd8fb63fbaffd0dbf7aafee5a41e8a8f7a039c4056a",

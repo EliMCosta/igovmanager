@@ -202,6 +202,15 @@ def _encode(export, rows, *, headers=HEADERS, title=None, basename="contracts", 
     export.save()
 
 
+def purge_expired_exports() -> int:
+    """The daily export.purge job: an export past its expiry keeps its record and loses its file."""
+    return (
+        ExportRequest.objects.filter(expires_at__lt=timezone.now())
+        .exclude(content__isnull=True)
+        .update(content=None)
+    )
+
+
 def _generate_registered_export(export: ExportRequest) -> ExportRequest:
     from governance.services.export_registry import RESOURCES
 

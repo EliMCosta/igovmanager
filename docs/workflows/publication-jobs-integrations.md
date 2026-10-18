@@ -53,7 +53,7 @@ Validation and application run asynchronously. Failed application rolls a batch 
 
 Contract imports move through received, processing, validated, processing, and completed/failed. SCF imports use received, validating, validated, importing, and completed/failed. File size/extension/hash checks precede confirmation and atomic application.
 
-Exports support CSV, XLSX, and PDF with a one-day TTL and recorded download. Jobs progress from pending/retry to running and SUCCEEDED. Failures back off from 30 seconds to one hour; exhausted attempts become DEAD. Each person chooses, per notification category (the key prefix; contract renewal alerts count as contracts), an e-mail per notification, a daily digest, or no e-mail; notifications always stay in the platform, and the drawer lists unread ones first. A digest that fails to send stays queued and its job retries, unless the mail server refuses the address, which marks it failed; digests already sent are not repeated.
+Exports support CSV, XLSX, PDF, and the interactive HTML report with a one-day TTL and recorded download; a daily job removes the file of an expired export and keeps its record. Jobs progress from pending/retry to running and SUCCEEDED. Failures back off from 30 seconds to one hour; exhausted attempts become DEAD. Each person chooses, per notification category (the key prefix; contract renewal alerts count as contracts), an e-mail per notification, a daily digest, or no e-mail; notifications always stay in the platform, and the drawer lists unread ones first. A digest that fails to send stays queued and its job retries, unless the mail server refuses the address, which marks it failed; digests already sent are not repeated.
 
 ```mermaid
 flowchart TB

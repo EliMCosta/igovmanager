@@ -756,8 +756,9 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
     dashboard = client.get(reverse("management:portfolio-overview"))
     kpi = _kpi(dashboard, "Critical contracts requiring action")
 
-    assert kpi["value"] == 4
-    assert kpi["detail"] == "1 urgent contract · 1 expired contract · 1 contract without an end date"
+    # An expired contract needs action whatever its renewal decision (docs/workflows/governance.md).
+    assert kpi["value"] == 6
+    assert kpi["detail"] == "1 urgent contract · 3 expired contracts · 1 contract without an end date"
     assert kpi["tone"] == "danger"
     assert kpi["format"] == "number"
     assert kpi["url"] == kpi["value_url"] == kpi["detail_url"]
@@ -772,11 +773,53 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
         urgent.pk,
         expired.pk,
         no_date.pk,
+        renewing.pk,
+        renewal_started.pk,
     }
     assert filtered.context["active_filter"] == "critical contracts requiring action"
     assert '<option value="critical-action" selected>Critical contracts requiring action</option>' in (
         without_analysis_html(filtered.content.decode())
     )
+
+
+@pytest.mark.django_db
+def test_critical_contract_kpi_ignores_the_analysis_scope_like_its_list(client, unit, user_factory):
+    from core.models import OrganizationUnit
+
+    child = OrganizationUnit.objects.create(code="DEP", name="Department", parent=unit)
+    viewer = user_factory(role=Role.VIEWER, unit=None)
+    today = timezone.localdate()
+    service = Service.objects.create(
+        name="Central critical service",
+        service_type=ServiceType.TECHNICAL,
+        description="x",
+        unit=unit,
+        criticality=Criticality.CRITICAL,
+        lifecycle=Lifecycle.ACTIVE,
+    )
+    contract = Contract.objects.create(
+        number="C-1",
+        year=today.year,
+        object="Expired",
+        supplier=Supplier.objects.create(legal_name="Supplier"),
+        unit=child,
+    )
+    Contract.objects.filter(pk=contract.pk).update(current_end_date=today - timedelta(days=1))
+    TopologyEdge.objects.create(
+        source=service.topology_node, target=contract.topology_node, relation=RelationKind.SUPPORTED_BY
+    )
+    client.force_login(viewer)
+    # The child unit's contract supports a critical service of its parent, outside the narrowed scope.
+    scope = {"scope_unit": str(child.pk), "scope_mode": "subtree"}
+
+    kpi = _kpi(
+        client.get(reverse("management:portfolio-overview"), scope), "Critical contracts requiring action"
+    )
+    listing = client.get(
+        reverse("management:contract-list"), {"focus": "critical-action", "status": "", **scope}
+    )
+
+    assert kpi["value"] == listing.context["filter_total"] == 1
 
 
 @pytest.mark.django_db

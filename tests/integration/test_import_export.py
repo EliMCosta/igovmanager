@@ -886,7 +886,6 @@ def test_contract_report_figures_agree_with_contract_records(reported_contracts,
     from decimal import Decimal
 
     from governance.services.contract_report import build_contract_report
-    from governance.services.contracts import dashboard_summary
 
     dated, _ = reported_contracts
     contracts = list(
@@ -906,14 +905,12 @@ def test_contract_report_figures_agree_with_contract_records(reported_contracts,
         == (Decimal("600"), Decimal("400"), Decimal("200"), Decimal("450"))
     )
 
-    summary = dashboard_summary(Contract.objects.exclude(status=ContractStatus.CLOSED))
     kpis = {kpi["key"]: kpi["value"] for kpi in report["kpis"]}
-    assert kpis["count"] == summary["count"] == 3
-    assert kpis["value"] == summary["current_value"] == 1500
-    assert kpis["action"] == summary["action_required"]
+    # The dated contract is urgent, the old one expired and the undated one has no end date.
+    assert (kpis["count"], kpis["value"], kpis["action"]) == (3, 1500, 3)
     charts = {chart["key"]: chart for chart in report["breakdowns"]}
     horizons = {item["key"]: item["count"] for item in charts["horizon"]["slices"]}
-    assert kpis["expired"] == horizons["expired"] == summary["expired"] == 1
+    assert kpis["expired"] == horizons["expired"] == 1
     assert kpis["pending"] == len(report["pending"])
     assert kpis["paid"] == 200
     for chart in report["breakdowns"]:

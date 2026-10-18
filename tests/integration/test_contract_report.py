@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 import subprocess
 from collections import defaultdict
 from copy import copy
@@ -248,6 +249,21 @@ def test_html_preserves_exact_money_and_filters_other_units(report_records, tmp_
         timeout=60,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_interactive_report_formats_amounts_as_plain_numbers_while_the_currency_is_unset(report_records):
+    make, _entry = report_records
+    profile = copy(organization_settings())
+    profile.currency = ""
+    profile.save()
+    contract = make("1", value="1000")
+    with organization_locale(language="en"):
+        html = render_report(build_contract_report([contract]), interactive=True)
+    declaration = re.search(r"const money = (new Intl\.NumberFormat\(.*\));\n", html).group(1)
+    script = f"const document = {{documentElement: {{lang: 'en'}}}}; const data = {{currency: '', currency_digits: 2}}; console.log({declaration}.format('1000.00'));"
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "1,000.00"
 
 
 @pytest.mark.parametrize("seed", [7, 19, 101])

@@ -71377,3 +71377,14 @@ msgstr "O limite de valor do item e o teto compartilhado do contrato devem usar 
 
 msgid "The amount cannot be negative."
 msgstr "O valor não pode ser negativo."
+
+msgid "Expired export cleanup"
+msgstr "Limpeza das exportações vencidas"
+
+#, python-format
+msgid "Adds up only the first %(count)s published contracts."
+msgstr "Soma apenas os primeiros %(count)s contratos publicados."
+
+#, python-format
+msgid "Only the first %(count)s matches are listed. Narrow the search to see the others."
+msgstr "Somente os primeiros %(count)s resultados são listados. Refine a busca para ver os demais."

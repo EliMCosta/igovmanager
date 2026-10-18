@@ -138,33 +138,6 @@ def financial_warnings(committed, settled, paid, balance) -> list[str]:
     return warnings
 
 
-def dashboard_summary(queryset=None) -> dict:
-    source = Contract.objects.all() if queryset is None else queryset
-    contracts = (
-        list(source.select_related("supplier", "unit")) if hasattr(source, "select_related") else list(source)
-    )
-    settings = GovernanceSettings.load()
-    today = timezone.localdate()
-    states = {item.pk: contract_renewal_state(item, settings, today) for item in contracts}
-    action_states = {
-        RenewalState.START,
-        RenewalState.URGENT,
-        RenewalState.EXPIRED,
-        RenewalState.NO_DATE,
-    }
-    return {
-        "count": len(contracts),
-        "current_value": sum((item.current_value or 0 for item in contracts), 0),
-        "value_at_risk": sum(
-            (item.current_value or 0) for item in contracts if states[item.pk] in action_states
-        ),
-        "expired": sum(states[item.pk] == RenewalState.EXPIRED for item in contracts),
-        "action_required": sum(states[item.pk] in action_states for item in contracts),
-        "quality_issues": sum(bool(item.quality_issues()) for item in contracts),
-        "renewal_states": states,
-    }
-
-
 # Every designated role hears about the renewal: whoever has the renewal task also gets the term alerts and
 # the renewal flow's notices (docs/workflows/governance.md).
 RENEWAL_RECIPIENT_ROLES = (

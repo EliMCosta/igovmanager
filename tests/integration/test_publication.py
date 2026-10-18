@@ -16,6 +16,7 @@ from core.models import AccessRole, AuditEvent, Capability, Notification, Role, 
 from governance.models import (
     Contract,
     ContractInstrument,
+    ContractStatus,
     GuidingDocument,
     GuidingDocumentVisibility,
     IndicatorDirection,
@@ -33,6 +34,7 @@ from governance.models import (
     Service,
     ServiceType,
     Supplier,
+    SupplierStatus,
 )
 from governance.services.guiding_documents import (
     approve_revision as approve_guiding_document_revision,
@@ -1291,3 +1293,95 @@ def test_process_publication_stores_codes_and_a_label_in_another_language_is_no_
     ]
     assert payload_label("category", "OPERATION") == process.category.display_label
     assert payload_label("category", "A renamed category") == "A renamed category"
+
+
+def _published_contract(number, unit, editor, publisher, *, language="en"):
+    from django.utils import translation
+
+    contract = Contract.objects.create(
+        number=number,
+        year=2026,
+        object=f"Object {number}",
+        supplier=Supplier.objects.create(legal_name=f"Supplier {number}"),
+        unit=unit,
+    )
+    with translation.override(language):
+        publication = prepare_draft(contract, editor)
+        submit_for_review(publication, editor, publisher)
+        approve(publication, publisher)
+    return contract, publication
+
+
+@pytest.mark.django_db
+def test_a_publication_stores_status_codes_and_every_reader_sees_one_language(client, unit, user_factory):
+    import csv
+    import io
+
+    from django.utils import translation
+
+    from governance.management_views.publications import _publication_source
+
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    for number, language in (("A", "pt-br"), ("B", "en"), ("C", "es")):
+        contract, publication = _published_contract(number, unit, editor, publisher, language=language)
+        assert publication.draft_payload["status"] == "NORMAL"
+        with translation.override("en"):
+            assert _publication_source(publication)[2] is False
+
+    with translation.override("en"):
+        body = b"".join(client.get(reverse("public:contracts-csv")).streaming_content).decode("utf-8-sig")
+        label = str(ContractStatus.NORMAL.label)
+    assert {row[-1] for row in csv.reader(io.StringIO(body), delimiter=";")} == {"Status", label}
+    data = client.get(reverse("public:open-data", args=["contracts", "csv"])).content.decode("utf-8-sig")
+    assert {row["status"] for row in csv.DictReader(io.StringIO(data), delimiter=";")} == {"NORMAL"}
+
+
+@pytest.mark.django_db
+def test_a_status_stored_as_an_older_label_still_reads_and_compares_as_its_code():
+    from django.utils import translation
+
+    from governance.snapshot_choices import payload_code, payload_label
+
+    with translation.override("en"):
+        assert payload_label("status", "Ativo", "SUPPLIER") == SupplierStatus.ACTIVE.label
+        assert payload_label("status", "Andamento normal", "CONTRACT") == ContractStatus.NORMAL.label
+        assert payload_code("status", "Activo", "SUPPLIER") == payload_code("status", "ACTIVE", "SUPPLIER")
+        # A value that is no known label or code is shown as stored.
+        assert payload_label("status", "Something else", "CONTRACT") == "Something else"
+        assert payload_label("status", "Ativo", "PAGE") == "Ativo"
+
+
+@pytest.mark.django_db
+def test_contract_numbers_that_differ_only_in_punctuation_get_their_own_publication(unit, user_factory):
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Slug Supplier")
+    first = Contract.objects.create(number="12-3", year=2026, object="First", supplier=supplier, unit=unit)
+    second = Contract.objects.create(number="12 3", year=2026, object="Second", supplier=supplier, unit=unit)
+
+    one = prepare_draft(first, editor)
+    two = prepare_draft(second, editor)
+
+    assert one.slug == "contract-12-3-2026"
+    assert two.slug == f"contract-12-3-2026-{second.pk}"
+    assert prepare_draft(second, editor).slug == two.slug
+
+
+@pytest.mark.django_db
+def test_public_pages_say_when_a_cap_leaves_records_out(client, unit, user_factory, monkeypatch):
+    from governance import public_views
+
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    for number in ("21", "22", "23"):
+        _published_contract(number, unit, editor, publisher)
+    monkeypatch.setattr(public_views, "PUBLIC_AGGREGATE_MAX_ITEMS", 2)
+    monkeypatch.setattr(public_views, "PUBLIC_SEARCH_MAX_RESULTS", 2)
+
+    home = client.get(reverse("public:home"))
+    capped = client.get(reverse("public:contracts"), {"q": "Object"})
+    whole = client.get(reverse("public:contracts"))
+
+    assert "Adds up only the first 2 published contracts." in home.content.decode()
+    assert "Only the first 2 matches are listed." in capped.content.decode()
+    assert "matches are listed" not in whole.content.decode()

@@ -211,8 +211,9 @@ def _publication_source(publication):
     try:
         current = json_value(resource_payload(resource)[2])
         draft = publication.draft_payload
-        changed = {key: payload_code(key, value) for key, value in current.items()} != {
-            key: payload_code(key, value) for key, value in draft.items()
+        kind = publication.resource_type
+        changed = {key: payload_code(key, value, kind) for key, value in current.items()} != {
+            key: payload_code(key, value, kind) for key, value in draft.items()
         }
     except ValidationError:  # e.g. a plan whose public PDF is not ready: nothing newer to prepare
         changed = False
@@ -485,7 +486,7 @@ PAYLOAD_HIDDEN = {
 }
 
 
-def _payload_diff(before: dict, after: dict, *models) -> list[dict]:
+def _payload_diff(before: dict, after: dict, *models, resource_type=None) -> list[dict]:
     """The public fields that differ, named by the source's field labels (R3-XCUT-08) and, for keys that
     are not fields, by ``PAYLOAD_LABELS``; identifiers and hashes stay out."""
 
@@ -503,13 +504,14 @@ def _payload_diff(before: dict, after: dict, *models) -> list[dict]:
             from governance.models import Service
 
             return ", ".join(sorted(str(service) for service in Service.objects.filter(pk__in=raw)))
-        return payload_label(key, raw)
+        return payload_label(key, raw, resource_type)
 
     return [
         {"field": label(key), "before": value(key, before.get(key)), "after": value(key, after.get(key))}
         for key in sorted((set(before) | set(after)) - PAYLOAD_HIDDEN)
         # A code and an older payload's label for it are the same value (R4-XCUT-05).
-        if payload_code(key, before.get(key)) != payload_code(key, after.get(key))
+        if payload_code(key, before.get(key), resource_type)
+        != payload_code(key, after.get(key), resource_type)
     ]
 
 
@@ -605,7 +607,9 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
     latest = publication.snapshots.order_by("-published_at").first()
     model = RESOURCE_MODELS.get(publication.resource_type)
     models = (model, REVISION_MODELS.get(publication.resource_type))
-    payload_diff = _payload_diff(current_payload, publication.draft_payload, *models)
+    payload_diff = _payload_diff(
+        current_payload, publication.draft_payload, *models, resource_type=publication.resource_type
+    )
     # A return belongs to the review cycle it interrupted, not to a later publication.
     show_return = bool(
         publication.return_reason
@@ -636,7 +640,10 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
             "show_return": show_return,
             "since_return": since_return,
             "changes_since_return": _payload_diff(
-                publication.returned_payload, publication.draft_payload, *models
+                publication.returned_payload,
+                publication.draft_payload,
+                *models,
+                resource_type=publication.resource_type,
             )
             if since_return
             else [],

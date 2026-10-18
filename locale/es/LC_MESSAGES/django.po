@@ -70804,3 +70804,14 @@ msgstr "El límite de importe del artículo y el tope compartido del contrato de
 
 msgid "The amount cannot be negative."
 msgstr "El importe no puede ser negativo."
+
+msgid "Expired export cleanup"
+msgstr "Limpieza de las exportaciones vencidas"
+
+#, python-format
+msgid "Adds up only the first %(count)s published contracts."
+msgstr "Suma solo los primeros %(count)s contratos publicados."
+
+#, python-format
+msgid "Only the first %(count)s matches are listed. Narrow the search to see the others."
+msgstr "Solo se listan los primeros %(count)s resultados. Afine la búsqueda para ver los demás."

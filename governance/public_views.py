@@ -27,7 +27,7 @@ from governance.models import (
     PublishedSnapshot,
 )
 from governance.services.publication import published_snapshots
-from governance.snapshot_choices import payload_code
+from governance.snapshot_choices import payload_code, payload_label
 
 PUBLIC_SEARCH_MAX_LENGTH = 100
 PUBLIC_SEARCH_MAX_RESULTS = 500
@@ -51,10 +51,11 @@ def _public_query(request: HttpRequest) -> str | None:
 
 
 def _search_snapshots(snapshots, query: str):
+    """The matches, capped, and whether the cap cut some off."""
     if not query:
-        return snapshots
+        return snapshots, False
     snapshots = snapshots.filter(Q(title__icontains=query) | Q(search_text__icontains=query))
-    return snapshots[:PUBLIC_SEARCH_MAX_RESULTS]
+    return snapshots[:PUBLIC_SEARCH_MAX_RESULTS], snapshots.count() > PUBLIC_SEARCH_MAX_RESULTS
 
 
 def _invalid_search_response(request: HttpRequest, template_name: str, context: dict) -> HttpResponse:
@@ -127,6 +128,7 @@ def home(request: HttpRequest) -> HttpResponse:
             (_decimal(item.payload.get("current_value")) for item in contracts), Decimal("0")
         ),
         "institutional": institutional,
+        "portfolio_value_cap": PUBLIC_AGGREGATE_MAX_ITEMS if contract_count > len(contracts) else 0,
     }
     return _cache_response(request, render(request, "public/home.html", context))
 
@@ -140,7 +142,7 @@ def resource_list(request: HttpRequest, resource_type: str, title: str) -> HttpR
             "public/resource_list.html",
             {"resource_type": resource_type, "title": title},
         )
-    snapshots = _search_snapshots(snapshots, query)
+    snapshots, truncated = _search_snapshots(snapshots, query)
     page = Paginator(snapshots, 12).get_page(request.GET.get("page"))
     return _cache_response(
         request,
@@ -148,6 +150,8 @@ def resource_list(request: HttpRequest, resource_type: str, title: str) -> HttpR
             request,
             "public/resource_list.html",
             {
+                "truncated": truncated,
+                "max_results": PUBLIC_SEARCH_MAX_RESULTS,
                 "snapshots": page,
                 "page": page,
                 "resource_type": resource_type,
@@ -197,14 +201,20 @@ def guiding_documents(request: HttpRequest) -> HttpResponse:
     query = _public_query(request)
     if query is None:
         return _invalid_search_response(request, "public/guiding_document_list.html", {})
-    snapshots = _search_snapshots(snapshots, query)
+    snapshots, truncated = _search_snapshots(snapshots, query)
     page = Paginator(snapshots, 12).get_page(request.GET.get("page"))
     return _cache_response(
         request,
         render(
             request,
             "public/guiding_document_list.html",
-            {"snapshots": page, "page": page, "query": query},
+            {
+                "snapshots": page,
+                "page": page,
+                "query": query,
+                "truncated": truncated,
+                "max_results": PUBLIC_SEARCH_MAX_RESULTS,
+            },
         ),
     )
 
@@ -251,7 +261,7 @@ def contracts_csv(request: HttpRequest) -> HttpResponse:
                     data.get("start_date", ""),
                     data.get("end_date", ""),
                     data.get("current_value", ""),
-                    data.get("status", ""),
+                    str(payload_label("status", data.get("status", ""), PublicationResource.CONTRACT)),
                 ]
             ).encode("utf-8")
 
@@ -264,7 +274,7 @@ def contracts_csv(request: HttpRequest) -> HttpResponse:
 
 # Internal state some older snapshots still carry; the portal never shows it.
 INTERNAL_PAYLOAD_KEYS = {"renewal_state"}
-PROCESS_CHOICE_KEYS = {"category", "criticality", "lifecycle"}
+OPEN_DATA_CHOICE_KEYS = {"category", "criticality", "lifecycle", "service_type", "status"}
 
 OPEN_DATA_RESOURCES = {
     "services": PublicationResource.SERVICE,
@@ -297,9 +307,8 @@ def open_data(request: HttpRequest, resource: str, extension: str) -> HttpRespon
             request,
             HttpResponse(gettext("Exports exceed the limit of 10,000 records."), status=413),
         )
-    # A process publishes codes; older snapshots hold labels in the preparer's language: export codes for both.
+    # A snapshot holds codes; older ones hold labels in the preparer's language: export codes for both.
     code = lru_cache(payload_code)
-    is_process = resource_type == PublicationResource.PROCESS
     records = [
         {
             "slug": snapshot.slug,
@@ -307,7 +316,7 @@ def open_data(request: HttpRequest, resource: str, extension: str) -> HttpRespon
             "published_at": snapshot.published_at.isoformat() if snapshot.published_at else "",
             # Internal id lists (e.g. a process's linked services) may name unpublished records.
             **{
-                key: code(key, value) if is_process and key in PROCESS_CHOICE_KEYS else value
+                key: code(key, value, resource_type) if key in OPEN_DATA_CHOICE_KEYS else value
                 for key, value in snapshot.payload.items()
                 if not key.endswith("_ids") and key not in INTERNAL_PAYLOAD_KEYS
             },

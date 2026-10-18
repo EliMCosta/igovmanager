@@ -76,6 +76,9 @@ def _schedule_periodic_jobs() -> int:
         run_at=timezone.make_aware(datetime.combine(timezone.localdate(), DATE_STARTS_AT)),
     )
     created += int(was_created)
+    # Daily: an export past its one-day expiry loses its file.
+    _, was_created = BackgroundJob.enqueue("export.purge", unique_key=f"export-purge:{today}", priority=49)
+    created += int(was_created)
     _, was_created = BackgroundJob.enqueue(
         "contract.renewal_alerts",
         unique_key=f"contract-renewal-alerts:{today}",

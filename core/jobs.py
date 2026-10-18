@@ -52,6 +52,7 @@ JOB_TYPE_LABELS = {
     "contract.renewal_alerts": gettext_lazy("Contract renewal alerts"),
     "contract.stage_import": gettext_lazy("Contract import validation"),
     "export.generate": gettext_lazy("Export generation"),
+    "export.purge": gettext_lazy("Expired export cleanup"),
     "glpi.governance_update": gettext_lazy("GLPI update"),
     "glpi.process_webhook": gettext_lazy("GLPI notification processing"),
     "glpi.reconcile_mapping": gettext_lazy("GLPI conflict reconciliation"),

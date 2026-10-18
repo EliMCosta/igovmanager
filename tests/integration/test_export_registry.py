@@ -330,3 +330,29 @@ def test_spreadsheet_cells_keep_plain_numbers_and_neutralize_the_rest(value, exp
     from core.spreadsheets import neutralize_spreadsheet_cell
 
     assert neutralize_spreadsheet_cell(value) == expected
+
+
+def test_the_daily_job_clears_the_file_of_an_expired_export_and_keeps_its_record(
+    unit, other_unit, user_factory
+):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core.jobs import handlers, load_handlers
+    from governance.models import ExportRequest
+
+    manager, _elsewhere, _mine, _theirs = _tasks(unit, other_unit, user_factory)
+    expired = generate_export(request_export(actor=manager, format=ExportFormat.CSV, resource="TASKS")[0])
+    live = generate_export(request_export(actor=manager, format=ExportFormat.HTML, resource="TASKS")[0])
+    ExportRequest.objects.filter(pk=expired.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+
+    load_handlers()
+    assert handlers["export.purge"]({}) == {"exports": 1}
+
+    expired.refresh_from_db()
+    live.refresh_from_db()
+    assert expired.content is None and not expired.available
+    assert expired.filename and expired.parameters["exported_ids"]
+    assert live.content and live.available
+    assert handlers["export.purge"]({}) == {"exports": 0}

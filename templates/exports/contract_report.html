@@ -423,7 +423,8 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
   const controls = [...document.querySelectorAll("[data-filter]")];
   const unitGroups = new Map(Object.entries(data.unit_groups));
   // Group every thousand, as the server's formatting does even where the locale skips 4-digit grouping (es).
-  const money = new Intl.NumberFormat(document.documentElement.lang || "en", { style: "currency", currency: data.currency, useGrouping: "always" });
+  // Until the organization picks a currency, amounts show as plain numbers.
+  const money = new Intl.NumberFormat(document.documentElement.lang || "en", { ...(data.currency ? { style: "currency", currency: data.currency } : { minimumFractionDigits: data.currency_digits, maximumFractionDigits: data.currency_digits }), useGrouping: "always" });
   const share = new Intl.NumberFormat(document.documentElement.lang || "en", { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: "always" });
   const selection = document.getElementById("selection");
   const value = (name) => document.querySelector(`[data-filter="${name}"]`)?.value || "";

@@ -133,9 +133,17 @@ def snapshot_choice_label(value, kind):
     return getattr(models, kind)(code).label if code is not None else value
 
 
-# Payload keys holding a choice: a process publishes its codes, older payloads (and other resources)
-# hold labels in the preparer's language; comparing codes leaves out differences of language (R4-XCUT-05).
+# Payload keys holding a choice: a publication stores codes, older payloads hold labels in the preparer's
+# language; comparing codes leaves out differences of language (R4-XCUT-05).
 PAYLOAD_CHOICE_KINDS = {"criticality": "Criticality", "lifecycle": "Lifecycle", "service_type": "ServiceType"}
+# A status is the supplier's or the contract's, by the kind of resource published.
+STATUS_CHOICE_KINDS = {"SUPPLIER": "SupplierStatus", "CONTRACT": "ContractStatus"}
+
+
+def _choice_kind(key, resource_type):
+    if key == "status":
+        return STATUS_CHOICE_KINDS.get(resource_type)
+    return PAYLOAD_CHOICE_KINDS.get(key)
 
 
 def _process_categories():
@@ -144,10 +152,10 @@ def _process_categories():
     return ReferenceValue.objects.filter(kind=ReferenceValueKind.PROCESS_CATEGORY)
 
 
-def payload_code(key, value):
+def payload_code(key, value, resource_type=None):
     """The code a published value stands for, whatever language its label was stored in."""
-    if key in PAYLOAD_CHOICE_KINDS:
-        return snapshot_choice_code(value, PAYLOAD_CHOICE_KINDS[key]) or value
+    if kind := _choice_kind(key, resource_type):
+        return snapshot_choice_code(value, kind) or value
     if key == "category" and value:
         for row in _process_categories():
             labels = {row.code, row.label}
@@ -159,10 +167,10 @@ def payload_code(key, value):
     return value
 
 
-def payload_label(key, value):
-    """A published value in the reader's language."""
-    if key in PAYLOAD_CHOICE_KINDS:
-        return snapshot_choice_label(value, PAYLOAD_CHOICE_KINDS[key])
+def payload_label(key, value, resource_type=None):
+    """A published value in the reader's language; one that is no known code or label stays as stored."""
+    if kind := _choice_kind(key, resource_type):
+        return snapshot_choice_label(value, kind)
     if key == "category" and value:
         row = _process_categories().filter(code=value).first()
         return row.display_label if row else value

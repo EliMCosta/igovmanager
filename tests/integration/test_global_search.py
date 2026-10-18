@@ -1,7 +1,12 @@
+from datetime import timedelta
+
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from core.models import Role
+from governance.models import Contract, Supplier
+from governance.services.global_search import _contracts
 from tests.support import compliance as compliance_cases
 from tests.support.work import grant_work_management
 from work.services import create_task
@@ -161,3 +166,24 @@ def test_search_names_risk_policies(client, user_factory):
     client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER))
     results = client.get(reverse("management:global-search"), {"q": policy.semver}).json()["results"]
     assert f"Risk policy {policy.semver} — {policy.get_state_display()}" in [row["label"] for row in results]
+
+
+def test_the_palette_lists_the_exact_number_then_open_contracts_before_closed_ones(unit, user_factory):
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Alpha Supplier")
+    today = timezone.localdate()
+    for index in range(5):
+        old = Contract.objects.create(
+            number=f"OLD-{index}", year=2018 + index, object="Alpha hosting", supplier=supplier, unit=unit
+        )
+        Contract.objects.filter(pk=old.pk).update(
+            current_end_date=today - timedelta(days=2000 - index), status="CLOSED", active=False
+        )
+    current = Contract.objects.create(
+        number="NEW-1", year=today.year, object="Alpha hosting", supplier=supplier, unit=unit
+    )
+    Contract.objects.filter(pk=current.pk).update(current_end_date=today + timedelta(days=200))
+
+    assert [label for label, *_ in _contracts(manager, "Alpha")][0].startswith("NEW-1")
+    # An exact number outranks everything else.
+    assert [label for label, *_ in _contracts(manager, "OLD-3")][0].startswith("OLD-3")

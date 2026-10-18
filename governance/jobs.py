@@ -226,6 +226,13 @@ def export_generate(payload: dict) -> dict:
     return {"filename": export.filename, "size": len(export.content or b"")}
 
 
+@job_handler("export.purge")
+def export_purge(payload: dict) -> dict:
+    from governance.services.exports import purge_expired_exports
+
+    return {"exports": purge_expired_exports()}
+
+
 @job_handler("grc.report.generate")
 def grc_report_generate(payload):
     from governance.services.grc_reports import generate_report

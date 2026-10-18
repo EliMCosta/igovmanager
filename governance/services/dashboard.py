@@ -20,11 +20,9 @@ from django.db.models import (
     IntegerField,
     OuterRef,
     Q,
-    Sum,
     Value,
     When,
 )
-from django.db.models.functions import Coalesce
 from django.template.defaultfilters import floatformat
 from django.urls import resolve, reverse
 from django.utils import timezone
@@ -58,6 +56,7 @@ from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
     CapabilityGrants,
     UnitTree,
+    authorized_queryset,
     has_action_capability,
 )
 from core.unit_scope import (
@@ -76,7 +75,6 @@ from governance.models import (
     ContinuityPlanStatus,
     Contract,
     ContractObligation,
-    ContractRenewalDecision,
     ContractStatus,
     Criticality,
     DecisionStatus,
@@ -275,15 +273,9 @@ def _critical_contracts_requiring_action(queryset, *, services):
         ancestor__service_id__in=critical_service_ids,
         descendant__contract_id=OuterRef("pk"),
     )
-    return (
-        queryset.exclude(
-            Q(renewal_decision=ContractRenewalDecision.RENEW) | Q(renewal_started_at__isnull=False)
-        )
-        .annotate(_dashboard_supports_critical_service=Exists(supports_critical_service))
-        .filter(
-            _dashboard_supports_critical_service=True,
-            _dashboard_renewal_state__in=CONTRACT_ACTION_STATES,
-        )
+    return queryset.annotate(_dashboard_supports_critical_service=Exists(supports_critical_service)).filter(
+        _dashboard_supports_critical_service=True,
+        _dashboard_renewal_state__in=CONTRACT_ACTION_STATES,
     )
 
 
@@ -586,10 +578,10 @@ def _service_process_overview(*, horizon, resource_unit_ids, selected_unit, toda
         process_priority_filter,
         ordering=("next_review", "code", "name"),
     )
-    return process_counts, processes, processes_by_unit, service_counts, service_queryset, services_by_unit
+    return process_counts, processes, processes_by_unit, service_counts, services_by_unit
 
 
-def _contract_overview(*, horizon, resource_unit_ids, selected_unit, service_queryset, today):
+def _contract_overview(*, horizon, resource_unit_ids, selected_unit, user, today):
     """Contracts in force, their renewal state and the obligations pending."""
     contract_unit_ids = resource_unit_ids(
         CapabilityCode.CONTRACTS_MANAGE,
@@ -602,28 +594,20 @@ def _contract_overview(*, horizon, resource_unit_ids, selected_unit, service_que
         today=today,
         settings=renewal_settings,
     )
-    money_field = DecimalField(max_digits=20, decimal_places=4)
     renewal_rows = (
         active_contract_queryset.annotate(_effective_status=contract_effective_status(today))
         .values("_dashboard_renewal_state", "_effective_status")
-        .annotate(
-            total=Count("pk"),
-            value=Coalesce(Sum("current_value"), Value(Decimal("0")), output_field=money_field),
-        )
+        .annotate(total=Count("pk"))
     )
     renewal_counts = Counter()
     status_counts = Counter()
-    # Active means in force: expired contracts pending closure are not counted.
-    contract_metrics = {"in_force": 0, "in_force_value": Decimal("0")}
     for row in renewal_rows:
         renewal_counts[row["_dashboard_renewal_state"]] += row["total"]
         status_counts[row["_effective_status"]] += row["total"]
-        if row["_effective_status"] != CONTRACT_EXPIRED_STATUS:
-            contract_metrics["in_force"] += row["total"]
-            contract_metrics["in_force_value"] += row["value"]
+    # As the list it links to: a service's criticality is read whatever the analysis scope.
     critical_action_contract_queryset = _critical_contracts_requiring_action(
         active_contract_queryset,
-        services=service_queryset,
+        services=authorized_queryset(Service.objects.all(), user),
     )
     critical_action_counts = Counter()
     critical_contracts_by_unit = Counter()
@@ -660,7 +644,6 @@ def _contract_overview(*, horizon, resource_unit_ids, selected_unit, service_que
     return (
         action_contracts,
         active_contract_queryset,
-        contract_metrics,
         critical_action_counts,
         critical_action_total,
         critical_contracts_by_unit,
@@ -1973,7 +1956,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         horizon=horizon, resource_unit_ids=resource_unit_ids, selected_unit=selected_unit, today=today
     )
 
-    process_counts, processes, processes_by_unit, service_counts, service_queryset, services_by_unit = (
+    process_counts, processes, processes_by_unit, service_counts, services_by_unit = (
         _service_process_overview(
             horizon=horizon, resource_unit_ids=resource_unit_ids, selected_unit=selected_unit, today=today
         )
@@ -1982,7 +1965,6 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     (
         action_contracts,
         active_contract_queryset,
-        contract_metrics,
         critical_action_counts,
         critical_action_total,
         critical_contracts_by_unit,
@@ -1993,7 +1975,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         horizon=horizon,
         resource_unit_ids=resource_unit_ids,
         selected_unit=selected_unit,
-        service_queryset=service_queryset,
+        user=user,
         today=today,
     )
 

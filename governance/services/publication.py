@@ -408,7 +408,8 @@ def resource_payload(
             {
                 "name": resource.name,
                 "description": resource.description,
-                "service_type": resource.get_service_type_display(),
+                # Codes, read in the reader's language (snapshot_choices.payload_label).
+                "service_type": resource.service_type,
                 "audience": resource.audience,
                 "request_instructions": resource.request_instructions,
                 "request_url": resource.request_url,
@@ -416,8 +417,8 @@ def resource_payload(
                 "availability_target": _json_value(resource.availability_target),
                 "rto_hours": resource.rto_hours,
                 "rpo_hours": resource.rpo_hours,
-                "criticality": resource.get_criticality_display(),
-                "lifecycle": resource.get_lifecycle_display(),
+                "criticality": resource.criticality,
+                "lifecycle": resource.lifecycle,
             },
         )
     if isinstance(resource, ITProcess):
@@ -453,7 +454,7 @@ def resource_payload(
                 "trade_name": resource.trade_name,
                 "cnpj": resource.tax_id,
                 "tax_country": resource.tax_country,
-                "status": resource.get_status_display(),
+                "status": resource.status,
             },
         )
     if isinstance(resource, Contract):
@@ -477,7 +478,7 @@ def resource_payload(
                 ),
                 "end_date": _json_value(resource.current_end_date),
                 "current_value": _json_value(resource.current_value),
-                "status": resource.get_status_display(),
+                "status": resource.status,
             },
         )
     raise TypeError(gettext("Unpublished appeal: {value0}").format(value0=f"{type(resource)!r}"))
@@ -517,6 +518,12 @@ def prepare_draft(
     lock_graph()
     resource_type, slug, payload = resource_payload(resource)
     payload = json_value(payload)
+    taken = Publication.objects.filter(resource_type=resource_type, slug=slug).exclude(
+        resource_id=resource.pk
+    )
+    if taken.exists():
+        # Two records can slugify alike (contract numbers 12-3 and 12 3): the later one adds its id.
+        slug = f"{slug[:180]}-{resource.pk}"
     publication, created = Publication.objects.select_for_update(of=("self",)).get_or_create(
         resource_type=resource_type,
         resource_id=resource.pk,
