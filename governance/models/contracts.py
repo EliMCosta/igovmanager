@@ -1128,7 +1128,7 @@ class FinancialEntry(TimeStampedUUIDModel):
         basis = self.accrual_period or (review.period_end if review else self.occurred_on)
         if basis:
             self.accrual_period = basis.replace(day=1)
-        if review is not None and self.amount is not None:
+        if review is not None and self.amount is not None and self._state.adding:
             recognized = net_financial_amount(
                 type(self).objects.filter(performance_review=review).exclude(pk=self.pk),
                 FinancialEntryType.SETTLEMENT,
@@ -1279,7 +1279,9 @@ class FinancialEntry(TimeStampedUUIDModel):
             raise ValidationError(
                 {"appropriation": gettext("Select the appropriation that this expense charges.")}
             )
-        if self.amount is None:
+        # The amount was checked against the limits when recorded and cannot change: a text edit of a recorded
+        # entry is not refused because later entries or a revised plan have since used its room.
+        if self.amount is None or not self._state.adding:
             return
         if self.entry_type == FinancialEntryType.COMMITMENT:
             if appropriation is not None:

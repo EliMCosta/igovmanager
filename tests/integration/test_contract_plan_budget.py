@@ -116,6 +116,25 @@ def test_plan_revisions_keep_what_contracts_committed(charged):
     _entry(contract, "SETTLEMENT", "70000", "NL-1", new_item)  # obligations reach earlier commitments
 
 
+def test_a_text_edit_of_a_recorded_commitment_saves_after_its_item_limit_drops(charged):
+    manager, approver, revision, action, item, contract = charged
+    commitment = _entry(contract, "COMMITMENT", "70000", "NE-1", item)
+    revised = planning.create_plan_revision(revision.plan, manager)
+    new_item = revised.planningbudgetitems.get()
+    type(new_item).objects.filter(pk=new_item.pk).update(planned_amount=Decimal("50000"))
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="SUPERSEDED")
+    m.ICTPlanRevision.objects.filter(pk=revised.pk).update(state="APPROVED")
+
+    # The amount was checked when it was recorded and cannot change: fixing a typo is not a new commitment.
+    commitment.refresh_from_db()
+    commitment.description = "Typo fixed"
+    commitment.save()
+    commitment.refresh_from_db()
+    assert commitment.description == "Typo fixed"
+    with pytest.raises(ValidationError, match="annual limit"):
+        _entry(contract, "COMMITMENT", "1", "NE-2", new_item)
+
+
 def test_reversals_and_edits_follow_the_item_across_revisions(planning_case, contract_case):
     manager, approver, _, _, _, revision, action = planning_case
     contract = contract_case[2]
