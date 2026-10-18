@@ -577,6 +577,7 @@ class Contract(TimeStampedUUIDModel):
             or evaluation.contract_id != self.pk
             or evaluation.state != EvaluationState.APPROVED
             or evaluation.period_end < today - timedelta(days=365)
+            or evaluation.period_end > today
         ):
             raise ValidationError(
                 {

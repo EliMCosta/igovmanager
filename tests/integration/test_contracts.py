@@ -1687,3 +1687,158 @@ def test_approval_refusals_use_the_common_error_envelope_and_the_page_checks_app
     review.save(update_fields=["reviewer"])
     _attach_contract_review_workflows(reviewer, [review])
     assert review.workflow["can_decide"] is True and review.workflow["can_approve"] is False
+
+
+def _dated_contract(contract, days):
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.ORIGINAL,
+        sequence=0,
+        start_date=timezone.localdate() - timedelta(days=300),
+        end_date=timezone.localdate() + timedelta(days=days),
+        value=Decimal("1000.00"),
+    )
+    contract.refresh_from_db()
+    return contract
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+@pytest.mark.parametrize("filters", [{"state": "EXPIRED"}, {"horizon": "expired-recent"}])
+def test_expired_filters_list_the_expired_contract_under_the_default_tab(
+    client, contract, unit, user_factory, filters
+):
+    """S01-18: the expired filters are not emptied by the default 'Active' tab."""
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    _dated_contract(contract, -5)
+    client.force_login(manager)
+    url = reverse("management:contract-list")
+    assert len(client.get(url).context["page"].object_list) == 0
+    assert len(client.get(url, filters).context["page"].object_list) == 1
+    # An explicit tab still narrows the list.
+    assert len(client.get(url, {**filters, "status": "SUSPENDED"}).context["page"].object_list) == 0
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_renewal_decision_needs_an_evaluation_whose_period_has_ended(contract, unit, user_factory):
+    """S01-20, S05-12: an evaluation of a period still running cannot back a renewal decision."""
+    from django.core.exceptions import ValidationError
+
+    from governance.models import SupplierEvaluation
+    from governance.services.contracts import contract_next_action
+
+    actor = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    _dated_contract(contract, 100)
+    ContractAssignment.objects.create(contract=contract, role="MANAGER", name="Mgr", user=actor)
+    today = timezone.localdate()
+    evaluation = SupplierEvaluation.objects.create(
+        supplier=contract.supplier,
+        unit=unit,
+        contract=contract,
+        evaluator=actor,
+        period_start=today - timedelta(days=10),
+        period_end=today + timedelta(days=350),
+        quality_score=5,
+        timeliness_score=5,
+        support_score=5,
+        compliance_score=5,
+        state="APPROVED",
+        approved_by=actor,
+        findings="Fine",
+    )
+    contract.renewal_decision = Decision.RENEW
+    contract.renewal_evaluation = evaluation
+    with pytest.raises(ValidationError) as raised:
+        contract.full_clean()
+    assert "renewal_evaluation" in raised.value.message_dict
+    contract.renewal_decision = Decision.UNDECIDED
+    contract.renewal_evaluation = None
+    assert "An approved performance evaluation from the last 12 months" in {
+        str(item) for item in contract_next_action(contract, actor)["pending"]
+    }
+    # The same evaluation, with its period ended today, backs the decision.
+    SupplierEvaluation.objects.filter(pk=evaluation.pk).update(period_end=today)
+    contract.renewal_decision = Decision.RENEW
+    contract.renewal_evaluation = SupplierEvaluation.objects.get(pk=evaluation.pk)
+    contract.full_clean()
+    contract.renewal_decision = Decision.UNDECIDED
+    contract.renewal_evaluation = None
+    assert "An approved performance evaluation from the last 12 months" not in {
+        str(item) for item in contract_next_action(contract, actor)["pending"]
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_renewal_planning_is_neither_offered_nor_a_next_step_with_planning_off(
+    client, contract, unit, user_factory
+):
+    """S01-15: no request form, no planners, and a next action that skips the planning step."""
+    from core.models import AccessRole, Capability, ModuleConfiguration, RoleAssignment
+    from governance.services.contracts import contract_next_action, renewal_planners
+
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    planner = user_factory(role=None)
+    planner_role = AccessRole.objects.create(code="PLANNER_OFF", name="Planner")
+    planner_role.capabilities.set(
+        Capability.objects.filter(code__startswith="governance.planning.")
+        | Capability.objects.filter(code__startswith="contracts.records.")
+    )
+    RoleAssignment.objects.create(user=planner, role=planner_role, unit=unit)
+    _dated_contract(contract, 100)
+    ContractAssignment.objects.create(contract=contract, role="MANAGER", name="Mgr", user=manager)
+    Contract.objects.filter(pk=contract.pk).update(renewal_decision=Decision.NEW_PROCUREMENT)
+    contract.refresh_from_db()
+    client.force_login(manager)
+    url = reverse("management:contract-detail", args=[contract.pk])
+    assert renewal_planners(contract) == [planner]
+    assert "renewal-request/" in client.get(url).content.decode()
+    assert contract_next_action(contract, manager)["action"] == "Register the new procurement demand"
+
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["planning"]})
+    assert renewal_planners(contract) == []
+    page = client.get(url)
+    assert "renewal-request/" not in page.content.decode()
+    assert (
+        contract_next_action(contract, manager)["action"] == "Monitor obligations, measurements and payments"
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_contract_close_and_commitment_settle_the_derived_tasks_at_once(
+    contract, unit, user_factory, django_capture_on_commit_callbacks
+):
+    """S11-06: the tasks derived from a contract follow its close and its commitment without the daily run."""
+    from governance.services.contracts import close_contract
+    from tests.support.contract_integrity import financial_entry
+    from work.models import Task
+    from work.reconciliation import reconcile_responsibilities
+
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    year = timezone.localdate().year
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.ORIGINAL,
+        sequence=0,
+        start_date=timezone.localdate().replace(month=1, day=1),
+        end_date=timezone.localdate() + timedelta(days=20),
+        value=Decimal("12000"),
+    )
+    ContractAssignment.objects.create(contract=contract, role="MANAGER", user=manager, name="Mgr")
+    contract.refresh_from_db()
+    reconcile_responsibilities({manager.pk})
+
+    def open_tasks(kind):
+        return Task.objects.filter(source_object_id=str(contract.pk), source_key__endswith=kind).exclude(
+            status__in=["DONE", "CANCELLED"]
+        )
+
+    assert open_tasks("commitment").exists() and open_tasks(f":{contract.pk}").exists()
+    with django_capture_on_commit_callbacks(execute=True):
+        financial_entry(contract, "COMMITMENT", "12000", "NE-1", fiscal_year=year)
+    assert not open_tasks("commitment").exists()
+    with django_capture_on_commit_callbacks(execute=True):
+        close_contract(actor=manager, contract=contract, reason="done", objectives="o", lessons_learned="l")
+    assert not open_tasks(f":{contract.pk}").exists()

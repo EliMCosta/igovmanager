@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 import pytest
 from django.utils import timezone
@@ -215,3 +215,24 @@ def test_renewal_alerts_skip_a_disabled_contracts_module(unit, user_factory):
 
     assert renewal_alerts({}) == {"skipped": "contracts disabled"}
     assert not Notification.objects.filter(recipient=manager).exists()
+
+
+@pytest.mark.django_db
+def test_daily_jobs_follow_the_organization_day_and_the_date_starts_midnight(settings):
+    """S09-17: the day of the daily keys and the 00:00 of bpms.date_starts are the organization's."""
+    from datetime import datetime
+    from unittest.mock import patch
+
+    from core.models import GovernanceSettings
+    from core.scheduler import schedule_periodic_jobs
+
+    settings.TIME_ZONE = "UTC"
+    GovernanceSettings.objects.update_or_create(pk=1, defaults={"time_zone": "America/Sao_Paulo"})
+    # 02:00 UTC is still the previous evening in the organization's UTC-3.
+    with patch("django.utils.timezone.now", return_value=datetime(2026, 3, 10, 2, 0, tzinfo=UTC)):
+        schedule_periodic_jobs()
+    for job_type in ("bpms.date_starts", "contract.renewal_alerts", "work.reconcile"):
+        assert BackgroundJob.objects.get(job_type=job_type).unique_key.endswith(":2026-03-09")
+    assert BackgroundJob.objects.get(job_type="bpms.date_starts").run_at == datetime(
+        2026, 3, 9, 3, 0, tzinfo=UTC
+    )

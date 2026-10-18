@@ -26,6 +26,7 @@ from django.utils.translation import (
 from core.issues import Issue
 from core.localization import format_money
 from core.models import AuditEvent, CapabilityCode, Notification, NotificationSeverity
+from core.module_access import current_availability
 from core.permissions import (
     authorized_queryset,
     globally_scoped,
@@ -309,11 +310,18 @@ def open_renewal_demands(contract):
     )
 
 
+def planning_demands_open() -> bool:
+    """Whether the planning module takes the renewal demand (its route answers 403 otherwise)."""
+    return current_availability().route_enabled("management:planning-value-refer")
+
+
 def renewal_planners(contract):
     """Planning managers of the contract unit who may register its renewal demand."""
     from governance.services.planning_value import can_refer
     from work.permissions import eligible_users
 
+    if not planning_demands_open():
+        return []
     managers = eligible_users({contract.unit_id}, capability=CapabilityCode.PLANNING_MANAGE, action="update")
     return [user for user in managers if can_refer(user, contract, "source_contract")]
 
@@ -461,6 +469,10 @@ def filter_contracts(queryset, actor, params, *, today=None):
     state = params.get("state", "").strip()
     horizon = params.get("horizon", "").strip()
     focus = params.get("focus", "").strip()
+    if "status" not in params and (state == RenewalState.EXPIRED or horizon.startswith("expired-")):
+        # An expired contract is not 'Active': asking for the expired ones must not meet the default tab.
+        params = params.copy()
+        params["status"] = ""
     status_tabs = status_tabs_context(
         params,
         parameter="status",
@@ -760,7 +772,10 @@ def contract_next_action(contract: Contract, user=None) -> dict:
         recent = contract.supplier_evaluations.filter(
             period_end__gte=timezone.localdate() - timedelta(days=365)
         )
-        approved = recent.filter(state=EvaluationState.APPROVED).exists()
+        # As Contract.clean: only a period that has ended can back the decision.
+        approved = recent.filter(
+            state=EvaluationState.APPROVED, period_end__lte=timezone.localdate()
+        ).exists()
         # One already under way is the one to finish: point to it and whose turn it is, not to a new one.
         ongoing = (
             None
@@ -884,7 +899,7 @@ def contract_next_action(contract: Contract, user=None) -> dict:
         demand = open_renewal_demands(contract).select_related("owner").first()
         if demand is not None:
             return _new_procurement_follow_up(contract, demand, user)
-        if not planning_tactical.contract_is_planned(contract):
+        if planning_demands_open() and not planning_tactical.contract_is_planned(contract):
             # The replacement is planned before it is procured: the missing step is its demand,
             # unless the plan already lists the contract (a "covered" contract in the tactical plan).
             can_register = user is not None and can_refer(user, contract, "source_contract")

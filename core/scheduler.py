@@ -6,6 +6,7 @@ from datetime import datetime, time, timedelta
 from django.db import connection, transaction
 from django.utils import timezone
 
+from core.localization import organization_locale
 from core.models import BackgroundJob
 
 logger = logging.getLogger(__name__)
@@ -13,8 +14,14 @@ logger = logging.getLogger(__name__)
 DATE_STARTS_AT = time(0, 0)
 
 
-@transaction.atomic
 def schedule_periodic_jobs() -> int:
+    # The day of the daily keys and the midnight of date starts are the organization's, as the handlers' are.
+    with organization_locale():
+        return _schedule_periodic_jobs()
+
+
+@transaction.atomic
+def _schedule_periodic_jobs() -> int:
     if connection.vendor == "postgresql":
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_try_advisory_xact_lock(%s)", [734_821_049])
