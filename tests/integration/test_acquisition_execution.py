@@ -1017,9 +1017,21 @@ def test_a_closed_contract_refuses_new_terms_ceilings_items_and_operations(
     client.force_login(manager)
     page = client.get(f"{reverse('management:acquisition-items')}?contract={item.contract_id}")
     assert page.context["can_edit"] is False
-    detail = client.get(reverse("management:acquisition-item-detail", args=[item.pk])).content.decode()
+    detail_url = reverse("management:acquisition-item-detail", args=[item.pk])
+    response = client.get(detail_url)
+    assert response.status_code == 200
     for path in ("supply-terms", "contract-ceiling", "operations"):
-        assert reverse("management:acquisition-execution-command", args=[item.pk, path]) not in detail
+        assert (
+            reverse("management:acquisition-execution-command", args=[item.pk, path])
+            not in response.content.decode()
+        )
+    # A receipt the closing missed is still offered to the reviewer.
+    client.force_login(reviewer)
+    response = client.get(detail_url)
+    assert response.status_code == 200
+    assert reverse("management:acquisition-execution-command", args=[item.pk, "consumptions"]) in (
+        response.content.decode()
+    )
 
 
 def test_a_closed_contract_takes_receipts_dated_up_to_its_closing_day(reviewer, manager, item, instrument):
@@ -1029,3 +1041,21 @@ def test_a_closed_contract_takes_receipts_dated_up_to_its_closing_day(reviewer, 
     with translation.override("en"), pytest.raises(ValidationError, match="closed on"):
         receipt(reviewer, item, effective_on=date(2026, 1, 21))
     assert item.consumptions.count() == 1
+
+
+def test_a_contract_closed_today_takes_a_receipt_dated_today(reviewer, manager, item, instrument):
+    from django.utils import timezone
+
+    formalize(manager, item, instrument)
+    _close(manager, item.contract)
+    assert receipt(reviewer, item, effective_on=timezone.localdate()).quantity == 2
+
+
+def test_a_closed_contract_without_its_closing_record_refuses_receipts(reviewer, manager, item, instrument):
+    from governance.models import Contract
+
+    formalize(manager, item, instrument)
+    Contract.objects.filter(pk=item.contract_id).update(status="CLOSED", active=False)
+    with translation.override("en"), pytest.raises(ValidationError, match="Closed contracts are read-only"):
+        receipt(reviewer, item, effective_on=date(2026, 1, 15))
+    assert not item.consumptions.exists()

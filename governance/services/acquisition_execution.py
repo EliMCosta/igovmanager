@@ -341,6 +341,7 @@ def consume(actor, item, values):
         return previous
     if values["effective_on"] > timezone.localdate():
         raise ValidationError(_("A receipt or acceptance cannot be in the future."))
+    closed_on = None
     if contract.is_closed:
         # A receipt the closing missed may still be recorded, dated up to the closing day (D2).
         from governance.services.contracts import ensure_contract_open, last_close
@@ -355,8 +356,10 @@ def consume(actor, item, values):
                     value0=format_date(closed_on)
                 )
             )
-    if values["effective_on"] >= timezone.localdate() and (
-        not contract.active or contract.status in ("SUSPENDED", "CLOSED")
+    if (
+        closed_on is None
+        and values["effective_on"] >= timezone.localdate()
+        and (not contract.active or contract.status in ("SUSPENDED", "CLOSED"))
     ):
         raise ValidationError(_("The contract is not open for consumption."))
     term = at(item.supply_terms, values["effective_on"])
