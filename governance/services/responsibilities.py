@@ -65,6 +65,8 @@ from governance.models import (
     DecisionStatus,
     EvaluationState,
     ExerciseOutcome,
+    FinancialEntry,
+    FinancialForecast,
     GovernanceDecision,
     GovernanceRisk,
     GovernanceSettings,
@@ -182,26 +184,13 @@ COMMITMENT_ROLE_ORDER = [
 ]
 
 
-def commitment_owner_id(contract, today):
+def commitment_owner_id(contract, designated, can_record):
     """The designated person who reinforces the contract's commitment: its manager first, then a reviewer,
-    among those who record inspection (a commitment record) in the contract's unit."""
-    designated = sorted(
-        ContractAssignment.objects.current(today)
-        .filter(contract=contract, user__is_active=True)
-        .select_related("user"),
-        key=lambda row: (COMMITMENT_ROLE_ORDER.index(row.role), row.name, row.pk),
-    )
+    among those who record inspection (a commitment record) in the contract's unit. ``designated`` holds the
+    contract's current assignments of active users; ``can_record(user, unit_id)`` answers the capability."""
+    designated = sorted(designated, key=lambda row: (COMMITMENT_ROLE_ORDER.index(row.role), row.name, row.pk))
     # Inspection, not budget alone: the task lives in the contracts domain, which inspection reads.
-    return next(
-        (
-            row.user_id
-            for row in designated
-            if has_action_capability(
-                row.user, CapabilityCode.CONTRACTS_INSPECT, "create", unit_id=str(contract.unit_id)
-            )
-        ),
-        None,
-    )
+    return next((row.user_id for row in designated if can_record(row.user, str(contract.unit_id))), None)
 
 
 def _personal_task_candidates(
@@ -1824,7 +1813,7 @@ def collect_open_responsibilities(
     from governance.services import finance
 
     records["commitment_gaps"] = []
-    for contract in (
+    candidates = list(
         contract_queryset.filter(
             active=True,
             assignments__in=ContractAssignment.objects.current(today).filter(user=user),
@@ -1832,12 +1821,43 @@ def collect_open_responsibilities(
         .select_related("unit")
         .prefetch_related("instruments")
         .distinct()
+    )
+    designated = defaultdict(list)
+    for row in (
+        ContractAssignment.objects.current(today)
+        .filter(contract__in=candidates, user__is_active=True)
+        .select_related("user")
     ):
-        if commitment_owner_id(contract, today) != user.pk:
-            continue
-        cells = finance.contract_schedule(contract, today.year)
+        designated[row.contract_id].append(row)
+    # One check per person and unit, not per contract (users compare by pk).
+    can_record = cache(
+        lambda person, unit_id: has_action_capability(
+            person, CapabilityCode.CONTRACTS_INSPECT, "create", unit_id=unit_id
+        )
+    )
+    owned = [
+        contract
+        for contract in candidates
+        if commitment_owner_id(contract, designated[contract.pk], can_record) == user.pk
+    ]
+    # The schedule inputs and the cover of every owned contract, in a few queries instead of a few per contract.
+    entries = FinancialEntry.objects.filter(contract__in=owned)
+    actual, overrides = defaultdict(dict), defaultdict(dict)
+    for (contract_id, month), total in finance.net_by(
+        entries.filter(accrual_period__year=today.year), finance.T.SETTLEMENT, "contract_id", "accrual_period"
+    ).items():
+        actual[contract_id][month] = total
+    for contract_id, period, amount in FinancialForecast.objects.filter(
+        contract__in=owned, period__year=today.year
+    ).values_list("contract_id", "period", "amount"):
+        overrides[contract_id][period] = amount
+    cover = finance.commitment_cover(entries, today.year)
+    for contract in owned:
+        cells = finance.contract_schedule(
+            contract, today.year, actual=actual[contract.pk], overrides=overrides[contract.pk]
+        )
         expected = sum((cell["value"] for cell in cells), Decimal(0))
-        committed = finance.commitment_cover(contract.financial_entries.all(), today.year)[contract.pk]
+        committed = cover[contract.pk]
         if expected > committed:
             # Due in the first month the commitment no longer covers the projection (cumulatively).
             running = Decimal(0)
