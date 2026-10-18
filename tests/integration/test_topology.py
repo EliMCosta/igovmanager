@@ -194,6 +194,7 @@ def test_a_blocked_supplier_keeps_its_topology_node_active():
         status="BLOCKED",
         sanction="BARRED",
         sanction_reason="Reason",
+        sanction_reference="PROC-1",
         blocked_until=timezone.localdate() + timedelta(days=30),
     )
     inactive = Supplier.objects.create(legal_name="Inactive supplier", status="INACTIVE")
@@ -216,6 +217,7 @@ def test_the_migration_reactivates_the_nodes_of_blocked_suppliers():
         status="BLOCKED",
         sanction="BARRED",
         sanction_reason="Reason",
+        sanction_reference="PROC-1",
         blocked_until=timezone.localdate() + timedelta(days=30),
     )
     inactive = Supplier.objects.create(legal_name="Inactive supplier", status="INACTIVE")

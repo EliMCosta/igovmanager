@@ -70765,3 +70765,12 @@ msgstr "Evaluación de proveedores guardada. Envíela de nuevo a revisión."
 
 msgid "An action plan needs its deadline."
 msgstr "Un plan de acción necesita un plazo."
+
+msgid "Record the sanctioning process of the block."
+msgstr "Registre el proceso sancionador del bloqueo."
+
+msgid "The end of the block cannot be in the past."
+msgstr "El fin del bloqueo no puede estar en el pasado."
+
+msgid "Sanction period over"
+msgstr "Periodo de sanción terminado"

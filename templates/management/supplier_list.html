@@ -31,7 +31,7 @@
         </td>
         <td data-label="{% translate "Trade name" %}">{{ supplier.trade_name|default:"—" }}</td>
         <td data-label="{% translate "Tax identifier" %}">{{ supplier.tax_id }}</td>
-        <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ supplier.status|status_class }}">{{ supplier.get_status_display }}</span>{% if supplier.status == 'BLOCKED' and not supplier.is_blocked %} <small class="text-muted">{% translate "(sanction period over)" %}</small>{% endif %}</td>
+        <td data-label="{% translate "Status" %}">{% if supplier.status == 'BLOCKED' and not supplier.is_blocked %}<span class="ui-badge ui-tone-warning">{% translate "Sanction period over" %}</span>{% else %}<span class="ui-badge ui-tone-{{ supplier.status|status_class }}">{{ supplier.get_status_display }}</span>{% endif %}</td>
       </tr>
       {% empty %}
       <tr>

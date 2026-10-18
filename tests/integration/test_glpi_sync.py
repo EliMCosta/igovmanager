@@ -824,3 +824,21 @@ def test_a_mapping_in_error_clears_once_it_syncs(glpi_connection):
         sync_external_item(glpi_connection, None, ExternalEntityType.TICKET, "Ticket", {"id": 9})
     ticket.refresh_from_db()
     assert (ticket.state, ticket.last_error) == (SyncState.SYNCED, "")
+
+
+@pytest.mark.django_db
+def test_glpi_sync_edits_a_legacy_block_without_a_sanctioning_process(glpi_connection):
+    initial = {"id": 7, "name": "Acme", "registration_number": "11222333000181"}
+    mapping = sync_external_item(glpi_connection, None, ExternalEntityType.SUPPLIER, "Supplier", initial)
+    supplier = Supplier.objects.get(pk=mapping.local_id)
+    Supplier.objects.filter(pk=supplier.pk).update(
+        status="BLOCKED", sanction="BARRED", sanction_reason="Fraud in a previous bid"
+    )
+
+    mapping = sync_external_item(
+        glpi_connection, None, ExternalEntityType.SUPPLIER, "Supplier", {**initial, "name": "Acme Renamed"}
+    )
+
+    supplier.refresh_from_db()
+    assert mapping.state == SyncState.SYNCED
+    assert (supplier.legal_name, supplier.status) == ("Acme Renamed", "BLOCKED")

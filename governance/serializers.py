@@ -1064,6 +1064,9 @@ class ITProcessSerializer(LifecycleFieldMixin, ValidatedModelSerializer):
 
 
 class SupplierSerializer(ValidatedModelSerializer):
+    # `status` stays the stored value; this says whether a BLOCKED status still bars the supplier today.
+    currently_blocked = serializers.BooleanField(source="is_blocked", read_only=True)
+
     class Meta:
         # Model validation checks the conditional country/identifier constraint
         # without turning the two optional fields into required API inputs.

@@ -143,6 +143,7 @@ def test_supplier_api_requires_block_basis_and_reason(client, user_factory, init
         status=initial,
         sanction="BARRED" if initial == "BLOCKED" else "",
         sanction_reason="Reason" if initial == "BLOCKED" else "",
+        sanction_reference="PROC-1" if initial == "BLOCKED" else "",
     )
     url = f"/api/v1/portfolio/suppliers/{supplier.pk}/"
     changes = {"status": "BLOCKED"} if initial == "ACTIVE" else {"sanction_reason": ""}
@@ -153,6 +154,7 @@ def test_supplier_api_requires_block_basis_and_reason(client, user_factory, init
             "status": "BLOCKED",
             "sanction": "BARRED",
             "sanction_reason": "Reason",
+            "sanction_reference": "PROC-1",
             "blocked_until": "2027-01-01",
         },
         content_type="application/json",
@@ -210,12 +212,16 @@ def test_assignment_validity_drives_quality_alerts_and_exports(
 
 def test_blocked_supplier_metric_and_drilldown_exclude_expired_sanctions(client, user_factory):
     for days in (-1, 0, 30):
-        Supplier.objects.create(
+        supplier = Supplier.objects.create(
             legal_name=f"Supplier {days}",
             status="BLOCKED",
             sanction="BARRED",
             sanction_reason="Reason",
-            blocked_until=timezone.localdate() + timedelta(days=days),
+            sanction_reference="PROC-1",
+        )
+        # A block already recorded whose period has since ended cannot be created new.
+        Supplier.objects.filter(pk=supplier.pk).update(
+            blocked_until=timezone.localdate() + timedelta(days=days)
         )
     client.force_login(user_factory(role=Role.CONTRACT_MANAGER))
     response = client.get(reverse("management:supplier-list"), {"focus": "blocked", "status": "BLOCKED"})

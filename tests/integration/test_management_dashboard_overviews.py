@@ -485,6 +485,7 @@ def test_portfolio_overview_shows_service_process_supplier_kpis(client, unit, us
         status=SupplierStatus.BLOCKED,
         sanction="BARRED",
         sanction_reason="Fraud",
+        sanction_reference="PROC-1",
     )
     Contract.objects.create(number="1", year=2026, object="Subject", supplier=supplier, unit=unit)
     client.force_login(owner)
@@ -746,7 +747,11 @@ def test_portfolio_breakdown_drills_down_one_level_at_a_time(client, user_factor
     _critical_services(tree, {"root": 1, "dir-a": 1, "a1": 2, "b1": 1})
     shared, orphan = (
         Supplier.objects.create(
-            legal_name=name, status=SupplierStatus.BLOCKED, sanction="BARRED", sanction_reason="Fraud"
+            legal_name=name,
+            status=SupplierStatus.BLOCKED,
+            sanction="BARRED",
+            sanction_reason="Fraud",
+            sanction_reference="PROC-1",
         )
         for name in ("With contracts", "Without a contract")
     )

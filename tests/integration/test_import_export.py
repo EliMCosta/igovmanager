@@ -656,7 +656,9 @@ def test_import_refuses_to_move_a_contract_with_dependents_to_another_unit(unit,
     )
     batch = stage_csv(header + b"MV-1;2026;Supplier A;Changed;ADM\n", "d.csv", admin)
     row = batch.rows.get()
-    assert row.status == ImportRowStatus.INVALID and "Move or close the linked records" in " ".join(row.messages)
+    assert row.status == ImportRowStatus.INVALID and "Move or close the linked records" in " ".join(
+        row.messages
+    )
     # The same unit still merges.
     assert stage_csv(header + b"MV-1;2026;Supplier A;Changed;TIC\n", "e.csv", admin).rows.get().status != (
         ImportRowStatus.INVALID
@@ -682,7 +684,9 @@ def test_import_confirmation_refuses_a_unit_move_once_the_contract_has_dependent
     )
     batch = confirm_import(batch)
     assert batch.status == "FAILED"
-    assert batch.error.startswith("Line 2:")  # the file line, header included and "Move or close the linked records" in batch.error
+    assert batch.error.startswith(
+        "Line 2:"
+    )  # the file line, header included and "Move or close the linked records" in batch.error
     assert Contract.objects.get().unit.code == "TIC"
 
 
@@ -1296,6 +1300,7 @@ def test_import_matches_a_supplier_tax_identifier_typed_with_other_punctuation(u
         status="BLOCKED",
         sanction="BARRED",
         sanction_reason="Sanctioned",
+        sanction_reference="PROC-1",
     )
     admin = user_factory(role=Role.ADMIN)
     blocked = stage_csv(IMPORT_HEADER + b"\n32;2026;Blocked Co;AB 77;US;Obj;TIC\n", "blocked.csv", admin)

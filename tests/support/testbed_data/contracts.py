@@ -195,6 +195,7 @@ def _seed_contracts(context: SyntheticContext):
     # A sanction after formalization illustrates why this contract needs replacement.
     blocked = context.suppliers["conflict"]
     blocked.status, blocked.sanction = "BLOCKED", "BARRED"
+    blocked.sanction_reference = "DEMO-SANCTION-1"
     blocked.sanction_reason = "Sanção fictícia posterior à contratação; não admitir novos fornecimentos."
     blocked.save()
     normal = context.contracts["normal"]

@@ -143,6 +143,14 @@ class Supplier(TimeStampedUUIDModel):
             errors["sanction"] = gettext("A block needs its legal basis.")
         if not self.sanction_reason.strip():
             errors["sanction_reason"] = gettext("Explain the reason for the block.")
+        # Only a new block (or a new sanction) needs the process and a current end date: blocks recorded
+        # before this rule, or by an import, stay valid when edited for other fields.
+        stored = Supplier.objects.filter(pk=self.pk).values("status", "sanction").first()
+        if not stored or stored["status"] != SupplierStatus.BLOCKED or stored["sanction"] != self.sanction:
+            if not self.sanction_reference.strip():
+                errors["sanction_reference"] = gettext("Record the sanctioning process of the block.")
+            if self.blocked_until and self.blocked_until < timezone.localdate():
+                errors["blocked_until"] = gettext("The end of the block cannot be in the past.")
         if errors:
             raise ValidationError(errors)
 

@@ -812,22 +812,24 @@ def test_score_help_is_on_the_scores_not_on_the_period_end(client, unit, user_fa
     assert "revise the scores" in str(form.fields["quality_score"].help_text)
 
 
-def test_supplier_badges_show_a_finished_sanction_as_over(client, user_factory):
-    past = timezone.localdate() - timedelta(days=1)
+def test_supplier_page_header_shows_a_finished_sanction_as_over(client, user_factory):
     over = Supplier.objects.create(
-        legal_name="Over", status="BLOCKED", sanction="BARRED", sanction_reason="Reason", blocked_until=past
+        legal_name="Over",
+        status="BLOCKED",
+        sanction="BARRED",
+        sanction_reason="Reason",
+        sanction_reference="PROC-1",
     )
+    Supplier.objects.filter(pk=over.pk).update(blocked_until=timezone.localdate() - timedelta(days=1))
     client.force_login(user_factory(role=Role.CONTRACT_MANAGER))
 
-    listing = client.get(reverse("management:supplier-list"), {"status": "BLOCKED"}).content.decode()
     header = (
         client.get(reverse("management:supplier-detail", args=[over.pk]))
         .content.decode()
         .split("detail-header-meta")[1]
         .split("</div>")[0]
     )
-    assert "sanction period over" in listing
-    assert "sanction period over" in header
+    assert "Sanction period over" in header and ">Blocked<" not in header
 
 
 def test_a_stored_approved_plan_without_deadline_can_still_be_completed(unit, user_factory):

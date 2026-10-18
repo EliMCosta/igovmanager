@@ -480,7 +480,11 @@ def test_priority_balancing_keeps_the_viewers_decisions_first():
 def test_dashboard_counts_unlinked_suppliers_visible_to_global_users(client, user_factory):
     manager = user_factory(role=Role.CONTRACT_MANAGER)
     Supplier.objects.create(
-        legal_name="Supplier without a contract", status="BLOCKED", sanction="BARRED", sanction_reason="Fraud"
+        legal_name="Supplier without a contract",
+        status="BLOCKED",
+        sanction="BARRED",
+        sanction_reason="Fraud",
+        sanction_reference="PROC-1",
     )
     client.force_login(manager)
 

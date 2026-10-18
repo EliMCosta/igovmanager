@@ -66,6 +66,7 @@ def _seed_contracts(context: SyntheticContext) -> None:
             status=status,
             sanction=SupplierSanction.BARRED if blocked else "",
             sanction_reason="Synthetic sanction for the reconciliation scenario." if blocked else "",
+            sanction_reference="SYN-SANCTION-1" if blocked else "",
             category=supplier_category,
             service_contact=f"atendimento.{key}@example.invalid",
             escalation_contact=f"gestao.{key}@example.invalid",

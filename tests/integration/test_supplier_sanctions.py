@@ -11,9 +11,17 @@ pytestmark = pytest.mark.django_db
 
 
 def _blocked(**kwargs):
-    return Supplier.objects.create(
-        legal_name="Blocked Ltd", status="BLOCKED", sanction="BARRED", sanction_reason="Fraud", **kwargs
+    supplier = Supplier.objects.create(
+        legal_name="Blocked Ltd",
+        status="BLOCKED",
+        sanction="BARRED",
+        sanction_reason="Fraud",
+        sanction_reference="PROC-1",
     )
+    # An end date that has passed since the block was recorded cannot be entered on a new block.
+    Supplier.objects.filter(pk=supplier.pk).update(**kwargs)
+    supplier.refresh_from_db()
+    return supplier
 
 
 def test_block_needs_basis_and_reason():
@@ -66,6 +74,7 @@ def test_import_rejects_a_new_contract_for_a_blocked_supplier(unit, user_factory
         status="BLOCKED",
         sanction="UNFIT",
         sanction_reason="Fraud",
+        sanction_reference="PROC-1",
     )
     content = b"number;year;supplier_name;tax_id;tax_country;object;unit\n7;2026;Blocked Co;11222333000181;BR;Obj;TIC\n"
     batch = stage_csv(content, "blocked.csv", user_factory(role=Role.ADMIN))
@@ -85,7 +94,13 @@ def test_supplier_api_block_needs_a_basis(client, user_factory):
     assert response.status_code == 400
     response = client.post(
         "/api/v1/portfolio/suppliers/",
-        {"legal_name": "S", "status": "BLOCKED", "sanction": "FINE", "sanction_reason": "Late"},
+        {
+            "legal_name": "S",
+            "status": "BLOCKED",
+            "sanction": "FINE",
+            "sanction_reason": "Late",
+            "sanction_reference": "PROC-1",
+        },
         content_type="application/json",
     )
     assert response.status_code == 201, response.content
@@ -145,7 +160,11 @@ def test_the_file_of_a_failed_import_can_be_sent_again_once_the_cause_is_fixed(u
     content = b"number;year;supplier_name;tax_id;tax_country;object;unit\n7;2026;Legacy Corp;11222333000181;BR;Obj;TIC\n"
     assert confirm_import(stage_csv(content, "renamed.csv", admin)).status == ImportStatus.FAILED
     supplier.refresh_from_db()
-    supplier.sanction, supplier.sanction_reason = "BARRED", "Recorded basis"
+    supplier.sanction, supplier.sanction_reason, supplier.sanction_reference = (
+        "BARRED",
+        "Recorded basis",
+        "P-1",
+    )
     supplier.save()
     batch = stage_csv(content, "renamed-again.csv", admin)
     assert batch.rows.get().status != "INVALID"
@@ -197,3 +216,82 @@ def test_the_contract_model_refuses_a_blocked_supplier_on_a_new_contract_or_a_ne
     Supplier.objects.filter(pk=free.pk).update(status="BLOCKED", sanction="BARRED", sanction_reason="Fraud")
     contract.refresh_from_db()
     contract.full_clean()
+
+
+def test_a_new_block_needs_its_sanctioning_process_and_a_current_end_date():
+    form = SupplierForm(
+        {"legal_name": "X", "status": "BLOCKED", "sanction": "BARRED", "sanction_reason": "Fraud"}
+    )
+    assert not form.is_valid()
+    assert set(form.errors) == {"sanction_reference"}
+    form = SupplierForm(
+        {
+            "legal_name": "X",
+            "status": "BLOCKED",
+            "sanction": "BARRED",
+            "sanction_reason": "Fraud",
+            "sanction_reference": "PROC-1",
+            "blocked_until": timezone.localdate() - timedelta(days=1),
+        }
+    )
+    assert not form.is_valid()
+    assert set(form.errors) == {"blocked_until"}
+    # Blocking an existing supplier is a new block too.
+    supplier = Supplier.objects.create(legal_name="Active Ltd")
+    supplier.status, supplier.sanction, supplier.sanction_reason = "BLOCKED", "BARRED", "Fraud"
+    with pytest.raises(ValidationError) as error:
+        supplier.save()
+    assert set(error.value.message_dict) == {"sanction_reference"}
+
+
+def test_a_new_sanction_on_a_blocked_supplier_needs_its_sanctioning_process():
+    supplier = _blocked()
+    supplier.sanction, supplier.sanction_reference = "FINE", ""
+    with pytest.raises(ValidationError) as error:
+        supplier.save()
+    assert set(error.value.message_dict) == {"sanction_reference"}
+
+
+def test_an_existing_block_stays_valid_when_edited_for_other_fields():
+    supplier = _blocked(blocked_until=timezone.localdate() - timedelta(days=1))
+    Supplier.objects.filter(pk=supplier.pk).update(sanction_reference="")
+    supplier.refresh_from_db()
+    supplier.legal_name = "Renamed Ltd"
+    supplier.save()
+    supplier.refresh_from_db()
+    assert supplier.legal_name == "Renamed Ltd" and supplier.status == "BLOCKED"
+
+
+def test_supplier_api_exposes_whether_the_block_is_current_and_keeps_the_stored_status(client, user_factory):
+    from core.models import Role
+
+    expired = _blocked(blocked_until=timezone.localdate() - timedelta(days=1))
+    current = Supplier.objects.create(
+        legal_name="Current Ltd",
+        status="BLOCKED",
+        sanction="BARRED",
+        sanction_reason="Fraud",
+        sanction_reference="PROC-2",
+    )
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER))
+    rows = {row["id"]: row for row in client.get("/api/v1/portfolio/suppliers/").json()["results"]}
+    assert (rows[str(expired.pk)]["status"], rows[str(expired.pk)]["currently_blocked"]) == ("BLOCKED", False)
+    assert (rows[str(current.pk)]["status"], rows[str(current.pk)]["currently_blocked"]) == ("BLOCKED", True)
+    response = client.patch(
+        f"/api/v1/portfolio/suppliers/{current.pk}/",
+        {"currently_blocked": False},
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    current.refresh_from_db()
+    assert current.is_blocked()
+
+
+def test_supplier_list_does_not_call_a_finished_block_blocked(client, user_factory):
+    from core.models import Role
+
+    _blocked(blocked_until=timezone.localdate() - timedelta(days=1))
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER))
+    html = client.get("/manage/portfolio/suppliers/", {"status": "BLOCKED"}).content.decode()
+    row = html.split("Blocked Ltd")[1].split("</tr>")[0]
+    assert "Sanction period over" in row and ">Blocked<" not in row
