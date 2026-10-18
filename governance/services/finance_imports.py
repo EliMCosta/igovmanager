@@ -269,10 +269,16 @@ def import_entries(user, content: bytes, *, commit: bool) -> list[dict]:
     Like the contract import it holds the global locks, so it is bounded the same way: at most
     ``MAX_IMPORT_ROWS`` rows, within ``IMPORT_MAX_SECONDS``; past either, nothing is kept.
     """
+    from psycopg import errors
+
     try:
         return _import_entries(user, content, commit=commit)
     except (ImportLimitExceeded, OperationalError) as exc:
-        # Past the deadline, or a statement or lock wait cut short by it.
+        # Past the deadline, or a statement or lock wait cut short by its limits; other database errors propagate.
+        if isinstance(exc, OperationalError) and not isinstance(
+            exc.__cause__, (errors.QueryCanceled, errors.LockNotAvailable)
+        ):
+            raise
         raise ValidationError(gettext("The file is too large. Split it into smaller files.")) from exc
 
 
@@ -294,6 +300,8 @@ def _import_entries(user, content: bytes, *, commit: bool) -> list[dict]:
                     entry = _build(user, data, hidden_actions)
                     entry.save()
                     _ensure_appropriation_scope(user, entry)
+            except ImportLimitExceeded:
+                raise  # the deadline stops the whole file; it is not this row's error
             except (ValidationError, PermissionDenied) as exc:
                 messages = exc.messages if isinstance(exc, ValidationError) else [str(exc)]
                 results.append({"line": line, "data": data, "entry": None, "error": "; ".join(messages)})

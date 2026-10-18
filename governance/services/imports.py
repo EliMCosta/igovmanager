@@ -88,10 +88,24 @@ def _execute_with_import_deadline(execute, sql, params, many, context):
 def bounded_import(fn):
     @wraps(fn)
     def run(batch, *args, **kwargs):
-        token = _import_deadline.set(time.monotonic() + settings.IMPORT_MAX_SECONDS)
         try:
-            with connection.execute_wrapper(_execute_with_import_deadline):
-                return fn(batch, *args, **kwargs)
+            # The deadline bounds the import's own work. The commit and the on-commit hooks (task sync and its
+            # retry) run once the deadline and its limits are lifted, so a kept import is never reported refused.
+            with transaction.atomic():
+                token = _import_deadline.set(time.monotonic() + settings.IMPORT_MAX_SECONDS)
+                try:
+                    with connection.execute_wrapper(_execute_with_import_deadline):
+                        result = fn(batch, *args, **kwargs)
+                finally:
+                    _import_deadline.reset(token)
+                if connection.vendor == "postgresql":
+                    with connection.cursor() as cursor:
+                        cursor.execute(
+                            "SELECT set_config(name, reset_val, true) FROM pg_settings "
+                            "WHERE name IN ('statement_timeout', 'lock_timeout')"
+                        )
+                    connection._import_limits = None
+                return result
         except (ImportLimitExceeded, DatabaseError):
             # The wrapped atomic block has already rolled back all business writes.
             if isinstance(batch, ImportBatch):
@@ -107,8 +121,6 @@ def bounded_import(fn):
                         current.source_content = None
                         current.save(update_fields=["status", "error", "source_content", "updated_at"])
             raise
-        finally:
-            _import_deadline.reset(token)
 
     return run
 

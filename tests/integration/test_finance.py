@@ -2172,3 +2172,47 @@ def test_the_ledger_import_is_bounded_like_the_contract_import(unit, user_factor
     results = finance_imports.import_entries(actor, content, commit=True)
     assert not [result for result in results if result["error"]]
     assert m.FinancialEntry.objects.count() == 3
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_kept_ledger_import_is_not_refused_when_its_task_sync_outlasts_the_deadline(
+    unit, user_factory, settings, monkeypatch
+):
+    """W3-12 review: the deadline bounds the import, not its commit or the task sync that follows it."""
+    import time
+
+    from django.contrib.auth import get_user_model
+
+    from work import reconciliation
+
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    contract = m.Contract.objects.create(
+        number="SYNC-1",
+        year=YEAR,
+        object="Service",
+        supplier=m.Supplier.objects.create(legal_name="S"),
+        unit=unit,
+    )
+    m.ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type="ORIGINAL",
+        sequence=0,
+        start_date=date(YEAR, 1, 1),
+        end_date=date(YEAR, 12, 31),
+        value=Decimal("1000"),
+    )
+    m.ContractAssignment.objects.create(contract=contract, role="MANAGER", user=manager, name="Manager")
+    synced = []
+
+    def slow_sync(user_ids):
+        time.sleep(0.3)  # past the deadline below
+        synced.append(get_user_model().objects.filter(pk__in=user_ids).count())
+        return {"failures": 0}
+
+    monkeypatch.setattr(reconciliation, "reconcile_responsibilities", slow_sync)
+    settings.IMPORT_MAX_SECONDS = 0.2
+    content = f"entry_type;reference;occurred_on;amount;contract\nCOMMITMENT;NE-1;{TODAY};10;{contract.display_number}"
+    results = finance_imports.import_entries(manager, content.encode(), commit=True)
+    assert [result["error"] for result in results] == [""]
+    assert synced == [1]
+    assert m.FinancialEntry.objects.filter(contract=contract, reference="NE-1").exists()
