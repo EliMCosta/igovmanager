@@ -20,7 +20,7 @@
     "governance/services/acquisition_execution.py#portfolio": "ee17d37b189a34f390041b360ea12a5b815681ccc490057ce41ab046aacb8939",
     "governance/services/acquisition_execution.py#receipts_to_accept": "c24be3930489cf3d662a0139a4d3593c3f993f5ef2ff9fb2288c0c14360d77f6",
     "governance/services/acquisition_execution.py#reverse": "6ef7664bf0a36ec5963c6222a7ff366881f422e290db7542068d8f0d006a6d84",
-    "governance/services/acquisition_execution.py#summary": "4b449e5e12e016e7097e701434aefea30fe5b2f2498888e94745692fdd2591fc",
+    "governance/services/acquisition_execution.py#summary": "3c4b379cbcbf5513d60b1d74fbff001b5e110580b85398c5260e4b479f915585",
     "governance/services/acquisition_execution.py#supply_terms": "e9876452c11ab730df607e9a9713eb9ddeabbc42749ead20a118702c60381ccd"
   },
   "architecture-transition": {
@@ -180,7 +180,7 @@
     "governance/management_views/contracts.py#obligation_create": "c12cff6ed50eebfa3ecffbb1a3805c996530d8d0a05bc1aeedd938f71a78d590",
     "governance/management_views/operations.py#import_confirm": "fbc7ed606b7456f92b9b00cd4ed25d0c0aca2c9136070420639e479787d3a71e",
     "governance/management_views/operations.py#import_upload": "8bb3957e868d29bab7d5ecb92c223711fee84d5e7ced88fd0f0ddfc200f9ff77",
-    "governance/services/contracts.py": "fa2924ef588708315f503c2c6dda4c9a472c89006cabc33cb7bfdfada21f3da8",
+    "governance/services/contracts.py": "1751163e7a80684b89edc898459ff7dffe1a1738467e0b9b6c0c8dc1bafd50ba",
     "governance/services/contracts.py#close_contract": "889a19d8a1fe8c13822dc2653c385cdcbabaa9d971d9cfde276917216e3882b7",
     "governance/services/contracts.py#notify_assignment": "89059961f7e18fc883cd7429c5d35ef73e4fb4135ad04f1e991e8a60bb7cc80e",
     "governance/services/contracts.py#reopen_contract": "953edf874614fb39c420a701120e5474314812f445a140897f72a535fdb95643",
@@ -194,13 +194,13 @@
     "governance/management_views/contracts.py#contract_edit": "405da9f180f3e4cb3c5997e27b87aef9dc47a0788ecdabcbe5ac8420267c2488",
     "governance/management_views/contracts.py#contract_renewal_request": "1df15ec40c2d236b8f712f4c3e5987bf1d8d1af9e6eec814e474cab53179cf23",
     "governance/management_views/contracts.py#instrument_create": "25568df5bf4ebc765de0b46bff13b79e8766e9403146b39a660c549900a35fe5",
-    "governance/models/contracts.py#Contract": "cdcda860062ae0cc6181cf5f55e5dcb5944227232845c07ddaa4ccc4aaac3798",
+    "governance/models/contracts.py#Contract": "658c70278b2674082b8e2510e0efdd4c5c6c952c88b612a9ddfbc95c964fa9b8",
     "governance/services/contracts.py#close_contract": "889a19d8a1fe8c13822dc2653c385cdcbabaa9d971d9cfde276917216e3882b7",
     "governance/services/contracts.py#contract_next_action": "40cce732a94365adc49e18f0f8dc35a21b9cf0cdf2be15401946161274de2fd6",
-    "governance/services/contracts.py#contract_renewal_state": "be7794bd36e463a97075503785432daeb0d1f3a5a545dfce4378909a16954877",
+    "governance/services/contracts.py#contract_renewal_state": "3bceb52dbce08c7407f328e30bfde3320fdd113656ff3c9b4571970e77e8c105",
     "governance/services/contracts.py#renewal_demand_registered": "b35573712aeafba165354c0fb01fe5331eaa38eca04835790da113317d871a02",
     "governance/services/contracts.py#request_renewal_planning": "2756a35263842e670b1a8e71adf561f033a2dc7b87020b5c1ab5614c78e3b9ef",
-    "governance/services/contracts.py#schedule_renewal_alerts": "2a3ceed04800f7c18fb819c25bd28a8e27be76e6abc130b6d21b915bdf8a6cff",
+    "governance/services/contracts.py#schedule_renewal_alerts": "f45a824e728f22b6e84862b448fa02bf5abed728d20dabaf643a19ca4773e4aa",
     "governance/services/planning_value.py#refer_source": "d17ca0ecbf77daa18272a56f545e09d1fc28a7a1d1106903a568f36f29c2d9af",
     "governance/services/responsibilities.py#_personal_task_candidates": "9b6be5bd173adc1046c45e9f70363b71db3b50247e9ee3efd52934908a81f10c",
     "work/flows.py#_reconcile": "180c0741b3749e89801af35b0dfbb1137a9ab29741fc85f0a7cfba161f077f6a",
@@ -342,7 +342,7 @@
     "governance/forms.py#FinancialEntryForm": "72b68605cb006d440b4ec159b5f47c410d60ae42f75bbebd04871be92f591e08",
     "governance/models/contracts.py#FinancialEntry": "fb454470c9a259956ffc09a3968782e6018caaf08eb129c55ca2350f183a0356",
     "governance/services/export_registry.py#_entry_records": "4981b4282ef8e09c6c5a3c2309e9b7f0068cfc26ef8fdc93504aa905f6fa793a",
-    "governance/services/finance_imports.py#import_entries": "503336101a41bae55644781bb24fdc504363fe8531a55b120769e8a906dbf155"
+    "governance/services/finance_imports.py#import_entries": "e015dc8c56add07f308adfdbfde0b1db97d0aa6a72bbff7af6415ed7eae0a092"
   },
   "financial-reporting": {
     "governance/finance_models.py#FinancialForecast": "d7a5d4d7060d7923748fc638e6ed4d4cb5f0a37d04262f8118d9cb27a3575803",
