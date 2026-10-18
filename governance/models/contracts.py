@@ -1153,6 +1153,7 @@ class FinancialEntry(TimeStampedUUIDModel):
             contract_budget_items,
             procurement_projection,
             projected_amount,
+            projecting_procurements,
             uncovered_committed,
         )
 
@@ -1305,8 +1306,16 @@ class FinancialEntry(TimeStampedUUIDModel):
             # A contract awarded by a procurement commits within the disbursement it projected on the item.
             projection = procurement_projection(self.contract, item) if self.contract_id else None
             if projection is None:
-                # Other commitments share what procurements past supplier selection have not projected.
-                reserved = projected_amount(item) + uncovered_committed(item, exclude=self.pk)
+                # Other commitments share what procurements past supplier selection have not projected. The
+                # contract's own procurements reserve nothing against it: its commitments count instead.
+                procurements = (
+                    projecting_procurements(item, excluding_contract=self.contract)
+                    if self.contract_id
+                    else None
+                )
+                reserved = projected_amount(item, procurements=procurements) + uncovered_committed(
+                    item, procurements=procurements, exclude=self.pk
+                )
                 if reserved + self.amount > item.planned_amount:
                     raise ValidationError(
                         {

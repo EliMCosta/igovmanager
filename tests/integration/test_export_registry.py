@@ -235,3 +235,90 @@ def test_risk_export_follows_the_selected_analysis_unit(unit, other_unit, user_f
     export, _job = request_export(actor=auditor, format=ExportFormat.CSV, resource="RISKS", scope=scope)
     generate_export(export)
     assert export.parameters["exported_ids"] == [str(mine.pk)]
+
+
+def test_ledger_export_writes_signed_numbers(unit, user_factory):
+    import csv
+    import io
+    from decimal import Decimal
+
+    from openpyxl import load_workbook
+
+    from governance.services.export_registry import RESOURCES
+    from tests.support.contract_integrity import financial_entry
+
+    contract = Contract.objects.create(
+        number="EXP-1", year=2026, object="o", supplier=Supplier.objects.create(legal_name="S"), unit=unit
+    )
+    commitment = financial_entry(contract, "COMMITMENT", "100", "NE-1")
+    financial_entry(contract, "REVERSAL", "30", "EST-1", reversal_of=commitment)
+    manager = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    resource = RESOURCES["FINANCIAL_ENTRIES"]
+    rows = {row[2]: row[-1] for row in resource.rows(resource.records(manager, {}))}
+    assert rows == {"NE-1": Decimal("100.00"), "EST-1": Decimal("-30.00")}
+    export, _ = request_export(actor=manager, format=ExportFormat.CSV, resource="FINANCIAL_ENTRIES")
+    lines = list(
+        csv.reader(io.StringIO(bytes(generate_export(export).content).decode("utf-8-sig")), delimiter=";")
+    )
+    assert {line[2]: line[-1] for line in lines[1:]} == {"NE-1": "100.00", "EST-1": "-30.00"}
+    export, _ = request_export(actor=manager, format=ExportFormat.XLSX, resource="FINANCIAL_ENTRIES")
+    sheet = list(load_workbook(io.BytesIO(bytes(generate_export(export).content))).active.values)
+    assert {line[2]: line[-1] for line in sheet[1:]} == {"NE-1": 100, "EST-1": -30}
+
+
+def test_a_negative_balance_exports_as_a_plain_number(unit, user_factory):
+    from datetime import date
+    from decimal import Decimal
+
+    from django.utils import timezone
+
+    from governance.models import ContractInstrument
+
+    contract = Contract.objects.create(
+        number="1", year=2026, object="o", supplier=Supplier.objects.create(legal_name="S"), unit=unit
+    )
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type="ORIGINAL",
+        value=Decimal("100"),
+        start_date=date(2026, 1, 1),
+        end_date=date(2027, 12, 31),
+    )
+    today = timezone.localdate()
+    FinancialEntry.objects.create(
+        contract=contract,
+        entry_type="COMMITMENT",
+        reference="NE-1",
+        occurred_on=today,
+        amount=Decimal("150"),
+        fiscal_year=today.year,
+    )
+    export, _ = request_export(actor=user_factory(role=Role.CONTRACT_MANAGER), format=ExportFormat.CSV)
+    header, row = bytes(generate_export(export).content).decode("utf-8-sig").splitlines()[:2]
+    assert row.split(";")[header.split(";").index("Available balance")] == "-50.00"
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("-120.50", "-120.50"),
+        ("-1,234.56", "-1,234.56"),
+        ("-1.234,56", "-1.234,56"),
+        ("-5", "-5"),
+        ("1e5", "1e5"),
+        ("-1+1", "'-1+1"),
+        ("=1", "'=1"),
+        ("+1", "'+1"),
+        (" -5", "' -5"),
+        ("-5 ", "'-5 "),
+        ("-1e5", "'-1e5"),
+        ("-", "'-"),
+        ("\t5", "'\t5"),
+        ("\rtext", "'\rtext"),
+        ("@SUM(A1)", "'@SUM(A1)"),
+    ],
+)
+def test_spreadsheet_cells_keep_plain_numbers_and_neutralize_the_rest(value, expected):
+    from core.spreadsheets import neutralize_spreadsheet_cell
+
+    assert neutralize_spreadsheet_cell(value) == expected

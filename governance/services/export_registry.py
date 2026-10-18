@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from django.db.models import Case, Q, QuerySet, Value, When
 from django.utils.translation import gettext, gettext_lazy
 
-from core.localization import format_date, format_money
+from core.localization import format_date, money_quantum
 from core.models import CapabilityCode
 from core.permissions import (
     action_capability_candidates,
@@ -191,7 +191,7 @@ def _can_export_entries(user) -> bool:
 
 def _entry_records(user, parameters=None) -> QuerySet:
     from governance.models import FinancialEntryType
-    from governance.services.finance import entries_for, filter_entries
+    from governance.services.finance import entries_for, filter_entries, signed_amount
 
     filters = _filters(parameters)
     queryset = filter_entries(
@@ -212,7 +212,9 @@ def _entry_records(user, parameters=None) -> QuerySet:
             action_hidden=Case(
                 When(budget_item__action_id__in=hidden_action_ids(user), then=Value(True)),
                 default=Value(False),
-            )
+            ),
+            # A reversal subtracts, as the ledger pages show it.
+            signed=signed_amount(),
         )
         .order_by("-occurred_on", "reference")
     )
@@ -225,6 +227,7 @@ def _entry_action(entry) -> str:
 
 
 def _entry_rows(entries):
+    quantum = money_quantum()
     for entry in entries:
         yield [
             format_date(entry.occurred_on),
@@ -237,7 +240,7 @@ def _entry_rows(entries):
             f"{_entry_action(entry)} · {entry.budget_item.category}" if entry.budget_item_id else "",
             entry.fiscal_year,
             entry.accrual_period.strftime("%Y-%m") if entry.accrual_period else "",
-            format_money(entry.amount),
+            entry.signed.quantize(quantum),
         ]
 
 

@@ -56,9 +56,11 @@ def year_months(year: int) -> list[date]:
 
 
 def payment_month(accrual_month: date, term_days: int) -> date:
-    """Month in which an accrual is expected to be paid: its last day plus the payment term."""
-    last_day = add_months(accrual_month, 1) - timedelta(days=1)
-    return (last_day + timedelta(days=term_days)).replace(day=1)
+    """Month in which an accrual is expected to be paid: the payment term in whole 30-day months later.
+
+    Calendar days would skip February and double March (31 January + 30 days is in March).
+    """
+    return add_months(accrual_month, -(-term_days // 30))
 
 
 def current_month() -> date:
@@ -358,9 +360,9 @@ def appropriation_issues(revision) -> list[str]:
 
 
 def contract_term(contract, instruments) -> tuple[Decimal | None, date | None, date | None]:
-    """Monthly rate and term months of a contract, from its latest valued instrument.
+    """Global value and term months of a contract, from its latest valued instrument.
 
-    An instrument's value is the contract's global value after it, so the rate spreads it over the
+    An instrument's value is the contract's global value after it, so the schedule spreads it over the
     whole term (first start to current end), not over the instrument's own period (R5-FIN-01).
     """
     valued = [item for item in instruments if item.value is not None]
@@ -375,8 +377,7 @@ def contract_term(contract, instruments) -> tuple[Decimal | None, date | None, d
         return None, None, None
     # ponytail: a flat rate over the whole term — a renewal at a new price averages both periods;
     # month adjustments and recognized actuals correct it. Per-instrument segments if that matters.
-    rate = (latest.value / month_span(start, end)).quantize(money_quantum())
-    return rate, start.replace(day=1), end.replace(day=1)
+    return latest.value, start.replace(day=1), end.replace(day=1)
 
 
 def contract_schedule(contract, year: int, *, actual=None, overrides=None, today_month=None) -> list[dict]:
@@ -396,15 +397,22 @@ def contract_schedule(contract, year: int, *, actual=None, overrides=None, today
         overrides = dict(
             contract.financial_forecasts.filter(period__year=year).values_list("period", "amount")
         )
-    rate, start, end = contract_term(contract, list(contract.instruments.all()))
+    value, start, end = contract_term(contract, list(contract.instruments.all()))
+    if value is not None:
+        quantum, months = money_quantum(), month_span(start, end)
+
+        def through(month):
+            # Round the running total, not each month, so the term adds up to the value.
+            return (value * month_span(start, month) / months).quantize(quantum)
+
     cells = []
     for month in year_months(year):
         if month in actual:
             cell = {"value": actual[month], "kind": "actual"}
         elif month in overrides:
             cell = {"value": overrides[month], "kind": "override"}
-        elif rate is not None and start <= month <= end and contract.status != m.ContractStatus.CLOSED:
-            cell = {"value": rate, "kind": "generated"}
+        elif value is not None and start <= month <= end and contract.status != m.ContractStatus.CLOSED:
+            cell = {"value": through(month) - through(add_months(month, -1)), "kind": "generated"}
         else:
             cell = {"value": ZERO, "kind": ""}
         cell["month"] = month
@@ -417,15 +425,19 @@ def contract_schedule(contract, year: int, *, actual=None, overrides=None, today
 
 
 def _pipeline_rows(user, year: int, action: str = "read") -> list[dict]:
-    """Procurements not yet awarded spread their projected disbursement from the expected start."""
+    """Procurements not yet contracted spread their projected disbursement from the expected start.
+
+    Until every lot is decided, the allocation less the schedules of the contracts already awarded stays
+    in the pipeline: a contract still without a valued, dated instrument schedules nothing.
+    """
     today_month = current_month()
     procurements = _scoped(
         user,
         ("pipeline", action),
         lambda: scope_queryset(
-            m.PlanningProcurement.objects.exclude(state__in=["CONTRACTED", "CANCELLED"])
-            .exclude(lots__contract__isnull=False)
-            .exclude(demand__visibility="RESTRICTED"),
+            m.PlanningProcurement.objects.exclude(state__in=["CONTRACTED", "CANCELLED"]).exclude(
+                demand__visibility="RESTRICTED"
+            ),
             user,
             "demand__unit_id",
             roles=roles(action, BUDGET),
@@ -437,8 +449,26 @@ def _pipeline_rows(user, year: int, action: str = "read") -> list[dict]:
         .annotate(total=Sum("amount"))
         .values_list("procurement_id", "total")
     )
+    awarded = defaultdict(set)
+    for procurement_id, contract_id in m.ProcurementLot.objects.filter(
+        procurement__in=procurements.filter(pk__in=totals), contract__isnull=False
+    ).values_list("procurement_id", "contract_id"):
+        awarded[procurement_id].add(contract_id)
+    # ponytail: a contract awarded lots of several procurements counts in full against each of them;
+    # split its schedule by lot value if that case matters.
+    scheduled = {
+        contract.pk: sum((cell["value"] for cell in contract_schedule(contract, year)), ZERO)
+        for contract in m.Contract.objects.filter(pk__in=set().union(*awarded.values())).prefetch_related(
+            "instruments"
+        )
+    }
     rows = []
     for procurement in procurements.filter(pk__in=totals).select_related("demand"):
+        remainder = totals[procurement.pk] - sum(
+            (scheduled[pk] for pk in awarded.get(procurement.pk, ())), ZERO
+        )
+        if remainder <= 0:
+            continue
         first = date(year, 1, 1)
         if procurement.expected_start:
             if procurement.expected_start.year > year:
@@ -446,7 +476,7 @@ def _pipeline_rows(user, year: int, action: str = "read") -> list[dict]:
             first = max(first, procurement.expected_start.replace(day=1))
         # Divide whole currency units and spread the remainder without changing the annual total.
         quantum = money_quantum()
-        monthly_units, extra_months = divmod(totals[procurement.pk] / quantum, 13 - first.month)
+        monthly_units, extra_months = divmod(remainder / quantum, 13 - first.month)
         share = monthly_units * quantum
         rows.append(
             {
@@ -499,6 +529,8 @@ def accrual_rows(user, year: int, action: str = "read") -> list[dict]:
         contracts_for(user, action)
         .filter(
             Q(pk__in=[key[1] for key in by_payee if key[0] == "contract"])
+            # An adjusted month counts even outside the dated term, as the contract page shows it.
+            | Q(pk__in=list(overrides))
             | Q(current_end_date__gte=start, instruments__start_date__lte=end)
         )
         .distinct()

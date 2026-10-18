@@ -1194,14 +1194,23 @@ def projected_amount(item, *, procurements=None) -> Decimal:
     return allocations.aggregate(total=Sum("amount"))["total"] or Decimal("0")
 
 
+def projecting_procurements(item, *, excluding_contract=None):
+    """Procurements past supplier selection that project on ``item`` and its history, but those that
+    awarded a lot to ``excluding_contract``."""
+    allocations = PlanningProcurementAllocation.objects.filter(
+        budget_item__in=budget_item_lineage(item), procurement__state__in=["SELECTION", "CONTRACTED"]
+    )
+    if excluding_contract is not None:
+        allocations = allocations.exclude(procurement__lots__contract=excluding_contract)
+    return allocations.values("procurement_id")
+
+
 def uncovered_committed(item, *, procurements=None, exclude=None) -> Decimal:
     """Net commitments on ``item`` and its history outside the projection of procurements past supplier
     selection (or the given ones): their awarded contracts commit within what they projected."""
     lineage = budget_item_lineage(item)
     if procurements is None:
-        procurements = PlanningProcurementAllocation.objects.filter(
-            budget_item__in=lineage, procurement__state__in=["SELECTION", "CONTRACTED"]
-        ).values("procurement_id")
+        procurements = projecting_procurements(item)
     covered = ProcurementLot.objects.filter(procurement_id__in=procurements, contract__isnull=False).values(
         "contract_id"
     )
@@ -1216,7 +1225,7 @@ def procurement_projection(contract, item):
     contracts sharing that projection (every contract awarded a lot of those procurements).
 
     None when no awarded procurement authorized the item's action, or one still awaits distribution
-    among budget items: the item's annual amount is then the only limit.
+    among budget items for the item's fiscal year: the item's annual amount is then the only limit.
     """
     procurements = set(
         ProcurementLot.objects.filter(contract=contract).values_list("procurement_id", flat=True)
@@ -1224,7 +1233,11 @@ def procurement_projection(contract, item):
     allocations = PlanningProcurementAllocation.objects.filter(
         procurement_id__in=procurements, action_id__in=action_lineage(item.action)
     )
-    if not procurements or not allocations.exists() or allocations.filter(budget_item__isnull=True).exists():
+    if (
+        not procurements
+        or not allocations.exists()
+        or allocations.filter(budget_item__isnull=True, fiscal_year=item.fiscal_year).exists()
+    ):
         return None
     contracts = set(
         ProcurementLot.objects.filter(procurement_id__in=procurements, contract__isnull=False).values_list(

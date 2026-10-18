@@ -488,7 +488,7 @@ def test_the_entry_form_pays_last_years_commitment_in_january_with_a_blank_fisca
     assert (row["opening"], row["paid"], row["closing"]) == (Decimal("1000"), Decimal("1000"), Decimal("0"))
 
 
-def test_pipeline_spreads_from_the_expected_start_until_awarded(planning_case):
+def test_pipeline_spreads_from_the_expected_start_until_contracted(planning_case):
     from tests.support.planning_value import investment, procurement
 
     manager, *_ = planning_case
@@ -498,8 +498,12 @@ def test_pipeline_spreads_from_the_expected_start_until_awarded(planning_case):
     m.PlanningProcurement.objects.filter(pk=record.pk).update(expected_start=date(year, 7, 10))
     [row] = finance._pipeline_rows(manager, year)
     assert [cell["value"] for cell in row["cells"]] == [Decimal(0)] * 6 + [Decimal("10000")] * 6
+    # The awarded contract's schedule (12000 this year) takes over its part of the allocation.
     contract = _contract(record.demand.unit, number="AWARD-1")
-    m.ProcurementLot.objects.filter(procurement=record).update(contract=contract)
+    m.ProcurementLot.objects.filter(procurement=record).update(state="AWARDED", contract=contract)
+    [row] = finance._pipeline_rows(manager, year)
+    assert [cell["value"] for cell in row["cells"]] == [Decimal(0)] * 6 + [Decimal("8000")] * 6
+    m.PlanningProcurement.objects.filter(pk=record.pk).update(state="CONTRACTED")
     assert finance._pipeline_rows(manager, year) == []
 
 
@@ -1818,3 +1822,184 @@ def test_csv_ambiguous_budget_line_with_a_category_does_not_ask_for_one(planning
     row = f"COMMITMENT;NE-1;{TODAY};10;TAX-9;Licences;{item.action.code};{item.category};{item.fiscal_year}"
     error = _import_preview(actor, header, row)
     assert error.startswith("Several budget items match") and "category" not in error
+
+
+# Contracts audit W3-3: projections ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("value", "start", "end"),
+    [
+        ("100", date(YEAR, 1, 1), date(YEAR, 12, 31)),
+        ("200", date(YEAR, 1, 1), date(YEAR, 3, 31)),
+        ("20000", date(YEAR, 1, 1), date(YEAR, 12, 31)),
+        ("2600", date(YEAR, 1, 1), date(YEAR + 1, 12, 31)),
+    ],
+)
+def test_the_contract_schedule_spreads_rounding_so_the_term_adds_up(unit, value, start, end):
+    contract = _contract(unit, value=value, start=start, end=end)
+    cells = [
+        cell
+        for year in range(start.year, end.year + 1)
+        for cell in finance.contract_schedule(contract, year, actual={}, overrides={})
+    ]
+    assert sum(cell["value"] for cell in cells) == Decimal(value)
+    generated = [cell["value"] for cell in cells if cell["kind"] == "generated"]
+    assert max(generated) - min(generated) <= Decimal("0.01")
+
+
+def test_a_fully_committed_uneven_contract_raises_no_commitment_alert(unit, user_factory):
+    appropriation = _appropriation(unit, amount="100000")
+    contract = _contract(unit, value="200", start=date(YEAR, 1, 1), end=date(YEAR, 3, 31), number="RND-1")
+    financial_entry(contract, "COMMITMENT", "200", "NE-1", appropriation=appropriation)
+    reader = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    assert not [alert for alert in finance.alerts(reader, YEAR) if alert["kind"] == "commitment"]
+
+
+def test_an_adjusted_month_outside_the_dated_term_reaches_the_projection(unit, user_factory):
+    late = _contract(unit, start=date(YEAR - 1, 1, 1), end=date(YEAR - 1, 12, 31), number="LATE-1")
+    m.FinancialForecast.objects.create(contract=late, period=date(YEAR, 3, 1), amount=Decimal("700"))
+    supplier = m.Supplier.objects.create(legal_name="No dates")
+    undated = m.Contract.objects.create(
+        number="NODATES-1", year=YEAR, object="x", supplier=supplier, unit=unit
+    )
+    m.ContractInstrument.objects.create(
+        contract=undated, instrument_type="ORIGINAL", sequence=0, value=Decimal("1200")
+    )
+    m.FinancialForecast.objects.create(contract=undated, period=date(YEAR, 3, 1), amount=Decimal("300"))
+    reader = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    rows = {row["object"].pk: row for row in finance.accrual_rows(reader, YEAR) if row["group"] == "contract"}
+    assert set(rows) == {late.pk, undated.pk}
+    assert (rows[late.pk]["cells"][2]["kind"], rows[late.pk]["cells"][2]["value"]) == (
+        "override",
+        Decimal("700"),
+    )
+    assert finance.projection(reader, YEAR, finance.ACCRUAL)["total"] == Decimal("1000")
+
+
+def _awarded(planning_case, *, lots=1):
+    from tests.support.planning_value import investment, lot, procurement
+
+    manager, *_ = planning_case
+    _, assessment, *_ = investment(planning_case)
+    record = procurement(planning_case, assessment, amount=60000)
+    for number in range(2, lots + 1):
+        lot(manager, record, number=number)
+    return manager, record, record.allocations.get().fiscal_year
+
+
+def test_an_awarded_contract_without_a_schedule_leaves_the_allocation_in_the_pipeline(planning_case):
+    # Lot 2 still open: the procurement is not contracted yet.
+    manager, record, year = _awarded(planning_case, lots=2)
+    supplier = m.Supplier.objects.create(legal_name="Awardee")
+    contract = m.Contract.objects.create(
+        number="AWARD-0", year=year, object="Lot", supplier=supplier, unit=record.demand.unit
+    )
+    m.ProcurementLot.objects.filter(procurement=record, number=1).update(state="AWARDED", contract=contract)
+    [row] = finance._pipeline_rows(manager, year)
+    assert sum(cell["value"] for cell in row["cells"]) == Decimal("60000")
+
+
+def test_awarding_one_lot_of_two_keeps_the_rest_of_the_allocation_in_the_pipeline(planning_case):
+    manager, record, year = _awarded(planning_case, lots=2)
+    contract = _contract(record.demand.unit, value="20000", number="LOT-1")
+    m.ProcurementLot.objects.filter(procurement=record, number=1).update(state="AWARDED", contract=contract)
+    [row] = finance._pipeline_rows(manager, year)
+    assert sum(cell["value"] for cell in row["cells"]) == Decimal("40000")
+    data = finance.projection(manager, year, finance.ACCRUAL)
+    assert [group[0] for group in data["groups"]] == ["contract", "pipeline"]
+    assert data["total"] == Decimal("60000")
+
+
+def test_a_pending_allocation_lifts_the_projection_cap_only_for_its_year(planning_case):
+    from governance.services import contracts as contract_service
+    from governance.services import planning_value as value
+    from tests.support.planning_value import investment, procurement
+
+    manager, *_, need, _revision, action = planning_case
+    _, assessment, *_ = investment(planning_case)
+    item = action.budget_items.get()
+    record = procurement(planning_case, assessment, amount=60000)
+    value.save_record(manager, record, {"state": "SELECTION"})
+    supplier = m.Supplier.objects.create(legal_name="Awarded supplier")
+    contract = m.Contract.objects.create(
+        number="PROJ-YEAR", year=item.fiscal_year, object="Service", supplier=supplier, unit=need.unit
+    )
+    m.ProcurementLot.objects.filter(procurement=record).update(state="AWARDED", contract=contract)
+    allocation = record.allocations.get()
+
+    def pending(fiscal_year):
+        m.PlanningProcurementAllocation.objects.bulk_create(
+            [
+                m.PlanningProcurementAllocation(
+                    procurement=record,
+                    assessment=allocation.assessment,
+                    budget_item=None,
+                    action=action,
+                    fiscal_year=fiscal_year,
+                    amount=Decimal("1"),
+                    scope=allocation.scope,
+                )
+            ]
+        )
+
+    def commit(amount, reference):
+        return m.FinancialEntry.objects.create(
+            contract=contract,
+            entry_type="COMMITMENT",
+            reference=reference,
+            amount=Decimal(amount),
+            occurred_on=timezone.localdate(),
+            fiscal_year=item.fiscal_year,
+            budget_item=item,
+        )
+
+    # An allocation of next year awaiting distribution keeps this year's projection as the cap.
+    pending(item.fiscal_year + 1)
+    assert contract_service.procurement_projection(contract, item) is not None
+    with pytest.raises(ValidationError, match="procurement projected"):
+        commit("60000.01", "NE-OVER")
+    commit("50000", "NE-1")
+    # One of this year lifts it, and the contract's own procurement no longer reserves the item against it.
+    pending(item.fiscal_year)
+    assert contract_service.procurement_projection(contract, item) is None
+    commit("50000", "NE-2")
+
+
+def test_an_allocation_before_the_expected_start_year_is_flagged(planning_case):
+    from governance.services import planning_assurance as assurance
+
+    _manager, record, year = _awarded(planning_case)
+    flag = f"for {year} falls before the expected contract start"
+    assert not [issue for issue in assurance.procurement_issues(record) if flag in issue]
+    m.PlanningProcurement.objects.filter(pk=record.pk).update(expected_start=date(year + 1, 3, 1))
+    record.refresh_from_db()
+    assert [issue for issue in assurance.procurement_issues(record) if flag in issue]
+
+
+def test_the_payment_term_moves_each_accrual_month_by_whole_months(unit, user_factory, monkeypatch):
+    assert finance.payment_month(date(YEAR, 1, 1), 30) == date(YEAR, 2, 1)
+    assert finance.payment_month(date(YEAR, 2, 1), 30) == date(YEAR, 3, 1)
+    assert finance.payment_month(date(YEAR, 1, 1), 0) == date(YEAR, 1, 1)
+    assert finance.payment_month(date(YEAR, 1, 1), 31) == date(YEAR, 3, 1)
+    year = YEAR + 1
+    monkeypatch.setattr(finance, "current_month", lambda: date(year, 1, 1))
+    _contract(unit, start=date(year, 1, 1), end=date(year, 12, 31), number="TERM-1")
+    reader = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    totals = finance.projection(reader, year, finance.CASH)["totals"]
+    assert totals[:3] == [Decimal(0), Decimal("1000"), Decimal("1000")]
+
+
+def test_the_ledger_sorts_by_the_signed_amount_it_shows(client, unit, user_factory):
+    appropriation = _appropriation(unit)
+    contract = _contract(unit, number="SORT-1")
+    big = financial_entry(contract, "COMMITMENT", "100", "NE-BIG", appropriation=appropriation)
+    financial_entry(contract, "COMMITMENT", "30", "NE-SMALL", appropriation=appropriation)
+    financial_entry(contract, "REVERSAL", "50", "ES-HALF", appropriation=appropriation, reversal_of=big)
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    for sort, expected in (
+        ("amount", ["ES-HALF", "NE-SMALL", "NE-BIG"]),
+        ("-amount", ["NE-BIG", "NE-SMALL", "ES-HALF"]),
+    ):
+        page = client.get(reverse("management:finance-entry-list"), {"sort": sort}).context["page"]
+        assert [entry.reference for entry in page] == expected

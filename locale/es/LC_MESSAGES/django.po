@@ -70745,3 +70745,11 @@ msgstr "Varias partidas de presupuesto coinciden con {value0}; indique la catego
 #, python-brace-format
 msgid "Several budget items match {value0}; record this expense on screen."
 msgstr "Varias partidas de presupuesto coinciden con {value0}; registre este gasto en pantalla."
+
+#, python-format
+msgid ""
+"The allocation of action %(action)s for %(year)s falls before the expected "
+"contract start."
+msgstr ""
+"La asignación de la acción %(action)s para %(year)s es anterior al inicio "
+"previsto del contrato."

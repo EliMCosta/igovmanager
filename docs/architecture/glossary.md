@@ -32,7 +32,7 @@
 | Commitment, recognized obligation, payment | `FinancialEntry` types `COMMITMENT`, `SETTLEMENT`, `PAYMENT`: reserving credit for a supplier, recognizing what was delivered, and paying it. Each cannot exceed the previous step for the same contract, or supplier and appropriation. |
 | Expense without a contract | A `FinancialEntry` with a supplier, description, and appropriation instead of a contract. |
 | Accrual month | `FinancialEntry.accrual_period`: the month in which what a recognized obligation pays for was delivered; the basis of the projected accrual budget. |
-| Payment term | `GovernanceSettings.payment_term_days`: days between recognition and expected payment in the projected cash flow. |
+| Payment term | `GovernanceSettings.payment_term_days`: days between recognition and expected payment in the projected cash flow; forecast accruals move by whole 30-day months, rounded up. |
 | Carried-over commitment | A commitment of an earlier fiscal year still unpaid on 1 January of the year shown. |
 | PPM | Project portfolio management, including project relationships, planning alignment, costs, and delivery views. |
 | BPM / BPMN | Business process management and its modeling notation. Approved process model revisions and operational cycles are separate records. |

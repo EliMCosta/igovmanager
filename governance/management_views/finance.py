@@ -347,7 +347,7 @@ ENTRY_SORT_FIELDS = {
     "date": "occurred_on",
     "reference": "reference",
     "appropriation": "appropriation__code",
-    "amount": "amount",
+    "amount": "signed",
 }
 
 
@@ -370,6 +370,8 @@ def entry_list(request: HttpRequest) -> HttpResponse:
         item=item,
         supplier=supplier,
     ).select_related("contract__supplier", "supplier", "appropriation", "budget_item__action", "reversal_of")
+    # Sort by the amount as the list shows it: a reversal reads negative.
+    entries = entries.annotate(signed=finance.signed_amount())
     page = _page(
         request, apply_sort(entries, request, ENTRY_SORT_FIELDS, ("-occurred_on", "-created_at", "pk"))
     )

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import re
 import unicodedata
 from collections.abc import Iterable
 from decimal import Decimal
@@ -9,6 +10,9 @@ from typing import Any
 from django.utils.functional import Promise
 
 FORMULA_PREFIXES = ("=", "+", "-", "@")
+UNSAFE_FIRST = ("\t", "\r")
+# A negative amount, with optional grouping and decimals ("-1,234.56", "-1.234,56"), is no formula.
+PLAIN_NUMBER = re.compile(r"-?\d+(?:[.,]\d+)*", re.ASCII)
 # Spreadsheet applications keep numbers as doubles and show at most 15 significant digits.
 XLSX_EXACT_DIGITS = 15
 
@@ -26,7 +30,9 @@ def neutralize_spreadsheet_cell(value: Any) -> Any:
         if not (character.isspace() or category.startswith("C") or category.startswith("Z")):
             break
         index += 1
-    if index < len(value) and value[index] in FORMULA_PREFIXES:
+    if PLAIN_NUMBER.fullmatch(value):
+        return value
+    if value.startswith(UNSAFE_FIRST) or (index < len(value) and value[index] in FORMULA_PREFIXES):
         return f"'{value}"
     return value
 

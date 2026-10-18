@@ -71318,3 +71318,11 @@ msgstr "Vários itens de orçamento correspondem a {value0}; informe a categoria
 #, python-brace-format
 msgid "Several budget items match {value0}; record this expense on screen."
 msgstr "Vários itens de orçamento correspondem a {value0}; registre esta despesa na tela."
+
+#, python-format
+msgid ""
+"The allocation of action %(action)s for %(year)s falls before the expected "
+"contract start."
+msgstr ""
+"A alocação da ação %(action)s para %(year)s é anterior ao início previsto do "
+"contrato."
