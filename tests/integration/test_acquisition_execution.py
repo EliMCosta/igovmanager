@@ -1161,3 +1161,65 @@ def test_a_unit_price_keeps_four_places_and_a_negative_amount_says_so(actor, ite
                 instrument=instrument, amount_state="DEFINED", maximum_amount=Decimal("-5"), currency="BRL"
             ),
         )
+
+
+def _bulk_receipts(actor, item, start, count):
+    AcquisitionConsumption.objects.bulk_create(
+        [
+            AcquisitionConsumption(
+                item=item,
+                unit="unit",
+                quantity=Decimal("1"),
+                evidence="Receipt",
+                reason="Received",
+                effective_on=DAY + timedelta(days=start + index),
+                request_key=uuid4(),
+                created_by=actor,
+            )
+            for index in range(count)
+        ]
+    )
+
+
+def _queries(fn):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    with CaptureQueriesContext(connection) as queries:
+        fn()
+    return len(queries)
+
+
+def test_the_ledger_replay_reads_the_ledger_once_whatever_its_size(actor, item, instrument):
+    """S07-05: one pass with running totals; terms and operations are read once."""
+    formalize(actor, item, instrument)
+    _bulk_receipts(actor, item, 0, 2)
+    few = _queries(lambda: service.validate_ledger(item.contract))
+    _bulk_receipts(actor, item, 2, 6)
+    assert _queries(lambda: service.validate_ledger(item.contract)) == few
+    _bulk_receipts(actor, item, 8, 3)
+    with pytest.raises(ValidationError, match="exceeds the maximum quantity"):
+        service.validate_ledger(item.contract)
+
+
+def test_the_item_api_list_builds_the_scope_once_per_request(actor, item, instrument, client):
+    """S07-15: one scoped_items per request and the page's classifications at once."""
+    formalize(actor, item, instrument)
+    client.force_login(actor)
+    url = "/api/v1/portfolio/acquisition-items/"
+
+    def listed():
+        response = client.get(url)
+        assert response.status_code == 200
+        return response.json()["results"]
+
+    few = _queries(listed)
+    for _ in range(4):
+        AcquisitionItem.objects.create(
+            contract=item.contract, original_item=item.original_item, reference_date=DAY
+        )
+    many = _queries(listed)
+    rows = listed()
+    assert len(rows) == 5
+    assert {row["current_classification"]["status"] for row in rows} == {"Original version is current"}
+    assert (many - few) / 4 <= 8

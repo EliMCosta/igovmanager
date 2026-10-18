@@ -1152,3 +1152,52 @@ def test_the_demand_lists_each_solution_once_with_its_draft_and_earlier_revision
     assert (row["solution"].plan_revision_id, row["draft"]) == (draft.pk, None)
     assert [item.plan_revision_id for item in row["history"]] == [revision.pk]
     assert "1 earlier revision" in page.content.decode()
+
+
+def test_procurement_and_lot_lists_cost_the_same_queries_for_more_rows(planning_case, client):
+    """S06-14: rows read their demand, unit and owner in the list query; lots name their demand's."""
+    import re
+
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    manager, *_, need, _, _action = planning_case
+    demand = need.inventory_item
+    client.force_login(manager)
+    urls = [reverse("management:planning-value-list", args=[kind]) for kind in ("procurements", "lots")]
+
+    def add(start, count):
+        made = m.PlanningProcurement.objects.bulk_create(
+            [
+                m.PlanningProcurement(
+                    demand=demand,
+                    title=f"Listed procurement {index}",
+                    fiscal_year=2026,
+                    pca_reference=f"LIST-{index}",
+                    external_url="https://example.org/p",
+                )
+                for index in range(start, start + count)
+            ]
+        )
+        m.ProcurementLot.objects.bulk_create(
+            [
+                m.ProcurementLot(procurement=record, number=1, title=f"Lot of {record.title}")
+                for record in made
+            ]
+        )
+
+    def counts():
+        result = []
+        for url in urls:
+            with CaptureQueriesContext(connection) as queries:
+                assert client.get(url).status_code == 200
+            result.append(len(queries))
+        return result
+
+    add(0, 2)
+    few = counts()
+    add(2, 4)
+    assert counts() == few
+    html = client.get(urls[1]).content.decode()
+    cells = re.findall(r'data-label="Responsibility">\s*(.*?)\s*</td>', html, re.S)
+    assert cells and all(cell.startswith(f"{demand.unit} · ") for cell in cells)

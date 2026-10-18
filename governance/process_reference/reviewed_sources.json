@@ -20,7 +20,7 @@
     "governance/services/acquisition_execution.py#portfolio": "ee17d37b189a34f390041b360ea12a5b815681ccc490057ce41ab046aacb8939",
     "governance/services/acquisition_execution.py#receipts_to_accept": "c24be3930489cf3d662a0139a4d3593c3f993f5ef2ff9fb2288c0c14360d77f6",
     "governance/services/acquisition_execution.py#reverse": "6ef7664bf0a36ec5963c6222a7ff366881f422e290db7542068d8f0d006a6d84",
-    "governance/services/acquisition_execution.py#summary": "4b449e5e12e016e7097e701434aefea30fe5b2f2498888e94745692fdd2591fc",
+    "governance/services/acquisition_execution.py#summary": "3c4b379cbcbf5513d60b1d74fbff001b5e110580b85398c5260e4b479f915585",
     "governance/services/acquisition_execution.py#supply_terms": "e9876452c11ab730df607e9a9713eb9ddeabbc42749ead20a118702c60381ccd"
   },
   "architecture-transition": {

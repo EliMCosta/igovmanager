@@ -183,10 +183,17 @@ def validate_ledger(contract):
 
     Contract locking by every writer serializes both shared and individual limits.
     Reversals correct the original fact rather than inventing a negative delivery.
+    One pass in date order with running totals; terms and operations are read once.
     """
     receipts = list(net_receipts(contract).order_by("effective_on", "created_at", "pk"))
-    items = {item.pk: item for item in AcquisitionItem.objects.filter(contract=contract)}
+    items = {
+        item.pk: item
+        for item in AcquisitionItem.objects.filter(contract=contract).prefetch_related(
+            "supply_terms", "operations"
+        )
+    }
     terms = {pk: list(item.supply_terms.all()) for pk, item in items.items()}
+    operations = {pk: list(item.operations.all()) for pk, item in items.items()}
     ceilings = list(contract.acquisition_ceilings.all())
 
     def latest(records, day):
@@ -200,37 +207,55 @@ def validate_ledger(contract):
         | {t.effective_on for ts in terms.values() for t in ts}
         | {c.effective_on for c in ceilings}
     )
+    # Per item, what its receipts up to the day add up to: quantity, amount, units (of the receipts and of
+    # the terms in force on their dates, None when none was) and currencies (``missing`` for no amount).
+    missing = object()
+    running = {
+        pk: {"rows": 0, "quantity": Decimal(0), "amount": Decimal(0), "units": set(), "currencies": set()}
+        for pk in items
+    }
+    shared = {"amount": Decimal(0), "currencies": set()}
+    position = 0
     for day in days:
-        current = [r for r in receipts if r.effective_on <= day]
-        if not current:
+        while position < len(receipts) and receipts[position].effective_on <= day:
+            r = receipts[position]
+            position += 1
+            totals = running[r.item_id]
+            used = latest(terms[r.item_id], r.effective_on)
+            totals["rows"] += 1
+            totals["quantity"] += r.quantity
+            totals["units"] |= {r.unit, used.unit if used else None}
+            currency = r.currency if r.amount is not None else missing
+            totals["currencies"].add(currency)
+            shared["currencies"].add(currency)
+            if r.amount is not None:
+                totals["amount"] += r.amount
+                shared["amount"] += r.amount
+        if not position:
             continue
         ceiling = latest(ceilings, day)
         if not ceiling or ceiling.amount_state == LimitState.UNKNOWN:
             raise ValidationError(_("Declare the contract ceiling, including when no ceiling is stipulated."))
         for pk in items:
-            rows = [r for r in current if r.item_id == pk]
-            if not rows:
+            totals = running[pk]
+            if not totals["rows"]:
                 continue
             term = latest(terms[pk], day)
             if not term or "UNKNOWN" in (term.minimum_state, term.maximum_state, term.amount_state):
                 raise ValidationError(_("Complete all supply conditions before confirming consumption."))
-            used_terms = [latest(terms[pk], r.effective_on) for r in rows]
-            if any(t is None or t.unit != term.unit for t in used_terms) or any(
-                r.unit != term.unit for r in rows
-            ):
+            if totals["units"] != {term.unit}:
                 raise ValidationError(_("The unit cannot change after consumption."))
-            quantity = sum((r.quantity for r in rows), Decimal(0))
-            if term.maximum_state == LimitState.DEFINED and quantity > term.maximum_quantity:
+            if term.maximum_state == LimitState.DEFINED and totals["quantity"] > term.maximum_quantity:
                 raise ValidationError(_("Consumption exceeds the maximum quantity."))
             if term.amount_state == LimitState.DEFINED:
-                if any(r.amount is None or r.currency != term.currency for r in rows):
+                if totals["currencies"] != {term.currency}:
                     raise ValidationError(_("Consumption requires an amount in the limit currency."))
-                if sum((r.amount for r in rows), Decimal(0)) > term.maximum_amount:
+                if totals["amount"] > term.maximum_amount:
                     raise ValidationError(_("Consumption exceeds the item amount ceiling."))
         if ceiling.amount_state == LimitState.DEFINED:
-            if any(r.amount is None or r.currency != ceiling.currency for r in current):
+            if shared["currencies"] != {ceiling.currency}:
                 raise ValidationError(_("Consumption requires an amount in the contract ceiling currency."))
-            if sum((r.amount for r in current), Decimal(0)) > ceiling.maximum_amount:
+            if shared["amount"] > ceiling.maximum_amount:
                 raise ValidationError(_("Consumption exceeds the shared contract ceiling."))
     for row in receipts:
         term = latest(terms[row.item_id], row.effective_on)
@@ -244,7 +269,17 @@ def validate_ledger(contract):
             )
         if (starts and row.effective_on < starts) or (ends and row.effective_on > ends):
             raise ValidationError(_("The receipt date is outside the instrument's validity."))
-        if state_at(row.item, row.effective_on, row.created_at) != "OPEN":
+        # As state_at(row.item, row.effective_on, row.created_at), on the operations read above.
+        event = latest(
+            [
+                event
+                for event in operations[row.item_id]
+                if event.effective_on < row.effective_on
+                or (event.effective_on == row.effective_on and event.created_at <= row.created_at)
+            ],
+            row.effective_on,
+        )
+        if (event.status if event else "OPEN") != "OPEN":
             raise ValidationError(
                 _("Consumption occurred while the item was suspended, cancelled or closed.")
             )
@@ -575,8 +610,11 @@ def summary(item):
     day = timezone.localdate()
     term = at(item.supply_terms.select_related("instrument"), day) if item.contract_id else None
     rows = item.consumptions.filter(reversal_of__isnull=True, reversal__isnull=True)
-    quantity = rows.aggregate(total=Sum("quantity"))["total"] or Decimal(0)
-    accepted = rows.filter(acceptance__isnull=False).aggregate(total=Sum("quantity"))["total"] or Decimal(0)
+    received = rows.aggregate(
+        total=Sum("quantity"), accepted=Sum("quantity", filter=Q(acceptance__isnull=False))
+    )
+    quantity = received["total"] or Decimal(0)
+    accepted = received["accepted"] or Decimal(0)
     amounts = {
         row["currency"]: row["total"]
         for row in rows.filter(amount__isnull=False).values("currency").annotate(total=Sum("amount"))
@@ -589,9 +627,10 @@ def summary(item):
         if ceiling and ceiling.maximum_amount is not None
         else Decimal(0)
     )
+    status = state_at(item, day)
     return {
-        "status": state_at(item, day),
-        "status_label": str(AcquisitionOperation.Status(state_at(item, day)).label),
+        "status": status,
+        "status_label": str(AcquisitionOperation.Status(status).label),
         "formalized": bool(term),
         "unit": bounds.unit,
         "quantity": str(quantity),

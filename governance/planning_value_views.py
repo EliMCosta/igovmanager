@@ -119,6 +119,12 @@ def workspace(request, kind="needs"):
                 raise Http404 from exc
             rows = rows.filter(plan_entries__campaign__foundation__cycle=cycle).distinct()
         rows = rows.select_related("owner", "unit", "value_stream")
+    elif kind in {"solutions", "streams"}:
+        rows = rows.select_related("unit", "owner")
+    elif kind in {"procurements", "options"}:
+        rows = rows.select_related("demand__unit", "demand__owner")
+    elif kind == "lots":
+        rows = rows.select_related("procurement__demand__unit", "procurement__demand__owner")
     page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page"))
     states = m.PlanningDemand._meta.get_field("state").choices
     selected_state = request.GET.get("state", "") if kind == "needs" else ""

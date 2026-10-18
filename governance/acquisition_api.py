@@ -280,6 +280,12 @@ class AcquisitionItemSourceSerializer(serializers.Serializer):
     quantity = serializers.DecimalField(max_digits=24, decimal_places=6)
 
 
+class _ItemListSerializer(serializers.ListSerializer):
+    def to_representation(self, data):
+        # The page's current classifications in two queries, not two per item.
+        return super().to_representation(service.attach_current(data.all() if hasattr(data, "all") else data))
+
+
 class AcquisitionItemSerializer(serializers.ModelSerializer):
     need = serializers.UUIDField(required=False, allow_null=True)
     source_item = serializers.UUIDField(required=False, allow_null=True)
@@ -314,6 +320,7 @@ class AcquisitionItemSerializer(serializers.ModelSerializer):
             "current_classification",
         ]
         read_only_fields = ["predecessor"]
+        list_serializer_class = _ItemListSerializer
 
     def get_execution(self, instance) -> dict:
         return {
@@ -322,7 +329,8 @@ class AcquisitionItemSerializer(serializers.ModelSerializer):
         }
 
     def get_current_classification(self, instance) -> dict:
-        service.attach_current([instance])
+        if not hasattr(instance, "compatibility_label"):
+            service.attach_current([instance])
         return {
             "status": str(instance.compatibility_label),
             "item": AcquisitionCatalogItemSerializer(instance.current_item).data
@@ -336,32 +344,22 @@ class AcquisitionItemSerializer(serializers.ModelSerializer):
         for name in ("contract", "action", "lot", "need", "source_item", "planned_item"):
             value = getattr(instance, name + "_id")
             data[name] = str(value) if value else None
-        visible = service.scoped_items(self.context["request"].user)
+        # One scoped_items per request: building it reads the user's scope.
+        if "visible_items" not in self.context:
+            self.context["visible_items"] = service.scoped_items(self.context["request"].user)
+        visible = self.context["visible_items"]
         data["sources"] = [
             {"source": str(row.source_id), "quantity": str(row.quantity)}
             for row in instance.sources.filter(source__in=visible)
         ]
-        if (
-            instance.planned_item_id
-            and not service.scoped_items(self.context["request"].user)
-            .filter(pk=instance.planned_item_id)
-            .exists()
-        ):
-            data["planned_item"] = None
-        if (
-            instance.predecessor_id
-            and not service.scoped_items(self.context["request"].user)
-            .filter(pk=instance.predecessor_id)
-            .exists()
-        ):
-            data["predecessor"] = None
-        if (
-            instance.source_item_id
-            and not service.scoped_items(self.context["request"].user)
-            .filter(pk=instance.source_item_id)
-            .exists()
-        ):
-            data["source_item"] = None
+        linked = {
+            name: getattr(instance, name + "_id") for name in ("planned_item", "predecessor", "source_item")
+        }
+        ids = {pk for pk in linked.values() if pk}
+        readable = set(visible.filter(pk__in=ids).values_list("pk", flat=True)) if ids else set()
+        for name, pk in linked.items():
+            if pk and pk not in readable:
+                data[name] = None
         return data
 
     def validate(self, values):

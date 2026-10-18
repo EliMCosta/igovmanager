@@ -37,7 +37,7 @@
     <a class="record-link" href="{% scope_link %}{% url 'management:planning-value-detail' kind item.pk %}{% endscope_link %}">{{ item.title }}</a>
   </td>
   <td data-label="{% translate "Responsibility" %}">
-    {% if item.unit_id %}{{ item.unit }} · {{ item.owner|person_label }}{% else %}{{ item.demand.unit }} · {{ item.demand.owner|person_label }}{% endif %}
+    {% if item.unit_id %}{{ item.unit }} · {{ item.owner|person_label }}{% elif kind == "lots" %}{{ item.procurement.demand.unit }} · {{ item.procurement.demand.owner|person_label }}{% else %}{{ item.demand.unit }} · {{ item.demand.owner|person_label }}{% endif %}
   </td>
   <td data-label="{% translate "Status" %}">{% if item.state %}<span class="ui-badge ui-tone-{{ item.state|status_class }}">{{ item.get_state_display }}</span>{% else %}—{% endif %}</td>
 </tr>
