@@ -1818,15 +1818,16 @@ def test_contract_close_and_commitment_settle_the_derived_tasks_at_once(
 
     manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
     year = timezone.localdate().year
-    ContractInstrument.objects.create(
-        contract=contract,
-        instrument_type=InstrumentType.ORIGINAL,
-        sequence=0,
-        start_date=timezone.localdate().replace(month=1, day=1),
-        end_date=timezone.localdate() + timedelta(days=20),
-        value=Decimal("12000"),
-    )
-    ContractAssignment.objects.create(contract=contract, role="MANAGER", user=manager, name="Mgr")
+    with django_capture_on_commit_callbacks(execute=True):
+        ContractInstrument.objects.create(
+            contract=contract,
+            instrument_type=InstrumentType.ORIGINAL,
+            sequence=0,
+            start_date=timezone.localdate().replace(month=1, day=1),
+            end_date=timezone.localdate() + timedelta(days=20),
+            value=Decimal("12000"),
+        )
+        ContractAssignment.objects.create(contract=contract, role="MANAGER", user=manager, name="Mgr")
     contract.refresh_from_db()
     reconcile_responsibilities({manager.pk})
 
@@ -1842,3 +1843,99 @@ def test_contract_close_and_commitment_settle_the_derived_tasks_at_once(
     with django_capture_on_commit_callbacks(execute=True):
         close_contract(actor=manager, contract=contract, reason="done", objectives="o", lessons_learned="l")
     assert not open_tasks(f":{contract.pk}").exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_contract_export_honours_the_expired_filters_under_the_default_tab(contract, unit, user_factory):
+    """S01-18: the export takes the same filters as the list."""
+    from governance.services.exports import export_contract_queryset
+
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    _dated_contract(contract, -5)
+    scope = {"unit_ids": [str(unit.pk)]}
+    queryset, _ = export_contract_queryset(
+        manager, parameters={"analysis_scope": scope, "filters": {"state": "EXPIRED"}}
+    )
+    assert list(queryset) == [contract]
+    queryset, _ = export_contract_queryset(manager, parameters={"analysis_scope": scope, "filters": {}})
+    assert list(queryset) == []
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_renewal_evaluation_choices_leave_out_a_period_still_running(contract, unit, user_factory):
+    """S01-20: the picker offers only what Contract.clean accepts."""
+    from governance.forms import ContractForm
+    from governance.models import SupplierEvaluation
+
+    actor = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    _dated_contract(contract, 100)
+    today = timezone.localdate()
+
+    def approved(period_end):
+        return SupplierEvaluation.objects.create(
+            supplier=contract.supplier,
+            unit=unit,
+            contract=contract,
+            evaluator=actor,
+            period_start=today - timedelta(days=60),
+            period_end=period_end,
+            quality_score=4,
+            timeliness_score=4,
+            support_score=4,
+            compliance_score=4,
+            state="APPROVED",
+            approved_by=actor,
+            findings="Fine",
+        )
+
+    ended, running = approved(today - timedelta(days=1)), approved(today + timedelta(days=30))
+    choices = set(ContractForm(instance=contract, user=actor).fields["renewal_evaluation"].queryset)
+    assert choices == {ended}
+    assert running not in choices
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_closing_a_contract_without_designees_settles_the_unit_managers_renewal_task(
+    contract, unit, user_factory, django_capture_on_commit_callbacks
+):
+    """S11-06: the unit's managers hold the renewal when no designation reaches anyone."""
+    from governance.services.contracts import close_contract
+    from work.models import Task
+    from work.reconciliation import reconcile_responsibilities
+
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    with django_capture_on_commit_callbacks(execute=True):
+        _dated_contract(contract, 20)
+    reconcile_responsibilities({manager.pk})
+
+    def renewal_tasks():
+        return Task.objects.filter(
+            source_object_id=str(contract.pk), source_key__endswith=f":{contract.pk}"
+        ).exclude(status__in=["DONE", "CANCELLED"])
+
+    assert renewal_tasks().exists()
+    with django_capture_on_commit_callbacks(execute=True):
+        close_contract(actor=manager, contract=contract, reason="done", objectives="o", lessons_learned="l")
+    assert not renewal_tasks().exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_a_contract_save_that_changes_nothing_a_task_reads_queues_no_reconciliation(
+    contract, unit, user_factory, django_capture_on_commit_callbacks
+):
+    """S11-06: notes do not feed the tasks; the term does."""
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    ContractAssignment.objects.create(contract=contract, role="MANAGER", name="Mgr", user=manager)
+    contract.refresh_from_db()
+    with django_capture_on_commit_callbacks() as callbacks:
+        contract.notes = "Only a note."
+        contract.save()
+    assert callbacks == []
+    with django_capture_on_commit_callbacks() as callbacks:
+        contract.current_end_date = timezone.localdate() + timedelta(days=30)
+        contract.save()
+    assert len(callbacks) == 1

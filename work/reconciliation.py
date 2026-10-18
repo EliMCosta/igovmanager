@@ -99,23 +99,41 @@ def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, in
 
 
 def reconcile_after_commit(user_ids) -> None:
-    """Sync these users' tasks once the source change commits, outside the locks it holds."""
+    """Sync these users' tasks once the source change commits, outside the locks it holds.
+
+    Every call of one transaction joins a single callback that syncs the union of its users, so a batch of
+    saves (an import) reconciles once. A rolled-back callback leaves the registry, so the next call registers
+    a new one instead of joining a callback that never runs.
+    """
     ids = {pk for pk in user_ids if pk}
     if not ids:
+        return
+    connection = transaction.get_connection()
+    pending = getattr(connection, "_work_pending_reconciliation", None)
+    if (
+        pending
+        and not pending["ran"]
+        and any(entry[1] is pending["run"] for entry in connection.run_on_commit)
+    ):
+        pending["users"].update(ids)
         return
 
     def run():
         from .signals import _retry_reconciliation
 
+        pending["ran"] = True
         try:
-            failed = reconcile_responsibilities(ids)["failures"]
+            failed = reconcile_responsibilities(set(pending["users"]))["failures"]
         except Exception:
             # The source change is committed; a later run retries the tasks.
-            logger.exception("Task synchronization after commit failed for users %s.", sorted(ids))
+            logger.exception(
+                "Task synchronization after commit failed for users %s.", sorted(pending["users"])
+            )
             failed = True
         if failed:
             _retry_reconciliation("after-commit")
 
+    pending = connection._work_pending_reconciliation = {"run": run, "users": ids, "ran": False}
     transaction.on_commit(run)
 
 

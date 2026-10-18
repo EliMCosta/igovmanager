@@ -1575,7 +1575,10 @@ class ContractForm(StyledModelForm):
             SupplierEvaluation.objects.none()
             if self.instance._state.adding
             else SupplierEvaluation.objects.filter(
-                contract=self.instance, state=EvaluationState.APPROVED
+                # As Contract.clean: only a period that has ended backs a decision (the stored one stays).
+                Q(period_end__lte=timezone.localdate()) | Q(pk=self.instance.renewal_evaluation_id),
+                contract=self.instance,
+                state=EvaluationState.APPROVED,
             ).order_by("-period_end")
         )
         # The evaluation page shows the same average, to two decimals, to the evaluations' readers only.

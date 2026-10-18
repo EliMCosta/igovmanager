@@ -107,18 +107,33 @@ def _related_user_ids(instance) -> set[int]:
     return user_ids
 
 
-def _renewal_fallback_user_ids(contract_id) -> set[int]:
+def _renewal_fallback_user_ids(contract_id, unit_id=None) -> set[int]:
     """A designation added, ended or removed can hand the contract's renewal to or from its unit's managers."""
     from governance.models import Contract
     from governance.services.contracts import renewal_fallback_managers
 
-    contract = Contract.objects.filter(pk=contract_id).values("unit_id").first()
-    return {user.pk for user in renewal_fallback_managers(contract["unit_id"])} if contract else set()
+    if unit_id is None:
+        unit_id = Contract.objects.filter(pk=contract_id).values_list("unit_id", flat=True).first()
+    return {user.pk for user in renewal_fallback_managers(unit_id)} if unit_id else set()
 
 
-def _contract_task_user_ids(contract_id, *, fallback=False) -> set[int]:
+# What the tasks derived from a contract read: its term, status, value, renewal and unit.
+CONTRACT_TASK_FIELDS = (
+    "status",
+    "phase",
+    "active",
+    "current_end_date",
+    "current_value",
+    "renewal_decision",
+    "renewal_started_at",
+    "renewal_evaluation_id",
+    "unit_id",
+)
+
+
+def _contract_task_user_ids(contract_id, *, units=()) -> set[int]:
     """The people whose derived tasks a contract (or its ledger) can open or close: current designees,
-    and for the renewal also the unit's managers who take it when no designation reaches anyone."""
+    and, given the contract's ``units``, those units' managers who take the renewal when no designation does."""
     from governance.models import ContractAssignment
 
     user_ids = set(
@@ -126,8 +141,8 @@ def _contract_task_user_ids(contract_id, *, fallback=False) -> set[int]:
         .filter(contract_id=contract_id, user__isnull=False)
         .values_list("user_id", flat=True)
     )
-    if fallback:
-        user_ids |= _renewal_fallback_user_ids(contract_id)
+    for unit_id in units:
+        user_ids |= _renewal_fallback_user_ids(contract_id, unit_id)
     return user_ids
 
 
@@ -152,10 +167,17 @@ def capture_source_users(sender, instance, raw=False, **kwargs):
 
     lock_graph()
     user_ids = _related_user_ids(instance)
-    if instance.pk:
-        previous = sender.objects.filter(pk=instance.pk).first()
-        if previous is not None:
-            user_ids.update(_related_user_ids(previous))
+    previous = sender.objects.filter(pk=instance.pk).first() if instance.pk else None
+    if previous is not None:
+        user_ids.update(_related_user_ids(previous))
+    if label == "governance.contract":
+        # Saves that leave all of these alone (notes, links, a recalculation with the same values) change no task.
+        changed = previous is None or any(
+            getattr(previous, field) != getattr(instance, field) for field in CONTRACT_TASK_FIELDS
+        )
+        instance._work_task_units = (
+            {instance.unit_id, *([previous.unit_id] if previous else [])} if changed else set()
+        )
     instance._work_source_user_ids = user_ids
 
 
@@ -198,7 +220,8 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
             # A contract has no user field: closing it, moving its term or status reaches its designees.
             from .reconciliation import reconcile_after_commit
 
-            reconcile_after_commit(_contract_task_user_ids(instance.pk, fallback=True))
+            if units := getattr(instance, "_work_task_units", None):
+                reconcile_after_commit(_contract_task_user_ids(instance.pk, units=units))
         # Only a row with a user, now or before, can change who the renewal reaches (imports save many without).
         if label == "governance.contractassignment" and user_ids:
             user_ids.update(_renewal_fallback_user_ids(instance.contract_id))
@@ -235,11 +258,14 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
 
             if reconcile_responsibilities(user_ids)["failures"]:
                 _retry_reconciliation(label)
-    elif label == "governance.financialentry":
+    elif label == "governance.financialentry" and instance.contract_id:
         # A commitment recorded answers the designee's task to reinforce it (the entry has no user field).
+        from governance.models import FinancialEntryType
+
         from .reconciliation import reconcile_after_commit
 
-        reconcile_after_commit(_contract_task_user_ids(instance.contract_id))
+        if instance.entry_type in (FinancialEntryType.COMMITMENT, FinancialEntryType.REVERSAL):
+            reconcile_after_commit(_contract_task_user_ids(instance.contract_id))
     elif label in OPERATION_SOURCE_MODELS:
         field, active_state = OPERATION_ACTIVE_STATES[label]
         previous_state = getattr(instance, "_work_previous_operation_state", None)

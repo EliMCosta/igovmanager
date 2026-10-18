@@ -64,6 +64,26 @@ def other_unit():
 
 
 @pytest.fixture
+def django_capture_on_commit_callbacks(django_capture_on_commit_callbacks):
+    """Callbacks queued before a capture block never run in a test transaction: the block starts afresh.
+
+    reconcile_after_commit joins one pending callback per transaction; without this a call inside the
+    block would join a callback of the test's setup that the block does not capture.
+    """
+    from contextlib import contextmanager
+
+    from django.db import transaction
+
+    @contextmanager
+    def capture(*args, **kwargs):
+        transaction.get_connection()._work_pending_reconciliation = None
+        with django_capture_on_commit_callbacks(*args, **kwargs) as callbacks:
+            yield callbacks
+
+    return capture
+
+
+@pytest.fixture
 def user_factory(request):
     counter = 0
 

@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+from unittest.mock import patch
+
+import pytest
+from django.db import transaction
+
+from work.reconciliation import reconcile_after_commit
+
+pytestmark = [pytest.mark.django_db]
+
+
+def _run(callbacks):
+    with patch("work.reconciliation.reconcile_responsibilities", return_value={"failures": 0}) as sync:
+        for callback in callbacks:
+            callback()
+    return [call.args[0] for call in sync.call_args_list]
+
+
+def test_one_transaction_reconciles_the_union_of_its_users_once(django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks() as callbacks:
+        reconcile_after_commit({1, 2})
+        reconcile_after_commit({2, 3})
+        with transaction.atomic():
+            reconcile_after_commit({4})
+    assert _run(callbacks) == [{1, 2, 3, 4}]
+
+
+def test_a_rolled_back_registration_does_not_swallow_later_users(django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks() as callbacks:
+        with pytest.raises(RuntimeError), transaction.atomic():
+            reconcile_after_commit({1})
+            raise RuntimeError
+        reconcile_after_commit({2})
+        reconcile_after_commit({3})
+    assert _run(callbacks) == [{2, 3}]
+
+
+def test_the_next_transaction_registers_its_own_callback(django_capture_on_commit_callbacks):
+    with patch("work.reconciliation.reconcile_responsibilities", return_value={"failures": 0}) as sync:
+        with django_capture_on_commit_callbacks(execute=True):
+            reconcile_after_commit({1})
+        with django_capture_on_commit_callbacks(execute=True):
+            reconcile_after_commit({2})
+    assert [call.args[0] for call in sync.call_args_list] == [{1}, {2}]
