@@ -477,6 +477,8 @@ def entry_edit(request: HttpRequest, pk=None) -> HttpResponse:
             form.add_error(None, "; ".join(exc.messages))
         else:
             messages.success(request, gettext("Record saved."))
+            if warning := finance.early_execution_warning(entry):
+                messages.warning(request, warning)
             return redirect("management:finance-entry-list")
     return render(
         request,

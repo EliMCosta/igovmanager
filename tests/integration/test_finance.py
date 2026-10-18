@@ -1344,6 +1344,80 @@ def test_an_open_commitment_carried_over_from_last_year_covers_this_years_foreca
     assert gaps() == ([], [])
 
 
+def test_an_execution_dated_before_its_commitment_is_saved_with_a_warning(unit, user_factory, client):
+    """S02-15: recorded as entered (a regularization), but the monthly views will show it out of order."""
+    from django.contrib.messages import get_messages
+
+    def warning(response):
+        # Followed, so the page shows (and uses up) the messages of this save.
+        assert response.redirect_chain, response.context["form"].errors
+        return [
+            str(message)
+            for message in get_messages(response.wsgi_request)
+            if "before the first" in str(message)
+        ]
+
+    appropriation = _appropriation(unit, amount="100000")
+    last_year = _appropriation(unit, code="OLD", amount="100000", fiscal_year=YEAR - 1)
+    contract = _contract(unit, number="EARLY-1")
+    financial_entry(
+        contract, "COMMITMENT", "5000", "NE-1", occurred_on=date(YEAR, 6, 10), appropriation=appropriation
+    )
+    financial_entry(
+        contract,
+        "COMMITMENT",
+        "500",
+        "NE-0",
+        occurred_on=date(YEAR - 1, 12, 1),
+        fiscal_year=YEAR - 1,
+        appropriation=last_year,
+    )
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    contract_url = reverse("management:financial-create", args=[contract.pk])
+
+    def settle(reference, occurred_on, fiscal_year):
+        return client.post(
+            contract_url,
+            follow=True,
+            data={
+                "entry_type": "SETTLEMENT",
+                "reference": reference,
+                "amount": "100",
+                "occurred_on": occurred_on.isoformat(),
+                "fiscal_year": str(fiscal_year),
+                "appropriation": str(appropriation.pk if fiscal_year == YEAR else last_year.pk),
+                "accrual_period": f"{occurred_on.year}-{occurred_on.month:02}",
+            },
+        )
+
+    assert warning(settle("NL-1", date(YEAR, 1, 2), YEAR)) == [
+        f"This entry is dated 01/02/{YEAR}, before the first commitment of fiscal year {YEAR} for the same payee "
+        f"(06/10/{YEAR}). It is recorded as entered; check the date."
+    ]
+    # January drawing on last year's commitment keeps that fiscal year and is in order.
+    assert warning(settle("NL-2", date(YEAR, 1, 3), YEAR - 1)) == []
+    assert warning(settle("NL-3", date(YEAR, 6, 11), YEAR)) == []
+
+    supplier = m.Supplier.objects.create(legal_name="Direct supplier")
+    _direct(supplier, appropriation, "COMMITMENT", "1000", "NE-D", occurred_on=date(YEAR, 6, 10))
+    response = client.post(
+        reverse("management:finance-entry-create"),
+        follow=True,
+        data={
+            "entry_type": "SETTLEMENT",
+            "supplier": str(supplier.pk),
+            "description": "Licences",
+            "appropriation": str(appropriation.pk),
+            "reference": "NL-D",
+            "amount": "100",
+            "fiscal_year": str(YEAR),
+            "occurred_on": date(YEAR, 2, 1).isoformat(),
+            "accrual_period": f"{YEAR}-02",
+        },
+    )
+    assert len(warning(response)) == 1
+
+
 def test_settlement_warns_when_the_month_was_already_recognized_without_the_monitoring(
     unit, user_factory, client
 ):

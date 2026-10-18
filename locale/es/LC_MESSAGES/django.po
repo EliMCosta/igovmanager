@@ -70814,3 +70814,13 @@ msgstr "Evaluación devuelta: {value0}"
 #, python-brace-format
 msgid "Approved assessment: {value0}"
 msgstr "Evaluación aprobada: {value0}"
+
+#, python-brace-format
+msgid ""
+"This entry is dated {value0}, before the first commitment of fiscal year "
+"{value1} for the same payee ({value2}). It is recorded as entered; check the "
+"date."
+msgstr ""
+"Este registro tiene fecha {value0}, anterior al primer compromiso del "
+"ejercicio fiscal {value1} del mismo beneficiario ({value2}). Se registró tal "
+"como se ingresó; revise la fecha."

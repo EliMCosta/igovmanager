@@ -109,7 +109,7 @@ from governance.services.dashboard import (
     _with_contract_renewal_state,
 )
 from governance.services.export_registry import can_export
-from governance.services.finance import default_fiscal_year, payee_key
+from governance.services.finance import default_fiscal_year, early_execution_warning, payee_key
 from governance.services.oversight import (
     approve_contract_review,
     eligible_review_measurements,
@@ -758,6 +758,8 @@ def _financial_saved(contract, entry) -> list[str]:
         check = unlinked_settlement_warning if entry.performance_review_id else unrecognized_review_warning
         if warning := check(contract.pk, entry.accrual_period):
             warnings.append(warning)
+    if warning := early_execution_warning(entry):
+        warnings.append(warning)
     return warnings
 
 

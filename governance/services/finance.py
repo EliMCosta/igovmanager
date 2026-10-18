@@ -17,7 +17,7 @@ from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from django.utils.translation import gettext
 
-from core.localization import format_money, money_quantum, organization_settings
+from core.localization import format_date, format_money, money_quantum, organization_settings
 from core.models import CapabilityCode
 from core.permissions import action_capability_candidates, scope_queryset
 from governance import models as m
@@ -791,6 +791,34 @@ def carried_over(user, year: int) -> list[dict]:
         row["closing"] = opening - row["paid"] - row["cancelled"]
         rows.append(row)
     return rows
+
+
+def early_execution_warning(entry) -> str | None:
+    """A recognized obligation or payment dated before every commitment of its fiscal year for the same payee is
+    recorded (a regularization), but the monthly views then show it before what it executes."""
+    if entry.entry_type not in {T.SETTLEMENT, T.PAYMENT}:
+        return None
+    payee = (
+        {"contract_id": entry.contract_id}
+        if entry.contract_id
+        else {
+            "contract__isnull": True,
+            "supplier_id": entry.supplier_id,
+            "appropriation_id": entry.appropriation_id,
+        }
+    )
+    first = (
+        m.FinancialEntry.objects.filter(entry_type=T.COMMITMENT, fiscal_year=entry.fiscal_year, **payee)
+        .order_by("occurred_on")
+        .values_list("occurred_on", flat=True)
+        .first()
+    )
+    if first is None or first <= entry.occurred_on:
+        return None
+    return gettext(
+        "This entry is dated {value0}, before the first commitment of fiscal year {value1} for the same payee "
+        "({value2}). It is recorded as entered; check the date."
+    ).format(value0=format_date(entry.occurred_on), value1=entry.fiscal_year, value2=format_date(first))
 
 
 # Alerts ------------------------------------------------------------------------------------------------
