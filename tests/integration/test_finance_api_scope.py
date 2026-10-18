@@ -598,7 +598,8 @@ def test_an_appropriation_patch_cannot_hand_it_to_another_unit(client, unit, oth
 
     response = _patch(client, f"{APPROPRIATIONS}{mine.pk}/", {"unit": str(other_unit.pk)})
 
-    assert response.status_code in {400, 403}
+    # Moving it is an update at the other unit too, which the user may not write.
+    assert response.status_code == 403, response.content
     mine.refresh_from_db()
     assert mine.unit_id == unit.pk
 
@@ -664,7 +665,7 @@ def test_finance_collections_delete_only_a_forecast_of_the_users_own_scope(
     # Appropriations are retired and movements corrected, never deleted.
     assert client.delete(f"{APPROPRIATIONS}{mine.pk}/").status_code == 405
     assert client.delete(f"{MOVEMENTS}{own_movement.pk}/").status_code == 405
-    assert client.delete(f"{MOVEMENTS}{their_movement.pk}/").status_code in {404, 405}
+    assert client.delete(f"{MOVEMENTS}{their_movement.pk}/").status_code == 405
     assert client.delete(f"{FORECASTS}{their_forecast.pk}/").status_code == 404
     assert client.delete(f"{FORECASTS}{uuid4()}/").status_code == 404
     assert m.BudgetAppropriation.objects.filter(pk=mine.pk).exists()
