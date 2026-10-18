@@ -22,7 +22,9 @@ from governance.models import (
     ExportRequest,
     ImportBatch,
     ImportRowStatus,
+    ImportStatus,
     InstrumentType,
+    Supplier,
 )
 from governance.services.exports import generate_export
 from governance.services.imports import (
@@ -784,6 +786,28 @@ def test_a_batch_staged_with_the_old_blank_cell_defaults_confirms_with_the_curre
         "PROC-77",
         "PAY-9",
     )
+
+
+@pytest.mark.django_db
+def test_a_validated_batch_whose_cells_are_now_refused_fails_with_the_line_and_applies_nothing(user_factory):
+    content = (
+        b"number;year;supplier_name;tax_id;tax_country;object;unit\n"
+        b"C-1;2026;Acme Ltd;11222333000181;BR;Support;TIC\n"
+        b"C-2;2026;Beta Ltd;;;Hosting;TIC\n"
+    )
+    batch = stage_csv(content, "changed-rules.csv", user_factory(role=Role.ADMIN))
+    assert batch.status == ImportStatus.VALIDATED
+    # A cell today's rules cannot read, as if the rules changed between staging and confirmation.
+    row = batch.rows.get(row_number=2)
+    row.raw_data |= {"year": "20x6"}
+    row.save(update_fields=["raw_data"])
+    suppliers = Supplier.objects.count()
+    confirm_import(batch)
+    batch.refresh_from_db()
+    assert batch.status == ImportStatus.FAILED
+    assert batch.error.startswith("Line 2: ")
+    assert not Contract.objects.filter(number__in=["C-1", "C-2"]).exists()
+    assert Supplier.objects.count() == suppliers
 
 
 @pytest.mark.django_db
