@@ -10,6 +10,8 @@ from django.db import migrations
 from django.db.migrations.recorder import MigrationRecorder
 
 # Append-only ledgers: table -> columns a recorded row may still change. Corrections are new rows.
+# Changing this list, or adding a column to a guarded model, needs a migration that runs
+# ``drop_ledger_guards`` then ``install_ledger_guards``: installed guards are kept as they are.
 LEDGER_TABLES = {
     "governance_financialentry": ("description", "reference", "process_reference", "notes", "updated_at"),
     "governance_acquisitionsupplyterms": (),
@@ -67,7 +69,9 @@ def install_ledger_guards(apps, schema_editor):
 
     SQLite (the test database) keeps deletes: its flush empties tables with DELETE, PostgreSQL's with TRUNCATE.
     A later migration that must rewrite ledger values runs ``drop_ledger_guards`` first; its identity step
-    restores them.
+    restores them. Two schema changes also fail while a guard is installed, so drop it first for them: a
+    SQLite RemoveField of a guarded column (the trigger references it), and a PostgreSQL null to NOT NULL
+    AlterField (its UPDATE filling NULL rows is refused).
     """
     connection = schema_editor.connection
     postgresql = connection.vendor == "postgresql"

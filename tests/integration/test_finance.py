@@ -830,6 +830,15 @@ def test_the_database_keeps_the_values_of_a_recorded_entry_and_takes_text_edits(
     assert (entry.amount, entry.supplier, entry.reference) == (Decimal("100"), supplier, "NE-1A")
 
 
+def test_the_database_guard_lets_a_recorded_entry_change_exactly_its_editable_fields():
+    from core.database_protection import LEDGER_TABLES
+
+    # A field outside the ledger fields is editable in the app and must be in the guard's allow-list too.
+    fixed = {*m.FinancialEntry.LEDGER_FIELDS, "id", "created_at"}
+    editable = {field.column for field in m.FinancialEntry._meta.concrete_fields if field.name not in fixed}
+    assert set(LEDGER_TABLES[m.FinancialEntry._meta.db_table]) == editable
+
+
 @pytest.mark.postgres
 def test_the_database_never_removes_a_recorded_entry(unit):
     entry = _direct(
