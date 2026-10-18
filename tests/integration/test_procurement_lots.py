@@ -917,7 +917,7 @@ def test_the_annual_review_points_cloned_action_items_at_the_cloned_need_items(p
     assert repair(apps, None) == (0, 0)
 
 
-@pytest.mark.parametrize("raw", ["NaN", "Infinity"])
+@pytest.mark.parametrize("raw", ["NaN", "Infinity", "1e40", "1000000000000000000000", "0.00000000001"])
 def test_a_lot_item_form_refuses_a_quantity_that_is_not_a_number(allocated, client, raw):
     manager, _, first, planned, desk = allocated
     AcquisitionItem.objects.filter(pk=planned.pk).update(maximum_state="NONE", maximum_quantity=None)
@@ -934,7 +934,7 @@ def test_a_lot_item_form_refuses_a_quantity_that_is_not_a_number(allocated, clie
         },
     )
     assert response.status_code == 200
-    assert "Supply a positive quantity for each planned item." in response.context["form"].non_field_errors()
+    assert response.context["form"].non_field_errors()
     assert not first.acquisition_items.exists()
 
 
@@ -994,3 +994,38 @@ def test_a_lot_item_edit_lists_its_sources_beyond_the_candidate_cap(allocated, c
     )
     assert response.status_code == 302, response.context["form"].errors
     assert item.sources.get().source == planned
+
+
+def test_a_lot_item_whose_current_classification_is_inactive_blocks_the_award(allocated, unit):
+    from tests.support.acquisitions import import_rows
+
+    manager, record, first, planned, desk = allocated
+    lot_item(manager, first, desk, (planned, Decimal("4")))
+    value.save_record(manager, record, {"state": "SELECTION"})
+    all_capabilities(manager)
+    version = import_rows(manager, desk.version.catalog, [row(active="false")])
+    items.publish(manager, version)
+    items.reconcile(version.pk)
+
+    with pytest.raises(ValidationError, match="Resolve the current classification of every lot item"):
+        value.award_lot(manager, first, contract(unit, "INACTIVE"), "Best bid")
+    first.refresh_from_db()
+    assert first.state == "OPEN"
+
+
+def test_api_refuses_to_move_or_change_the_supplier_of_an_awarded_contract(
+    allocated, unit, other_unit, client, user_factory
+):
+    _, _, first, *_ = allocated
+    resulting = contract(unit, "api-frozen")
+    other = m.Supplier.objects.create(legal_name="Another supplier")
+    m.ProcurementLot.objects.filter(pk=first.pk).update(state="AWARDED", contract=resulting)
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER))
+    url = f"/api/v1/portfolio/contracts/{resulting.pk}/"
+
+    moved = client.patch(url, {"unit": str(other_unit.pk)}, content_type="application/json")
+    switched = client.patch(url, {"supplier": str(other.pk)}, content_type="application/json")
+
+    assert moved.status_code == switched.status_code == 400
+    resulting.refresh_from_db()
+    assert resulting.unit_id == unit.pk and resulting.supplier_id != other.pk

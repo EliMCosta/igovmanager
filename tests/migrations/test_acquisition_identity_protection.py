@@ -32,10 +32,12 @@ def protected_tables():
 
 
 def assert_protected(apps, procurement_id):
+    # Other apps' tables keep the guards of their own last migration, which undoing a governance
+    # migration (and the later migrations depending on it) lifts.
     expected = {
         model._meta.db_table
         for model in apps.get_models(include_auto_created=True)
-        if model._meta.managed and not model._meta.proxy
+        if model._meta.app_label == "governance" and model._meta.managed and not model._meta.proxy
     }
     assert expected <= protected_tables()
     procurement = apps.get_model("governance", "PlanningProcurement")
@@ -48,14 +50,15 @@ def test_existing_installation_keeps_identity_guards_on_upgrade_repair_and_rollb
     leaves = MigrationExecutor(connection).loader.graph.leaf_nodes()
 
     def migrate(name):
-        targets = [(app, migration) for app, migration in leaves if app != "governance"]
-        targets.append(("governance", name))
+        # Migrating governance alone makes Django unapply the later migrations of other apps that depend on it,
+        # so the database and the project state stay at the same governance migration.
+        target = [("governance", name)]
         executor = MigrationExecutor(connection)
-        # Fresh installs run work.0002 last, masking the missing guards on an upgrade.
-        assert ("work", "0002_kpi_okr") in executor.loader.applied_migrations
-        executor.migrate(targets)
-        return executor.loader.project_state(targets).apps
+        executor.migrate(target)
+        return executor.loader.project_state(target).apps
 
+    # Fresh installs run work.0002 last, masking the missing guards on an upgrade.
+    assert ("work", "0002_kpi_okr") in MigrationExecutor(connection).loader.applied_migrations
     try:
         apps = migrate("0006_neutral_contract_labels")
         actor = apps.get_model("auth", "User").objects.create(username="identity-upgrade")
@@ -99,7 +102,9 @@ def test_existing_installation_keeps_identity_guards_on_upgrade_repair_and_rollb
             "0010_restore_acquisition_identity_protection",
         ):
             assert_protected(migrate(target), procurement.pk)
-        # Tables added after the repair migration must be guarded on the upgrade path too.
-        assert_protected(migrate(dict(leaves)["governance"]), procurement.pk)
+        # A full upgrade runs every app's migrations: tables added after the repair migration must be guarded too.
+        executor = MigrationExecutor(connection)
+        executor.migrate(leaves)
+        assert_protected(executor.loader.project_state(leaves).apps, procurement.pk)
     finally:
         MigrationExecutor(connection).migrate(leaves)

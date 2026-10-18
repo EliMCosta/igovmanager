@@ -18,8 +18,9 @@ def test_legacy_renewal_statuses_split_into_lifecycle_and_decision_and_back():
     leaves = MigrationExecutor(connection).loader.graph.leaf_nodes()
 
     def migrate(name):
-        targets = [(app, migration) for app, migration in leaves if app != "governance"]
-        targets.append(("governance", name))
+        # Governance alone: Django unapplies the dependent migrations of other apps, so the database and
+        # the project state stay at the same governance migration.
+        targets = [("governance", name)]
         executor = MigrationExecutor(connection)
         executor.migrate(targets)
         return executor.loader.project_state(targets).apps
@@ -48,4 +49,4 @@ def test_legacy_renewal_statuses_split_into_lifecycle_and_decision_and_back():
             status: status for status in LEGACY
         }
     finally:
-        migrate(dict(leaves)["governance"])
+        MigrationExecutor(connection).migrate(leaves)

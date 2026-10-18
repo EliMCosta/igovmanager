@@ -333,3 +333,21 @@ def test_a_monitoring_record_edit_does_not_revert_a_submit_committed_while_it_wa
         )
     assert refused_post(response), response
     assert "Only editable monitoring records can be changed." in _messages(response)
+
+
+def test_admin_save_refuses_a_contract_closed_while_it_waited(contract_case, rf):
+    from django.contrib import admin
+    from django.core.exceptions import PermissionDenied
+
+    actor, _, contract = contract_case
+    request = rf.post("/admin/")
+    request.user = actor
+    contract_admin = admin.site._registry[m.Contract]
+    edited = m.Contract.objects.get(pk=contract.pk)
+    edited.object = "Edited in the admin"
+
+    with (
+        commits_while_waiting_for_the_graph(_close(actor, contract), "governance.admin"),
+        pytest.raises(PermissionDenied, match="Closed contracts are read-only"),
+    ):
+        contract_admin.save_model(request, edited, None, True)

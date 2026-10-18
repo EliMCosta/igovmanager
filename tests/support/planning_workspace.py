@@ -50,7 +50,7 @@ def _build_planning_case(unit, make_superuser):
     manager.save(update_fields=["password"])
     approver.set_unusable_password()
     approver.save(update_fields=["password"])
-    cycle = _cycle(mode="CONSOLIDATED", manager=manager, approver=approver)
+    cycle = _cycle(mode="CONSOLIDATED", manager=manager, approver=approver, suffix="CASE")
     foundation, need = _approved_foundation(cycle, manager, approver, unit)
     revision = _revision(cycle.plans.get(), foundation, manager)
     objective, indicator = _strategic_content(revision, manager)

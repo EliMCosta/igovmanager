@@ -698,3 +698,16 @@ def test_preparer_reassignment_through_the_page_and_the_api(client, unit, user_f
     assert (
         reverse("management:contract-review-reassign-preparer", args=[review.pk]).encode() in detail.content
     )
+
+
+def test_admin_bulk_delete_keeps_an_approved_measurement(client, unit, user_factory):
+    inspector, approver, _contract, indicator = _contract_case(unit, user_factory)
+    approved = _approved_measurement(indicator, inspector, approver, value=Decimal("100.00"))
+    client.force_login(user_factory(superuser=True))
+
+    client.post(
+        reverse("admin:governance_indicatormeasurement_changelist"),
+        {"action": "delete_selected", "_selected_action": [str(approved.pk)], "post": "yes"},
+    )
+
+    assert IndicatorMeasurement.objects.filter(pk=approved.pk).exists()

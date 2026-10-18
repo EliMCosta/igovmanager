@@ -273,3 +273,28 @@ def test_deleting_connected_nodes_leaves_no_reachability_and_canonical_nodes_fol
     nodes = TopologyNode.objects.all()
     assert not TopologyReachability.objects.exclude(ancestor__in=nodes).exists()
     assert not TopologyReachability.objects.exclude(descendant__in=nodes).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.locale("en")
+def test_deleting_a_connected_node_commits_without_dangling_reachability(client, unit, user_factory):
+    from governance.models import TopologyNode
+
+    technical = Service.objects.create(
+        name="Mail", service_type=ServiceType.TECHNICAL, description="d", unit=unit
+    )
+    external = TopologyNode.objects.create(
+        kind="CI", label="Imported switch", unit=unit, external_source="cmdb", external_id="sw-1"
+    )
+    TopologyEdge.objects.create(
+        source=technical.topology_node, target=external, relation=RelationKind.DEPENDS_ON
+    )
+    client.force_login(user_factory(role=Role.SERVICE_ARCHITECT, unit=unit))
+
+    response = client.delete(f"/api/v1/management/topology/inventory/{external.pk}/")
+
+    assert response.status_code == 204
+    nodes = TopologyNode.objects.all()
+    assert not TopologyEdge.objects.filter(target_id=external.pk).exists()
+    assert not TopologyReachability.objects.exclude(ancestor__in=nodes).exists()
+    assert not TopologyReachability.objects.exclude(descendant__in=nodes).exists()

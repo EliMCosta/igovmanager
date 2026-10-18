@@ -45,9 +45,9 @@ def _contract(unit, number="F-1"):
     return contract
 
 
-def _forecast(unit):
+def _forecast(unit, number="F-1"):
     return m.FinancialForecast.objects.create(
-        contract=_contract(unit), period=date(YEAR, 3, 1), amount=Decimal("500")
+        contract=_contract(unit, number), period=date(YEAR, 3, 1), amount=Decimal("500")
     )
 
 
@@ -500,3 +500,176 @@ def test_supplier_page_links_list_only_that_suppliers_records(client, unit, user
         [link] = {href.replace("&amp;", "&") for href in hrefs if "q=" in href or "supplier=" in href}
         listing = client.get(link).text
         assert own in listing and other not in listing
+
+
+# Create, PATCH, listing scope and DELETE of the three collections that carry a unit through an
+# appropriation (appropriations, movements, forecasts).
+
+APPROPRIATIONS = "/api/v1/management/finance/appropriations/"
+
+
+def _appropriation(unit, code, amount="1000"):
+    return m.BudgetAppropriation.objects.create(
+        fiscal_year=YEAR, unit=unit, code=code, name="IT", initial_amount=Decimal(amount)
+    )
+
+
+def _movement(appropriation):
+    return m.BudgetMovement.objects.create(
+        appropriation=appropriation,
+        kind="SUPPLEMENT",
+        amount=Decimal("10"),
+        occurred_on=timezone.localdate(),
+        reference="MV-1",
+        reason="probe",
+    )
+
+
+def _patch(client, url, payload):
+    return client.patch(url, payload, content_type="application/json")
+
+
+def test_creating_a_finance_record_for_another_unit_is_refused_and_stores_nothing(
+    client, unit, other_unit, user_factory
+):
+    theirs = _appropriation(other_unit, "THEIRS")
+    foreign_contract = _contract(other_unit, "FOREIGN")
+    supplier = m.Supplier.objects.create(legal_name="Any supplier")
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+
+    appropriation = _post(
+        client,
+        APPROPRIATIONS,
+        {"fiscal_year": YEAR, "unit": str(other_unit.pk), "code": "NEW", "name": "n", "initial_amount": "10"},
+    )
+    contract_forecast = _post(
+        client, FORECASTS, {"contract": str(foreign_contract.pk), "period": f"{YEAR}-05-01", "amount": "5"}
+    )
+    direct_forecast = _post(
+        client,
+        FORECASTS,
+        {
+            "appropriation": str(theirs.pk),
+            "supplier": str(supplier.pk),
+            "description": "d",
+            "period": f"{YEAR}-05-01",
+            "amount": "5",
+        },
+    )
+    movement = _post(
+        client,
+        MOVEMENTS,
+        {
+            "appropriation": str(theirs.pk),
+            "kind": "SUPPLEMENT",
+            "amount": "10",
+            "occurred_on": timezone.localdate().isoformat(),
+            "reference": "R",
+            "reason": "r",
+        },
+    )
+
+    assert appropriation.status_code == 403
+    assert contract_forecast.status_code == direct_forecast.status_code == movement.status_code == 400
+    assert not m.BudgetAppropriation.objects.filter(code="NEW").exists()
+    assert not m.FinancialForecast.objects.exists() and not m.BudgetMovement.objects.exists()
+
+
+def test_patching_a_finance_record_of_another_unit_is_refused_like_an_unknown_one(
+    client, unit, other_unit, user_factory
+):
+    theirs = _appropriation(other_unit, "THEIRS")
+    foreign_forecast = _forecast(other_unit)
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+
+    appropriation = _patch(client, f"{APPROPRIATIONS}{theirs.pk}/", {"name": "taken over"})
+    forecast = _patch(client, f"{FORECASTS}{foreign_forecast.pk}/", {"amount": "1"})
+    unknown = _patch(client, f"{FORECASTS}{uuid4()}/", {"amount": "1"})
+
+    assert appropriation.status_code == forecast.status_code == unknown.status_code == 404
+    theirs.refresh_from_db()
+    foreign_forecast.refresh_from_db()
+    assert theirs.name == "IT" and foreign_forecast.amount == Decimal("500")
+
+
+def test_an_appropriation_patch_cannot_hand_it_to_another_unit(client, unit, other_unit, user_factory):
+    mine = _appropriation(unit, "MINE")
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+
+    response = _patch(client, f"{APPROPRIATIONS}{mine.pk}/", {"unit": str(other_unit.pk)})
+
+    assert response.status_code in {400, 403}
+    mine.refresh_from_db()
+    assert mine.unit_id == unit.pk
+
+
+def test_scope_unit_narrows_direct_and_contract_records_of_a_two_unit_budget_manager(
+    client, unit, other_unit, user_factory
+):
+    user = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=user, role=Role.BUDGET_MANAGER, unit=other_unit)
+    mine, theirs = _appropriation(unit, "MINE"), _appropriation(other_unit, "THEIRS")
+    supplier = m.Supplier.objects.create(legal_name="Any supplier")
+    own_contract_forecast = _forecast(unit)
+    direct_forecast = m.FinancialForecast.objects.create(
+        appropriation=theirs, supplier=supplier, description="d", period=date(YEAR, 4, 1), amount=Decimal("5")
+    )
+    own_movement, their_movement = _movement(mine), _movement(theirs)
+    their_entry = m.FinancialEntry.objects.create(
+        supplier=supplier,
+        appropriation=theirs,
+        description="x",
+        entry_type="COMMITMENT",
+        amount=Decimal("10"),
+        reference="NE-T",
+        occurred_on=timezone.localdate(),
+        fiscal_year=YEAR,
+    )
+    client.force_login(user)
+
+    def ids(url, **query):
+        return {row["id"] for row in client.get(url, query).json()["results"]}
+
+    assert ids(FORECASTS, scope_unit=unit.pk, scope_mode="own") == {str(own_contract_forecast.pk)}
+    assert ids(FORECASTS, scope_unit=other_unit.pk, scope_mode="own") == {str(direct_forecast.pk)}
+    assert ids(FORECASTS, scope_unit="all") == {str(own_contract_forecast.pk), str(direct_forecast.pk)}
+    assert ids(MOVEMENTS, scope_unit=unit.pk, scope_mode="own") == {str(own_movement.pk)}
+    assert ids(MOVEMENTS, scope_unit=other_unit.pk, scope_mode="own") == {str(their_movement.pk)}
+    assert ids(ENTRIES, scope_unit=unit.pk, scope_mode="own") == set()
+    assert ids(ENTRIES, scope_unit=other_unit.pk, scope_mode="own") == {str(their_entry.pk)}
+
+
+def test_scope_unit_never_grants_access_to_a_unit_outside_the_budget_managers_scope(
+    client, unit, other_unit, user_factory
+):
+    theirs = _appropriation(other_unit, "THEIRS")
+    _movement(theirs)
+    _forecast(other_unit, "F-2")
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+
+    for url in (APPROPRIATIONS, MOVEMENTS, FORECASTS):
+        response = client.get(url, {"scope_unit": str(other_unit.pk), "scope_mode": "own"})
+        assert response.status_code == 400
+        assert "results" not in response.json()
+
+
+def test_finance_collections_delete_only_a_forecast_of_the_users_own_scope(
+    client, unit, other_unit, user_factory
+):
+    mine, theirs = _appropriation(unit, "MINE"), _appropriation(other_unit, "THEIRS")
+    own_movement, their_movement = _movement(mine), _movement(theirs)
+    own_forecast, their_forecast = _forecast(unit), _forecast(other_unit, "F-2")
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+
+    # Appropriations are retired and movements corrected, never deleted.
+    assert client.delete(f"{APPROPRIATIONS}{mine.pk}/").status_code == 405
+    assert client.delete(f"{MOVEMENTS}{own_movement.pk}/").status_code == 405
+    assert client.delete(f"{MOVEMENTS}{their_movement.pk}/").status_code in {404, 405}
+    assert client.delete(f"{FORECASTS}{their_forecast.pk}/").status_code == 404
+    assert client.delete(f"{FORECASTS}{uuid4()}/").status_code == 404
+    assert m.BudgetAppropriation.objects.filter(pk=mine.pk).exists()
+    assert m.BudgetMovement.objects.count() == 2
+    assert m.FinancialForecast.objects.filter(pk=their_forecast.pk).exists()
+
+    assert client.delete(f"{FORECASTS}{own_forecast.pk}/").status_code == 204
+    assert not m.FinancialForecast.objects.filter(pk=own_forecast.pk).exists()

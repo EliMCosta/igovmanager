@@ -17,8 +17,9 @@ def test_upgrade_marks_only_plans_whose_other_authority_was_chosen(planning_case
     leaves = MigrationExecutor(connection).loader.graph.leaf_nodes()
 
     def migrate(name):
-        targets = [(app, migration) for app, migration in leaves if app != "governance"]
-        targets.append(("governance", name))
+        # Governance alone: Django unapplies the dependent migrations of other apps, so the database and
+        # the project state stay at the same governance migration.
+        targets = [("governance", name)]
         executor = MigrationExecutor(connection)
         executor.migrate(targets)
         return executor.loader.project_state(targets).apps
@@ -82,4 +83,4 @@ def test_upgrade_marks_only_plans_whose_other_authority_was_chosen(planning_case
             unset.code: False,
         }
     finally:
-        migrate(dict(leaves)["governance"])
+        MigrationExecutor(connection).migrate(leaves)

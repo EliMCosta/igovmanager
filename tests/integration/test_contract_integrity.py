@@ -662,3 +662,29 @@ def test_monitoring_due_reads_the_latest_periodic_record_of_all_contracts_at_onc
     titles, more_reads = due()
     assert len(titles) == 2 and title in titles
     assert more_reads == reads
+
+
+def test_pending_obligations_of_a_closed_contract_stay_dormant_until_it_is_reopened(contract_case):
+    from governance.models import ContractObligation
+    from governance.services.contracts import reopen_contract
+    from governance.services.responsibilities import collect_open_responsibilities
+
+    actor, _supplier, contract = contract_case
+    ContractObligation.objects.create(
+        contract=contract,
+        title="Clearance certificate",
+        description="Details",
+        owner=actor,
+        due_date=timezone.localdate() - timedelta(days=5),
+    )
+
+    def titles():
+        return [item["title"] for item in collect_open_responsibilities(actor)["tasks"]]
+
+    assert any("Clearance certificate" in title for title in titles())
+    close_contract(
+        actor=actor, contract=contract, reason="Completed", objectives="Delivered.", lessons_learned="None."
+    )
+    assert not any("Clearance certificate" in title for title in titles())
+    reopen_contract(actor=actor, contract=contract, reason="Closed by mistake")
+    assert any("Clearance certificate" in title for title in titles())

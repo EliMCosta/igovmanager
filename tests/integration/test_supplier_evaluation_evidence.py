@@ -852,3 +852,51 @@ def test_a_stored_approved_plan_without_deadline_can_still_be_completed(unit, us
     )
 
     assert done.action_completed_at
+
+
+def test_an_approved_evaluation_keeps_its_content_and_a_completed_plan_is_written_once(
+    client, unit, user_factory
+):
+    from governance.services.oversight import complete_supplier_action
+
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    evaluation = _evaluation(
+        unit,
+        evaluator,
+        Supplier.objects.create(legal_name="Acme"),
+        action_plan="Fix",
+        action_due=timezone.localdate(),
+        state="APPROVED",
+        approved_by=reviewer,
+        approved_at=timezone.now(),
+    )
+
+    evaluation.findings = "changed"
+    with pytest.raises(ValidationError, match="content of approved evaluations"):
+        evaluation.save()
+    evaluation.refresh_from_db()
+    with pytest.raises(ValidationError, match="cannot be deleted"):
+        evaluation.delete()
+
+    done = complete_supplier_action(
+        evaluation, reviewer, responsible=reviewer, notes="Done", evidence_url="https://example.org/e1"
+    )
+    with pytest.raises(ValidationError):
+        complete_supplier_action(
+            done, reviewer, responsible=reviewer, notes="Again", evidence_url="https://example.org/e2"
+        )
+    done.refresh_from_db()
+    done.action_completion_notes = "rewritten"
+    with pytest.raises(ValidationError, match="conclusion of the action plan"):
+        done.save()
+
+    client.force_login(evaluator)
+    patched = client.patch(
+        f"/api/v1/management/suppliers/assessments/{evaluation.pk}/",
+        {"findings": "api"},
+        content_type="application/json",
+    )
+    assert patched.status_code == 403
+    evaluation.refresh_from_db()
+    assert evaluation.findings == "Observed" and evaluation.action_completion_notes == "Done"

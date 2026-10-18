@@ -12,8 +12,9 @@ def test_existing_processes_keep_documentation_and_identity_on_upgrade_and_rollb
     leaves = MigrationExecutor(connection).loader.graph.leaf_nodes()
 
     def migrate(name):
-        targets = [(app, migration) for app, migration in leaves if app != "governance"]
-        targets.append(("governance", name))
+        # Governance alone: Django unapplies the dependent migrations of other apps, so the database and
+        # the project state stay at the same governance migration.
+        targets = [("governance", name)]
         executor = MigrationExecutor(connection)
         executor.migrate(targets)
         return executor.loader.project_state(targets).apps
@@ -85,4 +86,4 @@ def test_existing_processes_keep_documentation_and_identity_on_upgrade_and_rollb
         assert_identity(Process, process.pk)
         assert_identity(apps.get_model("governance", "IndicatorOperationalSource"), source.pk)
     finally:
-        migrate(dict(leaves)["governance"])
+        MigrationExecutor(connection).migrate(leaves)
