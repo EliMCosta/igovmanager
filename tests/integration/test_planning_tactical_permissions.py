@@ -153,8 +153,17 @@ def test_restricted_procurement_suggestion(planning_case, client, user_factory, 
         "Restricted procurement contributes its exact duration to an unauthorized reader"
     )
 
-    # The same source is included once its owner can read it.
+    # Owning the demand changes nothing: the suggestion is the same for every reader of the cycle.
     m.PlanningDemand.objects.filter(pk=private_demand.pk).update(owner=reader)
+    response = client.get(
+        reverse("management:planning-monitoring-update-create", args=[period.pk, "indicator"])
+        + f"?target={commitment.pk}"
+    )
+    assert "actual_value" not in response.context["form"].initial
+    # Access to the cycle's restricted content includes it.
+    m.PlanningTeamMember.objects.bulk_create(
+        [m.PlanningTeamMember(cycle=revision.plan.cycle, user=reader, role="COLLABORATOR")]
+    )
     response = client.get(
         reverse("management:planning-monitoring-update-create", args=[period.pk, "indicator"])
         + f"?target={commitment.pk}"

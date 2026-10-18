@@ -579,3 +579,250 @@ def test_contracts_area_awards_a_lot_through_the_api_without_planning_access(
     assert response.status_code == 200, response.content
     first.refresh_from_db()
     assert first.state == "AWARDED" and first.contract_id == target.pk
+
+
+def all_capabilities(user):
+    role = AccessRole.objects.create(code=f"ALL_{uuid4().hex[:8]}", name="All capabilities")
+    role.capabilities.set(Capability.objects.all())
+    RoleAssignment.objects.create(user=user, role=role)
+
+
+def in_selection(planning_case):
+    """A procurement with one open lot (no items) under supplier selection; the manager may do anything."""
+    manager, *_ = planning_case
+    all_capabilities(manager)
+    _, assessment, *_ = investment(planning_case)
+    record = procurement(planning_case, assessment)
+    value.save_record(manager, record, {"state": "SELECTION"})
+    return manager, record
+
+
+@pytest.mark.parametrize("state", ["SATISFIED", "WITHDRAWN"])
+def test_a_demand_is_withdrawn_only_after_its_procurement_and_cancelling_stays_open(planning_case, state):
+    manager, record = in_selection(planning_case)
+    with pytest.raises(ValidationError, match="Conclude or cancel the procurement"):
+        value.transition_demand(manager, record.demand, "WITHDRAWN", "No longer needed")
+    # Demands closed before this rule: cancelling remains the safe way out, editing does not.
+    m.PlanningDemand.objects.filter(pk=record.demand_id).update(state=state)
+    with pytest.raises(ValidationError, match="Reopen the demand"):
+        value.save_record(manager, record, {"title": "Renamed"})
+    value.close_lot(manager, record.lots.get(), "DESERTED", "No bids")
+    assert value.save_record(manager, record, {"state": "CANCELLED"}).state == "CANCELLED"
+    # Concluded, the procurement no longer holds the demand.
+    m.PlanningDemand.objects.filter(pk=record.demand_id).update(state="OPEN")
+    assert (
+        value.transition_demand(manager, record.demand, "WITHDRAWN", "No longer needed").state == "WITHDRAWN"
+    )
+
+
+@pytest.mark.parametrize("disabled", ["acquisition-items", "acquisition-catalogs"])
+def test_a_lot_without_items_is_awarded_without_the_acquisition_modules(planning_case, unit, disabled):
+    from core.models import ModuleConfiguration
+
+    manager, record = in_selection(planning_case)
+    first = record.lots.get()
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": [disabled]})
+    value.award_lot(manager, first, contract(unit, "OFF"), "Best bid")
+    first.refresh_from_db()
+    assert first.state == "AWARDED"
+
+
+def test_a_lot_without_items_is_awarded_by_a_contracts_role_without_catalog_access(
+    planning_case, unit, user_factory
+):
+    from core.access_control import granular_codes_for_capability
+    from core.models import CapabilityCode
+
+    _, record = in_selection(planning_case)
+    first = record.lots.get()
+    clerk = user_factory(role=None)
+    role = AccessRole.objects.create(code="CONTRACTS_ONLY", name="Contracts only")
+    role.capabilities.set(
+        Capability.objects.filter(
+            code__in=set(granular_codes_for_capability(CapabilityCode.CONTRACTS_MANAGE))
+        )
+    )
+    RoleAssignment.objects.create(user=clerk, role=role, unit=unit)
+    value.award_lot(clerk, first, contract(unit, "ONLY"), "Best bid")
+    first.refresh_from_db()
+    assert first.state == "AWARDED"
+
+
+def test_a_lot_with_items_names_the_disabled_acquisition_items_module(allocated, unit):
+    from core.models import ModuleConfiguration
+
+    manager, record, first, planned, desk = allocated
+    lot_item(manager, first, desk, (planned, Decimal("4")))
+    value.save_record(manager, record, {"state": "SELECTION"})
+    all_capabilities(manager)
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["acquisition-items"]})
+    with pytest.raises(PermissionDenied, match="Acquisition items are disabled."):
+        value.award_lot(manager, first, contract(unit, "ITEMS"), "Best bid")
+    first.refresh_from_db()
+    assert first.state == "OPEN"
+
+
+def test_a_cancelled_procurement_frees_its_plan_item_for_a_new_registration(planning_case):
+    from django.utils import translation
+
+    manager, *_, need, _, action = planning_case
+    _, record = in_selection(planning_case)
+    values = {
+        "demand": need.inventory_item,
+        "title": "Second attempt",
+        "fiscal_year": record.fiscal_year,
+        "pca_reference": record.pca_reference,
+        "dfd_url": "https://example.org/dfd",
+        "external_url": "https://example.org/procurement",
+    }
+    duplicate = "This demand already has a procurement for this plan item and fiscal year."
+    with pytest.raises(ValidationError, match=duplicate):
+        value.save_record(manager, m.PlanningProcurement(), values)
+    with translation.override("pt-br"), pytest.raises(ValidationError) as refused:
+        value.save_record(manager, m.PlanningProcurement(), values)
+    assert (
+        duplicate not in refused.value.messages[0] and "Planning procurement" not in refused.value.messages[0]
+    )
+    value.close_lot(manager, record.lots.get(), "DESERTED", "No bids")
+    value.save_record(manager, record, {"state": "CANCELLED"})
+    again = value.save_record(manager, m.PlanningProcurement(), values)
+    assert again.pca_reference == record.pca_reference and again.state == "PLANNED"
+
+
+def test_an_award_cannot_precede_supplier_selection(planning_case, unit):
+    manager, record = in_selection(planning_case)
+    first = record.lots.get()
+    selection = timezone.localdate() - timedelta(days=5)
+    m.PlanningProcurement.objects.filter(pk=record.pk).update(selection_started_on=selection)
+    with pytest.raises(ValidationError, match="cannot precede supplier selection"):
+        value.award_lot(manager, first, contract(unit, "OLD"), "Best bid", selection - timedelta(days=1))
+    value.award_lot(manager, first, contract(unit, "ON"), "Best bid", selection)
+    record.refresh_from_db()
+    assert record.contracted_on == selection
+
+
+def test_the_cycle_starts_at_registration_after_a_return_to_preparation(planning_case, unit):
+    manager, record = in_selection(planning_case)  # PLANNED -> SELECTION: no preparation date
+    m.PlanningProcurement.objects.filter(pk=record.pk).update(
+        created_at=timezone.now() - timedelta(days=60),
+        selection_started_on=timezone.localdate() - timedelta(days=45),
+    )
+    value.save_record(manager, record, {"state": "PREPARATION"})  # republished notice
+    value.save_record(manager, record, {"state": "SELECTION"})
+    value.award_lot(manager, record.lots.get(), contract(unit, "PH1"), "Best bid")
+    record.refresh_from_db()
+    assert record.preparation_started_on == timezone.localdate()
+    assert record.cycle_days() == 60
+
+
+def test_the_award_does_not_ask_for_documents_made_mandatory_later(planning_case, unit, user_factory):
+    from core.models import GovernanceSettings
+
+    _, record = in_selection(planning_case)
+    first = record.lots.get()
+    GovernanceSettings.load()
+    GovernanceSettings.objects.update(require_procurement_documents=True)
+    m.PlanningProcurement.objects.filter(pk=record.pk).update(dfd_url="", etp_url="", tr_url="")
+    clerk = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)  # contracts area, no planning access
+    value.award_lot(clerk, first, contract(unit, "DOCS"), "Best bid")
+    record.refresh_from_db()
+    assert record.state == "CONTRACTED"
+
+
+def test_the_award_is_offered_only_with_a_contract_to_pick(planning_case, unit, client, user_factory):
+    _, record = in_selection(planning_case)
+    first = record.lots.get()
+    target = contract(unit, "PLAN-ONLY")
+    planner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)  # no contract rights
+    client.force_login(planner)
+    detail = reverse("management:planning-value-detail", args=["lots", first.pk])
+    assert not client.get(detail).context["can_award"]
+    with pytest.raises(PermissionDenied):
+        value.award_lot(planner, first, target, "Best bid")
+    RoleAssignment.objects.create(user=planner, role=Role.CONTRACT_MANAGER, unit=unit)
+    assert client.get(detail).context["can_award"]
+
+
+@pytest.mark.parametrize("disabled", ["planning-cycles", "planning-demands"])
+def test_contract_creation_ignores_a_lot_whose_award_page_is_disabled(
+    planning_case, unit, client, user_factory, disabled
+):
+    from core.models import ModuleConfiguration
+
+    _, record = in_selection(planning_case)
+    first = record.lots.get()
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=unit))
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": [disabled]})
+    assert "Lots awaiting award" not in client.get(reverse("management:contract-list")).content.decode()
+    create = f"{reverse('management:contract-create')}?lot={first.pk}"
+    assert "Prefilled from lot" not in client.get(create).content.decode()
+    posted = client.post(
+        create,
+        {
+            "number": "OFF-1",
+            "year": "2026",
+            "supplier": contract(unit, "seed").supplier_id,
+            "unit": unit.pk,
+            "object": "Lots",
+            "status": "NORMAL",
+            "phase": "PROCUREMENT",
+            "renewal_decision": "UNDECIDED",
+        },
+    )
+    created = m.Contract.objects.get(number="OFF-1")
+    assert posted.status_code == 302
+    assert posted.url.startswith(reverse("management:contract-detail", args=[created.pk]))
+
+
+def test_supplier_selection_needs_a_lot_that_is_not_cancelled(planning_case):
+    manager, *_ = planning_case
+    _, assessment, *_ = investment(planning_case)
+    record = procurement(planning_case, assessment)
+    value.close_lot(manager, record.lots.get(), "CANCELLED", "Scope dropped")  # allowed while planned
+    with pytest.raises(ValidationError, match="Register at least one lot"):
+        value.save_record(manager, record, {"state": "SELECTION"})
+    lot(manager, record, 2)
+    assert value.save_record(manager, record, {"state": "SELECTION"}).state == "SELECTION"
+
+
+def test_the_cycle_days_suggestion_does_not_depend_on_the_reader(planning_case, unit, user_factory):
+    manager, *_, need, _, action = planning_case
+    today = timezone.localdate()
+    secret_demand = m.PlanningDemand.objects.create(
+        unit=unit,
+        owner=manager,
+        requester=manager,
+        title="Sensitive need",
+        category="SERVICE",
+        description="d",
+        justification="j",
+        expected_outcome="o",
+        visibility="RESTRICTED",
+    )
+    for number, (demand, days) in enumerate(((need.inventory_item, 10), (secret_demand, 90)), 1):
+        row = m.PlanningProcurement.objects.create(
+            demand=demand,
+            title=f"Procurement {number}",
+            fiscal_year=today.year,
+            pca_reference=f"C-{number}",
+            external_url="https://example.org/p",
+            dfd_url="https://example.org/dfd",
+        )
+        m.PlanningProcurement.objects.filter(pk=row.pk).update(
+            state="CONTRACTED", preparation_started_on=today - timedelta(days=days), contracted_on=today
+        )
+    colleague = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    commitment = SimpleNamespace(indicator=SimpleNamespace(system_source="PROCUREMENT_CYCLE_DAYS"))
+    period = SimpleNamespace(
+        plan_revision=SimpleNamespace(plan=SimpleNamespace(cycle=m.PlanningCycle.objects.get())),
+        period_start=today,
+        period_end=today,
+    )
+    for restricted, expected in ((True, 50), (False, 10)):
+        values = {
+            planning_tactical.suggested_measurement(commitment, period, user=reader, restricted=restricted)[
+                "actual_value"
+            ]
+            for reader in (manager, colleague)
+        }
+        assert values == {expected}

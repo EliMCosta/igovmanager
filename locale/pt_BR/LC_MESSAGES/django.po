@@ -71347,3 +71347,18 @@ msgstr "O fim do bloqueio não pode estar no passado."
 
 msgid "Sanction period over"
 msgstr "Período da sanção encerrado"
+
+msgid "Conclude or cancel the procurement of this demand before withdrawing it."
+msgstr "Conclua ou cancele a contratação desta demanda antes de retirá-la."
+
+msgid "The award date cannot precede supplier selection."
+msgstr "A data da adjudicação não pode ser anterior à seleção do fornecedor."
+
+msgid "The contracts register is disabled."
+msgstr "O cadastro de contratos está desabilitado."
+
+msgid "Acquisition items are disabled."
+msgstr "Os itens de aquisição estão desabilitados."
+
+msgid "This demand already has a procurement for this plan item and fiscal year."
+msgstr "Esta demanda já tem uma contratação para este item do plano e exercício."

@@ -366,8 +366,14 @@ class PlanningProcurement(ValidatedRecord):
     class Meta:
         ordering = ["fiscal_year", "title"]
         constraints = [
+            # A cancelled procurement leaves its plan item free for a new attempt.
             models.UniqueConstraint(
-                fields=["demand", "fiscal_year", "pca_reference"], name="planning_procurement_reference"
+                fields=["demand", "fiscal_year", "pca_reference"],
+                condition=~models.Q(state="CANCELLED"),
+                name="planning_procurement_reference",
+                violation_error_message=gettext_lazy(
+                    "This demand already has a procurement for this plan item and fiscal year."
+                ),
             )
         ]
 
@@ -402,10 +408,18 @@ class PlanningProcurement(ValidatedRecord):
         return super().save(*args, **kwargs)
 
     def cycle_days(self):
-        """Days from preparation (or registration) to contract; None while the procurement is open."""
+        """Days from the earliest of registration and the phase starts to contract; None while open."""
         if not self.contracted_on:
             return None
-        start = self.preparation_started_on or timezone.localdate(self.created_at)
+        start = min(
+            day
+            for day in (
+                timezone.localdate(self.created_at),
+                self.preparation_started_on,
+                self.selection_started_on,
+            )
+            if day
+        )
         return max((self.contracted_on - start).days, 0)
 
     def __str__(self):
@@ -418,24 +432,33 @@ class PlanningProcurement(ValidatedRecord):
     def clean(self):
         if not self.demand_id:
             return
-        if GovernanceSettings.load().require_procurement_documents:
+        previous = (
+            None
+            if self._state.adding
+            else type(self).objects.values_list("demand_id", "state").get(pk=self.pk)
+        )
+        entering_selection = self.state == "SELECTION" and (previous is None or previous[1] != "SELECTION")
+        # Documents are asked at registration and on entering supplier selection, not on every later
+        # save: concluding the lots must not stall on a rule switched on in the meantime.
+        if GovernanceSettings.load().require_procurement_documents and (
+            previous is None or entering_selection
+        ):
             if not self.dfd_url:
                 raise ValidationError({"dfd_url": _("Record the demand request document.")})
-            if self.state in {"SELECTION", "CONTRACTED"}:
+            if entering_selection:
                 message = _("Record the business case and terms of reference before supplier selection.")
                 missing = {name: message for name in ("etp_url", "tr_url") if not getattr(self, name)}
                 if missing:
                     raise ValidationError(missing)
         lots = set(ProcurementLot.objects.filter(procurement_id=self.pk).values_list("state", flat=True))
-        if self.state == "SELECTION" and not lots:
+        if entering_selection and not lots - {"CANCELLED"}:
             raise ValidationError(_("Register at least one lot before supplier selection."))
         if self.state == "CONTRACTED" and ("OPEN" in lots or "AWARDED" not in lots):
             raise ValidationError(_("Conclude every lot and award at least one before contracting."))
         if self.state == "CANCELLED" and "AWARDED" in lots:
             raise ValidationError(_("A procurement with an awarded lot cannot be cancelled."))
-        if self._state.adding:
+        if previous is None:
             return
-        previous = type(self).objects.values_list("demand_id", "state").get(pk=self.pk)
         if previous[0] != self.demand_id:
             raise ValidationError(_("The parent demand is immutable."))
         if previous[1] != self.state and self.state not in self.TRANSITIONS.get(previous[1], ()):

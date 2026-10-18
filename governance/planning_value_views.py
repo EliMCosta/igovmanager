@@ -579,7 +579,16 @@ def detail(request, kind, pk):
         context["can_edit"] = (
             editable and record.state == "OPEN" and procurement_state in {"PLANNED", "PREPARATION"}
         )
-        context["can_award"] = editable and record.state == "OPEN" and procurement_state == "SELECTION"
+        # The award page needs a contract to pick, or the right to create one from the lot.
+        context["can_award"] = (
+            editable
+            and record.state == "OPEN"
+            and procurement_state == "SELECTION"
+            and (
+                services.award_contracts(request.user, record).exists()
+                or has_action_capability(request.user, CapabilityCode.CONTRACTS_MANAGE, "create")
+            )
+        )
         context["can_close"] = (
             editable and record.state == "OPEN" and procurement_state not in {"CONTRACTED", "CANCELLED"}
         )

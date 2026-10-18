@@ -226,7 +226,7 @@ def contract_list(request: HttpRequest) -> HttpResponse:
             "can_export": can_export(request.user, "CONTRACTS"),
             "awardable_lots": (
                 planning_value.awardable_lots(request.user).select_related("procurement")
-                if current_availability().allows(("planning-cycles",))
+                if current_availability().route_enabled("management:planning-lot-command")
                 else ()
             ),
             **status_tabs,
@@ -249,7 +249,8 @@ def _lot_for_contract(request: HttpRequest):
     from governance import planning_value_models as value_models
 
     lot_pk = request.GET.get("lot", "").strip()
-    if not lot_pk:
+    # Without the planning modules the award page is unavailable: create a plain contract.
+    if not lot_pk or not current_availability().route_enabled("management:planning-lot-command"):
         return None
     lots = planning_value.visible(request.user, value_models.ProcurementLot) | planning_value.awardable_lots(
         request.user

@@ -1256,3 +1256,32 @@ def test_an_allocation_checks_the_procurement_state_under_its_lock(planning_case
             },
         )
     assert record.allocations.count() == 1
+
+
+def test_a_pending_allocation_is_distributed_before_supplier_selection(planning_case):
+    manager, *_ = planning_case
+    _, assessment, *_ = investment(planning_case)
+    record = procurement(planning_case, assessment)
+    # What the upgrade left behind: an allocation per action and year, not yet on a budget item.
+    m.PlanningProcurementAllocation.objects.filter(procurement=record).update(budget_item=None)
+    with pytest.raises(ValidationError, match="Distribute the allocation"):
+        value.save_record(manager, record, {"state": "SELECTION"})
+    record.refresh_from_db()
+    assert record.state == "PLANNED"
+    # Procurements already under supplier selection keep it as authorized.
+    m.PlanningProcurement.objects.filter(pk=record.pk).update(state="SELECTION")
+    record.refresh_from_db()
+    assert not any("Distribute" in issue for issue in assurance.procurement_issues(record))
+
+
+def test_the_plan_gate_ignores_appropriations_with_the_finance_module_off(planning_case, unit):
+    from core.models import ModuleConfiguration
+    from tests.integration.test_finance import _appropriation
+
+    *_, revision, _ = planning_case
+    item = revision.planningbudgetitems.get()
+    appropriation = _appropriation(unit, fiscal_year=item.fiscal_year, amount=str(item.planned_amount - 1))
+    m.PlanningBudgetItem.objects.filter(pk=item.pk).update(appropriation=appropriation)
+    assert any("exceed appropriation" in str(issue) for issue in assurance.plan_issues(revision))
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["finance"]})
+    assert not any("exceed appropriation" in str(issue) for issue in assurance.plan_issues(revision))

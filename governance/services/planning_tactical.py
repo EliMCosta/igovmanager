@@ -16,7 +16,6 @@ from governance.acquisition_models import AcquisitionClassification, Acquisition
 from governance.expense_nature import class_for, expenditure_classes
 from governance.services import planning_access
 from governance.services.acquisitions import classification_path_hash
-from governance.services.planning_value import visible
 
 
 def contract_budget_rows(period: m.PlanningMonitoringPeriod, *, restricted: bool = True) -> list[dict]:
@@ -514,8 +513,12 @@ def budget_execution(revision, *, restricted=True, periods=None):
     return sorted(rows.values(), key=lambda row: (row["fiscal_year"], row["unit"], row["economic_class"]))
 
 
-def _procurements_in_scope(cycle, user):
-    procurements = visible(user, m.PlanningProcurement)
+def _procurements_in_scope(cycle, restricted):
+    # An aggregate over the cycle's units with the plan's restricted access, like the other sources:
+    # the same for every reader of the cycle, whoever owns or requested the demands.
+    procurements = m.PlanningProcurement.objects.all()
+    if not restricted:
+        procurements = procurements.exclude(demand__visibility=m.PlanningVisibility.RESTRICTED)
     if cycle.scope != m.PlanningScope.INSTITUTIONAL:
         procurements = procurements.filter(demand__unit__in=cycle.covered_units.all())
     return procurements
@@ -546,7 +549,7 @@ def suggested_measurement(commitment, period, *, user, restricted=True):
     if source == m.IndicatorSystemSource.PROCUREMENT_CYCLE_DAYS:
         days = [
             item.cycle_days()
-            for item in _procurements_in_scope(revision.plan.cycle, user).filter(
+            for item in _procurements_in_scope(revision.plan.cycle, restricted).filter(
                 contracted_on__range=(start, end)
             )
         ]

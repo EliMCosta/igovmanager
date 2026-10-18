@@ -15,6 +15,7 @@ from django.utils.translation import gettext_lazy
 
 from core.issues import Issue
 from core.models import CapabilityCode, OrganizationUnit
+from core.module_access import current_availability
 from core.permissions import (
     CapabilityGrants,
     action_capability_candidates,
@@ -229,7 +230,11 @@ def save_record(actor, instance, values):
         instance.requester = actor
     if isinstance(instance, (m.PlanningSolutionOption, m.PlanningProcurement)):
         instance.demand = m.PlanningDemand.objects.select_for_update().get(pk=instance.demand_id)
-        if instance.demand.state in {"SATISFIED", "WITHDRAWN"}:
+        # Cancelling stays open: it releases what the procurement still reserves.
+        if (
+            instance.demand.state in {"SATISFIED", "WITHDRAWN"}
+            and getattr(instance, "state", None) != "CANCELLED"
+        ):
             raise ValidationError(_("Reopen the demand before changing its proposed work."))
     if isinstance(instance, m.PlanningProcurement) and "participating_demands" in relations:
         _check_participants(actor, instance, relations["participating_demands"], adding, previous_state)
@@ -252,7 +257,8 @@ def save_record(actor, instance, values):
             cancel_for_subject("procurement", instance.pk, actor=actor, reason=_("Procurement cancelled."))
     # After the relations, so consolidated needs are part of the authorization check.
     if isinstance(instance, m.PlanningProcurement) and instance.state in {"SELECTION", "CONTRACTED"}:
-        planning_assurance.require_procurement(instance)
+        # Rules for the earlier phases still apply on the way into supplier selection.
+        planning_assurance.require_procurement(instance, previous_state)
     state = getattr(instance, "state", None)
     record_transition(
         instance,
@@ -1224,6 +1230,8 @@ def transition_demand(actor, demand, state, reason):
     require(actor, demand)
     if state not in {"OPEN", "VERIFY", "WITHDRAWN"} or not reason.strip():
         raise ValidationError(_("Choose reopen, verify or withdraw and explain the reason."))
+    if state == "WITHDRAWN" and demand.procurements.exclude(state__in=["CONTRACTED", "CANCELLED"]).exists():
+        raise ValidationError(_("Conclude or cancel the procurement of this demand before withdrawing it."))
     if (
         state == "VERIFY"
         and not demand.plan_entries.filter(planning_actions__plan_revision__state="APPROVED").exists()
@@ -1731,7 +1739,11 @@ def award_lot(actor, lot, contract, reason, awarded_on=None):
         raise ValidationError(_("A justification is required."))
     if awarded_on and awarded_on > timezone.localdate():
         raise ValidationError(_("The award date cannot be in the future."))
-    contract = acquisitions.parent_for(actor, "contract", contract.pk, write=True)
+    if awarded_on and procurement.selection_started_on and awarded_on < procurement.selection_started_on:
+        raise ValidationError(_("The award date cannot precede supplier selection."))
+    if not current_availability().allows(("contracts-register",)):
+        raise PermissionDenied(_("The contracts register is disabled."))
+    contract = m.Contract.objects.select_for_update().get(pk=contract.pk)
     if not contract.active or contract.status == "CLOSED":
         raise ValidationError(_("Select an active contract."))
     contract.supplier.ensure_can_contract()
@@ -1739,6 +1751,11 @@ def award_lot(actor, lot, contract, reason, awarded_on=None):
         raise ValidationError(
             _("Select a contract of the procurement's demand units or the units below them.")
         )
+    if not award_contracts(actor, lot).filter(pk=contract.pk).exists():
+        raise PermissionDenied
+    if lot_items:
+        # Copying the classified items onto the contract is what needs the acquisition modules.
+        acquisitions.parent_for(actor, "contract", contract.pk, write=True)
     planning_assurance.require_procurement(procurement)
     lot.state, lot.contract, lot.awarded_on = "AWARDED", contract, awarded_on or timezone.localdate()
     lot.save()

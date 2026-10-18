@@ -705,7 +705,7 @@ def scoped_items(actor):
 def parent_for(actor, kind, pk, *, write=False):
     require(actor)
     if not current_availability().allows(("acquisition-items",)):
-        raise PermissionDenied
+        raise PermissionDenied(_("Acquisition items are disabled."))
     if kind == "contract":
         if not current_availability().allows(("contracts-register",)):
             raise PermissionDenied

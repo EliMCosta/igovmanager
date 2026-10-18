@@ -660,6 +660,7 @@ def plan_issues(revision):
     """Every pending item for submission, each an Issue linked to the page that fixes it."""
     from urllib.parse import urlencode
 
+    from core.module_access import current_availability
     from governance.services.finance import appropriation_issues
 
     resources = _plan_url(revision, "resources")
@@ -667,7 +668,9 @@ def plan_issues(revision):
     if revision.planningbudgetitems.filter(planned_amount__lt=0).exists():
         issues.append(Issue(_("Annual planning allocations cannot be negative."), url=resources))
     issues += committed_budget_issues(revision)
-    issues += [Issue(issue, url=resources) for issue in appropriation_issues(revision)]
+    # Without the finance module the appropriation link can be neither seen nor changed.
+    if current_availability().allows(("finance",)):
+        issues += [Issue(issue, url=resources) for issue in appropriation_issues(revision)]
     if not revision.plan.cycle.appraisal_body_id:
         issues.append(
             Issue(
@@ -860,8 +863,11 @@ def approved_procurement_scope(assessment):
     return assessment.procurement_scope
 
 
-def procurement_issues(procurement):
+def procurement_issues(procurement, state=None):
+    """Pending items of the procurement; ``state`` is the one it leaves when checked on a transition."""
     from governance.services.contracts import uncovered_committed
+
+    state = state or procurement.state
 
     issues = []
     allocations = list(
@@ -937,7 +943,7 @@ def procurement_issues(procurement):
         if not row.budget_item_id:
             # Allocations recorded per action and year before budget items; procurements already
             # in supplier selection keep them as authorized.
-            if procurement.state in {"PLANNED", "PREPARATION"}:
+            if state in {"PLANNED", "PREPARATION"}:
                 issues.append(
                     _("Distribute the allocation of action %(action)s for %(year)s among its budget items.")
                     % {"action": row.action.code, "year": row.fiscal_year}
@@ -971,10 +977,10 @@ def procurement_issues(procurement):
     return list(dict.fromkeys(issues))
 
 
-def require_procurement(procurement):
+def require_procurement(procurement, state=None):
     arch.require_module("planning-cycles")
     arch.require_module()
-    issues = procurement_issues(procurement)
+    issues = procurement_issues(procurement, state)
     if issues:
         raise ValidationError(issues)
 
