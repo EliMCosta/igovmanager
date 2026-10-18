@@ -2,6 +2,8 @@
 
 from django.db import migrations, models
 
+from core.database_protection import ensure_identity_triggers
+
 
 class Migration(migrations.Migration):
 
@@ -10,6 +12,8 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        # SQLite rebuilds the table to drop the plain constraint, which drops its identity trigger.
+        ensure_identity_triggers(reverse=True),
         migrations.RemoveConstraint(
             model_name="planningprocurement",
             name="planning_procurement_reference",
@@ -23,4 +27,5 @@ class Migration(migrations.Migration):
                 violation_error_message="This demand already has a procurement for this plan item and fiscal year.",
             ),
         ),
+        ensure_identity_triggers(),
     ]
