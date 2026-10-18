@@ -684,9 +684,9 @@ def test_import_confirmation_refuses_a_unit_move_once_the_contract_has_dependent
     )
     batch = confirm_import(batch)
     assert batch.status == "FAILED"
-    assert batch.error.startswith(
-        "Line 2:"
-    )  # the file line, header included and "Move or close the linked records" in batch.error
+    # Line 2 is the file line, header included.
+    assert batch.error.startswith("Line 2:")
+    assert "Move or close the linked records" in batch.error
     assert Contract.objects.get().unit.code == "TIC"
 
 
