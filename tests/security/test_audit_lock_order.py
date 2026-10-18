@@ -348,6 +348,6 @@ def test_admin_save_refuses_a_contract_closed_while_it_waited(contract_case, rf)
 
     with (
         commits_while_waiting_for_the_graph(_close(actor, contract), "governance.admin"),
-        pytest.raises(PermissionDenied, match="Closed contracts are read-only"),
+        pytest.raises(PermissionDenied, match="A closed contract is read-only"),
     ):
         contract_admin.save_model(request, edited, None, True)
