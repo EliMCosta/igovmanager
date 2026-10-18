@@ -544,6 +544,8 @@ def portfolio(queryset, view="", history=False, *, scope=None):
     )
     if not history:
         queryset = queryset.exclude(action__plan_revision__state__in=["SUPERSEDED", "DISCARDED"])
+        # A need item copied into a later cycle is represented by its copy, as a revised action by its successor.
+        queryset = queryset.exclude(need__isnull=False, successors__in=scope.filter(need__isnull=False))
     filters = {
         "planning": (
             Q(need__isnull=False) | Q(action__isnull=False) & ~Q(action__plan_revision__state="APPROVED")
@@ -616,6 +618,8 @@ def totals(queryset):
     )
     # Once a need has been copied, its estimates are represented by its action.
     plans = plans.exclude(need__isnull=False, derived_items__in=queryset.filter(action__isnull=False))
+    # Once copied into a later cycle, it is represented by the copy.
+    plans = plans.exclude(need__isnull=False, successors__in=queryset.filter(need__isnull=False))
     for stage, rows in (
         (_("In planning"), plans.exclude(action__plan_revision__state="APPROVED")),
         (_("Planned"), plans.filter(action__plan_revision__state="APPROVED")),

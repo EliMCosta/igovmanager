@@ -11,14 +11,17 @@ def repair_source_items(apps, schema_editor):
     """
     AcquisitionItem = apps.get_model("governance", "AcquisitionItem")
     repaired = ambiguous = 0
-    # Only pointers the copy carried over from the item it was copied from.
-    copies = AcquisitionItem.objects.filter(
-        action__isnull=False, source_item__isnull=False, source_item=F("predecessor__source_item")
-    ).select_related("source_item")
-    for item in copies.iterator():
+    # Only pointers the copy carried over from the item it was copied from, to a need the action lacks.
+    carried = (
+        AcquisitionItem.objects.filter(
+            action__isnull=False, source_item__isnull=False, source_item=F("predecessor__source_item")
+        )
+        .exclude(action__needs=F("source_item__need"))
+        .values_list("pk", flat=True)
+    )
+    for pk in list(carried):
+        item = AcquisitionItem.objects.select_related("action", "source_item").get(pk=pk)
         needs = set(item.action.needs.values_list("pk", flat=True))
-        if item.source_item.need_id in needs:
-            continue
         matches = []
         for candidate in AcquisitionItem.objects.filter(need_id__in=needs, predecessor__isnull=False):
             cursor, seen = candidate, {candidate.pk}

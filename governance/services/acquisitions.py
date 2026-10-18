@@ -532,6 +532,7 @@ def preview(actor, version):
         version=version,
         normalized_code=OuterRef("source_code"),
         normalized_description=OuterRef("source_description"),
+        selectable=True,
     )
     automatic = candidates.annotate(matched=Exists(exact_matches)).filter(matched=True).count()
     affected = candidates.count()
@@ -607,20 +608,28 @@ def last_reference(acquisition):
 
 def _compatibility(acquisition, version):
     source = last_reference(acquisition)
-    target = AcquisitionCatalogItem.objects.filter(
-        version=version,
-        normalized_code=source.normalized_code,
-        normalized_description=source.normalized_description,
-        # An inactive match is no equivalent: someone decides it, as for an item without a match.
-        selectable=True,
-    ).first()
+    match = (
+        AcquisitionCatalogItem.objects.filter(
+            version=version,
+            normalized_code=source.normalized_code,
+            normalized_description=source.normalized_description,
+        )
+        .order_by("-selectable", "pk")
+        .first()
+    )
+    # An inactive match is no equivalent: someone decides it, as for an item without a match.
+    target = match if match and match.selectable else None
     return AcquisitionCompatibility(
         acquisition=acquisition,
         version=version,
         source=source,
         target=target,
         result="AUTOMATIC" if target else "PENDING",
-        reason="Exact code and description." if target else "No exact code and description match.",
+        reason="Exact code and description."
+        if target
+        else "Exact match is inactive in this version."
+        if match
+        else "No exact code and description match.",
     )
 
 

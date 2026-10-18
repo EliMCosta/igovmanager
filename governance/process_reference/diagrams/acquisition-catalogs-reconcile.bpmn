@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Reconcile linked acquisitions" processRef="Process_acquisition-catalogs-reconcile" />
   </bpmn:collaboration>
   <bpmn:process id="Process_acquisition-catalogs-reconcile" isExecutable="false">
-    <bpmn:documentation>After publication the compatibility job links each acquisition in the catalog's history window to the new version: an exact code and description match is recorded as automatic, anything else as pending. Saving or operating an item later reconciles that item with the current version.</bpmn:documentation>
+    <bpmn:documentation>After publication the compatibility job links each acquisition in the catalog's history window to the new version: an exact code and description match with a selectable item is recorded as automatic, anything else as pending. Saving or operating an item later reconciles that item with the current version.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Worker">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_acquisition_catalogs_reconcile_1" name="Reconcile linked acquisitions">
-      <bpmn:documentation>After publication the compatibility job links each acquisition in the catalog's history window to the new version: an exact code and description match is recorded as automatic, anything else as pending. Saving or operating an item later reconciles that item with the current version.</bpmn:documentation>
+      <bpmn:documentation>After publication the compatibility job links each acquisition in the catalog's history window to the new version: an exact code and description match with a selectable item is recorded as automatic, anything else as pending. Saving or operating an item later reconciles that item with the current version.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

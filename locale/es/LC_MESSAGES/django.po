@@ -63049,8 +63049,8 @@ msgid "The new publisher must still be independent of the editor and submitter."
 msgstr "El nuevo publicador sigue debiendo ser independiente del editor y de quien envió."
 
 msgctxt "process reference"
-msgid "After publication an exact code and description match links an acquisition automatically; anything else stays pending until resolved manually."
-msgstr "Tras la publicación, la coincidencia exacta de código y descripción vincula la adquisición automáticamente; lo demás queda pendiente hasta resolverse manualmente."
+msgid "After publication an exact code and description match with a selectable item links an acquisition automatically; anything else stays pending until resolved manually."
+msgstr "Tras la publicación, la coincidencia exacta de código y descripción con un artículo seleccionable vincula la adquisición automáticamente; lo demás queda pendiente hasta resolverse manualmente."
 
 msgctxt "process reference"
 msgid "Pending compatibilities?: Yes → Resolve pending compatibilities; No → Published catalog and reconciled references."
@@ -63085,8 +63085,8 @@ msgid "A failed or unpublished version never changes linked acquisitions."
 msgstr "Una versión fallida o no publicada nunca cambia las adquisiciones vinculadas."
 
 msgctxt "process reference"
-msgid "After publication the compatibility job links each acquisition in the catalog's history window to the new version: an exact code and description match is recorded as automatic, anything else as pending. Saving or operating an item later reconciles that item with the current version."
-msgstr "Tras la publicación, el trabajo de compatibilidad vincula cada adquisición de la ventana de historial del catálogo con la nueva versión: la coincidencia exacta de código y descripción se registra como automática, lo demás como pendiente. Guardar u operar un artículo después lo concilia con la versión vigente."
+msgid "After publication the compatibility job links each acquisition in the catalog's history window to the new version: an exact code and description match with a selectable item is recorded as automatic, anything else as pending. Saving or operating an item later reconciles that item with the current version."
+msgstr "Tras la publicación, el trabajo de compatibilidad vincula cada adquisición de la ventana de historial del catálogo con la nueva versión: la coincidencia exacta de código y descripción con un artículo seleccionable se registra como automática, lo demás como pendiente. Guardar u operar un artículo después lo concilia con la versión vigente."
 
 msgctxt "process reference"
 msgid "Version published, or an acquisition item saved or operated."

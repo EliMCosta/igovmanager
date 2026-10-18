@@ -18913,7 +18913,7 @@
       "rules": [
         "Published versions preserve their source and lineage. Incompatible references require an authorized resolution and reason.",
         "Catalog publication does not execute an acquisition or approve a financial commitment.",
-        "After publication an exact code and description match links an acquisition automatically; anything else stays pending until resolved manually."
+        "After publication an exact code and description match with a selectable item links an acquisition automatically; anything else stays pending until resolved manually."
       ],
       "measures": [
         {
@@ -19288,7 +19288,7 @@
       "level_label": "Activity",
       "parent": "acquisition-catalogs",
       "operational_category": "MANAGEMENT",
-      "description": "After publication the compatibility job links each acquisition in the catalog's history window to the new version: an exact code and description match is recorded as automatic, anything else as pending. Saving or operating an item later reconciles that item with the current version.",
+      "description": "After publication the compatibility job links each acquisition in the catalog's history window to the new version: an exact code and description match with a selectable item is recorded as automatic, anything else as pending. Saving or operating an item later reconciles that item with the current version.",
       "purpose": "Reconcile linked acquisitions",
       "inputs": "Changed reference items and linked acquisitions",
       "outputs": "Reconciled links or unresolved issues",
@@ -19342,7 +19342,7 @@
       "level_label": "Task",
       "parent": "acquisition-catalogs-reconcile",
       "operational_category": "MANAGEMENT",
-      "description": "After publication the compatibility job links each acquisition in the catalog's history window to the new version: an exact code and description match is recorded as automatic, anything else as pending. Saving or operating an item later reconciles that item with the current version.",
+      "description": "After publication the compatibility job links each acquisition in the catalog's history window to the new version: an exact code and description match with a selectable item is recorded as automatic, anything else as pending. Saving or operating an item later reconciles that item with the current version.",
       "purpose": "Reconcile linked acquisitions",
       "inputs": "Changed reference items and linked acquisitions",
       "outputs": "Reconciled links or unresolved issues",
@@ -19354,7 +19354,7 @@
         "governance/services/acquisitions.py#reconcile",
         "governance/services/acquisitions.py#reconcile_item"
       ],
-      "instructions": "After publication the compatibility job links each acquisition in the catalog's history window to the new version: an exact code and description match is recorded as automatic, anything else as pending. Saving or operating an item later reconciles that item with the current version.",
+      "instructions": "After publication the compatibility job links each acquisition in the catalog's history window to the new version: an exact code and description match with a selectable item is recorded as automatic, anything else as pending. Saving or operating an item later reconciles that item with the current version.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Version published, or an acquisition item saved or operated.",

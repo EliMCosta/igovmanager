@@ -670,18 +670,29 @@ def test_a_level_missing_between_present_levels_is_reported_not_skipped(actor, c
 @pytest.mark.locale("en")
 def test_an_inactive_exact_match_waits_for_a_compatibility_decision(actor, catalog, contract):
     item = acquire(actor, contract, publish_rows(actor, catalog, [row()]))
-    version = publish_rows(actor, catalog, [row(active="false")])
+    version = import_rows(actor, catalog, [row(active="false")])
+    assert service.preview(actor, version)["automatic"] == 0
+    assert service.preview(actor, version)["pending"] == 1
+    service.publish(actor, version)
+    service.reconcile(version.pk)
     link = item.compatibilities.get(version=version)
     assert link.result == "PENDING" and link.target is None
+    assert link.reason == "Exact match is inactive in this version."
     [current] = service.attach_current([AcquisitionItem.objects.get(pk=item.pk)])
     assert current.current_item is None
 
 
-@pytest.mark.parametrize("codec", ["rot13", "base64", "zlib", "hex"])
+@pytest.mark.parametrize("codec", ["rot13", "base64", "zlib", "hex", "bz2"])
 def test_an_import_profile_needs_a_text_encoding(codec):
     mapping = service.builtin_profiles()["Generic CSV"]
     with pytest.raises(ValidationError, match="Unknown file encoding"):
         service.validate_profile({**mapping, "encoding": codec})
+
+
+@pytest.mark.parametrize("codec", ["utf-8", "latin-1", "cp1252"])
+def test_an_import_profile_takes_a_text_encoding(codec):
+    mapping = service.builtin_profiles()["Generic CSV"]
+    assert service.validate_profile({**mapping, "encoding": codec})["encoding"] == codec
 
 
 @pytest.mark.locale("en")

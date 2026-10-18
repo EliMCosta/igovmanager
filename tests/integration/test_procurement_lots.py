@@ -846,7 +846,8 @@ def test_the_cycle_days_suggestion_does_not_depend_on_the_reader(planning_case, 
 def test_the_annual_review_points_cloned_action_items_at_the_cloned_need_items(planning_case):
     from importlib import import_module
 
-    from django.apps import apps
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
 
     from governance.services.planning import clone_annual_cycle
 
@@ -876,9 +877,25 @@ def test_the_annual_review_points_cloned_action_items_at_the_cloned_need_items(p
     a2 = AcquisitionItem.objects.get(action__plan_revision=cloned, predecessor=a1)
     assert n2.predecessor == n1 and a2.source_item == n2
     assert a2.action.needs.filter(pk=n2.need_id).exists()
+    # Once the new plan is in force, the quantities count once: the old need item is represented by its copy.
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="SUPERSEDED")
+    m.ICTPlanRevision.objects.filter(pk=cloned.pk).update(state="APPROVED")
+    scope = items.scoped_items(manager)
+    stages = [
+        (str(row["stage"]), row["count"])
+        for row in execution.totals(execution.portfolio(scope, "", scope=scope))
+        if str(row["stage"]) in ("In planning", "Planned")
+    ]
+    assert stages == [("Planned", 1)]
+    assert not execution.portfolio(scope, "planning", scope=scope).exists()
 
     # Clones made before the fix are repaired, unless the cloned need holds two copies of the item.
     repair = import_module("governance.migrations.0097_repair_annual_clone_source_items").repair_source_items
+    apps = (
+        MigrationExecutor(connection)
+        .loader.project_state(("governance", "0097_repair_annual_clone_source_items"))
+        .apps
+    )
     AcquisitionItem.objects.filter(pk=a2.pk).update(source_item=n1)
     twin = AcquisitionItem.objects.create(
         need=n2.need, original_item=desk, reference_date=DAY, predecessor=n1, unit="unit"
