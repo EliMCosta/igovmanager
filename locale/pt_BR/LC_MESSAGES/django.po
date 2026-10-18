@@ -71314,3 +71314,7 @@ msgstr "Um estorno não pode ser datado antes do lançamento original."
 #, python-brace-format
 msgid "Several budget items match {value0}; fill in the budget category or record this expense on screen."
 msgstr "Vários itens de orçamento correspondem a {value0}; informe a categoria do orçamento ou registre esta despesa na tela."
+
+#, python-brace-format
+msgid "Several budget items match {value0}; record this expense on screen."
+msgstr "Vários itens de orçamento correspondem a {value0}; registre esta despesa na tela."

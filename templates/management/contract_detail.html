@@ -280,7 +280,7 @@
     {% endwith %}
   </div>
 </div>
-{% with entries=contract.financial_entries.all %}
+{% with entries=ledger %}
 <details class="panel mt-4" id="contract-financial"{% if entries|length <= 5 %} open{% endif %}>
   <summary>{% translate "Financial entries" %} ({{ entries|length }})</summary>
   {% if can_record_financial %}<div class="panel-heading mt-3">{% module_link "management:financial-create" %}{% if contract.is_closed %}<a class="ms-auto" href="{% scope_link %}{% url 'management:financial-create' contract.pk %}{% endscope_link %}">{% translate "Record settlement" %}</a>{% else %}<a class="ms-auto" href="{% scope_link %}{% url 'management:financial-create' contract.pk %}{% endscope_link %}" aria-label="{% translate "Add financial entry" %}">{% translate "Add" %}</a>{% endif %}{% endmodule_link %}</div>{% endif %}

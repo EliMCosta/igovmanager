@@ -411,6 +411,7 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
         "management/contract_detail.html",
         {
             "contract": contract,
+            "ledger": ledger,
             "budget_rows": contract_budget_rows(contract),
             "hidden_action_ids": hidden_action_ids(request.user),
             # Inherited read shows child-unit contracts; writing needs the action in their unit.

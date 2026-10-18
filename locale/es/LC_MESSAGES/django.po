@@ -70741,3 +70741,7 @@ msgstr "Una reversión no puede tener fecha anterior al registro original."
 #, python-brace-format
 msgid "Several budget items match {value0}; fill in the budget category or record this expense on screen."
 msgstr "Varias partidas de presupuesto coinciden con {value0}; indique la categoría del presupuesto o registre este gasto en pantalla."
+
+#, python-brace-format
+msgid "Several budget items match {value0}; record this expense on screen."
+msgstr "Varias partidas de presupuesto coinciden con {value0}; registre este gasto en pantalla."

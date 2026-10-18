@@ -213,8 +213,12 @@ def _build(user, data: dict[str, str], hidden_actions: set) -> m.FinancialEntry:
         )
         if len(items) > 1:
             raise ValidationError(
-                gettext(
-                    "Several budget items match {value0}; fill in the budget category or record this expense on screen."
+                (
+                    gettext("Several budget items match {value0}; record this expense on screen.")
+                    if category
+                    else gettext(
+                        "Several budget items match {value0}; fill in the budget category or record this expense on screen."
+                    )
                 ).format(value0=action)
             )
         if not items:

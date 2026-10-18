@@ -23,7 +23,7 @@ Contract entries are recorded on the contract by contract inspectors or by the b
 
 ### Import
 
-The import accepts a UTF-8 CSV separated by semicolons or commas with the columns `entry_type`, `reference`, `occurred_on`, `amount` and, as needed, `fiscal_year`, `contract` (NUMBER/YEAR), `supplier_tax_id`, `description`, `appropriation`, `budget_action`, `budget_category`, `accrual_month`, `reversal_of`, `process_reference`, and `notes`. Every row is saved through the same rules as the form, in file order, so a payment may follow its obligation in the same file. "Check file" runs every row and keeps nothing; "Import" keeps the file only when every row is accepted. A supplier tax ID or `reversal_of` reference that matches more than one record is refused; record that row on screen. Contract rows need the contracts module.
+The import accepts a UTF-8 CSV separated by semicolons or commas with the columns `entry_type`, `reference`, `occurred_on`, `amount` and, as needed, `fiscal_year`, `contract` (NUMBER/YEAR), `supplier_tax_id`, `description`, `appropriation`, `budget_action`, `budget_category`, `accrual_month`, `reversal_of`, `process_reference`, and `notes`. Every row is saved through the same rules as the form, in file order, so a payment may follow its obligation in the same file. "Check file" runs every row and keeps nothing; "Import" keeps the file only when every row is accepted. A supplier tax ID or `reversal_of` reference that matches more than one record is refused; record that row on screen. On a reversal row the appropriation and budget columns are ignored: the reversal charges what its original charged. Contract rows need the contracts module.
 
 ## Accrual and cash
 

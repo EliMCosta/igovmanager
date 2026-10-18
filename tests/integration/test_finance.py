@@ -1787,3 +1787,34 @@ def test_over_reversal_refusal_states_the_amount_left(contract_case):
     with pytest.raises(ValidationError) as refused:
         financial_entry(contract, "REVERSAL", "50", "EST-2", reversal_of=commitment)
     assert format_money(Decimal("30")) in " ".join(refused.value.messages)
+
+
+def _clone(obj, **changes):
+    """A copy saved without the model guards: the same action code in another plan."""
+    values = {f.attname: getattr(obj, f.attname) for f in obj._meta.concrete_fields if f.name != "id"}
+    for name, value in changes.items():
+        values.pop(name + "_id", None)
+        values[name] = value
+    copy = type(obj)(**values)
+    type(obj).objects.bulk_create([copy])
+    return copy
+
+
+def test_csv_ambiguous_budget_line_with_a_category_does_not_ask_for_one(planning_case, unit, user_factory):
+    item, _other, actor, header = _two_line_import_case(planning_case, unit, user_factory, second_category="")
+    revision = item.plan_revision
+    plan = _clone(
+        m.ICTPlan.objects.get(pk=revision.plan_id),
+        code="OTHER-PLAN",
+        slug="other-plan",
+        kind="TACTICAL",
+        unit=unit,
+        current_revision=None,
+    )
+    twin_revision = _clone(m.ICTPlanRevision.objects.get(pk=revision.pk), plan=plan, state="APPROVED")
+    m.ICTPlan.objects.filter(pk=plan.pk).update(current_revision=twin_revision)
+    action = _clone(m.PlanningAction.objects.get(pk=item.action_id), plan_revision=twin_revision)
+    _clone(m.PlanningBudgetItem.objects.get(pk=item.pk), plan_revision=twin_revision, action=action)
+    row = f"COMMITMENT;NE-1;{TODAY};10;TAX-9;Licences;{item.action.code};{item.category};{item.fiscal_year}"
+    error = _import_preview(actor, header, row)
+    assert error.startswith("Several budget items match") and "category" not in error
