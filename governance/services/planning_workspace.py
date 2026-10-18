@@ -1875,7 +1875,9 @@ def execution_panel(user, cycles, *, today=None) -> dict | None:
         # Tactical plans detail the strategy's budget envelopes; count each amount once, as finance does.
         # The same figures as the plan's Resources tab, for the year.
         if plan.kind != ICTPlanKind.STRATEGIC:
-            for row in planning_tactical.budget_execution(revision, restricted=restricted_by_cycle[cycle.pk]):
+            for row in planning_tactical.budget_execution(
+                revision, restricted=restricted_by_cycle[cycle.pk], chain=chain, actions=action_map
+            ):
                 if row["fiscal_year"] == today.year:
                     planned += row["planned"]
                     executed += row["executed"]

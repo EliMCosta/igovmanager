@@ -601,3 +601,64 @@ def test_periodic_monitoring_comes_due_and_drafts_can_be_deleted(client, contrac
     client.force_login(actor)
     assert client.post(url).status_code == 302
     assert not ContractPerformanceReview.objects.filter(pk=last.pk).exists()
+
+
+def test_monitoring_due_reads_the_latest_periodic_record_of_all_contracts_at_once(contract_case):
+    """S04-22: one query for the latest periodic record, whatever the number of inspected contracts."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from governance.services.responsibilities import collect_open_responsibilities
+
+    actor, _, contract = contract_case
+    today = timezone.localdate()
+
+    def inspect(target, *, due):
+        ContractAssignment.objects.create(contract=target, role="INSPECTOR", user=actor, name="Inspector")
+        # The latest period decides: an older one would already be due, the latest only when ``due``.
+        end = today - timedelta(days=41 if due else 5)
+        ContractPerformanceReview.objects.bulk_create(
+            [
+                ContractPerformanceReview(
+                    contract=target,
+                    prepared_by=actor,
+                    kind="PERIODIC",
+                    period_start=start,
+                    period_end=finish,
+                    summary="Monitoring",
+                    gross_amount=Decimal("100"),
+                    recommendation="ACCEPT",
+                )
+                for start, finish in (
+                    (end - timedelta(days=89), end - timedelta(days=60)),
+                    (end - timedelta(days=29), end),
+                )
+            ]
+        )
+
+    def due():
+        with CaptureQueriesContext(connection) as queries:
+            tasks = collect_open_responsibilities(actor)["tasks"]
+        reads = [query for query in queries if "governance_contractperformancereview" in query["sql"]]
+        return sorted(
+            str(item["title"]) for item in tasks if item["state"] == "Execution monitoring due"
+        ), len(reads)
+
+    inspect(contract, due=True)
+    [title], reads = due()
+    for index in range(3):
+        other = Contract.objects.create(
+            number=f"M{index}", year=2026, object="Service", supplier=contract.supplier, unit=contract.unit
+        )
+        ContractInstrument.objects.create(
+            contract=other,
+            instrument_type="ORIGINAL",
+            sequence=0,
+            start_date=today - timedelta(days=400),
+            end_date=today + timedelta(days=400),
+            value=1000,
+        )
+        inspect(other, due=index == 0)
+    titles, more_reads = due()
+    assert len(titles) == 2 and title in titles
+    assert more_reads == reads

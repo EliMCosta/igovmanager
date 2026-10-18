@@ -492,21 +492,22 @@ def period_contract_budget(period):
     return contract_budget_rows(period)
 
 
-def budget_execution(revision, *, restricted=True, periods=None):
+def budget_execution(revision, *, restricted=True, periods=None, chain=None, actions=None):
     """Planned versus committed and executed amounts.
 
     Contract amounts are cumulative, taken from the latest period; executed contract amounts are the
     recognized obligations. Earlier manual reports, of each period and summed, count across the revisions
     this one revises, on the item each line became. By default, the approved periods of those revisions.
+    A caller that already has the revision chain and its action map passes them.
     """
     from governance.services.planning import chain_action_map, revision_chain
 
-    chain = revision_chain(revision)
+    chain = chain or revision_chain(revision)
     if periods is None:
         periods = m.PlanningMonitoringPeriod.objects.filter(plan_revision_id__in=chain, state="APPROVED")
     periods = list(periods)
     end = max((period.period_end for period in periods), default=None)
-    actions = chain_action_map(revision, chain)
+    actions = chain_action_map(revision, chain) if actions is None else actions
     # A line across revisions: the action it became, its fiscal year and category.
     lines = {
         str(pk): (actions.get(action_id), year, category)

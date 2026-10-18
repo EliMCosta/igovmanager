@@ -1756,9 +1756,8 @@ def collect_open_responsibilities(
     from governance.services.contracts import is_renewal_recipient
 
     # The renewal is the task of its renewal recipients: the user's designations, or the unit's contract
-    # managers when no designation reaches anyone.
-    # ponytail: one designation lookup per candidate contract the user is not a reader-designee of; annotate
-    # it in SQL if the task sync slows.
+    # managers when no designation reaches anyone. The prefetched designations are checked against each unit's
+    # readers and managers, read once per unit.
     fallbacks = {}
     with unit_tree_scope():
         records["contracts"] = [
@@ -1798,16 +1797,25 @@ def collect_open_responsibilities(
             ],
         ),
     ).exclude(status=ContractStatus.SUSPENDED)
-    for contract in inspected.select_related("unit").distinct():
-        last = (
-            contract.performance_reviews.filter(kind=MonitoringKind.PERIODIC)
-            .exclude(state=MeasurementState.CANCELLED)
-            .order_by("-period_end")
-            .first()
+    inspected = list(inspected.select_related("unit").distinct())
+    # The latest periodic record of every inspected contract, in one query.
+    latest = {}
+    for contract_id, period_start, period_end in (
+        ContractPerformanceReview.objects.filter(
+            contract__in=[contract.pk for contract in inspected], kind=MonitoringKind.PERIODIC
         )
-        if last is None or (contract.current_end_date and last.period_end >= contract.current_end_date):
+        .exclude(state=MeasurementState.CANCELLED)
+        .order_by("contract_id", "-period_end")
+        .values_list("contract_id", "period_start", "period_end")
+    ):
+        latest.setdefault(contract_id, (period_start, period_end))
+    for contract in inspected:
+        if contract.pk not in latest:
             continue
-        due = last.period_end + (last.period_end - last.period_start) + timedelta(days=1)
+        period_start, period_end = latest[contract.pk]
+        if contract.current_end_date and period_end >= contract.current_end_date:
+            continue
+        due = period_end + (period_end - period_start) + timedelta(days=1)
         if due < today:
             contract._monitoring_due = due
             records["monitoring_due"].append(contract)

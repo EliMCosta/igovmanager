@@ -413,3 +413,92 @@ def test_a_submitted_monitoring_period_shows_the_frozen_ledger(charged, client, 
     assert page(manager) == frozen_amounts
     # The frozen report reads the same for every reader of the plan, as its execution table does.
     assert page(user_factory(role=Role.VIEWER, unit=other_unit)) == frozen_amounts
+
+
+def test_plan_budget_checks_cost_the_same_queries_for_more_items(charged):
+    """S08-11: committed and projected amounts of all budget items come from a few batched queries."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from governance.services.contracts import budget_item_lineages
+
+    manager, approver, revision, action, item, contract = charged
+    _entry(contract, "COMMITMENT", "70000", "NE-1", item)
+    revised = planning.create_plan_revision(revision.plan, manager)
+    new_item = revised.planningbudgetitems.get()
+    type(new_item).objects.filter(pk=new_item.pk).update(planned_amount=Decimal("50000"))
+    revised_action = revised.planningactions.get(code=action.code)
+
+    def checked():
+        with CaptureQueriesContext(connection) as queries:
+            issues = committed_budget_issues(revised)
+        return [str(issue) for issue in issues], len(queries)
+
+    issues, few = checked()
+    assert len(issues) == 1 and "already committed" in issues[0]
+    m.PlanningBudgetItem.objects.bulk_create(
+        [
+            m.PlanningBudgetItem(
+                plan_revision=revised,
+                action=revised_action,
+                fiscal_year=new_item.fiscal_year,
+                category=f"Line {index}",
+                expense_nature=new_item.expense_nature,
+                planned_amount=Decimal("10"),
+            )
+            for index in range(5)
+        ]
+    )
+    assert checked() == (issues, few)
+    items = list(revised.planningbudgetitems.all()) + [item]
+    assert budget_item_lineages(items) == {
+        line.pk: set(m.budget_item_lineage(line).values_list("pk", flat=True)) for line in items
+    }
+
+
+def test_execution_items_cost_the_same_queries_for_more_committed_items(charged):
+    """W3-12: the items a contract committed on are followed to the revision in force in a few queries."""
+    from django.db import connection
+    from django.db.models import QuerySet
+    from django.test.utils import CaptureQueriesContext
+
+    from governance.services.contracts import contract_execution_items
+    from tests.support.planning_workspace import revise
+
+    manager, _, revision, _action, item, contract = charged
+    fields = {
+        field.attname: getattr(item, field.attname)
+        for field in m.PlanningBudgetItem._meta.concrete_fields
+        if not field.primary_key
+    }
+
+    def commit_on(start, count):
+        lines = QuerySet(m.PlanningBudgetItem).bulk_create(
+            [
+                m.PlanningBudgetItem(**{**fields, "category": f"Line {index}"})
+                for index in range(start, start + count)
+            ]
+        )
+        for line in lines:
+            _entry(contract, "COMMITMENT", "10", f"NE-{line.category}", line)
+
+    def executable(revision):
+        with CaptureQueriesContext(connection) as queries:
+            items = set(
+                contract_execution_items(contract, item.fiscal_year).values_list("category", flat=True)
+            )
+        return items, len(queries)
+
+    commit_on(0, 2)
+    current = revise(revision, manager)
+    categories, few = executable(current)
+    assert categories == {item.category, "Line 0", "Line 1"}
+    m.ICTPlanRevision.objects.filter(pk=current.pk).update(state="SUPERSEDED")
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    commit_on(2, 4)
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="SUPERSEDED")
+    current = revise(current, manager)
+    categories, many = executable(current)
+    assert categories == {item.category, *(f"Line {index}" for index in range(6))}
+    # Three times the items, one revision deeper: one query more for the depth, none per item.
+    assert many == few + 1

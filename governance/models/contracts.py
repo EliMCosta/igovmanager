@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy, gettext_noop, pgettext_lazy
 
 from core.fields import MoneyField
-from core.localization import format_date, format_money
+from core.localization import format_date, format_money, organization_settings
 from core.models import (  # noqa: F401  GovernanceSettings and default_alert_days are re-exported
     CapabilityCode,
     GovernanceSettings,
@@ -449,7 +449,7 @@ class Contract(TimeStampedUUIDModel):
         """Missing record data; each Issue's section names where it is filled in."""
         from core.issues import Issue
 
-        profile = profile or GovernanceSettings.load()
+        profile = profile or organization_settings()
         issues: list[str] = []
         if not self.number:
             issues.append(Issue(gettext("Contract number"), section="record"))

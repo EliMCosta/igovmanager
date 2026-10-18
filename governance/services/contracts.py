@@ -24,7 +24,7 @@ from django.utils.translation import (
 )
 
 from core.issues import Issue
-from core.localization import format_money
+from core.localization import format_money, organization_settings
 from core.models import AuditEvent, CapabilityCode, Notification, NotificationSeverity
 from core.module_access import current_availability
 from core.permissions import (
@@ -103,7 +103,8 @@ def scoped_suppliers(user, *capabilities):
 
 
 def contract_renewal_state(contract, settings=None, today=None) -> str:
-    settings = settings or GovernanceSettings.load()
+    # Within a request or job the settings are read once (organization_settings), not once per contract.
+    settings = settings or organization_settings()
     today = today or timezone.localdate()
     if contract.status == ContractStatus.CLOSED:
         return RenewalState.NO_RENEWAL
@@ -179,9 +180,27 @@ def current_renewal_recipients(contract, today=None, *, fallbacks=None) -> set:
 
     units = {contract.unit_id}
     # As _can_read_contract: the contract page's read rule, technical accounts included once designated.
-    readers = Q(
-        user__in=eligible_users(units, capability=CapabilityCode.CONTRACTS_MANAGE, people_only=False)
-    ) | Q(user__in=eligible_users(units, capability=CapabilityCode.CONTRACTS_INSPECT, people_only=False))
+    capabilities = (CapabilityCode.CONTRACTS_MANAGE, CapabilityCode.CONTRACTS_INSPECT)
+    prefetched = getattr(contract, "_prefetched_objects_cache", {}).get("assignments")
+    if prefetched is not None and fallbacks is not None:
+        # A batch over many contracts: the prefetched designations against each unit's readers, read once.
+        key = ("readers", contract.unit_id)
+        if key not in fallbacks:
+            fallbacks[key] = {
+                user.pk: user
+                for capability in capabilities
+                for user in eligible_users(units, capability=capability, people_only=False)
+            }
+        today = today or timezone.localdate()
+        designated = {
+            fallbacks[key][row.user_id]
+            for row in prefetched
+            if row.user_id in fallbacks[key] and row.role in RENEWAL_RECIPIENT_ROLES and row.is_current(today)
+        }
+        return designated or renewal_fallback_managers(contract.unit_id, fallbacks)
+    readers = Q()
+    for capability in capabilities:
+        readers |= Q(user__in=eligible_users(units, capability=capability, people_only=False))
     designated = (
         ContractAssignment.objects.current(today)
         .filter(readers, contract=contract, role__in=RENEWAL_RECIPIENT_ROLES)
@@ -193,7 +212,8 @@ def current_renewal_recipients(contract, today=None, *, fallbacks=None) -> set:
 def is_renewal_recipient(user, contract, today=None, *, fallbacks=None) -> bool:
     """``user in current_renewal_recipients(contract)``, without the lookup for a designee who reads it.
 
-    Reads ``contract.assignments.all()`` (prefetch it); ``fallbacks`` caches each unit's contract managers.
+    Reads ``contract.assignments.all()`` (prefetch it); ``fallbacks`` caches each unit's contract managers
+    and readers.
     """
     today = today or timezone.localdate()
     if (
@@ -214,20 +234,35 @@ def schedule_renewal_alerts() -> dict:
     today = timezone.localdate()
     settings = GovernanceSettings.load()
     created = 0
-    contracts = _with_contract_renewal_state(
-        Contract.objects.filter(active=True, current_end_date__isnull=False), today=today, settings=settings
-    ).exclude(_dashboard_renewal_state=RenewalState.NO_RENEWAL)
+    contracts = (
+        _with_contract_renewal_state(
+            Contract.objects.filter(active=True, current_end_date__isnull=False),
+            today=today,
+            settings=settings,
+        )
+        .exclude(_dashboard_renewal_state=RenewalState.NO_RENEWAL)
+        .prefetch_related("assignments")
+    )
+    due, memo = [], {}
     for contract in contracts:
         days = (contract.current_end_date - today).days
         crossed = sorted(value for value in settings.alert_days if 0 <= days <= value)
         milestone = crossed[0] if crossed else (0 if days < 0 else None)
         if milestone is None:
             continue
-        for recipient in current_renewal_recipients(contract, today):
+        for recipient in current_renewal_recipients(contract, today, fallbacks=memo):
             dedup_key = (
                 f"renewal:{contract.pk}:{contract.current_end_date.isoformat()}:{milestone}:{recipient.pk}"
             )
-            existed = Notification.objects.filter(dedup_key=dedup_key).exists()
+            due.append((contract, days, recipient, dedup_key))
+    # notify() keeps an existing key as it is: only the new ones are sent.
+    sent = set(
+        Notification.objects.filter(dedup_key__in=[key for *_, key in due]).values_list(
+            "dedup_key", flat=True
+        )
+    )
+    for contract, days, recipient, dedup_key in due:
+        if dedup_key not in sent:
             notification = notify(
                 recipient,
                 key=dedup_key,
@@ -256,7 +291,7 @@ def schedule_renewal_alerts() -> dict:
                 link=reverse("management:contract-detail", kwargs={"pk": contract.pk}),
                 severity=NotificationSeverity.CRITICAL if days <= 90 else NotificationSeverity.WARNING,
             )
-            created += int(notification is not None and not existed)
+            created += int(notification is not None)
     return {"created": created, "date": today.isoformat()}
 
 
@@ -1096,22 +1131,73 @@ def contract_budget_items(contract, fiscal_year=None):
     return items.filter(fiscal_year=fiscal_year) if fiscal_year else items
 
 
+def _current_budget_items(items) -> set:
+    """``{current_budget_item(item) for item in items}``, with one walk to the later revisions for all."""
+    stale = [item for item in items if item.action_id and item.plan_revision.state != "APPROVED"]
+    current = {item for item in items if item not in stale}
+    later, seen = {}, {item.action_id for item in stale}
+    frontier = set(seen)
+    while frontier:
+        rows = list(
+            PlanningAction.objects.filter(predecessor_action_id__in=frontier).values_list(
+                "pk", "predecessor_action_id"
+            )
+        )
+        for pk, previous in rows:
+            later.setdefault(previous, set()).add(pk)
+        frontier = {pk for pk, _previous in rows} - seen
+        seen |= frontier
+    # In the default order, as current_budget_item's first().
+    approved = (
+        list(PlanningBudgetItem.objects.filter(action_id__in=seen, plan_revision__state="APPROVED"))
+        if stale
+        else []
+    )
+    for item in stale:
+        successors = frontier = {item.action_id}
+        while frontier:
+            frontier = set().union(*(later.get(pk, ()) for pk in frontier)) - successors
+            successors = successors | frontier
+        current.add(
+            next(
+                (
+                    candidate
+                    for candidate in approved
+                    if candidate.action_id in successors
+                    and candidate.fiscal_year == item.fiscal_year
+                    and candidate.category == item.category
+                ),
+                item,
+            )
+        )
+    return current
+
+
 def contract_execution_items(contract, fiscal_year=None):
     """Plan budget items a contract may recognize obligations and payments on: those it may charge, and those
     in force where it keeps net commitments made while a revision listed it on the action."""
-    committed = PlanningBudgetItem.objects.filter(
-        financial_entries__contract=contract, financial_entries__entry_type=FinancialEntryType.COMMITMENT
-    ).distinct()
+    from governance.services.finance import net_by
+
+    committed = (
+        PlanningBudgetItem.objects.filter(
+            financial_entries__contract=contract, financial_entries__entry_type=FinancialEntryType.COMMITMENT
+        )
+        .distinct()
+        .select_related("plan_revision")
+    )
     if fiscal_year:
         committed = committed.filter(fiscal_year=fiscal_year)
+    # The contract's net commitments on each item's history, from one ledger query.
+    lineages = budget_item_lineages(_current_budget_items(list(committed)))
+    net = net_by(
+        FinancialEntry.objects.filter(contract=contract, budget_item__in=set().union(*lineages.values())),
+        FinancialEntryType.COMMITMENT,
+        "budget_item_id",
+    )
     open_items = {
-        item.pk
-        for item in {current_budget_item(item) for item in committed}
-        if net_financial_amount(
-            FinancialEntry.objects.filter(contract=contract, budget_item__in=budget_item_lineage(item)),
-            FinancialEntryType.COMMITMENT,
-        )
-        > 0
+        pk
+        for pk, lineage in lineages.items()
+        if sum((net.get(line, Decimal(0)) for line in lineage), Decimal(0)) > 0
     }
     return PlanningBudgetItem.objects.filter(
         Q(pk__in=contract_budget_items(contract, fiscal_year).values("pk")) | Q(pk__in=open_items)
@@ -1139,11 +1225,8 @@ def item_totals(item, *, contract=None, until=None, user=None) -> dict:
     }
 
 
-def committed_by_item(items) -> dict:
-    """``item_totals(item)["committed"]`` for each item, in a few queries instead of several per item."""
-    from governance.services.finance import net_by
-
-    items = list(items)
+def _action_lineages(items):
+    """The action history of each item's action (``action_lineage``), one query per revision of depth."""
     predecessors = {}
     frontier = {item.action_id for item in items if item.action_id}
     while frontier:
@@ -1159,6 +1242,38 @@ def committed_by_item(items) -> dict:
             ids.append(action_id)
             action_id = predecessors.get(action_id)
         return ids
+
+    return predecessors, lineage
+
+
+def budget_item_lineages(items) -> dict:
+    """``budget_item_lineage(item)`` ids for each item, in a few queries instead of several per item."""
+    items = list(items)
+    predecessors, lineage = _action_lineages(items)
+    lines = {}
+    for pk, action_id, fiscal_year, category in PlanningBudgetItem.objects.filter(
+        action_id__in=predecessors
+    ).values_list("pk", "action_id", "fiscal_year", "category"):
+        lines.setdefault((action_id, fiscal_year, category), set()).add(pk)
+    return {
+        item.pk: set().union(
+            *(
+                lines.get((action_id, item.fiscal_year, item.category), ())
+                for action_id in lineage(item.action_id)
+            )
+        )
+        if item.action_id
+        else {item.pk}
+        for item in items
+    }
+
+
+def committed_by_item(items) -> dict:
+    """``item_totals(item)["committed"]`` for each item, in a few queries instead of several per item."""
+    from governance.services.finance import net_by
+
+    items = list(items)
+    predecessors, lineage = _action_lineages(items)
 
     totals = net_by(
         FinancialEntry.objects.filter(

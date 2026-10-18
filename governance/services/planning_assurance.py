@@ -592,18 +592,34 @@ def complete_assessment(actor, item):
 def committed_budget_issues(revision):
     """A revision cannot cut, or drop, plan budget already committed by contracts or projected by
     procurements past supplier selection."""
-    from governance.services.contracts import (
-        item_totals,
-        projected_amount,
-        uncovered_committed,
-    )
+    from governance.services.contracts import budget_item_lineages, committed_by_item, uncovered_committed
+
+    def projected_by_item(items):
+        # projected_amount(item) for each item, from the allocations of all their lineages at once.
+        lineages = budget_item_lineages(items)
+        allocated = dict(
+            m.PlanningProcurementAllocation.objects.filter(
+                budget_item_id__in=set().union(*lineages.values()),
+                procurement__state__in=["SELECTION", "CONTRACTED"],
+            )
+            .values("budget_item_id")
+            .annotate(total=Sum("amount"))
+            .values_list("budget_item_id", "total")
+        )
+        return lineages, {
+            pk: sum((allocated.get(line, Decimal(0)) for line in lineage), Decimal(0))
+            for pk, lineage in lineages.items()
+        }
 
     issues, covered = [], set()
-    for item in revision.planningbudgetitems.filter(action__isnull=False).select_related("action"):
-        covered |= set(m.budget_item_lineage(item).values_list("pk", flat=True))
+    items = list(revision.planningbudgetitems.filter(action__isnull=False).select_related("action"))
+    lineages, projections = projected_by_item(items)
+    committed_amounts = committed_by_item(items)
+    for item in items:
+        covered |= lineages[item.pk]
         values = {"action": item.action.code, "year": item.fiscal_year}
         url = reverse("management:planning-content-edit", args=["budget", revision.pk, item.pk])
-        committed = item_totals(item)["committed"]
+        committed = committed_amounts[item.pk]
         if committed > item.planned_amount:
             issues.append(
                 Issue(
@@ -615,7 +631,7 @@ def committed_budget_issues(revision):
                 )
             )
         # Procurements reserve their projection; other commitments come on top of it.
-        projected = projected_amount(item)
+        projected = projections[item.pk]
         reserved = projected + uncovered_committed(item) if projected else Decimal(0)
         if reserved > item.planned_amount:
             issues.append(
@@ -628,7 +644,7 @@ def committed_budget_issues(revision):
                     url=url,
                 )
             )
-    used = (
+    used = list(
         m.PlanningBudgetItem.objects.filter(plan_revision__plan=revision.plan)
         .filter(
             Q(financial_entries__entry_type="COMMITMENT")
@@ -638,8 +654,10 @@ def committed_budget_issues(revision):
         .select_related("action")
         .distinct()
     )
+    _lineages, projections = projected_by_item(used)
+    committed_amounts = committed_by_item(used)
     for item in used:
-        if item_totals(item)["committed"] > 0 or projected_amount(item) > 0:
+        if committed_amounts[item.pk] > 0 or projections[item.pk] > 0:
             issues.append(
                 Issue(
                     _("Keep the budget of action %(action)s for %(year)s: contracts or procurements use it.")

@@ -1955,3 +1955,95 @@ def test_only_ledger_entries_a_task_reads_queue_a_reconciliation(
     with django_capture_on_commit_callbacks() as callbacks:
         financial_entry(contract, entry_type, "10", "REF-1")
     assert len(callbacks) == queued
+
+
+def _expiring_contracts(unit, supplier, count, *, start=0):
+    contracts = []
+    for index in range(start, start + count):
+        contract = Contract.objects.create(
+            number=f"Q{index}", year=2026, object=f"Service {index}", supplier=supplier, unit=unit
+        )
+        Contract.objects.filter(pk=contract.pk).update(
+            current_end_date=timezone.localdate() + timedelta(days=20 + index), current_value=Decimal("10")
+        )
+        contracts.append(contract)
+    return contracts
+
+
+def _query_count(fn):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    with CaptureQueriesContext(connection) as queries:
+        fn()
+    return len(queries)
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_the_contract_list_and_api_cost_the_same_queries_for_more_rows(client, unit, user_factory, supplier):
+    """S01-19: the renewal state and record checks read the organization settings once per request."""
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=unit))
+    pages = (reverse("management:contract-list"), "/api/v1/portfolio/contracts/")
+
+    def get(url):
+        response = client.get(url)
+        assert response.status_code == 200
+        return response
+
+    _expiring_contracts(unit, supplier, 2)
+    few = [_query_count(lambda url=url: get(url)) for url in pages]
+    _expiring_contracts(unit, supplier, 6, start=2)
+    assert [_query_count(lambda url=url: get(url)) for url in pages] == few
+    rows = get(pages[1]).json()["results"]
+    [state] = {row["renewal_state"] for row in rows}
+    assert state in {RenewalState.URGENT, RenewalState.START}
+    assert str(RenewalState(state).label) in get(pages[0]).content.decode()
+    assert all("technical reviewer" not in row["quality_issues"] for row in rows)
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_a_renewal_alert_rerun_costs_the_same_queries_for_more_contracts(unit, user_factory, supplier):
+    """S09-13: designations come from one prefetch and existing alerts from one lookup."""
+    designees = [user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit) for _ in range(2)]
+
+    def add(count, start):
+        for contract in _expiring_contracts(unit, supplier, count, start=start):
+            for user in designees:
+                ContractAssignment.objects.create(
+                    contract=contract, role="INSPECTOR", name=user.username, user=user
+                )
+
+    add(2, 0)
+    assert schedule_renewal_alerts()["created"] == 4
+    few = _query_count(lambda: schedule_renewal_alerts()["created"] == 0)
+    add(4, 2)
+    assert schedule_renewal_alerts()["created"] == 8
+    assert schedule_renewal_alerts()["created"] == 0
+    assert _query_count(schedule_renewal_alerts) == few
+    assert Notification.objects.filter(dedup_key__startswith="renewal:").count() == 12
+    assert set(Notification.objects.values_list("recipient", flat=True)) == {user.pk for user in designees}
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_a_unit_managers_renewal_tasks_cost_the_same_queries_for_more_contracts(unit, user_factory, supplier):
+    """W3-12: the renewal candidates read each unit's readers and managers once, not once per contract."""
+    from governance.services.responsibilities import collect_open_responsibilities
+
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+
+    def renewals():
+        return [
+            item
+            for item in collect_open_responsibilities(manager)["tasks"]
+            if str(item["title"]).startswith("Contract Q")
+        ]
+
+    _expiring_contracts(unit, supplier, 2)
+    assert len(renewals()) == 2
+    few = _query_count(renewals)
+    _expiring_contracts(unit, supplier, 6, start=2)
+    assert len(renewals()) == 8
+    assert _query_count(renewals) == few
