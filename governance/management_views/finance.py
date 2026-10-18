@@ -29,11 +29,14 @@ from governance.forms import (
 )
 from governance.management_views.common import _check_action_unit, _limit_form_units, _page
 from governance.models import (
+    BudgetAppropriation,
     Contract,
     FinancialEntry,
     FinancialEntryType,
     FinancialForecast,
     MovementKind,
+    PlanningProcurement,
+    Supplier,
     net_financial_amount,
 )
 from governance.services import finance
@@ -162,8 +165,8 @@ def appropriation_detail(request: HttpRequest, pk) -> HttpResponse:
     appropriation = get_object_or_404(finance.appropriations_for(request.user), pk=pk)
     row = finance.appropriation_rows([appropriation])[0]
     movements = (
-        appropriation.movements.select_related("target")
-        | appropriation.incoming_transfers.select_related("target")
+        appropriation.movements.select_related("appropriation", "target")
+        | appropriation.incoming_transfers.select_related("appropriation", "target")
     ).distinct()
     return render(
         request,
@@ -323,14 +326,14 @@ def _with_totals(items, user) -> list:
 
 
 def _workbook(
-    request, rows, headers, title, basename, object_type="governance.budgetappropriation"
+    request, rows, headers, title, basename, object_type="governance.budgetappropriation", metadata=None
 ) -> HttpResponse:
     AuditEvent.append(
         action="EXPORT",
         object_type=object_type,
         object_id="",
         actor=request.user,
-        metadata={"spreadsheet": basename},
+        metadata={"spreadsheet": basename, **(metadata or {})},
     )
     response = HttpResponse(_xlsx(rows, str(title), headers=headers, title=title), content_type=XLSX)
     response["Content-Disposition"] = content_disposition_header(True, f"govtic-{basename}.xlsx")
@@ -357,6 +360,7 @@ def entry_list(request: HttpRequest) -> HttpResponse:
     entry_type = entry_type if entry_type in FinancialEntryType.values else ""
     scope = scope if scope in {"contract", "direct"} else ""
     item = request.GET.get("item", "").strip()
+    supplier = request.GET.get("supplier", "").strip()
     entries = finance.filter_entries(
         finance.entries_for(request.user),
         year=year,
@@ -364,9 +368,15 @@ def entry_list(request: HttpRequest) -> HttpResponse:
         query=query,
         scope=scope,
         item=item,
+        supplier=supplier,
     ).select_related("contract__supplier", "supplier", "appropriation", "budget_item__action", "reversal_of")
     page = _page(
         request, apply_sort(entries, request, ENTRY_SORT_FIELDS, ("-occurred_on", "-created_at", "pk"))
+    )
+    supplier_name = (
+        Supplier.objects.filter(pk=supplier).values_list("legal_name", flat=True).first()
+        if finance._is_uuid(supplier)
+        else None
     )
     current = timezone.localdate().year
     scopes = [("contract", gettext("Contracts")), ("direct", gettext("Without a contract"))]
@@ -393,8 +403,9 @@ def entry_list(request: HttpRequest) -> HttpResponse:
             dict(FinancialEntryType.choices).get(entry_type),
             dict(scopes).get(scope),
             gettext("plan budget item") if item else None,
+            supplier_name,
         ],
-        hidden={"item": item},
+        hidden={"item": item, "supplier": supplier},
     )
     from governance.services.export_registry import can_export
 
@@ -533,7 +544,8 @@ def export_projection(request: HttpRequest) -> HttpResponse:
         raise PermissionDenied
     year = _year(request)
     basis = finance.CASH if request.GET.get("basis") == finance.CASH else finance.ACCRUAL
-    data = finance.projection(request.user, year, basis)
+    # The rows the user may export, not only read, as the other finance exports do.
+    data = finance.projection(request.user, year, basis, "export")
     groups = {
         "contract": gettext("Contract"),
         "direct": gettext("Without a contract"),
@@ -558,7 +570,33 @@ def export_projection(request: HttpRequest) -> HttpResponse:
     title = (
         gettext("Projected accrual budget") if basis == finance.ACCRUAL else gettext("Projected cash flow")
     )
-    return _workbook(request, rows, headers, title, f"{basis}-{year}", "governance.financialentry")
+    # Like the registered exports, the trail says which units' rows left and how many.
+    return _workbook(
+        request,
+        rows,
+        headers,
+        title,
+        f"{basis}-{year}",
+        "governance.financialentry",
+        {"unit_ids": _projection_units(data["rows"]), "rows": len(data["rows"])},
+    )
+
+
+def _projection_units(rows) -> list[str]:
+    """Units of the exported rows: the contract's, the appropriation's, or the procurement demand's."""
+    keys = [row["key"] for row in rows]
+    unit_ids = {
+        *Contract.objects.filter(pk__in=[key[1] for key in keys if key[0] == "contract"]).values_list(
+            "unit_id", flat=True
+        ),
+        *BudgetAppropriation.objects.filter(
+            pk__in=[key[2] for key in keys if key[0] == "direct"]
+        ).values_list("unit_id", flat=True),
+        *PlanningProcurement.objects.filter(
+            pk__in=[key[1] for key in keys if key[0] == "pipeline"]
+        ).values_list("demand__unit_id", flat=True),
+    }
+    return sorted(str(unit_id or "") for unit_id in unit_ids)
 
 
 @navigation_read_required("finance")

@@ -193,6 +193,7 @@ def _entry_records(user, parameters=None) -> QuerySet:
         query=filters.get("q", ""),
         scope=filters.get("scope", ""),
         item=filters.get("item", ""),
+        supplier=filters.get("supplier", ""),
     )
     from governance.services.planning_access import hidden_action_ids
 
@@ -317,7 +318,7 @@ RESOURCES = {
             can_export=_can_export_entries,
             records=_entry_records,
             rows=_entry_rows,
-            filter_keys=frozenset({"q", "year", "type", "scope", "item"}),
+            filter_keys=frozenset({"q", "year", "type", "scope", "item", "supplier"}),
         ),
     )
 }

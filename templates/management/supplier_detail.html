@@ -55,7 +55,7 @@
     <section class="panel">
       <div class="panel-heading">
         <h2>{% translate "Financial position" %}</h2>
-        {% module_link "management:finance-entry-list" %}<a href="{% scope_link %}{% url 'management:finance-entry-list' %}?q={{ supplier.legal_name|urlencode }}{% endscope_link %}">{% translate "View entries" %}</a>{% endmodule_link %}
+        {% module_link "management:finance-entry-list" %}<a href="{% scope_link %}{% url 'management:finance-entry-list' %}?supplier={{ supplier.pk }}{% endscope_link %}">{% translate "View entries" %}</a>{% endmodule_link %}
       </div>
       <div class="record-metrics">
         <div>
@@ -142,7 +142,7 @@
       </tbody>
     </table>
   </div>
-  <div class="mt-3">{% module_link "management:supplier-evaluation-list" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-list' %}?q={{ supplier.legal_name|urlencode }}{% endscope_link %}">{% translate "View reviews" %}</a>{% endmodule_link %}</div>
+  <div class="mt-3">{% module_link "management:supplier-evaluation-list" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-list' %}?supplier={{ supplier.pk }}{% endscope_link %}">{% translate "View reviews" %}</a>{% endmodule_link %}</div>
 </details>
 {% endblock %}
 

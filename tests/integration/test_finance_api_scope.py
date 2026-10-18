@@ -1,17 +1,26 @@
-"""Finance API unit scope: a write is authorized for the unit of the record's resulting state."""
+"""Finance API unit scope: a write is authorized for the unit of the record's resulting state, and reads
+list what the pages show."""
 
+import re
 from datetime import date
 from decimal import Decimal
 from uuid import uuid4
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Role
+from core.models import AccessRole, Capability, Role, RoleAssignment
 from governance import models as m
 from governance.models import ImportBatch
+from tests.support.contract_integrity import contract_case as _contract_case
+from tests.support.contract_integrity import financial_entry
+from tests.support.contract_integrity import measured_contract as _measured_contract
+from tests.support.planning_helpers import month_period
 from tests.support.planning_workspace import planning_case as _planning_case
 
+contract_case = _contract_case
+measured_contract = _measured_contract
 planning_case = _planning_case
 
 pytestmark = [pytest.mark.django_db, pytest.mark.locale("en")]
@@ -361,3 +370,132 @@ def test_direct_entry_patch_cannot_clear_the_reversal_link(client, unit, user_fa
     assert response.status_code == 400
     reversal.refresh_from_db()
     assert reversal.reversal_of_id == commitment.pk
+
+
+def test_contract_reader_sees_the_adjusted_months_of_the_contracts_it_reads(unit, other_unit, user_factory):
+    from governance.services import finance
+
+    contract = _contract(unit, "MIX-1")  # 12000 over the year: 1000 a month
+    m.FinancialForecast.objects.create(contract=contract, period=date(YEAR, 3, 1), amount=Decimal("5000"))
+    # Reads the contracts of `unit` as their manager, budget only at `other_unit`.
+    user = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=user, role_id=Role.BUDGET_MANAGER, unit=other_unit)
+    [row] = [row for row in finance.accrual_rows(user, YEAR) if row["group"] == "contract"]
+    assert row["cells"][2]["value"] == Decimal("5000")
+    assert row["cells"][2]["kind"] == finance.contract_schedule(contract, YEAR)[2]["kind"] == "override"
+
+
+def test_contract_inspector_reads_suppliers_in_the_api_as_on_the_page(client, unit, user_factory):
+    supplier = m.Supplier.objects.create(legal_name="Inspected supplier")
+    m.Contract.objects.create(number="9", year=YEAR, object="Obj", supplier=supplier, unit=unit)
+    client.force_login(user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit))
+    assert client.get(reverse("management:supplier-list")).status_code == 200
+    response = client.get("/api/v1/portfolio/suppliers/")
+    assert response.status_code == 200
+    assert [row["id"] for row in response.json()["results"]] == [str(supplier.pk)]
+
+
+def test_contract_reader_reads_the_contract_ledger_in_the_api_as_on_the_page(client, unit, user_factory):
+    contract = _contract(unit, "L-1")
+    financial_entry(contract, "COMMITMENT", "500", "NE-LEDGER-VISIBLE")
+    role = AccessRole.objects.create(code="CONTRACT_READER_ONLY", name="Contract reader only")
+    role.capabilities.set(Capability.objects.filter(code="contracts.records.read"))
+    reader = user_factory(role=None)
+    RoleAssignment.objects.create(user=reader, role=role, unit=unit)
+    client.force_login(reader)
+    assert "NE-LEDGER-VISIBLE" in client.get(reverse("management:contract-detail", args=[contract.pk])).text
+    response = client.get("/api/v1/portfolio/contracts/financial-entries/")
+    assert response.status_code == 200
+    assert [row["reference"] for row in response.json()["results"]] == ["NE-LEDGER-VISIBLE"]
+
+
+def test_receiving_unit_lists_an_incoming_transfer_and_the_page_names_its_origin(
+    client, unit, other_unit, user_factory
+):
+    source = m.BudgetAppropriation.objects.create(
+        fiscal_year=YEAR, unit=unit, code="SOURCE-CODE", name="IT", initial_amount=Decimal("1000")
+    )
+    target = m.BudgetAppropriation.objects.create(
+        fiscal_year=YEAR, unit=other_unit, code="TARGET-CODE", name="IT", initial_amount=Decimal("0")
+    )
+    transfer = m.BudgetMovement.objects.create(
+        appropriation=source,
+        kind=m.MovementKind.TRANSFER,
+        target=target,
+        amount=Decimal("300"),
+        occurred_on=timezone.localdate(),
+        reference="M-1",
+        reason="Budget act",
+    )
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=other_unit))
+    listed = client.get("/api/v1/management/finance/movements/").json()["results"]
+    assert [row["id"] for row in listed] == [str(transfer.pk)]
+    html = client.get(reverse("management:finance-appropriation-detail", args=[target.pk])).text
+    movements = html[html.index("Budget movements") :].split("</table>")[0]
+    assert "SOURCE-CODE" in movements
+
+
+def test_budget_manager_sees_the_approved_monitoring_of_the_contract(
+    client, unit, user_factory, measured_contract
+):
+    actor, contract, current, _previous = measured_contract
+    review = m.ContractPerformanceReview.objects.create(
+        contract=contract,
+        prepared_by=actor,
+        summary="Monitoring analysis.",
+        gross_amount=Decimal("1000.00"),
+        **month_period(timezone.localdate()),
+    )
+    review.measurements.add(current)
+    m.ContractPerformanceReview.objects.filter(pk=review.pk).update(
+        state=m.MeasurementState.APPROVED, approved_by=actor
+    )
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    detail = client.get(reverse("management:contract-detail", args=[contract.pk]))
+    assert [item.pk for item in detail.context["performance_reviews"]] == [review.pk]
+    listed = client.get("/api/v1/portfolio/contracts/performance-reviews/").json()["results"]
+    assert [row["id"] for row in listed] == [str(review.pk)]
+
+
+def test_supplier_page_links_list_only_that_suppliers_records(client, unit, user_factory):
+    appropriation = m.BudgetAppropriation.objects.create(
+        fiscal_year=YEAR, unit=unit, code="IT-01", name="IT", initial_amount=Decimal("1000")
+    )
+    reader = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=reader, role_id=Role.GOVERNANCE_MANAGER, unit=unit)
+    first = m.Supplier.objects.create(legal_name="Acme")
+    second = m.Supplier.objects.create(legal_name="Acme Services")
+    for supplier, reference in ((first, "NE-ACME"), (second, "NE-SERVICES")):
+        m.FinancialEntry.objects.create(
+            supplier=supplier,
+            appropriation=appropriation,
+            description="Licences",
+            entry_type="COMMITMENT",
+            amount=Decimal("100"),
+            reference=reference,
+            occurred_on=timezone.localdate(),
+            fiscal_year=YEAR,
+        )
+        m.SupplierEvaluation.objects.create(
+            supplier=supplier,
+            unit=unit,
+            period_start=date(YEAR, 1, 1),
+            period_end=date(YEAR, 6, 30),
+            quality_score=3,
+            timeliness_score=3,
+            support_score=3,
+            compliance_score=3,
+            findings=f"Review of {reference}",
+            evaluator=reader,
+        )
+    client.force_login(reader)
+    detail = client.get(reverse("management:supplier-detail", args=[first.pk])).text
+    for route, own, other in (
+        ("management:finance-entry-list", "NE-ACME", "NE-SERVICES"),
+        ("management:supplier-evaluation-list", "Acme", "Acme Services"),
+    ):
+        path = reverse(route)
+        hrefs = re.findall(rf'href="({path}\?[^"]*)"', detail)
+        [link] = {href.replace("&amp;", "&") for href in hrefs if "q=" in href or "supplier=" in href}
+        listing = client.get(link).text
+        assert own in listing and other not in listing

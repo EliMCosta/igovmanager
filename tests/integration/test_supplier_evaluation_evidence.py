@@ -706,3 +706,45 @@ def test_an_api_edit_does_not_revert_a_submit_committed_while_it_waited(client, 
         )
     assert response.status_code == 403, response.content
     assert "Only editable evaluations can be changed." in response.content.decode()
+
+
+def test_aggregates_without_contract_access_stay_in_the_evaluation_unit_subtree(
+    client, unit, other_unit, user_factory
+):
+    from core.models import OrganizationUnit
+
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)  # no contract access
+    supplier = Supplier.objects.create(legal_name="Acme")
+    subunit = OrganizationUnit.objects.create(code="SUB", name="Subunit", parent=unit)
+    for number, owner in (("A1", unit), ("S1", subunit), ("B1", other_unit)):
+        contract = Contract.objects.create(
+            number=number, year=2026, object="Obj", supplier=supplier, unit=owner
+        )
+        ContractObligation.objects.create(
+            contract=contract,
+            title=f"Guarantee of {owner.code}",
+            description="D",
+            due_date=date(2026, 3, 1),
+            status="NONCOMPLIANT",
+        )
+    ContractPerformanceReview.objects.create(
+        contract=contract,  # the other unit's
+        period_start=date(2026, 2, 1),
+        period_end=date(2026, 2, 28),
+        prepared_by=evaluator,
+        summary="Below target",
+        gross_amount=Decimal("1000.00"),
+        deduction_amount=Decimal("500.00"),
+        state=MeasurementState.APPROVED,
+    )
+    evaluation = _evaluation(unit, evaluator, supplier)
+    client.force_login(evaluator)
+    evidence = client.get(reverse("management:supplier-evaluation-detail", args=[evaluation.pk])).context[
+        "evidence"
+    ]
+    assert evidence["aggregates_only"] is True
+    assert evidence["deductions"] == 0
+    assert sorted(item.title for item in evidence["noncompliant_obligations"]) == [
+        "Guarantee of SUB",
+        f"Guarantee of {unit.code}",
+    ]

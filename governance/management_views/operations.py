@@ -362,7 +362,7 @@ def export_create(request: HttpRequest, format: str) -> HttpResponse:
             actor=request.user,
             format=format,
             unit_id=active_unit_scope_id(request.user),
-            scope=getattr(request, "analysis_scope", None) if resource == "CONTRACTS" else None,
+            scope=getattr(request, "analysis_scope", None),
             filters=request.POST,
             resource=resource,
         )

@@ -1,9 +1,11 @@
 """API for budget and finance: appropriations, movements, forecasts and expenses without a contract."""
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models import Q
 from django.utils.translation import gettext
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.permissions import SAFE_METHODS
 
 from core.models import CapabilityCode
 from core.permissions import authorized_queryset, has_action_capability
@@ -111,6 +113,7 @@ class DirectEntrySerializer(_ModelErrors, WriteScopedRelationsMixin, ValidatedMo
 class _AppropriationScoped(ScopedModelViewSet):
     unit_field = "appropriation__unit_id"
     write_roles = (BUDGET,)
+    analysis_scoped = True  # get_queryset applies the analysis by the appropriation's unit
 
     def _validated_unit_id(self, serializer):
         appropriation = serializer.validated_data.get("appropriation") or getattr(
@@ -134,6 +137,13 @@ class BudgetMovementViewSet(_AppropriationScoped):
     queryset = BudgetMovement.objects.select_related("appropriation", "target")
     serializer_class = BudgetMovementSerializer
 
+    def get_queryset(self):
+        if self.request.method not in SAFE_METHODS:
+            return super().get_queryset()
+        # Like the appropriation page, a reader of either side lists the movement.
+        appropriations = finance.appropriations_for(self.request.user)
+        return self.queryset.filter(Q(appropriation__in=appropriations) | Q(target__in=appropriations))
+
     def perform_create(self, serializer):
         target = serializer.validated_data.get("target")
         if target is not None and not has_action_capability(
@@ -147,6 +157,9 @@ class FinancialForecastViewSet(ScopedModelViewSet):
     serializer_class = FinancialForecastSerializer
     queryset = FinancialForecast.objects.all()
     write_roles = (BUDGET,)
+    analysis_scoped = (
+        True  # forecasts_for scopes contract forecasts by the contract, others by the appropriation
+    )
 
     def get_queryset(self):
         return finance.forecasts_for(self.request.user, _request_action(self, self.request) or "read")

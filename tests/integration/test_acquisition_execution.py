@@ -1059,3 +1059,17 @@ def test_a_closed_contract_without_its_closing_record_refuses_receipts(reviewer,
     with translation.override("en"), pytest.raises(ValidationError, match="Closed contracts are read-only"):
         receipt(reviewer, item, effective_on=date(2026, 1, 15))
     assert not item.consumptions.exists()
+
+
+def test_item_list_takes_the_analysis_scope_of_its_parent(client, actor, item, unit, other_unit):
+    # Acquisition items carry a unit of measure, not an organizational unit.
+    client.force_login(actor)
+    url = "/api/v1/portfolio/acquisition-items/"
+    for params, expected in (
+        ({"scope_unit": unit.pk}, [str(item.pk)]),
+        ({"scope_unit": unit.pk, "scope_mode": "own"}, [str(item.pk)]),
+        ({"scope_unit": other_unit.pk}, []),
+    ):
+        response = client.get(url, params)
+        assert response.status_code == 200
+        assert [row["id"] for row in response.json()["results"]] == expected

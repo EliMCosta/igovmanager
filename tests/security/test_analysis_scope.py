@@ -339,3 +339,42 @@ def test_report_list_ignores_scope_and_overviews_stay_local(client, user_factory
     assert {report.program_id for report in response.context["page"]} == {local.pk, shared.pk}
     target = scope_url(response.wsgi_request, reverse("management:governance-overview"))
     assert parse_qs(urlsplit(target).query)["scope_content"] == ["local"]
+
+
+def test_api_scope_keeps_the_units_direct_finance_records(client, user_factory, unit, other_unit):
+    # Direct entries and forecasts have no contract: their unit is the appropriation's.
+    from datetime import date
+    from decimal import Decimal
+
+    from django.utils import timezone
+
+    from governance.models import BudgetAppropriation, FinancialEntry, FinancialForecast, Supplier
+
+    today = timezone.localdate()
+    supplier = Supplier.objects.create(legal_name="Direct supplier")
+    for code, owner in (("MINE", unit), ("THEIRS", other_unit)):
+        appropriation = BudgetAppropriation.objects.create(
+            fiscal_year=today.year, unit=owner, code=code, name="IT", initial_amount=Decimal("1000")
+        )
+        FinancialEntry.objects.create(
+            supplier=supplier,
+            appropriation=appropriation,
+            description="Licences",
+            entry_type="COMMITMENT",
+            amount=Decimal("100"),
+            reference=f"NE-{code}",
+            occurred_on=today,
+            fiscal_year=today.year,
+        )
+        FinancialForecast.objects.create(
+            appropriation=appropriation,
+            supplier=supplier,
+            description="Expected",
+            period=date(today.year, 5, 1),
+            amount=Decimal("10"),
+        )
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER))
+    for path in ("entries", "forecasts"):
+        url = f"/api/v1/management/finance/{path}/"
+        assert client.get(url).json()["count"] == 2
+        assert client.get(url, {"scope_unit": unit.pk, "scope_mode": "own"}).json()["count"] == 1

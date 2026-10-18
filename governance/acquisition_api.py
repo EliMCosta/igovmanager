@@ -458,6 +458,7 @@ class AcquisitionReversalCommand(serializers.Serializer):
 class ItemViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, ReadViewSet):
     queryset = AcquisitionItem.objects.all()
     serializer_class = AcquisitionItemSerializer
+    analysis_scoped = True  # scoped_items applies the analysis through each item's parent record
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):

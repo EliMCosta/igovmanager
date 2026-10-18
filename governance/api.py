@@ -231,6 +231,7 @@ from governance.services.contracts import (
     reopen_contract,
     scoped_suppliers,
 )
+from governance.services.finance import CONTRACT_READERS
 from governance.services.guiding_documents import (
     approve_revision,
     can_download_revision,
@@ -943,6 +944,8 @@ class SupplierViewSet(viewsets.ModelViewSet):
     serializer_class = SupplierSerializer
     permission_classes = [RolePermission]
     write_roles = (CapabilityCode.SUPPLIERS_MANAGE,)
+    # Like the supplier pages: contract inspectors read the suppliers of their units' contracts.
+    read_roles = (CapabilityCode.SUPPLIERS_MANAGE, CapabilityCode.CONTRACTS_INSPECT)
 
     def get_queryset(self):
         return scoped_suppliers(self.request.user)
@@ -1018,7 +1021,7 @@ class ContractChildViewSet(viewsets.ModelViewSet):
         if self.request.method in permissions.SAFE_METHODS:
             roles = tuple(
                 candidate
-                for role in self.write_roles
+                for role in getattr(self, "read_roles", ()) or self.write_roles
                 for candidate in action_capability_candidates(role, "read")
             )
         else:
@@ -1107,6 +1110,8 @@ class FinancialEntryViewSet(ContractChildViewSet):
     serializer_class = FinancialEntrySerializer
     # Contract inspectors and the budget and finance office both record the contract ledger.
     write_roles = (CapabilityCode.CONTRACTS_INSPECT, CapabilityCode.BUDGET_MANAGE)
+    # Whoever reads the contract reads its ledger, as on the contract page.
+    read_roles = CONTRACT_READERS
 
     def perform_destroy(self, instance):
         raise serializers.ValidationError(gettext(RECORDED_ENTRY_MESSAGE))

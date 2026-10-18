@@ -8,7 +8,7 @@ from decimal import Decimal
 from django.db.models import Case, OuterRef, Subquery, When
 
 from core.models import CapabilityCode
-from core.permissions import has_action_capability, scope_queryset
+from core.permissions import has_action_capability, scope_queryset, unit_tree
 from governance.models import (
     ContractObligation,
     ContractPerformanceReview,
@@ -39,7 +39,8 @@ def supplier_period_evidence(evaluation, user) -> dict:
 
     Limited to the contracts (and review measurements) the user may see, and to the evaluated
     contract when one is set. The evaluator, and whoever manages evaluations in the unit, still
-    get the aggregates without contract read access, but no contract detail.
+    get the aggregates of the evaluation unit's contracts without contract read access, but no
+    contract detail.
     """
     contracts = scope_queryset(evaluation.supplier.contracts.all(), user)
     if evaluation.contract_id:
@@ -52,7 +53,10 @@ def supplier_period_evidence(evaluation, user) -> dict:
         )
     )
     if aggregates_only:
-        contracts = evaluation.supplier.contracts.all()
+        # Only the evaluation unit's own contracts (and its subunits'), never another unit's.
+        contracts = evaluation.supplier.contracts.filter(
+            unit_id__in=unit_tree().descendant_ids([evaluation.unit_id])
+        )
         if evaluation.contract_id:
             contracts = contracts.filter(pk=evaluation.contract_id)
     start, end = evaluation.period_start, evaluation.period_end

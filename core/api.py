@@ -54,19 +54,35 @@ class Router(DefaultRouter):
         return [url for url in urls if url not in standard] + format_suffix_patterns(standard)
 
 
+def _organization_unit_fk(model) -> bool:
+    from core.models import OrganizationUnit
+
+    field = next((field for field in model._meta.fields if field.name == "unit"), None)
+    return field is not None and field.related_model is OrganizationUnit
+
+
 class AnalysisScopeFilter(BaseFilterBackend):
-    """Optional organizational filtering after a view has authorized its collection."""
+    """Optional organizational filtering after a view has authorized its collection.
+
+    Views whose queryset already applies the analysis scope by their own unit rule set
+    ``analysis_scoped = True``; filtering them again by a generic field would drop records
+    whose unit comes from elsewhere (an appropriation, a parent record).
+    """
 
     def filter_queryset(self, request, queryset, view):
         from core.permissions import apply_active_unit_scope
         from core.unit_scope import active_unit_scope
 
-        if active_unit_scope(request.user) is None or getattr(view, "detail", False):
+        if (
+            active_unit_scope(request.user) is None
+            or getattr(view, "detail", False)
+            or getattr(view, "analysis_scoped", False)
+        ):
             return queryset
         model = queryset.model
-        names = {field.name for field in model._meta.fields}
-        if "unit" in names:
+        if _organization_unit_fk(model):
             return apply_active_unit_scope(queryset, request.user)
+        names = {field.name for field in model._meta.fields}
         # Derived records use their owning resource, not a generic NULL rule.
         for relation in (
             "contract",
@@ -80,7 +96,7 @@ class AnalysisScopeFilter(BaseFilterBackend):
         ):
             if relation in names:
                 related = model._meta.get_field(relation).related_model
-                if related is not None and any(field.name == "unit" for field in related._meta.fields):
+                if related is not None and _organization_unit_fk(related):
                     return apply_active_unit_scope(queryset, request.user, f"{relation}__unit_id")
         return queryset
 

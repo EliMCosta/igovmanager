@@ -341,6 +341,8 @@ PROTECTED_ROLE_DEFINITIONS = {
             "contracts.records.read",
             "contracts.suppliers.read",
             "contracts.inspection.read",
+            # Reads the measurements of the monitoring records it settles (accepted amount, deductions).
+            "governance.indicators.read",
             "governance.planning.read",
             TASK_PARTICIPATION,
         },

@@ -119,6 +119,7 @@ def export_filter_fields(context):
                 "type",
                 "scope",
                 "item",
+                "supplier",
             )
             if key in request.GET
         ),

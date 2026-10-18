@@ -105,8 +105,15 @@ def entries_for(user, action: str = "read"):
     return _scoped(user, ("entries", action), build)
 
 
-def filter_entries(entries, *, year="", entry_type="", query="", scope="", item=""):
+def filter_entries(entries, *, year="", entry_type="", query="", scope="", item="", supplier=""):
     """The ledger filters shared by the list and its export."""
+    if supplier:
+        # The supplier page's link: that supplier's contract and direct entries; an unknown one lists nothing.
+        entries = (
+            entries.filter(Q(contract__supplier_id=supplier) | Q(supplier_id=supplier))
+            if _is_uuid(supplier)
+            else entries.none()
+        )
     if item:
         # A plan budget item and its earlier revisions; an unknown item lists nothing.
         found = m.PlanningBudgetItem.objects.filter(pk=item).first() if _is_uuid(item) else None
@@ -140,10 +147,16 @@ def _is_uuid(value) -> bool:
 
 
 def forecasts_for(user, action: str = "read"):
+    # Contract forecasts are read like the contract ledger (entries_for); the budget office changes them.
+    contract_roles = CONTRACT_READERS if action in {"read", "export"} else (BUDGET,)
+
     def build():
         base = m.FinancialForecast.objects.all()
         contract = scope_queryset(
-            base.filter(contract__isnull=False), user, "contract__unit_id", roles=roles(action, BUDGET)
+            base.filter(contract__isnull=False),
+            user,
+            "contract__unit_id",
+            roles=roles(action, *contract_roles),
         )
         direct = scope_queryset(
             base.filter(contract__isnull=True), user, "appropriation__unit_id", roles=roles(action, BUDGET)
@@ -153,12 +166,12 @@ def forecasts_for(user, action: str = "read"):
     return _scoped(user, ("forecasts", action), build)
 
 
-def contracts_for(user):
+def contracts_for(user, action: str = "read"):
     return _scoped(
         user,
-        ("contracts",),
+        ("contracts", action),
         lambda: scope_queryset(
-            m.Contract.objects.all(), user, "unit_id", roles=roles("read", *CONTRACT_READERS)
+            m.Contract.objects.all(), user, "unit_id", roles=roles(action, *CONTRACT_READERS)
         ),
     )
 
@@ -403,19 +416,19 @@ def contract_schedule(contract, year: int, *, actual=None, overrides=None, today
 # Projections -------------------------------------------------------------------------------------------
 
 
-def _pipeline_rows(user, year: int) -> list[dict]:
+def _pipeline_rows(user, year: int, action: str = "read") -> list[dict]:
     """Procurements not yet awarded spread their projected disbursement from the expected start."""
     today_month = current_month()
     procurements = _scoped(
         user,
-        ("pipeline",),
+        ("pipeline", action),
         lambda: scope_queryset(
             m.PlanningProcurement.objects.exclude(state__in=["CONTRACTED", "CANCELLED"])
             .exclude(lots__contract__isnull=False)
             .exclude(demand__visibility="RESTRICTED"),
             user,
             "demand__unit_id",
-            roles=roles("read", BUDGET),
+            roles=roles(action, BUDGET),
         ),
     )
     totals = dict(
@@ -459,17 +472,20 @@ def _pipeline_rows(user, year: int) -> list[dict]:
     return rows
 
 
-def accrual_rows(user, year: int) -> list[dict]:
-    """Rows of expected accrual per month: contracts, expenses without a contract, and the pipeline."""
+def accrual_rows(user, year: int, action: str = "read") -> list[dict]:
+    """Rows of expected accrual per month: contracts, expenses without a contract, and the pipeline.
+
+    ``action`` is the capability action the rows are read for: "export" for the projection workbook.
+    """
     today_month = current_month()
-    entries = entries_for(user)
+    entries = entries_for(user, action)
     actual = net_by(entries.filter(accrual_period__year=year), T.SETTLEMENT, *PAYEE_FIELDS, "accrual_period")
     by_payee = defaultdict(dict)
     for (contract_id, supplier_id, appropriation_id, month), total in actual.items():
         # A contract charged to several appropriations has one row per appropriation: add them up.
         cells = by_payee[payee_key(contract_id, supplier_id, appropriation_id)]
         cells[month] = cells.get(month, ZERO) + total
-    forecasts = forecasts_for(user).filter(period__year=year)
+    forecasts = forecasts_for(user, action).filter(period__year=year)
     overrides = defaultdict(dict)
     direct_forecasts = defaultdict(lambda: defaultdict(lambda: ZERO))
     for forecast in forecasts:
@@ -480,7 +496,7 @@ def accrual_rows(user, year: int) -> list[dict]:
             direct_forecasts[key][forecast.period] += forecast.amount
     start, end = date(year, 1, 1), date(year, 12, 31)
     contracts = (
-        contracts_for(user)
+        contracts_for(user, action)
         .filter(
             Q(pk__in=[key[1] for key in by_payee if key[0] == "contract"])
             | Q(current_end_date__gte=start, instruments__start_date__lte=end)
@@ -534,7 +550,7 @@ def accrual_rows(user, year: int) -> list[dict]:
                 "cells": cells,
             }
         )
-    return rows + _pipeline_rows(user, year)
+    return rows + _pipeline_rows(user, year, action)
 
 
 def _outstanding_due(entries, term_days: int) -> dict:
@@ -571,11 +587,11 @@ def _outstanding_due(entries, term_days: int) -> dict:
     return due
 
 
-def cash_rows(user, year: int) -> list[dict]:
+def cash_rows(user, year: int, action: str = "read") -> list[dict]:
     """Rows of expected payments per month: actual payments in past months; dues and shifted accruals ahead."""
     term = organization_settings().payment_term_days
     today_month = current_month()
-    entries = entries_for(user)
+    entries = entries_for(user, action)
     payments = net_by(
         entries.filter(occurred_on__year=year).annotate(month=TruncMonth("occurred_on")),
         T.PAYMENT,
@@ -595,7 +611,7 @@ def cash_rows(user, year: int) -> list[dict]:
     # Forecast accruals of this year and the end of the previous one fall due after the payment term.
     labels, objects = {}, {}
     for source_year in (year - 1, year):
-        for row in accrual_rows(user, source_year):
+        for row in accrual_rows(user, source_year, action):
             key = row["key"]
             labels[key], objects[key] = (row["group"], row["label"]), row["object"]
             for cell in row["cells"]:
@@ -621,7 +637,7 @@ def cash_rows(user, year: int) -> list[dict]:
             continue
         group, label = labels.get(key) or (key[0], payees[key][0])
         obj = objects.get(key) or (payees[key][1] if key in payees else None)
-        rows.append({"group": group, "label": label, "object": obj, "cells": cells})
+        rows.append({"group": group, "key": key, "label": label, "object": obj, "cells": cells})
     return rows
 
 
@@ -648,8 +664,8 @@ def _payees(keys) -> dict:
     return payees
 
 
-def projection(user, year: int, basis: str) -> dict:
-    rows = accrual_rows(user, year) if basis == ACCRUAL else cash_rows(user, year)
+def projection(user, year: int, basis: str, action: str = "read") -> dict:
+    rows = accrual_rows(user, year, action) if basis == ACCRUAL else cash_rows(user, year, action)
     for row in rows:
         row["total"] = sum((cell["value"] for cell in row["cells"]), ZERO)
     totals = [sum((row["cells"][index]["value"] for row in rows), ZERO) for index in range(12)]

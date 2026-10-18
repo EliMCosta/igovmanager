@@ -210,6 +210,18 @@ def _generate_registered_export(export: ExportRequest) -> ExportRequest:
         raise PermissionError(gettext("The user does not have permission to export these records."))
     export.status = ExportStatus.PROCESSING
     export.save(update_fields=["status", "updated_at"])
+    if snapshot := export.parameters.get("analysis_scope"):
+        from core.unit_scope import UnitScope
+
+        # The list's analysis scope, as the requester saw it; the coverage filter is not carried
+        # (the form posts "local"), so organizational records stay in the file.
+        export.requested_by._analysis_enabled = True
+        export.requested_by._analysis_scope = UnitScope(
+            None if snapshot["unit_id"] == "all" else frozenset(snapshot["unit_ids"]),
+            mode=snapshot["mode"],
+            content="all",
+            unit_id=snapshot["unit_id"],
+        )
     try:
         records = list(resource.records(export.requested_by, export.parameters))
         export.parameters["exported_ids"] = [str(record.pk) for record in records]
@@ -295,14 +307,7 @@ def request_export(*, actor, format, unit_id="", scope=None, filters=None, resou
         raise AdmissionLimited(
             wait=(recent.first().created_at + timedelta(minutes=10) - timezone.now()).total_seconds()
         )
-    if resource != "CONTRACTS":
-        keys = RESOURCES[resource].filter_keys
-        parameters = {"filters": {key: value for key, value in (filters or {}).items() if key in keys}}
-        export = ExportRequest.objects.create(
-            requested_by=actor, format=format, resource=resource, parameters=parameters
-        )
-        return export, _enqueue(export, actor)
-    parameters = {"unit_id": unit_id}
+    parameters = {} if resource != "CONTRACTS" else {"unit_id": unit_id}
     if scope is not None:
         from core.models import OrganizationUnit
         from core.unit_scope import available_management_units
@@ -325,6 +330,14 @@ def request_export(*, actor, format, unit_id="", scope=None, filters=None, resou
                 gettext("{unit} only") if scope.mode == "own" else gettext("{unit} and subordinate units")
             ).format(unit=unit.code)
         )
+    if resource != "CONTRACTS":
+        keys = RESOURCES[resource].filter_keys
+        parameters["filters"] = {key: value for key, value in (filters or {}).items() if key in keys}
+        export = ExportRequest.objects.create(
+            requested_by=actor, format=format, resource=resource, parameters=parameters
+        )
+        return export, _enqueue(export, actor)
+    if scope is not None:
         parameters["filters"] = {
             key: value
             for key, value in (filters or {}).items()

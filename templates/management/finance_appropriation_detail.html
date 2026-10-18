@@ -78,7 +78,7 @@
         {% for movement, effect in movements %}
         <tr>
           <td>{{ movement.occurred_on|date:"SHORT_DATE_FORMAT" }}</td>
-          <td>{{ movement.get_kind_display }}{% if movement.target %} → {{ movement.target.code|record_code }}{% endif %}
+          <td>{{ movement.get_kind_display }}{% if movement.target_id == appropriation.pk %} ← {{ movement.appropriation.code|record_code }}{% elif movement.target %} → {{ movement.target.code|record_code }}{% endif %}
           </td>
           <td>{{ movement.reference|record_code }}</td>
           <td>{{ movement.reason|truncatewords:20 }}</td>

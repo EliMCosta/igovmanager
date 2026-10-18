@@ -3324,6 +3324,7 @@ ROLES = {
             "governance.budget.read",
             "governance.budget.reassign",
             "governance.budget.update",
+            "governance.indicators.read",
             "governance.planning.read",
             "management.tasks.assign",
             "management.tasks.create",

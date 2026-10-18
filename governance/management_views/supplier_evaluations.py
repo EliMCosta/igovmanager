@@ -99,6 +99,9 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
         )
     if state:
         queryset = queryset.filter(state=state)
+    if supplier_id := request.GET.get("supplier", "").strip():
+        # Reached from the supplier page; an unknown value lists nothing.
+        queryset = queryset.filter(supplier_id=supplier_id) if _is_uuid(supplier_id) else queryset.none()
     if contract_id := request.GET.get("contract", "").strip():
         # Reached from the contract page; an unknown value lists nothing.
         queryset = queryset.filter(contract_id=contract_id) if _is_uuid(contract_id) else queryset.none()

@@ -113,3 +113,97 @@ def test_auditor_exports_the_risk_register_and_the_reader_does_not(client, unit,
     assert "Export risks" in client.get(reverse("management:risk-list")).text
     client.force_login(user_factory(role=Role.VIEWER))
     assert "Export risks" not in client.get(reverse("management:risk-list")).text
+
+
+def test_ledger_export_follows_the_selected_analysis_unit(client, unit, other_unit, user_factory):
+    from decimal import Decimal
+
+    from django.utils import timezone
+
+    from governance.models import ExportRequest
+
+    today = timezone.localdate()
+    supplier = Supplier.objects.create(legal_name="S")
+    for number, owner in (("A-1", unit), ("B-1", other_unit)):
+        contract = Contract.objects.create(
+            number=number, year=today.year, object=number, supplier=supplier, unit=owner
+        )
+        FinancialEntry.objects.create(
+            contract=contract,
+            entry_type="COMMITMENT",
+            reference=f"NE-{number}",
+            occurred_on=today,
+            amount=Decimal("10"),
+            fiscal_year=today.year,
+        )
+    manager = user_factory(role=Role.BUDGET_MANAGER)
+    client.force_login(manager)
+    scope = f"?scope_unit={unit.pk}&scope_mode=subtree"
+    assert client.get(reverse("management:finance-entry-list") + scope).context["page"].paginator.count == 1
+    response = client.post(
+        reverse("management:export-create", args=["CSV"]) + scope, {"resource": "FINANCIAL_ENTRIES"}
+    )
+    assert response.status_code == 302
+    export = generate_export(ExportRequest.objects.get(requested_by=manager, resource="FINANCIAL_ENTRIES"))
+    content = bytes(export.content).decode("utf-8-sig")
+    assert "NE-A-1" in content and "NE-B-1" not in content
+    assert export.parameters["analysis_scope"]["unit_ids"] == [str(unit.pk)]
+
+
+def test_projection_export_takes_the_export_scope_and_audits_it(client, unit, other_unit, user_factory):
+    from datetime import date
+    from decimal import Decimal
+    from io import BytesIO
+
+    from django.utils import timezone
+    from openpyxl import load_workbook
+
+    from core.models import AccessRole, AuditEvent, Capability, RoleAssignment
+    from governance.models import BudgetAppropriation, ContractInstrument
+    from tests.support.contract_integrity import financial_entry
+
+    year = timezone.localdate().year
+    for number, owner in (("OWN-1", unit), ("FOREIGN-1", other_unit)):
+        contract = Contract.objects.create(
+            number=number,
+            year=year,
+            object="Service",
+            supplier=Supplier.objects.create(legal_name=number),
+            unit=owner,
+        )
+        ContractInstrument.objects.create(
+            contract=contract,
+            instrument_type="ORIGINAL",
+            sequence=0,
+            start_date=date(year, 1, 1),
+            end_date=date(year, 12, 31),
+            value=Decimal("12000"),
+        )
+        appropriation = BudgetAppropriation.objects.create(
+            fiscal_year=year, unit=owner, code=number, name="IT", initial_amount=Decimal("1000")
+        )
+        financial_entry(contract, "COMMITMENT", "500", f"NE-{number}", appropriation=appropriation)
+        financial_entry(
+            contract,
+            "SETTLEMENT",
+            "300",
+            f"NL-{number}",
+            appropriation=appropriation,
+            accrual_period=date(year, 2, 1),
+        )
+    # Reads the whole institution, exports only its own unit.
+    user = user_factory(role=Role.VIEWER)
+    exporter = AccessRole.objects.create(code="EXPORT_ONLY_OWN", name="Export own unit")
+    exporter.capabilities.set(
+        Capability.objects.filter(code__in=["governance.budget.read", "governance.budget.export"])
+    )
+    RoleAssignment.objects.create(user=user, role=exporter, unit=unit)
+    client.force_login(user)
+
+    response = client.get(reverse("management:finance-export-projection"), {"year": year, "basis": "accrual"})
+    sheet = load_workbook(BytesIO(response.content), data_only=True).worksheets[-1]
+    items = [str(row[1]) for row in list(sheet.iter_rows(values_only=True))[1:] if row[1]]
+    assert len(items) == 1 and "OWN-1" in items[0]
+    event = AuditEvent.objects.filter(action="EXPORT", actor=user).latest("occurred_at")
+    assert event.metadata["rows"] == 1
+    assert event.metadata["unit_ids"] == [str(unit.pk)]
