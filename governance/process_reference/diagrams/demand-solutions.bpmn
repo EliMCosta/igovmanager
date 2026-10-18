@@ -206,7 +206,7 @@
       <bpmn:outgoing>Flow_12</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_status" name="Withdraw or reopen the demand" calledElement="Process_demand-solutions-status">
-      <bpmn:documentation>With a reason, withdraw a demand no longer pursued, or reopen a withdrawn, satisfied or other demand to route it again.</bpmn:documentation>
+      <bpmn:documentation>With a reason, withdraw a demand no longer pursued, or reopen a withdrawn, satisfied or other demand to route it again. A demand cannot be withdrawn while a procurement it leads or joins is still open.</bpmn:documentation>
       <bpmn:incoming>Flow_29</bpmn:incoming>
       <bpmn:outgoing>Flow_30</bpmn:outgoing>
     </bpmn:callActivity>
@@ -735,7 +735,7 @@
     <bpmn:participant id="demand-solutions-status__Pool" name="Withdraw or reopen the demand" processRef="Process_demand-solutions-status" />
   </bpmn:collaboration>
   <bpmn:process id="Process_demand-solutions-status" isExecutable="false">
-    <bpmn:documentation>With a reason, withdraw a demand no longer pursued, or reopen a withdrawn, satisfied or other demand to route it again.</bpmn:documentation>
+    <bpmn:documentation>With a reason, withdraw a demand no longer pursued, or reopen a withdrawn, satisfied or other demand to route it again. A demand cannot be withdrawn while a procurement it leads or joins is still open.</bpmn:documentation>
     <bpmn:laneSet id="demand-solutions-status__LaneSet">
       <bpmn:lane id="demand-solutions-status__Lane_0" name="Need owner">
         <bpmn:flowNodeRef>demand-solutions-status__Event_start</bpmn:flowNodeRef>
@@ -748,7 +748,7 @@
       <bpmn:outgoing>demand-solutions-status__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="demand-solutions-status__Activity_demand_solutions_status_status" name="Withdraw or reopen the demand">
-      <bpmn:documentation>With a reason, withdraw a demand no longer pursued, or reopen a withdrawn, satisfied or other demand to route it again.</bpmn:documentation>
+      <bpmn:documentation>With a reason, withdraw a demand no longer pursued, or reopen a withdrawn, satisfied or other demand to route it again. A demand cannot be withdrawn while a procurement it leads or joins is still open.</bpmn:documentation>
       <bpmn:incoming>demand-solutions-status__Flow_1</bpmn:incoming>
       <bpmn:outgoing>demand-solutions-status__Flow_2</bpmn:outgoing>
     </bpmn:userTask>

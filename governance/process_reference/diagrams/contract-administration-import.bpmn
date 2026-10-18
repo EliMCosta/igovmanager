@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Import contracts from a CSV file" processRef="Process_contract-administration-import" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-administration-import" isExecutable="false">
-    <bpmn:documentation>Send the CSV file, following the downloadable template and column guidance, for validation. A file already sent before is refused. The staging job normalizes each line and marks it valid, with warnings or invalid. Lines that name a blocked supplier, close or reopen an existing contract, or change a renewal decision or start outside the renewal window are invalid. Review the validated lines and confirm the batch. A batch with invalid lines cannot be confirmed; correct the file and send it again. The import job creates or updates suppliers and contracts, manager and inspector designations by name, and instruments; it recalculates the term and applies the renewal cells. A new contract may arrive already closed; an existing one keeps its open or closed status. A line blocked after validation refuses the whole confirmation.</bpmn:documentation>
+    <bpmn:documentation>Send the CSV file, following the downloadable template and column guidance, for validation. A file already sent before is refused unless its earlier batch failed. The staging job normalizes each line and marks it valid, with warnings or invalid. Lines that name a blocked supplier, close or reopen an existing contract, change a closed contract, match several contracts, renew or start the renewal of an expired contract, change a renewal decision or start outside the renewal window, name an unknown unit while the uploader cannot manage units, or move a contract with dependent records to another unit are invalid. Review the validated lines and confirm the batch. A batch with invalid lines cannot be confirmed; correct the file and send it again. The import job creates or updates suppliers and contracts, manager and inspector designations by name, and instruments; it recalculates the term and applies the renewal cells. A new contract may arrive already closed; an existing one keeps its open or closed status. A line blocked after validation refuses the whole confirmation.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Contract manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -30,12 +30,12 @@
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="Activity_contract_administration_import_upload" name="Upload the contract CSV file">
-      <bpmn:documentation>Send the CSV file, following the downloadable template and column guidance, for validation. A file already sent before is refused.</bpmn:documentation>
+      <bpmn:documentation>Send the CSV file, following the downloadable template and column guidance, for validation. A file already sent before is refused unless its earlier batch failed.</bpmn:documentation>
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:serviceTask id="Activity_contract_administration_import_validate" name="Validate the import lines">
-      <bpmn:documentation>The staging job normalizes each line and marks it valid, with warnings or invalid. Lines that name a blocked supplier, close or reopen an existing contract, or change a renewal decision or start outside the renewal window are invalid.</bpmn:documentation>
+      <bpmn:documentation>The staging job normalizes each line and marks it valid, with warnings or invalid. Lines that name a blocked supplier, close or reopen an existing contract, change a closed contract, match several contracts, renew or start the renewal of an expired contract, change a renewal decision or start outside the renewal window, name an unknown unit while the uploader cannot manage units, or move a contract with dependent records to another unit are invalid.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:serviceTask>

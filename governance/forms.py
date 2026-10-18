@@ -1774,6 +1774,8 @@ class FinancialEntryForm(StyledModelForm):
     )
 
     field_labels = {
+        # As the model, the ledger list and the contract page name it.
+        "budget_item": gettext_lazy("Plan budget item"),
         "occurred_on": gettext_lazy("Entry date"),
         # The contract page and the ledger warnings call the monitoring record by this name.
         "performance_review": gettext_lazy("Contract execution monitoring"),

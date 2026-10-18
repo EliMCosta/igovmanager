@@ -23,7 +23,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_forecast" name="Maintain monthly forecasts" calledElement="Process_financial-reporting-forecast">
-      <bpmn:documentation>Record contract month overrides or direct expenses with appropriation, supplier and description. Forecasts are expectations, and actual amounts replace them month by month. Remove a forecast that no longer applies; the projection returns to the amount generated for that month.</bpmn:documentation>
+      <bpmn:documentation>Record contract month overrides or direct expenses with appropriation, supplier and description. Forecasts are expectations, and actual amounts replace them month by month. Remove a forecast that no longer applies. Removing a contract month adjustment returns the projection to the amount generated for that month; removing an expected expense without a contract just takes it out of the projection.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
@@ -50,7 +50,7 @@
     <bpmn:participant id="financial-reporting-forecast__Pool" name="Maintain monthly forecasts" processRef="Process_financial-reporting-forecast" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-reporting-forecast" isExecutable="false">
-    <bpmn:documentation>Record contract month overrides or direct expenses with appropriation, supplier and description. Forecasts are expectations, and actual amounts replace them month by month. Remove a forecast that no longer applies; the projection returns to the amount generated for that month.</bpmn:documentation>
+    <bpmn:documentation>Record contract month overrides or direct expenses with appropriation, supplier and description. Forecasts are expectations, and actual amounts replace them month by month. Remove a forecast that no longer applies. Removing a contract month adjustment returns the projection to the amount generated for that month; removing an expected expense without a contract just takes it out of the projection.</bpmn:documentation>
     <bpmn:laneSet id="financial-reporting-forecast__LaneSet">
       <bpmn:lane id="financial-reporting-forecast__Lane_0" name="Budget manager">
         <bpmn:flowNodeRef>financial-reporting-forecast__Event_start</bpmn:flowNodeRef>
@@ -77,7 +77,7 @@
       <bpmn:outgoing>financial-reporting-forecast__Flow_4</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="financial-reporting-forecast__Activity_financial_reporting_forecast_remove" name="Remove a forecast">
-      <bpmn:documentation>Remove a forecast that no longer applies; the projection returns to the amount generated for that month.</bpmn:documentation>
+      <bpmn:documentation>Remove a forecast that no longer applies. Removing a contract month adjustment returns the projection to the amount generated for that month; removing an expected expense without a contract just takes it out of the projection.</bpmn:documentation>
       <bpmn:incoming>financial-reporting-forecast__Flow_3</bpmn:incoming>
       <bpmn:outgoing>financial-reporting-forecast__Flow_5</bpmn:outgoing>
     </bpmn:userTask>
@@ -85,8 +85,8 @@
       <bpmn:documentation>Monthly financial forecast</bpmn:documentation>
       <bpmn:incoming>financial-reporting-forecast__Flow_4</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:endEvent id="financial-reporting-forecast__Event_end_remove" name="Forecast removed and generated amount restored">
-      <bpmn:documentation>Forecast removed and generated amount restored</bpmn:documentation>
+    <bpmn:endEvent id="financial-reporting-forecast__Event_end_remove" name="Forecast removed from the projection">
+      <bpmn:documentation>Forecast removed from the projection</bpmn:documentation>
       <bpmn:incoming>financial-reporting-forecast__Flow_5</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="financial-reporting-forecast__Flow_1" sourceRef="financial-reporting-forecast__Event_start" targetRef="financial-reporting-forecast__Gateway_change" />

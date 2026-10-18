@@ -50,7 +50,7 @@
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_reverse" name="Correct through a linked reversal" calledElement="Process_financial-ledger-reverse">
-      <bpmn:documentation>Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed.</bpmn:documentation>
+      <bpmn:documentation>Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot be dated before the original, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed. A reversal cannot itself be reversed: correct a wrong one by recording the original again as a new entry.</bpmn:documentation>
       <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
@@ -272,7 +272,7 @@
     <bpmn:participant id="financial-ledger-reverse__Pool" name="Correct through a linked reversal" processRef="Process_financial-ledger-reverse" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-ledger-reverse" isExecutable="false">
-    <bpmn:documentation>Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed.</bpmn:documentation>
+    <bpmn:documentation>Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot be dated before the original, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed. A reversal cannot itself be reversed: correct a wrong one by recording the original again as a new entry.</bpmn:documentation>
     <bpmn:laneSet id="financial-ledger-reverse__LaneSet">
       <bpmn:lane id="financial-ledger-reverse__Lane_0" name="Authorized financial recorder">
         <bpmn:flowNodeRef>financial-ledger-reverse__Event_start</bpmn:flowNodeRef>
@@ -285,7 +285,7 @@
       <bpmn:outgoing>financial-ledger-reverse__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="financial-ledger-reverse__Activity_financial_ledger_reverse_reverse" name="Reverse a financial entry">
-      <bpmn:documentation>Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed.</bpmn:documentation>
+      <bpmn:documentation>Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot be dated before the original, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed. A reversal cannot itself be reversed: correct a wrong one by recording the original again as a new entry.</bpmn:documentation>
       <bpmn:incoming>financial-ledger-reverse__Flow_1</bpmn:incoming>
       <bpmn:outgoing>financial-ledger-reverse__Flow_2</bpmn:outgoing>
     </bpmn:userTask>

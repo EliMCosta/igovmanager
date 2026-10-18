@@ -28,7 +28,7 @@
 | Guardrail | A KPI of the services, products, applications, configuration items, or processes linked to an IT objective, shown beside its KRs so that a KR does not advance by degrading operations. |
 | Monitoring period | Execution reporting and decision records separate from changes to approved planning content. |
 | PDCA | Plan, Do, Check, Act: planning annexes/commitments, execution authorization, management review, and improvements. |
-| Appropriation | `BudgetAppropriation`: credit authorized for one fiscal year and unit; plan budget items fit within it and commitments consume it. Changed only by `BudgetMovement` records (supplement, reduction, transfer). |
+| Appropriation | `BudgetAppropriation`: credit authorized for one fiscal year and unit; plan budget items fit within it and commitments consume it. Its authorized amount is the initial amount plus `BudgetMovement` records (supplement, reduction, transfer); the initial amount stays editable, and neither an edit nor a movement can leave the authorized amount below what is committed. |
 | Commitment, recognized obligation, payment | `FinancialEntry` types `COMMITMENT`, `SETTLEMENT`, `PAYMENT`: reserving credit for a supplier, recognizing what was delivered, and paying it. Each cannot exceed the previous step for the same contract, or supplier and appropriation. |
 | Expense without a contract | A `FinancialEntry` with a supplier, description, and appropriation instead of a contract. |
 | Accrual month | `FinancialEntry.accrual_period`: the month in which what a recognized obligation pays for was delivered; the basis of the projected accrual budget. |

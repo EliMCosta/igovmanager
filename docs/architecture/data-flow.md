@@ -94,7 +94,7 @@ The scheduler enqueues contract/document/planning/work alerts, compliance routin
 
 ## GLPI and derived tasks
 
-Webhook handling verifies connection, timestamp, and HMAC before persisting and enqueueing a delivery. The connection/subscription context and digest of exact body plus timestamp deduplicate repeated signed deliveries; a caller-supplied delivery ID is not the deduplication identity. The worker normalizes objects, reads ExternalMapping, and applies type-specific rules. Suppliers/contracts can require reconciliation when both sides change; configuration items and links have their own rules. GLPI retains transactional tickets.
+Webhook handling verifies connection, timestamp, and HMAC before persisting and enqueueing a delivery. The connection/subscription context and digest of exact body plus timestamp deduplicate repeated signed deliveries; a caller-supplied delivery ID is not the deduplication identity. The worker normalizes objects, reads ExternalMapping, and applies type-specific rules. Suppliers can require reconciliation when both sides change; configuration items and links have their own rules. Contracts are not synchronized. GLPI retains transactional tickets.
 
 Work tasks are another projection: responsibilities and outstanding work are reconciled by source key. Save signals synchronize monitored sources, and periodic reconciliation rebuilds the view. Assignment actions can update permitted source fields through adapters. Managed task completion follows source status; comments and attachments do not replace formal domain evidence or decisions.
 

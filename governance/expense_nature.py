@@ -54,7 +54,3 @@ def expenditure_classes():
             match_prefix=""
         )
     )
-
-
-def expenditure_class_for(code: str):
-    return class_for(code, expenditure_classes())

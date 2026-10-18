@@ -336,9 +336,5 @@ class FinancialForecast(TimeStampedUUIDModel):
         self.full_clean()
         super().save(*args, **kwargs)
 
-    @property
-    def scope_unit_id(self):
-        return self.contract.unit_id if self.contract_id else self.appropriation.unit_id
-
     def __str__(self) -> str:
         return f"{self.period:%Y-%m} — {self.contract or self.description}"

@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Realign to the approved strategy" processRef="Process_tactical-plan-realign" />
   </bpmn:collaboration>
   <bpmn:process id="Process_tactical-plan-realign" isExecutable="false">
-    <bpmn:documentation>Return a revision in deliberation on the previous strategy for realignment; retarget an open draft within the new window, or ask the cycle owner to correct missing correspondences; take the plan in force out of force when the new strategy no longer holds it; and, when the strategy's approval was reused, approve an unchanged draft by reuse.</bpmn:documentation>
+    <bpmn:documentation>Return a revision in deliberation on the previous strategy for realignment; retarget an open draft within the new window, or ask the cycle owner to correct missing correspondences; take the plan in force out of force when the new strategy no longer holds it; and, when the strategy's approval was reused, approve by reuse an unchanged draft that still passes the submission checks.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_tactical_plan_realign_realign" name="Realign to the approved strategy">
-      <bpmn:documentation>Return a revision in deliberation on the previous strategy for realignment; retarget an open draft within the new window, or ask the cycle owner to correct missing correspondences; take the plan in force out of force when the new strategy no longer holds it; and, when the strategy's approval was reused, approve an unchanged draft by reuse.</bpmn:documentation>
+      <bpmn:documentation>Return a revision in deliberation on the previous strategy for realignment; retarget an open draft within the new window, or ask the cycle owner to correct missing correspondences; take the plan in force out of force when the new strategy no longer holds it; and, when the strategy's approval was reused, approve by reuse an unchanged draft that still passes the submission checks.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

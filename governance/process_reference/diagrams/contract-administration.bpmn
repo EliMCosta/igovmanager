@@ -39,7 +39,7 @@
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_import" name="Import contracts from a CSV file" calledElement="Process_contract-administration-import">
-      <bpmn:documentation>Send the CSV file, following the downloadable template and column guidance, for validation. A file already sent before is refused. The staging job normalizes each line and marks it valid, with warnings or invalid. Lines that name a blocked supplier, close or reopen an existing contract, or change a renewal decision or start outside the renewal window are invalid. Review the validated lines and confirm the batch. A batch with invalid lines cannot be confirmed; correct the file and send it again. The import job creates or updates suppliers and contracts, manager and inspector designations by name, and instruments; it recalculates the term and applies the renewal cells. A new contract may arrive already closed; an existing one keeps its open or closed status. A line blocked after validation refuses the whole confirmation.</bpmn:documentation>
+      <bpmn:documentation>Send the CSV file, following the downloadable template and column guidance, for validation. A file already sent before is refused unless its earlier batch failed. The staging job normalizes each line and marks it valid, with warnings or invalid. Lines that name a blocked supplier, close or reopen an existing contract, change a closed contract, match several contracts, renew or start the renewal of an expired contract, change a renewal decision or start outside the renewal window, name an unknown unit while the uploader cannot manage units, or move a contract with dependent records to another unit are invalid. Review the validated lines and confirm the batch. A batch with invalid lines cannot be confirmed; correct the file and send it again. The import job creates or updates suppliers and contracts, manager and inspector designations by name, and instruments; it recalculates the term and applies the renewal cells. A new contract may arrive already closed; an existing one keeps its open or closed status. A line blocked after validation refuses the whole confirmation.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>
@@ -312,7 +312,7 @@
     <bpmn:participant id="contract-administration-import__Pool" name="Import contracts from a CSV file" processRef="Process_contract-administration-import" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-administration-import" isExecutable="false">
-    <bpmn:documentation>Send the CSV file, following the downloadable template and column guidance, for validation. A file already sent before is refused. The staging job normalizes each line and marks it valid, with warnings or invalid. Lines that name a blocked supplier, close or reopen an existing contract, or change a renewal decision or start outside the renewal window are invalid. Review the validated lines and confirm the batch. A batch with invalid lines cannot be confirmed; correct the file and send it again. The import job creates or updates suppliers and contracts, manager and inspector designations by name, and instruments; it recalculates the term and applies the renewal cells. A new contract may arrive already closed; an existing one keeps its open or closed status. A line blocked after validation refuses the whole confirmation.</bpmn:documentation>
+    <bpmn:documentation>Send the CSV file, following the downloadable template and column guidance, for validation. A file already sent before is refused unless its earlier batch failed. The staging job normalizes each line and marks it valid, with warnings or invalid. Lines that name a blocked supplier, close or reopen an existing contract, change a closed contract, match several contracts, renew or start the renewal of an expired contract, change a renewal decision or start outside the renewal window, name an unknown unit while the uploader cannot manage units, or move a contract with dependent records to another unit are invalid. Review the validated lines and confirm the batch. A batch with invalid lines cannot be confirmed; correct the file and send it again. The import job creates or updates suppliers and contracts, manager and inspector designations by name, and instruments; it recalculates the term and applies the renewal cells. A new contract may arrive already closed; an existing one keeps its open or closed status. A line blocked after validation refuses the whole confirmation.</bpmn:documentation>
     <bpmn:laneSet id="contract-administration-import__LaneSet">
       <bpmn:lane id="contract-administration-import__Lane_0" name="Contract manager">
         <bpmn:flowNodeRef>contract-administration-import__Event_start</bpmn:flowNodeRef>
@@ -338,12 +338,12 @@
       <bpmn:outgoing>contract-administration-import__Flow_8</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="contract-administration-import__Activity_contract_administration_import_upload" name="Upload the contract CSV file">
-      <bpmn:documentation>Send the CSV file, following the downloadable template and column guidance, for validation. A file already sent before is refused.</bpmn:documentation>
+      <bpmn:documentation>Send the CSV file, following the downloadable template and column guidance, for validation. A file already sent before is refused unless its earlier batch failed.</bpmn:documentation>
       <bpmn:incoming>contract-administration-import__Flow_8</bpmn:incoming>
       <bpmn:outgoing>contract-administration-import__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:serviceTask id="contract-administration-import__Activity_contract_administration_import_validate" name="Validate the import lines">
-      <bpmn:documentation>The staging job normalizes each line and marks it valid, with warnings or invalid. Lines that name a blocked supplier, close or reopen an existing contract, or change a renewal decision or start outside the renewal window are invalid.</bpmn:documentation>
+      <bpmn:documentation>The staging job normalizes each line and marks it valid, with warnings or invalid. Lines that name a blocked supplier, close or reopen an existing contract, change a closed contract, match several contracts, renew or start the renewal of an expired contract, change a renewal decision or start outside the renewal window, name an unknown unit while the uploader cannot manage units, or move a contract with dependent records to another unit are invalid.</bpmn:documentation>
       <bpmn:incoming>contract-administration-import__Flow_2</bpmn:incoming>
       <bpmn:outgoing>contract-administration-import__Flow_3</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -629,7 +629,7 @@
         <di:waypoint x="420" y="360" />
         <di:waypoint x="580" y="360" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="322" y="194.5" width="88" height="31" />
+          <dc:Bounds x="338" y="194.5" width="72" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="contract-administration-track__Flow_5_di" bpmnElement="contract-administration-track__Flow_5">

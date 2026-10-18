@@ -118,7 +118,7 @@
       <bpmn:outgoing>Flow_23</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_freeze" name="Freeze revision and queue artifacts" calledElement="Process_strategic-plan-freeze">
-      <bpmn:documentation>Freeze the approved or reused revision, supersede the prior revision in force and cancel its open monitoring periods; open the new monitoring periods, mark the demands it covers as planned and queue internal and public artifacts. On a new strategic revision in force, return tactical revisions in deliberation on the previous one for realignment, retarget open tactical drafts within its window or ask the cycle owner to correct missing correspondences, take out of force the tactical plans it no longer holds and, when its own approval was reused, approve unchanged tactical drafts by reuse.</bpmn:documentation>
+      <bpmn:documentation>Freeze the approved or reused revision, supersede the prior revision in force and cancel its open monitoring periods; open the new monitoring periods, mark the demands it covers as planned and queue internal and public artifacts. On a new strategic revision in force, return tactical revisions in deliberation on the previous one for realignment, retarget open tactical drafts within its window or ask the cycle owner to correct missing correspondences, take out of force the tactical plans it no longer holds and, when its own approval was reused, approve by reuse the unchanged tactical drafts that still pass the submission checks.</bpmn:documentation>
       <bpmn:incoming>Flow_23</bpmn:incoming>
       <bpmn:outgoing>Flow_18</bpmn:outgoing>
     </bpmn:callActivity>
@@ -313,7 +313,7 @@
     <bpmn:participant id="strategic-plan-freeze__Pool" name="Freeze revision and queue artifacts" processRef="Process_strategic-plan-freeze" />
   </bpmn:collaboration>
   <bpmn:process id="Process_strategic-plan-freeze" isExecutable="false">
-    <bpmn:documentation>Freeze the approved or reused revision, supersede the prior revision in force and cancel its open monitoring periods; open the new monitoring periods, mark the demands it covers as planned and queue internal and public artifacts. On a new strategic revision in force, return tactical revisions in deliberation on the previous one for realignment, retarget open tactical drafts within its window or ask the cycle owner to correct missing correspondences, take out of force the tactical plans it no longer holds and, when its own approval was reused, approve unchanged tactical drafts by reuse.</bpmn:documentation>
+    <bpmn:documentation>Freeze the approved or reused revision, supersede the prior revision in force and cancel its open monitoring periods; open the new monitoring periods, mark the demands it covers as planned and queue internal and public artifacts. On a new strategic revision in force, return tactical revisions in deliberation on the previous one for realignment, retarget open tactical drafts within its window or ask the cycle owner to correct missing correspondences, take out of force the tactical plans it no longer holds and, when its own approval was reused, approve by reuse the unchanged tactical drafts that still pass the submission checks.</bpmn:documentation>
     <bpmn:laneSet id="strategic-plan-freeze__LaneSet">
       <bpmn:lane id="strategic-plan-freeze__Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>strategic-plan-freeze__Event_start</bpmn:flowNodeRef>
@@ -332,7 +332,7 @@
       <bpmn:outgoing>strategic-plan-freeze__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:serviceTask id="strategic-plan-freeze__Activity_strategic_plan_freeze_realign" name="Realign dependent tactical plans">
-      <bpmn:documentation>On a new strategic revision in force, return tactical revisions in deliberation on the previous one for realignment, retarget open tactical drafts within its window or ask the cycle owner to correct missing correspondences, take out of force the tactical plans it no longer holds and, when its own approval was reused, approve unchanged tactical drafts by reuse.</bpmn:documentation>
+      <bpmn:documentation>On a new strategic revision in force, return tactical revisions in deliberation on the previous one for realignment, retarget open tactical drafts within its window or ask the cycle owner to correct missing correspondences, take out of force the tactical plans it no longer holds and, when its own approval was reused, approve by reuse the unchanged tactical drafts that still pass the submission checks.</bpmn:documentation>
       <bpmn:incoming>strategic-plan-freeze__Flow_2</bpmn:incoming>
       <bpmn:outgoing>strategic-plan-freeze__Flow_3</bpmn:outgoing>
     </bpmn:serviceTask>

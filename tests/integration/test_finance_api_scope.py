@@ -319,7 +319,8 @@ def test_contract_entry_on_another_units_contract_is_refused_like_an_unknown_one
     foreign, missing = pay(foreign_contract.pk), pay(unknown)
 
     assert foreign.status_code == missing.status_code == 400
-    assert "300" not in foreign.content.decode()
+    # Only the detail can carry a balance; it names the requested id, a random UUID that may contain "300".
+    assert "300" not in _detail(foreign).replace(str(foreign_contract.pk), "PK")
     assert _detail(foreign).replace(str(foreign_contract.pk), "PK") == _detail(missing).replace(
         str(unknown), "PK"
     )

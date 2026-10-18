@@ -598,7 +598,7 @@ class Contract(TimeStampedUUIDModel):
 
     def save(self, *args: Any, **kwargs) -> None:
         # Status is the source of truth: active and a closed phase always follow it,
-        # whichever caller (form, API, import, GLPI sync) sets the status.
+        # whichever caller (form, API, import) sets the status.
         self.active = self.status != ContractStatus.CLOSED
         if self.status == ContractStatus.CLOSED:
             self.phase = ContractPhase.CLOSED
@@ -1142,27 +1142,12 @@ class FinancialEntry(TimeStampedUUIDModel):
                     }
                 )
 
-    def _adds_commitment(self) -> bool:
-        """New, moved onto this contract, supplier or type, or raised: anything but keeping or shrinking it."""
-        before = (
-            None
-            if self._state.adding
-            else type(self)
-            .objects.filter(pk=self.pk)
-            .values("contract_id", "supplier_id", "entry_type", "amount")
-            .first()
-        )
-        return (
-            before is None
-            or before["contract_id"] != self.contract_id
-            or before["supplier_id"] != self.supplier_id
-            or before["entry_type"] != self.entry_type
-            or self.amount is None
-            or self.amount > before["amount"]
-        )
-
     def _clean_charges(self) -> None:
-        """Charge commitments, obligations and payments to the plan budget and the appropriation."""
+        """Charge commitments, obligations and payments to the plan budget and the appropriation.
+
+        A recorded entry keeps its LEDGER_FIELDS (clean() refuses any change), so only a new entry is routed;
+        an edit stays where it was charged, even when a later revision of its item names another appropriation.
+        """
         from governance.models import (
             BudgetAppropriation,
             PlanningBudgetItem,
@@ -1182,7 +1167,7 @@ class FinancialEntry(TimeStampedUUIDModel):
             self.contract_id
             and self.entry_type in {FinancialEntryType.COMMITMENT, FinancialEntryType.ADJUSTMENT}
             and self.contract.status == ContractStatus.CLOSED
-            and self._adds_commitment()
+            and self._state.adding
         ):
             raise ValidationError(
                 {
@@ -1212,9 +1197,8 @@ class FinancialEntry(TimeStampedUUIDModel):
                 errors["appropriation"] = gettext("Select the appropriation that this expense charges.")
             if errors:
                 raise ValidationError(errors)
-            # A commitment without a contract is a purchase: a blocked supplier cannot receive a new or
-            # larger one, nor one moved onto it.
-            if self.entry_type == FinancialEntryType.COMMITMENT and self._adds_commitment():
+            # A commitment without a contract is a purchase: a blocked supplier cannot receive a new one.
+            if self.entry_type == FinancialEntryType.COMMITMENT and self._state.adding:
                 try:
                     self.supplier.ensure_can_contract()
                 except ValidationError as exc:
@@ -1231,8 +1215,6 @@ class FinancialEntry(TimeStampedUUIDModel):
             self.appropriation_id = None
         if self.fiscal_year is None:
             return
-        previous = None if self._state.adding else type(self).objects.filter(pk=self.pk).first()
-        unchanged = previous is not None and previous.budget_item_id == self.budget_item_id
         item = None
         if self.contract_id:
             # A contract the revision in force no longer lists commits no more there, but still executes
@@ -1247,7 +1229,7 @@ class FinancialEntry(TimeStampedUUIDModel):
                 fiscal_year=self.fiscal_year, plan_revision__state="APPROVED", action__isnull=False
             ).exclude(plan_revision__plan__kind="STRATEGIC")
         if self.budget_item_id:
-            if not unchanged and not eligible.filter(pk=self.budget_item_id).exists():
+            if self._state.adding and not eligible.filter(pk=self.budget_item_id).exists():
                 raise ValidationError(
                     {
                         "budget_item": gettext(
@@ -1262,15 +1244,8 @@ class FinancialEntry(TimeStampedUUIDModel):
                 raise ValidationError(
                     {"budget_item": gettext("Select a budget item of the entry's fiscal year.")}
                 )
-            # An edit that keeps the item and appropriation stays where it was charged, even when a later
-            # revision of the item names another appropriation: its reversals remain on the original one.
-            kept = unchanged and previous.appropriation_id == self.appropriation_id
-            if item.appropriation_id and not kept and not uncharged:
-                if (
-                    self.appropriation_id
-                    and self.appropriation_id != item.appropriation_id
-                    and not (previous is not None and previous.appropriation_id == self.appropriation_id)
-                ):
+            if item.appropriation_id and self._state.adding and not uncharged:
+                if self.appropriation_id and self.appropriation_id != item.appropriation_id:
                     raise ValidationError(
                         {"appropriation": gettext("The plan budget item charges another appropriation.")}
                     )
@@ -1295,7 +1270,7 @@ class FinancialEntry(TimeStampedUUIDModel):
             and self.contract_id
             and not (item is not None and item.appropriation_id)
             and appropriation.unit_id != self.contract.unit_id
-            and not (previous is not None and previous.appropriation_id == appropriation.pk)
+            and self._state.adding
         ):
             raise ValidationError(
                 {"appropriation": gettext("Select an appropriation of the contract's unit.")}

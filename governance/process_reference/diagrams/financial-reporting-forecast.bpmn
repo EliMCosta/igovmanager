@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Maintain monthly forecasts" processRef="Process_financial-reporting-forecast" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-reporting-forecast" isExecutable="false">
-    <bpmn:documentation>Record contract month overrides or direct expenses with appropriation, supplier and description. Forecasts are expectations, and actual amounts replace them month by month. Remove a forecast that no longer applies; the projection returns to the amount generated for that month.</bpmn:documentation>
+    <bpmn:documentation>Record contract month overrides or direct expenses with appropriation, supplier and description. Forecasts are expectations, and actual amounts replace them month by month. Remove a forecast that no longer applies. Removing a contract month adjustment returns the projection to the amount generated for that month; removing an expected expense without a contract just takes it out of the projection.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Budget manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -31,7 +31,7 @@
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_financial_reporting_forecast_remove" name="Remove a forecast">
-      <bpmn:documentation>Remove a forecast that no longer applies; the projection returns to the amount generated for that month.</bpmn:documentation>
+      <bpmn:documentation>Remove a forecast that no longer applies. Removing a contract month adjustment returns the projection to the amount generated for that month; removing an expected expense without a contract just takes it out of the projection.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:userTask>
@@ -39,8 +39,8 @@
       <bpmn:documentation>Monthly financial forecast</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:endEvent id="Event_end_remove" name="Forecast removed and generated amount restored">
-      <bpmn:documentation>Forecast removed and generated amount restored</bpmn:documentation>
+    <bpmn:endEvent id="Event_end_remove" name="Forecast removed from the projection">
+      <bpmn:documentation>Forecast removed from the projection</bpmn:documentation>
       <bpmn:incoming>Flow_5</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_change" />

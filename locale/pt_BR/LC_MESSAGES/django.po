@@ -58259,8 +58259,8 @@ msgid "Net recognized obligation and payment evidence. Contract entries: contrac
 msgstr "Liquidação líquida e evidência de pagamento. Lançamentos de contrato: fiscalização de contratos ou gestão orçamentária \"create\" na unidade do contrato. Despesas sem contrato: gestão orçamentária \"create\" na unidade da dotação."
 
 msgctxt "process reference"
-msgid "Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed."
-msgstr "Use Estornar na linha do lançamento (na página do contrato para lançamentos de contrato) para registrar um REVERSAL vinculado ao empenho, à liquidação ou ao pagamento original, com data e motivo. Ele herda as vinculações orçamentárias, o favorecido, o exercício e o mês de competência do original, não pode exceder o que ainda não foi estornado e não pode deixar menos empenhado que liquidado nem menos liquidado que pago; estorne primeiro os lançamentos posteriores. É a única correção de valor, tipo, vinculação ou data; o original nunca é editado nem removido."
+msgid "Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot be dated before the original, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed. A reversal cannot itself be reversed: correct a wrong one by recording the original again as a new entry."
+msgstr "Use Estornar na linha do lançamento (na página do contrato para lançamentos de contrato) para registrar um REVERSAL vinculado ao empenho, à liquidação ou ao pagamento original, com data e motivo. Ele herda as vinculações orçamentárias, o favorecido, o exercício e o mês de competência do original, não pode ter data anterior à do original, não pode exceder o que ainda não foi estornado e não pode deixar menos empenhado que liquidado nem menos liquidado que pago; estorne primeiro os lançamentos posteriores. É a única correção de valor, tipo, vinculação ou data; o original nunca é editado nem removido. Um estorno não pode ser estornado: corrija um estorno errado registrando o original de novo como lançamento novo."
 
 msgctxt "process reference"
 msgid "Original entry and correction evidence. Contract entries: contract inspection or budget management \"create\" in the contract unit. Expenses without a contract: budget management \"create\" in the appropriation unit."
@@ -58351,8 +58351,8 @@ msgid "Downloaded export of the filtered entries."
 msgstr "Exportação baixada dos lançamentos filtrados."
 
 msgctxt "process reference"
-msgid "Record contract month overrides or direct expenses with appropriation, supplier and description. Forecasts are expectations, and actual amounts replace them month by month. Remove a forecast that no longer applies; the projection returns to the amount generated for that month."
-msgstr "Registrar substituições mensais do contrato ou despesas diretas com dotação, fornecedor e descrição. As previsões são expectativas, e os valores reais as substituem mês a mês. Remova uma previsão que não se aplica mais; a projeção volta ao valor gerado para aquele mês."
+msgid "Record contract month overrides or direct expenses with appropriation, supplier and description. Forecasts are expectations, and actual amounts replace them month by month. Remove a forecast that no longer applies. Removing a contract month adjustment returns the projection to the amount generated for that month; removing an expected expense without a contract just takes it out of the projection."
+msgstr "Registrar substituições mensais do contrato ou despesas diretas com dotação, fornecedor e descrição. As previsões são expectativas, e os valores reais as substituem mês a mês. Remova uma previsão que não se aplica mais. Remover um ajuste mensal de contrato faz a projeção voltar ao valor gerado para aquele mês; remover uma despesa prevista sem contrato apenas a retira da projeção."
 
 msgctxt "process reference"
 msgid "Forecast change?"
@@ -58375,16 +58375,16 @@ msgid "Expected expense, month and financial scope; budget management \"create\"
 msgstr "Despesa prevista, mês e escopo financeiro; gestão orçamentária \"create\" ou \"update\" na unidade do contrato ou da dotação."
 
 msgctxt "process reference"
-msgid "Remove a forecast that no longer applies; the projection returns to the amount generated for that month."
-msgstr "Remova uma previsão que não se aplica mais; a projeção volta ao valor gerado para aquele mês."
+msgid "Remove a forecast that no longer applies. Removing a contract month adjustment returns the projection to the amount generated for that month; removing an expected expense without a contract just takes it out of the projection."
+msgstr "Remova uma previsão que não se aplica mais. Remover um ajuste mensal de contrato faz a projeção voltar ao valor gerado para aquele mês; remover uma despesa prevista sem contrato apenas a retira da projeção."
 
 msgctxt "process reference"
 msgid "Recorded forecast"
 msgstr "Previsão registrada"
 
 msgctxt "process reference"
-msgid "Forecast removed and generated amount restored"
-msgstr "Previsão removida e valor gerado restabelecido"
+msgid "Forecast removed from the projection"
+msgstr "Previsão removida da projeção"
 
 msgctxt "process reference"
 msgid "A forecast no longer applies."
@@ -58395,8 +58395,8 @@ msgid "Budget management \"delete\" in the unit of the contract or appropriation
 msgstr "Gestão orçamentária \"delete\" na unidade do contrato ou da dotação."
 
 msgctxt "process reference"
-msgid "The projection shows the generated amount for the month again."
-msgstr "A projeção volta a mostrar o valor gerado para o mês."
+msgid "The projection no longer shows the forecast; a removed contract month adjustment gives way to the generated amount again."
+msgstr "A projeção não mostra mais a previsão; um ajuste mensal de contrato removido volta a dar lugar ao valor gerado."
 
 msgctxt "process reference"
 msgid "Use recognition accrual months for accrual, payment dates for cash and expected terms for forecasts. Procurements in progress, not yet contracted or awarded, spread their allocations for the year from their expected start. Respect contract and appropriation read scopes throughout aggregates. On the finance overview, GovTIC flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term."
@@ -64827,8 +64827,8 @@ msgid "Contract status and its audit trail."
 msgstr "Situação do contrato e sua trilha de auditoria."
 
 msgctxt "process reference"
-msgid "Send the CSV file, following the downloadable template and column guidance, for validation. A file already sent before is refused. The staging job normalizes each line and marks it valid, with warnings or invalid. Lines that name a blocked supplier, close or reopen an existing contract, or change a renewal decision or start outside the renewal window are invalid. Review the validated lines and confirm the batch. A batch with invalid lines cannot be confirmed; correct the file and send it again. The import job creates or updates suppliers and contracts, manager and inspector designations by name, and instruments; it recalculates the term and applies the renewal cells. A new contract may arrive already closed; an existing one keeps its open or closed status. A line blocked after validation refuses the whole confirmation."
-msgstr "Envie o arquivo CSV para validação, seguindo o modelo disponível para download e a orientação das colunas. Um arquivo já enviado antes é recusado. A tarefa de preparação normaliza cada linha e a marca como válida, com alertas ou inválida. São inválidas as linhas que indicam fornecedor bloqueado, encerram ou reabrem contrato existente ou alteram decisão ou início de renovação fora da janela de renovação. Revise as linhas validadas e confirme o lote. Um lote com linhas inválidas não pode ser confirmado; corrija o arquivo e envie-o de novo. A tarefa de importação cria ou atualiza fornecedores e contratos, designações de gestor e fiscal por nome e instrumentos; recalcula a vigência e aplica as células de renovação. Um contrato novo pode chegar já encerrado; um existente mantém sua situação de aberto ou encerrado. Uma linha bloqueada após a validação recusa a confirmação inteira."
+msgid "Send the CSV file, following the downloadable template and column guidance, for validation. A file already sent before is refused unless its earlier batch failed. The staging job normalizes each line and marks it valid, with warnings or invalid. Lines that name a blocked supplier, close or reopen an existing contract, change a closed contract, match several contracts, renew or start the renewal of an expired contract, change a renewal decision or start outside the renewal window, name an unknown unit while the uploader cannot manage units, or move a contract with dependent records to another unit are invalid. Review the validated lines and confirm the batch. A batch with invalid lines cannot be confirmed; correct the file and send it again. The import job creates or updates suppliers and contracts, manager and inspector designations by name, and instruments; it recalculates the term and applies the renewal cells. A new contract may arrive already closed; an existing one keeps its open or closed status. A line blocked after validation refuses the whole confirmation."
+msgstr "Envie o arquivo CSV para validação, seguindo o modelo disponível para download e a orientação das colunas. Um arquivo já enviado antes é recusado, salvo se o lote anterior falhou. A tarefa de preparação normaliza cada linha e a marca como válida, com alertas ou inválida. São inválidas as linhas que indicam fornecedor bloqueado, encerram ou reabrem contrato existente, alteram contrato encerrado, correspondem a vários contratos, renovam ou iniciam a renovação de contrato vencido, alteram decisão ou início de renovação fora da janela de renovação, indicam unidade inexistente quando quem envia não pode gerenciar unidades ou movem para outra unidade contrato com registros dependentes. Revise as linhas validadas e confirme o lote. Um lote com linhas inválidas não pode ser confirmado; corrija o arquivo e envie-o de novo. A tarefa de importação cria ou atualiza fornecedores e contratos, designações de gestor e fiscal por nome e instrumentos; recalcula a vigência e aplica as células de renovação. Um contrato novo pode chegar já encerrado; um existente mantém sua situação de aberto ou encerrado. Uma linha bloqueada após a validação recusa a confirmação inteira."
 
 msgctxt "process reference"
 msgid "Contract CSV file"
@@ -64867,8 +64867,8 @@ msgid "Apply the imported contracts"
 msgstr "Aplicar os contratos importados"
 
 msgctxt "process reference"
-msgid "Send the CSV file, following the downloadable template and column guidance, for validation. A file already sent before is refused."
-msgstr "Envie o arquivo CSV para validação, seguindo o modelo disponível para download e a orientação das colunas. Um arquivo já enviado antes é recusado."
+msgid "Send the CSV file, following the downloadable template and column guidance, for validation. A file already sent before is refused unless its earlier batch failed."
+msgstr "Envie o arquivo CSV para validação, seguindo o modelo disponível para download e a orientação das colunas. Um arquivo já enviado antes é recusado, salvo se o lote anterior falhou."
 
 msgctxt "process reference"
 msgid "Stored import batch and queued validation"
@@ -64891,8 +64891,8 @@ msgid "Contract imports"
 msgstr "Importações de contratos"
 
 msgctxt "process reference"
-msgid "The staging job normalizes each line and marks it valid, with warnings or invalid. Lines that name a blocked supplier, close or reopen an existing contract, or change a renewal decision or start outside the renewal window are invalid."
-msgstr "A tarefa de preparação normaliza cada linha e a marca como válida, com alertas ou inválida. São inválidas as linhas que indicam fornecedor bloqueado, encerram ou reabrem contrato existente ou alteram decisão ou início de renovação fora da janela de renovação."
+msgid "The staging job normalizes each line and marks it valid, with warnings or invalid. Lines that name a blocked supplier, close or reopen an existing contract, change a closed contract, match several contracts, renew or start the renewal of an expired contract, change a renewal decision or start outside the renewal window, name an unknown unit while the uploader cannot manage units, or move a contract with dependent records to another unit are invalid."
+msgstr "A tarefa de preparação normaliza cada linha e a marca como válida, com alertas ou inválida. São inválidas as linhas que indicam fornecedor bloqueado, encerram ou reabrem contrato existente, alteram contrato encerrado, correspondem a vários contratos, renovam ou iniciam a renovação de contrato vencido, alteram decisão ou início de renovação fora da janela de renovação, indicam unidade inexistente quando quem envia não pode gerenciar unidades ou movem para outra unidade contrato com registros dependentes."
 
 msgctxt "process reference"
 msgid "Stored import batch"
@@ -65335,8 +65335,8 @@ msgid "Appraised revision in review. Only the assigned recorder, eligible for th
 msgstr "Revisão apreciada em análise final. Só o registrador designado, apto para o órgão aprovador do plano, a registra; a aprovação é recusada se o conteúdo, as evidências técnicas ou a autoridade mudaram."
 
 msgctxt "process reference"
-msgid "Freeze the approved or reused revision, supersede the prior revision in force and cancel its open monitoring periods; open the new monitoring periods, mark the demands it covers as planned and queue internal and public artifacts. On a new strategic revision in force, return tactical revisions in deliberation on the previous one for realignment, retarget open tactical drafts within its window or ask the cycle owner to correct missing correspondences, take out of force the tactical plans it no longer holds and, when its own approval was reused, approve unchanged tactical drafts by reuse."
-msgstr "Congele a revisão aprovada ou reutilizada, substitua a revisão anterior em vigor e cancele seus períodos de acompanhamento abertos; abra os novos períodos de acompanhamento, marque como planejadas as demandas que ela cobre e enfileire os artefatos internos e públicos. Com uma nova revisão estratégica em vigor, devolva para realinhamento as revisões táticas em deliberação sobre a anterior, redirecione para ela os rascunhos táticos abertos dentro de sua janela ou peça ao responsável pelo ciclo que corrija as correspondências ausentes, tire de vigor os planos táticos que ela não mantém mais e, quando a aprovação dela foi reutilizada, aprove por reutilização os rascunhos táticos inalterados."
+msgid "Freeze the approved or reused revision, supersede the prior revision in force and cancel its open monitoring periods; open the new monitoring periods, mark the demands it covers as planned and queue internal and public artifacts. On a new strategic revision in force, return tactical revisions in deliberation on the previous one for realignment, retarget open tactical drafts within its window or ask the cycle owner to correct missing correspondences, take out of force the tactical plans it no longer holds and, when its own approval was reused, approve by reuse the unchanged tactical drafts that still pass the submission checks."
+msgstr "Congele a revisão aprovada ou reutilizada, substitua a revisão anterior em vigor e cancele seus períodos de acompanhamento abertos; abra os novos períodos de acompanhamento, marque como planejadas as demandas que ela cobre e enfileire os artefatos internos e públicos. Com uma nova revisão estratégica em vigor, devolva para realinhamento as revisões táticas em deliberação sobre a anterior, redirecione para ela os rascunhos táticos abertos dentro de sua janela ou peça ao responsável pelo ciclo que corrija as correspondências ausentes, tire de vigor os planos táticos que ela não mantém mais e, quando a aprovação dela foi reutilizada, aprove por reutilização os rascunhos táticos inalterados que ainda passam nas verificações da submissão."
 
 msgctxt "process reference"
 msgid "Realign dependent tactical plans"
@@ -65347,8 +65347,8 @@ msgid "Freeze the approved or reused revision, supersede the prior revision in f
 msgstr "Congele a revisão aprovada ou reutilizada, substitua a revisão anterior em vigor e cancele seus períodos de acompanhamento abertos; abra os novos períodos de acompanhamento, marque como planejadas as demandas que ela cobre e enfileire os artefatos internos e públicos."
 
 msgctxt "process reference"
-msgid "On a new strategic revision in force, return tactical revisions in deliberation on the previous one for realignment, retarget open tactical drafts within its window or ask the cycle owner to correct missing correspondences, take out of force the tactical plans it no longer holds and, when its own approval was reused, approve unchanged tactical drafts by reuse."
-msgstr "Com uma nova revisão estratégica em vigor, devolva para realinhamento as revisões táticas em deliberação sobre a anterior, redirecione para ela os rascunhos táticos abertos dentro de sua janela ou peça ao responsável pelo ciclo que corrija as correspondências ausentes, tire de vigor os planos táticos que ela não mantém mais e, quando a aprovação dela foi reutilizada, aprove por reutilização os rascunhos táticos inalterados."
+msgid "On a new strategic revision in force, return tactical revisions in deliberation on the previous one for realignment, retarget open tactical drafts within its window or ask the cycle owner to correct missing correspondences, take out of force the tactical plans it no longer holds and, when its own approval was reused, approve by reuse the unchanged tactical drafts that still pass the submission checks."
+msgstr "Com uma nova revisão estratégica em vigor, devolva para realinhamento as revisões táticas em deliberação sobre a anterior, redirecione para ela os rascunhos táticos abertos dentro de sua janela ou peça ao responsável pelo ciclo que corrija as correspondências ausentes, tire de vigor os planos táticos que ela não mantém mais e, quando a aprovação dela foi reutilizada, aprove por reutilização os rascunhos táticos inalterados que ainda passam nas verificações da submissão."
 
 msgctxt "process reference"
 msgid "Approved strategic revision and dependent tactical revisions"
@@ -65819,8 +65819,8 @@ msgid "Ready to mark the demand ready for verification: Delivered actions or ser
 msgstr "Pronto para marcar a demanda como pronta para verificação: ações entregues ou encaminhamento ao serviço."
 
 msgctxt "process reference"
-msgid "With a reason, withdraw a demand no longer pursued, or reopen a withdrawn, satisfied or other demand to route it again."
-msgstr "Com motivo, retire uma demanda que não será mais atendida, ou reabra uma demanda retirada, atendida ou outra para encaminhá-la de novo."
+msgid "With a reason, withdraw a demand no longer pursued, or reopen a withdrawn, satisfied or other demand to route it again. A demand cannot be withdrawn while a procurement it leads or joins is still open."
+msgstr "Com motivo, retire uma demanda que não será mais atendida, ou reabra uma demanda retirada, atendida ou outra para encaminhá-la de novo. Uma demanda não pode ser retirada enquanto uma contratação que ela lidera ou integra estiver aberta."
 
 msgctxt "process reference"
 msgid "Demand and the reason for the change"
@@ -66019,8 +66019,8 @@ msgid "Revision in appraisal. Only the assigned recorder, still eligible for the
 msgstr "Revisão em apreciação. Só o registrador designado, ainda apto para o órgão da apreciação, a registra."
 
 msgctxt "process reference"
-msgid "Return a revision in deliberation on the previous strategy for realignment; retarget an open draft within the new window, or ask the cycle owner to correct missing correspondences; take the plan in force out of force when the new strategy no longer holds it; and, when the strategy's approval was reused, approve an unchanged draft by reuse."
-msgstr "Devolva para realinhamento uma revisão em deliberação sobre a estratégia anterior; redirecione um rascunho aberto dentro da nova janela, ou peça ao responsável pelo ciclo que corrija as correspondências ausentes; tire de vigor o plano vigente quando a nova estratégia não o mantiver mais; e, quando a aprovação da estratégia foi reutilizada, aprove por reutilização um rascunho inalterado."
+msgid "Return a revision in deliberation on the previous strategy for realignment; retarget an open draft within the new window, or ask the cycle owner to correct missing correspondences; take the plan in force out of force when the new strategy no longer holds it; and, when the strategy's approval was reused, approve by reuse an unchanged draft that still passes the submission checks."
+msgstr "Devolva para realinhamento uma revisão em deliberação sobre a estratégia anterior; redirecione um rascunho aberto dentro da nova janela, ou peça ao responsável pelo ciclo que corrija as correspondências ausentes; tire de vigor o plano vigente quando a nova estratégia não o mantiver mais; e, quando a aprovação da estratégia foi reutilizada, aprove por reutilização um rascunho inalterado que ainda passe nas verificações da submissão."
 
 msgctxt "process reference"
 msgid "Approved strategic revision and this plan's revisions"

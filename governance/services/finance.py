@@ -366,11 +366,7 @@ def contract_term(contract, instruments) -> tuple[Decimal | None, date | None, d
     whole term (first start to current end), not over the instrument's own period (R5-FIN-01).
     """
     valued = [item for item in instruments if item.value is not None]
-    latest = max(
-        valued,
-        key=lambda item: (item.signed_at or item.start_date or date.min, item.created_at, item.sequence),
-        default=None,
-    )
+    latest = max(valued, key=m.instrument_value_order, default=None)
     starts = [item.start_date for item in instruments if item.start_date]
     start, end = (min(starts) if starts else None), contract.current_end_date
     if latest is None or not start or not end or end < start:
