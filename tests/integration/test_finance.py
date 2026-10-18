@@ -794,6 +794,11 @@ def test_recorded_entries_are_corrected_only_by_reversal(unit, client, user_fact
     assert (
         f"{create}?reversal_of={settlement.pk}" in client.get(reverse("management:finance-entry-list")).text
     )
+    # Reversed in full, as the contract page already shows it: nothing is left to reverse.
+    _direct(supplier, appropriation, "REVERSAL", "80", "EST-2", reversal_of=settlement)
+    listed = client.get(reverse("management:finance-entry-list")).text
+    assert f"{create}?reversal_of={settlement.pk}" not in listed
+    assert f"{create}?reversal_of={commitment.pk}" in listed
     form = client.get(create, {"reversal_of": settlement.pk}).context["form"]
     assert (form.initial["entry_type"], form.initial["reversal_of"]) == ("REVERSAL", str(settlement.pk))
 

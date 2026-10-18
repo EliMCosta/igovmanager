@@ -109,7 +109,12 @@ from governance.services.dashboard import (
     _with_contract_renewal_state,
 )
 from governance.services.export_registry import can_export
-from governance.services.finance import default_fiscal_year, early_execution_warning, payee_key
+from governance.services.finance import (
+    default_fiscal_year,
+    early_execution_warning,
+    mark_fully_reversed,
+    payee_key,
+)
 from governance.services.oversight import (
     approve_contract_review,
     eligible_review_measurements,
@@ -382,14 +387,7 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
     _attach_contract_review_workflows(request.user, performance_reviews)
     ledger = list(contract.financial_entries.all())
     recognized = recognized_by_review(ledger)
-    reversed_by: dict = {}
-    for entry in ledger:
-        if entry.reversal_of_id:
-            reversed_by[entry.reversal_of_id] = (
-                reversed_by.get(entry.reversal_of_id, Decimal("0")) + entry.amount
-            )
-    for entry in ledger:
-        entry.fully_reversed = reversed_by.get(entry.pk, Decimal("0")) >= entry.amount
+    mark_fully_reversed(ledger)
     for review in performance_reviews:
         review.unrecognized = max(review.accepted_amount - recognized.get(review.pk, Decimal("0")), 0)
     # Each instrument restates the global value: show what it changed from the previous one.

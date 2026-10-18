@@ -211,6 +211,19 @@ def net_by(entries, entry_type, *fields) -> dict:
     return {tuple(row[field] for field in fields): row["total"] or ZERO for row in rows}
 
 
+def mark_fully_reversed(entries) -> None:
+    """Set ``fully_reversed`` on each entry: nothing of it is left to reverse."""
+    reversed_by = dict(
+        m.FinancialEntry.objects.filter(reversal_of__in=[entry.pk for entry in entries])
+        .values("reversal_of")
+        .annotate(total=Sum("amount"))
+        .values_list("reversal_of", "total")
+        .order_by()
+    )
+    for entry in entries:
+        entry.fully_reversed = reversed_by.get(entry.pk, ZERO) >= entry.amount
+
+
 def payee_key(contract_id, supplier_id, appropriation_id):
     return ("contract", contract_id) if contract_id else ("direct", supplier_id, appropriation_id)
 

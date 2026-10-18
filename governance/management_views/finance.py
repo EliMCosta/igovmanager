@@ -382,6 +382,7 @@ def entry_list(request: HttpRequest) -> HttpResponse:
     page = _page(
         request, apply_sort(entries, request, ENTRY_SORT_FIELDS, ("-occurred_on", "-created_at", "pk"))
     )
+    finance.mark_fully_reversed(page.object_list)
     # The filter's label names only a supplier the user may read.
     supplier_name = (
         scoped_suppliers(request.user).filter(pk=supplier).values_list("legal_name", flat=True).first()
