@@ -292,7 +292,7 @@ def test_admin_requires_resource_permissions(grant, user_factory, unit, other_un
 
     grant(user, [f"{resource}.read", f"{resource}.update"], unit)
     for scope in (unit, other_unit):
-        obj = SimpleNamespace(unit_id=scope.pk)
+        obj = SimpleNamespace(unit_id=scope.pk, state="DRAFT")
         if model_name == "ContinuityExercise":
             obj = SimpleNamespace(plan=obj)
         assert model_admin.has_view_permission(request, obj) == (scope == unit)

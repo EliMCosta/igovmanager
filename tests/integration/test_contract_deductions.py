@@ -726,3 +726,33 @@ def test_admin_bulk_delete_keeps_an_approved_measurement(client, unit, user_fact
     assert not IndicatorMeasurement.objects.filter(pk=draft.pk).exists()
     assert bulk_delete(approved).status_code == 403
     assert IndicatorMeasurement.objects.filter(pk=approved.pk).exists()
+
+
+def test_admin_keeps_measurements_and_evaluations_in_review_or_approved_read_only(rf, unit, user_factory):
+    from types import SimpleNamespace
+
+    from django.contrib import admin
+
+    from governance.models import MeasurementState, SupplierEvaluation
+    from tests.support.client import staff_user
+
+    inspector, approver, _contract, indicator = _contract_case(unit, user_factory)
+    approved = _approved_measurement(indicator, inspector, approver, value=Decimal("100.00"))
+    request = rf.get("/")
+    request.user = staff_user(user_factory, unit, "GOVERNANCE_MANAGER")
+    measurements = admin.site._registry[IndicatorMeasurement]
+    for state, editable in (
+        (MeasurementState.DRAFT, True),
+        (MeasurementState.RETURNED, True),
+        (MeasurementState.REVIEW, False),
+        (MeasurementState.APPROVED, False),
+    ):
+        approved.state = state
+        assert measurements.has_change_permission(request, approved) is editable, state
+        assert measurements.has_delete_permission(request, approved) is editable, state
+        assert measurements.has_view_permission(request, approved)
+    evaluations = admin.site._registry[SupplierEvaluation]
+    for state, editable in ((MeasurementState.DRAFT, True), (MeasurementState.REVIEW, False)):
+        evaluation = SimpleNamespace(unit_id=unit.pk, state=state)
+        assert evaluations.has_change_permission(request, evaluation) is editable, state
+        assert evaluations.has_delete_permission(request, evaluation) is editable, state

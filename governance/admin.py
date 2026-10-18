@@ -97,7 +97,9 @@ class LockedSaveAdminMixin:
 
 
 class WorkflowReadOnlyMixin(LockedSaveAdminMixin):
-    """The workflow sets these fields; editing them here would bypass reviewer segregation."""
+    """The workflow sets these fields; editing them here would bypass reviewer segregation. As on the pages,
+    only a draft or returned record can be changed or deleted: once submitted, its content is what the reviewer
+    decides on, and changes go through the workflow."""
 
     workflow_fields = (
         "state",
@@ -111,6 +113,16 @@ class WorkflowReadOnlyMixin(LockedSaveAdminMixin):
     )
     author_field = ""
     locked_message = gettext_lazy("Only editable measurements can be changed.")
+
+    def has_change_permission(self, request, obj=None):
+        return self._editable(obj) and super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return self._editable(obj) and super().has_delete_permission(request, obj)
+
+    @staticmethod
+    def _editable(obj):
+        return obj is None or obj.state in (MeasurementState.DRAFT, MeasurementState.RETURNED)
 
     def get_readonly_fields(self, request, obj=None):
         authored = (self.author_field,) if obj is not None and self.author_field else ()
@@ -129,11 +141,6 @@ class WorkflowReadOnlyMixin(LockedSaveAdminMixin):
 class IndicatorMeasurementDataAdmin(WorkflowReadOnlyMixin, IndicatorDataAdmin):
     admin_unit_fields = ("indicator__unit_id",)
     author_field = "measured_by"
-
-    def has_delete_permission(self, request, obj=None):
-        return (obj is None or obj.state != MeasurementState.APPROVED) and super().has_delete_permission(
-            request, obj
-        )
 
 
 class ImportDataAdmin(CapabilityAdminMixin, admin.ModelAdmin):
@@ -378,13 +385,6 @@ class FinancialEntryAdmin(InspectionDataAdmin):
 class ContractPerformanceReviewAdmin(WorkflowReadOnlyMixin, OpenContractAdminMixin, InspectionDataAdmin):
     author_field = "prepared_by"
     locked_message = gettext_lazy("Only editable monitoring records can be changed.")
-
-    def _is_open(self, obj):
-        # As on its page: a draft or returned record of a contract that is not closed. Once submitted, the
-        # content is what the reviewer decides on; changes go through the workflow.
-        return super()._is_open(obj) and (
-            obj is None or obj.state in (MeasurementState.DRAFT, MeasurementState.RETURNED)
-        )
 
 
 admin.site.register(GovernanceSettings, ReferenceDataAdmin)
