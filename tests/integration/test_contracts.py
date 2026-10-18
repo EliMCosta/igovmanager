@@ -1001,3 +1001,92 @@ def test_the_renewal_evaluation_choice_shows_the_average_only_to_evaluation_read
     assert date_format(today - timedelta(days=1), "SHORT_DATE_FORMAT") in page and "average" not in page
     client.force_login(actor)
     assert "average 1.50" in client.get(edit).content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_pending_obligations_of_a_closed_contract_stay_pending_but_leave_tasks_and_the_overview(
+    contract, user_factory
+):
+    """Closing does not waive them (D6): they drop out of the lists until the contract is reopened."""
+    from governance.models import ContractObligation, ObligationStatus
+    from governance.services.contracts import close_contract, reopen_contract
+    from governance.services.dashboard import build_management_dashboard
+    from governance.services.responsibilities import collect_open_responsibilities
+
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    today = timezone.localdate()
+    dormant = ContractObligation.objects.create(
+        contract=contract,
+        title="Release the guarantee",
+        description="d",
+        owner=manager,
+        due_date=today - timedelta(days=10),
+    )
+    live = Contract.objects.create(
+        number="LIVE", year=2026, object="o", supplier=contract.supplier, unit=contract.unit
+    )
+    ContractObligation.objects.create(
+        contract=live, title="Renew the guarantee", description="d", owner=manager, due_date=today - timedelta(days=3)
+    )
+
+    def listed():
+        overview = build_management_dashboard(manager, "", section="portfolio")["priorities"]
+        tasks = collect_open_responsibilities(manager)["tasks"]
+        return (
+            {item["title"] for item in overview if item["domain_key"] == "obrigacoes"},
+            {item["title"] for item in tasks if item["domain_key"] == "obrigacoes"},
+        )
+
+    closed = close_contract(
+        actor=manager, contract=contract, reason="done", objectives="o", lessons_learned="l"
+    )
+    assert listed() == ({"Renew the guarantee"}, {"Renew the guarantee"})
+    dormant.refresh_from_db()
+    assert dormant.status == ObligationStatus.PENDING
+    reopen_contract(actor=manager, contract=closed, reason="Resumed.")
+    both = {"Release the guarantee", "Renew the guarantee"}
+    assert listed() == (both, both)
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_closing_a_contract_settles_its_planning_request_and_leaves_the_new_monitoring_menu(
+    client, contract, unit, user_factory
+):
+    from core.models import AccessRole, Capability, RoleAssignment
+    from core.review import request_subject
+    from governance.services.contracts import close_contract, request_renewal_planning
+
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    planner = user_factory(role=None)
+    planner_role = AccessRole.objects.create(code="PLANNER_TEST", name="Planner")
+    planner_role.capabilities.set(
+        Capability.objects.filter(code__startswith="governance.planning.")
+        | Capability.objects.filter(code__startswith="contracts.records.")
+    )
+    RoleAssignment.objects.create(user=planner, role=planner_role, unit=unit)
+    today = timezone.localdate()
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.ORIGINAL,
+        sequence=0,
+        start_date=today - timedelta(days=265),
+        end_date=today + timedelta(days=100),
+        value=Decimal("1000.00"),
+    )
+    Contract.objects.filter(pk=contract.pk).update(renewal_decision=Decision.NEW_PROCUREMENT)
+    contract.refresh_from_db()
+    assert request_renewal_planning(contract, manager) == [planner]
+    live = Contract.objects.create(
+        number="LIVE", year=2026, object="o", supplier=contract.supplier, unit=unit
+    )
+    close_contract(actor=manager, contract=contract, reason="Done", objectives="Done", lessons_learned="None")
+    assert not Notification.objects.filter(
+        recipient=planner, about=request_subject(contract), read_at=None
+    ).exists()
+
+    client.force_login(manager)
+    page = client.get(reverse("management:contract-review-list")).content.decode()
+    assert reverse("management:contract-review-create", args=[live.pk]) in page
+    assert reverse("management:contract-review-create", args=[contract.pk]) not in page

@@ -127,3 +127,75 @@ def test_topology_inventory_separates_active_nodes_and_visible_relations(
     )
     assert invalid.context["inventory_type"] == "nodes"
     assert invalid.context["filter_total"] == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_change_impact_leaves_out_a_closed_contract_but_keeps_its_supplier(unit, user_factory):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from governance.models import Application, ChangeAssessment, Contract, ReferenceValueKind, Supplier
+    from governance.services.contracts import close_contract
+    from governance.services.oversight import assess_change
+    from tests.support.governance_oversight import join_change_board, reference
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    decider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    join_change_board(unit, owner, decider)
+    supplier = Supplier.objects.create(legal_name="Support Supplier", escalation_contact="call 123")
+    closed = Contract.objects.create(number="T-1", year=2026, object="Support", supplier=supplier, unit=unit)
+    live = Contract.objects.create(number="T-2", year=2026, object="Support", supplier=supplier, unit=unit)
+    business = Service.objects.create(
+        name="Citizen portal", service_type=ServiceType.BUSINESS, description="d", unit=unit
+    )
+    app = Application.objects.create(name="Portal app", description="d", unit=unit)
+    TopologyEdge.objects.create(
+        source=business.topology_node, target=app.topology_node, relation=RelationKind.DEPENDS_ON
+    )
+    for contract in (closed, live):
+        TopologyEdge.objects.create(
+            source=business.topology_node, target=contract.topology_node, relation=RelationKind.SUPPORTED_BY
+        )
+        TopologyEdge.objects.create(
+            source=contract.topology_node, target=supplier.topology_node, relation=RelationKind.PROVIDED_BY
+        )
+    close_contract(actor=manager, contract=closed, reason="done", objectives="o", lessons_learned="l")
+    start = timezone.now() + timedelta(days=1)
+    change = ChangeAssessment.objects.create(
+        title="Patch the portal",
+        description="d",
+        unit=unit,
+        change_type=reference(ReferenceValueKind.CHANGE_TYPE, "NORMAL"),
+        owner=owner,
+        requester=owner,
+        planned_start=start,
+        planned_end=start + timedelta(hours=2),
+        likelihood=2,
+    )
+    change.target_nodes.add(app.topology_node)
+    change = assess_change(change, owner, decider)
+    assert [row["id"] for row in change.impact_snapshot["contracts"]] == [str(live.pk)]
+    assert [row["label"] for row in change.impact_snapshot["suppliers"]] == ["Support Supplier"]
+
+
+@pytest.mark.django_db
+def test_a_blocked_supplier_keeps_its_topology_node_active():
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from governance.models import Supplier
+
+    blocked = Supplier.objects.create(
+        legal_name="Blocked supplier",
+        status="BLOCKED",
+        sanction="BARRED",
+        sanction_reason="Reason",
+        blocked_until=timezone.localdate() + timedelta(days=30),
+    )
+    inactive = Supplier.objects.create(legal_name="Inactive supplier", status="INACTIVE")
+    assert blocked.topology_node.active is True
+    assert inactive.topology_node.active is False

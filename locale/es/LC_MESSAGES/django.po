@@ -70720,3 +70720,7 @@ msgstr "Cambiar preparador"
 
 msgid "New preparer"
 msgstr "Nuevo preparador"
+
+#, python-brace-format
+msgid "The contract closed on {value0}: a receipt can only be dated up to that day."
+msgstr "El contrato se cerró el {value0}: la recepción solo puede tener fecha hasta ese día."

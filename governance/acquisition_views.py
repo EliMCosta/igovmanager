@@ -53,6 +53,7 @@ from governance.acquisition_models import (
 from governance.models import PlanningAction, action_lineage
 from governance.services import acquisition_execution as execution
 from governance.services import acquisitions as service
+from governance.services.contracts import ensure_contract_open
 
 
 def catalog_view(fn):
@@ -319,7 +320,9 @@ def _ensure_can_edit_parent(actor, kind, parent):
 def _can_edit_parent(actor, kind, parent):
     try:
         with transaction.atomic():
-            service.parent_for(actor, kind, parent.pk, write=True)
+            parent = service.parent_for(actor, kind, parent.pk, write=True)
+            if kind == "contract":
+                ensure_contract_open(parent)
         return True
     except (PermissionDenied, ValidationError):
         return False

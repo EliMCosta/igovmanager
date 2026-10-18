@@ -969,3 +969,63 @@ def test_a_follower_holding_the_acceptance_task_gives_it_to_a_manager_once_leads
     reconcile_responsibilities({manager.pk})  # a partial run that does not sync the follower
 
     assert tasks.get().assignee == manager
+
+
+def _close(actor, contract, on=None):
+    from datetime import datetime, time
+    from unittest import mock
+
+    from django.utils import timezone
+
+    from governance.services.contracts import close_contract
+
+    moment = timezone.make_aware(datetime.combine(on, time(12))) if on else timezone.now()
+    with mock.patch.object(timezone, "now", return_value=moment):
+        return close_contract(
+            actor=actor, contract=contract, reason="Delivered.", objectives="Done.", lessons_learned="None."
+        )
+
+
+def test_a_closed_contract_refuses_new_terms_ceilings_items_and_operations(
+    client, actor, reviewer, manager, item, instrument
+):
+    formalize(manager, item, instrument)
+    entry = receipt(reviewer, item)
+    _close(manager, item.contract)
+    bounds = {"unit": "unit", "minimum_state": "NONE", "maximum_state": "NONE", "amount_state": "NONE"}
+    refused = (
+        lambda: service.supply_terms(manager, item, command(instrument=instrument, **bounds)),
+        lambda: service.contract_ceiling(manager, item, command(instrument=instrument, amount_state="NONE")),
+        lambda: service.operate(manager, item, command(status="SUSPENDED")),
+        lambda: catalog_service.save_item(
+            actor,
+            AcquisitionItem(),
+            {"contract": item.contract, "original_item": item.original_item, "reference_date": DAY},
+        ),
+        lambda: catalog_service.save_item(actor, item, {"description": "Edited after closing"}),
+    )
+    with translation.override("en"):
+        for attempt in refused:
+            with pytest.raises(ValidationError, match="Closed contracts are read-only"):
+                attempt()
+    assert item.supply_terms.count() == 1 and not item.operations.exists()
+    assert AcquisitionItem.objects.filter(contract=item.contract).count() == 1
+    # The ledger of what was already received keeps settling.
+    service.accept(manager, item, entry, command(evidence="Acceptance term"))
+    service.reverse(manager, item, entry, command())
+
+    client.force_login(manager)
+    page = client.get(f"{reverse('management:acquisition-items')}?contract={item.contract_id}")
+    assert page.context["can_edit"] is False
+    detail = client.get(reverse("management:acquisition-item-detail", args=[item.pk])).content.decode()
+    for path in ("supply-terms", "contract-ceiling", "operations"):
+        assert reverse("management:acquisition-execution-command", args=[item.pk, path]) not in detail
+
+
+def test_a_closed_contract_takes_receipts_dated_up_to_its_closing_day(reviewer, manager, item, instrument):
+    formalize(manager, item, instrument)
+    _close(manager, item.contract, on=date(2026, 1, 20))
+    assert receipt(reviewer, item, effective_on=date(2026, 1, 20)).quantity == 2
+    with translation.override("en"), pytest.raises(ValidationError, match="closed on"):
+        receipt(reviewer, item, effective_on=date(2026, 1, 21))
+    assert item.consumptions.count() == 1

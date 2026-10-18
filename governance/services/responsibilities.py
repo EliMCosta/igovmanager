@@ -1831,6 +1831,8 @@ def collect_open_responsibilities(
     records["obligations"] = list(
         ContractObligation.objects.filter(
             contract_id__in=contract_queryset.order_by().values("pk"),
+            # A closed contract's pending obligations stay dormant until it is reopened (D6).
+            contract__active=True,
             owner=user,
             status=ObligationStatus.PENDING,
         ).select_related("contract__unit")

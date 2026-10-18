@@ -527,6 +527,9 @@ def test_reopened_old_acquisition_gets_current_classification(actor, catalog, co
     contract.save()
     second = publish_rows(actor, catalog, [row(group="02")])
     assert not item.compatibilities.filter(version=second).exists()
+    # A closed contract takes no operational events (D2): its item reopens with the contract.
+    contract.status = "NORMAL"
+    contract.save()
     operate(actor, item, "OPEN", date(2022, 1, 2))
     service.reconcile_item(item.pk)
     assert item.compatibilities.get(version=second).result == "AUTOMATIC"

@@ -648,7 +648,8 @@ def _contract_overview(*, horizon, resource_unit_ids, selected_unit, service_que
         else []
     )
 
-    contract_ids = contract_queryset.order_by().values("pk")
+    # A closed contract's pending obligations stay dormant until it is reopened (D6).
+    contract_ids = contract_queryset.filter(active=True).order_by().values("pk")
     obligation_queryset = ContractObligation.objects.filter(contract_id__in=contract_ids)
     pending_obligation_filter = Q(status=ObligationStatus.PENDING)
     obligations = _bounded_records(

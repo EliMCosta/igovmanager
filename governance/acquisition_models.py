@@ -443,6 +443,11 @@ class AcquisitionItem(AcquisitionBounds, TimeStampedUUIDModel):
         from work.project_services import lock_graph
 
         lock_graph()
+        if self.contract_id:
+            from governance.models import Contract
+            from governance.services.contracts import ensure_contract_open
+
+            ensure_contract_open(Contract.objects.select_for_update().get(pk=self.contract_id))
         if self.action_id:
             from governance.models import ICTPlanRevision
 

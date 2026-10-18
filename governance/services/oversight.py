@@ -294,6 +294,8 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
     ).values_list("descendant_id", flat=True)
     support_nodes = list(
         visible_nodes.filter(pk__in=reachable_ids)
+        # A closed contract no longer supports anything; its supplier may still, through others.
+        .exclude(kind=NodeKind.CONTRACT, active=False)
         .select_related("contract", "supplier", "contract__supplier")
         .order_by("kind", "label")
     )

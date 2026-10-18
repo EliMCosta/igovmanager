@@ -909,11 +909,15 @@ def contract_review_list(request: HttpRequest) -> HttpResponse:
 
     page = _page(request, apply_sort(reviews, request, CONTRACT_REVIEW_SORT_FIELDS))
     _attach_contract_review_workflows(request.user, page.object_list)
-    eligible_contracts = scope_queryset(
-        visible_contracts,
-        request.user,
-        roles=_action_capabilities(CONTRACT_WRITE_ROLES, "create"),
-    ).order_by("number", "year")
+    eligible_contracts = (
+        scope_queryset(
+            visible_contracts,
+            request.user,
+            roles=_action_capabilities(CONTRACT_WRITE_ROLES, "create"),
+        )
+        .exclude(status=ContractStatus.CLOSED)
+        .order_by("number", "year")
+    )
     units = OrganizationUnit.objects.filter(
         pk__in=visible_contracts.values("unit_id"),
         active=True,

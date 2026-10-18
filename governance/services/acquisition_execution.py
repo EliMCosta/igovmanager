@@ -13,7 +13,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from core.localization import localized_number
+from core.localization import format_date, localized_number
 from core.models import BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability
 from core.review import notify, record_transition
@@ -51,6 +51,12 @@ def authorize(actor, item, operation):
         # The contract reviewer receives; the contract manager does everything else.
         receiving = operation == "consume"
         parent = catalog.parent_for(actor, "contract", item.contract_id, write=not receiving)
+        if operation in ("terms", "operate"):
+            # A closed contract takes no new terms, ceilings or events; acceptance and reversal settle what
+            # it received, and consume checks the receipt date against the closing (D2).
+            from governance.services.contracts import ensure_contract_open
+
+            ensure_contract_open(parent)
         unit_id = str(parent.unit_id)
         if receiving and not has_action_capability(
             actor, CapabilityCode.CONTRACTS_INSPECT, "create", unit_id=unit_id
@@ -335,6 +341,20 @@ def consume(actor, item, values):
         return previous
     if values["effective_on"] > timezone.localdate():
         raise ValidationError(_("A receipt or acceptance cannot be in the future."))
+    if contract.is_closed:
+        # A receipt the closing missed may still be recorded, dated up to the closing day (D2).
+        from governance.services.contracts import ensure_contract_open, last_close
+
+        closing = last_close(contract)
+        if closing is None:
+            ensure_contract_open(contract)
+        closed_on = timezone.localdate(closing.occurred_at)
+        if values["effective_on"] > closed_on:
+            raise ValidationError(
+                _("The contract closed on {value0}: a receipt can only be dated up to that day.").format(
+                    value0=format_date(closed_on)
+                )
+            )
     if values["effective_on"] >= timezone.localdate() and (
         not contract.active or contract.status in ("SUSPENDED", "CLOSED")
     ):

@@ -121,7 +121,8 @@ def sync_supplier_node(sender, instance: Supplier, **kwargs) -> None:
         defaults={
             "kind": NodeKind.SUPPLIER,
             "label": instance.legal_name,
-            "active": instance.status == "ACTIVE",
+            # A blocked supplier still supports what it supplies (D13); only an inactive one is retired.
+            "active": instance.status != "INACTIVE",
         },
     )
 

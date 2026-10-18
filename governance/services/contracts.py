@@ -961,10 +961,24 @@ def close_contract(
         "CLOSE",
         metadata={"from": previous, "previous_phase": previous_phase, "reason": reason},
     )
+    from core.review import request_subject, settle_requests
     from work.flows import cancel_for_subject
 
     cancel_for_subject("contract-renewal", contract.pk, actor=actor, reason=reason)
+    # Nobody acts on a closed contract until it is reopened: its open action requests are settled.
+    settle_requests(request_subject(contract))
     return contract
+
+
+def last_close(contract: Contract):
+    """The audit event of the contract's latest closing, or None (e.g. closed directly by the CSV import)."""
+    return (
+        AuditEvent.objects.filter(
+            object_type=contract._meta.label_lower, object_id=str(contract.pk), action="WORKFLOW_CLOSE"
+        )
+        .order_by("-occurred_at")
+        .first()
+    )
 
 
 @transaction.atomic
@@ -985,14 +999,8 @@ def reopen_contract(*, actor, contract: Contract, reason: str) -> Contract:
     # otherwise recalculate()'s guard would leave it stuck there. Restore whatever phase the
     # contract was in right before it was closed (recorded on the CLOSE audit event), falling
     # back to Execution when there is none (e.g. a contract closed directly by the CSV import).
-    last_close = (
-        AuditEvent.objects.filter(
-            object_type=contract._meta.label_lower, object_id=str(contract.pk), action="WORKFLOW_CLOSE"
-        )
-        .order_by("-occurred_at")
-        .first()
-    )
-    restored_phase = last_close.metadata.get("previous_phase") if last_close else None
+    closing = last_close(contract)
+    restored_phase = closing.metadata.get("previous_phase") if closing else None
     if restored_phase not in ContractPhase.values:
         restored_phase = ContractPhase.EXECUTION
     contract.phase = restored_phase
