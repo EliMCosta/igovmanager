@@ -32,7 +32,7 @@
         <div class="public-summary-value">
           <dt>{% translate "Total value of published contracts" %}</dt>
           <dd>{{ portfolio_value|money }}</dd>
-          {% if portfolio_value_cap %}<dd class="catalog-meta">{% blocktranslate with count=portfolio_value_cap %}Adds up only the first {{ count }} published contracts.{% endblocktranslate %}</dd>{% endif %}
+          {% if portfolio_value_cap %}<dd class="catalog-meta">{% blocktranslate with count=portfolio_value_cap|localized_number %}Adds up only the first {{ count }} published contracts.{% endblocktranslate %}</dd>{% endif %}
         </div>
         <div><dt>{% translate "Featured services" %}</dt><dd>{{ counts.services }}</dd></div>
         <div><dt>{% translate "Published processes" %}</dt><dd>{{ counts.processes }}</dd></div>

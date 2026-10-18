@@ -629,6 +629,7 @@ def test_scheduler_enqueues_each_periodic_key_once_with_a_registered_handler():
     assert set(job_types) | {"release.dispatch"} <= set(handlers)
 
     assert "bpms.start_timers" in job_types
+    assert "export.purge" in job_types
     for job_type, key in (("bpms.purge", "bpms-purge"), ("bpms.date_starts", "bpms-date-starts")):
         daily = BackgroundJob.objects.get(job_type=job_type)  # once a day
         assert daily.unique_key == f"{key}:{timezone.localdate(now).isoformat()}"

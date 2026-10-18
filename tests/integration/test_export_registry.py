@@ -333,7 +333,7 @@ def test_spreadsheet_cells_keep_plain_numbers_and_neutralize_the_rest(value, exp
 
 
 def test_the_daily_job_clears_the_file_of_an_expired_export_and_keeps_its_record(
-    unit, other_unit, user_factory
+    client, unit, other_unit, user_factory
 ):
     from datetime import timedelta
 
@@ -353,6 +353,9 @@ def test_the_daily_job_clears_the_file_of_an_expired_export_and_keeps_its_record
     expired.refresh_from_db()
     live.refresh_from_db()
     assert expired.content is None and not expired.available
+    client.force_login(manager)
+    gone = client.get(reverse("management:export-download", args=[expired.pk]))
+    assert (gone.status_code, gone.content.decode()) == (410, "Export expired.")
     assert expired.filename and expired.parameters["exported_ids"]
     assert live.content and live.available
     assert handlers["export.purge"]({}) == {"exports": 0}

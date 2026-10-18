@@ -185,5 +185,10 @@ def test_the_palette_lists_the_exact_number_then_open_contracts_before_closed_on
     Contract.objects.filter(pk=current.pk).update(current_end_date=today + timedelta(days=200))
 
     assert [label for label, *_ in _contracts(manager, "Alpha")][0].startswith("NEW-1")
-    # An exact number outranks everything else.
-    assert [label for label, *_ in _contracts(manager, "OLD-3")][0].startswith("OLD-3")
+    # An exact number outranks an open contract whose number only contains it.
+    longer = Contract.objects.create(
+        number="OLD-30", year=today.year, object="Other", supplier=supplier, unit=unit
+    )
+    Contract.objects.filter(pk=longer.pk).update(current_end_date=today + timedelta(days=300))
+    labels = [label for label, *_ in _contracts(manager, "OLD-3")]
+    assert labels[0].startswith("OLD-3/") and labels[1].startswith("OLD-30")

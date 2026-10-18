@@ -24,7 +24,7 @@
     <button class="ui-button ui-button-primary" type="submit" aria-label="{% translate "Search" %}">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
   </form>
   {% if search_error %}<div class="ui-alert ui-alert-danger" role="alert">{{ search_error }}</div>{% endif %}
-  {% if truncated %}<div class="ui-alert ui-alert-warning" role="status">{% blocktranslate with count=max_results %}Only the first {{ count }} matches are listed. Narrow the search to see the others.{% endblocktranslate %}</div>{% endif %}
+  {% if truncated %}<div class="ui-alert ui-alert-warning" role="status">{% blocktranslate with count=max_results|localized_number %}Only the first {{ count }} matches are listed. Narrow the search to see the others.{% endblocktranslate %}</div>{% endif %}
   <p class="catalog-meta">
     <strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %}{% if query %} <a href="?">{% translate "Clear search" %}</a>{% endif %}
   </p>

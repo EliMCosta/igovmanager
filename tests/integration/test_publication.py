@@ -1348,6 +1348,11 @@ def test_a_status_stored_as_an_older_label_still_reads_and_compares_as_its_code(
         assert payload_label("status", "Andamento normal", "CONTRACT") == ContractStatus.NORMAL.label
         assert payload_code("status", "Activo", "SUPPLIER") == payload_code("status", "ACTIVE", "SUPPLIER")
         # A value that is no known label or code is shown as stored.
+        # Labels the status had before they were renamed.
+        assert payload_label("status", "Encerrada", "CONTRACT") == ContractStatus.CLOSED.label
+        assert payload_label("status", "Cerrado", "CONTRACT") == ContractStatus.CLOSED.label
+        assert payload_label("status", "Bloqueada", "SUPPLIER") == SupplierStatus.BLOCKED.label
+        assert payload_label("status", "Bloqueados", "SUPPLIER") == SupplierStatus.BLOCKED.label
         assert payload_label("status", "Something else", "CONTRACT") == "Something else"
         assert payload_label("status", "Ativo", "PAGE") == "Ativo"
 

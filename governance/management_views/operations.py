@@ -441,10 +441,12 @@ def export_download(request: HttpRequest, pk) -> HttpResponse:
 
     if not module_enabled(request, export.resource):
         raise PermissionDenied
-    if export.status != ExportStatus.READY or not export.content:
+    if export.status != ExportStatus.READY:
         raise Http404
     if export.expires_at and export.expires_at < timezone.now():
         return HttpResponse(gettext("Export expired."), status=410)
+    if not export.content:
+        raise Http404
     if not can_download_export(export, request.user):
         raise PermissionDenied
     export.downloaded_at = timezone.now()

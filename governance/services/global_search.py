@@ -30,6 +30,11 @@ class SearchProvider:
     search: Callable
 
 
+def _in_default_order(queryset):
+    """The model's own order with the key as the tie-break: slicing it gives the same rows every time."""
+    return queryset.order_by(*queryset.model._meta.ordering, "pk")
+
+
 def _tasks(user, query):
     from work.models import Task
     from work.permissions import task_queryset_for_user
@@ -47,11 +52,11 @@ def _tasks(user, query):
 def _projects(user, query):
     from work.permissions import project_queryset_for_user
 
-    projects = (
-        project_queryset_for_user(user, detail=True)
-        .filter(Q(code__icontains=query) | Q(title__icontains=query))
-        .order_by("code", "pk")[:RESULTS_PER_TYPE]
-    )
+    projects = _in_default_order(
+        project_queryset_for_user(user, detail=True).filter(
+            Q(code__icontains=query) | Q(title__icontains=query)
+        )
+    )[:RESULTS_PER_TYPE]
     return [
         (f"{project.code} — {project.title}", reverse("management:project-detail", args=[project.pk]))
         for project in projects
@@ -88,11 +93,11 @@ def _contracts(user, query):
 def _suppliers(user, query):
     from governance.services.contracts import scoped_suppliers
 
-    suppliers = (
-        scoped_suppliers(user)
-        .filter(Q(legal_name__icontains=query) | Q(trade_name__icontains=query) | Q(tax_id__icontains=query))
-        .order_by("legal_name", "pk")[:RESULTS_PER_TYPE]
-    )
+    suppliers = _in_default_order(
+        scoped_suppliers(user).filter(
+            Q(legal_name__icontains=query) | Q(trade_name__icontains=query) | Q(tax_id__icontains=query)
+        )
+    )[:RESULTS_PER_TYPE]
     return [
         (supplier.legal_name, reverse("management:supplier-detail", args=[supplier.pk]))
         for supplier in suppliers
@@ -112,11 +117,9 @@ def _appropriations(user, query):
 def _risks(user, query):
     from governance.services.institutional_risks import visible_risks
 
-    risks = (
-        visible_risks(user)
-        .filter(Q(code__icontains=query) | Q(title__icontains=query))
-        .order_by("code", "pk")[:RESULTS_PER_TYPE]
-    )
+    risks = _in_default_order(
+        visible_risks(user).filter(Q(code__icontains=query) | Q(title__icontains=query))
+    )[:RESULTS_PER_TYPE]
     return [
         (f"{risk.code} — {risk.title}", reverse("management:risk-detail", args=[risk.pk])) for risk in risks
     ]
@@ -126,9 +129,9 @@ def _services(user, query):
     from core.permissions import authorized_queryset
     from governance.models import Service
 
-    services = authorized_queryset(Service.objects.filter(name__icontains=query), user).order_by(
-        "name", "pk"
-    )[:RESULTS_PER_TYPE]
+    services = _in_default_order(authorized_queryset(Service.objects.filter(name__icontains=query), user))[
+        :RESULTS_PER_TYPE
+    ]
     return [(service.name, reverse("management:service-detail", args=[service.pk])) for service in services]
 
 
@@ -139,8 +142,8 @@ def _findings(user, query):
         scoped_findings(user)
         .filter(Q(title__icontains=query) | Q(reference__icontains=query))
         .select_related("assessment__campaign", "assessment__program_control__control")
-        .order_by("title", "pk")[:RESULTS_PER_TYPE]
     )
+    findings = _in_default_order(findings)[:RESULTS_PER_TYPE]
     return [
         (finding.display_title, reverse("compliance:finding-detail", args=[finding.pk]))
         for finding in findings
@@ -176,11 +179,11 @@ def _campaigns(user, query):
 def _external_audits(user, query):
     from compliance.permissions import scoped_external_audit_engagements
 
-    engagements = (
-        scoped_external_audit_engagements(user)
-        .filter(Q(reference__icontains=query) | Q(title__icontains=query) | Q(audit_firm__icontains=query))
-        .order_by("reference", "pk")[:RESULTS_PER_TYPE]
-    )
+    engagements = _in_default_order(
+        scoped_external_audit_engagements(user).filter(
+            Q(reference__icontains=query) | Q(title__icontains=query) | Q(audit_firm__icontains=query)
+        )
+    )[:RESULTS_PER_TYPE]
     return [
         (
             f"{engagement.reference} — {engagement.title}",
@@ -193,11 +196,11 @@ def _external_audits(user, query):
 def _diligences(user, query):
     from compliance.permissions import scoped_external_audit_diligences
 
-    diligences = (
-        scoped_external_audit_diligences(user)
-        .filter(Q(reference__icontains=query) | Q(title__icontains=query))
-        .order_by("reference", "pk")[:RESULTS_PER_TYPE]
-    )
+    diligences = _in_default_order(
+        scoped_external_audit_diligences(user).filter(
+            Q(reference__icontains=query) | Q(title__icontains=query)
+        )
+    )[:RESULTS_PER_TYPE]
     return [
         (
             f"{diligence.engagement.reference} · {diligence.reference} — {diligence.title}",
@@ -221,7 +224,7 @@ def _grc_reports(user, query):
     # are checked; a readable report behind them needs a SQL form of can_read_report.
     readable = (
         report
-        for report in reports.order_by("-period_end", "-created_at")[:50]
+        for report in reports.order_by("-period_end", "-created_at", "pk")[:50]
         if can_read_report(user, report)
     )
     return [

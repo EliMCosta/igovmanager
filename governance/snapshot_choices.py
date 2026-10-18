@@ -16,11 +16,19 @@ HISTORICAL_CHOICE_CODES = {
         "Em retirada": "RETIRING",
         "Retirado": "RETIRED",
     },
-    "SupplierStatus": {"Ativo": "ACTIVE", "Inativo": "INACTIVE", "Impedido": "BLOCKED"},
+    "SupplierStatus": {
+        "Ativo": "ACTIVE",
+        "Inativo": "INACTIVE",
+        "Impedido": "BLOCKED",
+        "Bloqueada": "BLOCKED",
+        "Bloqueados": "BLOCKED",
+    },
     # Renewal statuses were split out of the lifecycle; those contracts were active.
     "ContractStatus": {
         "Andamento normal": "NORMAL",
         "Encerrado": "CLOSED",
+        "Encerrada": "CLOSED",
+        "Cerrado": "CLOSED",
         "Suspenso": "SUSPENDED",
         "RENEWING": "NORMAL",
         "NEW_PROCUREMENT": "NORMAL",
