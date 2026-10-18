@@ -637,6 +637,15 @@ class Contract(TimeStampedUUIDModel):
             update_fields=["current_value", "current_end_date", "phase", "updated_at"]
             + (["renewal_decision", "renewal_evaluation", "renewal_started_at"] if extended else [])
         )
+        if extended:
+            from governance.models.oversight import ObligationStatus
+
+            # A fulfilled recurring obligation whose next occurrence fell beyond the old term gets it now.
+            for obligation in self.obligations.filter(
+                status=ObligationStatus.COMPLIANT, frequency__isnull=False, next_occurrence__isnull=True
+            ).select_related("frequency"):
+                obligation.contract = self
+                obligation.schedule_next_occurrence()
 
     def __str__(self) -> str:
         return f"{self.display_number} — {self.supplier.legal_name}"

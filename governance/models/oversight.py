@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import secrets
-from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -412,9 +411,18 @@ class ContractObligation(TimeStampedUUIDModel):
             "frequency",
         )
         previous = (
-            type(self).objects.filter(pk=self.pk).values("status", "owner_id").first() if self.pk else None
+            type(self)
+            .objects.filter(pk=self.pk)
+            .values("status", "owner_id", "evidence_url", "notes")
+            .first()
+            if self.pk
+            else None
         )
         previous_status = previous["status"] if previous else None
+        if self.recurrence_months and not self.due_date:
+            raise ValidationError(
+                {"due_date": gettext("Set the deadline of a recurring obligation: the next one follows it.")}
+            )
         # The owner updates the compliance, so a new owner needs inspection update in the contract unit.
         if (
             self.owner_id
@@ -437,13 +445,16 @@ class ContractObligation(TimeStampedUUIDModel):
                     )
                 }
             )
-        # Only a status change is checked, so records closed before this rule stay editable.
-        if self.status != previous_status:
-            if self.status == ObligationStatus.COMPLIANT and not self.evidence_url:
+        # A status change needs the proof; afterwards the proof cannot be cleared. Records closed before this
+        # rule, with no proof stored, stay editable.
+        changed = self.status != previous_status
+        if self.status == ObligationStatus.COMPLIANT and not self.evidence_url:
+            if changed or previous["evidence_url"]:
                 raise ValidationError(
                     {"evidence_url": gettext("Link the evidence that the obligation was fulfilled.")}
                 )
-            if self.status == ObligationStatus.WAIVED and not self.notes.strip():
+        if self.status == ObligationStatus.WAIVED and not self.notes.strip():
+            if changed or previous["notes"].strip():
                 raise ValidationError(
                     {"notes": gettext("Explain in the notes why the obligation was waived.")}
                 )
@@ -482,11 +493,12 @@ class ContractObligation(TimeStampedUUIDModel):
         months = self.recurrence_months
         if not months or not self.due_date:
             return None
-        next_due = self.due_date + relativedelta(months=months)
-        # A duty due at month end stays at month end (31 Mar → 30 Jun → 30 Sep → 31 Dec).
-        if (self.due_date + timedelta(days=1)).month != self.due_date.month:
-            next_due += relativedelta(day=31)
-        return next_due
+        # Every occurrence keeps the day of the first one, cut to the month's last day when it is shorter
+        # (31 Mar → 30 Jun → 30 Sep → 31 Dec; 30 Jan → 28 Feb → 30 Mar).
+        anchor = self
+        while anchor.previous_occurrence_id:
+            anchor = anchor.previous_occurrence
+        return self.due_date + relativedelta(months=months, day=(anchor.due_date or self.due_date).day)
 
     def schedule_next_occurrence(self):
         """A fulfilled recurring duty (guarantee, clearance certificate) comes back as the next pending one."""

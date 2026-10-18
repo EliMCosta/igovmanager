@@ -465,7 +465,7 @@
             <td data-label="{% translate "Period" %}">{{ item.get_kind_display }} · {{ item.period_label }}</td>
             <td data-label="{% translate "Ready by" %}">{{ item.prepared_by.get_full_name|default:item.prepared_by.username }}</td>
             <td data-label="{% translate "Gross value" %}" class="ui-cell-numeric">{{ item.gross_amount|money }}</td>
-            <td data-label="{% translate "Deduction" %}" class="ui-cell-numeric">{{ item.calculated_deduction_amount|money }}</td>
+            <td data-label="{% translate "Deduction" %}" class="ui-cell-numeric">{% if item.recommendation == 'REJECT' %}—{% else %}{{ item.calculated_deduction_amount|money }}{% endif %}</td>
             <td data-label="{% translate "Accepted value" %}" class="ui-cell-numeric">{{ item.accepted_amount|money }}</td>
             <td data-label="{% translate "Recommendation" %}">{{ item.get_recommendation_display }}</td>
             <td data-label="{% translate "SLA attainment" %}" class="ui-cell-numeric">
@@ -483,7 +483,7 @@
               {% url 'management:contract-review-reassign-preparer' item.pk as reassign_preparer_url %}
               {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url reassign_preparer_url=reassign_preparer_url csrf_token=csrf_token only %}
               {% if item.workflow.can_edit %}{% module_link "management:contract-review-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:contract-review-delete' item.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Delete this monitoring record?" %}">{% translate "Delete" %}</button></form>{% endmodule_link %}{% endif %}
-              {% if can_record_financial and item.state == 'APPROVED' %}{% if item.unrecognized > 0 %}{% module_link "management:financial-create" %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}?review={{ item.pk }}{% endscope_link %}">{% translate "Record settlement" %}</a>{% endmodule_link %}{% else %}<span class="text-sm text-muted">{% translate "Accepted amount recognized" %}</span>{% endif %}{% endif %}
+              {% if can_record_financial and item.state == 'APPROVED' %}{% if item.unrecognized > 0 %}{% module_link "management:financial-create" %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}?review={{ item.pk }}{% endscope_link %}">{% translate "Record settlement" %}</a>{% endmodule_link %}{% elif item.recommendation != 'REJECT' %}<span class="text-sm text-muted">{% translate "Accepted amount recognized" %}</span>{% endif %}{% endif %}
             </td>
           </tr>
           <tr class="workflow-note-row">

@@ -1,18 +1,27 @@
-from datetime import date
+from datetime import date, timedelta
+from decimal import Decimal
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
-from governance.models import Contract, ContractObligation, ReferenceValue, Supplier
+from governance.models import (
+    Contract,
+    ContractInstrument,
+    ContractObligation,
+    InstrumentType,
+    ReferenceValue,
+    Supplier,
+)
 
 pytestmark = pytest.mark.django_db
 
 
-def _obligation(unit, code="QUARTERLY", **kwargs):
+def _obligation(unit, code="QUARTERLY", due_date=date(2026, 3, 31), **kwargs):
     frequency, _ = ReferenceValue.objects.get_or_create(
         kind="OBLIGATION_FREQUENCY", code=code, defaults={"label": code}
     )
-    contract = Contract.objects.create(
+    contract = Contract.objects.filter(number="1", year=2026).first() or Contract.objects.create(
         number="1", year=2026, object="Obj", supplier=Supplier.objects.create(legal_name="S"), unit=unit
     )
     return ContractObligation.objects.create(
@@ -20,7 +29,7 @@ def _obligation(unit, code="QUARTERLY", **kwargs):
         title="Guarantee renewal",
         description="Renew the performance guarantee",
         frequency=frequency,
-        due_date=date(2026, 3, 31),
+        due_date=due_date,
         **kwargs,
     )
 
@@ -73,3 +82,92 @@ def test_undoing_a_fulfilment_withdraws_the_untouched_next_occurrence(unit):
     obligation.status = "PENDING"
     obligation.save()
     assert not ContractObligation.objects.filter(previous_occurrence=obligation).exists()
+
+
+def _fulfil(obligation):
+    obligation.status = "COMPLIANT"
+    obligation.evidence_url = "https://docs.example/x.pdf"
+    obligation.save()
+    return ContractObligation.objects.get(previous_occurrence=obligation)
+
+
+@pytest.mark.parametrize(
+    ("code", "first", "expected"),
+    [
+        ("MONTHLY", date(2027, 1, 28), [date(2027, 2, 28), date(2027, 3, 28), date(2027, 4, 28)]),
+        ("MONTHLY", date(2026, 1, 30), [date(2026, 2, 28), date(2026, 3, 30), date(2026, 4, 30)]),
+        ("MONTHLY", date(2026, 1, 31), [date(2026, 2, 28), date(2026, 3, 31), date(2026, 4, 30)]),
+        ("ANNUAL", date(2027, 2, 28), [date(2028, 2, 28), date(2029, 2, 28)]),
+    ],
+)
+def test_recurrence_keeps_the_day_of_the_first_occurrence(unit, code, first, expected):
+    current = _obligation(unit, code=code, due_date=first)
+    dates = []
+    for _ in expected:
+        current = _fulfil(current)
+        dates.append(current.due_date)
+    assert dates == expected
+
+
+def test_recurring_obligation_requires_a_deadline(unit):
+    obligation = _obligation(unit)
+    obligation.due_date = None
+    with pytest.raises(ValidationError) as refused:
+        obligation.full_clean()
+    assert "due_date" in refused.value.message_dict
+    one_off = _obligation(unit, code="ONCE")
+    one_off.due_date = None
+    one_off.full_clean()
+
+
+def test_fulfilled_obligation_keeps_its_evidence_and_a_waived_one_its_reason(unit):
+    obligation = _obligation(unit, evidence_url="https://docs.example/g.pdf", status="COMPLIANT")
+    obligation.evidence_url = ""
+    with pytest.raises(ValidationError) as refused:
+        obligation.full_clean()
+    assert "evidence_url" in refused.value.message_dict
+    waived = _obligation(unit, code="ONCE", status="WAIVED", notes="Replaced by insurance")
+    waived.notes = " "
+    with pytest.raises(ValidationError) as refused:
+        waived.full_clean()
+    assert "notes" in refused.value.message_dict
+    waived.notes = "Waived for another reason"
+    waived.full_clean()
+
+
+def test_legacy_fulfilled_obligation_without_evidence_stays_editable(unit):
+    obligation = _obligation(unit, code="ONCE")
+    ContractObligation.objects.filter(pk=obligation.pk).update(status="COMPLIANT", evidence_url="")
+    obligation.refresh_from_db()
+    obligation.title = "Renamed"
+    obligation.full_clean()
+
+
+def test_extending_the_term_resumes_a_series_cut_by_the_end_of_the_contract(unit):
+    today = timezone.localdate()
+    obligation = _obligation(unit, code="MONTHLY", due_date=today + timedelta(days=10))
+    contract = obligation.contract
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.ORIGINAL,
+        sequence=0,
+        start_date=today - timedelta(days=300),
+        end_date=today + timedelta(days=20),
+        value=Decimal("10"),
+    )
+    obligation.refresh_from_db()
+    obligation.status = "COMPLIANT"
+    obligation.evidence_url = "https://docs.example/x.pdf"
+    obligation.save()
+    assert not ContractObligation.objects.filter(previous_occurrence=obligation).exists()
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.ADDENDUM,
+        sequence=1,
+        start_date=today,
+        end_date=today + timedelta(days=400),
+        value=Decimal("20"),
+    )
+    resumed = ContractObligation.objects.get(previous_occurrence=obligation)
+    assert (resumed.status, resumed.due_date) == ("PENDING", obligation.next_due_date())
+    assert ContractObligation.objects.filter(contract=contract).count() == 2

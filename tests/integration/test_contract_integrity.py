@@ -537,6 +537,35 @@ def test_contract_unit_is_fixed_once_it_has_dependents(dependent, request, clien
     assert Contract.objects.get(pk=contract.pk).unit == stored_unit
 
 
+def test_suspended_contract_has_no_monitoring_due(contract_case):
+    from governance.services.responsibilities import collect_open_responsibilities
+
+    actor, _, contract = contract_case
+    ContractAssignment.objects.create(contract=contract, role="INSPECTOR", user=actor, name="Inspector")
+    today = timezone.localdate()
+    ContractPerformanceReview.objects.bulk_create(
+        [
+            ContractPerformanceReview(
+                contract=contract,
+                prepared_by=actor,
+                kind="PERIODIC",
+                period_start=today - timedelta(days=70),
+                period_end=today - timedelta(days=41),
+                summary="Monitoring",
+                gross_amount=Decimal("100"),
+                recommendation="ACCEPT",
+            )
+        ]
+    )
+
+    def states():
+        return [str(item["state"]) for item in collect_open_responsibilities(actor)["tasks"]]
+
+    assert "Execution monitoring due" in states()
+    Contract.objects.filter(pk=contract.pk).update(status="SUSPENDED")
+    assert "Execution monitoring due" not in states()
+
+
 def test_periodic_monitoring_comes_due_and_drafts_can_be_deleted(client, contract_case, user_factory):
     from governance.services.responsibilities import collect_open_responsibilities
 

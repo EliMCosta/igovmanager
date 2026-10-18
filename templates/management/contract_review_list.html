@@ -90,7 +90,7 @@
           <td data-label="{% translate "Unit" %}">{{ item.contract.unit.code }}</td>
           <td data-label="{% translate "Responsible" %}">{{ item.prepared_by.get_full_name|default:item.prepared_by.username }}{% if item.reviewer %}<span class="block text-sm text-muted">{% translate "Reviewer" %}: {{ item.reviewer.get_full_name|default:item.reviewer.username }}</span>{% endif %}
           </td>
-          <td data-label="{% translate "Accepted value" %}" class="ui-cell-numeric">{{ item.accepted_amount|money }}{% if item.calculated_deduction_amount %}<span class="block text-sm text-muted">{% translate "Deduction" %} {{ item.calculated_deduction_amount|money }}</span>{% endif %}
+          <td data-label="{% translate "Accepted value" %}" class="ui-cell-numeric">{{ item.accepted_amount|money }}{% if item.calculated_deduction_amount and item.recommendation != 'REJECT' %}<span class="block text-sm text-muted">{% translate "Deduction" %} {{ item.calculated_deduction_amount|money }}</span>{% endif %}
           </td>
           <td data-label="{% translate "Status" %}">
             <span class="ui-badge ui-tone-{{ item.state|status_class }}">{{ item.get_state_display }}</span>

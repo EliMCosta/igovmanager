@@ -717,6 +717,7 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
             raise ValidationError(
                 {"deduction_amount": gettext("A measurement that meets the target cannot carry a deduction.")}
             )
+        self._check_period_overlap()
         if self.state == MeasurementState.APPROVED and not self.approved_by_id:
             raise ValidationError(
                 {"approved_by": gettext("An approved measurement shall record the approval holder.")}
@@ -729,20 +730,45 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
         ):
             raise ValidationError(gettext("The measurement shall cover exactly its period of origin."))
 
+    def _check_period_overlap(self) -> None:
+        # Overlapping windows of one periodic indicator would each deduct on the same value.
+        if (
+            not (self.indicator_id and self.period_start and self.period_end)
+            or self.state == MeasurementState.CANCELLED
+            or self.indicator.periodicity not in PERIODICITY_MONTHS
+        ):
+            return
+        if (
+            IndicatorMeasurement.objects.filter(
+                indicator_id=self.indicator_id,
+                period_start__lte=self.period_end,
+                period_end__gte=self.period_start,
+            )
+            .exclude(state=MeasurementState.CANCELLED)
+            .exclude(pk=self.pk)
+            .exists()
+        ):
+            raise ValidationError(
+                {"period_start": gettext("This period overlaps another measurement of the indicator.")}
+            )
+
     def _meets_target_with_new_deduction(self) -> bool:
-        # Only a deduction being entered is refused; legacy drafts keep moving through the workflow.
+        # A deduction is refused when the measurement meets its target, unless it was already stored on a
+        # measurement that met it: legacy drafts keep moving through the workflow.
         if not self.deduction_amount or not self.indicator_id or not isinstance(self.actual_value, Decimal):
             return False
-        if self.pk:
-            stored = IndicatorMeasurement.objects.filter(pk=self.pk).values_list(
-                "deduction_amount", flat=True
-            )
-            if stored.first() == self.deduction_amount:
-                return False
         try:
-            return self.result == MeasurementResult.MET
+            if self.result != MeasurementResult.MET:
+                return False
         except (TypeError, ArithmeticError):
             return False
+        stored = IndicatorMeasurement.objects.filter(pk=self.pk).first() if self.pk else None
+        return not (
+            stored
+            and stored.deduction_amount == self.deduction_amount
+            and isinstance(stored.actual_value, Decimal)
+            and stored.result == MeasurementResult.MET
+        )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         previous = IndicatorMeasurement.objects.filter(pk=self.pk).only("state").first() if self.pk else None

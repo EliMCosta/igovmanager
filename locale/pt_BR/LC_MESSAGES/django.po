@@ -71326,3 +71326,9 @@ msgid ""
 msgstr ""
 "A alocação da ação %(action)s para %(year)s é anterior ao início previsto do "
 "contrato."
+
+msgid "Set the deadline of a recurring obligation: the next one follows it."
+msgstr "Informe o prazo de uma obrigação recorrente: a próxima parte dele."
+
+msgid "This period overlaps another measurement of the indicator."
+msgstr "Este período se sobrepõe a outra medição do indicador."

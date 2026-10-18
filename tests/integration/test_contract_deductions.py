@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -264,6 +265,68 @@ def test_met_guard_reports_bad_values_and_spares_legacy_drafts(unit, user_factor
     submit_measurement(legacy, inspector, approver)
     legacy.refresh_from_db()
     assert legacy.state == "REVIEW"
+
+
+def test_editing_a_missed_draft_to_a_met_value_cannot_keep_its_deduction(unit, user_factory):
+    inspector, _approver, _contract, indicator = _contract_case(unit, user_factory)
+    measurement = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=timezone.localdate().replace(day=1),
+        period_end=timezone.localdate(),
+        actual_value=Decimal("90.00"),
+        deduction_amount=Decimal("200.00"),
+        measured_by=inspector,
+    )
+    measurement.actual_value = Decimal("99.95")
+    with pytest.raises(ValidationError, match="deduction_amount"):
+        measurement.save()
+    measurement.deduction_amount = Decimal("0")
+    measurement.save()
+
+
+def test_overlapping_periods_of_one_periodic_indicator_are_refused(unit, user_factory):
+    inspector, _approver, _contract, indicator = _contract_case(unit, user_factory)
+
+    def measure(start, end, **extra):
+        return IndicatorMeasurement(
+            indicator=indicator,
+            period_start=start,
+            period_end=end,
+            actual_value=Decimal("90.00"),
+            measured_by=inspector,
+            **extra,
+        )
+
+    first = measure(date(2026, 8, 1), date(2026, 8, 31))
+    first.save()
+    with pytest.raises(ValidationError, match="overlaps"):
+        measure(date(2026, 8, 15), date(2026, 9, 14)).save()
+    # The record itself, the adjacent period and a cancelled record's period are not overlaps.
+    first.notes = "Edited"
+    first.save()
+    measure(date(2026, 9, 1), date(2026, 9, 30)).save()
+    IndicatorMeasurement.objects.filter(pk=first.pk).update(state="CANCELLED")
+    measure(date(2026, 8, 10), date(2026, 8, 20)).save()
+
+
+def test_rejected_review_hides_the_recognized_label_and_the_deduction(client, unit, user_factory):
+    inspector, approver, contract, indicator = _contract_case(unit, user_factory)
+    measurement = _approved_measurement(indicator, inspector, approver, value=Decimal("99.00"))
+    review = _review(contract, inspector, measurement, recommendation=AcceptanceRecommendation.REJECT)
+    submit_contract_review(review, inspector, approver)
+    approve_contract_review(review, approver)
+    review.refresh_from_db()
+    assert review.deduction_amount == Decimal("50.00") and review.accepted_amount == 0
+    client.force_login(inspector)
+    detail = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
+    listing = client.get(reverse("management:contract-review-list")).content.decode()
+    assert "Accepted amount recognized" not in detail
+    assert "50.00" not in detail and "50.00" not in listing and "50,00" not in detail
+
+    ContractPerformanceReview.objects.filter(pk=review.pk).update(
+        recommendation=AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION
+    )
+    assert "50.00" in client.get(reverse("management:contract-review-list")).content.decode()
 
 
 def test_indicator_weight_total_is_none_only_without_indicators(unit, user_factory):

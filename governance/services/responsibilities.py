@@ -61,6 +61,7 @@ from governance.models import (
     ContractAssignmentRole,
     ContractObligation,
     ContractPerformanceReview,
+    ContractStatus,
     DecisionStatus,
     EvaluationState,
     ExerciseOutcome,
@@ -1785,6 +1786,7 @@ def collect_open_responsibilities(
     # Periodic monitoring follows its own cadence: the next record is due once a period as long as the last
     # one has passed without it.
     records["monitoring_due"] = []
+    # A suspended contract is not executing, so nothing is due on it until it resumes.
     inspected = contract_queryset.filter(
         active=True,
         assignments__in=ContractAssignment.objects.current(today).filter(
@@ -1795,7 +1797,7 @@ def collect_open_responsibilities(
                 ContractAssignmentRole.SUBSTITUTE_INSPECTOR,
             ],
         ),
-    )
+    ).exclude(status=ContractStatus.SUSPENDED)
     for contract in inspected.select_related("unit").distinct():
         last = (
             contract.performance_reviews.filter(kind=MonitoringKind.PERIODIC)

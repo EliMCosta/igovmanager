@@ -667,8 +667,13 @@ def test_measurement_api_assigns_author_and_returns_approved_state(client, unit,
         "/api/v1/management/measurements/",
         {
             "indicator": str(indicator.pk),
-            "period_start": (timezone.localdate().replace(day=1) - timedelta(days=60)).isoformat(),
-            "period_end": (timezone.localdate().replace(day=1) - timedelta(days=1)).isoformat(),
+            # The month before the one measured above, so only the inactive indicator is refused.
+            "period_start": (timezone.localdate().replace(day=1) - timedelta(days=45))
+            .replace(day=1)
+            .isoformat(),
+            "period_end": (
+                (timezone.localdate().replace(day=1) - timedelta(days=1)).replace(day=1) - timedelta(days=1)
+            ).isoformat(),
             "actual_value": "96.0000",
             "deduction_amount": "0.00",
         },
