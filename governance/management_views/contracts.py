@@ -285,7 +285,7 @@ def contract_create(request: HttpRequest) -> HttpResponse:
             "unit": procurement.demand.unit_id,
             "year": timezone.localdate().year,
             "object": f"{procurement.title} — {lot.title}",
-            # The PCA item is not the administrative process number this field asks for.
+            # The procurement plan item is not the administrative process number this field asks for.
             "document_url": procurement.external_url,
         }
     form = ContractForm(request.POST or None, initial=initial, user=request.user)

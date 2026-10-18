@@ -9971,7 +9971,7 @@ msgid "all visible suppliers"
 msgstr "todos os fornecedores visíveis"
 
 msgid "blocked suppliers"
-msgstr "fornecedores impedidos"
+msgstr "fornecedores bloqueados"
 
 msgid "Legal name, trade name or tax identifier"
 msgstr "Razão social, nome fantasia ou identificação fiscal"
@@ -16720,7 +16720,7 @@ msgstr[0] "de {value0} processo ativo"
 msgstr[1] "de {value0} processos ativos"
 
 msgid "Blocked suppliers"
-msgstr "Fornecedores impedidos"
+msgstr "Fornecedores bloqueados"
 
 #, python-brace-format
 msgid "of {value0} displayed supplier"
@@ -26559,7 +26559,7 @@ msgstr ""
 "O registro de acompanhamento será criado no contexto do contrato selecionado."
 
 msgid "Assigned to me"
-msgstr "Minha atuação"
+msgstr "Atribuídos a mim"
 
 msgid "All contracts"
 msgstr "Todos os contratos"
