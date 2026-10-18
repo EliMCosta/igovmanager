@@ -83,8 +83,10 @@ Web/authentication consumes these settings; workers may also initialize the same
 | `JOB_MAX_ATTEMPTS` | `8` | Maximum durable-job attempts before dead state. |
 | `WORKER_HEARTBEAT_FILE` | `/tmp/govtic-worker.json` | Worker/checker path; separate it when running multiple host workers. Not forwarded by stock Compose. |
 | `PUBLIC_CACHE_SECONDS` | `60` | Application public response TTL; review proxy policies separately. |
-| `MAX_IMPORT_ROWS` | `1000`, positive | Application import row bound. |
-| `IMPORT_MAX_SECONDS` | `10`, positive | Import elapsed-time bound. |
+| `MAX_IMPORT_ROWS` | `1000`, positive | Contract import row bound. |
+| `IMPORT_MAX_SECONDS` | `120`, positive | Contract import staging and confirmation time bound, seconds; these run in worker jobs. A 1000-row file confirms in about 50 s on reference hardware. The commit and the task sync after it are not counted. |
+| `LEDGER_IMPORT_MAX_ROWS` | `2500`, positive | Ledger (financial entry) CSV import row bound. |
+| `LEDGER_IMPORT_MAX_SECONDS` | `45`, positive | Ledger CSV import time bound, seconds. The import runs in the web request, so keep it, plus the task sync after the commit, under the proxy's 60 s read timeout; about 15 ms per row on reference hardware. |
 | `ACQUISITION_UPLOAD_MAX_BYTES` | `268435456`, positive | Acquisition upload limit; not forwarded by stock production Compose. Proxy limits also apply. |
 | `GUNICORN_WORKERS`, `GUNICORN_THREADS` | `4`, `4` | Container web concurrency from start-web.sh. |
 | `GUNICORN_TIMEOUT` | `60` seconds | Gunicorn request/worker timeout. |

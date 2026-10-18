@@ -2151,8 +2151,9 @@ def test_the_appropriation_api_lists_totals_in_the_same_queries_for_more_rows(cl
     assert (detail["authorized"], detail["available"]) == ("1050.0000", "1020.0000")
 
 
-def test_the_ledger_import_is_bounded_like_the_contract_import(unit, user_factory, settings):
-    """S03-10/S02-16: the file holds the global locks, so its rows and time are bounded; past either, nothing is kept."""
+def test_the_ledger_import_has_its_own_row_and_time_limits(unit, user_factory, settings):
+    """S03-10/S02-16 (user decision): the file holds the global locks, so its rows and time are bounded by the
+    ledger's own limits, not the contract import's; past either, nothing is kept."""
     _appropriation(unit)
     m.Supplier.objects.create(legal_name="Direct supplier", tax_id="TAX-1", tax_country="US")
     actor = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
@@ -2160,15 +2161,28 @@ def test_the_ledger_import_is_bounded_like_the_contract_import(unit, user_factor
     content = "\n".join(
         [header, *(f"COMMITMENT;NE-{index};{TODAY};10;TAX-1;Licences;IT-01" for index in range(3))]
     ).encode()
-    settings.MAX_IMPORT_ROWS = 2
+    # Defaults that fit the files each import accepts (docs/reference/configuration.md).
+    assert (
+        settings.LEDGER_IMPORT_MAX_ROWS,
+        settings.LEDGER_IMPORT_MAX_SECONDS,
+        settings.IMPORT_MAX_SECONDS,
+    ) == (
+        2500,
+        45,
+        120,
+    )
+    settings.LEDGER_IMPORT_MAX_ROWS = 2
     with pytest.raises(ValidationError, match="Import at most 2 entries at a time."):
         finance_imports.import_entries(actor, content, commit=True)
-    settings.MAX_IMPORT_ROWS = 3
-    settings.IMPORT_MAX_SECONDS = 0.000001
+    settings.LEDGER_IMPORT_MAX_ROWS = 3
+    settings.LEDGER_IMPORT_MAX_SECONDS = 0.000001
     with pytest.raises(ValidationError, match="Split it into smaller files."):
         finance_imports.import_entries(actor, content, commit=True)
     assert not m.FinancialEntry.objects.exists()
-    settings.IMPORT_MAX_SECONDS = 60
+    # The contract import's limits do not bound the ledger import.
+    settings.LEDGER_IMPORT_MAX_SECONDS = 60
+    settings.MAX_IMPORT_ROWS = 1
+    settings.IMPORT_MAX_SECONDS = 0.000001
     results = finance_imports.import_entries(actor, content, commit=True)
     assert not [result for result in results if result["error"]]
     assert m.FinancialEntry.objects.count() == 3
@@ -2210,7 +2224,7 @@ def test_a_kept_ledger_import_is_not_refused_when_its_task_sync_outlasts_the_dea
         return {"failures": 0}
 
     monkeypatch.setattr(reconciliation, "reconcile_responsibilities", slow_sync)
-    settings.IMPORT_MAX_SECONDS = 0.2
+    settings.LEDGER_IMPORT_MAX_SECONDS = 0.2
     content = f"entry_type;reference;occurred_on;amount;contract\nCOMMITMENT;NE-1;{TODAY};10;{contract.display_number}"
     results = finance_imports.import_entries(manager, content.encode(), commit=True)
     assert [result["error"] for result in results] == [""]

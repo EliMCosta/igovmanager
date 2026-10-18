@@ -400,9 +400,17 @@ if LDAP_URI:
     if not DEBUG and (not LDAP_TLS_VALIDATE or not (_ldap.scheme == "ldaps" or LDAP_START_TLS)):
         raise ImproperlyConfigured("LDAP requires verified LDAPS or StartTLS")
 
+# The contract import runs in a worker job; its limit fits a MAX_IMPORT_ROWS file with room to spare.
 MAX_IMPORT_ROWS = int(os.getenv("MAX_IMPORT_ROWS", "1000"))
-IMPORT_MAX_SECONDS = float(os.getenv("IMPORT_MAX_SECONDS", "10"))
-if MAX_IMPORT_ROWS < 1 or IMPORT_MAX_SECONDS <= 0:
+IMPORT_MAX_SECONDS = float(os.getenv("IMPORT_MAX_SECONDS", "120"))
+# The ledger import runs in the request: its limit, and the task sync after it, stay under the proxy's 60 s
+# read timeout; its row cap fits that limit.
+LEDGER_IMPORT_MAX_ROWS = int(os.getenv("LEDGER_IMPORT_MAX_ROWS", "2500"))
+LEDGER_IMPORT_MAX_SECONDS = float(os.getenv("LEDGER_IMPORT_MAX_SECONDS", "45"))
+if (
+    min(MAX_IMPORT_ROWS, LEDGER_IMPORT_MAX_ROWS) < 1
+    or min(IMPORT_MAX_SECONDS, LEDGER_IMPORT_MAX_SECONDS) <= 0
+):
     raise ImproperlyConfigured("Import limits must be positive")
 
 ACQUISITION_UPLOAD_MAX_BYTES = int(os.getenv("ACQUISITION_UPLOAD_MAX_BYTES", str(256 * 1024 * 1024)))

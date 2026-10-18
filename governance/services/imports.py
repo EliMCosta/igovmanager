@@ -85,14 +85,18 @@ def _execute_with_import_deadline(execute, sql, params, many, context):
     return execute(sql, params, many, context)
 
 
-def bounded_import(fn):
+def bounded_import(fn=None, *, seconds="IMPORT_MAX_SECONDS"):
+    """Run an import within the time limit the ``seconds`` setting names; see run() for what it covers."""
+    if fn is None:
+        return lambda fn: bounded_import(fn, seconds=seconds)
+
     @wraps(fn)
     def run(batch, *args, **kwargs):
         try:
             # The deadline bounds the import's own work. The commit and the on-commit hooks (task sync and its
             # retry) run once the deadline and its limits are lifted, so a kept import is never reported refused.
             with transaction.atomic():
-                token = _import_deadline.set(time.monotonic() + settings.IMPORT_MAX_SECONDS)
+                token = _import_deadline.set(time.monotonic() + getattr(settings, seconds))
                 try:
                     with connection.execute_wrapper(_execute_with_import_deadline):
                         result = fn(batch, *args, **kwargs)

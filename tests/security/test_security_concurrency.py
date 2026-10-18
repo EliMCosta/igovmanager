@@ -235,7 +235,7 @@ def test_ledger_import_deadline_releases_the_audit_lock_without_partial_entries(
     blocker = Thread(target=block_audit)
     blocker.start()
     assert acquired.wait(5)
-    settings.IMPORT_MAX_SECONDS = 0.15
+    settings.LEDGER_IMPORT_MAX_SECONDS = 0.15
     started = time.monotonic()
     try:
         with pytest.raises(ValidationError, match="Split it into smaller files."):

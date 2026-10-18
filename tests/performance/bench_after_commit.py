@@ -44,7 +44,9 @@ def _measure(label, fn, capture):
 
 
 def test_import_reconciliation(unit, user_factory, django_capture_on_commit_callbacks, settings):
-    settings.IMPORT_MAX_SECONDS = 3600  # the 10 s request deadline would stop the measured import
+    # The import deadlines and the ledger row cap would stop a large measured import.
+    settings.IMPORT_MAX_SECONDS = settings.LEDGER_IMPORT_MAX_SECONDS = 3600
+    settings.MAX_IMPORT_ROWS = settings.LEDGER_IMPORT_MAX_ROWS = 100_000
     OrganizationUnit.objects.get_or_create(code="TIC", defaults={"name": "TIC"})
     managers = [user_factory(role=Role.CONTRACT_MANAGER, unit=unit) for _ in range(10)]
     importer = managers[0]

@@ -89,10 +89,10 @@ def parse(content: bytes) -> list[tuple[int, dict[str, str]]]:
                             value0=number, value1=len(values), value2=len(headers)
                         )
                     )
-                if len(rows) >= settings.MAX_IMPORT_ROWS:
+                if len(rows) >= settings.LEDGER_IMPORT_MAX_ROWS:
                     raise ValidationError(
                         gettext("Import at most {value0} entries at a time.").format(
-                            value0=settings.MAX_IMPORT_ROWS
+                            value0=settings.LEDGER_IMPORT_MAX_ROWS
                         )
                     )
                 rows.append((number, dict(zip(headers, (value.strip() for value in values), strict=True))))
@@ -266,8 +266,8 @@ def _ensure_appropriation_scope(user, entry) -> None:
 def import_entries(user, content: bytes, *, commit: bool) -> list[dict]:
     """Rows with their saved entry or error; nothing is kept unless ``commit`` and every row passes.
 
-    Like the contract import it holds the global locks, so it is bounded the same way: at most
-    ``MAX_IMPORT_ROWS`` rows, within ``IMPORT_MAX_SECONDS``; past either, nothing is kept.
+    It holds the global locks while it runs in the request, so it is bounded: at most
+    ``LEDGER_IMPORT_MAX_ROWS`` rows, within ``LEDGER_IMPORT_MAX_SECONDS``; past either, nothing is kept.
     """
     from psycopg import errors
 
@@ -282,7 +282,7 @@ def import_entries(user, content: bytes, *, commit: bool) -> list[dict]:
         raise ValidationError(gettext("The file is too large. Split it into smaller files.")) from exc
 
 
-@bounded_import
+@bounded_import(seconds="LEDGER_IMPORT_MAX_SECONDS")
 def _import_entries(user, content: bytes, *, commit: bool) -> list[dict]:
     from governance.services.planning_access import hidden_action_ids
 

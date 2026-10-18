@@ -342,7 +342,7 @@
     "governance/forms.py#FinancialEntryForm": "72b68605cb006d440b4ec159b5f47c410d60ae42f75bbebd04871be92f591e08",
     "governance/models/contracts.py#FinancialEntry": "fb454470c9a259956ffc09a3968782e6018caaf08eb129c55ca2350f183a0356",
     "governance/services/export_registry.py#_entry_records": "4981b4282ef8e09c6c5a3c2309e9b7f0068cfc26ef8fdc93504aa905f6fa793a",
-    "governance/services/finance_imports.py#import_entries": "71a6f6f1ddc59770fe8f0d86f51b7064905743342892f844ae4080b0c3b4e536"
+    "governance/services/finance_imports.py#import_entries": "fc4fa52c1d7ffb57b9b0f59212869d7abc99e777afe5cac9e417d546ae07c6ae"
   },
   "financial-reporting": {
     "governance/finance_models.py#FinancialForecast": "d7a5d4d7060d7923748fc638e6ed4d4cb5f0a37d04262f8118d9cb27a3575803",
