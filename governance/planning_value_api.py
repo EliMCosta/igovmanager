@@ -190,7 +190,7 @@ class LotViewSet(ValueViewSet):
 
     def get_queryset(self):
         lots = super().get_queryset()
-        if self.action != "award":
+        if self.action != "award" or getattr(self, "swagger_fake_view", False):
             return lots
         # The contracts area awards lots of its units without access to the procurement itself.
         return (lots | services.awardable_lots(self.request.user)).distinct()
