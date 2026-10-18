@@ -1431,7 +1431,7 @@ def test_a_restricted_procurement_pool_step_stays_with_its_pool(client, unit, us
 
 
 def test_renewal_flow_warns_the_renewal_recipients(renewal, user_factory, other_unit):
-    """S01-10, S11-08: expired, future, deactivated or out-of-scope designations get no flow notices."""
+    """S01-10, S11-08: expired, future or out-of-scope designations get no flow notices."""
     from governance.models import ContractAssignment
     from governance.services.contracts import current_renewal_recipients
 
@@ -1456,3 +1456,31 @@ def test_renewal_flow_warns_the_renewal_recipients(renewal, user_factory, other_
     ContractAssignment.objects.filter(contract=renewal).delete()
     unit_manager = user_factory(role=Role.CONTRACT_MANAGER, unit=renewal.unit)
     assert unit_manager in flow_type.recipients(renewal)
+
+
+def test_renewal_demand_notice_reaches_every_renewal_recipient(
+    manager, planning_manager, contract, user_factory, unit
+):
+    from governance.models import ContractAssignment
+    from governance.services.planning_value import refer_source
+
+    administrative = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    ContractAssignment.objects.create(
+        contract=contract, role="ADMINISTRATIVE_INSPECTOR", name="Administrative", user=administrative
+    )
+    refer_source(planning_manager, "contract", contract.pk)
+    told = set(
+        Notification.objects.filter(dedup_key__startswith="contract-renewal-demand:").values_list(
+            "recipient", flat=True
+        )
+    )
+    assert told == {administrative.pk}
+
+    # Nobody designated: the unit's contract managers are told (the actor never notifies themself).
+    unassigned = Contract.objects.create(
+        number="11", year=2026, object="o", supplier=contract.supplier, unit=unit
+    )
+    refer_source(planning_manager, "contract", unassigned.pk)
+    assert Notification.objects.filter(
+        recipient=manager, dedup_key__startswith="contract-renewal-demand:"
+    ).exists()

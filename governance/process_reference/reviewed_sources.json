@@ -180,7 +180,7 @@
     "governance/management_views/contracts.py#obligation_create": "c12cff6ed50eebfa3ecffbb1a3805c996530d8d0a05bc1aeedd938f71a78d590",
     "governance/management_views/operations.py#import_confirm": "fbc7ed606b7456f92b9b00cd4ed25d0c0aca2c9136070420639e479787d3a71e",
     "governance/management_views/operations.py#import_upload": "8bb3957e868d29bab7d5ecb92c223711fee84d5e7ced88fd0f0ddfc200f9ff77",
-    "governance/services/contracts.py": "6eff4917ffbde3bed94edc4fea38eef8b5ad8ec7ee96c365f22f6cf82a2c7d35",
+    "governance/services/contracts.py": "d21fc89783f182ad119e3551065ee6efd714c71c36f7ed9e84df2a46f38577cc",
     "governance/services/contracts.py#close_contract": "889a19d8a1fe8c13822dc2653c385cdcbabaa9d971d9cfde276917216e3882b7",
     "governance/services/contracts.py#notify_assignment": "89059961f7e18fc883cd7429c5d35ef73e4fb4135ad04f1e991e8a60bb7cc80e",
     "governance/services/contracts.py#reopen_contract": "953edf874614fb39c420a701120e5474314812f445a140897f72a535fdb95643",

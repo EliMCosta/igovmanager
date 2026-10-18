@@ -1269,3 +1269,38 @@ def test_contract_page_flags_a_deactivated_designated_user(client, contract, use
     assert "Will not receive alerts" not in client.get(url).content.decode()
     _deactivate(gone)
     assert "Will not receive alerts" in client.get(url).content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_designation_changes_hand_the_renewal_task_to_and_from_the_unit_managers(contract, user_factory):
+    """Saving a designation syncs the unit's contract managers too, not only the people on the row."""
+    from work.models import TERMINAL_TASK_STATUSES, Task
+
+    unit_manager = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    contract = _renewal_contract(contract)
+    first = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit)
+    second = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit)
+
+    def participants():
+        task = (
+            Task.objects.filter(source_snapshot__responsibility_key=f"contratos:{contract.pk}")
+            .exclude(status__in=TERMINAL_TASK_STATUSES)
+            .get()
+        )
+        return set(task.source_snapshot["participant_ids"])
+
+    designation = ContractAssignment.objects.create(
+        contract=contract, role="MANAGER", name="First", user=first
+    )
+    assert participants() == {first.pk}
+    # Ending the last reachable designation hands the renewal task to the unit's manager at once.
+    designation.ends_on = timezone.localdate() - timedelta(days=1)
+    designation.save()
+    assert participants() == {unit_manager.pk}
+    # The first reachable designation takes it back from the manager.
+    ContractAssignment.objects.create(contract=contract, role="INSPECTOR", name="Second", user=second)
+    assert participants() == {second.pk}
+    # Deleting it hands the task back to the manager.
+    ContractAssignment.objects.filter(role="INSPECTOR").delete()
+    assert participants() == {unit_manager.pk}

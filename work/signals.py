@@ -107,6 +107,15 @@ def _related_user_ids(instance) -> set[int]:
     return user_ids
 
 
+def _renewal_fallback_user_ids(assignment) -> set[int]:
+    """A designation added, ended or removed can hand the contract's renewal to or from its unit's managers."""
+    from governance.models import Contract
+    from governance.services.contracts import renewal_fallback_managers
+
+    contract = Contract.objects.filter(pk=assignment.contract_id).values("unit_id").first()
+    return {user.pk for user in renewal_fallback_managers(contract["unit_id"])} if contract else set()
+
+
 @receiver(pre_save)
 def capture_source_users(sender, instance, raw=False, **kwargs):
     if raw:
@@ -170,6 +179,8 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
                     people_only=False,
                 ).values_list("pk", flat=True)
             )
+        if label == "governance.contractassignment":
+            user_ids.update(_renewal_fallback_user_ids(instance))
         if label in {"governance.acquisitionconsumption", "governance.acquisitionacceptance"}:
             # The contract's managers accept a receipt: open their task on it, close it on acceptance or reversal.
             from governance.services.acquisition_execution import acceptance_managers
@@ -230,6 +241,8 @@ def synchronize_deleted_source_responsibilities(sender, instance, **kwargs):
     if label not in RESPONSIBILITY_SOURCE_MODELS:
         return
     user_ids = _related_user_ids(instance)
+    if label == "governance.contractassignment":
+        user_ids.update(_renewal_fallback_user_ids(instance))
     if user_ids:
         from .reconciliation import reconcile_responsibilities
 

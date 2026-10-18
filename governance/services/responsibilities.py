@@ -1752,11 +1752,13 @@ def collect_open_responsibilities(
     )
     contract_queryset = _scoped(Contract.objects.all(), selected_unit, unit_ids)
     renewal_settings = GovernanceSettings.load()
-    from governance.services.contracts import current_renewal_recipients
+    from governance.services.contracts import is_renewal_recipient
 
     # The renewal is the task of its renewal recipients: the user's designations, or the unit's contract
     # managers when no designation reaches anyone.
-    # ponytail: one recipients lookup per candidate contract; annotate it in SQL if the task sync slows.
+    # ponytail: one designation lookup per candidate contract the user is not a reader-designee of; annotate
+    # it in SQL if the task sync slows.
+    fallbacks = {}
     with unit_tree_scope():
         records["contracts"] = [
             contract
@@ -1776,8 +1778,9 @@ def collect_open_responsibilities(
                 ],
             )
             .select_related("unit")
+            .prefetch_related("assignments")
             .distinct()
-            if user in current_renewal_recipients(contract, today)
+            if is_renewal_recipient(user, contract, today, fallbacks=fallbacks)
         ]
     # Periodic monitoring follows its own cadence: the next record is due once a period as long as the last
     # one has passed without it.

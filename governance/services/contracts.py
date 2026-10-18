@@ -173,8 +173,28 @@ RENEWAL_RECIPIENT_ROLES = (
 )
 
 
+def _can_read_contract(user, contract) -> bool:
+    unit_id = str(contract.unit_id or "")
+    return any(
+        has_action_capability(user, capability, "read", unit_id=unit_id)
+        for capability in (CapabilityCode.CONTRACTS_MANAGE, CapabilityCode.CONTRACTS_INSPECT)
+    )
+
+
+def renewal_fallback_managers(unit_id, memo=None) -> set:
+    """The unit's contract managers, who take a renewal no designation reaches; ``memo`` caches per unit."""
+    from work.permissions import eligible_users
+
+    if memo is not None and unit_id in memo:
+        return memo[unit_id]
+    managers = set(eligible_users({unit_id}, capability=CapabilityCode.CONTRACTS_MANAGE, action="update"))
+    if memo is not None:
+        memo[unit_id] = managers
+    return managers
+
+
 @unit_tree_scope()
-def current_renewal_recipients(contract, today=None) -> set:
+def current_renewal_recipients(contract, today=None, *, fallbacks=None) -> set:
     """Who is told about and handles the contract's renewal: the term alerts, the renewal flow and the task.
 
     Current designations whose user is active and can still read the contract; when none reaches anyone
@@ -183,17 +203,34 @@ def current_renewal_recipients(contract, today=None) -> set:
     from work.permissions import eligible_users
 
     units = {contract.unit_id}
-    readers = Q(user__in=eligible_users(units, capability=CapabilityCode.CONTRACTS_MANAGE)) | Q(
-        user__in=eligible_users(units, capability=CapabilityCode.CONTRACTS_INSPECT)
-    )
+    # As _can_read_contract: the contract page's read rule, technical accounts included once designated.
+    readers = Q(
+        user__in=eligible_users(units, capability=CapabilityCode.CONTRACTS_MANAGE, people_only=False)
+    ) | Q(user__in=eligible_users(units, capability=CapabilityCode.CONTRACTS_INSPECT, people_only=False))
     designated = (
         ContractAssignment.objects.current(today)
         .filter(readers, contract=contract, role__in=RENEWAL_RECIPIENT_ROLES)
         .select_related("user")
     )
-    return {row.user for row in designated} or set(
-        eligible_users(units, capability=CapabilityCode.CONTRACTS_MANAGE, action="update")
-    )
+    return {row.user for row in designated} or renewal_fallback_managers(contract.unit_id, fallbacks)
+
+
+def is_renewal_recipient(user, contract, today=None, *, fallbacks=None) -> bool:
+    """``user in current_renewal_recipients(contract)``, without the lookup for a designee who reads it.
+
+    Reads ``contract.assignments.all()`` (prefetch it); ``fallbacks`` caches each unit's contract managers.
+    """
+    today = today or timezone.localdate()
+    if (
+        user.is_active
+        and any(
+            row.user_id == user.pk and row.role in RENEWAL_RECIPIENT_ROLES and row.is_current(today)
+            for row in contract.assignments.all()
+        )
+        and _can_read_contract(user, contract)
+    ):
+        return True
+    return user in current_renewal_recipients(contract, today, fallbacks=fallbacks)
 
 
 @transaction.atomic

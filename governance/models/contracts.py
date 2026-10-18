@@ -684,16 +684,16 @@ class ContractAssignment(TimeStampedUUIDModel):
         if self.starts_on and self.ends_on and self.ends_on < self.starts_on:
             raise ValidationError({"ends_on": gettext("The end date cannot precede the start date.")})
         # The designated person records the inspection, as the page offers; a name without a user stays
-        # valid (imported managers), and only a new or changed user is checked, so leavers can be ended.
+        # valid (imported managers), and only a new user or contract is checked, so leavers can be ended.
         previous = (
-            type(self).objects.filter(pk=self.pk).values_list("user_id", flat=True).first()
+            type(self).objects.filter(pk=self.pk).values_list("user_id", "contract_id").first()
             if self.pk
             else None
         )
         if (
             self.user_id
             and self.contract_id
-            and self.user_id != previous
+            and (self.user_id, self.contract_id) != previous
             and not (
                 self.user.is_active
                 and has_action_capability(
