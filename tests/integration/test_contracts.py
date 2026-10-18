@@ -33,11 +33,12 @@ from governance.services.contracts import schedule_renewal_alerts
 from governance.services.oversight import approve_contract_review, submit_contract_review
 from tests.support.contract_integrity import month_period
 from tests.support.contracts import contract as _fixture_contract
-from tests.support.contracts import supplier as supplier
+from tests.support.contracts import supplier as _fixture_supplier
 from tests.support.governance_oversight import reference
 from tests.support.planning_helpers import plan_execution
 
 contract = _fixture_contract
+supplier = _fixture_supplier
 
 
 def _imr_indicator(unit, owner, contract, *, code, weight, active=True):
