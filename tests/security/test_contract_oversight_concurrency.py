@@ -74,3 +74,35 @@ def test_concurrent_fulfilments_of_one_obligation_schedule_its_next_occurrence_o
 
     assert ContractObligation.objects.filter(previous_occurrence=obligation).count() == 1
     assert ContractObligation.objects.filter(contract=contract).count() == 2
+
+
+def test_a_save_racing_a_fulfilment_reads_the_status_it_replaces(contract):
+    """The status is read under the row lock: a concurrent save (a stale edit) that leaves the obligation pending
+    withdraws the occurrence the fulfilment generated, rather than leaving an orphan one."""
+    monthly, _ = ReferenceValue.objects.get_or_create(
+        kind="OBLIGATION_FREQUENCY", code="MONTHLY", defaults={"label": "Monthly"}
+    )
+    # Several rounds: without the lock, a round fails whenever the edit reads before the fulfilment commits.
+    for attempt in range(5):
+        obligation = ContractObligation.objects.create(
+            contract=contract,
+            title=f"Report {attempt}",
+            description="Details",
+            frequency=monthly,
+            due_date=date(2026, 1, 30),
+        )
+
+        def save(index, pk=obligation.pk):
+            current = ContractObligation.objects.get(pk=pk)
+            if index == 0:
+                current.status = "COMPLIANT"
+                current.evidence_url = "https://example.org/evidence"
+            else:
+                current.status = "PENDING"
+                current.penalty_terms = "Edited while it was fulfilled"
+            current.save()
+
+        concurrently(2, save)
+        obligation.refresh_from_db()
+        generated = ContractObligation.objects.filter(previous_occurrence=obligation).exists()
+        assert generated == (obligation.status == "COMPLIANT"), attempt
