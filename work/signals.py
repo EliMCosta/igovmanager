@@ -117,8 +117,12 @@ def _renewal_fallback_user_ids(contract_id, unit_id=None) -> set[int]:
     return {user.pk for user in renewal_fallback_managers(unit_id)} if unit_id else set()
 
 
-# What the tasks derived from a contract read: its term, status, value, renewal and unit.
+# What the tasks derived from a contract read: its number and supplier (the title), term, status, value,
+# renewal and unit.
 CONTRACT_TASK_FIELDS = (
+    "number",
+    "year",
+    "supplier_id",
     "status",
     "phase",
     "active",

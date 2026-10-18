@@ -1832,6 +1832,11 @@ def test_contract_close_and_commitment_settle_the_derived_tasks_at_once(
         )
 
     assert open_tasks("commitment").exists() and open_tasks(f":{contract.pk}").exists()
+    # A renumbered contract renames its tasks at once.
+    with django_capture_on_commit_callbacks(execute=True):
+        contract.number = "RENUMBERED"
+        contract.save()
+    assert all("RENUMBERED" in task.title for task in open_tasks(""))
     with django_capture_on_commit_callbacks(execute=True):
         financial_entry(contract, "COMMITMENT", "12000", "NE-1", fiscal_year=year)
     assert not open_tasks("commitment").exists()
