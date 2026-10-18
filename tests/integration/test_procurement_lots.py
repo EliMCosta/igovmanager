@@ -917,8 +917,17 @@ def test_the_annual_review_points_cloned_action_items_at_the_cloned_need_items(p
     assert repair(apps, None) == (0, 0)
 
 
-@pytest.mark.parametrize("raw", ["NaN", "Infinity", "1e40", "1000000000000000000000", "0.00000000001"])
-def test_a_lot_item_form_refuses_a_quantity_that_is_not_a_number(allocated, client, raw):
+@pytest.mark.parametrize(
+    ("raw", "message"),
+    [
+        ("NaN", "Supply a positive quantity for each planned item."),
+        ("Infinity", "Supply a positive quantity for each planned item."),
+        ("1e40", "Ensure that there are no more than 24 digits in total."),
+        ("1000000000000000000000", "Ensure that there are no more than 18 digits before the decimal point."),
+        ("0.00000000001", "Ensure that there are no more than 6 decimal places."),
+    ],
+)
+def test_a_lot_item_form_refuses_a_quantity_that_is_not_a_number(allocated, client, raw, message):
     manager, _, first, planned, desk = allocated
     AcquisitionItem.objects.filter(pk=planned.pk).update(maximum_state="NONE", maximum_quantity=None)
     client.force_login(manager)
@@ -934,7 +943,7 @@ def test_a_lot_item_form_refuses_a_quantity_that_is_not_a_number(allocated, clie
         },
     )
     assert response.status_code == 200
-    assert response.context["form"].non_field_errors()
+    assert list(response.context["form"].non_field_errors()) == [message]
     assert not first.acquisition_items.exists()
 
 
