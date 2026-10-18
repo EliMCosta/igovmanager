@@ -841,3 +841,132 @@ def test_the_cycle_days_suggestion_does_not_depend_on_the_reader(planning_case, 
             for reader in (manager, colleague)
         }
         assert values == {expected}
+
+
+def test_the_annual_review_points_cloned_action_items_at_the_cloned_need_items(planning_case):
+    from importlib import import_module
+
+    from django.apps import apps
+
+    from governance.services.planning import clone_annual_cycle
+
+    manager, _, cycle, _, need, revision, action = planning_case
+    catalog = items.save_catalog(
+        manager, AcquisitionCatalog(), {"identifier": "annual", "name": "Annual", "nature": "GOODS"}
+    )
+    desk = publish_rows(manager, catalog, [row()]).acquisitioncatalogitem_set.get()
+    n1 = AcquisitionItem.objects.create(
+        need=need,
+        original_item=desk,
+        reference_date=DAY,
+        unit="unit",
+        minimum_state="NONE",
+        maximum_state="DEFINED",
+        maximum_quantity=Decimal("10"),
+    )
+    a1 = items.save_item(
+        manager,
+        AcquisitionItem(),
+        {"action": action, "source_item": n1, "original_item": desk, "reference_date": DAY},
+    )
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    foundation, [cloned, *_] = clone_annual_cycle(cycle, manager)
+    n2 = AcquisitionItem.objects.get(need__campaign__foundation=foundation)
+    a2 = AcquisitionItem.objects.get(action__plan_revision=cloned, predecessor=a1)
+    assert n2.predecessor == n1 and a2.source_item == n2
+    assert a2.action.needs.filter(pk=n2.need_id).exists()
+
+    # Clones made before the fix are repaired, unless the cloned need holds two copies of the item.
+    repair = import_module("governance.migrations.0097_repair_annual_clone_source_items").repair_source_items
+    AcquisitionItem.objects.filter(pk=a2.pk).update(source_item=n1)
+    twin = AcquisitionItem.objects.create(
+        need=n2.need, original_item=desk, reference_date=DAY, predecessor=n1, unit="unit"
+    )
+    assert repair(apps, None) == (0, 1)
+    a2.refresh_from_db()
+    assert a2.source_item == n1
+    twin.delete()
+    assert repair(apps, None) == (1, 0)
+    a2.refresh_from_db()
+    assert a2.source_item == n2
+    assert repair(apps, None) == (0, 0)
+
+
+@pytest.mark.parametrize("raw", ["NaN", "Infinity"])
+def test_a_lot_item_form_refuses_a_quantity_that_is_not_a_number(allocated, client, raw):
+    manager, _, first, planned, desk = allocated
+    AcquisitionItem.objects.filter(pk=planned.pk).update(maximum_state="NONE", maximum_quantity=None)
+    client.force_login(manager)
+    url = reverse("management:acquisition-item-edit") + f"?lot={first.pk}&select={desk.pk}"
+    response = client.post(
+        url,
+        {
+            "reference_date": "2026-09-16",
+            "unit": "unit",
+            "minimum_state": "NONE",
+            "amount_state": "NONE",
+            f"source_{planned.pk}": raw,
+        },
+    )
+    assert response.status_code == 200
+    assert "Supply a positive quantity for each planned item." in response.context["form"].non_field_errors()
+    assert not first.acquisition_items.exists()
+
+
+def test_a_lot_item_refuses_the_same_planned_item_twice(allocated, client):
+    manager, _, first, planned, desk = allocated
+    client.force_login(manager)
+    response = client.post(
+        "/api/v1/portfolio/acquisition-items/",
+        {
+            "lot": str(first.pk),
+            "original_item": str(desk.pk),
+            "reference_date": "2026-09-16",
+            "unit": "unit",
+            "minimum_state": "NONE",
+            "amount_state": "NONE",
+            "sources": [
+                {"source": str(planned.pk), "quantity": "2"},
+                {"source": str(planned.pk), "quantity": "3"},
+            ],
+        },
+        content_type="application/json",
+    )
+    assert response.status_code == 400 and "only once" in response.content.decode()
+    assert not first.acquisition_items.exists()
+
+
+def test_a_lot_item_edit_lists_its_sources_beyond_the_candidate_cap(allocated, client):
+    manager, _, first, planned, desk = allocated
+    item = lot_item(manager, first, desk, (planned, Decimal("4")))
+    AcquisitionItem.objects.bulk_create(
+        AcquisitionItem(
+            action=planned.action,
+            original_item=desk,
+            reference_date=DAY + timedelta(days=n + 1),
+            unit="unit",
+            minimum_state="NONE",
+            maximum_state="DEFINED",
+            maximum_quantity=Decimal("1"),
+        )
+        for n in range(200)
+    )
+    client.force_login(manager)
+    url = reverse("management:acquisition-item-edit", args=[item.pk])
+    candidates = client.get(url).context["candidates"]
+    assert planned.pk in [c.pk for c in candidates]
+    assert next(c for c in candidates if c.pk == planned.pk).consolidated == Decimal("4")
+    response = client.post(
+        url,
+        {
+            "reference_date": "2026-09-16",
+            "unit": "unit",
+            "minimum_state": "NONE",
+            "amount_state": "NONE",
+            "description": "edited",
+            f"source_{planned.pk}": "4",
+        },
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    assert item.sources.get().source == planned

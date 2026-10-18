@@ -5741,7 +5741,7 @@ def _clone_plan_contents(
         action.contracts.set(item.contracts.all())
         action.governance_risks.set(item.governance_risks.all())
         action.linked_indicators.set(item.linked_indicators.all())
-        clone_action_items(item, action)
+        clone_action_items(item, action, need_by_key)
         action_map[item.pk] = action
 
     for item in pdca.m.PlanningManagementCommitment.objects.filter(plan_revision=source):

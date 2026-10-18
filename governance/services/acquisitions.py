@@ -9,6 +9,7 @@ import json
 import unicodedata
 from copy import deepcopy
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryFile
 
@@ -21,7 +22,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext_lazy, gettext_noop
 
 from core.localization import freeze_text
 from core.models import BackgroundJob, CapabilityCode
@@ -64,6 +65,8 @@ from work.project_services import lock_graph
 
 CAPABILITY = "management.acquisition-catalogs.read"
 BATCH_SIZE = 1000
+# Stored untranslated; the version page translates it for its reader.
+NO_DATA_ROWS = gettext_noop("The file has no data rows.")
 
 
 def normalize(value):
@@ -133,9 +136,12 @@ def validate_profile(mapping):
     ):
         raise ValidationError(_("Nature mappings must resolve to goods or services."))
     try:
-        codecs.lookup(result.get("encoding", "utf-8-sig"))
-    except LookupError as exc:
-        raise ValidationError(_("Unknown file encoding.")) from exc
+        # Binary codecs such as base64 or zlib exist but cannot read a text file.
+        text_encoding = codecs.lookup(result.get("encoding", "utf-8-sig"))._is_text_encoding
+    except LookupError:
+        text_encoding = False
+    if not text_encoding:
+        raise ValidationError(_("Unknown file encoding."))
     if len(result.get("delimiter", ";")) != 1 or result.get("delimiter", ";") in '\r\n"':
         raise ValidationError(_("Choose a single valid delimiter."))
     for field in ("code", "description"):
@@ -366,11 +372,12 @@ def import_version(version_id):
     version = AcquisitionCatalogVersion.objects.select_related("catalog").get(pk=version_id)
     if version.state in ("READY", "PUBLISHED", "INVALID"):
         return {"state": version.state}
-    profile = validate_profile(version.profile_snapshot)
     nodes = {node.path_hash: node for node in AcquisitionClassification.objects.filter(version=version)}
     # Checkpoints and their rows are committed together; a retried job skips completed rows.
     report = version.report or {"errors": [], "error_count": 0}
     try:
+        # A profile snapshot taken before a rule was tightened ends the version, not the job.
+        profile = validate_profile(version.profile_snapshot)
         with version.source_file.open("rb") as source:
             with io.TextIOWrapper(
                 source, encoding=profile.get("encoding", "utf-8-sig"), newline=""
@@ -409,6 +416,8 @@ def import_version(version_id):
             if current.state in ("READY", "PUBLISHED", "INVALID"):
                 return {"state": current.state}
             current.state = "INVALID" if report["error_count"] or not current.processed_rows else "READY"
+            if not current.processed_rows:
+                report = {**report, "fatal": NO_DATA_ROWS, "fatal_i18n": [NO_DATA_ROWS]}
             current.report = {
                 **report,
                 "items": AcquisitionCatalogItem.objects.filter(version=current).count(),
@@ -602,6 +611,8 @@ def _compatibility(acquisition, version):
         version=version,
         normalized_code=source.normalized_code,
         normalized_description=source.normalized_description,
+        # An inactive match is no equivalent: someone decides it, as for an item without a match.
+        selectable=True,
     ).first()
     return AcquisitionCompatibility(
         acquisition=acquisition,
@@ -890,6 +901,8 @@ def _check_sources(actor, item, lot, classification, unit, sources):
     for action in PlanningAction.objects.filter(procurement_allocations__procurement=lot.procurement_id):
         allowed |= action_lineage(action)
     rows = []
+    if len({source.pk for source, _quantity in sources}) != len(sources):
+        raise ValidationError(_("Consolidate each planned item only once in the lot item."))
     for source, quantity in sources:
         source = scoped_items(actor).select_for_update(of=("self",)).filter(pk=source.pk).first()
         if not source or not source.action_id:
@@ -906,7 +919,7 @@ def _check_sources(actor, item, lot, classification, unit, sources):
             or source.unit != unit
         ):
             raise ValidationError(_("Consolidate only items with the same current classification and unit."))
-        if quantity is None or quantity <= 0:
+        if quantity is None or not Decimal(quantity).is_finite() or quantity <= 0:
             raise ValidationError(_("Supply a positive quantity for each planned item."))
         if source.maximum_state == LimitState.DEFINED:
             committed = (
@@ -1040,23 +1053,33 @@ def attach_current(records):
     return records
 
 
-def clone_action_items(source, target):
-    _clone_items(source, target, "action")
+def clone_action_items(source, target, need_by_key):
+    _clone_items(source, target, "action", need_by_key)
 
 
 def clone_need_items(source, target):
     _clone_items(source, target, "need")
 
 
-def _clone_items(source, target, kind):
-    for item in source.acquisition_items.all():
+def _cloned_source(source_item, need_by_key):
+    """The need item an action item copy comes from: an annual review copies the needs too."""
+    if not source_item or not need_by_key:
+        return source_item
+    need = need_by_key.get((str(source_item.need.unit_id), source_item.need.code))
+    if need is None or need.pk == source_item.need_id:
+        return source_item
+    return need.acquisition_items.filter(predecessor=source_item).first() or source_item
+
+
+def _clone_items(source, target, kind, need_by_key=None):
+    for item in source.acquisition_items.select_related("source_item__need"):
         clone = AcquisitionItem.objects.create(
             **{kind: target},
             original_item=item.original_item,
             predecessor=item,
             description=item.description,
             reference_date=item.reference_date,
-            source_item=item.source_item,
+            source_item=_cloned_source(item.source_item, need_by_key),
             **{field: getattr(item, field) for field in (*BOUND_FIELDS, *QUALIFICATION_FIELDS)},
         )
         BackgroundJob.enqueue(

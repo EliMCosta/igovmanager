@@ -495,18 +495,22 @@ def _lot_candidates(request, item, lot, selected):
     allowed = set()
     for action in PlanningAction.objects.filter(procurement_allocations__procurement=lot.procurement_id):
         allowed |= action_lineage(action)
-    # ponytail: capped list, add search/pagination if one classification spans hundreds of plan items
-    candidates = service.attach_current(
-        service.scoped_items(request.user)
-        .filter(action_id__in=allowed, action__plan_revision__state="APPROVED")
-        .filter(Q(original_item=selected) | Q(compatibilities__target=selected))
-        .distinct()[:200]
-    )
     current = (
         dict(AcquisitionItemSource.objects.filter(item_id=item.pk).values_list("source_id", "quantity"))
         if item.pk
         else {}
     )
+    eligible = (
+        service.scoped_items(request.user)
+        .filter(action_id__in=allowed, action__plan_revision__state="APPROVED")
+        .filter(Q(original_item=selected) | Q(compatibilities__target=selected))
+        .distinct()
+    )
+    # ponytail: capped list, add search/pagination if one classification spans hundreds of plan items
+    listed = list(eligible[:200])
+    # The item's own sources stay listed beyond the cap, so saving the edit keeps them.
+    listed += eligible.filter(pk__in=current).exclude(pk__in=[candidate.pk for candidate in listed])
+    candidates = service.attach_current(listed)
     for candidate in candidates:
         candidate.consolidated = current.get(candidate.pk)
     return [candidate for candidate in candidates if candidate.current_item == selected]

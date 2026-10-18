@@ -911,7 +911,12 @@ def test_reversing_an_already_reversed_receipt_says_so(actor, item, instrument, 
     assert AcquisitionConsumption.objects.filter(reversal_of=original).count() == 1
     api = client.post(
         f"/api/v1/portfolio/acquisition-items/{item.pk}/reversals/",
-        {"request_key": str(uuid4()), "effective_on": DAY.isoformat(), "reason": "Again", "original": str(original.pk)},
+        {
+            "request_key": str(uuid4()),
+            "effective_on": DAY.isoformat(),
+            "reason": "Again",
+            "original": str(original.pk),
+        },
         content_type="application/json",
     )
     assert api.status_code == 400
@@ -1073,3 +1078,56 @@ def test_item_list_takes_the_analysis_scope_of_its_parent(client, actor, item, u
         response = client.get(url, params)
         assert response.status_code == 200
         assert [row["id"] for row in response.json()["results"]] == expected
+
+
+@pytest.mark.locale("en")
+def test_an_item_amount_limit_and_the_shared_ceiling_need_the_same_currency(actor, item, instrument):
+    def terms(currency):
+        return command(
+            instrument=instrument,
+            unit="unit",
+            minimum_state="NONE",
+            maximum_state="NONE",
+            amount_state="DEFINED",
+            maximum_amount=Decimal("500"),
+            currency=currency,
+        )
+
+    def ceiling(currency):
+        return command(
+            instrument=instrument, amount_state="DEFINED", maximum_amount=Decimal("1000"), currency=currency
+        )
+
+    service.contract_ceiling(actor, item, ceiling("BRL"))
+    with pytest.raises(ValidationError, match="same currency"):
+        service.supply_terms(actor, item, terms("USD"))
+    assert not item.supply_terms.exists()
+    service.supply_terms(actor, item, terms("BRL"))
+    with pytest.raises(ValidationError, match="same currency"):
+        service.contract_ceiling(actor, item, ceiling("USD"))
+    receipt(actor, item, amount=Decimal("10"), currency="BRL")
+
+
+@pytest.mark.locale("en")
+def test_a_unit_price_keeps_four_places_and_a_negative_amount_says_so(actor, item, instrument):
+    priced = AcquisitionItem(
+        contract=item.contract,
+        original_item=item.original_item,
+        reference_date=DAY,
+        currency="BRL",
+        estimated_unit_price=Decimal("0.0825"),
+    )
+    priced.full_clean()
+    formalize(actor, item, instrument)
+    with pytest.raises(ValidationError, match="cannot be negative"):
+        receipt(actor, item, amount=Decimal("-1"), currency="BRL")
+    with pytest.raises(ValidationError, match="invalid precision"):
+        receipt(actor, item, amount=Decimal("1.005"), currency="BRL")
+    with pytest.raises(ValidationError, match="cannot be negative"):
+        service.contract_ceiling(
+            actor,
+            item,
+            command(
+                instrument=instrument, amount_state="DEFINED", maximum_amount=Decimal("-5"), currency="BRL"
+            ),
+        )

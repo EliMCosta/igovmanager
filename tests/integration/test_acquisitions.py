@@ -109,8 +109,9 @@ def test_normalization_and_reconciliation(actor, catalog, contract):
         ],
     )
     links = list(AcquisitionCompatibility.objects.filter(version=second).order_by("source__code"))
-    assert [link.result for link in links] == ["AUTOMATIC", "PENDING", "PENDING", "AUTOMATIC"]
-    assert not links[0].target.selectable
+    # An exact match the new version marks inactive is not an equivalent: it waits for a decision.
+    assert [link.result for link in links] == ["PENDING", "PENDING", "PENDING", "AUTOMATIC"]
+    assert links[0].target is None
     assert links[3].target.classification.code == "02"
     items[0].refresh_from_db()
     assert items[0].original_item.version_id == first.pk
@@ -511,7 +512,9 @@ def test_historical_api_retrieval_and_invalid_filter(actor, catalog, client):
     client.force_login(actor)
     assert client.get(f"/api/v1/portfolio/acquisition-catalogs/items/{item.pk}/").status_code == 200
     assert (
-        client.get(f"/api/v1/portfolio/acquisition-catalogs/classifications/{item.classification_id}/").status_code
+        client.get(
+            f"/api/v1/portfolio/acquisition-catalogs/classifications/{item.classification_id}/"
+        ).status_code
         == 200
     )
     assert client.get("/api/v1/portfolio/acquisition-catalogs/items/?version=invalid").status_code == 400
@@ -662,3 +665,40 @@ def test_a_level_missing_between_present_levels_is_reported_not_skipped(actor, c
     assert version.state == "INVALID"
     assert "level_2_code, level_2_name" in version.report["fatal"]
     assert not AcquisitionCatalogItem.objects.filter(version=version).exists()
+
+
+@pytest.mark.locale("en")
+def test_an_inactive_exact_match_waits_for_a_compatibility_decision(actor, catalog, contract):
+    item = acquire(actor, contract, publish_rows(actor, catalog, [row()]))
+    version = publish_rows(actor, catalog, [row(active="false")])
+    link = item.compatibilities.get(version=version)
+    assert link.result == "PENDING" and link.target is None
+    [current] = service.attach_current([AcquisitionItem.objects.get(pk=item.pk)])
+    assert current.current_item is None
+
+
+@pytest.mark.parametrize("codec", ["rot13", "base64", "zlib", "hex"])
+def test_an_import_profile_needs_a_text_encoding(codec):
+    mapping = service.builtin_profiles()["Generic CSV"]
+    with pytest.raises(ValidationError, match="Unknown file encoding"):
+        service.validate_profile({**mapping, "encoding": codec})
+
+
+@pytest.mark.locale("en")
+def test_a_queued_version_whose_profile_has_no_text_encoding_ends_invalid(actor, catalog):
+    profile = AcquisitionImportProfile.objects.get(name="Generic CSV")
+    profile.mapping["levels"] = profile.mapping["levels"][:1]
+    version = service.upload(actor, catalog, csv_file([row()]), profile)
+    type(version).objects.filter(pk=version.pk).update(
+        profile_snapshot={**version.profile_snapshot, "encoding": "rot13"}
+    )
+    assert service.import_version(version.pk) == {"state": "INVALID"}
+    version.refresh_from_db()
+    assert version.state == "INVALID" and version.fatal_messages == ["Unknown file encoding."]
+
+
+@pytest.mark.locale("en")
+def test_a_file_without_data_rows_says_so(actor, catalog):
+    version = import_rows(actor, catalog, [])
+    assert version.state == "INVALID" and version.processed_rows == 0
+    assert version.fatal_messages == ["The file has no data rows."]

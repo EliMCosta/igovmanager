@@ -151,7 +151,8 @@
       <tr>
         <td>{{ row.action.code|record_code }} — {{ row.action.title }}</td>
         <td>
-          {% for estimate in row.estimates %}{{ estimate.currency }} {{ estimate.amount|localized_number }}{% if not forloop.last %}<br>{% endif %}{% endfor %}
+          {% for estimate in row.estimates %}{{ estimate.amount|money_in:estimate.currency }}{% if not forloop.last %}<br>{% endif %}{% endfor %}
+          {% if row.without_estimate %}{% if row.estimates %}<br>{% endif %}<span class="text-warning">{% blocktranslate count counter=row.without_estimate %}{{ counter }} without estimate{% plural %}{{ counter }} without estimate{% endblocktranslate %}</span>{% endif %}
         </td>
         <td>{{ row.budget|money }}</td>
         <td>

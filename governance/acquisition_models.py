@@ -17,16 +17,16 @@ from core.models import TimeStampedUUIDModel
 from governance.acquisition_fields import AcquisitionMoneyField
 
 
-def validate_currency_amount(currency, value):
+def validate_currency_amount(currency, value, places=None):
+    """A non-negative amount in a valid currency, with at most ``places`` decimals (default: the currency's)."""
     if value is None:
         return
     if currency not in get_global("all_currencies") or currency != currency.upper():
         raise ValidationError({"currency": _("Supply a valid uppercase currency code.")})
-    if (
-        not value.is_finite()
-        or value < 0
-        or value != value.quantize(Decimal(1).scaleb(-get_currency_precision(currency)))
-    ):
+    if value.is_finite() and value < 0:
+        raise ValidationError(_("The amount cannot be negative."))
+    places = get_currency_precision(currency) if places is None else places
+    if not value.is_finite() or value != value.quantize(Decimal(1).scaleb(-places)):
         raise ValidationError(_("The amount has invalid precision for its currency."))
 
 
@@ -284,10 +284,6 @@ class AcquisitionBounds(models.Model):
         if (self.minimum_quantity is not None or self.maximum_quantity is not None) and not self.unit.strip():
             raise ValidationError({"unit": _("A unit is required for quantities.")})
         validate_currency_amount(self.currency, self.maximum_amount)
-        if self.maximum_amount is not None and (
-            len(self.currency) != 3 or not self.currency.isalpha() or self.currency != self.currency.upper()
-        ):
-            raise ValidationError({"currency": _("Supply a three-letter uppercase currency code.")})
 
 
 BOUND_FIELDS = (
@@ -407,7 +403,12 @@ class AcquisitionItem(AcquisitionBounds, TimeStampedUUIDModel):
     def clean(self):
         super().clean()
         if self.estimated_unit_price is not None:
-            validate_currency_amount(self.currency, self.estimated_unit_price)
+            # A unit price may be finer than the currency (a price per page); only totals are rounded to it.
+            validate_currency_amount(
+                self.currency,
+                self.estimated_unit_price,
+                places=self._meta.get_field("estimated_unit_price").decimal_places,
+            )
         if sum(bool(v) for v in (self.contract_id, self.action_id, self.need_id, self.lot_id)) != 1:
             raise ValidationError(_("Select exactly one need, action, lot or contract."))
         if self.source_item_id and (not self.action_id or not self.source_item.need_id):
@@ -572,13 +573,6 @@ class AcquisitionContractCeiling(AcquisitionRecord):
         if (self.amount_state == LimitState.DEFINED) != (self.maximum_amount is not None):
             raise ValidationError(_("Supply a value only when the ceiling is defined."))
         validate_currency_amount(self.currency, self.maximum_amount)
-        if self.maximum_amount is not None and (
-            self.maximum_amount < 0
-            or len(self.currency) != 3
-            or not self.currency.isalpha()
-            or self.currency != self.currency.upper()
-        ):
-            raise ValidationError(_("Invalid amount or currency."))
 
 
 class AcquisitionOperation(AcquisitionRecord):
@@ -610,13 +604,6 @@ class AcquisitionConsumption(AcquisitionRecord):
         if not self.item.contract_id:
             raise ValidationError(_("Consumption requires a contractual item."))
         validate_currency_amount(self.currency, self.amount)
-        if self.amount is not None and (
-            self.amount < 0
-            or len(self.currency) != 3
-            or not self.currency.isalpha()
-            or self.currency != self.currency.upper()
-        ):
-            raise ValidationError(_("Invalid amount or currency."))
         if self.reversal_of_id and (
             self.reversal_of.item_id != self.item_id or self.reversal_of.reversal_of_id
         ):

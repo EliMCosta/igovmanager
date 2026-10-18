@@ -250,6 +250,31 @@ def validate_ledger(contract):
             )
 
 
+def _ensure_one_currency(record, successors, others):
+    """While ``record`` is in force, every amount limit of ``others`` then in force uses its currency.
+
+    A receipt carries one amount in one currency, checked against both the item limit and the shared ceiling.
+    """
+    if record.amount_state != LimitState.DEFINED:
+        return
+    end = (
+        successors.filter(effective_on__gt=record.effective_on)
+        .order_by("effective_on")
+        .values_list("effective_on", flat=True)
+        .first()
+    )
+    for limits in others:
+        later = limits.filter(effective_on__gt=record.effective_on)
+        if end:
+            later = later.filter(effective_on__lt=end)
+        for day in {record.effective_on, *later.values_list("effective_on", flat=True)}:
+            limit = at(limits, day)
+            if limit and limit.amount_state == LimitState.DEFINED and limit.currency != record.currency:
+                raise ValidationError(
+                    _("The item amount limit and the shared contract ceiling must use the same currency.")
+                )
+
+
 def _idempotent(model, values, actor):
     previous = model.objects.filter(request_key=values["request_key"]).first()
     if previous:
@@ -295,6 +320,7 @@ def supply_terms(actor, item, values):
         for key in ("signed_at", "start_date", "end_date", "identifier", "instrument_type", "sequence")
     }
     save_record(term)
+    _ensure_one_currency(term, item.supply_terms.all(), [item.contract.acquisition_ceilings.all()])
     validate_ledger(item.contract)
     record_transition(term, actor, "ACQUISITION_SUPPLY_TERMS")
     return term
@@ -315,6 +341,11 @@ def contract_ceiling(actor, item, values):
     if not ceiling.instrument.signed_at or ceiling.instrument.signed_at > ceiling.effective_on:
         raise ValidationError(_("A ceiling declaration requires a signed instrument."))
     save_record(ceiling)
+    _ensure_one_currency(
+        ceiling,
+        contract.acquisition_ceilings.all(),
+        [row.supply_terms.all() for row in AcquisitionItem.objects.filter(contract=contract)],
+    )
     validate_ledger(contract)
     record_transition(ceiling, actor, "ACQUISITION_CONTRACT_CEILING")
     return ceiling

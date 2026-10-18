@@ -70789,3 +70789,15 @@ msgstr "Los artículos de adquisición están deshabilitados."
 
 msgid "This demand already has a procurement for this plan item and fiscal year."
 msgstr "Esta demanda ya tiene una contratación para esta partida del plan y ejercicio."
+
+msgid "The file has no data rows."
+msgstr "El archivo no tiene filas de datos."
+
+msgid "Consolidate each planned item only once in the lot item."
+msgstr "Consolide cada artículo planificado una sola vez en el artículo del lote."
+
+msgid "The item amount limit and the shared contract ceiling must use the same currency."
+msgstr "El límite de importe del artículo y el tope compartido del contrato deben usar la misma moneda."
+
+msgid "The amount cannot be negative."
+msgstr "El importe no puede ser negativo."

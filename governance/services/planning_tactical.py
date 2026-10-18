@@ -158,8 +158,15 @@ def _action_estimates(revision, items, restricted):
     Only actions with acquisition items are listed: budget without purchases (staff, operations) is expected.
     """
     estimates = defaultdict(lambda: defaultdict(Decimal))
+    unpriced = defaultdict(int)
     for item in items:
-        estimates[item.action][item.currency] += estimated_amount(item) or 0
+        amount = estimated_amount(item)
+        if amount is None:
+            # Keep the action listed; with no currency, the item must not hide the comparison of the others.
+            estimates[item.action]
+            unpriced[item.action] += 1
+        else:
+            estimates[item.action][item.currency] += amount
     budgets = defaultdict(Decimal)
     for budget in _budget_items(revision, restricted).filter(action__isnull=False):
         budgets[budget.action] += budget.planned_amount
@@ -176,6 +183,7 @@ def _action_estimates(revision, items, restricted):
                     {"currency": code, "amount": amount} for code, amount in sorted(amounts.items())
                 ],
                 "estimate": estimate,
+                "without_estimate": unpriced[action],
                 "budget": budget,
                 "difference": budget - estimate if estimate is not None else None,
             }

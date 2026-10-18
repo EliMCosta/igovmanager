@@ -118,6 +118,40 @@ def test_mixed_currency_spend(planning_case, client):
     assert comparison["difference"] == comparison["budget"] - Decimal("100")
 
 
+def test_the_budget_difference_ignores_an_item_without_estimate(planning_case, client):
+    manager, _, cycle, _, _, revision, action = planning_case
+    catalog = items.save_catalog(
+        manager, AcquisitionCatalog(), {"identifier": "unpriced", "name": "Unpriced", "nature": "GOODS"}
+    )
+    version = import_rows(
+        manager,
+        catalog,
+        [["001", "Desk", "GOODS", "true", "01", "G"], ["002", "Chair", "GOODS", "true", "01", "G"]],
+    )
+    items.publish(manager, version)
+    desk, chair = version.acquisitioncatalogitem_set.order_by("code")
+    common = {"action": action, "reference_date": date(2026, 9, 16)}
+    items.save_item(
+        manager,
+        AcquisitionItem(),
+        {
+            **common,
+            "original_item": desk,
+            "amount_state": "DEFINED",
+            "maximum_amount": Decimal("1000.5"),
+            "currency": "BRL",
+        },
+    )
+    items.save_item(manager, AcquisitionItem(), {**common, "original_item": chair})
+    [comparison] = planning_tactical.spend_by_classification(revision)["actions"]
+    assert comparison["estimates"] == [{"currency": "BRL", "amount": Decimal("1000.5")}]
+    assert comparison["without_estimate"] == 1 and comparison["estimate"] == Decimal("1000.5")
+    assert comparison["difference"] == comparison["budget"] - Decimal("1000.5")
+    client.force_login(manager)
+    page = client.get(cycle_url(cycle, "plan", revision=revision, section="resources")).content.decode()
+    assert "R$1,000.50" in page
+
+
 def test_restricted_procurement_suggestion(planning_case, client, user_factory, other_unit):
     manager, approver, cycle, _, _, revision, _ = planning_case
     reader = user_factory(role=Role.GOVERNANCE_MANAGER)
