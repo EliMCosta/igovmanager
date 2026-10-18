@@ -1171,6 +1171,7 @@ class FinancialEntry(TimeStampedUUIDModel):
         )
         from governance.services.contracts import (
             contract_budget_items,
+            contract_execution_items,
             procurement_projection,
             projected_amount,
             projecting_procurements,
@@ -1234,7 +1235,13 @@ class FinancialEntry(TimeStampedUUIDModel):
         unchanged = previous is not None and previous.budget_item_id == self.budget_item_id
         item = None
         if self.contract_id:
-            eligible = contract_budget_items(self.contract, self.fiscal_year)
+            # A contract the revision in force no longer lists commits no more there, but still executes
+            # what it committed before.
+            eligible = (
+                contract_budget_items(self.contract, self.fiscal_year)
+                if self.entry_type == FinancialEntryType.COMMITMENT
+                else contract_execution_items(self.contract, self.fiscal_year)
+            )
         else:
             eligible = PlanningBudgetItem.objects.filter(
                 fiscal_year=self.fiscal_year, plan_revision__state="APPROVED", action__isnull=False

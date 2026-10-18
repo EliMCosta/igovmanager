@@ -1215,3 +1215,67 @@ def test_a_realigned_unchanged_tactical_draft_reuses_the_approval_only_when_vali
         )
     else:
         assert tactical_v2.state == ICTPlanRevisionState.APPROVED and tactical_v2.approval_carried_from_id
+
+
+@pytest.mark.django_db
+def test_a_revision_that_swaps_a_contract_of_the_same_number_is_deliberated_again(planning_case):
+    from governance.models import Contract, Supplier
+
+    manager, approver, _, _, _, revision, action = planning_case
+    supplier = Supplier.objects.create(legal_name="Same number supplier")
+    old, new = (
+        Contract.objects.create(
+            number="10", year=year, object="Service", supplier=supplier, unit=action.execution_unit
+        )
+        for year in (2025, 2026)
+    )
+    action.contracts.add(old)
+    manager, approver, revision, revised, action = _approved_and_revised(planning_case)
+    new_action = revised.planningactions.get(code=action.code)
+    new_action.contracts.remove(old)
+    new_action.contracts.add(new)
+    # Contract numbers repeat across years: the hash reads the contract, as the comparison does.
+    assert _plan_content_hash(revised) != revision.content_hash
+    assert submit_plan_revision(revised, manager, approver).state == ICTPlanRevisionState.APPRAISAL
+
+
+@pytest.mark.django_db
+def test_a_revision_that_raises_both_capacity_fields_is_deliberated_again(planning_case):
+    from django.db.models import F
+
+    from governance.models import PlanningResourceEnvelope
+
+    manager, approver, revision, revised, _action = _approved_and_revised(planning_case)
+    envelopes = PlanningResourceEnvelope.objects.filter(plan_revision=revised)
+    assert envelopes.exists()
+    # The same net capacity, from other figures.
+    envelopes.update(
+        available_person_days=F("available_person_days") + 10,
+        operating_person_days=F("operating_person_days") + 10,
+    )
+    assert _plan_content_hash(revised) != revision.content_hash
+    assert submit_plan_revision(revised, manager, approver).state == ICTPlanRevisionState.APPRAISAL
+
+
+@pytest.mark.django_db
+def test_a_draft_submitted_under_the_earlier_hash_can_still_be_decided(planning_case):
+    from governance.models import BudgetAppropriation, PlanningBudgetItem
+
+    manager, approver, _, _, _, revision, action = planning_case
+    item = revision.planningbudgetitems.get()
+    credit = BudgetAppropriation.objects.create(
+        fiscal_year=item.fiscal_year,
+        unit=action.execution_unit,
+        code="AP-LEGACY",
+        name="Credit",
+        initial_amount=Decimal("500000"),
+    )
+    PlanningBudgetItem.objects.filter(pk=item.pk).update(appropriation=credit)
+    submit_plan_revision(revision, manager, approver)
+    legacy = _plan_content_hash(revision, legacy=True)
+    assert legacy != _plan_content_hash(revision)
+    # As stored by a submission before appropriations were hashed.
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(content_hash=legacy)
+    _approve_plan(revision, approver, **_decision("ATA-LEGACY"))
+    revision.refresh_from_db()
+    assert revision.state == ICTPlanRevisionState.APPROVED

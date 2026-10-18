@@ -88,8 +88,8 @@ from governance.services.contracts import (
     PLANNED_DECISIONS,
     close_contract,
     close_contract_warnings,
-    contract_budget_items,
     contract_budget_rows,
+    contract_execution_items,
     contract_next_action,
     ensure_contract_open,
     filter_contracts,
@@ -721,7 +721,7 @@ def _settlement_initial(request: HttpRequest, contract_pk) -> dict | None:
             amount=max(pending, Decimal("0")),
         )
     )
-    items = list(contract_budget_items(contract, fiscal_year)[:2])
+    items = list(contract_execution_items(contract, fiscal_year)[:2])
     return {
         "budget_item": items[0].pk if len(items) == 1 else None,
         "appropriation": commitment.appropriation_id if commitment else None,

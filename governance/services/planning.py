@@ -273,7 +273,7 @@ def _diagnosis_hash(foundation: PlanningFoundationRevision) -> str:
 
 
 def _plan_content_hash(revision: ICTPlanRevision, *, legacy: bool = False) -> str:
-    """``legacy``: as hashed before solution ids were set aside and appropriations hashed, for drafts
+    """``legacy``: as hashed before links counted by identity and appropriations were hashed, for drafts
     submitted then."""
     payload = deepcopy(plan_payload(revision, live=False))
     if legacy:
@@ -298,20 +298,10 @@ def _plan_content_hash(revision: ICTPlanRevision, *, legacy: bool = False) -> st
             acquisition.pop("id", None)
         if need.get("acquisition_items"):
             need["acquisition_items"].sort(key=lambda item: json.dumps(item, sort_keys=True))
-    # A copy renews its solutions and options: they count by code and content, not by row id.
-    assessments = [] if legacy else payload.get("assurance", {}).get("assessments", [])
-    if assessments:
-        codes = dict(PlanningSolution.objects.filter(plan_revision=revision).values_list("pk", "code"))
-        codes = {str(pk): code for pk, code in codes.items()}
-        for assessment in assessments:
-            assessment["solution"] = codes.get(assessment["solution"], assessment["solution"])
-    for key in () if legacy else ("assurance", "solution_choices"):
-        if key in payload:
-            payload[key] = _without_row_ids(payload[key], {"id", "option_id"})
+    if not legacy:
+        _hash_by_identity(payload, revision)
     for action in payload.get("actions", []):
         action.pop("id", None)
-        if not legacy:
-            action.pop("solution_id", None)
         acquisition_items = action.get("acquisition_items", [])
         if not acquisition_items:
             action.pop("acquisition_items", None)
@@ -330,6 +320,53 @@ def _plan_content_hash(revision: ICTPlanRevision, *, legacy: bool = False) -> st
                 precision = get_currency_precision(organization_settings().currency)
                 item[field] = amount.quantize(Decimal(1).scaleb(-precision))
     return _hash(payload)
+
+
+ACTION_LINKS = ("services", "products", "applications", "configuration_items", "processes", "contracts")
+
+
+def _hash_by_identity(payload, revision):
+    """Hash what a copy keeps by its identity, as the revision comparison reads it, and set aside the rows a
+    copy renews: solutions and their options count by code and content."""
+    actions = PlanningAction.objects.filter(plan_revision=revision).prefetch_related(*ACTION_LINKS)
+    links = {str(action.pk): action for action in actions}
+    for row in payload.get("actions", []):
+        row.pop("solution_id", None)
+        action = links.get(row.get("id"))
+        for name in ACTION_LINKS:
+            # Names and contract numbers repeat: the records themselves, which a copy shares.
+            if action is not None and name in row:
+                row[name] = sorted(str(record.pk) for record in getattr(action, name).all())
+    # The position shows net capacity; both of its inputs are content.
+    capacity = sorted(
+        [str(unit_id), year, budget, available, operating]
+        for unit_id, year, budget, available, operating in PlanningResourceEnvelope.objects.filter(
+            plan_revision=revision
+        ).values_list(
+            "unit_id", "fiscal_year", "available_budget", "available_person_days", "operating_person_days"
+        )
+    )
+    _optional(payload, capacity=capacity)
+    assessments = payload.get("assurance", {}).get("assessments", [])
+    if assessments:
+        codes = {
+            str(pk): code
+            for pk, code in PlanningSolution.objects.filter(plan_revision=revision).values_list("pk", "code")
+        }
+        for assessment in assessments:
+            assessment["solution"] = codes.get(assessment["solution"], assessment["solution"])
+            evidence = assessment.get("evidence") or {}
+            (evidence.get("solution") or {}).pop("option_id", None)
+            # Alternatives and needs are listed by the row ids a copy renews.
+            for key in ("alternatives", "needs"):
+                if evidence.get(key):
+                    for item in evidence[key]:
+                        item.pop("id", None)
+                    evidence[key].sort(key=lambda item: json.dumps(item, sort_keys=True, default=str))
+        assessments.sort(key=lambda item: json.dumps(item, sort_keys=True, default=str))
+    for choice in payload.get("solution_choices", []):
+        choice.pop("id", None)
+        (choice.get("choice") or {}).pop("option_id", None)
 
 
 def overdue_monitoring_periods(today=None):
@@ -3140,6 +3177,7 @@ def _resource_year_issues(revision):
         *PlanningResourceEnvelope.objects.filter(plan_revision=revision).select_related("unit"),
     )
     for row in rows:
+        row.plan_revision = revision
         try:
             row.clean()
         except ValidationError as exc:
@@ -4336,10 +4374,11 @@ def decide_plan_revision(
                     "The technical evidence or decision authority changed; return the draft for new appraisal."
                 )
             )
-    if outcome == PlanningDecisionOutcome.APPROVED and current_hash not in {
-        _plan_content_hash(revision),
-        _plan_content_hash(revision, legacy=True),
-    }:
+    if (
+        outcome == PlanningDecisionOutcome.APPROVED
+        and _plan_content_hash(revision) != current_hash
+        and _plan_content_hash(revision, legacy=True) != current_hash
+    ):
         raise ValidationError(gettext("The draft was changed after submission; return it to new submission."))
     if (
         not appraisal
@@ -5963,23 +6002,25 @@ def _inherit_selection(assessment, copy, actor, *, metadata):
     return True
 
 
-def _without_row_ids(value, ignored):
-    """``value`` without the ``ignored`` row identifiers a clone renews, its lists in a stable order."""
-    if isinstance(value, dict):
-        return {key: _without_row_ids(item, ignored) for key, item in value.items() if key not in ignored}
-    if isinstance(value, list):
-        # Rows are listed by primary key, which a clone renews: compare them as a set.
-        return sorted(
-            (_without_row_ids(item, ignored) for item in value),
-            key=lambda item: json.dumps(item, sort_keys=True, default=str),
-        )
-    return value
-
-
 def _same_content(first, second):
     """Whether two definitions match once the row identifiers a clone renews are set aside."""
-    ignored = {"id", "inventory_id", "option_id"}
-    return _without_row_ids(first, ignored) == _without_row_ids(second, ignored)
+
+    def content(value):
+        if isinstance(value, dict):
+            return {
+                key: content(item)
+                for key, item in value.items()
+                if key not in {"id", "inventory_id", "option_id"}
+            }
+        if isinstance(value, list):
+            # Rows are listed by primary key, which a clone renews: compare them as a set.
+            return sorted(
+                (content(item) for item in value),
+                key=lambda item: json.dumps(item, sort_keys=True, default=str),
+            )
+        return value
+
+    return content(first) == content(second)
 
 
 def plan_revision_source(plan):

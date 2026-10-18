@@ -16,6 +16,7 @@ Commitments, recognized obligations, and payments charge an appropriation as wel
 
 - An entry on a plan budget item that names an appropriation charges that appropriation; choosing another one is refused. Otherwise the entry may name an appropriation of its fiscal year.
 - A commitment cannot exceed the appropriation's available credit (authorized minus net commitments), in addition to the plan budget item and procurement limits described in [Governance](governance.md).
+- A contract that the plan revision in force no longer lists on an action takes no new commitment on that action's budget items, but still records recognized obligations, payments and reversals on the items where it keeps net commitments from before, within what it committed.
 - Expenses without a contract (direct purchases, fees, subscriptions) name their supplier, a description, and the appropriation. They follow the same order as contracts: recognized obligations within commitments and payments within recognized obligations, for the same supplier and appropriation. Adjustments exist only on contracts.
 - A recognized obligation records its accrual month: the month in which the service or goods were delivered. It defaults to the month of the approved execution monitoring it comes from, or to the date of occurrence. When it names that monitoring, the recognized obligations of the monitoring cannot exceed its accepted amount. Reversals keep the accrual month, appropriation, and supplier of their original entry.
 

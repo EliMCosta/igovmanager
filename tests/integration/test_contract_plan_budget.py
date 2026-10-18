@@ -338,6 +338,8 @@ def test_a_listed_link_follows_the_revision_in_force_and_an_award_link_stays(pla
     record = procurement(planning_case, assessment, amount=60000)
     awarded = _second_contract(listed, "AWARDED-1")
     m.ProcurementLot.objects.filter(procurement=record).update(state="AWARDED", contract=awarded)
+    assert list(contract_budget_items(listed)) == [item]  # listed, it serves the action
+    _entry(listed, "COMMITMENT", "1000", "NE-BEFORE", item)
     revised = planning.create_plan_revision(revision.plan, manager)
     new_action = revised.planningactions.get(code=action.code)
     new_action.contracts.remove(listed)  # the planner detaches the contract in the new revision
@@ -349,9 +351,20 @@ def test_a_listed_link_follows_the_revision_in_force_and_an_award_link_stays(pla
     # one awarded a lot of a procurement the action funds keeps serving it.
     assert list(contract_budget_items(listed)) == []
     assert list(contract_budget_items(awarded)) == [new_item]
-    financial_entry(listed, "COMMITMENT", "10", "NE-DETACHED", fiscal_year=item.fiscal_year)
     with pytest.raises(ValidationError, match="budget item"):
         financial_entry(awarded, "COMMITMENT", "10", "NE-AWARDED", fiscal_year=item.fiscal_year)
+    # Detached, it commits no more on the action, but executes what it committed before, within it.
+    with pytest.raises(ValidationError, match="budget item"):
+        _entry(listed, "COMMITMENT", "10", "NE-AFTER", new_item)
+    _entry(listed, "SETTLEMENT", "800", "NL-BEFORE", new_item)
+    with pytest.raises(ValidationError, match="committed on the budget item"):
+        _entry(listed, "SETTLEMENT", "200.01", "NL-OVER", new_item)
+    _entry(listed, "PAYMENT", "800", "OB-BEFORE", new_item)
+    assert item_totals(new_item, contract=listed) == {
+        "committed": Decimal("1000"),
+        "settled": Decimal("800"),
+        "paid": Decimal("800"),
+    }
 
 
 def test_contracts_charge_the_last_revision_of_a_plan_out_of_force(charged):

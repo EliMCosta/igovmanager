@@ -1833,10 +1833,10 @@ class FinancialEntryForm(StyledModelForm):
                 value2=format_money(contract.paid_amount),
                 value3=format_money(contract.settled_amount - contract.paid_amount),
             )
-        from governance.services.contracts import contract_budget_items
+        from governance.services.contracts import contract_execution_items
 
         items = (
-            contract_budget_items(self.instance.contract).select_related("action")
+            contract_execution_items(self.instance.contract).select_related("action")
             if self.instance.contract_id
             else self.fields["budget_item"].queryset.none()
         )

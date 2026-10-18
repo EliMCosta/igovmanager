@@ -1123,6 +1123,28 @@ def contract_budget_items(contract, fiscal_year=None):
     return items.filter(fiscal_year=fiscal_year) if fiscal_year else items
 
 
+def contract_execution_items(contract, fiscal_year=None):
+    """Plan budget items a contract may recognize obligations and payments on: those it may charge, and those
+    in force where it keeps net commitments made while a revision listed it on the action."""
+    committed = PlanningBudgetItem.objects.filter(
+        financial_entries__contract=contract, financial_entries__entry_type=FinancialEntryType.COMMITMENT
+    ).distinct()
+    if fiscal_year:
+        committed = committed.filter(fiscal_year=fiscal_year)
+    open_items = {
+        item.pk
+        for item in {current_budget_item(item) for item in committed}
+        if net_financial_amount(
+            FinancialEntry.objects.filter(contract=contract, budget_item__in=budget_item_lineage(item)),
+            FinancialEntryType.COMMITMENT,
+        )
+        > 0
+    }
+    return PlanningBudgetItem.objects.filter(
+        Q(pk__in=contract_budget_items(contract, fiscal_year).values("pk")) | Q(pk__in=open_items)
+    )
+
+
 def item_totals(item, *, contract=None, until=None, user=None) -> dict:
     """Net committed, recognized and paid contract amounts charged to a budget item and its history.
 
