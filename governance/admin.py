@@ -134,7 +134,40 @@ class ContinuityExerciseDataAdmin(ContinuityDataAdmin):
     admin_unit_fields = ("plan__unit_id",)
 
 
-class ContractInline(CapabilityAdminMixin, admin.TabularInline):
+class OpenContractAdminMixin:
+    """Closed contracts are read-only until reopened, as on their pages and in the API; viewing stays."""
+
+    def _is_open(self, obj):
+        contract = obj if isinstance(obj, Contract) or obj is None else obj.contract
+        return contract is None or not contract.is_closed
+
+    def has_add_permission(self, request, obj=None):
+        return self._is_open(obj) and super().has_add_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._is_open(obj) and super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return self._is_open(obj) and super().has_delete_permission(request, obj)
+
+    def save_model(self, request, obj, form, change):
+        from django.core.exceptions import PermissionDenied, ValidationError
+
+        from governance.services.contracts import ensure_contract_open
+
+        # The stored contract, and for a record the one it moves to: neither may be closed.
+        ids = {obj.pk if isinstance(obj, Contract) else obj.contract_id}
+        if change and not isinstance(obj, Contract):
+            ids.add(type(obj).objects.filter(pk=obj.pk).values_list("contract_id", flat=True).first())
+        for contract in Contract.objects.filter(pk__in=ids - {None}):
+            try:
+                ensure_contract_open(contract)
+            except ValidationError as exc:
+                raise PermissionDenied(exc.messages[0]) from exc
+        super().save_model(request, obj, form, change)
+
+
+class ContractInline(OpenContractAdminMixin, CapabilityAdminMixin, admin.TabularInline):
     configuration_capability = CapabilityCode.CONTRACTS_INSPECT
     admin_unit_fields = ("contract__unit_id",)
 
@@ -155,7 +188,7 @@ class AssignmentInline(ContractInline):
 
 
 @admin.register(Contract)
-class ContractAdmin(ContractDataAdmin):
+class ContractAdmin(OpenContractAdminMixin, ContractDataAdmin):
     list_display = ["display_number", "supplier", "unit", "status", "current_end_date", "current_value"]
     list_filter = ["status", "phase", "unit"]
     search_fields = ["number", "object", "supplier__legal_name"]
@@ -264,8 +297,12 @@ class SnapshotAdmin(ReadOnlyDataAdmin):
         return False
 
 
-admin.site.register(ContractInstrument, InspectionDataAdmin)
-admin.site.register(ContractAssignment, InspectionDataAdmin)
+class ContractRecordAdmin(OpenContractAdminMixin, InspectionDataAdmin):
+    pass
+
+
+admin.site.register(ContractInstrument, ContractRecordAdmin)
+admin.site.register(ContractAssignment, ContractRecordAdmin)
 
 
 class FinancialEntryAdminForm(forms.ModelForm):

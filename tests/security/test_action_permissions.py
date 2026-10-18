@@ -823,3 +823,47 @@ def test_admin_adding_an_entry_without_a_contract_is_a_form_error(client, user_f
     assert response.status_code == 200
     assert "contract" in response.context["adminform"].form.errors
     assert not FinancialEntry.objects.exists()
+
+
+@pytest.mark.django_db
+def test_admin_only_views_a_closed_contract_and_its_instruments_and_designations(user_factory, unit):
+    from governance.models import Contract, ContractAssignment, ContractInstrument, ContractStatus
+
+    contract = _contract(unit)
+    instrument = ContractInstrument.objects.create(
+        contract=contract, instrument_type="ORIGINAL", start_date=date(2026, 1, 1), value=1000
+    )
+    assignment = ContractAssignment.objects.create(contract=contract, role="MANAGER", name="Manager")
+    request = _admin_request(_staff(user_factory, unit))
+    contract_admin = admin.site._registry[Contract]
+    child_admins = {item: admin.site._registry[type(item)] for item in (instrument, assignment)}
+    inlines = [inline(Contract, admin.site) for inline in contract_admin.inlines]
+    assert contract_admin.has_change_permission(request, contract)
+    assert all(inline.has_add_permission(request, contract) for inline in inlines)
+    assert all(model_admin.has_change_permission(request, item) for item, model_admin in child_admins.items())
+
+    Contract.objects.filter(pk=contract.pk).update(status=ContractStatus.CLOSED, active=False)
+    contract.refresh_from_db()
+    instrument.refresh_from_db()
+    assignment.refresh_from_db()
+    assert contract_admin.has_view_permission(request, contract)
+    assert not contract_admin.has_change_permission(request, contract)
+    for inline in inlines:
+        assert inline.has_view_permission(request, contract)
+        assert not inline.has_add_permission(request, contract)
+        assert not inline.has_change_permission(request, contract)
+        assert not inline.has_delete_permission(request, contract)
+    for item, model_admin in child_admins.items():
+        assert model_admin.has_view_permission(request, item)
+        assert not model_admin.has_change_permission(request, item)
+        assert not model_admin.has_delete_permission(request, item)
+    # Saving straight through the admin is refused as well: an addendum and a rewritten contract.
+    addendum = ContractInstrument(contract=contract, instrument_type="ADDENDUM", sequence=1, value=9999)
+    with pytest.raises(PermissionDenied, match="Closed contracts are read-only"):
+        child_admins[instrument].save_model(request, addendum, None, False)
+    contract.object = "Rewritten by admin"
+    with pytest.raises(PermissionDenied, match="Closed contracts are read-only"):
+        contract_admin.save_model(request, contract, None, True)
+    contract.refresh_from_db()
+    assert contract.object == "Object"
+    assert list(contract.instruments.values_list("instrument_type", flat=True)) == ["ORIGINAL"]
