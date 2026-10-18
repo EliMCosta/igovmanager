@@ -185,10 +185,10 @@ def test_syncing_one_approver_keeps_the_requests_of_the_approver_who_still_holds
     asked = Notification.objects.filter(recipient=holder, about__in=[_label(v) for v in versions])
     assert asked.count() == 2 and not asked.exclude(read_at=None).exists()
 
-    # Syncing only the other approver hands each task to them; the holder is still an approver.
+    # Syncing only the other approver leaves each task with its holder, who is still an approver.
     reconcile_responsibilities({other.pk})
 
-    assert tasks.filter(assignee=other).count() == 2
+    assert tasks.filter(assignee=holder).count() == 2
     assert not asked.exclude(read_at=None).exists()
 
 

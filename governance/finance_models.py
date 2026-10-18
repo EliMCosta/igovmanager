@@ -132,6 +132,10 @@ class BudgetAppropriation(TimeStampedUUIDModel):
 
     @transaction.atomic
     def save(self, *args, **kwargs):
+        from work.project_services import lock_graph
+
+        # Graph before the row, as a commitment on this appropriation takes them (FinancialEntry.save).
+        lock_graph()
         if self.pk:
             list(type(self).objects.select_for_update().filter(pk=self.pk))
         self.full_clean()
@@ -217,9 +221,17 @@ class BudgetMovement(TimeStampedUUIDModel):
             raise ValidationError(
                 gettext("A budget movement cannot be changed; record an opposite movement.")
             )
-        # Commitments and other movements on these appropriations wait for this one.
+        from work.project_services import lock_graph
+
+        # Commitments and other movements on these appropriations wait for this one; graph first, as they
+        # take it. Validate against the locked rows, not those loaded before the wait.
+        lock_graph()
         ids = {self.appropriation_id, self.target_id} - {None}
-        list(BudgetAppropriation.objects.select_for_update().filter(pk__in=ids).order_by("pk"))
+        locked = BudgetAppropriation.objects.select_for_update().filter(pk__in=ids).order_by("pk").in_bulk()
+        if self.appropriation_id in locked:
+            self.appropriation = locked[self.appropriation_id]
+        if self.target_id in locked:
+            self.target = locked[self.target_id]
         self.full_clean()
         super().save(*args, **kwargs)
 

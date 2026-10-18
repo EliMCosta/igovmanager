@@ -174,14 +174,24 @@ def _rebuild_portable() -> None:
     TopologyReachability.objects.bulk_create(rows, batch_size=2000)
 
 
+def lock_closure() -> None:
+    """Serialize edge writes from before their cycle check to commit; the task graph comes first."""
+    from work.project_services import lock_graph
+
+    lock_graph()
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [734_821_048])
+
+
 @transaction.atomic
 def add_edge_to_closure(edge: TopologyEdge) -> None:
     """Expand the closure after one validated edge without rebuilding the graph."""
     if connection.vendor != "postgresql":
         _rebuild_portable()
         return
+    lock_closure()
     with connection.cursor() as cursor:
-        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [734_821_048])
         cursor.execute(
             """
             INSERT INTO governance_topologyreachability (ancestor_id, descendant_id, depth)
@@ -205,8 +215,7 @@ def add_edge_to_closure(edge: TopologyEdge) -> None:
 @transaction.atomic
 def rebuild_closure() -> None:
     if connection.vendor == "postgresql":
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [734_821_048])
+        lock_closure()
         _rebuild_postgresql()
     else:
         _rebuild_portable()

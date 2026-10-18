@@ -969,6 +969,7 @@ def require_procurement(procurement):
 @transaction.atomic
 def save_allocation(actor, instance, values):
     arch.lock()
+    lock_graph()
     adding = instance._state.adding
     if not adding:
         instance = m.PlanningProcurementAllocation.objects.select_for_update().get(pk=instance.pk)
@@ -982,6 +983,8 @@ def save_allocation(actor, instance, values):
         if not adding and name == "procurement" and value.pk != instance.procurement_id:
             raise ValidationError(_("The parent procurement is immutable."))
     apply_scoped_values(actor, instance, values, related)
+    # The procurement the caller loaded may predate a selection committed while this waited for the lock.
+    instance.procurement = m.PlanningProcurement.objects.select_for_update().get(pk=instance.procurement_id)
 
     require(actor, instance.procurement, "update")
     if instance.procurement.state not in {"PLANNED", "PREPARATION"}:

@@ -27,6 +27,13 @@ logger = logging.getLogger(__name__)
 TASK_GRAPH_LOCK = 734_821_057
 
 
+def lock_task_graph() -> None:
+    """Take the task-graph lock (held until the transaction ends) before any row lock."""
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [TASK_GRAPH_LOCK])
+
+
 class ModuleConfiguration(ImmutableIdentityModel):
     id = models.PositiveSmallIntegerField(
         primary_key=True, default=1, editable=False, verbose_name=gettext_lazy("Id")
@@ -71,6 +78,8 @@ class TimeStampedUUIDModel(ImmutableIdentityModel):
         from django.utils.translation import get_language
 
         with transaction.atomic():
+            # Graph before the settings row: the audit event of this save takes the graph after it.
+            lock_task_graph()
             GovernanceSettings.load()
             profile = GovernanceSettings.objects.select_for_update().get(singleton=1)
             with organization_locale(profile, language=get_language()):
@@ -1991,6 +2000,9 @@ class GovernanceSettings(ImmutableIdentityModel):
     def save(self, *args, **kwargs):
         with transaction.atomic():
             if not self._state.adding:
+                # Graph before the settings row, as in TimeStampedUUIDModel.save. Not on creation: there
+                # is no row to wait for, and concurrent first loads rely on the unique key (get_or_create).
+                lock_task_graph()
                 type(self).objects.select_for_update().get(pk=self.pk)
             self.full_clean()
             return super().save(*args, **kwargs)

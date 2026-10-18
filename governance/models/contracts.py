@@ -1316,7 +1316,12 @@ class FinancialEntry(TimeStampedUUIDModel):
         from work.project_services import lock_graph
 
         lock_graph()
-        list(Contract.objects.select_for_update().filter(pk__in=contract_ids - {None}).order_by("pk"))
+        locked = (
+            Contract.objects.select_for_update().filter(pk__in=contract_ids - {None}).order_by("pk").in_bulk()
+        )
+        if self.contract_id in locked:
+            # Validate against the contract as it is now, not as it was loaded before the wait (a close).
+            self.contract = locked[self.contract_id]
         appropriation_ids = {self.appropriation_id, original and original.appropriation_id}
         budget_item_id = original.budget_item_id if original else self.budget_item_id
         if budget_item_id:

@@ -161,14 +161,19 @@ def remember_instrument_contract(sender, instance: ContractInstrument, **kwargs)
 
 @receiver([post_save, post_delete], sender=ContractInstrument)
 def refresh_contract_values(sender, instance: ContractInstrument, **kwargs) -> None:
+    from work.project_services import lock_graph
+
     previous_id = getattr(instance, "_previous_contract_id", None)
     with transaction.atomic():
-        if Contract.objects.filter(pk=instance.contract_id).exists():
-            instance.contract.recalculate()
-        # A moved instrument must also stop counting towards its previous contract.
-        if previous_id and previous_id != instance.contract_id:
-            for contract in Contract.objects.filter(pk=previous_id):
-                contract.recalculate()
+        # Re-read under the locks: recalculate() saves status-derived columns from the instance it holds,
+        # and one loaded before a close committed would reopen the contract. A moved instrument must also
+        # stop counting towards its previous contract.
+        lock_graph()
+        ids = {instance.contract_id, previous_id} - {None}
+        for contract in Contract.objects.select_for_update().filter(pk__in=ids).order_by("pk"):
+            contract.recalculate()
+            if contract.pk == instance.contract_id:
+                instance.contract = contract
 
 
 @receiver(m2m_changed, sender=ChangeAssessment.target_nodes.through)

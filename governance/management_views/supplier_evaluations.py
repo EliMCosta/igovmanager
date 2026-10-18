@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.db.models import (
     Q,
 )
@@ -58,6 +59,7 @@ from governance.services.oversight import (
     submit_supplier_evaluation,
 )
 from governance.services.supplier_evidence import latest_approved_evaluations, supplier_period_evidence
+from work.project_services import lock_graph
 
 SUPPLIER_EVALUATION_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,)
 
@@ -286,6 +288,13 @@ def _draft_evidence(form, user) -> dict:
     return {"evaluation": draft, "evidence": supplier_period_evidence(draft, user)}
 
 
+def _check_editable(evaluation, user) -> None:
+    if evaluation.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
+        raise PermissionDenied(gettext("Only editable evaluations can be changed."))
+    if evaluation.evaluator_id != user.pk:
+        raise PermissionDenied(gettext("Only the assigned evaluator can change the evaluation."))
+
+
 @capabilities_required(*SUPPLIER_EVALUATION_ROLES)
 def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
     action = "update" if pk else "create"
@@ -299,10 +308,7 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "update",
             *SUPPLIER_EVALUATION_ROLES,
         )
-        if evaluation.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
-            raise PermissionDenied(gettext("Only editable evaluations can be changed."))
-        if evaluation.evaluator_id != request.user.pk:
-            raise PermissionDenied(gettext("Only the assigned evaluator can change the evaluation."))
+        _check_editable(evaluation, request.user)
     # "Create an assessment of this contract" arrives with the contract, supplier and unit; the
     # supplier picker re-requests the page with its choice to narrow the contracts.
     initial = {
@@ -396,9 +402,18 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
         include=[evaluation.evaluator_id if evaluation else None],
     )
     if request.method == "POST" and form.is_valid():
-        saved = form.save()
-        messages.success(request, gettext("Supplier evaluation saved as draft."))
-        return redirect("management:supplier-evaluation-detail", pk=saved.pk)
+        with transaction.atomic():
+            if evaluation:
+                # Lock, then re-read and validate again: the form saves every column, and a submit
+                # committed while this request waited must not be written back to a draft.
+                lock_graph()
+                form.instance = SupplierEvaluation.objects.select_for_update().get(pk=evaluation.pk)
+                _check_editable(form.instance, request.user)
+                form.full_clean()
+            saved = form.save() if form.is_valid() else None
+        if saved:
+            messages.success(request, gettext("Supplier evaluation saved as draft."))
+            return redirect("management:supplier-evaluation-detail", pk=saved.pk)
     return render(
         request,
         "management/form.html",

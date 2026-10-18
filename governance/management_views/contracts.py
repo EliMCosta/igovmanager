@@ -494,17 +494,24 @@ def contract_edit(request: HttpRequest, pk) -> HttpResponse:
         CapabilityCode.CONTRACTS_MANAGE,
     )
     _require_open(contract)
-    form = ContractForm(request.POST or None, instance=contract, user=request.user)
-    _limit_form_units(
-        form,
-        request.user,
-        CapabilityCode.CONTRACTS_MANAGE,
-        action="update",
-    )
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, gettext("Contract up-to-date."))
-        return redirect("management:contract-detail", pk=contract.pk)
+    with transaction.atomic():
+        if request.method == "POST":
+            # Lock, then re-read: the form saves every column, so it binds to the row a close or an
+            # addendum committed while this request waited, not to the one loaded above.
+            lock_graph()
+            contract = Contract.objects.select_for_update().get(pk=contract.pk)
+            _require_open(contract)
+        form = ContractForm(request.POST or None, instance=contract, user=request.user)
+        _limit_form_units(
+            form,
+            request.user,
+            CapabilityCode.CONTRACTS_MANAGE,
+            action="update",
+        )
+        if request.method == "POST" and form.is_valid():
+            form.save()
+            messages.success(request, gettext("Contract up-to-date."))
+            return redirect("management:contract-detail", pk=contract.pk)
     return render(
         request,
         "management/form.html",
@@ -598,7 +605,10 @@ def _contract_child(
         try:
             with transaction.atomic():
                 lock_graph()
-                Contract.objects.select_for_update().get(pk=contract.pk)
+                # Re-read under the locks: a close committed while this request waited refuses the record.
+                contract = child.contract = Contract.objects.select_for_update().get(pk=contract.pk)
+                if model is not FinancialEntry:
+                    _require_open(contract)
                 child.full_clean()
                 child.save()
         except ValidationError as exc:
@@ -1015,7 +1025,8 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
         try:
             with transaction.atomic():
                 lock_graph()
-                Contract.objects.select_for_update().get(pk=contract.pk)
+                contract = item.contract = Contract.objects.select_for_update().get(pk=contract.pk)
+                _require_open(contract)
                 item.full_clean()
                 item.save()
                 form.save_m2m()

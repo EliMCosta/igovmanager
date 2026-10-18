@@ -210,3 +210,29 @@ def race_with_lock_holder(hold, contender, holder_then=lambda: None):
     with ThreadPoolExecutor(max_workers=2) as executor:
         results = [executor.submit(run, holder), executor.submit(run, waiting_contender)]
         assert [result.result(timeout=30) for result in results] == ["ok", "ok"]
+
+
+@contextmanager
+def commits_while_waiting_for_the_graph(action, *modules):
+    """Run ``action`` at the first task-graph lock request in the block, as if another request
+    committed it while this one waited for the lock (SQLite cannot interleave two requests).
+
+    ``modules`` are those that import ``lock_graph`` by name; ``work.project_services`` is always patched.
+    """
+    from contextlib import ExitStack
+    from unittest import mock
+
+    from work import project_services
+
+    original, pending = project_services.lock_graph, [action]
+
+    def lock_graph():
+        if pending:
+            pending.pop()()
+        original()
+
+    with ExitStack() as stack:
+        for module in ("work.project_services", *modules):
+            stack.enter_context(mock.patch(f"{module}.lock_graph", lock_graph, create=True))
+        yield
+    assert not pending, "The block never requested the task-graph lock."

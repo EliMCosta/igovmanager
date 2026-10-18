@@ -1046,6 +1046,23 @@ class ContractChildViewSet(viewsets.ModelViewSet):
         if self.queryset.model is not FinancialEntry:
             ensure_contract_open(contract)
 
+    # Lock first, then read: the record and its contract are loaded after a close or an addendum that
+    # committed while this request waited, as the web pages and ContractViewSet do.
+    def create(self, request, *args, **kwargs):
+        with transaction.atomic():
+            lock_graph()
+            return super().create(request, *args, **kwargs)
+
+    def update(self, request, *args, **kwargs):
+        with transaction.atomic():
+            lock_graph()
+            return super().update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        with transaction.atomic():
+            lock_graph()
+            return super().destroy(request, *args, **kwargs)
+
     def perform_create(self, serializer):
         self._check_contract_scope(serializer)
         serializer.save()
@@ -3455,6 +3472,12 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
     def perform_create(self, serializer):
         self._check_supplier(serializer)
         super().perform_create(serializer)
+
+    def update(self, request, *args, **kwargs):
+        # Lock first, then read: a submit committed while this request waited is seen, not overwritten.
+        with transaction.atomic():
+            lock_graph()
+            return super().update(request, *args, **kwargs)
 
     def perform_update(self, serializer):
         if serializer.instance.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:

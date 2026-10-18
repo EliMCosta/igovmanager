@@ -645,3 +645,64 @@ def test_editing_a_draft_without_contract_read_keeps_its_contract(client, unit, 
     assert response.status_code == 302
     evaluation.refresh_from_db()
     assert evaluation.contract_id == contract.pk and evaluation.quality_score == 4
+
+
+def _submitted_meanwhile(unit, user_factory):
+    """A draft whose evaluator, in another tab, submits it while this request waits for the lock."""
+    from governance.services.oversight import submit_supplier_evaluation
+
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Acme")
+    Contract.objects.create(number="1", year=2026, object="Obj", supplier=supplier, unit=unit)
+    evaluation = _evaluation(unit, evaluator, supplier)
+
+    def submit():
+        submit_supplier_evaluation(SupplierEvaluation.objects.get(pk=evaluation.pk), evaluator, reviewer)
+
+    return evaluator, evaluation, submit
+
+
+def test_an_edit_does_not_revert_a_submit_committed_while_it_waited(client, unit, user_factory):
+    from django.contrib.messages import get_messages
+
+    from tests.support.client import refused_post
+    from tests.support.lock_order import commits_while_waiting_for_the_graph
+
+    evaluator, evaluation, submit = _submitted_meanwhile(unit, user_factory)
+    client.force_login(evaluator)
+    data = {
+        "supplier": str(evaluation.supplier_id),
+        "unit": str(unit.pk),
+        "evaluator": str(evaluator.pk),
+        "period_start": "2026-01-01",
+        "period_end": "2026-06-30",
+        "quality_score": 4,
+        "timeliness_score": 3,
+        "support_score": 3,
+        "compliance_score": 3,
+        "findings": "Edited while the other tab submitted",
+    }
+    url = reverse("management:supplier-evaluation-edit", args=[evaluation.pk])
+    with commits_while_waiting_for_the_graph(submit, "governance.management_views.supplier_evaluations"):
+        response = client.post(url, data)
+    # The refusal also rolls back the submit it simulated: its transaction stands for the other tab.
+    assert refused_post(response), response
+    assert "Only editable evaluations can be changed." in [
+        str(message) for message in get_messages(response.wsgi_request)
+    ]
+
+
+def test_an_api_edit_does_not_revert_a_submit_committed_while_it_waited(client, unit, user_factory):
+    from tests.support.lock_order import commits_while_waiting_for_the_graph
+
+    evaluator, evaluation, submit = _submitted_meanwhile(unit, user_factory)
+    client.force_login(evaluator)
+    with commits_while_waiting_for_the_graph(submit, "governance.api"):
+        response = client.patch(
+            f"/api/v1/management/suppliers/assessments/{evaluation.pk}/",
+            {"findings": "Edited while the other tab submitted"},
+            content_type="application/json",
+        )
+    assert response.status_code == 403, response.content
+    assert "Only editable evaluations can be changed." in response.content.decode()

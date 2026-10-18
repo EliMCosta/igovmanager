@@ -136,21 +136,27 @@ def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:
         if existing and existing.source_key:
             active_source_keys.add(existing.source_key)
         try:
-            primary = next((item for item in candidates if item["group"] != "follow"), None)
-            if primary is None:
-                if existing and existing.assignee_id:
-                    primary = min(candidates, key=lambda item: item["_candidate_user_id"])
-                    assignee_id = existing.assignee_id
-                else:
-                    primary = min(candidates, key=lambda item: item["_candidate_user_id"])
-                    assignee_id = primary["_candidate_user_id"]
-            else:
-                assignee_id = primary["_candidate_user_id"]
-
             old_snapshot = existing.source_snapshot if existing else {}
             old_participants = {
                 int(value) for value in old_snapshot.get("participant_ids", []) if str(value).isdigit()
             }
+            holder = existing.assignee_id if existing else None
+            leads = [item for item in candidates if item["group"] != "follow"]
+            primary = next((item for item in leads if item["_candidate_user_id"] == holder), None)
+            if primary is None and leads:
+                primary = min(leads, key=lambda item: item["_candidate_user_id"])
+            # Co-holders (two managers of one contract) share a key: the holder keeps the task while
+            # still a candidate, here or as a participant this partial run did not sync, so syncs no
+            # longer hand it back and forth and reset it; else the lowest id takes it.
+            kept = primary is not None and (
+                primary["_candidate_user_id"] == holder
+                or (not full and holder in old_participants - affected_ids)
+            )
+            if primary is None:
+                primary = min(candidates, key=lambda item: item["_candidate_user_id"])
+                assignee_id = holder or primary["_candidate_user_id"]
+            else:
+                assignee_id = holder if kept else primary["_candidate_user_id"]
             current_participants = {item["_candidate_user_id"] for item in candidates}
             participants = (
                 current_participants if full else (old_participants - affected_ids) | current_participants

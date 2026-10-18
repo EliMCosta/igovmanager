@@ -915,3 +915,31 @@ def test_reversing_an_already_reversed_receipt_says_so(actor, item, instrument, 
         content_type="application/json",
     )
     assert api.status_code == 400
+
+
+def test_an_acceptance_task_shared_by_two_managers_keeps_its_holder_across_syncs(
+    reviewer, manager, item, instrument, user_factory, unit
+):
+    from governance.models import ContractAssignment
+    from work.models import Task, TaskStatus
+    from work.reconciliation import reconcile_responsibilities
+
+    second = user_factory(role=Role.CONTRACT_MANAGER, unit=unit, username="zoe.manager")
+    ContractAssignment.objects.create(contract=item.contract, role="MANAGER", name="Marco", user=manager)
+    ContractAssignment.objects.create(contract=item.contract, role="MANAGER", name="Zoe", user=second)
+    formalize(manager, item, instrument)
+    key = f"contratos:{receipt(reviewer, item).pk}:accept"
+    tasks = Task.objects.filter(source_snapshot__responsibility_key=key)
+    holder = tasks.get().assignee
+    other = second if holder == manager else manager
+    tasks.update(status=TaskStatus.IN_PROGRESS, status_note="Waiting for the supplier's acceptance term")
+    # Daily full runs and partial runs for either manager (a save of a designation) leave the task alone.
+    for user_ids in (None, {other.pk}, None, {holder.pk}, {other.pk}):
+        reconcile_responsibilities(user_ids)
+        task = tasks.get()
+        assert (task.assignee, task.status, task.status_note) == (
+            holder,
+            TaskStatus.IN_PROGRESS,
+            "Waiting for the supplier's acceptance term",
+        ), user_ids
+        assert set(task.source_snapshot["participant_ids"]) == {manager.pk, second.pk}

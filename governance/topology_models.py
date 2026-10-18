@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.utils.translation import gettext, gettext_lazy
 
 from core.identity import ImmutableIdentityModel
@@ -214,6 +214,14 @@ class TopologyEdge(TimeStampedUUIDModel):
         from governance.services.topology import validate_edge
 
         validate_edge(self)
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        from governance.services.topology import lock_closure
+
+        # Lock before the cycle check (pre_save): two opposite edges saved together cannot both pass it.
+        lock_closure()
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return f"{self.source} {self.get_relation_display().lower()} {self.target}"

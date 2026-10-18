@@ -1223,3 +1223,36 @@ def test_a_scenario_label_names_only_the_solutions_the_reader_may_see(planning_c
     client.force_login(requester)
     labels = dict(client.get(edit).context["form"].fields["scenario"].choices)
     assert labels[scenario.pk] == f"{scenario} — {hidden.code}"
+
+
+def test_an_allocation_checks_the_procurement_state_under_its_lock(planning_case):
+    manager, *_, action = planning_case
+    _, assessment, *_ = investment(planning_case)
+    services = action.budget_items.get()
+    [equipment] = m.PlanningBudgetItem.objects.bulk_create(
+        [
+            m.PlanningBudgetItem(
+                plan_revision_id=action.plan_revision_id,
+                action=action,
+                fiscal_year=services.fiscal_year,
+                category="Equipment",
+                planned_amount=Decimal("40000"),
+            )
+        ]
+    )
+    record = procurement(planning_case, assessment, amount=60000, budget_item=services)
+    stale = m.PlanningProcurement.objects.get(pk=record.pk)  # what the form or serializer loaded
+    value.save_record(manager, record, {"state": "SELECTION"})  # committed while this one waited
+    with pytest.raises(ValidationError, match="Preserve the authorized allocation"):
+        assurance.save_allocation(
+            manager,
+            m.PlanningProcurementAllocation(),
+            {
+                "procurement": stale,
+                "assessment": assessment,
+                "budget_item": equipment,
+                "amount": Decimal("1000"),
+                "scope": "Approved implementation",
+            },
+        )
+    assert record.allocations.count() == 1
