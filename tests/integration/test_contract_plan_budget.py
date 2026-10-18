@@ -325,3 +325,78 @@ def test_the_import_reads_the_restricted_actions_once_per_file(charged, contract
     one, five = queries(1), queries(5)
     # Each further row costs only its own lookups, not the restricted-action check again.
     assert (five - one) / 4 <= 9  # 8 per row; checking per row cost 20
+
+
+def test_a_listed_link_follows_the_revision_in_force_and_an_award_link_stays(planning_case, contract_case):
+    from tests.support.planning_value import investment, procurement
+
+    manager, approver, _, _, _, revision, action = planning_case
+    listed = contract_case[2]
+    action.contracts.add(listed)
+    _, assessment, *_ = investment(planning_case)  # approves the revision
+    item = revision.planningbudgetitems.get()
+    record = procurement(planning_case, assessment, amount=60000)
+    awarded = _second_contract(listed, "AWARDED-1")
+    m.ProcurementLot.objects.filter(procurement=record).update(state="AWARDED", contract=awarded)
+    revised = planning.create_plan_revision(revision.plan, manager)
+    new_action = revised.planningactions.get(code=action.code)
+    new_action.contracts.remove(listed)  # the planner detaches the contract in the new revision
+    # The detached link is content: the revision is deliberated again.
+    assert planning.submit_plan_revision(revised, manager, approver).state == "APPRAISAL"
+    _approve_plan(revised, approver, **_decision("ATA-DETACH"))
+    new_item = revised.planningbudgetitems.get()
+    # D4: a contract picked from the list serves the action while the revision in force lists it (S08-03);
+    # one awarded a lot of a procurement the action funds keeps serving it.
+    assert list(contract_budget_items(listed)) == []
+    assert list(contract_budget_items(awarded)) == [new_item]
+    financial_entry(listed, "COMMITMENT", "10", "NE-DETACHED", fiscal_year=item.fiscal_year)
+    with pytest.raises(ValidationError, match="budget item"):
+        financial_entry(awarded, "COMMITMENT", "10", "NE-AWARDED", fiscal_year=item.fiscal_year)
+
+
+def test_contracts_charge_the_last_revision_of_a_plan_out_of_force(charged):
+    *_, revision, action, item, contract = charged
+    # What a strategic approval that no longer holds a tactical plan does to it (S08-15).
+    planning._supersede_approved_plan_revisions(revision.plan)
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=None, kind="TACTICAL")
+    assert list(contract_budget_items(contract)) == [item]
+    with pytest.raises(ValidationError, match="budget item"):
+        financial_entry(contract, "COMMITMENT", "10", "NE-NO-ITEM", fiscal_year=item.fiscal_year)
+    with pytest.raises(ValidationError, match="annual limit"):
+        _entry(contract, "COMMITMENT", "100000.01", "NE-OVER", item)
+    _entry(contract, "COMMITMENT", "150", "NE-OUT-OF-FORCE", item)
+    assert item_totals(item)["committed"] == Decimal("150")
+
+
+def test_a_submitted_monitoring_period_shows_the_frozen_ledger(charged, client, user_factory, other_unit):
+    from core.models import Role
+
+    manager, _, revision, action, item, contract = charged
+    period = revision.monitoring_periods.order_by("period_start").first()
+    m.PlanningBudgetItem.objects.filter(pk=item.pk).update(fiscal_year=period.period_end.year)
+    item.refresh_from_db()
+    day = {"occurred_on": period.period_end}
+    _entry(contract, "COMMITMENT", "30000", "NE-1", item, **day)
+    _entry(contract, "SETTLEMENT", "20000", "NL-1", item, **day)
+    frozen = planning._json_ready(planning.monitoring_payload(period))
+    m.PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(
+        snapshot={"restricted": frozen, "internal": frozen},
+        content_hash=planning._hash(frozen),
+        state="APPROVED",
+    )
+    # A backdated entry recorded after the approval reaches the next report only (S08-02).
+    _entry(contract, "SETTLEMENT", "10000", "NL-LATE", item, **day)
+
+    def page(user):
+        client.force_login(user)
+        context = client.get(reverse("management:planning-monitoring-detail", args=[period.pk])).context
+        groups = context["monitoring_groups"]
+        budget = next(row for group in groups if group["kind"] == "budget" for row in group["rows"])
+        own = next(row for group in groups if group["kind"] == "action" for row in group["rows"])
+        table = sum(row["contract_executed"] for row in context["budget_execution"])
+        return budget["ledger"]["settled"], own["contract_budget"][0]["settled"], table
+
+    frozen_amounts = (Decimal("20000"), Decimal("20000"), Decimal("20000"))
+    assert page(manager) == frozen_amounts
+    # The frozen report reads the same for every reader of the plan, as its execution table does.
+    assert page(user_factory(role=Role.VIEWER, unit=other_unit)) == frozen_amounts

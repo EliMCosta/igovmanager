@@ -374,13 +374,18 @@ def contract_is_planned(contract):
 
 
 def renewal_schedule(revision, contracts):
-    """Contracts of the cycle scope ending within the plan horizon, with renewal state and plan coverage."""
+    """Contracts of the plan scope ending within the plan horizon, with renewal state and plan coverage.
+
+    A unit's tactical plan lists the contracts of its unit: each unit plans its own renewals.
+    """
     from core.models import GovernanceSettings
+    from core.unit_scope import unit_scope_query
     from governance.services.attention import _with_contract_renewal_state
 
     cycle = revision.plan.cycle
     if cycle.scope != m.PlanningScope.INSTITUTIONAL:
         contracts = contracts.filter(unit__in=cycle.covered_units.all())
+    contracts = contracts.filter(unit_scope_query(revision.plan.unit))
     contracts = list(
         _with_contract_renewal_state(
             contracts.filter(active=True, current_end_date__range=(revision.start_date, revision.end_date)),
@@ -443,6 +448,9 @@ def renewal_snapshot(rows):
             "classifications": row["classifications"],
             "economic_classes": row["economic_classes"],
             "covered": row["covered"],
+            # Frozen as the tab shows it; older rows without these fall back to the renewal state.
+            "uncovered": row["uncovered"],
+            "year": row["contract"].year,
         }
         for row in rows
     ]
@@ -471,28 +479,59 @@ def contract_reported(periods):
     period = max(periods, key=lambda period: period.period_end, default=None)
     if period is None:
         return {}
-    if period.state in {"REVIEW", "APPROVED"}:
-        rows = (period.snapshot or {}).get("restricted", {}).get("contract_budget", [])
-    else:
-        rows = contract_budget_rows(period)
     return {
-        row["budget_item_id"]: (Decimal(str(row["committed"])), Decimal(str(row["settled"]))) for row in rows
+        row["budget_item_id"]: (Decimal(str(row["committed"])), Decimal(str(row["settled"])))
+        for row in period_contract_budget(period)
     }
+
+
+def period_contract_budget(period):
+    """A period's contract amounts per budget item: frozen once submitted, live while open."""
+    if period.state in {"REVIEW", "APPROVED"}:
+        return (period.snapshot or {}).get("restricted", {}).get("contract_budget", [])
+    return contract_budget_rows(period)
 
 
 def budget_execution(revision, *, restricted=True, periods=None):
     """Planned versus committed and executed amounts.
 
-    Spending outside contracts is reported per period and summed; contract amounts are cumulative,
-    taken from the latest period. Executed contract amounts are the recognized obligations.
+    Contract amounts are cumulative, taken from the latest period; executed contract amounts are the
+    recognized obligations. Earlier manual reports, of each period and summed, count across the revisions
+    this one revises, on the item each line became. By default, the approved periods of those revisions.
     """
-    periods = revision.monitoring_periods.filter(state="APPROVED") if periods is None else periods
+    from governance.services.planning import chain_action_map, revision_chain
+
+    chain = revision_chain(revision)
+    if periods is None:
+        periods = m.PlanningMonitoringPeriod.objects.filter(plan_revision_id__in=chain, state="APPROVED")
+    periods = list(periods)
+    end = max((period.period_end for period in periods), default=None)
+    actions = chain_action_map(revision, chain)
+    # A line across revisions: the action it became, its fiscal year and category.
+    lines = {
+        str(pk): (actions.get(action_id), year, category)
+        for pk, action_id, year, category in m.PlanningBudgetItem.objects.filter(
+            plan_revision_id__in=chain, action__isnull=False
+        ).values_list("pk", "action_id", "fiscal_year", "category")
+    }
+
+    def line(pk):
+        return lines.get(str(pk), str(pk))
+
     classes = expenditure_classes()
     reported = defaultdict(lambda: [Decimal(0), Decimal(0)])
-    for update in m.PlanningBudgetExecution.objects.filter(period__in=periods):
-        reported[update.budget_item_id][0] += update.committed_amount
-        reported[update.budget_item_id][1] += update.executed_amount
-    contracted = contract_reported(periods)
+    legacy = m.PlanningBudgetExecution.objects.filter(period__in=[period.pk for period in periods])
+    if end is not None:
+        legacy |= m.PlanningBudgetExecution.objects.filter(
+            period__plan_revision_id__in=chain[1:], period__state="APPROVED", period__period_end__lte=end
+        )
+    for update in legacy:
+        reported[line(update.budget_item_id)][0] += update.committed_amount
+        reported[line(update.budget_item_id)][1] += update.executed_amount
+    contracted = defaultdict(lambda: [Decimal(0), Decimal(0)])
+    for pk, (committed, settled) in contract_reported(periods).items():
+        contracted[line(pk)][0] += committed
+        contracted[line(pk)][1] += settled
     rows = {}
     for item in _budget_items(revision, restricted).select_related("action__execution_unit"):
         unit = item.action.execution_unit.code if item.action_id and item.action.execution_unit_id else ""
@@ -510,12 +549,12 @@ def budget_execution(revision, *, restricted=True, periods=None):
                 "contract_executed": Decimal(0),
             },
         )
-        contract_committed, contract_executed = contracted.get(str(item.pk), (Decimal(0), Decimal(0)))
+        contract_committed, contract_executed = contracted[line(item.pk)]
         row["planned"] += item.planned_amount
         row["contract_committed"] += contract_committed
         row["contract_executed"] += contract_executed
-        row["committed"] += reported[item.pk][0] + contract_committed
-        row["executed"] += reported[item.pk][1] + contract_executed
+        row["committed"] += reported[line(item.pk)][0] + contract_committed
+        row["executed"] += reported[line(item.pk)][1] + contract_executed
     for row in rows.values():
         row["executed_share"] = _share(row["executed"], row["planned"])
     return sorted(rows.values(), key=lambda row: (row["fiscal_year"], row["unit"], row["economic_class"]))

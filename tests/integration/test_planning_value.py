@@ -1145,8 +1145,8 @@ def test_the_demand_lists_each_solution_once_with_its_draft_and_earlier_revision
         draft.pk,
         [],
     )
-    submit_plan_revision(draft, manager, approver)
-    _approve_plan(draft, approver, **_decision("ATA-SECOND"))
+    # Unchanged, it reuses the approval of the revision it revises.
+    assert submit_plan_revision(draft, manager, approver).state == "APPROVED"
     page = client.get(url)
     (row,) = page.context["solutions"]
     assert (row["solution"].plan_revision_id, row["draft"]) == (draft.pk, None)

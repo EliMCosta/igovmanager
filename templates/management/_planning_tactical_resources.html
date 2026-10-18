@@ -61,7 +61,7 @@
   </table>
 </div>
 </section>
-{% if tactical_resources.execution is not None %}{% translate "Committed and executed amounts reported in approved monitoring periods. Reported amounts refer to each period and are added up." as execution_note %}{% include "management/_planning_budget_execution.html" with rows=tactical_resources.execution note=execution_note %}{% endif %}
+{% if tactical_resources.execution is not None %}{% translate "Contract amounts are cumulative to the end of the latest approved monitoring period, from the ledger. Earlier manual reports of approved periods, also of the plan revisions this one revises, are added." as execution_note %}{% include "management/_planning_budget_execution.html" with rows=tactical_resources.execution note=execution_note %}{% endif %}
 <section class="panel mt-4">
   <h2>{% translate "Planned budget by economic class" %}</h2>
   <p>{% translate "The economic class (CAPEX, OPEX and others) follows the expense nature of each budget item, according to the prefixes configured in the selection lists." %}</p>

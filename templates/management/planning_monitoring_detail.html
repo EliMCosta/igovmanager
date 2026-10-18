@@ -62,7 +62,7 @@
 <p class="text-sm">
   <strong>{% translate "Last approved result:" %}</strong> {% if group.kind == 'indicator' %}{{ row.official.measurement.actual_value|localized_number }}{% elif group.kind == 'budget' %}{% translate "Executed" %} {{ row.official.executed_amount|money }}{% elif group.kind == 'risk' %}{{ row.official.get_status_display }} {% translate "· P" %}{{ row.official.probability }} {% translate "× I" %}{{ row.official.impact }}{% else %}{{ row.official.get_status_display }} · {{ row.official.progress_percent }}%{% endif %}
 </p>
-{% else %}
+{% elif group.kind != 'budget' %}
 <p class="text-sm">{% translate "No approved results." %}</p>
 {% endif %}
 {% for evidence in row.delivery_evidence %}{% if evidence.actual_cost != None %}
@@ -96,7 +96,7 @@
   {% endfor %}
 </section>
 {% endif %}
-{% translate "Committed and executed amounts reported in approved periods up to this one, plus this period's report. Reported amounts refer to each period and are added up." as execution_note %}{% include "management/_planning_budget_execution.html" with rows=budget_execution note=execution_note %}
+{% translate "Contract amounts are cumulative to the end of this period, from the ledger. Earlier manual reports of approved periods up to this one, also of the plan revisions this one revises, are added." as execution_note %}{% include "management/_planning_budget_execution.html" with rows=budget_execution note=execution_note %}
 {% if service_levels %}
 <section class="panel mb-4">
   <h2>{% translate "Service levels of the plan services" %}</h2>

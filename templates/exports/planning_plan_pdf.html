@@ -498,7 +498,7 @@
       <td>{{ item.economic_class }}{% if item.expense_nature %}<br><small>{{ item.expense_nature }}</small>{% endif %}
       </td>
       <td>{{ item.action }}</td>
-      <td>{{ item.funding_source }}</td>
+      <td>{{ item.funding_source }}{% if item.appropriation %}<br><small>{{ item.appropriation }}</small>{% endif %}</td>
       <td>{{ item.planned_amount|money }}</td>
     </tr>
     {% empty %}
@@ -543,14 +543,14 @@
     <tbody>
     {% for item in snapshot.renewals %}
     <tr>
-      <td>{{ item.contract }} — {{ item.object|truncatewords:12 }}<br><small>{{ item.supplier }}</small>
+      <td>{{ item.contract }}{% if item.year %}/{{ item.year }}{% endif %} — {{ item.object|truncatewords:12 }}<br><small>{{ item.supplier }}</small>
       </td>
       <td>{{ item.classifications|join:", "|default:"—" }}{% if item.economic_classes %}<br><small>{{ item.economic_classes|join:", " }}</small>{% endif %}
       </td>
       <td>{{ item.end_date|localized_date }}</td>
       <td>{{ item.value|money }}</td>
       <td>
-        {% if item.covered %}{% translate "Covered" %}{% elif item.state == "NO_RENEWAL" %}{% translate "Not required" %}{% else %}{% translate "Not covered" %}{% endif %}
+        {% if item.covered %}{% translate "Covered" %}{% elif item.uncovered or item.uncovered is None and item.state != "NO_RENEWAL" %}{% translate "Not covered" %}{% else %}{% translate "Not required" %}{% endif %}
       </td>
     </tr>
     {% endfor %}

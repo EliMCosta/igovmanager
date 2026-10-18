@@ -977,8 +977,8 @@ def test_an_approved_revision_that_keeps_the_window_still_answers_the_earlier_st
 
     # The coordination approves a revision that keeps the start: that is its answer (M2).
     draft = create_plan_revision(revision.plan, manager)
-    submit_plan_revision(draft, manager, approver)
-    _approve_plan(draft, approver, **_decision("ATA-KEPT"))
+    # Unchanged, it reuses the approval of the revision it revises.
+    assert submit_plan_revision(draft, manager, approver).state == "APPROVED"
 
     request.refresh_from_db()
     assert request.read_at is not None

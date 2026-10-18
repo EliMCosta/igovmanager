@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 from babel.dates import format_skeleton
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import OuterRef, Q, Subquery, Sum
 from django.http import QueryDict
 from django.urls import reverse
 from django.utils import timezone
@@ -49,6 +49,7 @@ from governance.models import (
     FinancialEntry,
     FinancialEntryType,
     GovernanceSettings,
+    ICTPlanRevision,
     MeasurementState,
     ObligationStatus,
     PlanningAction,
@@ -1094,16 +1095,31 @@ def reopen_contract(*, actor, contract: Contract, reason: str) -> Contract:
 def contract_budget_items(contract, fiscal_year=None):
     """Plan budget items in force that a contract may charge: those of the actions it serves.
 
-    An action serves a contract when it lists the contract, or when it funds a procurement
-    with a lot awarded to the contract; later plan revisions of that action inherit the link.
+    An action serves a contract while the revision in force lists the contract on it, and for good once
+    the action, in any revision, funds a procurement with a lot awarded to the contract. A tactical plan
+    out of force keeps its latest revision as the reference until another is approved.
     """
-
-    linked = PlanningAction.objects.filter(
-        Q(contracts=contract) | Q(procurement_allocations__procurement__lots__contract=contract)
+    awarded = PlanningAction.objects.filter(
+        procurement_allocations__procurement__lots__contract=contract
     ).values_list("pk", flat=True)
-    items = PlanningBudgetItem.objects.filter(
-        action_id__in=successor_action_ids(linked), plan_revision__state="APPROVED"
-    ).exclude(plan_revision__plan__kind="STRATEGIC")
+    latest_superseded = ICTPlanRevision.objects.filter(
+        plan_id=OuterRef("plan_revision__plan_id"), state="SUPERSEDED"
+    ).order_by("-revision")
+    items = (
+        PlanningBudgetItem.objects.filter(
+            Q(plan_revision__state="APPROVED")
+            | Q(
+                plan_revision__plan__kind="TACTICAL",
+                plan_revision__plan__current_revision__isnull=True,
+                plan_revision_id=Subquery(latest_superseded.values("pk")[:1]),
+            )
+        )
+        .filter(
+            Q(action_id__in=PlanningAction.objects.filter(contracts=contract).values("pk"))
+            | Q(action_id__in=successor_action_ids(awarded))
+        )
+        .exclude(plan_revision__plan__kind="STRATEGIC")
+    )
     return items.filter(fiscal_year=fiscal_year) if fiscal_year else items
 
 

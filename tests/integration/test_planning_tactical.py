@@ -793,3 +793,107 @@ def test_a_budget_line_names_its_action_only_where_the_action_is_shown(planning_
     public = planning.plan_payload(revision, public=True)
     assert not public["actions"] and [line["action"] for line in public["budget"]] == [""]
     assert [line["action"] for line in planning.plan_payload(revision)["budget"]] == [action.code]
+
+
+def _ending_contract(unit, number, *, end_in_days):
+    supplier = m.Supplier.objects.get_or_create(legal_name="Renewal supplier")[0]
+    today = timezone.localdate()
+    contract = m.Contract.objects.create(
+        number=number, year=today.year, object=f"Service {number}", supplier=supplier, unit=unit
+    )
+    m.ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type="ORIGINAL",
+        sequence=0,
+        start_date=today - timedelta(days=400),
+        end_date=today + timedelta(days=end_in_days),
+        value=Decimal("1000"),
+    )
+    contract.refresh_from_db()
+    return contract
+
+
+def test_the_renewal_schedule_of_a_unit_plan_lists_the_contracts_of_its_unit(unit, other_unit, user_factory):
+    from tests.support.planning import (
+        _approved_foundation,
+        _cycle,
+        _revision,
+        _strategic_content,
+        _tactical_content,
+        _tactical_plan,
+    )
+
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    cycle = _cycle(mode=m.PlanningMode.SEPARATE, manager=manager, approver=approver, suffix="RENEW-UNIT")
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    strategic = _revision(cycle.plans.get(kind=m.ICTPlanKind.STRATEGIC), foundation, manager)
+    objective, _ = _strategic_content(strategic, manager)
+    planning.submit_plan_revision(strategic, manager, approver)
+    _approve_plan(strategic, approver, **_decision("ATA-RENEW-UNIT"))
+    strategic.refresh_from_db()
+    own = _revision(_tactical_plan(cycle, unit), foundation, manager, strategic=strategic)
+    other = _revision(_tactical_plan(cycle, other_unit), foundation, manager, strategic=strategic)
+    own_action, _, _ = _tactical_content(own, objective, need, manager)
+    other_action, _, _ = _tactical_content(other, objective, need, manager)
+    own_action.contracts.add(_ending_contract(unit, "UNIT-A", end_in_days=60))
+    other_action.contracts.add(_ending_contract(other_unit, "UNIT-B", end_in_days=60))
+    # Each unit plans its own renewals: the other unit's contract is neither listed nor "Not covered" (S08-06).
+    rows = planning_tactical.renewal_schedule(own, m.Contract.objects.all())
+    assert [(row["contract"].number, row["covered"]) for row in rows] == [("UNIT-A", True)]
+
+
+def test_the_frozen_renewal_schedule_says_what_the_tab_says(planning_case):
+    from django.template.loader import render_to_string
+
+    *_, revision, action = planning_case
+    contract = _ending_contract(action.execution_unit, "EXPIRED-1", end_in_days=-10)
+    m.Contract.objects.filter(pk=contract.pk).update(renewal_decision="WILL_NOT_RENEW")
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(
+        start_date=timezone.localdate() - timedelta(days=60)
+    )
+    revision.refresh_from_db()
+    [row] = planning_tactical.renewal_schedule(revision, m.Contract.objects.filter(pk=contract.pk))
+    assert (
+        row["state"] == "EXPIRED" and not row["covered"] and not row["uncovered"]
+    )  # the tab: "Not required"
+    frozen = planning_tactical.renewal_snapshot([row])
+    html = render_to_string(
+        "exports/planning_plan_pdf.html", {"snapshot": {"renewals": frozen}, "revision": revision}
+    )
+    # The approved document agrees with the tab, and names the contract by number and year (S08-07).
+    assert "Not required" in html and "Not covered" not in html
+    assert f"EXPIRED-1/{contract.year}" in html
+
+
+def test_legacy_manual_execution_counts_the_same_after_a_revision(planning_case, client):
+    from governance.services.planning_workspace import execution_panel
+    from tests.integration.test_planning_execution_panel import _revise
+
+    manager, _approver, cycle, _foundation, _need, revision, _action = planning_case
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    revision.refresh_from_db()
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    period = planning.create_monitoring_periods(revision)[0]
+    item = revision.planningbudgetitems.get()
+    m.PlanningBudgetExecution.objects.create(
+        period=period,
+        budget_item=item,
+        committed_amount=Decimal("400"),
+        executed_amount=Decimal("400"),
+        updated_by=manager,
+    )
+    m.PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(state="APPROVED")
+    successor = _revise(revision, manager)
+    first = successor.monitoring_periods.order_by("period_start").first()
+    m.PlanningMonitoringPeriod.objects.filter(pk=first.pk).update(state="APPROVED")
+    # The dashboard, the Resources tab and the year-to-date indicator read one source (S08-10).
+    in_year = date(item.fiscal_year, 6, 30)
+    assert execution_panel(manager, [cycle], today=in_year)["budget_executed"] == Decimal("400")
+    rows = planning_tactical.budget_execution(successor)
+    assert sum(row["executed"] for row in rows if row["fiscal_year"] == item.fiscal_year) == Decimal("400")
+    client.force_login(manager)
+    html = client.get(reverse("management:planning-monitoring-detail", args=[first.pk])).content.decode()
+    ledger = html.index("Computed automatically from the contract ledger.")
+    assert "No approved results." not in html[ledger : html.index("</article>", ledger)]
+    assert "Reported amounts refer to each period and are added up." not in html

@@ -7,7 +7,7 @@ from uuid import UUID
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import F, Q, Sum
+from django.db.models import F, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -449,9 +449,9 @@ def revision_differences(revision, user):
         m.PlanningBudgetItem,
         gettext("Budget item"),
         budget_key,
-        ("planned_amount", "expense_nature", "funding_source"),
+        ("planned_amount", "expense_nature", "funding_source", "appropriation"),
         own=budget_key,
-        related=("action",),
+        related=("action", "appropriation"),
     )
 
     def envelope_key(item):
@@ -1598,6 +1598,19 @@ def monitoring_workspace(period, user, *, mine=False):
     cycle = period.plan_revision.plan.cycle
     context = monitoring_context(period, mine=mine)
     visible_budget = [budget.pk for budget in monitoring_targets(period, "budget", user)]
+    # A submitted report shows what it froze, the same for every reader; an open one, the ledger the reader sees.
+    frozen = (
+        {row["budget_item_id"]: row for row in planning_tactical.period_contract_budget(period)}
+        if period.state in {"REVIEW", "APPROVED"}
+        else None
+    )
+
+    def ledger(budget):
+        if frozen is None:
+            return item_totals(budget, until=period.period_end, user=user)
+        row = frozen.get(str(budget.pk), {})
+        return {key: Decimal(str(row.get(key, 0))) for key in ("committed", "settled", "paid")}
+
     groups = []
     pending = False
     for kind, label, relation, field in (
@@ -1674,7 +1687,7 @@ def monitoring_workspace(period, user, *, mine=False):
                     else None,
                     # Money beside effort: the action's budget and what contracts charged, to the period end.
                     "contract_budget": [
-                        {"item": budget, **item_totals(budget, until=period.period_end, user=user)}
+                        {"item": budget, **ledger(budget)}
                         for budget in item.budget_items.filter(pk__in=visible_budget).order_by(
                             "fiscal_year", "category"
                         )
@@ -1682,9 +1695,7 @@ def monitoring_workspace(period, user, *, mine=False):
                     if kind == "action"
                     else [],
                     # Budget items show what the ledger charged them, to the period end.
-                    "ledger": item_totals(item, until=period.period_end, user=user)
-                    if kind == "budget"
-                    else None,
+                    "ledger": ledger(item) if kind == "budget" else None,
                     "kr": (
                         item.key_result(update.measurement, today=period.period_end)
                         if kind == "indicator" and update
@@ -1862,31 +1873,12 @@ def execution_panel(user, cycles, *, today=None) -> dict | None:
             ).values_list("progress_percent", flat=True)
         )
         # Tactical plans detail the strategy's budget envelopes; count each amount once, as finance does.
+        # The same figures as the plan's Resources tab, for the year.
         if plan.kind != ICTPlanKind.STRATEGIC:
-            items = seen(
-                m.PlanningBudgetItem.objects.filter(plan_revision=revision, fiscal_year=today.year), cycle
-            )
-            planned += items.aggregate(total=Sum("planned_amount"))["total"] or Decimal("0")
-            # Each item with its earlier revisions: same action history, fiscal year and category.
-            keys = set(items.values_list("action_id", "category"))
-            lineage = [pk for pk, *_key in items.values_list("pk", "action_id", "category")] + [
-                pk
-                for pk, action_id, category in seen(
-                    m.PlanningBudgetItem.objects.filter(
-                        plan_revision_id__in=chain[1:], fiscal_year=today.year, action__isnull=False
-                    ),
-                    cycle,
-                ).values_list("pk", "action_id", "category")
-                if action_id in action_map and (action_map[action_id], category) in keys
-            ]
-            executed += m.PlanningBudgetExecution.objects.filter(
-                budget_item__in=lineage, period__state="APPROVED"
-            ).aggregate(total=Sum("executed_amount"))["total"] or Decimal("0")
-            contracted = planning_tactical.contract_reported([period])
-            executed += sum(
-                (contracted.get(str(pk), (0, Decimal("0")))[1] for pk in lineage),
-                Decimal("0"),
-            )
+            for row in planning_tactical.budget_execution(revision, restricted=restricted_by_cycle[cycle.pk]):
+                if row["fiscal_year"] == today.year:
+                    planned += row["planned"]
+                    executed += row["executed"]
     if not plans:
         return None
     return {

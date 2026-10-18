@@ -8,7 +8,7 @@ Management → Budget and finance follows IT spending from authorized credit to 
 
 An appropriation is the credit authorized for one fiscal year (the calendar year): a unit, a code the organization chooses, a name, an optional source of resources and expense nature, and the initial amount. The authorized amount is the initial amount plus movements. A movement is a supplement, a reduction, or a transfer to another appropriation of the same fiscal year; it is recorded once and corrected by an opposite movement. Reductions and transfers, like edits to the initial amount, cannot leave the authorized amount below what is committed. Movements and commitments on the same appropriation wait for each other.
 
-Plan budget items of tactical and consolidated plans may name the appropriation that funds them; strategic items cannot, because tactical items detail them. A plan revision cannot be approved while the items it and the other plans in force link to an appropriation plan more than it authorizes. Revisions copy the link.
+Plan budget items of tactical and consolidated plans may name the appropriation that funds them; strategic items cannot, because tactical items detail them. A plan revision cannot be approved while the items it and the other plans in force link to an appropriation plan more than it authorizes. Revisions copy the link; the appropriation of each item is part of the plan content: it is frozen in the approved document, compared with the previous revision, and a revision that changes it is deliberated again.
 
 ## Ledger
 

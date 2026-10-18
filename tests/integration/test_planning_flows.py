@@ -379,7 +379,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert cloned_revision.predecessor == revision
     assert cloned_action.predecessor_action == action
     assert cloned_objective.objective_id == objective.objective_id
-    assert _plan_content_hash(cloned_revision) != revision.content_hash
+    assert _plan_content_hash(cloned_revision) == revision.content_hash
     assert cloned_action.solution.predecessor_id == action.solution_id
     # Reused unchanged, the solution keeps its consolidated assessment and choice (PLAN2-01).
     assert cloned_action.solution.state == "SELECTED"
@@ -408,12 +408,9 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     submit_plan_revision(cloned_revision, manager, approver)
     cloned_revision.refresh_from_db()
     revision.refresh_from_db()
-    assert cloned_revision.state == ICTPlanRevisionState.APPRAISAL
-    assert cloned_revision.approval_carried_from is None
-    _approve_plan(cloned_revision, approver, **_decision("REASSESSED"))
-    cloned_revision.refresh_from_db()
-    revision.refresh_from_db()
+    # Unchanged, the revision reuses both deliberations of the one it revises (S08-08).
     assert cloned_revision.state == ICTPlanRevisionState.APPROVED
+    assert cloned_revision.approval_carried_from is not None
     assert revision.state == ICTPlanRevisionState.SUPERSEDED
     assert set(
         revision.monitoring_periods.filter(state=PlanningMonitoringState.CANCELLED).values_list(
@@ -1086,3 +1083,135 @@ def test_tactical_realignment_preserves_links_and_skips_unproven_legacy_carry(
     assert action.strategic_objective.plan_revision_id == (
         strategic_v1.pk if missing_macro else strategic_v2.pk
     )
+
+
+def _approved_and_revised(planning_case):
+    from governance.services.planning import create_plan_revision
+
+    manager, approver, _, _, _, revision, action = planning_case
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-REUSE"))
+    revision.refresh_from_db()
+    return manager, approver, revision, create_plan_revision(revision.plan, manager), action
+
+
+@pytest.mark.django_db
+def test_an_unchanged_revision_reuses_the_approval_and_the_appropriation_is_plan_content(planning_case):
+    from governance.models import BudgetAppropriation
+    from governance.services.planning import plan_payload
+    from governance.services.planning_workspace import revision_differences
+
+    manager, approver, revision, revised, action = _approved_and_revised(planning_case)
+    # The copy renews solution and option ids, which are not content (S08-08).
+    assert _plan_content_hash(revised) == revision.content_hash
+    item = revised.planningbudgetitems.get()
+    assert "appropriation" not in plan_payload(revised)["budget"][0]  # older hashes stay valid
+    item.appropriation = BudgetAppropriation.objects.create(
+        fiscal_year=item.fiscal_year,
+        unit=action.execution_unit,
+        code="AP-REVISED",
+        name="Credit linked in the new revision",
+        initial_amount=Decimal("500000"),
+    )
+    item.save()
+    # The credit that funds a line is content: hashed, frozen and compared (S08-09).
+    assert _plan_content_hash(revised) != revision.content_hash
+    assert plan_payload(revised)["budget"][0]["appropriation"] == "AP-REVISED"
+    [(change, kind, _name, details)] = revision_differences(revised, manager)
+    assert (change, kind) == ("Changed", "Budget item")
+    assert details == [f"Appropriation: — → {item.appropriation}"]
+    submitted = submit_plan_revision(revised, manager, approver)
+    assert submitted.state == ICTPlanRevisionState.APPRAISAL and submitted.approval_carried_from_id is None
+
+
+@pytest.mark.django_db
+def test_an_unchanged_revision_is_approved_by_the_earlier_deliberations(planning_case):
+    manager, approver, revision, revised, _action = _approved_and_revised(planning_case)
+    carried = submit_plan_revision(revised, manager, approver)
+    revision.refresh_from_db()
+    assert carried.state == ICTPlanRevisionState.APPROVED and carried.approval_carried_from_id is not None
+    assert revision.state == ICTPlanRevisionState.SUPERSEDED
+
+
+@pytest.mark.django_db
+def test_a_period_edit_revalidates_the_budget_items_and_envelopes(planning_case):
+    from governance.models import PlanningBudgetItem, PlanningResourceEnvelope
+    from governance.services.planning import plan_content_issues
+
+    manager, approver, revision, revised, action = _approved_and_revised(planning_case)
+    new_action = revised.planningactions.get(code=action.code)
+    late_year = revised.start_date.year + 2
+    envelope = PlanningResourceEnvelope.objects.create(
+        plan_revision=revised,
+        unit=new_action.execution_unit,
+        fiscal_year=late_year,
+        available_budget=100000,
+        available_person_days=100,
+        operating_person_days=10,
+        assumptions="late year",
+    )
+    late = PlanningBudgetItem.objects.create(
+        plan_revision=revised,
+        action=new_action,
+        fiscal_year=late_year,
+        category="Late year",
+        expense_nature="3.3.90.40",
+        planned_amount=Decimal("1000"),
+    )
+    revised.end_date = revised.start_date + timedelta(days=200)
+    revised.next_review = min(revised.next_review, revised.end_date)
+    revised.save()
+    issues = [str(issue) for issue in plan_content_issues(revised)]
+    # Only the actions were checked against the new period (S08-05).
+    assert f"{late}: The financial year shall be in force of the plan." in issues
+    assert f"{envelope}: The fiscal year must fall within the plan." in issues
+    with pytest.raises(ValidationError, match="financial year shall be in force"):
+        submit_plan_revision(revised, manager, approver)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("overdrawn", [False, True])
+def test_a_realigned_unchanged_tactical_draft_reuses_the_approval_only_when_valid(
+    unit, user_factory, overdrawn
+):
+    from governance.models import BudgetAppropriation, PlanningBudgetItem
+    from governance.services.planning import create_plan_revision
+
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    cycle = _cycle(mode=PlanningMode.SEPARATE, manager=manager, approver=approver, suffix="CARRY")
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    strategic_plan = cycle.plans.get(kind=ICTPlanKind.STRATEGIC)
+    strategic_v1 = _revision(strategic_plan, foundation, manager)
+    objective, _ = _strategic_content(strategic_v1, manager)
+    submit_plan_revision(strategic_v1, manager, approver)
+    _approve_plan(strategic_v1, approver, **_decision("STRAT-CARRY"))
+    strategic_v1.refresh_from_db()
+    tactical_plan = _tactical_plan(cycle)
+    tactical_v1 = _revision(tactical_plan, foundation, manager, strategic=strategic_v1)
+    _tactical_content(tactical_v1, objective, need, manager)
+    item = tactical_v1.planningbudgetitems.get()
+    credit = BudgetAppropriation.objects.create(
+        fiscal_year=item.fiscal_year,
+        unit=unit,
+        code="AP-CARRY",
+        name="Credit",
+        initial_amount=Decimal("500000"),
+    )
+    PlanningBudgetItem.objects.filter(pk=item.pk).update(appropriation=credit)
+    submit_plan_revision(tactical_v1, manager, approver)
+    _approve_plan(tactical_v1, approver, **_decision("TACT-CARRY"))
+    tactical_v2 = create_plan_revision(tactical_plan, manager)
+    if overdrawn:
+        # Not content: the credit shrinks below what the plans in force spend on it.
+        BudgetAppropriation.objects.filter(pk=credit.pk).update(initial_amount=Decimal("1"))
+    strategic_v2 = create_plan_revision(strategic_plan, manager)
+    assert submit_plan_revision(strategic_v2, manager, approver).state == ICTPlanRevisionState.APPROVED
+    tactical_v2.refresh_from_db()
+    assert tactical_v2.strategic_plan_revision_id == strategic_v2.pk
+    if overdrawn:
+        assert (
+            tactical_v2.state == ICTPlanRevisionState.DRAFT and tactical_v2.approval_carried_from_id is None
+        )
+    else:
+        assert tactical_v2.state == ICTPlanRevisionState.APPROVED and tactical_v2.approval_carried_from_id

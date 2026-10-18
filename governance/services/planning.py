@@ -272,8 +272,13 @@ def _diagnosis_hash(foundation: PlanningFoundationRevision) -> str:
     return _hash(payload)
 
 
-def _plan_content_hash(revision: ICTPlanRevision) -> str:
+def _plan_content_hash(revision: ICTPlanRevision, *, legacy: bool = False) -> str:
+    """``legacy``: as hashed before solution ids were set aside and appropriations hashed, for drafts
+    submitted then."""
     payload = deepcopy(plan_payload(revision, live=False))
+    if legacy:
+        for item in payload.get("budget", []):
+            item.pop("appropriation", None)
     payload.pop("renewals", None)
     payload.pop("expenditure_classes", None)
     payload["plan"].pop("revision_id", None)
@@ -293,8 +298,20 @@ def _plan_content_hash(revision: ICTPlanRevision) -> str:
             acquisition.pop("id", None)
         if need.get("acquisition_items"):
             need["acquisition_items"].sort(key=lambda item: json.dumps(item, sort_keys=True))
+    # A copy renews its solutions and options: they count by code and content, not by row id.
+    assessments = [] if legacy else payload.get("assurance", {}).get("assessments", [])
+    if assessments:
+        codes = dict(PlanningSolution.objects.filter(plan_revision=revision).values_list("pk", "code"))
+        codes = {str(pk): code for pk, code in codes.items()}
+        for assessment in assessments:
+            assessment["solution"] = codes.get(assessment["solution"], assessment["solution"])
+    for key in () if legacy else ("assurance", "solution_choices"):
+        if key in payload:
+            payload[key] = _without_row_ids(payload[key], {"id", "option_id"})
     for action in payload.get("actions", []):
         action.pop("id", None)
+        if not legacy:
+            action.pop("solution_id", None)
         acquisition_items = action.get("acquisition_items", [])
         if not acquisition_items:
             action.pop("acquisition_items", None)
@@ -1392,7 +1409,7 @@ def plan_payload(
         restricted=restricted,
     )
     budgets = _visible(
-        PlanningBudgetItem.objects.filter(plan_revision=revision).select_related("action"),
+        PlanningBudgetItem.objects.filter(plan_revision=revision).select_related("action", "appropriation"),
         public=public,
         restricted=restricted,
     )
@@ -1752,7 +1769,11 @@ def plan_payload(
                 "notes": item.notes,
                 "visibility": item.visibility,
             }
-            | _optional({}, expense_nature=item.expense_nature)
+            | _optional(
+                {},
+                expense_nature=item.expense_nature,
+                appropriation=item.appropriation.code if item.appropriation_id else "",
+            )
             for item in budgets
         ],
         "critical_success_factors": [
@@ -3111,6 +3132,21 @@ def _action_limit_issues(action):
     return errors
 
 
+def _resource_year_issues(revision):
+    """Budget items and capacity envelopes checked again: an edit of the plan period may leave them outside."""
+    errors = []
+    rows = (
+        *PlanningBudgetItem.objects.filter(plan_revision=revision).select_related("action", "appropriation"),
+        *PlanningResourceEnvelope.objects.filter(plan_revision=revision).select_related("unit"),
+    )
+    for row in rows:
+        try:
+            row.clean()
+        except ValidationError as exc:
+            errors.extend(Issue(f"{row}: {message}", section="resources") for message in exc.messages)
+    return errors
+
+
 def _resource_limit_issues(revision):
     errors = []
     if resource_limits_apply(revision):
@@ -3627,6 +3663,7 @@ def plan_content_issues(
     errors = pdca.planning_issues(revision) + planning_assurance.plan_issues(revision)
     errors += _superseded_reference_issues(revision)
     errors += _resource_limit_issues(revision)
+    errors += _resource_year_issues(revision)
     kind = revision.plan.kind
     if revision.origin == ICTPlanOrigin.LEGACY:
         return errors
@@ -4017,6 +4054,9 @@ def _retarget_dependent_tactical(
                 tactical_revision.predecessor_id
                 and tactical_revision.predecessor.content_hash == _plan_content_hash(tactical_revision)
                 and _approval_reuse_decisions(tactical_revision.predecessor)
+                # As on submission: what the hash leaves out (appropriation balances, indicator freshness)
+                # still has to hold.
+                and not plan_content_issues(tactical_revision, lock_objectives=True)
             ):
                 _carry_plan_approval(tactical_revision, actor)
 
@@ -4104,6 +4144,11 @@ def _carry_plan_approval(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
     _queue_plan_artifacts(revision)
     create_monitoring_periods(revision)
     mark_plan_demands(revision)
+    # What an approval answers, a reused one answers too.
+    _announce_action_windows(revision)
+    from governance.services.risk_planning import settle_coverage_requests
+
+    settle_coverage_requests()
     record_transition(
         revision,
         actor,
@@ -4291,7 +4336,10 @@ def decide_plan_revision(
                     "The technical evidence or decision authority changed; return the draft for new appraisal."
                 )
             )
-    if outcome == PlanningDecisionOutcome.APPROVED and _plan_content_hash(revision) != current_hash:
+    if outcome == PlanningDecisionOutcome.APPROVED and current_hash not in {
+        _plan_content_hash(revision),
+        _plan_content_hash(revision, legacy=True),
+    }:
         raise ValidationError(gettext("The draft was changed after submission; return it to new submission."))
     if (
         not appraisal
@@ -5915,25 +5963,23 @@ def _inherit_selection(assessment, copy, actor, *, metadata):
     return True
 
 
+def _without_row_ids(value, ignored):
+    """``value`` without the ``ignored`` row identifiers a clone renews, its lists in a stable order."""
+    if isinstance(value, dict):
+        return {key: _without_row_ids(item, ignored) for key, item in value.items() if key not in ignored}
+    if isinstance(value, list):
+        # Rows are listed by primary key, which a clone renews: compare them as a set.
+        return sorted(
+            (_without_row_ids(item, ignored) for item in value),
+            key=lambda item: json.dumps(item, sort_keys=True, default=str),
+        )
+    return value
+
+
 def _same_content(first, second):
     """Whether two definitions match once the row identifiers a clone renews are set aside."""
-
-    def content(value):
-        if isinstance(value, dict):
-            return {
-                key: content(item)
-                for key, item in value.items()
-                if key not in {"id", "inventory_id", "option_id"}
-            }
-        if isinstance(value, list):
-            # Rows are listed by primary key, which a clone renews: compare them as a set.
-            return sorted(
-                (content(item) for item in value),
-                key=lambda item: json.dumps(item, sort_keys=True, default=str),
-            )
-        return value
-
-    return content(first) == content(second)
+    ignored = {"id", "inventory_id", "option_id"}
+    return _without_row_ids(first, ignored) == _without_row_ids(second, ignored)
 
 
 def plan_revision_source(plan):

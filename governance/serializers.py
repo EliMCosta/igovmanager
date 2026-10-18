@@ -71,7 +71,6 @@ from governance.models import (
     PerformanceIndicator,
     PlanningAction,
     PlanningActionUpdate,
-    PlanningBudgetExecution,
     PlanningBudgetItem,
     PlanningCapabilityAssessment,
     PlanningCriticalSuccessFactor,
@@ -540,13 +539,6 @@ class PlanningIndicatorMeasurementSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PlanningIndicatorMeasurement
-        fields = "__all__"
-        read_only_fields = ["id", "updated_by", "created_at", "updated_at"]
-
-
-class PlanningBudgetExecutionSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = PlanningBudgetExecution
         fields = "__all__"
         read_only_fields = ["id", "updated_by", "created_at", "updated_at"]
 
