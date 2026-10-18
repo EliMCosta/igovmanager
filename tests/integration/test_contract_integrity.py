@@ -72,7 +72,7 @@ def test_supplier_evaluation_authorization_uses_original_author(client, contract
         {"evaluator": editor.pk, "findings": "Changed without authorization"},
         content_type="application/json",
     )
-    assert response.status_code in {400, 403}
+    assert response.status_code == 400
     item.refresh_from_db()
     assert item.evaluator == actor and item.findings == "Original findings"
     # An authorized reassignment goes through its action and cannot also rewrite the evaluation.

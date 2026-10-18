@@ -3295,7 +3295,7 @@ urlpatterns = [
         item="supplier-performance",
     ),
     nav_path(
-        "management/suppliers/assessments/<uuid:pk>/evaluator/",
+        "management/suppliers/assessments/<uuid:pk>/reassign-evaluator/",
         supplier_evaluations.supplier_evaluation_evaluator,
         name="supplier-evaluation-evaluator",
         item="supplier-performance",

@@ -826,17 +826,39 @@ def test_admin_adding_an_entry_without_a_contract_is_a_form_error(client, user_f
 
 
 @pytest.mark.django_db
-def test_admin_only_views_a_closed_contract_and_its_instruments_and_designations(user_factory, unit):
-    from governance.models import Contract, ContractAssignment, ContractInstrument, ContractStatus
+def test_admin_only_views_a_closed_contract_and_its_records(user_factory, unit):
+    from governance.models import (
+        Contract,
+        ContractAssignment,
+        ContractInstrument,
+        ContractObligation,
+        ContractPerformanceReview,
+        ContractStatus,
+    )
 
     contract = _contract(unit)
     instrument = ContractInstrument.objects.create(
         contract=contract, instrument_type="ORIGINAL", start_date=date(2026, 1, 1), value=1000
     )
     assignment = ContractAssignment.objects.create(contract=contract, role="MANAGER", name="Manager")
-    request = _admin_request(_staff(user_factory, unit))
+    obligation = ContractObligation.objects.create(
+        contract=contract, title="Report", description="Monthly report", due_date=date(2026, 12, 31)
+    )
+    staff = _staff(user_factory, unit)
+    review = ContractPerformanceReview.objects.create(
+        contract=contract,
+        period_start=date(2026, 1, 1),
+        period_end=date(2026, 1, 31),
+        prepared_by=staff,
+        summary="Draft review.",
+        gross_amount=1000,
+        recommendation="ACCEPT",
+    )
+    request = _admin_request(staff)
     contract_admin = admin.site._registry[Contract]
-    child_admins = {item: admin.site._registry[type(item)] for item in (instrument, assignment)}
+    child_admins = {
+        item: admin.site._registry[type(item)] for item in (instrument, assignment, obligation, review)
+    }
     inlines = [inline(Contract, admin.site) for inline in contract_admin.inlines]
     assert contract_admin.has_change_permission(request, contract)
     assert all(inline.has_add_permission(request, contract) for inline in inlines)
@@ -846,6 +868,8 @@ def test_admin_only_views_a_closed_contract_and_its_instruments_and_designations
     contract.refresh_from_db()
     instrument.refresh_from_db()
     assignment.refresh_from_db()
+    obligation.refresh_from_db()
+    review.refresh_from_db()
     assert contract_admin.has_view_permission(request, contract)
     assert not contract_admin.has_change_permission(request, contract)
     for inline in inlines:

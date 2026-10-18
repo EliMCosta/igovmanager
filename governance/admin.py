@@ -154,12 +154,15 @@ class OpenContractAdminMixin:
         from django.core.exceptions import PermissionDenied, ValidationError
 
         from governance.services.contracts import ensure_contract_open
+        from work.project_services import lock_graph
 
-        # The stored contract, and for a record the one it moves to: neither may be closed.
+        # The stored contract, and for a record the one it moves to: neither may be closed. Locked and
+        # re-read as on the pages, so a close committed while this save waited refuses it.
         ids = {obj.pk if isinstance(obj, Contract) else obj.contract_id}
         if change and not isinstance(obj, Contract):
             ids.add(type(obj).objects.filter(pk=obj.pk).values_list("contract_id", flat=True).first())
-        for contract in Contract.objects.filter(pk__in=ids - {None}):
+        lock_graph()
+        for contract in Contract.objects.select_for_update().filter(pk__in=ids - {None}).order_by("pk"):
             try:
                 ensure_contract_open(contract)
             except ValidationError as exc:
@@ -345,7 +348,10 @@ class ContractPerformanceReviewAdmin(WorkflowReadOnlyMixin, InspectionDataAdmin)
     author_field = "prepared_by"
 
     def _is_open(self, obj):
-        return obj is None or obj.state in (MeasurementState.DRAFT, MeasurementState.RETURNED)
+        # As on its page: a draft or returned record of a contract that is not closed.
+        return obj is None or (
+            obj.state in (MeasurementState.DRAFT, MeasurementState.RETURNED) and not obj.contract.is_closed
+        )
 
     # Once submitted, the content is what the reviewer decides on; changes go through the workflow.
     def has_change_permission(self, request, obj=None):
@@ -390,7 +396,7 @@ admin.site.register(GovernanceDecision, ServiceManagedDataAdmin)
 admin.site.register(GovernanceRisk, ServiceManagedDataAdmin)
 admin.site.register(PerformanceIndicator, IndicatorDataAdmin)
 admin.site.register(IndicatorMeasurement, IndicatorMeasurementDataAdmin)
-admin.site.register(ContractObligation, InspectionDataAdmin)
+admin.site.register(ContractObligation, ContractRecordAdmin)
 admin.site.register(ChangeAssessment, ChangeDataAdmin)
 admin.site.register(ContinuityPlan, ContinuityDataAdmin)
 admin.site.register(ContinuityExercise, ContinuityExerciseDataAdmin)
