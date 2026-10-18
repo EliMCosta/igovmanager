@@ -82,3 +82,58 @@ def _grc_term_mismatches(path):
 
 def test_pt_br_names_grc_records_consistently():
     assert not _grc_term_mismatches("locale/pt_BR/LC_MESSAGES/django.po")
+
+
+def _messages(path):
+    with Path(path).open("rb") as source:
+        return [message for message in read_po(source) if message.id]
+
+
+def _forms(message):
+    strings = message.string if isinstance(message.string, tuple | list) else [message.string]
+    return [text for text in strings if text]
+
+
+PROCUREMENT_MSGIDS = (
+    "The authorization must cover the procurement need.",
+    "The parent procurement is immutable.",
+    "Link the procurement to an approved assessment and annual allocation.",
+    "The catalog already meets the need; duplicate procurement is blocked.",
+    "The approved solution does not authorize procurement.",
+    "The action does not cover this procurement need.",
+    "Preserve concluded procurement as history; register new work separately.",
+    "Allocate approved procurement scope",
+    "With new procurement",
+    "Without new procurement",
+    "Blocked procurements",
+)
+
+
+def test_pt_br_contract_terms_have_one_name_each():
+    messages = _messages("locale/pt_BR/LC_MESSAGES/django.po")
+    texts = [(message.id, text) for message in messages for text in _forms(message)]
+    # Deduction = Glosa, Action plan = Plano de ação, Overdue = Atrasado (Vencido is expired).
+    assert not [pair for pair in texts if re.search(r"dedu[cç]", pair[1], re.I)]
+    assert not [pair for pair in texts if re.search(r"planos? de melhoria", pair[1], re.I)]
+    by_id = {message.id: message for message in messages if message.context is None}
+    # Procurement = Contratação; acquisition items keep "aquisição".
+    for msgid in PROCUREMENT_MSGIDS:
+        text = _forms(by_id[msgid])[0]
+        assert "contrata" in text.lower() and "aquisi" not in text.lower(), msgid
+    expected = {
+        "Overdue action": "Ação atrasada",
+        "overdue supplier actions": "ações de fornecedores atrasadas",
+        "Recognized": "Liquidado",
+        "Record recognized obligation": "Registrar liquidação",
+        "Eligible,Inactive": "Elegível,Inativo",
+    }
+    assert {msgid: _forms(by_id[msgid])[0] for msgid in expected} == expected
+
+
+def test_es_catalog_calls_a_ledger_entry_registro():
+    messages = _messages("locale/es/LC_MESSAGES/django.po")
+    assert not [
+        message.id
+        for message in messages
+        if any(re.search(r"\basientos?\b", t, re.I) for t in _forms(message))
+    ]

@@ -9098,12 +9098,8 @@ msgstr ""
 "Seleccione mediciones que terminen dentro del período y no se hayan usado en "
 "otro registro de seguimiento presentado o aprobado."
 
-msgid ""
-"Required when a measurement's deduction differs from the amount its "
-"indicator's band computes."
-msgstr ""
-"Obligatoria cuando la deducción de una medición difiere del importe que "
-"calcula el rango de su indicador."
+msgid "Required when a measurement's deduction differs from the amount its indicator's band computes."
+msgstr "Obligatoria cuando la deducción de una medición difiere del importe que calcula el rango de su indicador."
 
 msgid "Responsibility and schedule"
 msgstr "Responsabilidad y calendario"
@@ -10140,12 +10136,8 @@ msgid "Monitoring {value0}"
 msgstr "Seguimiento {value0}"
 
 #, python-brace-format
-msgid ""
-"Recognized from the approved execution monitoring of {value0}: gross "
-"{value1}, deduction {value2}."
-msgstr ""
-"Reconocida a partir del seguimiento de ejecución aprobado de {value0}: valor "
-"bruto {value1}, deducción {value2}."
+msgid "Recognized from the approved execution monitoring of {value0}: gross {value1}, deduction {value2}."
+msgstr "Reconocida a partir del seguimiento de ejecución aprobado de {value0}: valor bruto {value1}, deducción {value2}."
 
 msgid "Select a valid monitoring period."
 msgstr "Seleccione un período de seguimiento válido."
@@ -11726,13 +11718,8 @@ msgid ""
 msgstr ""
 "Solo obligaciones reconocidas: el seguimiento aprobado que aceptó la entrega."
 
-msgid ""
-"The change would leave less committed than recognized, or less recognized "
-"than paid. Reverse the later entries first."
-msgstr ""
-"El cambio dejaría lo comprometido por debajo de lo reconocido, o lo "
-"reconocido por debajo de lo pagado. Revierta primero los registros "
-"posteriores."
+msgid "The change would leave less committed than recognized, or less recognized than paid. Reverse the later entries first."
+msgstr "El cambio dejaría lo comprometido por debajo de lo reconocido, o lo reconocido por debajo de lo pagado. Revierta primero los registros posteriores."
 
 msgid ""
 "A closed contract only takes recognized obligations, payments and reversals. "
@@ -11771,9 +11758,7 @@ msgstr "El registro original debe pertenecer a este contrato."
 msgid "The reversal exceeds the remaining amount of the original entry. Available: {value0}."
 msgstr "La reversión supera el importe restante del registro original. Disponible: {value0}."
 
-msgid ""
-"The reversal would leave less committed than recognized, or less recognized "
-"than paid. Reverse the later entries first."
+msgid "The reversal would leave less committed than recognized, or less recognized than paid. Reverse the later entries first."
 msgstr "La reversión dejaría lo comprometido por debajo de lo reconocido, o lo reconocido por debajo de lo pagado. Revierta primero los registros posteriores."
 
 msgid "Only a reversal can refer to an original entry."
@@ -13684,18 +13669,11 @@ msgstr "Tipo de seguimiento"
 msgid "Total deduction decided"
 msgstr "Deducción total decidida"
 
-msgid ""
-"Leave blank to use the deductions computed per measurement. Fill in to "
-"replace their total, for example to waive or cap them; the justification is "
-"then required."
-msgstr ""
-"Déjelo en blanco para usar las deducciones calculadas por medición. "
-"Complételo para sustituir el total, por ejemplo para eximirlas o limitarlas; "
-"la justificación pasa a ser obligatoria."
+msgid "Leave blank to use the deductions computed per measurement. Fill in to replace their total, for example to waive or cap them; the justification is then required."
+msgstr "Déjelo en blanco para usar las deducciones calculadas por medición. Complételo para sustituir el total, por ejemplo para eximirlas o limitarlas; la justificación pasa a ser obligatoria."
 
 msgid "Justification for deductions that differ from the indicator bands"
-msgstr ""
-"Justificación de las deducciones distintas de los rangos de los indicadores"
+msgstr "Justificación de las deducciones distintas de los rangos de los indicadores"
 
 msgid "Evidence snapshot"
 msgstr "Instantánea de la evidencia"
@@ -16373,7 +16351,7 @@ msgstr[0] "{count} activos, incluido {suspended} suspendido"
 msgstr[1] "{count} activos, incluidos {suspended} suspendidos"
 
 msgid "No financial entries recorded for these contracts."
-msgstr "No hay movimientos financieros registrados para estos contratos."
+msgstr "No hay registros financieros guardados para estos contratos."
 
 #, python-brace-format
 msgid "{share} of the value"
@@ -16430,11 +16408,10 @@ msgid "Contract ends by month"
 msgstr "Finalizaciones de contratos por mes"
 
 msgid "Financial movements by month (last 12 months, net of reversals)"
-msgstr ""
-"Movimientos financieros por mes (últimos 12 meses, netos de reversiones)"
+msgstr "Registros financieros por mes (últimos 12 meses, netos de reversiones)"
 
 msgid "Financial movements by month"
-msgstr "Movimientos financieros por mes"
+msgstr "Registros financieros por mes"
 
 msgid "Requiring action"
 msgstr "Requieren acción"
@@ -17622,13 +17599,10 @@ msgstr "Todas las mediciones deben pertenecer a indicadores de este contrato."
 
 #, python-brace-format
 msgid "Justify the deductions that differ from the indicator bands: {codes}."
-msgstr ""
-"Justifique las deducciones que difieren de los rangos de los indicadores: "
-"{codes}."
+msgstr "Justifique las deducciones que difieren de los rangos de los indicadores: {codes}."
 
 msgid "Justify the total deduction decided for the monitoring record."
-msgstr ""
-"Justifique la deducción total decidida para el registro de seguimiento."
+msgstr "Justifique la deducción total decidida para el registro de seguimiento."
 
 msgid "The sum of the deductions cannot exceed the gross value."
 msgstr "La suma de las deducciones no puede exceder el valor bruto."
@@ -19203,8 +19177,7 @@ msgstr "No puede gestionar demandas en esta unidad."
 msgid "Organize lots before supplier selection."
 msgstr "Organice los lotes antes de la selección del proveedor."
 
-msgid ""
-"Preserve concluded procurement as history; register new work separately."
+msgid "Preserve concluded procurement as history; register new work separately."
 msgstr "Conserve la contratación concluida como historial; registre nuevos trabajos por separado."
 
 msgid "Reopen the demand before changing its proposed work."
@@ -23051,7 +23024,7 @@ msgid "Selection"
 msgstr "Selección"
 
 msgid "Eligible,Inactive"
-msgstr "Elegible,Inactiva"
+msgstr "Elegible,Inactivo"
 
 msgid "No items found."
 msgstr "No se encontraron ítems."
@@ -26329,9 +26302,6 @@ msgstr "Comprometido (todos los contratos)"
 msgid "Committed by this contract"
 msgstr "Comprometido por este contrato"
 
-msgid "Accrued"
-msgstr "Devengado"
-
 msgid "Obligations and penalties"
 msgstr "Obligaciones y sanciones"
 
@@ -26351,8 +26321,7 @@ msgstr "Los pesos de los indicadores activos suman %(value0)s%%, no 100%%."
 msgid "No contractual indicator."
 msgstr "No hay indicador contractual."
 
-msgid ""
-"Consolidation of measurements, deductions and recommendation of acceptance."
+msgid "Consolidation of measurements, deductions and recommendation of acceptance."
 msgstr "Consolidación de mediciones, deducciones y recomendación de aceptación."
 
 msgid "See in the consolidated list"
@@ -26370,7 +26339,7 @@ msgstr "Recomendación"
 msgid "Delete this monitoring record?"
 msgstr "¿Eliminar este registro de seguimiento?"
 
-msgid "Record settlement"
+msgid "Record recognized obligation"
 msgstr "Registrar obligación reconocida"
 
 msgid "Report:"
@@ -26415,9 +26384,7 @@ msgstr "No se encontraron contratos para los filtros activos."
 msgid "No contract found."
 msgstr "No se encontró ningún contrato."
 
-msgid ""
-"Follow measurements, deductions, recommendations and approvals among all "
-"contracts of your scope."
+msgid "Follow measurements, deductions, recommendations and approvals among all contracts of your scope."
 msgstr "Siga las mediciones, deducciones, recomendaciones y aprobaciones de todos los contratos de su alcance."
 
 msgid "Choose the contract"
@@ -26515,9 +26482,6 @@ msgstr "Vencimiento"
 msgid "No exports match the filters."
 msgstr "No hay exportaciones que coincidan con los filtros."
 
-msgid "Recognized (accrued)"
-msgstr "Reconocido (devengado)"
-
 # | msgid "Effective"
 msgid "Effect"
 msgstr "Efecto"
@@ -26603,12 +26567,8 @@ msgstr "Saldo final"
 msgid "No commitment carried over into this fiscal year."
 msgstr "Ningún compromiso de ejercicios anteriores en este ejercicio fiscal."
 
-msgid ""
-"Commitments, recognized obligations and payments of contracts and of "
-"expenses without a contract. Contract entries are recorded on the contract."
-msgstr ""
-"Compromisos, obligaciones reconocidas y pagos de contratos y de gastos sin "
-"contrato. Los registros de contrato se registran en el contrato."
+msgid "Commitments, recognized obligations and payments of contracts and of expenses without a contract. Contract entries are recorded on the contract."
+msgstr "Compromisos, obligaciones reconocidas y pagos de contratos y de gastos sin contrato. Los registros de contrato se crean en el contrato."
 
 # | msgid "Financial entries"
 msgid "Export financial entries"
@@ -27310,12 +27270,8 @@ msgstr ""
 ", registre las partidas presupuestarias del ejercicio y anote suplementos, "
 "reducciones y transferencias en cada una."
 
-msgid ""
-"Record contract entries on the contract. Under Financial entries, record or "
-"import expenses without a contract."
-msgstr ""
-"Registre los registros de contrato en el propio contrato. En Registros "
-"financieros, registre o importe gastos sin contrato."
+msgid "Record contract entries on the contract. Under Financial entries, record or import expenses without a contract."
+msgstr "Cree los registros de contrato en el propio contrato. En Registros financieros, registre o importe gastos sin contrato."
 
 msgid ""
 "Follow the accrual projection and the cash flow month by month, adjusting a "
@@ -27659,9 +27615,7 @@ msgstr ", elija el revisor responsable y confirme. El revisor aprueba o devuelve
 msgid "In the contract, use"
 msgstr "En el contrato, utilice"
 
-msgid ""
-". Consolidate the approved measurements, occurrences, deductions and "
-"recommendation to accept and forward for review."
+msgid ". Consolidate the approved measurements, occurrences, deductions and recommendation to accept and forward for review."
 msgstr ". Consolide las mediciones aprobadas, las ocurrencias, las deducciones y la recomendación de aceptación, y envíelas a revisión."
 
 msgid ""
@@ -41595,7 +41549,7 @@ msgstr "Contrato o instrumento registrado"
 
 msgctxt "process reference"
 msgid "The supplier registry is common to supplier readers; contract visibility follows the unit scope, which for reading includes subordinate units. Financial entries and instruments retain their own validation and effective dates."
-msgstr "El registro de proveedores es común a los lectores de proveedores; la visibilidad de los contratos sigue el alcance de la unidad, que para lectura incluye las unidades subordinadas. Los asientos financieros y los instrumentos conservan su propia validación y sus fechas de vigencia."
+msgstr "El registro de proveedores es común a los lectores de proveedores; la visibilidad de los contratos sigue el alcance de la unidad, que para lectura incluye las unidades subordinadas. Los registros financieros y los instrumentos conservan su propia validación y sus fechas de vigencia."
 
 msgctxt "process reference"
 msgid "Maintaining the register does not approve a monitoring record or a public publication."
@@ -41699,7 +41653,7 @@ msgstr "Responsabilidades contractuales vigentes. Verifique el registro de orige
 
 msgctxt "process reference"
 msgid "Maintain authorized financial entries and track contractual obligations and due dates."
-msgstr "Mantenga los asientos financieros autorizados y dé seguimiento a las obligaciones contractuales y sus vencimientos."
+msgstr "Mantenga los registros financieros autorizados y dé seguimiento a las obligaciones contractuales y sus vencimientos."
 
 msgctxt "process reference"
 msgid "Obligations, due dates and financial evidence"
@@ -41903,7 +41857,7 @@ msgstr "Evalúe el desempeño del proveedor en las dimensiones implementadas y d
 
 msgctxt "process reference"
 msgid "Supplier, review period, dimension scores and improvement plan."
-msgstr "Proveedor, período de revisión, puntuaciones por dimensión y plan de mejora."
+msgstr "Proveedor, período de revisión, puntuaciones por dimensión y plan de acción."
 
 msgctxt "process reference"
 msgid "Approved supplier evaluation"
@@ -41919,7 +41873,7 @@ msgstr "La puntuación general es el promedio de cuatro dimensiones. Solo el rev
 
 msgctxt "process reference"
 msgid "Improvement plans can be completed after assessment approval; approval alone does not complete them."
-msgstr "Los planes de mejora pueden completarse tras la aprobación de la evaluación; la aprobación por sí sola no los completa."
+msgstr "Los planes de acción pueden completarse tras la aprobación de la evaluación; la aprobación por sí sola no los completa."
 
 msgctxt "process reference"
 msgid "Approve or return?: Return with reason → Record assessment scores; Approve → Preserve result and follow actions."
@@ -42047,7 +42001,7 @@ msgstr "Evaluación aprobada o devuelta. Verifique el registro de origen resulta
 
 msgctxt "process reference"
 msgid "Retain the approved evaluation; improvement-plan completion remains an explicit subsequent action."
-msgstr "Conserve la evaluación aprobada; la conclusión del plan de mejora sigue siendo una acción posterior explícita."
+msgstr "Conserve la evaluación aprobada; la conclusión del plan de acción sigue siendo una acción posterior explícita."
 
 msgctxt "process reference"
 msgid "Approved evaluation"
@@ -47187,7 +47141,7 @@ msgstr "Presupuesto y finanzas"
 
 msgctxt "process reference"
 msgid "Appropriations, financial entries and reporting."
-msgstr "Partidas presupuestarias, asientos financieros e informes."
+msgstr "Partidas presupuestarias, registros financieros e informes."
 
 msgctxt "process reference"
 msgid "Manage institutional resources and financial evidence."
@@ -47323,7 +47277,7 @@ msgstr "Partida presupuestaria autorizada y alcance del gasto"
 
 msgctxt "process reference"
 msgid "Imported financial entries and row results"
-msgstr "Asientos financieros importados y resultados por fila"
+msgstr "Registros financieros importados y resultados por fila"
 
 msgctxt "process reference"
 msgid "Authorized appropriation and expenditure scope available."
@@ -47331,11 +47285,11 @@ msgstr "Partida presupuestaria autorizada y alcance del gasto disponibles."
 
 msgctxt "process reference"
 msgid "Recognition requires sufficient net commitment; payment requires sufficient net recognition in the same financial scope. Reversals preserve the original entry and cannot invalidate downstream balances. Each ledger operation may occur on a different date."
-msgstr "El reconocimiento requiere un compromiso neto suficiente; el pago requiere un reconocimiento neto suficiente en el mismo alcance financiero. Las reversiones preservan el asiento original y no pueden invalidar saldos posteriores. Cada operación del libro mayor puede ocurrir en una fecha diferente."
+msgstr "El reconocimiento requiere un compromiso neto suficiente; el pago requiere un reconocimiento neto suficiente en el mismo alcance financiero. Las reversiones preservan el registro original y no pueden invalidar saldos posteriores. Cada operación del libro mayor puede ocurrir en una fecha diferente."
 
 msgctxt "process reference"
 msgid "Financial entries"
-msgstr "Asientos financieros"
+msgstr "Registros financieros"
 
 msgctxt "process reference"
 msgid "Record commitment or adjustment"
@@ -47355,7 +47309,7 @@ msgstr "Corregir mediante una reversión vinculada"
 
 msgctxt "process reference"
 msgid "Preview and import ledger entries"
-msgstr "Previsualizar e importar asientos del libro mayor"
+msgstr "Previsualizar e importar registros del libro mayor"
 
 msgctxt "process reference"
 msgid "Entry method?"
@@ -47371,7 +47325,7 @@ msgstr "Registrar un compromiso"
 
 msgctxt "process reference"
 msgid "COMMITMENT ledger entry"
-msgstr "Asiento COMMITMENT en el libro mayor"
+msgstr "Registro COMMITMENT en el libro mayor"
 
 msgctxt "process reference"
 msgid "Authorized financial recorder"
@@ -47395,7 +47349,7 @@ msgstr "Partida presupuestaria autorizada y alcance del gasto; permisos y alcanc
 
 msgctxt "process reference"
 msgid "COMMITMENT ledger entry. Retain the source record and supporting evidence."
-msgstr "Asiento COMMITMENT en el libro mayor. Conserve el registro de origen y la evidencia de respaldo."
+msgstr "Registro COMMITMENT en el libro mayor. Conserve el registro de origen y la evidencia de respaldo."
 
 msgctxt "process reference"
 msgid "Record SETTLEMENT for delivered goods or services with the accrual month and evidence. Recognition cannot exceed the applicable net commitment at its date and in the same financial scope."
@@ -47407,7 +47361,7 @@ msgstr "Compromiso neto y evidencia de la entrega"
 
 msgctxt "process reference"
 msgid "SETTLEMENT ledger entry and accrual month"
-msgstr "Asiento SETTLEMENT en el libro mayor y mes de devengo"
+msgstr "Registro SETTLEMENT en el libro mayor y mes de devengo"
 
 msgctxt "process reference"
 msgid "Record obligation recognition"
@@ -47423,7 +47377,7 @@ msgstr "Compromiso neto y evidencia de la entrega; permisos y alcance aplicables
 
 msgctxt "process reference"
 msgid "SETTLEMENT ledger entry and accrual month. Retain the source record and supporting evidence."
-msgstr "Asiento SETTLEMENT en el libro mayor y mes de devengo. Conserve el registro de origen y la evidencia de respaldo."
+msgstr "Registro SETTLEMENT en el libro mayor y mes de devengo. Conserve el registro de origen y la evidencia de respaldo."
 
 msgctxt "process reference"
 msgid "Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the applicable net recognized obligation; preserve the same payee and appropriation scope."
@@ -47435,7 +47389,7 @@ msgstr "Obligación neta reconocida y evidencia del pago"
 
 msgctxt "process reference"
 msgid "PAYMENT ledger entry"
-msgstr "Asiento PAYMENT en el libro mayor"
+msgstr "Registro PAYMENT en el libro mayor"
 
 msgctxt "process reference"
 msgid "Record the payment"
@@ -47451,7 +47405,7 @@ msgstr "Obligación neta reconocida y evidencia del pago; permisos y alcance apl
 
 msgctxt "process reference"
 msgid "PAYMENT ledger entry. Retain the source record and supporting evidence."
-msgstr "Asiento PAYMENT en el libro mayor. Conserve el registro de origen y la evidencia de respaldo."
+msgstr "Registro PAYMENT en el libro mayor. Conserve el registro de origen y la evidencia de respaldo."
 
 msgctxt "process reference"
 msgid "Link REVERSAL to the original commitment, settlement or payment, record the reason and date, and respect amounts already reversed and subsequent balances. Reverse downstream amounts first when needed; never remove the source transaction."
@@ -47459,7 +47413,7 @@ msgstr "Vincular el REVERSAL al compromiso, al reconocimiento o al pago original
 
 msgctxt "process reference"
 msgid "Original entry and correction evidence"
-msgstr "Asiento original y evidencia de la corrección"
+msgstr "Registro original y evidencia de la corrección"
 
 msgctxt "process reference"
 msgid "Linked REVERSAL and recalculated net position"
@@ -47467,15 +47421,15 @@ msgstr "REVERSAL vinculado y posición neta recalculada"
 
 msgctxt "process reference"
 msgid "Reverse a financial entry"
-msgstr "Revertir un asiento financiero"
+msgstr "Revertir un registro financiero"
 
 msgctxt "process reference"
 msgid "Original entry and correction evidence available."
-msgstr "Asiento original y evidencia de la corrección disponibles."
+msgstr "Registro original y evidencia de la corrección disponibles."
 
 msgctxt "process reference"
 msgid "Original entry and correction evidence; applicable source-record permissions and scope."
-msgstr "Asiento original y evidencia de la corrección; permisos y alcance aplicables del registro de origen."
+msgstr "Registro original y evidencia de la corrección; permisos y alcance aplicables del registro de origen."
 
 msgctxt "process reference"
 msgid "Linked REVERSAL and recalculated net position. Retain the source record and supporting evidence."
@@ -47535,7 +47489,7 @@ msgstr "Archivo de importación revisado; permisos y alcance aplicables del regi
 
 msgctxt "process reference"
 msgid "Imported financial entries and row results. Retain the source record and supporting evidence."
-msgstr "Asientos financieros importados y resultados por fila. Conserve el registro de origen y la evidencia de respaldo."
+msgstr "Registros financieros importados y resultados por fila. Conserve el registro de origen y la evidencia de respaldo."
 
 msgctxt "process reference"
 msgid "Financial forecasts and reporting"
@@ -47607,7 +47561,7 @@ msgstr "Usar los meses de devengo del reconocimiento para el devengo, las fechas
 
 msgctxt "process reference"
 msgid "Scoped actual entries and forecasts"
-msgstr "Asientos reales y previsiones con alcance"
+msgstr "Registros reales y previsiones con alcance"
 
 msgctxt "process reference"
 msgid "Monthly projection and alerts"
@@ -47619,11 +47573,11 @@ msgstr "Construir la proyección de devengo o de caja"
 
 msgctxt "process reference"
 msgid "Scoped actual entries and forecasts available."
-msgstr "Asientos reales y previsiones con alcance disponibles."
+msgstr "Registros reales y previsiones con alcance disponibles."
 
 msgctxt "process reference"
 msgid "Scoped actual entries and forecasts; applicable source-record permissions and scope."
-msgstr "Asientos reales y previsiones con alcance; permisos y alcance aplicables del registro de origen."
+msgstr "Registros reales y previsiones con alcance; permisos y alcance aplicables del registro de origen."
 
 msgctxt "process reference"
 msgid "Monthly projection and alerts. Retain the source record and supporting evidence."
@@ -48771,7 +48725,7 @@ msgstr "Saldo del contrato y evidencia del ajuste"
 
 msgctxt "process reference"
 msgid "ADJUSTMENT entry against the contract"
-msgstr "Asiento ADJUSTMENT contra el contrato"
+msgstr "Registro ADJUSTMENT contra el contrato"
 
 msgctxt "process reference"
 msgid "A justified contract-balance correction is required."
@@ -48779,11 +48733,11 @@ msgstr "Se requiere una corrección justificada del saldo del contrato."
 
 msgctxt "process reference"
 msgid "Open contract and authority to record its financial entries."
-msgstr "Contrato abierto y autoridad para registrar sus asientos financieros."
+msgstr "Contrato abierto y autoridad para crear sus registros financieros."
 
 msgctxt "process reference"
 msgid "Saved ADJUSTMENT entry, amount, date and reference."
-msgstr "Asiento ADJUSTMENT guardado, importe, fecha y referencia."
+msgstr "Registro ADJUSTMENT guardado, importe, fecha y referencia."
 
 msgctxt "process reference"
 msgid "Dispatch the approved stage operation"
@@ -54104,7 +54058,7 @@ msgstr "Devuelto para corrección"
 
 msgctxt "process reference"
 msgid "Reverse a recorded entry"
-msgstr "Revertir un asiento registrado"
+msgstr "Revertir un registro guardado"
 
 msgctxt "process reference"
 msgid "Reviewed"
@@ -54437,11 +54391,11 @@ msgstr "Elija el proveedor y el período para ver la evidencia medida antes de p
 
 #, python-format
 msgid "The action deadline (%(date)s) has already passed: the action plan would be overdue as soon as the evaluation is approved. Change the deadline before submitting or approving."
-msgstr "El plazo de las acciones (%(date)s) ya pasó: el plan de acción quedaría atrasado al aprobarse la evaluación. Cambie el plazo antes de enviar o aprobar."
+msgstr "El plazo del plan de acción (%(date)s) ya pasó: el plan de acción quedaría atrasado al aprobarse la evaluación. Cambie el plazo antes de enviar o aprobar."
 
 #, python-brace-format
 msgid "The action deadline ({value0}) has already passed: the action plan is overdue."
-msgstr "El plazo de las acciones ({value0}) ya pasó: el plan de acción está atrasado."
+msgstr "El plazo del plan de acción ({value0}) ya pasó: el plan de acción está atrasado."
 
 msgid "Supplier evaluations on this contract"
 msgstr "Evaluaciones del proveedor en este contrato"
@@ -55393,7 +55347,7 @@ msgstr[1] "El fin proyectado deja menos de %(days)s días hábiles de holgura an
 msgid "The projected end is after the target date."
 msgstr "El fin proyectado es posterior a la fecha objetivo."
 
-msgid "Settlement number"
+msgid "Recognized obligation number"
 msgstr "Número de la obligación reconocida"
 
 msgid "Accepted amount recognized"
@@ -55406,15 +55360,15 @@ msgid "Contract value not yet committed"
 msgstr "Valor del contrato aún no comprometido"
 
 msgid "Reverses this entry"
-msgstr "Revierte este movimiento"
+msgstr "Revierte este registro"
 
 #, python-brace-format
 msgid "The change would leave less committed than recognized, or less recognized than paid, by {value0}. Reverse the later entries first."
-msgstr "El cambio dejaría lo comprometido por debajo de lo reconocido, o lo reconocido por debajo de lo pagado, en {value0}. Revierta primero los movimientos posteriores."
+msgstr "El cambio dejaría lo comprometido por debajo de lo reconocido, o lo reconocido por debajo de lo pagado, en {value0}. Revierta primero los registros posteriores."
 
 #, python-brace-format
 msgid "The reversal would leave less committed than recognized, or less recognized than paid. You can reverse at most {value0} of this entry now. Reverse the later entries first to free the rest."
-msgstr "La reversión dejaría lo comprometido por debajo de lo reconocido, o lo reconocido por debajo de lo pagado. Ahora se puede revertir como máximo {value0} de este movimiento; revierta primero los movimientos posteriores para liberar el resto."
+msgstr "La reversión dejaría lo comprometido por debajo de lo reconocido, o lo reconocido por debajo de lo pagado. Ahora se puede revertir como máximo {value0} de este registro; revierta primero los registros posteriores para liberar el resto."
 
 #, python-brace-format
 msgid "{value0} · available for commitment {value1}"
@@ -57110,7 +57064,7 @@ msgid "Plan and carry out exercises only on an approved continuity plan."
 msgstr "Planifique y realice ejercicios solo sobre un plan de continuidad aprobado."
 
 msgid "A recorded entry keeps its amount, type, charges and dates and is never removed. Correct it with a linked reversal."
-msgstr "Un asiento registrado conserva su importe, tipo, imputaciones y fechas y nunca se elimina. Corríjalo con una reversión vinculada."
+msgstr "Un registro guardado conserva su importe, tipo, imputaciones y fechas y nunca se elimina. Corríjalo con una reversión vinculada."
 
 msgid "A procurement of this demand ended every lot without an award. Cancel it or register a new procurement for the remaining scope."
 msgstr "Una contratación de esta demanda cerró todos los lotes sin adjudicación. Cancélela o registre una nueva contratación para el alcance restante."
@@ -57681,23 +57635,23 @@ msgstr "Libro XLSX descargado del ejercicio seleccionado."
 
 msgctxt "process reference"
 msgid "Dated ledger entries, linked reversals and exports"
-msgstr "Asientos con fecha, reversiones vinculadas y exportaciones"
+msgstr "Registros con fecha, reversiones vinculadas y exportaciones"
 
 msgctxt "process reference"
 msgid "A recorded entry keeps its amount, type, charges and dates and is never deleted; it is corrected by a linked reversal."
-msgstr "Un asiento registrado conserva su importe, tipo, imputaciones y fechas y nunca se elimina; se corrige con una reversión vinculada."
+msgstr "Un registro guardado conserva su importe, tipo, imputaciones y fechas y nunca se elimina; se corrige con una reversión vinculada."
 
 msgctxt "process reference"
 msgid "Recognition requires sufficient net commitment, except a contract entry without a plan budget item; payment requires sufficient net recognition of the same payee and budget item. A recorded entry is corrected only by a linked reversal, which preserves it and cannot leave downstream balances short. An import is kept only when every row is accepted."
-msgstr "El reconocimiento exige compromiso neto suficiente, salvo en un asiento de contrato sin ítem presupuestario del plan; el pago exige reconocimiento neto suficiente del mismo beneficiario e ítem presupuestario. Un asiento registrado solo se corrige con una reversión vinculada, que lo conserva y no puede dejar saldos posteriores descubiertos. Una importación solo se conserva cuando se aceptan todas las filas."
+msgstr "El reconocimiento exige compromiso neto suficiente, salvo en un registro de contrato sin ítem presupuestario del plan; el pago exige reconocimiento neto suficiente del mismo beneficiario e ítem presupuestario. Un registro guardado solo se corrige con una reversión vinculada, que lo conserva y no puede dejar saldos posteriores descubiertos. Una importación solo se conserva cuando se aceptan todas las filas."
 
 msgctxt "process reference"
 msgid "Edit an entry's references and notes"
-msgstr "Editar las referencias y notas de un asiento"
+msgstr "Editar las referencias y notas de un registro"
 
 msgctxt "process reference"
 msgid "Export financial entries"
-msgstr "Exportar asientos financieros"
+msgstr "Exportar registros financieros"
 
 msgctxt "process reference"
 msgid "Ledger operation?"
@@ -57709,7 +57663,7 @@ msgstr "Editar referencias o notas"
 
 msgctxt "process reference"
 msgid "Export entries"
-msgstr "Exportar asientos"
+msgstr "Exportar registros"
 
 msgctxt "process reference"
 msgid "Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment. Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment."
@@ -57721,7 +57675,7 @@ msgstr "Registre el COMMITMENT en la página del contrato, o como nuevo gasto si
 
 msgctxt "process reference"
 msgid "Authorized appropriation and expenditure scope. Contract entries: contract inspection or budget management \"create\" in the contract unit. Expenses without a contract: budget management \"create\" in the appropriation unit."
-msgstr "Partida autorizada y alcance del gasto. Asientos de contrato: fiscalización de contratos o gestión presupuestaria \"create\" en la unidad del contrato. Gastos sin contrato: gestión presupuestaria \"create\" en la unidad de la partida."
+msgstr "Partida autorizada y alcance del gasto. Registros de contrato: fiscalización de contratos o gestión presupuestaria \"create\" en la unidad del contrato. Gastos sin contrato: gestión presupuestaria \"create\" en la unidad de la partida."
 
 msgctxt "process reference"
 msgid "New expense without a contract"
@@ -57729,11 +57683,11 @@ msgstr "Nuevo gasto sin contrato"
 
 msgctxt "process reference"
 msgid "Record SETTLEMENT for delivered goods or services with the accrual month and, optionally, the approved contract execution monitoring it recognizes, which caps the amount at what the monitoring accepted. When it charges a plan budget item, or is an expense without a contract, recognition cannot exceed the net commitment of the same payee and item; a contract entry without a plan budget item may be recognized before it is committed. The check uses current balances, not the entry date."
-msgstr "Registre SETTLEMENT para bienes o servicios entregados con el mes de devengo y, opcionalmente, el seguimiento aprobado de la ejecución del contrato que reconoce, que limita el importe a lo aceptado en el seguimiento. Cuando imputa un ítem presupuestario del plan, o es un gasto sin contrato, el reconocimiento no puede exceder el compromiso neto del mismo beneficiario e ítem; un asiento de contrato sin ítem presupuestario del plan puede reconocerse antes del compromiso. La verificación usa los saldos actuales, no la fecha del asiento."
+msgstr "Registre SETTLEMENT para bienes o servicios entregados con el mes de devengo y, opcionalmente, el seguimiento aprobado de la ejecución del contrato que reconoce, que limita el importe a lo aceptado en el seguimiento. Cuando imputa un ítem presupuestario del plan, o es un gasto sin contrato, el reconocimiento no puede exceder el compromiso neto del mismo beneficiario e ítem; un registro de contrato sin ítem presupuestario del plan puede reconocerse antes del compromiso. La verificación usa los saldos actuales, no la fecha del registro."
 
 msgctxt "process reference"
 msgid "Net commitment and delivery evidence. Contract entries: contract inspection or budget management \"create\" in the contract unit. Expenses without a contract: budget management \"create\" in the appropriation unit."
-msgstr "Compromiso neto y evidencia de entrega. Asientos de contrato: fiscalización de contratos o gestión presupuestaria \"create\" en la unidad del contrato. Gastos sin contrato: gestión presupuestaria \"create\" en la unidad de la partida."
+msgstr "Compromiso neto y evidencia de entrega. Registros de contrato: fiscalización de contratos o gestión presupuestaria \"create\" en la unidad del contrato. Gastos sin contrato: gestión presupuestaria \"create\" en la unidad de la partida."
 
 msgctxt "process reference"
 msgid "Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item."
@@ -57741,15 +57695,15 @@ msgstr "Registre PAYMENT con la fecha de pago y la referencia de respaldo. El pa
 
 msgctxt "process reference"
 msgid "Net recognized obligation and payment evidence. Contract entries: contract inspection or budget management \"create\" in the contract unit. Expenses without a contract: budget management \"create\" in the appropriation unit."
-msgstr "Obligación reconocida neta y evidencia de pago. Asientos de contrato: fiscalización de contratos o gestión presupuestaria \"create\" en la unidad del contrato. Gastos sin contrato: gestión presupuestaria \"create\" en la unidad de la partida."
+msgstr "Obligación reconocida neta y evidencia de pago. Registros de contrato: fiscalización de contratos o gestión presupuestaria \"create\" en la unidad del contrato. Gastos sin contrato: gestión presupuestaria \"create\" en la unidad de la partida."
 
 msgctxt "process reference"
 msgid "Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed."
-msgstr "Use Revertir en la fila del asiento (en la página del contrato para asientos de contrato) para registrar un REVERSAL vinculado al compromiso, reconocimiento o pago original, con fecha y motivo. Toma las imputaciones, el beneficiario, el ejercicio y el mes de devengo del original, no puede exceder lo aún no revertido y no puede dejar menos comprometido que reconocido ni menos reconocido que pagado; revierta primero los asientos posteriores. Es la única corrección de importe, tipo, imputación o fecha; el original nunca se edita ni se elimina."
+msgstr "Use Revertir en la fila del registro (en la página del contrato para registros de contrato) para registrar un REVERSAL vinculado al compromiso, reconocimiento o pago original, con fecha y motivo. Toma las imputaciones, el beneficiario, el ejercicio y el mes de devengo del original, no puede exceder lo aún no revertido y no puede dejar menos comprometido que reconocido ni menos reconocido que pagado; revierta primero los registros posteriores. Es la única corrección de importe, tipo, imputación o fecha; el original nunca se edita ni se elimina."
 
 msgctxt "process reference"
 msgid "Original entry and correction evidence. Contract entries: contract inspection or budget management \"create\" in the contract unit. Expenses without a contract: budget management \"create\" in the appropriation unit."
-msgstr "Asiento original y evidencia de la corrección. Asientos de contrato: fiscalización de contratos o gestión presupuestaria \"create\" en la unidad del contrato. Gastos sin contrato: gestión presupuestaria \"create\" en la unidad de la partida."
+msgstr "Registro original y evidencia de la corrección. Registros de contrato: fiscalización de contratos o gestión presupuestaria \"create\" en la unidad del contrato. Gastos sin contrato: gestión presupuestaria \"create\" en la unidad de la partida."
 
 msgctxt "process reference"
 msgid "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. GovTIC runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown."
@@ -57757,7 +57711,7 @@ msgstr "Cargue el CSV en UTF-8 de compromisos, obligaciones reconocidas, pagos y
 
 msgctxt "process reference"
 msgid "The accounting system exported ledger entries."
-msgstr "El sistema contable exportó asientos."
+msgstr "El sistema contable exportó registros."
 
 msgctxt "process reference"
 msgid "Every row accepted?"
@@ -57781,7 +57735,7 @@ msgstr "Archivo de importación financiera. Gestión presupuestaria \"import\". 
 
 msgctxt "process reference"
 msgid "Import financial entries"
-msgstr "Importar asientos financieros"
+msgstr "Importar registros financieros"
 
 msgctxt "process reference"
 msgid "Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown."
@@ -57793,39 +57747,39 @@ msgstr "Archivo de importación revisado con todas las filas aceptadas. Gestión
 
 msgctxt "process reference"
 msgid "Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal."
-msgstr "Edite solo el número de documento, la referencia del expediente, la descripción o las notas de un asiento registrado. El importe, el tipo, el contrato o proveedor, las imputaciones, las fechas y el mes de devengo quedan bloqueados; corríjalos con una reversión vinculada."
+msgstr "Edite solo el número de documento, la referencia del expediente, la descripción o las notas de un registro guardado. El importe, el tipo, el contrato o proveedor, las imputaciones, las fechas y el mes de devengo quedan bloqueados; corríjalos con una reversión vinculada."
 
 msgctxt "process reference"
 msgid "Recorded entry and corrected references"
-msgstr "Asiento registrado y referencias corregidas"
+msgstr "Registro guardado y referencias corregidas"
 
 msgctxt "process reference"
 msgid "Entry with updated references and notes"
-msgstr "Asiento con referencias y notas actualizadas"
+msgstr "Registro con referencias y notas actualizadas"
 
 msgctxt "process reference"
 msgid "A recorded entry's references or notes are wrong or incomplete."
-msgstr "Las referencias o notas de un asiento registrado están erradas o incompletas."
+msgstr "Las referencias o notas de un registro guardado están erradas o incompletas."
 
 msgctxt "process reference"
 msgid "Contract entries: contract inspection or budget management \"update\" in the contract unit. Expenses without a contract: budget management \"update\" in the appropriation unit."
-msgstr "Asientos de contrato: fiscalización de contratos o gestión presupuestaria \"update\" en la unidad del contrato. Gastos sin contrato: gestión presupuestaria \"update\" en la unidad de la partida."
+msgstr "Registros de contrato: fiscalización de contratos o gestión presupuestaria \"update\" en la unidad del contrato. Gastos sin contrato: gestión presupuestaria \"update\" en la unidad de la partida."
 
 msgctxt "process reference"
 msgid "Saved entry with unchanged ledger fields."
-msgstr "Asiento guardado con los campos del libro mayor sin cambios."
+msgstr "Registro guardado con los campos del libro mayor sin cambios."
 
 msgctxt "process reference"
 msgid "Export the filtered ledger from the financial entries list: date, type, reference, contract, supplier, description, appropriation, plan budget item, fiscal year, accrual month and amount, within the entries you may export."
-msgstr "Exporte el libro mayor filtrado desde la lista de asientos financieros: fecha, tipo, referencia, contrato, proveedor, descripción, partida, ítem presupuestario del plan, ejercicio, mes de devengo e importe, dentro de los asientos que puede exportar."
+msgstr "Exporte el libro mayor filtrado desde la lista de registros financieros: fecha, tipo, referencia, contrato, proveedor, descripción, partida, ítem presupuestario del plan, ejercicio, mes de devengo e importe, dentro de los registros que puede exportar."
 
 msgctxt "process reference"
 msgid "Filtered financial entries"
-msgstr "Asientos financieros filtrados"
+msgstr "Registros financieros filtrados"
 
 msgctxt "process reference"
 msgid "Financial entries export"
-msgstr "Exportación de asientos financieros"
+msgstr "Exportación de registros financieros"
 
 msgctxt "process reference"
 msgid "The ledger must be shared or reconciled."
@@ -57833,7 +57787,7 @@ msgstr "El libro mayor debe compartirse o conciliarse."
 
 msgctxt "process reference"
 msgid "Downloaded export of the filtered entries."
-msgstr "Exportación descargada de los asientos filtrados."
+msgstr "Exportación descargada de los registros filtrados."
 
 msgctxt "process reference"
 msgid "Record contract month overrides or direct expenses with appropriation, supplier and description. Forecasts are expectations, and actual amounts replace them month by month. Remove a forecast that no longer applies; the projection returns to the amount generated for that month."
@@ -63169,7 +63123,7 @@ msgstr "Acceso de lectura a los artículos de adquisición del alcance."
 
 msgctxt "process reference"
 msgid "Assignments, instruments and obligations need the contract inspection permission, held by contract managers and contract reviewers; financial entries take contract inspection or budget management."
-msgstr "Designaciones, instrumentos y obligaciones requieren el permiso de fiscalización de contratos, que tienen los gestores y los fiscales de contrato; los asientos financieros aceptan fiscalización de contratos o gestión presupuestaria."
+msgstr "Designaciones, instrumentos y obligaciones requieren el permiso de fiscalización de contratos, que tienen los gestores y los fiscales de contrato; los registros financieros aceptan fiscalización de contratos o gestión presupuestaria."
 
 msgctxt "process reference"
 msgid "A suspended contract takes no acquisition receipt dated today or later until it is active again."
@@ -63217,7 +63171,7 @@ msgstr "Contrato abierto; permiso de fiscalización de contratos en la unidad de
 
 msgctxt "process reference"
 msgid "Record the contractual obligations with their due dates and keep their fulfillment up to date. Record commitments, recognitions, payments and adjustments on the contract ledger, which keeps settling a closed contract. A recorded entry is corrected through a linked reversal, as in the financial ledger process."
-msgstr "Registre las obligaciones contractuales con sus plazos y mantenga su cumplimiento actualizado. Registre compromisos, reconocimientos, pagos y ajustes en el libro del contrato, que sigue liquidando un contrato cerrado. Un asiento registrado se corrige mediante una reversión vinculada, como en el proceso del libro financiero."
+msgstr "Registre las obligaciones contractuales con sus plazos y mantenga su cumplimiento actualizado. Registre compromisos, reconocimientos, pagos y ajustes en el libro del contrato, que sigue liquidando un contrato cerrado. Un registro guardado se corrige mediante una reversión vinculada, como en el proceso del libro financiero."
 
 msgctxt "process reference"
 msgid "Record type?"
@@ -63229,7 +63183,7 @@ msgstr "Obligación"
 
 msgctxt "process reference"
 msgid "Financial entry"
-msgstr "Asiento financiero"
+msgstr "Registro financiero"
 
 msgctxt "process reference"
 msgid "Record obligations and due dates"
@@ -63237,7 +63191,7 @@ msgstr "Registrar obligaciones y plazos"
 
 msgctxt "process reference"
 msgid "Record financial entries"
-msgstr "Registrar asientos financieros"
+msgstr "Crear registros financieros"
 
 msgctxt "process reference"
 msgid "Record the contractual obligations with their due dates and keep their fulfillment up to date."
@@ -63245,7 +63199,7 @@ msgstr "Registre las obligaciones contractuales con sus plazos y mantenga su cum
 
 msgctxt "process reference"
 msgid "Record commitments, recognitions, payments and adjustments on the contract ledger, which keeps settling a closed contract. A recorded entry is corrected through a linked reversal, as in the financial ledger process."
-msgstr "Registre compromisos, reconocimientos, pagos y ajustes en el libro del contrato, que sigue liquidando un contrato cerrado. Un asiento registrado se corrige mediante una reversión vinculada, como en el proceso del libro financiero."
+msgstr "Registre compromisos, reconocimientos, pagos y ajustes en el libro del contrato, que sigue liquidando un contrato cerrado. Un registro guardado se corrige mediante una reversión vinculada, como en el proceso del libro financiero."
 
 msgctxt "process reference"
 msgid "Financial evidence"
@@ -63265,11 +63219,11 @@ msgstr "Permiso de fiscalización de contratos o de gestión presupuestaria en l
 
 msgctxt "process reference"
 msgid "Ledger entry with its warnings about the contract balance."
-msgstr "Asiento en el libro con las alertas sobre el saldo del contrato."
+msgstr "Registro en el libro con las alertas sobre el saldo del contrato."
 
 msgctxt "process reference"
 msgid "A recorded entry keeps its amount, type, charges and dates and is never deleted; an edit changes only the document number, process reference, description and notes."
-msgstr "Un asiento registrado conserva su importe, tipo, cargos y fechas y nunca se elimina; la edición cambia solo el número de documento, la referencia del proceso, la descripción y las notas."
+msgstr "Un registro guardado conserva su importe, tipo, cargos y fechas y nunca se elimina; la edición cambia solo el número de documento, la referencia del proceso, la descripción y las notas."
 
 msgctxt "process reference"
 msgid "Only the preparer discards a draft or returned record. A record under review can be handed to another eligible reviewer who did not prepare it."
@@ -64453,7 +64407,7 @@ msgstr "Líneas importadas vinculadas a sus contratos y resumen del lote complet
 
 msgctxt "process reference"
 msgid "The supplier of a contract with financial entries, evaluations or monitoring does not change."
-msgstr "El proveedor de un contrato con asientos financieros, evaluaciones o seguimiento no cambia."
+msgstr "El proveedor de un contrato con registros financieros, evaluaciones o seguimiento no cambia."
 
 msgctxt "process reference"
 msgid "Through the API, the assigned evaluator deletes an evaluation that is still a draft or was returned. Evaluations under review or approved cannot be deleted."
@@ -68069,15 +68023,15 @@ msgstr "Solicitud: corregir mediante una reversión vinculada"
 
 msgctxt "process reference"
 msgid "A recorded entry's references or notes are wrong or incomplete"
-msgstr "Las referencias o notas de un asiento registrado son incorrectas o incompletas"
+msgstr "Las referencias o notas de un registro guardado son incorrectas o incompletas"
 
 msgctxt "process reference"
 msgid "The accounting system exported ledger entries"
-msgstr "El sistema contable exportó asientos financieros"
+msgstr "El sistema contable exportó registros financieros"
 
 msgctxt "process reference"
 msgid "The ledger must be shared or reconciled"
-msgstr "Los asientos deben compartirse o conciliarse"
+msgstr "Los registros deben compartirse o conciliarse"
 
 msgctxt "process reference"
 msgid "Apply the recorded disposition"
@@ -70602,7 +70556,7 @@ msgid "The role {role} cannot carry out tasks: choose a role that can."
 msgstr "El rol {role} no puede ejecutar tareas: elija un rol que pueda."
 
 msgid "The fiscal year cannot be later than the year of the entry date."
-msgstr "El ejercicio fiscal no puede ser posterior al año de la fecha del asiento."
+msgstr "El ejercicio fiscal no puede ser posterior al año de la fecha del registro."
 
 msgid "This receipt was already reversed."
 msgstr "Esta recepción ya fue revertida."
@@ -70809,3 +70763,42 @@ msgstr "número de contrato"
 
 msgid "administrative reviewer"
 msgstr "fiscal administrativo"
+
+
+msgctxt "action"
+msgid "Import"
+msgstr "Importar"
+
+msgctxt "planned value"
+msgid "Planned"
+msgstr "Planificado"
+
+msgctxt "acquisition item view"
+msgid "Planned"
+msgstr "Planificado"
+
+msgctxt "acquisition item view"
+msgid "Contracted"
+msgstr "Contratado"
+
+msgctxt "acquisition item view"
+msgid "Cancelled"
+msgstr "Cancelado"
+
+msgctxt "acquisition item view"
+msgid "Closed"
+msgstr "Cerrado"
+
+msgctxt "acquisition item"
+msgid "Item added."
+msgstr "Artículo añadido."
+
+msgctxt "acquisition item"
+msgid "Item saved."
+msgstr "Artículo guardado."
+
+msgid "No monitoring records yet."
+msgstr "Aún no hay registros de seguimiento."
+
+msgid "No monitoring records assigned to you yet."
+msgstr "Aún no hay registros de seguimiento asignados a usted."

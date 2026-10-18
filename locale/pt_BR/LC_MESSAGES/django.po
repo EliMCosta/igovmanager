@@ -3031,10 +3031,10 @@ msgid "external findings"
 msgstr "achados externos"
 
 msgid "responses to overdue findings"
-msgstr "respostas de achados vencidas"
+msgstr "respostas de achados atrasadas"
 
 msgid "Actions for overdue findings"
-msgstr "providências de achados vencidas"
+msgstr "providências de achados atrasadas"
 
 msgid "open"
 msgstr "em aberto"
@@ -3043,13 +3043,13 @@ msgid "All findings"
 msgstr "Todos os achados"
 
 msgid "Overdue finding responses"
-msgstr "Respostas de achado vencidas"
+msgstr "Respostas de achado atrasadas"
 
 msgid "Overdue finding actions"
-msgstr "Providências de achado vencidas"
+msgstr "Providências de achado atrasadas"
 
 msgid "Overdue audit requests"
-msgstr "Diligência vencida"
+msgstr "Diligência atrasada"
 
 msgid "programs in the scope"
 msgstr "programas no escopo"
@@ -3199,7 +3199,7 @@ msgid "Open in running campaigns"
 msgstr "Abertas em campanhas em execução"
 
 msgid "Overdue in running campaigns"
-msgstr "Vencidas em campanhas em execução"
+msgstr "Atrasadas em campanhas em execução"
 
 msgid "All campaigns"
 msgstr "Todas as campanhas"
@@ -6742,7 +6742,7 @@ msgid "The assessment and action must belong to the same revision."
 msgstr "O parecer e a ação devem pertencer à mesma revisão."
 
 msgid "The authorization must cover the procurement need."
-msgstr "A autorização deve abranger a necessidade da aquisição."
+msgstr "A autorização deve abranger a necessidade da contratação."
 
 msgid "The allocation year is outside the authorized plan."
 msgstr "O exercício da alocação está fora do plano autorizado."
@@ -8332,7 +8332,7 @@ msgstr ""
 "Selecione o impacto da indisponibilidade do serviço para a organização."
 
 msgid "Please state the value of the deduction applied during the period."
-msgstr "Indicar o valor da dedução aplicada durante o período."
+msgstr "Indicar o valor da glosa aplicada durante o período."
 
 msgid ""
 "Describe the contractual rule used to calculate deductions, where applicable."
@@ -8387,7 +8387,7 @@ msgid "Please enter the direct address of the change in GLPI."
 msgstr "Informe o endereço direto da mudança no GLPI."
 
 msgid "Tell the total value of the period before the deductions."
-msgstr "Indicar o valor total do período anterior às deduções."
+msgstr "Indicar o valor total do período anterior às glosas."
 
 msgid ""
 "Evaluate the severity of the inherent impact if the risk occurs, from 1 to 5."
@@ -9046,10 +9046,10 @@ msgid "Will not renew"
 msgstr "Não renovar"
 
 msgid "With new procurement"
-msgstr "Com nova aquisição"
+msgstr "Com nova contratação"
 
 msgid "Without new procurement"
-msgstr "Sem nova aquisição"
+msgstr "Sem nova contratação"
 
 msgid "Period and value"
 msgstr "Período e valor"
@@ -9127,12 +9127,8 @@ msgstr ""
 "Selecione medições que terminem dentro do período e não tenham sido usadas "
 "em outro registro de acompanhamento submetido ou aprovado."
 
-msgid ""
-"Required when a measurement's deduction differs from the amount its "
-"indicator's band computes."
-msgstr ""
-"Obrigatória quando a dedução de uma medição difere do valor calculado pela "
-"faixa do seu indicador."
+msgid "Required when a measurement's deduction differs from the amount its indicator's band computes."
+msgstr "Obrigatória quando a glosa de uma medição difere do valor calculado pela faixa do seu indicador."
 
 msgid "Responsibility and schedule"
 msgstr "Responsabilidade e cronograma"
@@ -9557,7 +9553,7 @@ msgid "New value found"
 msgstr "Novo valor apurado"
 
 msgid "Deduction"
-msgstr "Dedução"
+msgstr "Glosa"
 
 msgid "Source"
 msgstr "Fonte"
@@ -9957,7 +9953,7 @@ msgid "Critical processes"
 msgstr "Processos críticos"
 
 msgid "Review overdue"
-msgstr "Revisão vencida"
+msgstr "Revisão atrasada"
 
 msgid "Process created."
 msgstr "Processo criado."
@@ -10181,12 +10177,8 @@ msgid "Monitoring {value0}"
 msgstr "Acompanhamento {value0}"
 
 #, python-brace-format
-msgid ""
-"Recognized from the approved execution monitoring of {value0}: gross "
-"{value1}, deduction {value2}."
-msgstr ""
-"Liquidação do acompanhamento de execução aprovado de {value0}: valor bruto "
-"{value1}, dedução {value2}."
+msgid "Recognized from the approved execution monitoring of {value0}: gross {value1}, deduction {value2}."
+msgstr "Liquidação do acompanhamento de execução aprovado de {value0}: valor bruto {value1}, glosa {value2}."
 
 msgid "Select a valid monitoring period."
 msgstr "Selecione um período de acompanhamento válido."
@@ -11247,7 +11239,7 @@ msgid "open decisions"
 msgstr "decisões abertas"
 
 msgid "Overdue open decisions"
-msgstr "Decisões abertas vencidas"
+msgstr "Decisões abertas atrasadas"
 
 msgid "Governance decision"
 msgstr "Decisão de governança"
@@ -11262,7 +11254,7 @@ msgid "Approved evaluations pending action"
 msgstr "avaliações aprovadas com ação pendente"
 
 msgid "overdue supplier actions"
-msgstr "ações de fornecedores vencidas"
+msgstr "ações de fornecedores atrasadas"
 
 msgid "last evaluation approved by supplier, unit and contract"
 msgstr "última avaliação aprovada por fornecedor, unidade e contrato"
@@ -11772,12 +11764,8 @@ msgid ""
 "delivery."
 msgstr "Apenas liquidações: o acompanhamento aprovado que aceitou a entrega."
 
-msgid ""
-"The change would leave less committed than recognized, or less recognized "
-"than paid. Reverse the later entries first."
-msgstr ""
-"A alteração deixaria o empenhado abaixo do liquidado, ou o liquidado abaixo "
-"do pago. Estorne primeiro os lançamentos posteriores."
+msgid "The change would leave less committed than recognized, or less recognized than paid. Reverse the later entries first."
+msgstr "A alteração deixaria o empenhado abaixo do liquidado, ou o liquidado abaixo do pago. Estorne primeiro os lançamentos posteriores."
 
 msgid ""
 "A closed contract only takes recognized obligations, payments and reversals. "
@@ -11816,12 +11804,8 @@ msgstr "O lançamento original deve pertencer a este contrato."
 msgid "The reversal exceeds the remaining amount of the original entry. Available: {value0}."
 msgstr "O estorno excede o valor restante do lançamento original. Disponível: {value0}."
 
-msgid ""
-"The reversal would leave less committed than recognized, or less recognized "
-"than paid. Reverse the later entries first."
-msgstr ""
-"O estorno deixaria o empenhado abaixo do liquidado, ou o liquidado abaixo do "
-"pago. Estorne primeiro os lançamentos posteriores."
+msgid "The reversal would leave less committed than recognized, or less recognized than paid. Reverse the later entries first."
+msgstr "O estorno deixaria o empenhado abaixo do liquidado, ou o liquidado abaixo do pago. Estorne primeiro os lançamentos posteriores."
 
 msgid "Only a reversal can refer to an original entry."
 msgstr "Somente um estorno pode referenciar um lançamento original."
@@ -13600,10 +13584,10 @@ msgstr ""
 "para o período; o responsável confirma ou ajusta."
 
 msgid "Contractual rule of deduction, where applicable."
-msgstr "Regra contratual de dedução, se aplicável."
+msgstr "Regra contratual de glosa, se aplicável."
 
 msgid "Deduction in the attention range (%)"
-msgstr "Dedução na faixa de atenção (%)"
+msgstr "Glosa na faixa de atenção (%)"
 
 msgid ""
 "Share of the review's gross value deducted when a measurement falls in the "
@@ -13613,7 +13597,7 @@ msgstr ""
 "faixa de atenção."
 
 msgid "Deduction when the target is missed (%)"
-msgstr "Dedução quando a meta não é atendida (%)"
+msgstr "Glosa quando a meta não é atendida (%)"
 
 msgid ""
 "Share of the review's gross value deducted when a measurement misses the "
@@ -13689,7 +13673,7 @@ msgid "Indicator measurements"
 msgstr "Medições do indicador"
 
 msgid "A measurement that meets the target cannot carry a deduction."
-msgstr "Uma medição que atende a meta não pode ter dedução."
+msgstr "Uma medição que atende a meta não pode ter glosa."
 
 msgid "An approved measurement shall record the approval holder."
 msgstr "Uma medição aprovada deve registrar o aprovador."
@@ -13710,7 +13694,7 @@ msgid "Accept fully"
 msgstr "Aceitar integralmente"
 
 msgid "Accept with deduction"
-msgstr "Aceitar com dedução"
+msgstr "Aceitar com glosa"
 
 msgid "Do not accept"
 msgstr "Não aceitar"
@@ -13725,19 +13709,13 @@ msgid "Monitoring type"
 msgstr "Tipo de acompanhamento"
 
 msgid "Total deduction decided"
-msgstr "Dedução total decidida"
+msgstr "Glosa total decidida"
 
-msgid ""
-"Leave blank to use the deductions computed per measurement. Fill in to "
-"replace their total, for example to waive or cap them; the justification is "
-"then required."
-msgstr ""
-"Deixe em branco para usar as deduções calculadas por medição. Preencha para "
-"substituir o total, por exemplo para dispensá-las ou limitá-las; a "
-"justificativa passa a ser obrigatória."
+msgid "Leave blank to use the deductions computed per measurement. Fill in to replace their total, for example to waive or cap them; the justification is then required."
+msgstr "Deixe em branco para usar as glosas calculadas por medição. Preencha para substituir o total, por exemplo para dispensá-las ou limitá-las; a justificativa passa a ser obrigatória."
 
 msgid "Justification for deductions that differ from the indicator bands"
-msgstr "Justificativa para deduções diferentes das faixas dos indicadores"
+msgstr "Justificativa para glosas diferentes das faixas dos indicadores"
 
 msgid "Evidence snapshot"
 msgstr "Snapshot evidência"
@@ -14299,7 +14277,7 @@ msgid "Allocation saved."
 msgstr "Alocação salva."
 
 msgid "Allocate approved procurement scope"
-msgstr "Alocar escopo de aquisição aprovado"
+msgstr "Alocar escopo de contratação aprovado"
 
 msgid "Final approving authority"
 msgstr "Autoridade de aprovação final"
@@ -14562,7 +14540,7 @@ msgid "An awarded lot must name its contract."
 msgstr "Um lote adjudicado deve indicar o seu contrato."
 
 msgid "The parent procurement is immutable."
-msgstr "A aquisição de origem é imutável."
+msgstr "A contratação de origem é imutável."
 
 msgid "Funding and capacity assumptions"
 msgstr "Premissas de financiamento e capacidade"
@@ -16038,7 +16016,7 @@ msgstr "Resposta"
 
 #, python-format
 msgid "%(kind)s overdue"
-msgstr "%(kind)s vencida"
+msgstr "%(kind)s atrasada"
 
 msgid "Created"
 msgstr "Criado"
@@ -16461,8 +16439,7 @@ msgid "Contract ends by month"
 msgstr "Términos de contratos por mês"
 
 msgid "Financial movements by month (last 12 months, net of reversals)"
-msgstr ""
-"Movimentação financeira por mês (últimos 12 meses, líquida de estornos)"
+msgstr "Movimentação financeira por mês (últimos 12 meses, líquida de estornos)"
 
 msgid "Financial movements by month"
 msgstr "Movimentação financeira por mês"
@@ -16707,7 +16684,7 @@ msgstr[0] "{count} contrato sem data de término"
 msgstr[1] "{count} contratos sem data de término"
 
 msgid "Overdue decisions"
-msgstr "Decisões vencidas"
+msgstr "Decisões atrasadas"
 
 #, python-brace-format
 msgid "of {value0} open decision"
@@ -16759,7 +16736,7 @@ msgstr ""
 "na linha Institucional."
 
 msgid "overdue"
-msgstr "vencida(s)"
+msgstr "atrasada(s)"
 
 msgid "RASCI gaps"
 msgstr "Lacunas RASCI"
@@ -16771,7 +16748,7 @@ msgid "Changes awaiting decision"
 msgstr "Mudanças aguardando decisão"
 
 msgid "Overdue supplier actions"
-msgstr "Ações de fornecedores vencidas"
+msgstr "Ações de fornecedores atrasadas"
 
 # | msgid "Plan approval authority"
 msgid "Planned above authorized"
@@ -17664,14 +17641,13 @@ msgstr "Todas as medições devem pertencer a indicadores deste contrato."
 
 #, python-brace-format
 msgid "Justify the deductions that differ from the indicator bands: {codes}."
-msgstr ""
-"Justifique as deduções que diferem das faixas dos indicadores: {codes}."
+msgstr "Justifique as glosas que diferem das faixas dos indicadores: {codes}."
 
 msgid "Justify the total deduction decided for the monitoring record."
-msgstr "Justifique a dedução total decidida para o registro de acompanhamento."
+msgstr "Justifique a glosa total decidida para o registro de acompanhamento."
 
 msgid "The sum of the deductions cannot exceed the gross value."
-msgstr "A soma das deduções não pode exceder o valor bruto."
+msgstr "A soma das glosas não pode exceder o valor bruto."
 
 msgid "A monitoring record with deductions cannot recommend full acceptance."
 msgstr ""
@@ -18728,7 +18704,7 @@ msgstr "Ação de planejamento vencida: {value0}"
 
 #, python-brace-format
 msgid "Planning milestone overdue: {value0}"
-msgstr "Marco de planejamento vencido: {value0}"
+msgstr "Marco de planejamento atrasado: {value0}"
 
 #, python-brace-format
 msgid "Follow-up to close: {value0}"
@@ -18958,7 +18934,7 @@ msgid "The action history contains a cycle."
 msgstr "O histórico da ação contém um ciclo."
 
 msgid "Link the procurement to an approved assessment and annual allocation."
-msgstr "Vincule a aquisição a um parecer aprovado e a uma alocação anual."
+msgstr "Vincule a contratação a um parecer aprovado e a uma alocação anual."
 
 msgid ""
 "A current approved tactical or consolidated plan must authorize the "
@@ -18976,14 +18952,13 @@ msgid "The chosen alternative needs its own consolidated assessment."
 msgstr "A alternativa escolhida precisa de sua própria avaliação consolidada."
 
 msgid "The catalog already meets the need; duplicate procurement is blocked."
-msgstr ""
-"O catálogo já atende à necessidade; a aquisição duplicada está bloqueada."
+msgstr "O catálogo já atende à necessidade; a contratação duplicada está bloqueada."
 
 msgid "Limit the acquisition to the approved complementary scope."
 msgstr "Limite a aquisição ao escopo complementar aprovado."
 
 msgid "The approved solution does not authorize procurement."
-msgstr "A solução aprovada não autoriza aquisição."
+msgstr "A solução aprovada não autoriza contratação."
 
 msgid ""
 "The acquisition must match the scope explicitly approved in the technical "
@@ -18993,7 +18968,7 @@ msgstr ""
 "técnico."
 
 msgid "The action does not cover this procurement need."
-msgstr "A ação não abrange a necessidade desta aquisição."
+msgstr "A ação não abrange a necessidade desta contratação."
 
 msgid "Specify the authorized scope and positive annual amount."
 msgstr "Informe o escopo autorizado e o valor anual positivo."
@@ -19260,11 +19235,8 @@ msgstr "Você não pode gerenciar demandas nesta unidade."
 msgid "Organize lots before supplier selection."
 msgstr "Organize os lotes antes da seleção do fornecedor."
 
-msgid ""
-"Preserve concluded procurement as history; register new work separately."
-msgstr ""
-"Preserve a aquisição concluída como histórico; registre novos trabalhos "
-"separadamente."
+msgid "Preserve concluded procurement as history; register new work separately."
+msgstr "Preserve a contratação concluída como histórico; registre novos trabalhos separadamente."
 
 msgid "Reopen the demand before changing its proposed work."
 msgstr "Reabra a demanda antes de alterar o trabalho proposto."
@@ -20366,15 +20338,15 @@ msgstr "Restabelecer a folga de capacidade e verificar a eficácia."
 
 #, python-brace-format
 msgid "Change policy review overdue: {value0}"
-msgstr "Revisão da política de mudança vencida: {value0}"
+msgstr "Revisão da política de mudança atrasada: {value0}"
 
 #, python-brace-format
 msgid "Post-change review overdue: {value0}"
-msgstr "Avaliação posterior à mudança vencida: {value0}"
+msgstr "Avaliação posterior à mudança atrasada: {value0}"
 
 #, python-brace-format
 msgid "Improvement action overdue: {value0}"
-msgstr "Ação de melhoria vencida: {value0}"
+msgstr "Ação de melhoria atrasada: {value0}"
 
 msgid "Service governance review due"
 msgstr "Revisão de governança de serviços pendente"
@@ -23184,7 +23156,7 @@ msgid "Selection"
 msgstr "Seleção"
 
 msgid "Eligible,Inactive"
-msgstr "Elegível,Inativa"
+msgstr "Elegível,Inativo"
 
 msgid "No items found."
 msgstr "Nenhum item encontrado."
@@ -23434,7 +23406,7 @@ msgstr ""
 
 #, python-format
 msgid "View the %(value0)s overdue assessments in active campaigns"
-msgstr "Ver as %(value0)s avaliações vencidas de campanhas em execução"
+msgstr "Ver as %(value0)s avaliações atrasadas de campanhas em execução"
 
 #, python-format
 msgid "View the %(value0)s controls without a registered test"
@@ -26492,9 +26464,6 @@ msgstr "Empenhado (todos os contratos)"
 msgid "Committed by this contract"
 msgstr "Empenhado por este contrato"
 
-msgid "Accrued"
-msgstr "Liquidado"
-
 msgid "Obligations and penalties"
 msgstr "Obrigações e penalidades"
 
@@ -26514,9 +26483,8 @@ msgstr "Os pesos dos indicadores ativos somam %(value0)s%%, não 100%%."
 msgid "No contractual indicator."
 msgstr "Nenhum indicador contratual."
 
-msgid ""
-"Consolidation of measurements, deductions and recommendation of acceptance."
-msgstr "Consolidação de medidas, deduções e recomendação de aceitação."
+msgid "Consolidation of measurements, deductions and recommendation of acceptance."
+msgstr "Consolidação de medidas, glosas e recomendação de aceitação."
 
 msgid "See in the consolidated list"
 msgstr "Ver na lista consolidada"
@@ -26533,14 +26501,14 @@ msgstr "Recomendação"
 msgid "Delete this monitoring record?"
 msgstr "Excluir este registro de acompanhamento?"
 
-msgid "Record settlement"
+msgid "Record recognized obligation"
 msgstr "Registrar liquidação"
 
 msgid "Report:"
 msgstr "Relatório:"
 
 msgid "Deductions differ from the indicator bands:"
-msgstr "Deduções diferentes das faixas dos indicadores:"
+msgstr "Glosas diferentes das faixas dos indicadores:"
 
 msgid "evidence"
 msgstr "evidência"
@@ -26578,12 +26546,8 @@ msgstr "Nenhum contrato encontrado para os filtros ativos."
 msgid "No contract found."
 msgstr "Nenhum contrato encontrado."
 
-msgid ""
-"Follow measurements, deductions, recommendations and approvals among all "
-"contracts of your scope."
-msgstr ""
-"Siga medições, deduções, recomendações e aprovações entre todos os contratos "
-"do seu escopo."
+msgid "Follow measurements, deductions, recommendations and approvals among all contracts of your scope."
+msgstr "Siga medições, glosas, recomendações e aprovações entre todos os contratos do seu escopo."
 
 msgid "Choose the contract"
 msgstr "Escolha o contrato"
@@ -26680,9 +26644,6 @@ msgstr "Expiração"
 msgid "No exports match the filters."
 msgstr "Nenhuma exportação corresponde aos filtros."
 
-msgid "Recognized (accrued)"
-msgstr "Liquidado"
-
 # | msgid "Effective"
 msgid "Effect"
 msgstr "Efeito"
@@ -26768,12 +26729,8 @@ msgstr "Saldo final"
 msgid "No commitment carried over into this fiscal year."
 msgstr "Nenhum resto a pagar inscrito neste exercício."
 
-msgid ""
-"Commitments, recognized obligations and payments of contracts and of "
-"expenses without a contract. Contract entries are recorded on the contract."
-msgstr ""
-"Empenhos, liquidações e pagamentos de contratos e de despesas sem contrato. "
-"Os lançamentos de contrato são registrados no contrato."
+msgid "Commitments, recognized obligations and payments of contracts and of expenses without a contract. Contract entries are recorded on the contract."
+msgstr "Empenhos, liquidações e pagamentos de contratos e de despesas sem contrato. Os lançamentos de contrato são registrados no contrato."
 
 # | msgid "Financial entries"
 msgid "Export financial entries"
@@ -27057,7 +27014,7 @@ msgid "Could not load measurements. Check the period and try again before saving
 msgstr "Não foi possível carregar as medições. Verifique o período e tente novamente antes de salvar."
 
 msgid "Deductions by measurement (saved values)"
-msgstr "Deduções por medição (valores salvos)"
+msgstr "Glosas por medição (valores salvos)"
 
 #, python-format
 msgid "band %(percent)s%% of the gross value"
@@ -27518,12 +27475,8 @@ msgstr ""
 ", cadastre as dotações do exercício e registre suplementações, reduções e "
 "remanejamentos em cada uma."
 
-msgid ""
-"Record contract entries on the contract. Under Financial entries, record or "
-"import expenses without a contract."
-msgstr ""
-"Registre os lançamentos de contrato no próprio contrato. Em Lançamentos "
-"financeiros, registre ou importe despesas sem contrato."
+msgid "Record contract entries on the contract. Under Financial entries, record or import expenses without a contract."
+msgstr "Registre os lançamentos de contrato no próprio contrato. Em Lançamentos financeiros, registre ou importe despesas sem contrato."
 
 msgid ""
 "Follow the accrual projection and the cash flow month by month, adjusting a "
@@ -27919,12 +27872,8 @@ msgstr ""
 msgid "In the contract, use"
 msgstr "No contrato, use"
 
-msgid ""
-". Consolidate the approved measurements, occurrences, deductions and "
-"recommendation to accept and forward for review."
-msgstr ""
-". Consolidar as medidas aprovadas, ocorrências, deduções e recomendação para "
-"aceitar e encaminhar para revisão."
+msgid ". Consolidate the approved measurements, occurrences, deductions and recommendation to accept and forward for review."
+msgstr ". Consolidar as medidas aprovadas, ocorrências, glosas e recomendação para aceitar e encaminhar para revisão."
 
 msgid ""
 "measurements and approved monitoring records, preserved for later reference."
@@ -29180,7 +29129,7 @@ msgid "Pending assessments"
 msgstr "Pareceres pendentes"
 
 msgid "Blocked procurements"
-msgstr "Aquisições bloqueadas"
+msgstr "Contratações bloqueadas"
 
 msgid "Outdated architecture"
 msgstr "Arquitetura desatualizada"
@@ -42304,7 +42253,7 @@ msgstr "Encaminhamento de inspeção e acompanhamento. Verifique o registro de o
 
 msgctxt "process reference"
 msgid "Validate contract execution and deductions for a monitoring period using eligible approved measurements."
-msgstr "Valide a execução do contrato e as deduções de um período de acompanhamento usando medições aprovadas e elegíveis."
+msgstr "Valide a execução do contrato e as glosas de um período de acompanhamento usando medições aprovadas e elegíveis."
 
 msgctxt "process reference"
 msgid "Contract, monitoring type and period, gross amount and approved measurements."
@@ -42324,7 +42273,7 @@ msgstr "Somente o revisor independente designado decide. A implementação admit
 
 msgctxt "process reference"
 msgid "Approved monitoring records are immutable. Inconsistent deductions prevent submission or approval."
-msgstr "Os registros de acompanhamento aprovados são imutáveis. Deduções inconsistentes impedem o envio ou a aprovação."
+msgstr "Os registros de acompanhamento aprovados são imutáveis. Glosas inconsistentes impedem o envio ou a aprovação."
 
 msgctxt "process reference"
 msgid "Approve or return?: Return with reason → Prepare monitoring record; Approve → Preserve approved monitoring record."
@@ -42352,7 +42301,7 @@ msgstr "Validar valores e enviar"
 
 msgctxt "process reference"
 msgid "Review performance and deductions"
-msgstr "Analisar desempenho e deduções"
+msgstr "Analisar desempenho e glosas"
 
 msgctxt "process reference"
 msgid "Preserve approved monitoring record"
@@ -42384,7 +42333,7 @@ msgstr "Recomendação de acompanhamento em rascunho. Verifique o registro de or
 
 msgctxt "process reference"
 msgid "Resolve inconsistent deductions and designate an independent reviewer."
-msgstr "Resolva as deduções inconsistentes e designe um revisor independente."
+msgstr "Resolva as glosas inconsistentes e designe um revisor independente."
 
 msgctxt "process reference"
 msgid "Consistent amounts and independent reviewer"
@@ -42412,7 +42361,7 @@ msgstr "Verifique a elegibilidade das medições e o resultado financeiro; aprov
 
 msgctxt "process reference"
 msgid "Eligible measurements and deductions"
-msgstr "Medições elegíveis e deduções"
+msgstr "Medições elegíveis e glosas"
 
 msgctxt "process reference"
 msgid "Approval or return decision"
@@ -42420,11 +42369,11 @@ msgstr "Decisão de aprovação ou devolução"
 
 msgctxt "process reference"
 msgid "Ready to review performance and deductions: Eligible measurements and deductions."
-msgstr "Pronto para analisar desempenho e deduções: Medições elegíveis e deduções."
+msgstr "Pronto para analisar desempenho e glosas: Medições elegíveis e glosas."
 
 msgctxt "process reference"
 msgid "Eligible measurements and deductions. The documented actor must have the applicable authority in the source record scope."
-msgstr "Medições elegíveis e deduções. O ator documentado deve ter a autoridade aplicável no escopo do registro de origem."
+msgstr "Medições elegíveis e glosas. O ator documentado deve ter a autoridade aplicável no escopo do registro de origem."
 
 msgctxt "process reference"
 msgid "Approval or return decision. Verify the resulting source record and its recorded evidence."
@@ -42432,7 +42381,7 @@ msgstr "Decisão de aprovação ou devolução. Verifique o registro de origem r
 
 msgctxt "process reference"
 msgid "Freeze the approved review and its measurement and deduction evidence."
-msgstr "Congele a análise aprovada e sua evidência de medições e deduções."
+msgstr "Congele a análise aprovada e sua evidência de medições e glosas."
 
 msgctxt "process reference"
 msgid "Approved monitoring decision"
@@ -42440,7 +42389,7 @@ msgstr "Decisão de acompanhamento aprovada"
 
 msgctxt "process reference"
 msgid "Frozen review and deduction evidence"
-msgstr "Análise congelada e evidência de deduções"
+msgstr "Análise congelada e evidência de glosas"
 
 msgctxt "process reference"
 msgid "Ready to preserve approved monitoring record: Approved monitoring decision."
@@ -42452,7 +42401,7 @@ msgstr "Decisão de acompanhamento aprovada. O ator documentado deve ter a autor
 
 msgctxt "process reference"
 msgid "Frozen review and deduction evidence. Verify the resulting source record and its recorded evidence."
-msgstr "Análise congelada e evidência de deduções. Verifique o registro de origem resultante e sua evidência registrada."
+msgstr "Análise congelada e evidência de glosas. Verifique o registro de origem resultante e sua evidência registrada."
 
 msgctxt "process reference"
 msgid "Evaluate supplier performance across the implemented dimensions and follow improvement commitments."
@@ -42460,7 +42409,7 @@ msgstr "Avalie o desempenho do fornecedor nas dimensões implementadas e acompan
 
 msgctxt "process reference"
 msgid "Supplier, review period, dimension scores and improvement plan."
-msgstr "Fornecedor, período de análise, notas por dimensão e plano de melhoria."
+msgstr "Fornecedor, período de análise, notas por dimensão e plano de ação."
 
 msgctxt "process reference"
 msgid "Approved supplier evaluation"
@@ -42476,7 +42425,7 @@ msgstr "A nota geral é a média de quatro dimensões. Somente o revisor designa
 
 msgctxt "process reference"
 msgid "Improvement plans can be completed after assessment approval; approval alone does not complete them."
-msgstr "Os planos de melhoria podem ser concluídos após a aprovação da avaliação; a aprovação por si só não os conclui."
+msgstr "Os planos de ação podem ser concluídos após a aprovação da avaliação; a aprovação por si só não os conclui."
 
 msgctxt "process reference"
 msgid "Approve or return?: Return with reason → Record assessment scores; Approve → Preserve result and follow actions."
@@ -42604,7 +42553,7 @@ msgstr "Avaliação aprovada ou devolvida. Verifique o registro de origem result
 
 msgctxt "process reference"
 msgid "Retain the approved evaluation; improvement-plan completion remains an explicit subsequent action."
-msgstr "Mantenha a avaliação aprovada; a conclusão do plano de melhoria continua sendo uma ação posterior explícita."
+msgstr "Mantenha a avaliação aprovada; a conclusão do plano de ação continua sendo uma ação posterior explícita."
 
 msgctxt "process reference"
 msgid "Approved evaluation"
@@ -50127,7 +50076,7 @@ msgid "New procurement"
 msgstr "Nova contratação"
 
 msgid "Enter the period total before deductions."
-msgstr "Informe o valor total do período, antes das deduções."
+msgstr "Informe o valor total do período, antes das glosas."
 
 msgid "Due date cannot precede the scheduled start."
 msgstr "A data prevista não pode anteceder o início programado."
@@ -51366,7 +51315,7 @@ msgid "critical risks not closed"
 msgstr "riscos críticos não encerrados"
 
 msgid "risks not closed with an overdue review"
-msgstr "riscos não encerrados com revisão vencida"
+msgstr "riscos não encerrados com revisão atrasada"
 
 #, python-format
 msgid "Urgent start requested on %(date)s by %(person)s; awaiting deliberation by %(names)s."
@@ -52524,7 +52473,7 @@ msgid "external audit requests"
 msgstr "diligências externas"
 
 msgid "overdue audit requests"
-msgstr "diligências vencidas"
+msgstr "diligências atrasadas"
 
 #, python-brace-format
 msgid "New audit request · {value0}"
@@ -52692,7 +52641,7 @@ msgid "open assessments in running campaigns"
 msgstr "avaliações abertas de campanhas em execução"
 
 msgid "Overdue assessments in running campaigns"
-msgstr "Avaliações vencidas de campanhas em execução"
+msgstr "Avaliações atrasadas de campanhas em execução"
 
 msgid "last approved assessment per control"
 msgstr "última avaliação aprovada por controle"
@@ -52767,7 +52716,7 @@ msgid "To start assessments:"
 msgstr "Para iniciar avaliações:"
 
 msgid "Overdue assessments"
-msgstr "Avaliações vencidas"
+msgstr "Avaliações atrasadas"
 
 msgid "No assessment assigned."
 msgstr "Nenhuma avaliação atribuída."
@@ -55001,11 +54950,11 @@ msgstr "Escolha o fornecedor e o período para ver as evidências medidas antes 
 
 #, python-format
 msgid "The action deadline (%(date)s) has already passed: the action plan would be overdue as soon as the evaluation is approved. Change the deadline before submitting or approving."
-msgstr "O prazo das providências (%(date)s) já passou: o plano de ação nasceria vencido assim que a avaliação fosse aprovada. Altere o prazo antes de enviar ou aprovar."
+msgstr "O prazo do plano de ação (%(date)s) já passou: o plano de ação nasceria atrasado assim que a avaliação fosse aprovada. Altere o prazo antes de enviar ou aprovar."
 
 #, python-brace-format
 msgid "The action deadline ({value0}) has already passed: the action plan is overdue."
-msgstr "O prazo das providências ({value0}) já passou: o plano de ação está vencido."
+msgstr "O prazo do plano de ação ({value0}) já passou: o plano de ação está atrasado."
 
 msgid "Supplier evaluations on this contract"
 msgstr "Avaliações do fornecedor neste contrato"
@@ -55959,11 +55908,11 @@ msgstr[1] "O término projetado deixa menos de %(days)s dias úteis de folga ant
 msgid "The projected end is after the target date."
 msgstr "O término projetado é posterior à data-alvo."
 
-msgid "Settlement number"
+msgid "Recognized obligation number"
 msgstr "Número da liquidação"
 
 msgid "Accepted amount recognized"
-msgstr "Valor aceito já reconhecido"
+msgstr "Valor aceito já liquidado"
 
 msgid "Uncommitted balance"
 msgstr "Saldo não empenhado"
@@ -55976,11 +55925,11 @@ msgstr "Estorna este lançamento"
 
 #, python-brace-format
 msgid "The change would leave less committed than recognized, or less recognized than paid, by {value0}. Reverse the later entries first."
-msgstr "A alteração deixaria o empenhado abaixo do reconhecido, ou o reconhecido abaixo do pago, em {value0}. Estorne primeiro os lançamentos posteriores."
+msgstr "A alteração deixaria o empenhado abaixo do liquidado, ou o liquidado abaixo do pago, em {value0}. Estorne primeiro os lançamentos posteriores."
 
 #, python-brace-format
 msgid "The reversal would leave less committed than recognized, or less recognized than paid. You can reverse at most {value0} of this entry now. Reverse the later entries first to free the rest."
-msgstr "O estorno deixaria o empenhado abaixo do reconhecido, ou o reconhecido abaixo do pago. Agora é possível estornar no máximo {value0} deste lançamento; estorne primeiro os lançamentos posteriores para liberar o restante."
+msgstr "O estorno deixaria o empenhado abaixo do liquidado, ou o liquidado abaixo do pago. Agora é possível estornar no máximo {value0} deste lançamento; estorne primeiro os lançamentos posteriores para liberar o restante."
 
 #, python-brace-format
 msgid "{value0} · available for commitment {value1}"
@@ -56766,11 +56715,11 @@ msgstr "Iniciar o fluxo de renovação"
 
 #, python-brace-format
 msgid "A recognized obligation of {value0} for {value1} was already recorded without the monitoring ({value2}). If it is the same one, reverse it and record the obligation linked to this monitoring under “{value3}”."
-msgstr "Já existe uma obrigação reconhecida de {value0} para {value1}, registrada sem o acompanhamento ({value2}). Se for a mesma, estorne-o e registre a obrigação vinculada a este acompanhamento em “{value3}”."
+msgstr "Já existe uma liquidação de {value0} para {value1}, registrada sem o acompanhamento ({value2}). Se for a mesma, estorne-a e registre a liquidação vinculada a este acompanhamento em “{value3}”."
 
 #, python-brace-format
 msgid "The approved monitoring of {value0} still has {value1} to recognize. If this obligation recognizes it, reverse it and record the obligation linked to that monitoring under “{value2}”."
-msgstr "O acompanhamento aprovado de {value0} ainda tem {value1} a reconhecer. Se esta obrigação o reconhece, estorne-a e registre a obrigação vinculada a esse acompanhamento em “{value2}”."
+msgstr "O acompanhamento aprovado de {value0} ainda tem {value1} a liquidar. Se esta liquidação o cobre, estorne-a e registre a liquidação vinculada a esse acompanhamento em “{value2}”."
 
 msgid "Evidence (optional)"
 msgstr "Evidências (opcional)"
@@ -71380,3 +71329,42 @@ msgstr "número do contrato"
 
 msgid "administrative reviewer"
 msgstr "fiscal administrativo"
+
+
+msgctxt "action"
+msgid "Import"
+msgstr "Importar"
+
+msgctxt "planned value"
+msgid "Planned"
+msgstr "Planejado"
+
+msgctxt "acquisition item view"
+msgid "Planned"
+msgstr "Planejado"
+
+msgctxt "acquisition item view"
+msgid "Contracted"
+msgstr "Contratado"
+
+msgctxt "acquisition item view"
+msgid "Cancelled"
+msgstr "Cancelado"
+
+msgctxt "acquisition item view"
+msgid "Closed"
+msgstr "Encerrado"
+
+msgctxt "acquisition item"
+msgid "Item added."
+msgstr "Item adicionado."
+
+msgctxt "acquisition item"
+msgid "Item saved."
+msgstr "Item salvo."
+
+msgid "No monitoring records yet."
+msgstr "Nenhum registro de acompanhamento ainda."
+
+msgid "No monitoring records assigned to you yet."
+msgstr "Nenhum registro de acompanhamento atribuído a você ainda."

@@ -1811,7 +1811,7 @@ class FinancialEntryForm(StyledModelForm):
             ]
         if self.initial.get("entry_type") == FinancialEntryType.SETTLEMENT:
             # A prefilled settlement leaves the reference to the document that recognizes it.
-            self.fields["reference"].widget.attrs["placeholder"] = gettext("Settlement number")
+            self.fields["reference"].widget.attrs["placeholder"] = gettext("Recognized obligation number")
         self.fields["reversal_of"].queryset = FinancialEntry.objects.filter(
             contract_id=self.instance.contract_id,
             entry_type__in=["COMMITMENT", "SETTLEMENT", "PAYMENT"],

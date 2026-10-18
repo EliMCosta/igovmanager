@@ -46,7 +46,7 @@
   </td>
   <td data-label="{% translate "Year" %}">{{ entry.fiscal_year }}</td>
   <td data-label="{% translate "Accrual month" %}">{{ entry.accrual_period|date:"m/Y"|default:"—" }}</td>
-  <td class="text-end">{{ entry|entry_amount }}</td>
+  <td class="text-end" data-label="{% translate "Amount" %}">{{ entry|entry_amount }}</td>
 </tr>
 {% empty %}
 <tr>

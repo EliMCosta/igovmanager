@@ -29,17 +29,17 @@
     <tbody>
 {% for row in rows %}
 <tr>
-  <td>{{ row.fiscal_year }}</td>
-  <td>
+  <td data-label="{% translate "Fiscal year" %}">{{ row.fiscal_year }}</td>
+  <td data-label="{% translate "Contract or supplier" %}">
     {% if row.contract_id %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' row.contract_id %}{% endscope_link %}">{{ row.label }}</a>{% endmodule_link %}{% else %}{{ row.label }}{% endif %}
   </td>
-  <td class="text-end">{{ row.opening|money }}</td>
-  <td class="text-end">{{ row.recognized|money }}</td>
-  <td class="text-end">{{ row.unrecognized|money }}</td>
-  <td class="text-end">{{ row.settled|money }}</td>
-  <td class="text-end">{{ row.paid|money }}</td>
-  <td class="text-end">{{ row.cancelled|money }}</td>
-  <td class="text-end">
+  <td class="text-end" data-label="{% translate "Opening balance" %}">{{ row.opening|money }}</td>
+  <td class="text-end" data-label="{% translate "Of which recognized" %}">{{ row.recognized|money }}</td>
+  <td class="text-end" data-label="{% translate "Of which not recognized" %}">{{ row.unrecognized|money }}</td>
+  <td class="text-end" data-label="{% translate "Recognized in the year" %}">{{ row.settled|money }}</td>
+  <td class="text-end" data-label="{% translate "Paid in the year" %}">{{ row.paid|money }}</td>
+  <td class="text-end" data-label="{% translate "Cancelled in the year" %}">{{ row.cancelled|money }}</td>
+  <td class="text-end" data-label="{% translate "Closing balance" %}">
     <strong>{{ row.closing|money }}</strong>
   </td>
 </tr>

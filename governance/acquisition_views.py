@@ -367,15 +367,15 @@ def items(request):
             "selected_view": request.GET.get("view", ""),
             "views": [
                 ("planning", _("In planning")),
-                ("planned", _("Planned")),
+                ("planned", pgettext("acquisition item view", "Planned")),
                 ("procuring", _("In procurement")),
-                ("contracted", _("Contracted")),
+                ("contracted", pgettext("acquisition item view", "Contracted")),
                 ("consumed", _("Received (provisional)")),
                 ("accepted", _("With definitive acceptance")),
                 ("supplied", _("Supplied")),
                 ("suspended", _("Suspended")),
-                ("cancelled", _("Cancelled")),
-                ("closed", _("Closed")),
+                ("cancelled", pgettext("acquisition item view", "Cancelled")),
+                ("closed", pgettext("acquisition item view", "Closed")),
             ],
         },
     )
@@ -459,7 +459,12 @@ def item_edit(request, pk=None):
                     }
                 )
             service.save_item(request.user, persisted, values)
-            messages.success(request, _("Item saved.") if pk else _("Item added."))
+            messages.success(
+                request,
+                pgettext("acquisition item", "Item saved.")
+                if pk
+                else pgettext("acquisition item", "Item added."),
+            )
             return redirect(reverse("management:acquisition-items") + f"?{kind}={parent.pk}")
         except ValidationError as exc:
             form.add_error(None, exc)

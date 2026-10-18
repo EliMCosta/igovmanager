@@ -22,7 +22,7 @@
         {% sort_header "name" _("Name") %}
         {% sort_header "unit" _("Unit") %}
         <th class="text-end">{% translate "Authorized" %}</th>
-        <th class="text-end">{% translate "Planned" %}</th>
+        <th class="text-end">{% translate "Planned" context "planned value" %}</th>
         <th class="text-end">{% translate "Committed" %}</th>
         <th class="text-end">{% translate "Recognized" %}</th>
         <th class="text-end">{% translate "Paid" %}</th>
@@ -38,7 +38,7 @@
   <td data-label="{% translate "Name" %}">{{ row.appropriation.name }}</td>
   <td data-label="{% translate "Unit" %}">{{ row.appropriation.unit.code }}</td>
   <td class="text-end" data-label="{% translate "Authorized" %}">{{ row.authorized|money }}</td>
-  <td class="text-end{% if row.planned > row.authorized %} text-danger{% endif %}" data-label="{% translate "Planned" %}">{{ row.planned|money }}</td>
+  <td class="text-end{% if row.planned > row.authorized %} text-danger{% endif %}" data-label="{% translate "Planned" context "planned value" %}">{{ row.planned|money }}</td>
   <td class="text-end" data-label="{% translate "Committed" %}">{{ row.committed|money }}</td>
   <td class="text-end" data-label="{% translate "Recognized" %}">{{ row.settled|money }}</td>
   <td class="text-end" data-label="{% translate "Paid" %}">{{ row.paid|money }}</td>

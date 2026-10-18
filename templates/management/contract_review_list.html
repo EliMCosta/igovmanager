@@ -64,7 +64,7 @@
       </div>
     </div>
   </details>
-  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+  {% if clearable %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">
@@ -108,7 +108,7 @@
       {% empty %}
         <tr>
           <td colspan="7">
-            {% if selected_state or selected_unit or selected_contract or selected_month %}{% include "management/_empty_state.html" with icon="filter" title=_("No monitoring record matches the selected filters.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No monitoring record matches the selected filters.") variant="compact" %}{% endif %}
+            {% if filtered %}{% include "management/_empty_state.html" with icon="filter" title=_("No monitoring record matches the selected filters.") filtered=True variant="compact" %}{% elif mine %}{% include "management/_empty_state.html" with icon="inbox" title=_("No monitoring records assigned to you yet.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No monitoring records yet.") variant="compact" %}{% endif %}
           </td>
         </tr>
       {% endfor %}

@@ -1223,7 +1223,7 @@ def test_settlement_from_monitoring_prefills_the_balance_and_the_commitment_cred
     assert form.initial["appropriation"] == appropriation.pk
     # The reference is the number of the settlement document, not a description of the monitoring.
     assert not form.initial.get("reference")
-    assert form.fields["reference"].widget.attrs["placeholder"] == "Settlement number"
+    assert form.fields["reference"].widget.attrs["placeholder"] == "Recognized obligation number"
     detail = reverse("management:contract-detail", args=[contract.pk])
     assert f"?review={review.pk}" in client.get(detail).content.decode()
     financial_entry(

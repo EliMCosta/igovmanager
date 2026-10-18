@@ -889,7 +889,8 @@ def contract_review_list(request: HttpRequest) -> HttpResponse:
     selected_contract = request.GET.get("contract", "").strip()
     selected_month = request.GET.get("month", "").strip()
     mine_value = request.GET.get("mine")
-    mine = not is_access_administrator(request.user) if mine_value is None else mine_value == "1"
+    default_mine = not is_access_administrator(request.user)
+    mine = default_mine if mine_value is None else mine_value == "1"
 
     if mine:
         reviews = reviews.filter(Q(prepared_by=request.user) | Q(reviewer=request.user))
@@ -948,6 +949,10 @@ def contract_review_list(request: HttpRequest) -> HttpResponse:
             "selected_contract": selected_contract,
             "selected_month": selected_month,
             "mine": mine,
+            "filtered": bool(selected_state or selected_unit or selected_contract or selected_month),
+            # The scope parameters and the default "assigned to me" are not filters the reader chose.
+            "clearable": bool(selected_state or selected_unit or selected_contract or selected_month)
+            or mine != default_mine,
         },
     )
 

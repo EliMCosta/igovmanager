@@ -63,7 +63,7 @@
       </div>
       <div>
         <article class="metric-card compact">
-          <span>{% translate "Accrued" %}</span><strong class="metric-currency">{{ contract.settled_amount|money }}</strong>
+          <span>{% translate "Recognized" %}</span><strong class="metric-currency">{{ contract.settled_amount|money }}</strong>
         </article>
       </div>
       <div>
@@ -372,7 +372,7 @@
           <th class="ui-cell-numeric">{% translate "Committed (all contracts)" %}</th>
           <th class="ui-cell-numeric">{% translate "Available" %}</th>
           <th class="ui-cell-numeric">{% translate "Committed by this contract" %}</th>
-          <th class="ui-cell-numeric">{% translate "Accrued" %}</th>
+          <th class="ui-cell-numeric">{% translate "Recognized" %}</th>
           <th class="ui-cell-numeric">{% translate "Paid" %}</th>
         </tr>
       </thead>
@@ -386,7 +386,7 @@
           <td data-label="{% translate "Committed (all contracts)" %}" class="ui-cell-numeric">{{ row.total.committed|money }}</td>
           <td data-label="{% translate "Available" %}" class="ui-cell-numeric">{{ row.available|money }}</td>
           <td data-label="{% translate "Committed by this contract" %}" class="ui-cell-numeric">{{ row.own.committed|money }}</td>
-          <td data-label="{% translate "Accrued" %}" class="ui-cell-numeric">{{ row.own.settled|money }}</td>
+          <td data-label="{% translate "Recognized" %}" class="ui-cell-numeric">{{ row.own.settled|money }}</td>
           <td data-label="{% translate "Paid" %}" class="ui-cell-numeric">{{ row.own.paid|money }}</td>
         </tr>
         {% endfor %}
@@ -483,7 +483,7 @@
               {% url 'management:contract-review-reassign-preparer' item.pk as reassign_preparer_url %}
               {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url reassign_preparer_url=reassign_preparer_url csrf_token=csrf_token only %}
               {% if item.workflow.can_edit %}{% module_link "management:contract-review-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:contract-review-delete' item.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Delete this monitoring record?" %}">{% translate "Delete" %}</button></form>{% endmodule_link %}{% endif %}
-              {% if can_record_financial and item.state == 'APPROVED' %}{% if item.unrecognized > 0 %}{% module_link "management:financial-create" %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}?review={{ item.pk }}{% endscope_link %}">{% translate "Record settlement" %}</a>{% endmodule_link %}{% elif item.recommendation != 'REJECT' %}<span class="text-sm text-muted">{% translate "Accepted amount recognized" %}</span>{% endif %}{% endif %}
+              {% if can_record_financial and item.state == 'APPROVED' %}{% if item.unrecognized > 0 %}{% module_link "management:financial-create" %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}?review={{ item.pk }}{% endscope_link %}">{% translate "Record recognized obligation" %}</a>{% endmodule_link %}{% elif item.recommendation != 'REJECT' %}<span class="text-sm text-muted">{% translate "Accepted amount recognized" %}</span>{% endif %}{% endif %}
             </td>
           </tr>
           <tr class="workflow-note-row">

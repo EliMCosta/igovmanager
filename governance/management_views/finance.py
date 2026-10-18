@@ -7,12 +7,13 @@ from datetime import date
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Max, Min
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import content_disposition_header, url_has_allowed_host_and_scheme, urlencode
-from django.utils.translation import gettext, ngettext
+from django.utils.translation import gettext, ngettext, pgettext
 from django.views.decorators.http import require_POST
 
 from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
@@ -57,8 +58,14 @@ def _year(request: HttpRequest) -> int:
     )
 
 
-def _year_choices(year: int):
-    return [(value, value) for value in range(year - 3, year + 3)]
+def _year_choices(user, selected: int):
+    """Years around today, every year the user's appropriations and entries cover, and the selected one."""
+    years = {*range(timezone.localdate().year - 3, timezone.localdate().year + 3), selected}
+    for rows in (finance.appropriations_for(user), finance.entries_for(user)):
+        bounds = rows.aggregate(low=Min("fiscal_year"), high=Max("fiscal_year"))
+        if bounds["low"] is not None:
+            years.update(range(max(bounds["low"], 2000), min(bounds["high"], 2100) + 1))
+    return [(value, value) for value in sorted(years)]
 
 
 def _can(user, action: str, unit_id=None) -> bool:
@@ -66,7 +73,7 @@ def _can(user, action: str, unit_id=None) -> bool:
 
 
 def _context(request, year: int, tab: str, **extra) -> dict:
-    return {"year": year, "finance_tab": tab, "year_choices": _year_choices(year), **extra}
+    return {"year": year, "finance_tab": tab, "year_choices": _year_choices(request.user, year), **extra}
 
 
 def _readable_contracts(user) -> set:
@@ -138,7 +145,7 @@ def appropriation_list(request: HttpRequest) -> HttpResponse:
                 "year",
                 gettext("Fiscal year"),
                 str(year),
-                _year_choices(year),
+                _year_choices(request.user, year),
                 empty_label=gettext("Current year"),
             ),
         ],
@@ -276,7 +283,7 @@ def export_appropriations(request: HttpRequest) -> HttpResponse:
         gettext("Initial"),
         gettext("Movements"),
         gettext("Authorized"),
-        gettext("Planned"),
+        pgettext("planned value", "Planned"),
         gettext("Committed"),
         gettext("Recognized"),
         gettext("Paid"),
@@ -395,7 +402,11 @@ def entry_list(request: HttpRequest) -> HttpResponse:
                 placeholder=gettext("Reference, contract, supplier or appropriation"),
             ),
             choice_filter(
-                "year", gettext("Fiscal year"), year, _year_choices(current), empty_label=gettext("All years")
+                "year",
+                gettext("Fiscal year"),
+                year,
+                _year_choices(request.user, int(year) if year.isascii() and year.isdigit() else current),
+                empty_label=gettext("All years"),
             ),
             choice_filter("type", gettext("Type"), entry_type, FinancialEntryType.choices),
             choice_filter("scope", gettext("Origin"), scope, scopes),
