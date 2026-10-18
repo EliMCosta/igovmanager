@@ -70802,3 +70802,15 @@ msgstr "Aún no hay registros de seguimiento."
 
 msgid "No monitoring records assigned to you yet."
 msgstr "Aún no hay registros de seguimiento asignados a usted."
+
+
+msgid "Approved assessments cannot be deleted."
+msgstr "No se pueden eliminar las evaluaciones aprobadas."
+
+#, python-brace-format
+msgid "Returned assessment: {value0}"
+msgstr "Evaluación devuelta: {value0}"
+
+#, python-brace-format
+msgid "Approved assessment: {value0}"
+msgstr "Evaluación aprobada: {value0}"

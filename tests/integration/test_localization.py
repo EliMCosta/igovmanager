@@ -843,8 +843,6 @@ BANNED_MSGIDS = {
     "Supplier assessment",
     "Performance assessments",
     "Create an assessment of this contract",
-    "Returned assessment: {value0}",
-    "Approved assessment: {value0}",
     "Assessment allocated for review: {value0}",
 }
 # Machine back-translations of Portuguese (achado, vencido, escalada, vínculo, quadro, agrupador...).
@@ -891,6 +889,41 @@ def test_pt_br_catalog_has_no_false_friend_msgids():
         (pattern, msgid) for pattern in BANNED_PATTERNS for msgid in msgids if re.search(pattern, msgid, re.I)
     ]
     assert not offenders
+
+
+UNCATALOGUED_LITERALS = {
+    # Pre-existing: Django's own validation messages and three texts without a catalog entry yet.
+    "Planning team",
+    "File attached",
+    "GovTIC",
+    "Select a valid choice. That choice is not one of the available choices.",
+    "Select a valid choice. %(value)s is not one of the available choices.",
+    "This field is required.",
+}
+
+
+def test_every_literal_passed_to_gettext_has_a_catalog_entry():
+    """Renaming a msgid for one feature must not orphan the same text used by another app."""
+    with Path("locale/pt_BR/LC_MESSAGES/django.po").open("rb") as source:
+        known = {
+            message.id
+            for message in read_po(source, abort_invalid=True)
+            if message.id and not message.context
+        }
+    known = {msgid if isinstance(msgid, str) else msgid[0] for msgid in known}
+    literal = re.compile(r'\bgettext(?:_lazy)?\(\s*"((?:[^"\\]|\\.)*)"\s*[,)]')
+    missing = {}
+    for app in ("governance", "compliance", "core", "work"):
+        for path in Path(app).rglob("*.py"):
+            if "migrations" in path.parts:
+                continue
+            for text in literal.findall(path.read_text()):
+                text = text.replace('\\"', '"')
+                if text not in known and text not in UNCATALOGUED_LITERALS:
+                    missing.setdefault(text, str(path))
+    assert not missing
+    # The compliance feature keeps the word "assessment" for control assessments.
+    assert {"Approved assessments cannot be deleted.", "Returned assessment: {value0}"} <= known
 
 
 def test_display_values_and_record_names_follow_the_reader_locale():

@@ -71368,3 +71368,15 @@ msgstr "Nenhum registro de acompanhamento ainda."
 
 msgid "No monitoring records assigned to you yet."
 msgstr "Nenhum registro de acompanhamento atribuído a você ainda."
+
+
+msgid "Approved assessments cannot be deleted."
+msgstr "Avaliações aprovadas não podem ser excluídas."
+
+#, python-brace-format
+msgid "Returned assessment: {value0}"
+msgstr "Avaliação devolvida: {value0}"
+
+#, python-brace-format
+msgid "Approved assessment: {value0}"
+msgstr "Avaliação aprovada: {value0}"
