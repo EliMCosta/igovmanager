@@ -191,3 +191,57 @@ def test_concurrent_enrollment_failures_share_the_five_attempt_limit(user_factor
     authorization.refresh_from_db()
     assert authorization.failures == 5
     assert not TotpCredential.objects.filter(user=user).exists()
+
+
+@pytest.mark.postgres
+def test_ledger_import_deadline_releases_the_audit_lock_without_partial_entries(unit, user_factory, settings):
+    """S02-16: like the contract import, a ledger import waiting on the global locks stops at its deadline."""
+    import time
+    from decimal import Decimal
+    from threading import Event, Thread
+
+    from django.core.exceptions import ValidationError
+    from django.db import transaction
+
+    from core.models import AuditEvent
+    from governance.models import BudgetAppropriation, FinancialEntry, Supplier
+    from governance.services.finance_imports import import_entries
+
+    if connection.vendor != "postgresql":
+        pytest.skip("PostgreSQL advisory lock required")
+    year = timezone.localdate().year
+    BudgetAppropriation.objects.create(
+        fiscal_year=year, unit=unit, code="IT-01", name="IT", initial_amount=Decimal("1000")
+    )
+    Supplier.objects.create(legal_name="Direct supplier", tax_id="TAX-1", tax_country="US")
+    user = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    content = (
+        "entry_type;reference;occurred_on;amount;supplier_tax_id;description;appropriation\n"
+        f"COMMITMENT;NE-1;{timezone.localdate()};10;TAX-1;Licences;IT-01\n"
+    ).encode()
+    acquired = Event()
+
+    def block_audit():
+        close_old_connections()
+        try:
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT pg_advisory_xact_lock(734821047)")
+                acquired.set()
+                time.sleep(0.6)
+        finally:
+            connections.close_all()
+
+    blocker = Thread(target=block_audit)
+    blocker.start()
+    assert acquired.wait(5)
+    settings.IMPORT_MAX_SECONDS = 0.15
+    started = time.monotonic()
+    try:
+        with pytest.raises(ValidationError, match="Split it into smaller files."):
+            import_entries(user, content, commit=True)
+    finally:
+        blocker.join(timeout=5)
+    assert time.monotonic() - started < 2
+    assert not FinancialEntry.objects.exists()
+    AuditEvent.append(action="AFTER_IMPORT_TIMEOUT", object_type="test")

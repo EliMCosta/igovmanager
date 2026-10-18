@@ -2,8 +2,9 @@
 
 Run: uv run pytest tests/performance/bench_finance.py -n0 -s
 (add --ds=tests.settings.postgres with the POSTGRES_* variables for production-like numbers)
-Prints the median of BENCH_REPEAT (default 5) runs of: finance.alerts, the management dashboard,
-and the contract and direct entry forms, per number of contracts with HISTORY years of entries.
+Prints the median of BENCH_REPEAT (default 5) runs of: finance.alerts, accrual_rows, cash_rows and
+carried_over, the management dashboard, and the contract and direct entry forms, per number of contracts
+with HISTORY years of entries.
 """
 
 import os
@@ -36,6 +37,9 @@ YEAR = timezone.localdate().year
 
 
 def _measure(run):
+    """Services run as in a request or job: under organization_locale, which reads the settings once."""
+    from core.localization import organization_locale
+
     samples, queries = [], 0
     for _ in range(REPEAT):
         count = 0
@@ -47,7 +51,8 @@ def _measure(run):
 
         with connection.execute_wrapper(counter):
             started = time.perf_counter()
-            run()
+            with organization_locale():
+                run()
             samples.append((time.perf_counter() - started) * 1000)
         queries = count
     return statistics.median(samples), queries
@@ -158,6 +163,15 @@ def test_finance_cost_by_ledger_size(planning_case, unit, user_factory, client):
         contract = m.Contract.objects.get(number="B-0")
         results = {
             "alerts": _measure(lambda user=manager: finance.alerts(type(user).objects.get(pk=user.pk), YEAR)),
+            "accrual_rows": _measure(
+                lambda user=manager: finance.accrual_rows(type(user).objects.get(pk=user.pk), YEAR)
+            ),
+            "cash_rows": _measure(
+                lambda user=manager: finance.cash_rows(type(user).objects.get(pk=user.pk), YEAR)
+            ),
+            "carried_over": _measure(
+                lambda user=manager: finance.carried_over(type(user).objects.get(pk=user.pk), YEAR)
+            ),
             "dashboard": _measure(lambda: _get(client, reverse("management:management-overview"))),
             "contract_form": _measure(
                 lambda pk=contract.pk: _get(client, reverse("management:financial-create", args=[pk]))

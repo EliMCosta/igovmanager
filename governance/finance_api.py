@@ -42,6 +42,14 @@ class _ModelErrors:
             raise serializers.ValidationError(getattr(exc, "message_dict", exc.messages)) from exc
 
 
+class _AppropriationListSerializer(serializers.ListSerializer):
+    def to_representation(self, data):
+        # The page's totals in a few queries (appropriation_rows), not several per appropriation.
+        appropriations = list(data.all() if hasattr(data, "all") else data)
+        self.child.rows = {row["appropriation"].pk: row for row in finance.appropriation_rows(appropriations)}
+        return super().to_representation(appropriations)
+
+
 class BudgetAppropriationSerializer(_ModelErrors, ValidatedModelSerializer):
     authorized = serializers.SerializerMethodField()
     available = serializers.SerializerMethodField()
@@ -50,12 +58,18 @@ class BudgetAppropriationSerializer(_ModelErrors, ValidatedModelSerializer):
         model = BudgetAppropriation
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at"]
+        list_serializer_class = _AppropriationListSerializer
+
+    def _row(self, obj):
+        if obj.pk not in getattr(self, "rows", {}):
+            self.rows = {obj.pk: finance.appropriation_rows([obj])[0]}
+        return self.rows[obj.pk]
 
     def get_authorized(self, obj) -> str:
-        return str(obj.authorized())
+        return str(self._row(obj)["authorized"])
 
     def get_available(self, obj) -> str:
-        return str(obj.available())
+        return str(self._row(obj)["available"])
 
 
 class BudgetMovementSerializer(_ModelErrors, WriteScopedRelationsMixin, ValidatedModelSerializer):

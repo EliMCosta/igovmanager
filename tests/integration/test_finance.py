@@ -2118,3 +2118,57 @@ def test_the_ledger_sorts_by_the_signed_amount_it_shows(client, unit, user_facto
     ):
         page = client.get(reverse("management:finance-entry-list"), {"sort": sort}).context["page"]
         assert [entry.reference for entry in page] == expected
+
+
+def test_the_appropriation_api_lists_totals_in_the_same_queries_for_more_rows(client, unit, user_factory):
+    """S03-18: authorized and available come from appropriation_rows for the whole page."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    supplier = m.Supplier.objects.create(legal_name="Direct supplier")
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    url = "/api/v1/management/finance/appropriations/"
+
+    def add(start, count):
+        for index in range(start, start + count):
+            appropriation = _appropriation(unit, code=f"AP-{index:02}")
+            _movement(appropriation, m.MovementKind.SUPPLEMENT, "50", reference=f"M-{index}")
+            _direct(supplier, appropriation, "COMMITMENT", "30", f"NE-{index}")
+
+    def listed():
+        with CaptureQueriesContext(connection) as queries:
+            response = client.get(url)
+        assert response.status_code == 200
+        return response.json()["results"], len(queries)
+
+    add(0, 2)
+    rows, few = listed()
+    add(2, 4)
+    rows, many = listed()
+    assert many == few
+    assert {(row["authorized"], row["available"]) for row in rows} == {("1050.0000", "1020.0000")}
+    detail = client.get(f"{url}{rows[0]['id']}/").json()
+    assert (detail["authorized"], detail["available"]) == ("1050.0000", "1020.0000")
+
+
+def test_the_ledger_import_is_bounded_like_the_contract_import(unit, user_factory, settings):
+    """S03-10/S02-16: the file holds the global locks, so its rows and time are bounded; past either, nothing is kept."""
+    _appropriation(unit)
+    m.Supplier.objects.create(legal_name="Direct supplier", tax_id="TAX-1", tax_country="US")
+    actor = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    header = "entry_type;reference;occurred_on;amount;supplier_tax_id;description;appropriation"
+    content = "\n".join(
+        [header, *(f"COMMITMENT;NE-{index};{TODAY};10;TAX-1;Licences;IT-01" for index in range(3))]
+    ).encode()
+    settings.MAX_IMPORT_ROWS = 2
+    with pytest.raises(ValidationError, match="Import at most 2 entries at a time."):
+        finance_imports.import_entries(actor, content, commit=True)
+    settings.MAX_IMPORT_ROWS = 3
+    settings.IMPORT_MAX_SECONDS = 0.000001
+    with pytest.raises(ValidationError, match="Split it into smaller files."):
+        finance_imports.import_entries(actor, content, commit=True)
+    assert not m.FinancialEntry.objects.exists()
+    settings.IMPORT_MAX_SECONDS = 60
+    results = finance_imports.import_entries(actor, content, commit=True)
+    assert not [result for result in results if result["error"]]
+    assert m.FinancialEntry.objects.count() == 3

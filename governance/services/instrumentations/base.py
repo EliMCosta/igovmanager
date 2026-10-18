@@ -237,8 +237,9 @@ class Tally:
             return None
         model = apps.get_model(self.object_type)
         found = model._base_manager.filter(pk=event.object_id).values_list(self.unit_field, flat=True)
-        if found.exists():
-            return found.first()
+        # As exists() then first(), in one query: this runs on every counted audit event.
+        if rows := list((found if found.ordered else found.order_by("pk"))[:1]):
+            return rows[0]
         snapshot = event.before or event.after or {}
         head, _, rest = self.unit_field.partition("__")
         if not rest:

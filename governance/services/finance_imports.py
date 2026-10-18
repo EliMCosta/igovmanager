@@ -12,8 +12,9 @@ import io
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import OperationalError, transaction
 from django.utils.translation import gettext, gettext_lazy
 
 from core.models import CapabilityCode
@@ -28,9 +29,9 @@ from governance.services.finance import (
     in_force_items,
     items_within,
 )
+from governance.services.imports import ImportLimitExceeded, _check_import_time, bounded_import
 
 MAX_BYTES = 5 * 1024 * 1024
-MAX_ROWS = 5000
 REQUIRED = ("entry_type", "reference", "occurred_on", "amount")
 COLUMNS = (
     ("entry_type", gettext_lazy("COMMITMENT, SETTLEMENT, PAYMENT or REVERSAL.")),
@@ -88,9 +89,11 @@ def parse(content: bytes) -> list[tuple[int, dict[str, str]]]:
                             value0=number, value1=len(values), value2=len(headers)
                         )
                     )
-                if len(rows) >= MAX_ROWS:
+                if len(rows) >= settings.MAX_IMPORT_ROWS:
                     raise ValidationError(
-                        gettext("Import at most {value0} entries at a time.").format(value0=MAX_ROWS)
+                        gettext("Import at most {value0} entries at a time.").format(
+                            value0=settings.MAX_IMPORT_ROWS
+                        )
                     )
                 rows.append((number, dict(zip(headers, (value.strip() for value in values), strict=True))))
         except csv.Error as exc:
@@ -261,7 +264,20 @@ def _ensure_appropriation_scope(user, entry) -> None:
 
 
 def import_entries(user, content: bytes, *, commit: bool) -> list[dict]:
-    """Rows with their saved entry or error; nothing is kept unless ``commit`` and every row passes."""
+    """Rows with their saved entry or error; nothing is kept unless ``commit`` and every row passes.
+
+    Like the contract import it holds the global locks, so it is bounded the same way: at most
+    ``MAX_IMPORT_ROWS`` rows, within ``IMPORT_MAX_SECONDS``; past either, nothing is kept.
+    """
+    try:
+        return _import_entries(user, content, commit=commit)
+    except (ImportLimitExceeded, OperationalError) as exc:
+        # Past the deadline, or a statement or lock wait cut short by it.
+        raise ValidationError(gettext("The file is too large. Split it into smaller files.")) from exc
+
+
+@bounded_import
+def _import_entries(user, content: bytes, *, commit: bool) -> list[dict]:
     from governance.services.planning_access import hidden_action_ids
 
     rows = parse(content)
@@ -272,6 +288,7 @@ def import_entries(user, content: bytes, *, commit: bool) -> list[dict]:
     )
     with transaction.atomic():
         for line, data in rows:
+            _check_import_time()
             try:
                 with transaction.atomic():
                     entry = _build(user, data, hidden_actions)

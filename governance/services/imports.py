@@ -49,14 +49,39 @@ def _check_import_time():
         raise ImportLimitExceeded("Import processing deadline exceeded.")
 
 
+# The statement and lock limits are set this much shorter than what remains and set again once this old, so no
+# statement outlives the deadline while most statements of an import skip the extra round trip.
+_LIMITS_REFRESH_SECONDS = 0.05
+
+
 def _execute_with_import_deadline(execute, sql, params, many, context):
-    if sql.lstrip().upper().startswith(("SAVEPOINT", "RELEASE SAVEPOINT", "ROLLBACK TO SAVEPOINT")):
+    db = context["connection"]
+    head = sql.lstrip().upper()
+    if head.startswith(("SAVEPOINT", "RELEASE SAVEPOINT", "ROLLBACK TO SAVEPOINT")):
+        if head.startswith("ROLLBACK TO SAVEPOINT"):
+            db._import_limits = None  # the rollback also undoes limits set after its savepoint
         return execute(sql, params, many, context)
     _check_import_time()
-    if connection.vendor == "postgresql" and connection.in_atomic_block:
-        remaining_ms = max(1, int((_import_deadline.get() - time.monotonic()) * 1000))
-        execute("SELECT set_config('statement_timeout', %s, true)", [str(remaining_ms)], False, context)
-        execute("SELECT set_config('lock_timeout', %s, true)", [str(min(2000, remaining_ms))], False, context)
+    if db.vendor == "postgresql" and db.in_atomic_block:
+        from psycopg.pq import TransactionStatus
+
+        deadline, now = _import_deadline.get(), time.monotonic()
+        limits = getattr(db, "_import_limits", None)
+        if (
+            limits is None
+            or limits[0] != deadline
+            or now - limits[1] >= _LIMITS_REFRESH_SECONDS
+            # Outside a transaction this statement opens a new one, without the limits.
+            or db.connection.info.transaction_status == TransactionStatus.IDLE
+        ):
+            remaining_ms = max(1, int((deadline - now - _LIMITS_REFRESH_SECONDS) * 1000))
+            execute(
+                "SELECT set_config('statement_timeout', %s, true), set_config('lock_timeout', %s, true)",
+                [str(remaining_ms), str(min(2000, remaining_ms))],
+                False,
+                context,
+            )
+            db._import_limits = (deadline, now)
     return execute(sql, params, many, context)
 
 
