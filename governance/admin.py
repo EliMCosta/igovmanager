@@ -322,6 +322,10 @@ class PublicationAdmin(CapabilityAdminMixin, admin.ModelAdmin):
         "slug",
     ]
 
+    def has_add_permission(self, request):
+        # A publication is created by preparing its record (publication-prepare), which sets these fields.
+        return False
+
 
 @admin.register(PublishedSnapshot)
 class SnapshotAdmin(ReadOnlyDataAdmin):

@@ -896,3 +896,16 @@ def test_admin_only_views_a_closed_contract_and_its_records(user_factory, unit):
     contract.refresh_from_db()
     assert contract.object == "Object"
     assert list(contract.instruments.values_list("instrument_type", flat=True)) == ["ORIGINAL"]
+
+
+@pytest.mark.django_db
+def test_admin_cannot_add_a_publication_the_publication_flow_has_not_prepared(user_factory):
+    from core.models import Role
+    from governance.models import Publication
+
+    request = RequestFactory().get("/")
+    request.user = user_factory(role=Role.EDITOR)
+    publications = admin.site._registry[Publication]
+    # The editor changes publications here, but creates them only through the publication flow.
+    assert publications.has_change_permission(request)
+    assert not publications.has_add_permission(request)
