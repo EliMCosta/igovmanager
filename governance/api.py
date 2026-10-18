@@ -227,6 +227,7 @@ from governance.services.contracts import (
     close_contract,
     close_contract_warnings,
     ensure_contract_open,
+    notify_assignment,
     reopen_contract,
     scoped_suppliers,
 )
@@ -1088,6 +1089,17 @@ class AssignmentViewSet(ContractChildViewSet):
     http_method_names = ["get", "post", "put", "patch", "head", "options"]  # retire instead of delete
     queryset = ContractAssignment.objects.select_related("contract", "user")
     serializer_class = ContractAssignmentSerializer
+
+    # The designated user is told, as on the page; the notice is sent once per person and designation.
+    def perform_create(self, serializer):
+        super().perform_create(serializer)
+        if serializer.instance.user_id:
+            notify_assignment(serializer.instance, self.request.user)
+
+    def perform_update(self, serializer):
+        super().perform_update(serializer)
+        if serializer.instance.user_id:
+            notify_assignment(serializer.instance, self.request.user)
 
 
 class FinancialEntryViewSet(ContractChildViewSet):

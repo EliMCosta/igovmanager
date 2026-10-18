@@ -321,7 +321,7 @@ def test_renewal_alerts_follow_each_recipient_language(user_factory, days):
     )
     recipients = {}
     for language in ("en", "es", "pt-br"):
-        user = user_factory(role=None)
+        user = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
         UserIdentity.objects.filter(user=user).update(preferred_language=language)
         ContractAssignment.objects.create(contract=contract, role="MANAGER", name=language, user=user)
         recipients[language] = user

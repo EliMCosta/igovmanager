@@ -175,7 +175,7 @@ def test_renewal_rules(contract, days, status, decision, started, expected):
 
 @pytest.mark.django_db
 def test_alerts_are_deduplicated_and_enqueued(contract, user_factory, unit):
-    manager = user_factory(role=None)
+    manager = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit)
     manager.email = "manager@example.gov.br"
     manager.save()
     ContractAssignment.objects.create(
@@ -381,7 +381,7 @@ def test_contract_api_rejects_status_bypass_and_close_reopen_actions_require_rea
 
 @pytest.mark.django_db
 def test_alerts_reach_substitute_inspector(contract, user_factory):
-    substitute = user_factory(role=None)
+    substitute = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit)
     substitute.email = "substitute@example.gov.br"
     substitute.save()
     ContractAssignment.objects.create(
@@ -455,7 +455,7 @@ def test_assignment_form_derives_name_from_user_and_warns_when_no_user(client, c
 
 @pytest.mark.django_db
 def test_alerts_catch_up_after_a_missed_milestone(contract, user_factory):
-    manager = user_factory(role=None)
+    manager = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit)
     ContractAssignment.objects.create(
         contract=contract,
         role=ContractAssignmentRole.MANAGER,
@@ -1027,7 +1027,11 @@ def test_pending_obligations_of_a_closed_contract_stay_pending_but_leave_tasks_a
         number="LIVE", year=2026, object="o", supplier=contract.supplier, unit=contract.unit
     )
     ContractObligation.objects.create(
-        contract=live, title="Renew the guarantee", description="d", owner=manager, due_date=today - timedelta(days=3)
+        contract=live,
+        title="Renew the guarantee",
+        description="d",
+        owner=manager,
+        due_date=today - timedelta(days=3),
     )
 
     def listed():
@@ -1090,3 +1094,178 @@ def test_closing_a_contract_settles_its_planning_request_and_leaves_the_new_moni
     page = client.get(reverse("management:contract-review-list")).content.decode()
     assert reverse("management:contract-review-create", args=[live.pk]) in page
     assert reverse("management:contract-review-create", args=[contract.pk]) not in page
+
+
+ASSIGNMENTS_API = "/api/v1/portfolio/contracts/responsible-people/"
+
+
+def _deactivate(user):
+    # Past the task-pool guard: the test is about a designation whose user already left.
+    type(user).objects.filter(pk=user.pk).update(is_active=False)
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_api_assignment_takes_only_people_who_record_inspection_derives_the_name_and_notifies(
+    client, contract, other_unit, user_factory
+):
+    """S11-03, S01-07, S10-05: the API applies the page's rule for the designated person."""
+    inspector = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    outsider = user_factory(role=Role.VIEWER, unit=other_unit)
+    roleless = user_factory(role=None)
+    gone = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit)
+    _deactivate(gone)
+    target = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit)
+    target.first_name, target.last_name = "Real", "Person"
+    target.save()
+    client.force_login(inspector)
+
+    def post(user, name="Somebody Else", role="MANAGER"):
+        payload = {"contract": str(contract.pk), "role": role, "name": name}
+        if user is not None:
+            payload["user"] = user.pk
+        return client.post(ASSIGNMENTS_API, payload, content_type="application/json")
+
+    for refused in (outsider, roleless, gone):
+        response = post(refused)
+        assert response.status_code == 400, refused
+        assert "user" in response.json()["error"]["detail"]
+    assert not ContractAssignment.objects.exists()
+
+    response = post(target)
+    assert response.status_code == 201, response.content
+    assignment = ContractAssignment.objects.get()
+    assert (assignment.user, assignment.name) == (target, "Real Person")
+    notice = Notification.objects.get(recipient=target)
+    assert str(notice.title).startswith(f"Designation on contract {contract.display_number}")
+
+    # A person known only by name stays a supported designation (imported managers).
+    response = post(None, name="Imported Manager", role="INSPECTOR")
+    assert response.status_code == 201, response.content
+    named = ContractAssignment.objects.get(role="INSPECTOR")
+    assert named.user is None and named.name == "Imported Manager"
+
+    # Linking the name to a user later tells that user and takes the user's name.
+    other = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit)
+    response = client.patch(
+        f"{ASSIGNMENTS_API}{named.pk}/", {"user": other.pk}, content_type="application/json"
+    )
+    assert response.status_code == 200, response.content
+    named.refresh_from_db()
+    assert named.name == other.username
+    assert Notification.objects.filter(recipient=other, dedup_key__startswith="contract-assignment:").exists()
+
+
+@pytest.mark.django_db
+def test_an_assignment_keeps_working_after_its_user_is_deactivated(contract, user_factory):
+    person = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit)
+    assignment = ContractAssignment(contract=contract, role="MANAGER", name="Person", user=person)
+    assignment.full_clean()
+    assignment.save()
+    _deactivate(person)
+    assignment = ContractAssignment.objects.select_related("user").get(pk=assignment.pk)
+    # Ending the designation of someone who left still works; only a new or changed user is checked.
+    assignment.ends_on = timezone.localdate()
+    assignment.full_clean()
+
+
+def _renewal_contract(contract, days=20):
+    contract.current_end_date = timezone.localdate() + timedelta(days=days)
+    contract.save(update_fields=["current_end_date", "updated_at"])
+    return contract
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_renewal_alerts_reach_current_designations_who_can_read_the_contract(
+    contract, other_unit, user_factory
+):
+    """S01-10, S11-08, S11-20, S01-28, S09-16: one set of recipients, every designated role."""
+    from governance.services.contracts import current_renewal_recipients
+
+    contract = _renewal_contract(contract)
+    today = timezone.localdate()
+
+    def designate(role, username, user_role=Role.CONTRACT_INSPECTOR, unit=None, **dates):
+        user = user_factory(role=user_role, unit=unit or contract.unit, username=username)
+        ContractAssignment.objects.create(contract=contract, role=role, user=user, name=username, **dates)
+        return user
+
+    current = designate("MANAGER", "current")
+    administrative = designate("ADMINISTRATIVE_INSPECTOR", "administrative")
+    designate("INSPECTOR", "expired", ends_on=today - timedelta(days=5))
+    designate("INSPECTOR", "future", starts_on=today + timedelta(days=5))
+    designate("SUBSTITUTE_INSPECTOR", "moved", unit=other_unit)
+    gone = designate("SUBSTITUTE_INSPECTOR", "gone")
+    _deactivate(gone)
+
+    assert current_renewal_recipients(contract) == {current, administrative}
+    schedule_renewal_alerts()
+    alerted = set(
+        Notification.objects.filter(dedup_key__startswith="renewal:").values_list(
+            "recipient__username", flat=True
+        )
+    )
+    assert alerted == {"current", "administrative"}
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_renewal_alerts_fall_back_to_the_unit_contract_managers(contract, other_unit, user_factory):
+    """S01-11: a contract whose designations reach nobody alerts the unit's contract managers."""
+    from governance.services.contracts import current_renewal_recipients
+
+    contract = _renewal_contract(contract)
+    unit_manager = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit, username="unit-manager")
+    user_factory(role=Role.CONTRACT_MANAGER, unit=other_unit, username="elsewhere")
+    user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit, username="inspector")
+    ContractAssignment.objects.create(contract=contract, role="MANAGER", name="Imported Manager")
+    gone = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit, username="gone")
+    ContractAssignment.objects.create(contract=contract, role="INSPECTOR", name="Gone", user=gone)
+    _deactivate(gone)
+
+    assert current_renewal_recipients(contract) == {unit_manager}
+    assert schedule_renewal_alerts()["created"] == 1
+    assert Notification.objects.get(dedup_key__startswith="renewal:").recipient == unit_manager
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_renewal_task_follows_the_renewal_recipients(contract, other_unit, user_factory):
+    from governance.services.responsibilities import collect_open_responsibilities
+
+    contract = _renewal_contract(contract)
+    unit_manager = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    moved = user_factory(role=Role.CONTRACT_INSPECTOR, unit=other_unit)
+    ContractAssignment.objects.create(contract=contract, role="MANAGER", name="Moved", user=moved)
+    title = f"Contract {contract.display_number}"
+
+    def renewal_tasks(user):
+        return [
+            item
+            for item in collect_open_responsibilities(user)["tasks"]
+            if item["domain_key"] == "contratos" and str(item["title"]) == title
+        ]
+
+    # The designated person who no longer reads the contract gets nothing; the unit's manager takes it.
+    assert renewal_tasks(moved) == []
+    assert len(renewal_tasks(unit_manager)) == 1
+    designated = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit)
+    ContractAssignment.objects.create(
+        contract=contract, role="ADMINISTRATIVE_INSPECTOR", name="Designated", user=designated
+    )
+    assert len(renewal_tasks(designated)) == 1
+    assert renewal_tasks(unit_manager) == []
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_contract_page_flags_a_deactivated_designated_user(client, contract, user_factory):
+    viewer = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    gone = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit)
+    ContractAssignment.objects.create(contract=contract, role="MANAGER", name="Gone", user=gone)
+    client.force_login(viewer)
+    url = reverse("management:contract-detail", args=[contract.pk])
+    assert "Will not receive alerts" not in client.get(url).content.decode()
+    _deactivate(gone)
+    assert "Will not receive alerts" in client.get(url).content.decode()

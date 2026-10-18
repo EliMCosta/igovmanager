@@ -158,20 +158,9 @@ class ContractRenewalFlow:
             contract.save(update_fields=["renewal_started_at", "updated_at"])
 
     def recipients(self, subject):
-        from governance.models import ContractAssignmentRole
+        from governance.services.contracts import current_renewal_recipients
 
-        return {
-            assignment.user
-            for assignment in subject.assignments.filter(
-                active=True,
-                user__isnull=False,
-                role__in=[
-                    ContractAssignmentRole.MANAGER,
-                    ContractAssignmentRole.INSPECTOR,
-                    ContractAssignmentRole.SUBSTITUTE_INSPECTOR,
-                ],
-            ).select_related("user")
-        }
+        return current_renewal_recipients(subject)
 
     def pending_start(self, until):
         from governance.models import ContractRenewalDecision

@@ -1428,3 +1428,31 @@ def test_a_restricted_procurement_pool_step_stays_with_its_pool(client, unit, us
     client.force_login(user_factory(role=Role.PROJECT_MANAGER, unit=unit))  # Neither pool nor reader.
     assert client.get(reverse("management:task-detail", args=[step.pk])).status_code in {403, 404}
     assert "SECRET-PROCUREMENT-TITLE" not in client.get(reverse("management:task-list")).content.decode()
+
+
+def test_renewal_flow_warns_the_renewal_recipients(renewal, user_factory, other_unit):
+    """S01-10, S11-08: expired, future, deactivated or out-of-scope designations get no flow notices."""
+    from governance.models import ContractAssignment
+    from governance.services.contracts import current_renewal_recipients
+
+    today = timezone.localdate()
+
+    def designate(role, user_role=Role.CONTRACT_INSPECTOR, unit=None, **fields):
+        user = user_factory(role=user_role, unit=unit or renewal.unit)
+        ContractAssignment.objects.create(
+            contract=renewal, role=role, user=user, name=user.username, **fields
+        )
+        return user
+
+    current = designate("MANAGER")
+    administrative = designate("ADMINISTRATIVE_INSPECTOR")
+    designate("INSPECTOR", ends_on=today - timedelta(days=5))
+    designate("INSPECTOR", starts_on=today + timedelta(days=5))
+    designate("SUBSTITUTE_INSPECTOR", unit=other_unit)
+    flow_type = get_flow_type("contract-renewal")
+    assert flow_type.recipients(renewal) == current_renewal_recipients(renewal) == {current, administrative}
+
+    # Nobody designated can be reached: the unit's contract managers are warned instead.
+    ContractAssignment.objects.filter(contract=renewal).delete()
+    unit_manager = user_factory(role=Role.CONTRACT_MANAGER, unit=renewal.unit)
+    assert unit_manager in flow_type.recipients(renewal)

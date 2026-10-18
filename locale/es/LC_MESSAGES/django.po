@@ -70724,3 +70724,6 @@ msgstr "Nuevo preparador"
 #, python-brace-format
 msgid "The contract closed on {value0}: a receipt can only be dated up to that day."
 msgstr "El contrato se cerró el {value0}: la recepción solo puede tener fecha hasta ese día."
+
+msgid "The person must be able to record contract inspection in the contract unit."
+msgstr "La persona debe poder registrar la fiscalización de contratos en la unidad del contrato."

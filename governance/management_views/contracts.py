@@ -338,7 +338,7 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
     contract = get_object_or_404(
         scope_queryset(
             Contract.objects.select_related("supplier", "unit", "renewal_evaluation").prefetch_related(
-                "assignments",
+                "assignments__user",
                 "instruments",
                 Prefetch(
                     "financial_entries",

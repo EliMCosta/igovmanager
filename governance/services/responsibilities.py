@@ -43,7 +43,12 @@ from compliance.permissions import (
 )
 from core.localization import localized_choice_label, localized_date, localized_money, localized_number
 from core.models import CapabilityCode, OrganizationUnit, RoleAssignment
-from core.permissions import GOVERNANCE_READ_CAPABILITIES, has_action_capability
+from core.permissions import (
+    GOVERNANCE_READ_CAPABILITIES,
+    CapabilityGrants,
+    has_action_capability,
+    unit_tree_scope,
+)
 from core.unit_scope import available_management_units, resolve_unit_scope, unit_scope_query
 from governance.models import (
     ChangeAssessment,
@@ -304,10 +309,7 @@ def _personal_task_candidates(
             RenewalState.URGENT,
             RenewalState.EXPIRED,
             RenewalState.NO_DATE,
-        } or not any(
-            assignment.is_current(today) and assignment.user_id == user.pk
-            for assignment in item.assignments.all()
-        ):
+        }:
             continue
         renewal_state = item._dashboard_renewal_state
         candidates.append(
@@ -1750,25 +1752,33 @@ def collect_open_responsibilities(
     )
     contract_queryset = _scoped(Contract.objects.all(), selected_unit, unit_ids)
     renewal_settings = GovernanceSettings.load()
-    records["contracts"] = list(
-        _with_contract_renewal_state(
-            contract_queryset.filter(active=True),
-            today=today,
-            settings=renewal_settings,
-        )
-        .filter(
-            _dashboard_renewal_state__in=[
-                RenewalState.START,
-                RenewalState.URGENT,
-                RenewalState.EXPIRED,
-                RenewalState.NO_DATE,
-            ],
-            assignments__in=ContractAssignment.objects.current(today).filter(user=user),
-        )
-        .select_related("unit")
-        .prefetch_related("assignments")
-        .distinct()
-    )
+    from governance.services.contracts import current_renewal_recipients
+
+    # The renewal is the task of its renewal recipients: the user's designations, or the unit's contract
+    # managers when no designation reaches anyone.
+    # ponytail: one recipients lookup per candidate contract; annotate it in SQL if the task sync slows.
+    with unit_tree_scope():
+        records["contracts"] = [
+            contract
+            for contract in _with_contract_renewal_state(
+                contract_queryset.filter(active=True),
+                today=today,
+                settings=renewal_settings,
+            )
+            .filter(
+                Q(assignments__in=ContractAssignment.objects.current(today).filter(user=user))
+                | CapabilityGrants(user).scope_q(CapabilityCode.CONTRACTS_MANAGE, "update"),
+                _dashboard_renewal_state__in=[
+                    RenewalState.START,
+                    RenewalState.URGENT,
+                    RenewalState.EXPIRED,
+                    RenewalState.NO_DATE,
+                ],
+            )
+            .select_related("unit")
+            .distinct()
+            if user in current_renewal_recipients(contract, today)
+        ]
     # Periodic monitoring follows its own cadence: the next record is due once a period as long as the last
     # one has passed without it.
     records["monitoring_due"] = []

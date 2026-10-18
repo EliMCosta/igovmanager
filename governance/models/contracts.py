@@ -21,6 +21,7 @@ from core.models import (  # noqa: F401  GovernanceSettings and default_alert_da
     TimeStampedUUIDModel,
     default_alert_days,
 )
+from core.permissions import has_action_capability
 from governance.models.catalog import ReferenceValue, ReferenceValueKind
 from governance.models.common import EvaluationState, MeasurementState
 
@@ -682,6 +683,34 @@ class ContractAssignment(TimeStampedUUIDModel):
     def clean(self) -> None:
         if self.starts_on and self.ends_on and self.ends_on < self.starts_on:
             raise ValidationError({"ends_on": gettext("The end date cannot precede the start date.")})
+        # The designated person records the inspection, as the page offers; a name without a user stays
+        # valid (imported managers), and only a new or changed user is checked, so leavers can be ended.
+        previous = (
+            type(self).objects.filter(pk=self.pk).values_list("user_id", flat=True).first()
+            if self.pk
+            else None
+        )
+        if (
+            self.user_id
+            and self.contract_id
+            and self.user_id != previous
+            and not (
+                self.user.is_active
+                and has_action_capability(
+                    self.user,
+                    CapabilityCode.CONTRACTS_INSPECT,
+                    "create",
+                    unit_id=str(self.contract.unit_id or ""),
+                )
+            )
+        ):
+            raise ValidationError(
+                {
+                    "user": gettext(
+                        "The person must be able to record contract inspection in the contract unit."
+                    )
+                }
+            )
 
 
 class InstrumentType(models.TextChoices):

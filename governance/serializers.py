@@ -1083,6 +1083,15 @@ class ContractAssignmentSerializer(ValidatedModelSerializer):
         model = ContractAssignment
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at"]
+        # Derived from the user when there is one; the model still requires it for a person without one.
+        extra_kwargs = {"name": {"required": False}}
+
+    def validate(self, attrs):
+        # As the page: a linked user names the designation.
+        user = attrs["user"] if "user" in attrs else getattr(self.instance, "user", None)
+        if user is not None:
+            attrs["name"] = user.get_full_name() or user.username
+        return super().validate(attrs)
 
 
 class ContractInstrumentSerializer(ValidatedModelSerializer):

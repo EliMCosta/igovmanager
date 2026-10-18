@@ -26,12 +26,19 @@ from django.utils.translation import (
 from core.issues import Issue
 from core.localization import format_money
 from core.models import AuditEvent, CapabilityCode, Notification, NotificationSeverity
-from core.permissions import authorized_queryset, globally_scoped, has_action_capability, permitted_unit_ids
+from core.permissions import (
+    authorized_queryset,
+    globally_scoped,
+    has_action_capability,
+    permitted_unit_ids,
+    unit_tree_scope,
+)
 from core.review import notify, record_transition
 from core.unit_scope import active_unit_scope, partition_query, remember_collection
 from governance.models import (
     CONTRACT_EXPIRED_STATUS,
     Contract,
+    ContractAssignment,
     ContractAssignmentRole,
     ContractPerformanceReview,
     ContractPhase,
@@ -156,7 +163,41 @@ def dashboard_summary(queryset=None) -> dict:
     }
 
 
+# Every designated role hears about the renewal: whoever has the renewal task also gets the term alerts and
+# the renewal flow's notices (docs/workflows/governance.md).
+RENEWAL_RECIPIENT_ROLES = (
+    ContractAssignmentRole.MANAGER,
+    ContractAssignmentRole.INSPECTOR,
+    ContractAssignmentRole.ADMINISTRATIVE_INSPECTOR,
+    ContractAssignmentRole.SUBSTITUTE_INSPECTOR,
+)
+
+
+@unit_tree_scope()
+def current_renewal_recipients(contract, today=None) -> set:
+    """Who is told about and handles the contract's renewal: the term alerts, the renewal flow and the task.
+
+    Current designations whose user is active and can still read the contract; when none reaches anyone
+    (names only, deactivated accounts, access withdrawn), the contract managers of its unit.
+    """
+    from work.permissions import eligible_users
+
+    units = {contract.unit_id}
+    readers = Q(user__in=eligible_users(units, capability=CapabilityCode.CONTRACTS_MANAGE)) | Q(
+        user__in=eligible_users(units, capability=CapabilityCode.CONTRACTS_INSPECT)
+    )
+    designated = (
+        ContractAssignment.objects.current(today)
+        .filter(readers, contract=contract, role__in=RENEWAL_RECIPIENT_ROLES)
+        .select_related("user")
+    )
+    return {row.user for row in designated} or set(
+        eligible_users(units, capability=CapabilityCode.CONTRACTS_MANAGE, action="update")
+    )
+
+
 @transaction.atomic
+@unit_tree_scope()
 def schedule_renewal_alerts() -> dict:
     today = timezone.localdate()
     settings = GovernanceSettings.load()
@@ -164,24 +205,13 @@ def schedule_renewal_alerts() -> dict:
     contracts = _with_contract_renewal_state(
         Contract.objects.filter(active=True, current_end_date__isnull=False), today=today, settings=settings
     ).exclude(_dashboard_renewal_state=RenewalState.NO_RENEWAL)
-    for contract in contracts.prefetch_related("assignments__user"):
+    for contract in contracts:
         days = (contract.current_end_date - today).days
         crossed = sorted(value for value in settings.alert_days if 0 <= days <= value)
         milestone = crossed[0] if crossed else (0 if days < 0 else None)
         if milestone is None:
             continue
-        recipients = {
-            assignment.user
-            for assignment in contract.assignments.current(today).filter(
-                role__in=[
-                    ContractAssignmentRole.MANAGER,
-                    ContractAssignmentRole.INSPECTOR,
-                    ContractAssignmentRole.SUBSTITUTE_INSPECTOR,
-                ],
-                user__isnull=False,
-            )
-        }
-        for recipient in recipients:
+        for recipient in current_renewal_recipients(contract, today):
             dedup_key = (
                 f"renewal:{contract.pk}:{contract.current_end_date.isoformat()}:{milestone}:{recipient.pk}"
             )
@@ -343,20 +373,16 @@ def planning_request_trail(contract):
 
 
 def renewal_demand_registered(contract, demand, actor):
-    """The demand answers the planning request, and the contract's managers learn where it stands."""
+    """The demand answers the planning request, and the renewal recipients learn where it stands."""
     from core.forms import person_label
     from core.review import request_subject, settle_requests
 
     settle_requests(request_subject(contract))
     new_procurement = contract.renewal_decision == ContractRenewalDecision.NEW_PROCUREMENT
-    for assignment in (
-        contract.assignments.current()
-        .filter(role=ContractAssignmentRole.MANAGER, user__isnull=False)
-        .select_related("user")
-    ):
+    for recipient in current_renewal_recipients(contract):
         notify(
-            assignment.user,
-            key=f"contract-renewal-demand:{demand.pk}:{assignment.user_id}",
+            recipient,
+            key=f"contract-renewal-demand:{demand.pk}:{recipient.pk}",
             title=format_lazy(
                 gettext_lazy("New procurement demand registered: {value0}")
                 if new_procurement

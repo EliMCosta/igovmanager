@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import AccessRole, Role, RoleAssignment
+from core.models import AccessRole, Notification, Role, RoleAssignment
 from core.permissions import has_action_capability
 from governance.models import (
     Contract,
@@ -180,13 +180,16 @@ def test_supplier_api_requires_block_basis_and_reason(client, user_factory, init
         (True, -1, 1, True),
     ],
 )
-def test_assignment_validity_drives_quality_alerts_and_exports(contract_case, active, starts, ends, current):
+def test_assignment_validity_drives_quality_alerts_and_exports(
+    contract_case, user_factory, active, starts, ends, current
+):
     actor, supplier, contract = contract_case
+    designated = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit)
     today = timezone.localdate()
     assignment = ContractAssignment.objects.create(
         contract=contract,
         role="MANAGER",
-        user=actor,
+        user=designated,
         name="Designated manager",
         active=active,
         starts_on=today + timedelta(days=starts) if starts is not None else None,
@@ -198,7 +201,10 @@ def test_assignment_validity_drives_quality_alerts_and_exports(contract_case, ac
     assert ("manager" not in contract.quality_issues()) == current
     prefetched = Contract.objects.prefetch_related("assignments").get(pk=contract.pk)
     assert ("manager" not in prefetched.quality_issues()) == current
-    assert schedule_renewal_alerts()["created"] == int(current)
+    # An expired or future designation is not alerted; the unit's contract manager stands in.
+    assert schedule_renewal_alerts()["created"] == 1
+    alerted = Notification.objects.get(dedup_key__startswith="renewal:").recipient
+    assert alerted == (designated if current else actor)
     assert (list(_contract_rows([prefetched]))[0][12] == "Designated manager") == current
 
 
