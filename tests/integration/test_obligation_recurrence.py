@@ -96,6 +96,8 @@ def _fulfil(obligation):
     [
         ("MONTHLY", date(2027, 1, 28), [date(2027, 2, 28), date(2027, 3, 28), date(2027, 4, 28)]),
         ("MONTHLY", date(2026, 1, 30), [date(2026, 2, 28), date(2026, 3, 30), date(2026, 4, 30)]),
+        ("MONTHLY", date(2027, 1, 29), [date(2027, 2, 28), date(2027, 3, 29), date(2027, 4, 29)]),
+        ("MONTHLY", date(2027, 12, 29), [date(2028, 1, 29), date(2028, 2, 29), date(2028, 3, 29)]),
         ("MONTHLY", date(2026, 1, 31), [date(2026, 2, 28), date(2026, 3, 31), date(2026, 4, 30)]),
         ("ANNUAL", date(2027, 2, 28), [date(2028, 2, 28), date(2029, 2, 28)]),
     ],
@@ -171,3 +173,34 @@ def test_extending_the_term_resumes_a_series_cut_by_the_end_of_the_contract(unit
     resumed = ContractObligation.objects.get(previous_occurrence=obligation)
     assert (resumed.status, resumed.due_date) == ("PENDING", obligation.next_due_date())
     assert ContractObligation.objects.filter(contract=contract).count() == 2
+
+
+def test_extending_the_term_does_not_recreate_a_deleted_or_never_created_successor(unit):
+    today = timezone.localdate()
+    obligation = _obligation(unit, code="MONTHLY", due_date=today - timedelta(days=60))
+    contract = obligation.contract
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.ORIGINAL,
+        sequence=0,
+        start_date=today - timedelta(days=300),
+        end_date=today + timedelta(days=20),
+        value=Decimal("10"),
+    )
+    obligation.refresh_from_db()
+    successor = _fulfil(obligation)
+    successor.delete()
+    legacy = _obligation(unit, code="ONCE", due_date=today - timedelta(days=90))
+    ContractObligation.objects.filter(pk=legacy.pk).update(
+        status="COMPLIANT", evidence_url="https://docs.example/x.pdf", frequency=obligation.frequency
+    )
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.ADDENDUM,
+        sequence=1,
+        start_date=today,
+        end_date=today + timedelta(days=400),
+        value=Decimal("20"),
+    )
+    assert ContractObligation.objects.filter(contract=contract).count() == 2
+    assert not ContractObligation.objects.filter(previous_occurrence__in=[obligation, legacy]).exists()

@@ -284,7 +284,7 @@ def test_editing_a_missed_draft_to_a_met_value_cannot_keep_its_deduction(unit, u
     measurement.save()
 
 
-def test_overlapping_periods_of_one_periodic_indicator_are_refused(unit, user_factory):
+def test_overlapping_periods_of_one_periodic_indicator_are_refused(client, unit, user_factory):
     inspector, _approver, _contract, indicator = _contract_case(unit, user_factory)
 
     def measure(start, end, **extra):
@@ -301,6 +301,19 @@ def test_overlapping_periods_of_one_periodic_indicator_are_refused(unit, user_fa
     first.save()
     with pytest.raises(ValidationError, match="overlaps"):
         measure(date(2026, 8, 15), date(2026, 9, 14)).save()
+    # The web form keys it to the start of the period.
+    client.force_login(inspector)
+    response = client.post(
+        reverse("management:measurement-create", args=[indicator.pk]),
+        {
+            "period_start": "2026-08-15",
+            "period_end": "2026-09-14",
+            "actual_value": "90.00",
+            "deduction_amount": "0",
+        },
+    )
+    assert response.status_code == 200
+    assert "overlaps" in " ".join(response.context["form"].errors["period_start"])
     # The record itself, the adjacent period and a cancelled record's period are not overlaps.
     first.notes = "Edited"
     first.save()
@@ -327,6 +340,7 @@ def test_rejected_review_hides_the_recognized_label_and_the_deduction(client, un
         recommendation=AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION
     )
     assert "50.00" in client.get(reverse("management:contract-review-list")).content.decode()
+    assert "50.00" in client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
 
 
 def test_indicator_weight_total_is_none_only_without_indicators(unit, user_factory):

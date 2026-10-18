@@ -116,7 +116,11 @@ from governance.models import (
     TopologyNode,
 )
 from governance.models.contracts import RECORDED_ENTRY_MESSAGE
-from governance.models.indicators import PERIODICITY_MONTHS, validate_measurement_period
+from governance.models.indicators import (
+    PERIODICITY_MONTHS,
+    validate_measurement_overlap,
+    validate_measurement_period,
+)
 from governance.models.planning import PlanningScope, planning_period_end
 from governance.services.topology import (
     keep_hidden_managed_services,
@@ -3150,6 +3154,13 @@ class IndicatorMeasurementForm(StyledModelForm):
             try:
                 validate_measurement_period(
                     self.indicator, cleaned.get("period_start"), cleaned.get("period_end")
+                )
+            except forms.ValidationError as exc:
+                self.add_error(None, exc)
+        if self.indicator:
+            try:
+                validate_measurement_overlap(
+                    self.indicator, cleaned.get("period_start"), cleaned.get("period_end"), self.instance.pk
                 )
             except forms.ValidationError as exc:
                 self.add_error(None, exc)

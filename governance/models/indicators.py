@@ -84,6 +84,23 @@ def validate_measurement_period(indicator, period_start, period_end) -> None:
         )
 
 
+def validate_measurement_overlap(indicator, period_start, period_end, exclude_pk=None) -> None:
+    """Overlapping windows of one periodic indicator would each deduct on the same value."""
+    if not (indicator and period_start and period_end) or indicator.periodicity not in PERIODICITY_MONTHS:
+        return
+    if (
+        IndicatorMeasurement.objects.filter(
+            indicator=indicator, period_start__lte=period_end, period_end__gte=period_start
+        )
+        .exclude(state=MeasurementState.CANCELLED)
+        .exclude(pk=exclude_pk)
+        .exists()
+    ):
+        raise ValidationError(
+            {"period_start": gettext("This period overlaps another measurement of the indicator.")}
+        )
+
+
 class IndicatorNature(models.TextChoices):
     INPUT = "INPUT", gettext_lazy("Input")
     PROCESS = "PROCESS", gettext_lazy("Process")
@@ -717,7 +734,10 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
             raise ValidationError(
                 {"deduction_amount": gettext("A measurement that meets the target cannot carry a deduction.")}
             )
-        self._check_period_overlap()
+        if self.state != MeasurementState.CANCELLED:
+            validate_measurement_overlap(
+                self.indicator if self.indicator_id else None, self.period_start, self.period_end, self.pk
+            )
         if self.state == MeasurementState.APPROVED and not self.approved_by_id:
             raise ValidationError(
                 {"approved_by": gettext("An approved measurement shall record the approval holder.")}
@@ -729,28 +749,6 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
             or self.period_end != self.source_monitoring_period.period_end
         ):
             raise ValidationError(gettext("The measurement shall cover exactly its period of origin."))
-
-    def _check_period_overlap(self) -> None:
-        # Overlapping windows of one periodic indicator would each deduct on the same value.
-        if (
-            not (self.indicator_id and self.period_start and self.period_end)
-            or self.state == MeasurementState.CANCELLED
-            or self.indicator.periodicity not in PERIODICITY_MONTHS
-        ):
-            return
-        if (
-            IndicatorMeasurement.objects.filter(
-                indicator_id=self.indicator_id,
-                period_start__lte=self.period_end,
-                period_end__gte=self.period_start,
-            )
-            .exclude(state=MeasurementState.CANCELLED)
-            .exclude(pk=self.pk)
-            .exists()
-        ):
-            raise ValidationError(
-                {"period_start": gettext("This period overlaps another measurement of the indicator.")}
-            )
 
     def _meets_target_with_new_deduction(self) -> bool:
         # A deduction is refused when the measurement meets its target, unless it was already stored on a

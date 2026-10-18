@@ -640,12 +640,14 @@ class Contract(TimeStampedUUIDModel):
         if extended:
             from governance.models.oversight import ObligationStatus
 
-            # A fulfilled recurring obligation whose next occurrence fell beyond the old term gets it now.
+            # A series the old term end cut (its next occurrence fell beyond it) continues now.
             for obligation in self.obligations.filter(
                 status=ObligationStatus.COMPLIANT, frequency__isnull=False, next_occurrence__isnull=True
             ).select_related("frequency"):
                 obligation.contract = self
-                obligation.schedule_next_occurrence()
+                next_due = obligation.next_due_date()
+                if next_due and next_due > previous_end_date:
+                    obligation.schedule_next_occurrence()
 
     def __str__(self) -> str:
         return f"{self.display_number} — {self.supplier.legal_name}"
