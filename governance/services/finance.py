@@ -796,6 +796,24 @@ def carried_over(user, year: int) -> list[dict]:
 # Alerts ------------------------------------------------------------------------------------------------
 
 
+def commitment_cover(entries, year: int) -> dict:
+    """What covers each contract's forecast for ``year``: the year's own commitments, plus what open commitments
+    of earlier fiscal years had not recognized by 1 January, less what was cancelled of them since."""
+    contract_entries = entries.filter(contract__isnull=False)
+    cover = defaultdict(
+        lambda: ZERO, net_by(contract_entries.filter(fiscal_year=year), T.COMMITMENT, "contract_id")
+    )
+    earlier = contract_entries.filter(fiscal_year__lt=year)
+    recognized = net_by(
+        earlier.filter(occurred_on__lt=date(year, 1, 1)), T.SETTLEMENT, "contract_id", "fiscal_year"
+    )
+    for (contract_id, fiscal_year), committed in net_by(
+        earlier, T.COMMITMENT, "contract_id", "fiscal_year"
+    ).items():
+        cover[contract_id] += max(committed - recognized.get((contract_id, fiscal_year), ZERO), ZERO)
+    return cover
+
+
 def alerts(user, year: int) -> list[dict]:
     """Planned beyond authorized, commitments short of the year's projection, and overdue payments."""
     found = []
@@ -816,13 +834,13 @@ def alerts(user, year: int) -> list[dict]:
                 }
             )
     entries = entries_for(user)
-    committed = net_by(entries.filter(fiscal_year=year, contract__isnull=False), T.COMMITMENT, "contract_id")
+    committed = commitment_cover(entries, year)
     for row in accrual_rows(user, year):
         # A closed contract takes no new commitment: asking to reinforce it cannot be acted on.
         if row["group"] != "contract" or row["object"].status == m.ContractStatus.CLOSED:
             continue
         expected = sum((cell["value"] for cell in row["cells"]), ZERO)
-        shortfall = expected - committed.get(row["object"].pk, ZERO)
+        shortfall = expected - committed[row["object"].pk]
         if shortfall > 0:
             found.append(
                 {
@@ -834,7 +852,7 @@ def alerts(user, year: int) -> list[dict]:
                     ).format(
                         value0=row["object"].display_number,
                         value1=format_money(expected),
-                        value2=format_money(committed.get(row["object"].pk, ZERO)),
+                        value2=format_money(committed[row["object"].pk]),
                     ),
                 }
             )

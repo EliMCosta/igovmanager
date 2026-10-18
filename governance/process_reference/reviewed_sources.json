@@ -348,7 +348,7 @@
     "governance/finance_models.py#FinancialForecast": "5ecb1040e0a72be81de54e996e70a262669d766eb7d96123b794c473caf0a934",
     "governance/management_views/finance.py#export_projection": "f28f5c7a11140562975ed2df82e98c93a557a4c6d88e2af4f1eaa13d9e686af8",
     "governance/management_views/finance.py#forecast_delete": "b60dfe62e72a518a752454512308f30648c0eb85de1da0534181b67680a2ff05",
-    "governance/services/finance.py#alerts": "98fbafc35e92b6dde812e62cc2ea41030d6614b4d9bb29803752f5aad791b703",
+    "governance/services/finance.py#alerts": "eb141786b98b583b9feefd423b6facbc04051e7129330d6ef7a2783f8d5373c7",
     "governance/services/finance.py#carried_over": "8706adee1e8b05cd5ddb4cf9599ddcf91b462ea757c3f737399d671f30133495",
     "governance/services/finance.py#projection": "600adc7bcb5d6437f1cf802ef6bdab8073ca5aa4fc9e14ece382d750347b7e46"
   },

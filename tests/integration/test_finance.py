@@ -1283,6 +1283,67 @@ def test_commitment_alert_skips_a_closed_contract(unit, user_factory):
     assert finance.alerts(reader, YEAR) == []
 
 
+def test_an_open_commitment_carried_over_from_last_year_covers_this_years_forecast(unit, user_factory):
+    """S03-13(b): January recognized against last year's open commitment needs no second commitment."""
+    from governance.services.responsibilities import collect_open_responsibilities
+
+    last_year = _appropriation(unit, code="OLD", amount="100000", fiscal_year=YEAR - 1)
+    contract = _contract(
+        unit, value="2400", start=date(YEAR - 1, 12, 1), end=date(YEAR, 1, 31), number="CARRY-1"
+    )
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    m.ContractAssignment.objects.create(contract=contract, role="MANAGER", user=manager, name="Manager")
+    commitment = financial_entry(
+        contract,
+        "COMMITMENT",
+        "2400",
+        "NE-1",
+        occurred_on=date(YEAR - 1, 12, 1),
+        fiscal_year=YEAR - 1,
+        appropriation=last_year,
+    )
+    financial_entry(
+        contract,
+        "SETTLEMENT",
+        "1200",
+        "NL-1",
+        occurred_on=date(YEAR - 1, 12, 20),
+        fiscal_year=YEAR - 1,
+        appropriation=last_year,
+        accrual_period=date(YEAR - 1, 12, 1),
+    )
+    reader = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+
+    def gaps():
+        alerts = [alert["object"] for alert in finance.alerts(reader, YEAR) if alert["kind"] == "commitment"]
+        tasks = [
+            item["url"]
+            for item in collect_open_responsibilities(manager)["tasks"]
+            if str(item["title"]).startswith("Reinforce the commitment")
+        ]
+        return alerts, tasks
+
+    # January's 1,200 forecast is what last year's commitment has not recognized yet.
+    assert gaps() == ([], [])
+    # Half of that cancelled this year no longer covers it.
+    financial_entry(
+        contract, "REVERSAL", "600", "NE-1-R", occurred_on=date(YEAR, 1, 2), reversal_of=commitment
+    )
+    assert gaps() == ([contract], [reverse("management:contract-detail", args=[contract.pk])])
+    # January recognized at 600 against what is left, keeping last year's fiscal year, is covered again.
+    financial_entry(
+        contract,
+        "SETTLEMENT",
+        "600",
+        "NL-2",
+        occurred_on=date(YEAR, 1, 5),
+        fiscal_year=YEAR - 1,
+        appropriation=last_year,
+        accrual_period=date(YEAR, 1, 1),
+    )
+    assert gaps() == ([], [])
+
+
 def test_settlement_warns_when_the_month_was_already_recognized_without_the_monitoring(
     unit, user_factory, client
 ):

@@ -1837,9 +1837,7 @@ def collect_open_responsibilities(
             continue
         cells = finance.contract_schedule(contract, today.year)
         expected = sum((cell["value"] for cell in cells), Decimal(0))
-        committed = finance.net_by(
-            contract.financial_entries.filter(fiscal_year=today.year), finance.T.COMMITMENT, "contract_id"
-        ).get(contract.pk, Decimal(0))
+        committed = finance.commitment_cover(contract.financial_entries.all(), today.year)[contract.pk]
         if expected > committed:
             # Due in the first month the commitment no longer covers the projection (cumulatively).
             running = Decimal(0)
