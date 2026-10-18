@@ -316,3 +316,16 @@ def test_sanction_warning_keeps_its_own_translation():
 
     with translation.override("pt-br"):
         assert str(SupplierSanction.WARNING.label) == "Advertência"
+
+
+@pytest.mark.django_db
+def test_tax_identifiers_compare_letters_of_any_script_but_not_punctuation():
+    """A letter outside A-Z is part of the identifier: "ÄB12" is not "B12"."""
+    from governance.models import Supplier
+    from governance.models.contracts import tax_id_key
+
+    stored = Supplier.objects.create(legal_name="Stored", tax_id="ÄB-12", tax_country="DE")
+    Supplier.objects.create(legal_name="Other", tax_id="B12", tax_country="DE")
+    assert tax_id_key("ÄB12") != tax_id_key("B12")
+    assert list(Supplier.objects.same_tax_id("äb 12", "DE")) == [stored]
+    assert list(Supplier.objects.same_tax_id("ÄB_12", "DE")) == [stored]

@@ -43,8 +43,9 @@ class SupplierSanction(models.TextChoices):
 
 
 def tax_id_key(value: str) -> str:
-    """Tax identifiers compare without punctuation, spacing or case; no country-specific rule applies."""
-    return re.sub(r"[^0-9a-z]", "", value.casefold())
+    """Tax identifiers compare without punctuation, spacing or case; no country-specific rule applies. Letters
+    of any script count ("ÄB12" is not "B12")."""
+    return "".join(char for char in value.lower() if char.isalnum())
 
 
 class SupplierQuerySet(models.QuerySet):
@@ -52,8 +53,10 @@ class SupplierQuerySet(models.QuerySet):
         """Suppliers of the country whose stored identifier has the same tax_id_key, however it is spelled."""
         if not (key := tax_id_key(tax_id)):
             return self.filter(tax_id=tax_id, tax_country=tax_country)
-        gap = "[^0-9a-zA-Z]*"
-        return self.filter(tax_country=tax_country, tax_id__iregex=f"^{gap}{gap.join(key)}{gap}$")
+        # Anything but a letter or digit, in both Python's (SQLite) and PostgreSQL's regular expressions.
+        gap = r"(?:\W|_)*"
+        pattern = gap.join(re.escape(char) for char in key)
+        return self.filter(tax_country=tax_country, tax_id__iregex=f"^{gap}{pattern}{gap}$")
 
     def currently_blocked(self, on=None):
         today = on or timezone.localdate()
