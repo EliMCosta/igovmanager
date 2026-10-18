@@ -25,9 +25,9 @@ from django.db.models import (
     When,
 )
 from django.db.models.functions import Coalesce
+from django.template.defaultfilters import floatformat
 from django.urls import resolve, reverse
 from django.utils import timezone
-from django.utils.formats import number_format
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, ngettext, npgettext
 
@@ -1842,7 +1842,7 @@ def _overview_extra_kpis(
             "label": gettext("Overdue supplier actions"),
             "value": supplier_actions_overdue,
             "detail": gettext("Average supplier score {value0}").format(
-                value0=number_format(average_supplier_score, 2)
+                value0=floatformat(average_supplier_score, 2)
             )
             if average_supplier_score is not None
             else gettext("No approved supplier evaluation"),

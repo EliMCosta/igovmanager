@@ -5,7 +5,7 @@
     <span class="page-header-eyebrow">{% translate "Supplier" %}</span>
     <h1>{{ supplier.legal_name }}</h1>
     <div class="detail-header-meta">
-      <span class="ui-badge ui-tone-{{ supplier.status|status_class }}">{{ supplier.get_status_display }}</span>
+      <span class="ui-badge ui-tone-{{ supplier.status|status_class }}">{{ supplier.get_status_display }}</span>{% if supplier.status == 'BLOCKED' and not supplier.is_blocked %} <small class="text-muted">{% translate "(sanction period over)" %}</small>{% endif %}
       <span class="ui-chip">{{ supplier.tax_id }}</span>
     </div>
   </div>

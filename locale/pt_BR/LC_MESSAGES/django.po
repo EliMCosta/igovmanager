@@ -71332,3 +71332,9 @@ msgstr "Informe o prazo de uma obrigação recorrente: a próxima parte dele."
 
 msgid "This period overlaps another measurement of the indicator."
 msgstr "Este período se sobrepõe a outra medição do indicador."
+
+msgid "Supplier evaluation saved. Submit it again for review."
+msgstr "Avaliação de fornecedor salva. Envie-a novamente para revisão."
+
+msgid "An action plan needs its deadline."
+msgstr "Um plano de ação precisa de um prazo."

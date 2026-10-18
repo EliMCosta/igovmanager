@@ -3475,7 +3475,7 @@ class SupplierEvaluationForm(StyledModelForm):
             "action_plan": forms.Textarea(attrs={"rows": 3}),
         }
         help_texts = {
-            "period_end": gettext_lazy("You can revise the scores until you submit the evaluation."),
+            "quality_score": gettext_lazy("You can revise the scores until you submit the evaluation."),
             "unit": gettext_lazy("Filled in from the contract when one is chosen."),
         }
 

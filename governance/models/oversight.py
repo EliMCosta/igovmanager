@@ -1311,16 +1311,17 @@ class SupplierEvaluation(TimeStampedUUIDModel):
             # A stored evaluation keeps the unit it was recorded with (rows older than this rule may differ).
             self.unit_id = self.contract.unit_id
         validate_evaluator = bool(self.evaluator_id)
+        approving = False
         if validate_evaluator and self.pk and self.state == EvaluationState.APPROVED:
             previous = type(self).objects.filter(pk=self.pk).only("state", "evaluator_id", "unit_id").first()
-            validate_evaluator = not (
-                previous
-                and previous.state == EvaluationState.APPROVED
-                and previous.evaluator_id == self.evaluator_id
-                and previous.unit_id == self.unit_id
+            same_assignment = bool(
+                previous and previous.evaluator_id == self.evaluator_id and previous.unit_id == self.unit_id
             )
+            validate_evaluator = not (same_assignment and previous.state == EvaluationState.APPROVED)
+            # The evaluator was checked at submission; an evaluator who left since does not block the approval.
+            approving = same_assignment and previous.state == EvaluationState.REVIEW
         if validate_evaluator:
-            if not self.evaluator.is_active:
+            if not approving and not self.evaluator.is_active:
                 raise ValidationError({"evaluator": gettext("The selected appraiser is not active.")})
             if not has_action_capability(
                 self.evaluator,
@@ -1331,6 +1332,13 @@ class SupplierEvaluation(TimeStampedUUIDModel):
                 raise ValidationError(
                     {"evaluator": gettext("The evaluator has no management role in the scope of this unit.")}
                 )
+        # A stored approved row is immutable and may predate the rule: completing its plan stays possible.
+        if (
+            self.action_plan
+            and not self.action_due
+            and not type(self).objects.filter(pk=self.pk, state=EvaluationState.APPROVED).exists()
+        ):
+            raise ValidationError({"action_due": gettext("An action plan needs its deadline.")})
         if self.state == EvaluationState.APPROVED and not self.approved_by_id:
             raise ValidationError(
                 {"approved_by": gettext("An approved assessment shall record the approval authority.")}

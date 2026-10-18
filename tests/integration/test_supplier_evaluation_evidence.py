@@ -1,9 +1,10 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
+from django.utils import timezone
 
 from core.models import AccessRole, Capability, Role, RoleAssignment
 from governance.models import (
@@ -748,3 +749,104 @@ def test_aggregates_without_contract_access_stay_in_the_evaluation_unit_subtree(
         "Guarantee of SUB",
         f"Guarantee of {unit.code}",
     ]
+
+
+def test_approval_does_not_recheck_that_the_evaluator_is_active(unit, user_factory):
+    from governance.services.oversight import approve_supplier_evaluation, submit_supplier_evaluation
+
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    evaluation = _evaluation(unit, evaluator, Supplier.objects.create(legal_name="Acme"))
+    submit_supplier_evaluation(evaluation, evaluator, reviewer)
+    evaluator.is_active = False
+    evaluator.save()
+
+    approved = approve_supplier_evaluation(evaluation, reviewer)
+
+    assert approved.state == "APPROVED"
+    # A change of evaluator is still checked.
+    draft = _evaluation(unit, evaluator, Supplier.objects.create(legal_name="Other"))
+    with pytest.raises(ValidationError, match="not active"):
+        draft.full_clean()
+
+
+def test_an_action_plan_needs_its_deadline(client, unit, user_factory):
+    evaluator = _evaluator_in(user_factory, unit)
+    supplier = Supplier.objects.create(legal_name="Acme")
+    client.force_login(evaluator)
+    url = reverse("management:supplier-evaluation-create")
+    data = _form_data(evaluator, supplier=str(supplier.pk), unit=str(unit.pk), action_plan="Fix the flow")
+
+    response = client.post(url, data)
+    assert response.status_code == 200
+    assert "action_due" in response.context["form"].errors
+    assert not SupplierEvaluation.objects.exists()
+
+    assert client.post(url, {**data, "action_due": "2026-12-01"}).status_code == 302
+
+
+def test_saving_a_returned_evaluation_does_not_claim_it_is_a_draft(client, unit, user_factory):
+    from django.contrib.messages import get_messages
+
+    evaluator = _evaluator_in(user_factory, unit)
+    evaluation = _evaluation(unit, evaluator, Supplier.objects.create(legal_name="Acme"), state="RETURNED")
+    client.force_login(evaluator)
+
+    response = client.post(
+        reverse("management:supplier-evaluation-edit", args=[evaluation.pk]),
+        _form_data(evaluator, supplier=str(evaluation.supplier_id), unit=str(unit.pk)),
+    )
+
+    assert response.status_code == 302
+    evaluation.refresh_from_db()
+    assert evaluation.state == "RETURNED"
+    messages_shown = [str(item) for item in get_messages(response.wsgi_request)]
+    assert messages_shown and not any("draft" in item for item in messages_shown)
+
+
+def test_score_help_is_on_the_scores_not_on_the_period_end(client, unit, user_factory):
+    evaluator = _evaluator_in(user_factory, unit)
+    client.force_login(evaluator)
+    form = client.get(reverse("management:supplier-evaluation-create")).context["form"]
+    assert "revise the scores" not in str(form.fields["period_end"].help_text)
+    assert "revise the scores" in str(form.fields["quality_score"].help_text)
+
+
+def test_supplier_badges_show_a_finished_sanction_as_over(client, user_factory):
+    past = timezone.localdate() - timedelta(days=1)
+    over = Supplier.objects.create(
+        legal_name="Over", status="BLOCKED", sanction="BARRED", sanction_reason="Reason", blocked_until=past
+    )
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER))
+
+    listing = client.get(reverse("management:supplier-list"), {"status": "BLOCKED"}).content.decode()
+    header = (
+        client.get(reverse("management:supplier-detail", args=[over.pk]))
+        .content.decode()
+        .split("detail-header-meta")[1]
+        .split("</div>")[0]
+    )
+    assert "sanction period over" in listing
+    assert "sanction period over" in header
+
+
+def test_a_stored_approved_plan_without_deadline_can_still_be_completed(unit, user_factory):
+    from governance.services.oversight import complete_supplier_action
+
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    evaluation = _evaluation(
+        unit,
+        evaluator,
+        Supplier.objects.create(legal_name="Acme"),
+        action_plan="Fix",
+        state="APPROVED",
+        approved_by=reviewer,
+        approved_at=timezone.now(),
+    )
+
+    done = complete_supplier_action(
+        evaluation, reviewer, responsible=reviewer, notes="Done", evidence_url="https://example.org/e"
+    )
+
+    assert done.action_completed_at

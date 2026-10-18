@@ -70759,3 +70759,9 @@ msgstr "Indique el plazo de una obligación recurrente: la siguiente parte de é
 
 msgid "This period overlaps another measurement of the indicator."
 msgstr "Este período se superpone con otra medición del indicador."
+
+msgid "Supplier evaluation saved. Submit it again for review."
+msgstr "Evaluación de proveedores guardada. Envíela de nuevo a revisión."
+
+msgid "An action plan needs its deadline."
+msgstr "Un plan de acción necesita un plazo."

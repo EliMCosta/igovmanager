@@ -417,7 +417,12 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 form.full_clean()
             saved = form.save() if form.is_valid() else None
         if saved:
-            messages.success(request, gettext("Supplier evaluation saved as draft."))
+            messages.success(
+                request,
+                gettext("Supplier evaluation saved as draft.")
+                if saved.state == EvaluationState.DRAFT
+                else gettext("Supplier evaluation saved. Submit it again for review."),
+            )
             return redirect("management:supplier-evaluation-detail", pk=saved.pk)
     return render(
         request,

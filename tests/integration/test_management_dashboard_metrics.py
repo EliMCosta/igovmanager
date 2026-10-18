@@ -777,3 +777,38 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
     assert '<option value="critical-action" selected>Critical contracts requiring action</option>' in (
         without_analysis_html(filtered.content.decode())
     )
+
+
+@pytest.mark.django_db
+def test_supplier_score_tile_rounds_half_up_like_the_evaluation_list(client, unit, user_factory):
+    import re
+
+    from governance.models import EvaluationState, SupplierEvaluation
+
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    today = timezone.localdate()
+    for name, score in (("A", 4), ("B", 4), ("C", 3)):
+        SupplierEvaluation.objects.create(
+            supplier=Supplier.objects.create(legal_name=name),
+            unit=unit,
+            period_start=today - timedelta(days=30),
+            period_end=today,
+            evaluator=manager,
+            quality_score=score,
+            timeliness_score=score,
+            support_score=score,
+            compliance_score=score,
+            findings="x",
+            state=EvaluationState.APPROVED,
+            approved_by=manager,
+            approved_at=timezone.now(),
+        )
+    client.force_login(manager)
+
+    overview = client.get(reverse("management:management-overview"))
+    tile = _kpi(overview, "Overdue supplier actions")["detail"]
+    listing = client.get(reverse("management:supplier-evaluation-list"), {"focus": "latest-approved"})
+    shown = re.search(r"Average score of the set:</strong>\s*([0-9.,]+)", listing.content.decode())
+
+    assert tile == "Average supplier score 3.67"
+    assert shown and shown.group(1) == "3.67"
