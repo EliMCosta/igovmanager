@@ -231,10 +231,8 @@ def save_record(actor, instance, values):
     if isinstance(instance, (m.PlanningSolutionOption, m.PlanningProcurement)):
         instance.demand = m.PlanningDemand.objects.select_for_update().get(pk=instance.demand_id)
         # Cancelling stays open: it releases what the procurement still reserves.
-        if (
-            instance.demand.state in {"SATISFIED", "WITHDRAWN"}
-            and getattr(instance, "state", None) != "CANCELLED"
-        ):
+        cancelling = previous_state != "CANCELLED" and getattr(instance, "state", None) == "CANCELLED"
+        if instance.demand.state in {"SATISFIED", "WITHDRAWN"} and not cancelling:
             raise ValidationError(_("Reopen the demand before changing its proposed work."))
     if isinstance(instance, m.PlanningProcurement) and "participating_demands" in relations:
         _check_participants(actor, instance, relations["participating_demands"], adding, previous_state)
@@ -1230,7 +1228,12 @@ def transition_demand(actor, demand, state, reason):
     require(actor, demand)
     if state not in {"OPEN", "VERIFY", "WITHDRAWN"} or not reason.strip():
         raise ValidationError(_("Choose reopen, verify or withdraw and explain the reason."))
-    if state == "WITHDRAWN" and demand.procurements.exclude(state__in=["CONTRACTED", "CANCELLED"]).exists():
+    if (
+        state == "WITHDRAWN"
+        and m.PlanningProcurement.objects.filter(Q(demand=demand) | Q(participating_demands=demand))
+        .exclude(state__in=["CONTRACTED", "CANCELLED"])
+        .exists()
+    ):
         raise ValidationError(_("Conclude or cancel the procurement of this demand before withdrawing it."))
     if (
         state == "VERIFY"

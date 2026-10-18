@@ -608,11 +608,26 @@ def test_a_demand_is_withdrawn_only_after_its_procurement_and_cancelling_stays_o
         value.save_record(manager, record, {"title": "Renamed"})
     value.close_lot(manager, record.lots.get(), "DESERTED", "No bids")
     assert value.save_record(manager, record, {"state": "CANCELLED"}).state == "CANCELLED"
+    # Only the move into CANCELLED is let through, not a later edit that keeps it cancelled.
+    with pytest.raises(ValidationError, match="Preserve concluded procurement|Reopen the demand"):
+        value.save_record(manager, record, {"state": "CANCELLED", "title": "Renamed"})
     # Concluded, the procurement no longer holds the demand.
     m.PlanningDemand.objects.filter(pk=record.demand_id).update(state="OPEN")
     assert (
         value.transition_demand(manager, record.demand, "WITHDRAWN", "No longer needed").state == "WITHDRAWN"
     )
+
+
+def test_a_participating_demand_is_withdrawn_only_after_the_procurement(planning_case, unit):
+    from tests.support.planning_value import demand
+
+    manager, record = in_selection(planning_case)
+    participant = demand(manager, unit)
+    record.participating_demands.add(participant)
+    with pytest.raises(ValidationError, match="Conclude or cancel the procurement"):
+        value.transition_demand(manager, participant, "WITHDRAWN", "No longer needed")
+    value.save_record(manager, record, {"state": "CANCELLED"})
+    assert value.transition_demand(manager, participant, "WITHDRAWN", "No longer needed").state == "WITHDRAWN"
 
 
 @pytest.mark.parametrize("disabled", ["acquisition-items", "acquisition-catalogs"])

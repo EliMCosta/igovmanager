@@ -19194,11 +19194,11 @@ msgstr "Código duplicado."
 
 #, python-format
 msgid ""
-"Average days from the start of preparation to contracting of %(count)s "
-"procurements."
+"Average days from the earliest of registration, preparation and supplier "
+"selection to contracting of %(count)s procurements."
 msgstr ""
-"Promedio de días entre el inicio de la preparación y la contratación de "
-"%(count)s contrataciones."
+"Promedio de días entre el más antiguo de registro, preparación y selección "
+"del proveedor y la contratación de %(count)s contrataciones."
 
 #, python-format
 msgid ""

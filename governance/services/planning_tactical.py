@@ -557,7 +557,8 @@ def suggested_measurement(commitment, period, *, user, restricted=True):
             return None
         value = Decimal(sum(days)) / len(days)
         formula = _(
-            "Average days from the start of preparation to contracting of %(count)s procurements."
+            "Average days from the earliest of registration, preparation and supplier selection to contracting "
+            "of %(count)s procurements."
         ) % {"count": len(days)}
     elif source == m.IndicatorSystemSource.BUDGET_EXECUTION_PERCENT:
         # Year to date: approved earlier periods plus this period's own report, against the year's plan.
