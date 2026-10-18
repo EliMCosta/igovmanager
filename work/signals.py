@@ -293,18 +293,17 @@ def lock_graph_before_source_delete(sender, instance, **kwargs):
 
 @receiver(post_delete)
 def synchronize_deleted_source_responsibilities(sender, instance, **kwargs):
-    """A deleted source takes its open tasks with it: settle the people it named."""
+    """A deleted source takes its open tasks with it: settle the people it named once the delete commits, so
+    a cascade reconciles once, after its parent is gone."""
     label = instance._meta.label_lower
     if label not in RESPONSIBILITY_SOURCE_MODELS:
         return
     user_ids = _related_user_ids(instance)
     if label == "governance.contractassignment" and user_ids:
         user_ids.update(_renewal_fallback_user_ids(instance.contract_id))
-    if user_ids:
-        from .reconciliation import reconcile_responsibilities
+    from .reconciliation import reconcile_after_commit
 
-        if reconcile_responsibilities(user_ids)["failures"]:
-            _retry_reconciliation(label)
+    reconcile_after_commit(user_ids)
 
 
 # Monitoring updates and who owns the item each one updates.

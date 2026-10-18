@@ -610,15 +610,19 @@ def _open_review_tasks(user):
 
 @pytest.mark.locale("en")
 @pytest.mark.parametrize("through", ["page", "api"])
-def test_deleting_a_draft_review_closes_the_preparer_task(client, unit, user_factory, through):
+def test_deleting_a_draft_review_closes_the_preparer_task(
+    client, unit, user_factory, through, django_capture_on_commit_callbacks
+):
     inspector, _, contract, _ = _contract_case(unit, user_factory)
     review = _draft(contract, inspector)
     assert _open_review_tasks(inspector).count() == 1
     client.force_login(inspector)
-    if through == "page":
-        client.post(reverse("management:contract-review-delete", args=[review.pk]))
-    else:
-        client.delete(f"/api/v1/portfolio/contracts/performance-reviews/{review.pk}/")
+    # The task is settled once the delete commits.
+    with django_capture_on_commit_callbacks(execute=True):
+        if through == "page":
+            client.post(reverse("management:contract-review-delete", args=[review.pk]))
+        else:
+            client.delete(f"/api/v1/portfolio/contracts/performance-reviews/{review.pk}/")
     assert not ContractPerformanceReview.objects.filter(pk=review.pk).exists()
     assert not _open_review_tasks(inspector).exists()
 

@@ -57,3 +57,29 @@ def test_a_callback_that_ran_is_not_joined_again():
         second()
     assert second is not first
     assert [call.args[0] for call in sync.call_args_list] == [{1}, {2}]
+
+
+def test_deleted_sources_reconcile_their_people_once_after_commit(
+    unit, user_factory, django_capture_on_commit_callbacks
+):
+    from governance.models import Contract, ContractAssignment, Supplier
+
+    contract = Contract.objects.create(
+        number="DEL-1",
+        year=2026,
+        object="Service",
+        supplier=Supplier.objects.create(legal_name="S"),
+        unit=unit,
+    )
+    first, second = user_factory(), user_factory()
+    assignments = [
+        ContractAssignment.objects.create(contract=contract, role=role, user=user, name="Named")
+        for role, user in (("MANAGER", first), ("INSPECTOR", second))
+    ]
+    with patch("work.reconciliation.reconcile_responsibilities", return_value={"failures": 0}) as sync:
+        with django_capture_on_commit_callbacks() as callbacks:
+            for assignment in assignments:
+                assignment.delete()
+            assert not sync.called  # not row by row inside the delete
+    [users] = _run(callbacks)
+    assert {first.pk, second.pk} <= users
