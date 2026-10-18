@@ -494,11 +494,14 @@ class ContractObligation(TimeStampedUUIDModel):
         if not months or not self.due_date:
             return None
         # Every occurrence keeps the day of the first one, cut to the month's last day when it is shorter
-        # (31 Mar → 30 Jun → 30 Sep → 31 Dec; 30 Jan → 28 Feb → 30 Mar).
+        # (31 Mar → 30 Jun → 30 Sep → 31 Dec; 30 Jan → 28 Feb → 30 Mar). A first one at a month end stays
+        # at month end (30 Apr → 31 Jul; 28 Feb → 31 Mar).
         anchor = self
         while anchor.previous_occurrence_id:
             anchor = anchor.previous_occurrence
-        return self.due_date + relativedelta(months=months, day=(anchor.due_date or self.due_date).day)
+        first = anchor.due_date or self.due_date
+        day = 31 if (first + relativedelta(days=1)).day == 1 else first.day
+        return self.due_date + relativedelta(months=months, day=day)
 
     def schedule_next_occurrence(self):
         """A fulfilled recurring duty (guarantee, clearance certificate) comes back as the next pending one."""

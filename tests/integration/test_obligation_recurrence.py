@@ -99,7 +99,10 @@ def _fulfil(obligation):
         ("MONTHLY", date(2027, 1, 29), [date(2027, 2, 28), date(2027, 3, 29), date(2027, 4, 29)]),
         ("MONTHLY", date(2027, 12, 29), [date(2028, 1, 29), date(2028, 2, 29), date(2028, 3, 29)]),
         ("MONTHLY", date(2026, 1, 31), [date(2026, 2, 28), date(2026, 3, 31), date(2026, 4, 30)]),
-        ("ANNUAL", date(2027, 2, 28), [date(2028, 2, 28), date(2029, 2, 28)]),
+        # A first occurrence at a month end stays at month end.
+        ("QUARTERLY", date(2026, 4, 30), [date(2026, 7, 31), date(2026, 10, 31), date(2027, 1, 31)]),
+        ("MONTHLY", date(2027, 2, 28), [date(2027, 3, 31), date(2027, 4, 30), date(2027, 5, 31)]),
+        ("ANNUAL", date(2027, 2, 28), [date(2028, 2, 29), date(2029, 2, 28)]),
     ],
 )
 def test_recurrence_keeps_the_day_of_the_first_occurrence(unit, code, first, expected):
