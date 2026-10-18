@@ -408,6 +408,7 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 # committed while this request waited must not be written back to a draft.
                 lock_graph()
                 form.instance = SupplierEvaluation.objects.select_for_update().get(pk=evaluation.pk)
+                _check_action_unit(request.user, form.instance.unit_id, "update", *SUPPLIER_EVALUATION_ROLES)
                 _check_editable(form.instance, request.user)
                 form.full_clean()
             saved = form.save() if form.is_valid() else None

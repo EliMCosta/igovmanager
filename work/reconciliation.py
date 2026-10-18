@@ -140,17 +140,21 @@ def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:
             old_participants = {
                 int(value) for value in old_snapshot.get("participant_ids", []) if str(value).isdigit()
             }
+            old_followers = {
+                int(value) for value in old_snapshot.get("automatic_follower_ids", []) if str(value).isdigit()
+            }
             holder = existing.assignee_id if existing else None
             leads = [item for item in candidates if item["group"] != "follow"]
             primary = next((item for item in leads if item["_candidate_user_id"] == holder), None)
             if primary is None and leads:
                 primary = min(leads, key=lambda item: item["_candidate_user_id"])
             # Co-holders (two managers of one contract) share a key: the holder keeps the task while
-            # still a candidate, here or as a participant this partial run did not sync, so syncs no
-            # longer hand it back and forth and reset it; else the lowest id takes it.
+            # still a lead candidate, here or as a lead participant this partial run did not sync, so
+            # syncs no longer hand it back and forth and reset it; else the lowest id takes it. A
+            # follower who held a follow-up gives it up once leads exist.
             kept = primary is not None and (
                 primary["_candidate_user_id"] == holder
-                or (not full and holder in old_participants - affected_ids)
+                or (not full and holder in old_participants - old_followers - affected_ids)
             )
             if primary is None:
                 primary = min(candidates, key=lambda item: item["_candidate_user_id"])
@@ -163,9 +167,6 @@ def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:
             )
             current_followers = {
                 item["_candidate_user_id"] for item in candidates if item["group"] == "follow"
-            }
-            old_followers = {
-                int(value) for value in old_snapshot.get("automatic_follower_ids", []) if str(value).isdigit()
             }
             followers = current_followers if full else (old_followers - affected_ids) | current_followers
             if (

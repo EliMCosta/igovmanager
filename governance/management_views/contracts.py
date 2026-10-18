@@ -500,6 +500,7 @@ def contract_edit(request: HttpRequest, pk) -> HttpResponse:
             # addendum committed while this request waited, not to the one loaded above.
             lock_graph()
             contract = Contract.objects.select_for_update().get(pk=contract.pk)
+            _check_action_unit(request.user, contract.unit_id, "update", CapabilityCode.CONTRACTS_MANAGE)
             _require_open(contract)
         form = ContractForm(request.POST or None, instance=contract, user=request.user)
         _limit_form_units(
@@ -942,6 +943,13 @@ def _parsed_date(value: str):
         return None
 
 
+def _check_review_editable(review, user) -> None:
+    if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
+        raise PermissionDenied(gettext("Only editable monitoring records can be changed."))
+    if review.prepared_by_id != user.pk:
+        raise PermissionDenied(gettext("Only those who prepared the monitoring record can change it."))
+
+
 @capabilities_required(*CONTRACT_WRITE_ROLES)
 def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpResponse:
     contract = get_object_or_404(Contract, pk=pk)
@@ -966,10 +974,7 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
     )
     _require_open(contract)
     if review:
-        if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-            raise PermissionDenied(gettext("Only editable monitoring records can be changed."))
-        if review.prepared_by_id != request.user.pk:
-            raise PermissionDenied(gettext("Only those who prepared the monitoring record can change it."))
+        _check_review_editable(review, request.user)
     parameters = request.POST if request.method == "POST" else request.GET
     if "period_start" in parameters or "period_end" in parameters:
         period_start = _parsed_date(parameters.get("period_start"))
@@ -1018,23 +1023,32 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
             }
         )
     if request.method == "POST" and not reload_measurements and form.is_valid():
-        item = form.save(commit=False)
-        item.contract = contract
-        if review is None:
-            item.prepared_by = request.user
+        item = None
         try:
             with transaction.atomic():
                 lock_graph()
-                contract = item.contract = Contract.objects.select_for_update().get(pk=contract.pk)
+                contract = Contract.objects.select_for_update().get(pk=contract.pk)
                 _require_open(contract)
-                item.full_clean()
-                item.save()
-                form.save_m2m()
+                if review:
+                    # Re-read and validate again: the form saves every column, and a submit committed
+                    # while this request waited must not be written back to a draft.
+                    form.instance = ContractPerformanceReview.objects.select_for_update().get(pk=review.pk)
+                    _check_review_editable(form.instance, request.user)
+                    form.full_clean()
+                if form.is_valid():
+                    item = form.save(commit=False)
+                    item.contract = contract
+                    if review is None:
+                        item.prepared_by = request.user
+                    item.full_clean()
+                    item.save()
+                    form.save_m2m()
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
-            messages.success(request, gettext("Monitoring record saved as draft."))
-            return redirect("management:contract-detail", pk=contract.pk)
+            if item is not None:
+                messages.success(request, gettext("Monitoring record saved as draft."))
+                return redirect("management:contract-detail", pk=contract.pk)
     return render(
         request,
         "management/form.html",

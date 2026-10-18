@@ -19,6 +19,7 @@ from governance.services.contracts import close_contract
 from tests.support.client import refused_post
 from tests.support.contract_integrity import contract_case as _contract_case
 from tests.support.contract_integrity import financial_entry
+from tests.support.contract_integrity import measured_contract as _measured_contract
 from tests.support.lock_order import (
     GRAPH_LOCK,
     advisory,
@@ -29,6 +30,7 @@ from tests.support.lock_order import (
 )
 
 contract_case = _contract_case
+measured_contract = _measured_contract
 pytestmark = [pytest.mark.django_db, pytest.mark.locale("en")]
 TODAY = timezone.localdate()
 TOPOLOGY_LOCK = 734_821_048
@@ -234,6 +236,17 @@ def test_budget_and_monetary_writes_request_the_graph_before_their_rows(unit):
         settings.organization_name = "Renamed organization"
         settings.save()
 
+    def instrument():
+        # A monetary model with no lock of its own: only TimeStampedUUIDModel.save orders it.
+        supplier = m.Supplier.objects.create(legal_name="Instrument supplier")
+        contract = m.Contract.objects.create(
+            number="LOCK-1", year=2026, object="Service", supplier=supplier, unit=unit
+        )
+        with requested_in_order(
+            advisory(GRAPH_LOCK), row_lock("governance_governancesettings"), "instrument: settings row"
+        ):
+            m.ContractInstrument.objects.create(contract=contract, instrument_type="ORIGINAL", sequence=0)
+
     for table, write in (
         ("governance_budgetappropriation", lambda: _movement(first, kind="TRANSFER", target=second)),
         ("governance_budgetappropriation", edit),
@@ -242,6 +255,7 @@ def test_budget_and_monetary_writes_request_the_graph_before_their_rows(unit):
     ):
         with requested_in_order(advisory(GRAPH_LOCK), row_lock(table), f"{table} row before the graph"):
             write()
+    instrument()
 
 
 @pytest.mark.postgres
@@ -284,3 +298,38 @@ def test_opposite_topology_edges_saved_together_cannot_form_a_cycle():
         opposite,
     )
     assert m.TopologyEdge.objects.count() == 1
+
+
+def test_a_monitoring_record_edit_does_not_revert_a_submit_committed_while_it_waited(
+    client, measured_contract
+):
+    from tests.support.contract_integrity import month_period
+
+    actor, contract, current, _ = measured_contract
+    review = m.ContractPerformanceReview.objects.create(
+        contract=contract,
+        prepared_by=actor,
+        **month_period(current.period_start),
+        summary="Draft",
+        gross_amount=Decimal("1000"),
+        recommendation="ACCEPT",
+    )
+
+    def submit():
+        m.ContractPerformanceReview.objects.filter(pk=review.pk).update(state="REVIEW")
+
+    client.force_login(actor)
+    with commits_while_waiting_for_the_graph(submit, "governance.management_views.contracts"):
+        response = client.post(
+            reverse("management:contract-review-edit", args=[contract.pk, review.pk]),
+            {
+                "kind": "PERIODIC",
+                **{key: value.isoformat() for key, value in month_period(current.period_start).items()},
+                "summary": "Edited while it was submitted",
+                "gross_amount": "1000",
+                "recommendation": "ACCEPT",
+                "measurements": [str(current.pk)],
+            },
+        )
+    assert refused_post(response), response
+    assert "Only editable monitoring records can be changed." in _messages(response)

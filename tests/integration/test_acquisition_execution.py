@@ -943,3 +943,29 @@ def test_an_acceptance_task_shared_by_two_managers_keeps_its_holder_across_syncs
             "Waiting for the supplier's acceptance term",
         ), user_ids
         assert set(task.source_snapshot["participant_ids"]) == {manager.pk, second.pk}
+
+
+def test_a_follower_holding_the_acceptance_task_gives_it_to_a_manager_once_leads_sync(
+    reviewer, manager, item, instrument, user_factory, unit
+):
+    from governance.models import ContractAssignment
+    from work.models import Task
+    from work.reconciliation import reconcile_responsibilities
+
+    ContractAssignment.objects.create(contract=item.contract, role="MANAGER", name="Marco", user=manager)
+    formalize(manager, item, instrument)
+    key = f"contratos:{receipt(reviewer, item).pk}:accept"
+    tasks = Task.objects.filter(source_snapshot__responsibility_key=key)
+    # The task was built from a follower's row (no lead synced then): the follower holds it.
+    follower = user_factory(role=None, username="fay.follower")
+    task = tasks.get()
+    snapshot = {
+        **task.source_snapshot,
+        "participant_ids": [manager.pk, follower.pk],
+        "automatic_follower_ids": [follower.pk],
+    }
+    tasks.update(assignee=follower, source_snapshot=snapshot)
+
+    reconcile_responsibilities({manager.pk})  # a partial run that does not sync the follower
+
+    assert tasks.get().assignee == manager

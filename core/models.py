@@ -23,7 +23,8 @@ from .localization import default_time_zone
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
-# Lock order: 049 access -> 061 architecture -> 057 task graph -> {060 releases, 047 audit, rows}.
+# Lock order: 049 access -> 061 architecture -> 057 task graph -> {060 releases, 048 topology closure, 047 audit,
+# rows}.
 TASK_GRAPH_LOCK = 734_821_057
 
 

@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from django.contrib.auth import get_user_model
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import connection, transaction
+from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
@@ -23,7 +23,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from core.localization import localized_choice_label
-from core.models import TASK_GRAPH_LOCK, CapabilityCode
+from core.models import CapabilityCode, lock_task_graph
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
     action_capability_candidates,
@@ -70,9 +70,7 @@ def lock_graph():
     # skipping it for source saves only moved the wait to the audit-chain lock (AuditEvent.append,
     # also global until commit) and cut total throughput. Per-project locks pay off only once the
     # audit chain stops serializing writes.
-    if connection.vendor == "postgresql":
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [TASK_GRAPH_LOCK])
+    lock_task_graph()
 
 
 def require_manager(actor, project):
