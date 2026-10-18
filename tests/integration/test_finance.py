@@ -4,6 +4,7 @@ from decimal import Decimal
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone, translation
 
@@ -802,6 +803,48 @@ def test_recorded_entries_are_corrected_only_by_reversal(unit, client, user_fact
         _direct(supplier, appropriation, "COMMITMENT", "10", "NE-2")
 
 
+def test_the_database_keeps_the_values_of_a_recorded_entry_and_takes_text_edits(unit):
+    appropriation = _appropriation(unit)
+    supplier = m.Supplier.objects.create(legal_name="Direct supplier")
+    other = m.Supplier.objects.create(legal_name="Other supplier")
+    entry = _direct(supplier, appropriation, "COMMITMENT", "100", "NE-1")
+    rows = m.FinancialEntry._base_manager.filter(pk=entry.pk)
+    for change in (
+        {"amount": Decimal("50")},
+        {"entry_type": "PAYMENT"},
+        {"fiscal_year": YEAR - 1},
+        {"occurred_on": date(YEAR - 1, 12, 31)},
+        {"supplier": other},
+        {"created_at": timezone.now()},
+    ):
+        with pytest.raises(IntegrityError, match="Ledger record is immutable"), transaction.atomic():
+            rows.update(**change)
+    rows.update(
+        description="Annual subscription",
+        reference="NE-1A",
+        process_reference="CASE-1",
+        notes="Document number checked",
+        updated_at=timezone.now(),
+    )
+    entry.refresh_from_db()
+    assert (entry.amount, entry.supplier, entry.reference) == (Decimal("100"), supplier, "NE-1A")
+
+
+@pytest.mark.postgres
+def test_the_database_never_removes_a_recorded_entry(unit):
+    entry = _direct(
+        m.Supplier.objects.create(legal_name="Direct supplier"),
+        _appropriation(unit),
+        "COMMITMENT",
+        "100",
+        "NE-1",
+    )
+    rows = m.FinancialEntry._base_manager.filter(pk=entry.pk)
+    with pytest.raises(IntegrityError, match="Ledger record is immutable"), transaction.atomic():
+        rows._raw_delete(rows.db)
+    assert rows.exists()
+
+
 def test_closed_contracts_settle_but_take_no_new_commitments(unit):
     contract = _contract(unit)
     financial_entry(contract, "COMMITMENT", "100", "NE-1")
@@ -1441,8 +1484,19 @@ def test_an_entry_cannot_be_charged_to_a_later_fiscal_year_than_its_date(unit):
 
 
 def test_a_recorded_entry_of_a_later_fiscal_year_still_takes_a_text_edit(unit):
-    entry = financial_entry(_contract(unit, number="LEGACY-1"), "COMMITMENT", "10", "NE-L")
-    m.FinancialEntry.objects.filter(pk=entry.pk).update(fiscal_year=YEAR + 1)
+    # Recorded before the rule: written without the model's checks.
+    (entry,) = m.FinancialEntry.objects.bulk_create(
+        [
+            m.FinancialEntry(
+                contract=_contract(unit, number="LEGACY-1"),
+                entry_type="COMMITMENT",
+                amount=Decimal("10"),
+                reference="NE-L",
+                occurred_on=TODAY,
+                fiscal_year=YEAR + 1,
+            )
+        ]
+    )
     entry.refresh_from_db()
     entry.notes = "Corrected note"
     entry.save()

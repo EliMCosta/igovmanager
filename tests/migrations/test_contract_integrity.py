@@ -79,3 +79,49 @@ def test_contract_integrity_upgrade_preserves_entries_evaluations_and_identity_g
                 entries.filter(pk=entry.pk).update(id=uuid4())
     finally:
         MigrationExecutor(connection).migrate(leaves)
+
+
+def ledger_guarded_tables():
+    with connection.cursor() as cursor:
+        if connection.vendor == "postgresql":
+            cursor.execute(
+                "SELECT c.relname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid "
+                "WHERE t.tgname = 'govtic_ledger_guard'"
+            )
+        else:
+            cursor.execute(
+                "SELECT tbl_name FROM sqlite_master WHERE type = 'trigger' AND name LIKE '%_ledger_immutable'"
+            )
+        return {row[0] for row in cursor.fetchall()}
+
+
+def test_ledger_guards_follow_their_migration_and_return_after_a_table_rebuild():
+    from django.apps import apps
+
+    from core.database_protection import LEDGER_TABLES, ensure_identity_triggers
+
+    leaves = MigrationExecutor(connection).loader.graph.leaf_nodes()
+    assert ledger_guarded_tables() == set(LEDGER_TABLES)
+    try:
+        # A SQLite table rebuild drops the table's triggers; the identity step of that migration restores them.
+        quote = connection.ops.quote_name
+        with connection.cursor() as cursor:
+            if connection.vendor == "postgresql":
+                cursor.execute("DROP TRIGGER govtic_ledger_guard ON governance_financialentry")
+            else:
+                cursor.execute(f"DROP TRIGGER {quote('governance_financialentry_ledger_immutable')}")
+        assert "governance_financialentry" not in ledger_guarded_tables()
+        with connection.schema_editor() as editor:
+            ensure_identity_triggers().code(apps, editor)
+        assert ledger_guarded_tables() == set(LEDGER_TABLES)
+
+        # Below the ledger migration, reversing later schema changes restores identity guards only.
+        targets = [(app, migration) for app, migration in leaves if app != "governance"]
+        MigrationExecutor(connection).migrate(
+            [*targets, ("governance", "0092_alter_contractperformancereview_gross_amount")]
+        )
+        assert not ledger_guarded_tables()
+        assert "governance_financialentry" in protected_tables()
+    finally:
+        MigrationExecutor(connection).migrate(leaves)
+    assert ledger_guarded_tables() == set(LEDGER_TABLES)

@@ -1,10 +1,11 @@
 import re
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from uuid import uuid4  # runtime-only uses; never in parametrize (breaks xdist collection)
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import translation
 
@@ -143,6 +144,35 @@ def test_quantity_caps_idempotency_and_reversal(actor, item, instrument):
         entry.save()
     with pytest.raises(ValidationError):
         item.consumptions.update(quantity=0)
+
+
+def _ledger_records(actor, manager, item, instrument):
+    terms = formalize(actor, item, instrument)
+    first = receipt(actor, item)
+    acceptance = service.accept(manager, item, first, command(evidence="Acceptance term"))
+    operation = service.operate(actor, item, command(status="SUSPENDED", effective_on=date(2026, 1, 11)))
+    return [terms, item.contract.acquisition_ceilings.get(), operation, first, acceptance]
+
+
+def test_the_database_keeps_confirmed_acquisition_records(actor, manager, item, instrument):
+    for record in _ledger_records(actor, manager, item, instrument):
+        rows = type(record)._base_manager.filter(pk=record.pk)
+        for change in ({"reason": "Rewritten"}, {"updated_at": record.updated_at + timedelta(days=1)}):
+            with pytest.raises(IntegrityError, match="Ledger record is immutable"), transaction.atomic():
+                rows.update(**change)
+    receipt_rows = AcquisitionConsumption._base_manager.filter(item=item)
+    with pytest.raises(IntegrityError, match="Ledger record is immutable"), transaction.atomic():
+        receipt_rows.update(quantity=9)
+    assert receipt_rows.get().quantity == 2
+
+
+@pytest.mark.postgres
+def test_the_database_never_removes_confirmed_acquisition_records(actor, manager, item, instrument):
+    for record in reversed(_ledger_records(actor, manager, item, instrument)):
+        rows = type(record)._base_manager.filter(pk=record.pk)
+        with pytest.raises(IntegrityError, match="Ledger record is immutable"), transaction.atomic():
+            rows._raw_delete(rows.db)
+        assert rows.exists()
 
 
 def test_shared_ceiling_and_retroactive_limits(actor, item, instrument):

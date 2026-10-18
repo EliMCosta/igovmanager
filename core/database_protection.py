@@ -3,9 +3,23 @@
 SQLite rebuilds a table on most field changes and drops its triggers; new tables start without one.
 Migrations that add tables or alter fields finish with ``ensure_identity_triggers`` and start with
 ``ensure_identity_triggers(reverse=True)`` to restore protection after reversing their schema changes.
+Both also restore the ledger guards once their migration is applied.
 """
 
 from django.db import migrations
+from django.db.migrations.recorder import MigrationRecorder
+
+# Append-only ledgers: table -> columns a recorded row may still change. Corrections are new rows.
+LEDGER_TABLES = {
+    "governance_financialentry": ("description", "reference", "process_reference", "notes", "updated_at"),
+    "governance_acquisitionsupplyterms": (),
+    "governance_acquisitioncontractceiling": (),
+    "governance_acquisitionoperation": (),
+    "governance_acquisitionconsumption": (),
+    "governance_acquisitionacceptance": (),
+}
+LEDGER_MIGRATION = ("governance", "0098_ledger_guards")
+LEDGER_MESSAGE = "Ledger record is immutable; record a reversal or correction"
 
 
 def _install_missing(apps, schema_editor):
@@ -44,6 +58,73 @@ def _install_missing(apps, schema_editor):
                 f"CREATE TRIGGER {quote(table + '_identity_immutable')} BEFORE UPDATE ON {quote(table)} "
                 f"FOR EACH ROW WHEN {condition} BEGIN SELECT RAISE(ABORT, 'Record identifier is immutable'); END"
             )
+    if LEDGER_MIGRATION in MigrationRecorder(connection).applied_migrations():
+        install_ledger_guards(apps, schema_editor)
+
+
+def install_ledger_guards(apps, schema_editor):
+    """Refuse changes to recorded ledger values, and on PostgreSQL removals too.
+
+    SQLite (the test database) keeps deletes: its flush empties tables with DELETE, PostgreSQL's with TRUNCATE.
+    A later migration that must rewrite ledger values runs ``drop_ledger_guards`` first; its identity step
+    restores them.
+    """
+    connection = schema_editor.connection
+    postgresql = connection.vendor == "postgresql"
+    quote = schema_editor.quote_name
+    with connection.cursor() as cursor:
+        if postgresql:
+            cursor.execute(
+                "SELECT c.relname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid "
+                "WHERE t.tgname = 'govtic_ledger_guard'"
+            )
+        else:
+            cursor.execute(
+                "SELECT tbl_name FROM sqlite_master WHERE type = 'trigger' AND name LIKE '%_ledger_immutable'"
+            )
+        guarded = {row[0] for row in cursor.fetchall()}
+        existing = set(connection.introspection.table_names(cursor))
+    if postgresql:
+        # Whole-row comparison: no trigger depends on a column, and new columns are ledger values.
+        schema_editor.execute(f"""CREATE OR REPLACE FUNCTION govtic_ledger_guard() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            DECLARE editable text[] := COALESCE(TG_ARGV, '{{}}');
+            BEGIN
+                IF TG_OP = 'DELETE' OR (to_jsonb(NEW) - editable) IS DISTINCT FROM (to_jsonb(OLD) - editable) THEN
+                    RAISE EXCEPTION '{LEDGER_MESSAGE}' USING ERRCODE = '23514';
+                END IF;
+                RETURN NEW;
+            END; $$""")
+    for model in apps.get_models():
+        table = model._meta.db_table
+        if table not in LEDGER_TABLES or table in guarded or table not in existing:
+            continue
+        editable = LEDGER_TABLES[table]
+        if postgresql:
+            schema_editor.execute(
+                f"CREATE TRIGGER govtic_ledger_guard BEFORE UPDATE OR DELETE ON {quote(table)} FOR EACH ROW "
+                f"EXECUTE FUNCTION govtic_ledger_guard({', '.join(repr(column) for column in editable)})"
+            )
+        else:
+            condition = " OR ".join(
+                f"NEW.{quote(field.column)} IS NOT OLD.{quote(field.column)}"
+                for field in model._meta.concrete_fields
+                if field.column not in editable
+            )
+            schema_editor.execute(
+                f"CREATE TRIGGER {quote(table + '_ledger_immutable')} BEFORE UPDATE ON {quote(table)} "
+                f"FOR EACH ROW WHEN {condition} BEGIN SELECT RAISE(ABORT, '{LEDGER_MESSAGE}'); END"
+            )
+
+
+def drop_ledger_guards(apps, schema_editor):
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute("DROP FUNCTION IF EXISTS govtic_ledger_guard() CASCADE")
+        return
+    for table in LEDGER_TABLES:
+        schema_editor.execute(
+            f"DROP TRIGGER IF EXISTS {schema_editor.quote_name(table + '_ledger_immutable')}"
+        )
 
 
 def ensure_identity_triggers(*, reverse=False):
