@@ -1268,7 +1268,9 @@ def test_contract_page_flags_a_deactivated_designated_user(client, contract, use
 
 @pytest.mark.django_db
 @pytest.mark.locale("en")
-def test_designation_changes_hand_the_renewal_task_to_and_from_the_unit_managers(contract, user_factory):
+def test_designation_changes_hand_the_renewal_task_to_and_from_the_unit_managers(
+    contract, user_factory, django_capture_on_commit_callbacks
+):
     """Saving a designation syncs the unit's contract managers too, not only the people on the row."""
     from work.models import TERMINAL_TASK_STATUSES, Task
 
@@ -1296,8 +1298,9 @@ def test_designation_changes_hand_the_renewal_task_to_and_from_the_unit_managers
     # The first reachable designation takes it back from the manager.
     ContractAssignment.objects.create(contract=contract, role="INSPECTOR", name="Second", user=second)
     assert participants() == {second.pk}
-    # Deleting it hands the task back to the manager.
-    ContractAssignment.objects.filter(role="INSPECTOR").delete()
+    # Deleting it hands the task back to the manager once the delete commits.
+    with django_capture_on_commit_callbacks(execute=True):
+        ContractAssignment.objects.filter(role="INSPECTOR").delete()
     assert participants() == {unit_manager.pk}
 
 
