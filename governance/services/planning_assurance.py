@@ -948,7 +948,7 @@ def procurement_issues(procurement, state=None):
         # The pipeline spreads an allocation within its own year from the expected start: none would show.
         # Allocations are fixed from supplier selection on, so only earlier states are asked to fix it.
         if (
-            procurement.state in {"PLANNED", "PREPARATION"}
+            state in {"PLANNED", "PREPARATION"}
             and procurement.expected_start
             and row.fiscal_year < procurement.expected_start.year
         ):

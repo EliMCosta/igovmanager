@@ -2040,6 +2040,19 @@ def test_an_allocation_before_the_expected_start_year_is_flagged(planning_case):
     assert [issue for issue in assurance.procurement_issues(record) if flag in issue]
 
 
+def test_an_allocation_before_the_expected_start_year_blocks_supplier_selection(planning_case):
+    from governance.services import planning_value as value
+
+    manager, record, year = _procurement_with_lots(planning_case)
+    _grant_every_capability(manager)
+    m.PlanningProcurement.objects.filter(pk=record.pk).update(expected_start=date(year + 1, 3, 1))
+    record.refresh_from_db()
+    # The last moment to fix it: allocations are fixed from supplier selection on.
+    with pytest.raises(ValidationError, match="falls before the expected contract start"):
+        value.save_record(manager, record, {"state": "SELECTION"})
+    assert m.PlanningProcurement.objects.get(pk=record.pk).state != "SELECTION"
+
+
 def _grant_every_capability(user):
     role = AccessRole.objects.create(code="W33_ALL", name="Every capability")
     role.capabilities.set(Capability.objects.all())

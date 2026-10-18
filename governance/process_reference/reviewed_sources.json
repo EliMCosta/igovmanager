@@ -456,7 +456,7 @@
     "governance/services/planning_assurance.py#complete_assessment": "cc85ca43ce2a2428642fb224fea230ffe11341c89a83d06d256eaed9415a80ec",
     "governance/services/planning_assurance.py#delete_allocation": "247d67787a726636ca5b7c212cc37d26154661da618bba7f8baeb7b310eecaa6",
     "governance/services/planning_assurance.py#plan_issues": "2844d1c3ec3ecda24f1414f786a58502c73fa3bdb0e2c37e00b27500b2c6f462",
-    "governance/services/planning_assurance.py#procurement_issues": "bff7c6d743f38e66b3b2bb49ad0caf41100d7b29e2bd1fc02ac3296ec1fa401e",
+    "governance/services/planning_assurance.py#procurement_issues": "4d4de992b82fcda3f8309c474638ffeb1bae3da3c1c86d820891e92de8cef489",
     "governance/services/planning_assurance.py#require_procurement": "7240daff3ce73e68a8a58281db068c53b5e6c18c47cf29ae4bd933934fe4cb4d",
     "governance/services/planning_assurance.py#save_allocation": "304447ca33e3fca49561077394261293749037e8ebfcac39395487eccffb49ab",
     "governance/services/planning_assurance.py#save_assessment": "62f3cd2941860d33abba828246236fd699ceb695d30e56b4decd1a5630539d0c"
@@ -517,7 +517,7 @@
   "procurement-flow": {
     "governance/flow_types.py#ProcurementFlow": "bea0c3d2ab11264545e116ae2a0981c80e80c5419bc6e52cc8f4530c3772c9fb",
     "governance/planning_value_models.py#PlanningProcurement": "864d3e72ba30b875d4707f321deab719025306cd2faf643bae1df7e7c6e5b350",
-    "governance/services/planning_assurance.py#procurement_issues": "bff7c6d743f38e66b3b2bb49ad0caf41100d7b29e2bd1fc02ac3296ec1fa401e",
+    "governance/services/planning_assurance.py#procurement_issues": "4d4de992b82fcda3f8309c474638ffeb1bae3da3c1c86d820891e92de8cef489",
     "governance/services/planning_assurance.py#require_procurement": "7240daff3ce73e68a8a58281db068c53b5e6c18c47cf29ae4bd933934fe4cb4d",
     "governance/services/planning_assurance.py#save_allocation": "304447ca33e3fca49561077394261293749037e8ebfcac39395487eccffb49ab",
     "governance/services/planning_value.py#_conclude_procurement": "2f0174ee9b166d99ae316e5f19c03a9f0aadf98ac097f17fe9d247c6fa696873",
