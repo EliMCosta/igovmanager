@@ -101,7 +101,8 @@
             {% url 'management:contract-review-return' item.pk as return_url %}
             {% url 'management:contract-review-approve' item.pk as approve_url %}
             {% url 'management:contract-review-reassign' item.pk as reassign_url %}
-            {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url return_to_list=True csrf_token=csrf_token only %}
+            {% url 'management:contract-review-reassign-preparer' item.pk as reassign_preparer_url %}
+            {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url reassign_preparer_url=reassign_preparer_url return_to_list=True csrf_token=csrf_token only %}
           </td>
         </tr>
       {% empty %}

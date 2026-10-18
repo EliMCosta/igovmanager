@@ -70,5 +70,26 @@
         </form>
       </details>
     {% endif %}
+    {% if workflow.can_reassign_preparer and reassign_preparer_url %}
+      <details class="workflow-action">
+        <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Change preparer" %}</summary>
+        <form method="post" action="{% scope_link %}{{ reassign_preparer_url }}{% endscope_link %}" class="workflow-popover">
+          {% csrf_token %}
+          {% if return_to_list %}<input type="hidden" name="return_to" value="list">{% endif %}
+          <label class="ui-label">{% translate "New preparer" %}
+            <select class="ui-select" name="preparer" required>
+              <option value="">{% translate "Select" %}</option>
+              {% for preparer in workflow.preparer_choices %}
+                <option value="{{ preparer.pk }}">{{ preparer.get_full_name|default:preparer.username }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label class="ui-label">{% translate "Reason for reassignment" %}
+            <textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea>
+          </label>
+          <button class="ui-button ui-button-small ui-button-secondary">{% translate "Confirm reallocation" %}</button>
+        </form>
+      </details>
+    {% endif %}
   </div>
 </div>

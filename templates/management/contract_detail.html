@@ -480,7 +480,8 @@
               {% url 'management:contract-review-return' item.pk as return_url %}
               {% url 'management:contract-review-approve' item.pk as approve_url %}
               {% url 'management:contract-review-reassign' item.pk as reassign_url %}
-              {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url csrf_token=csrf_token only %}
+              {% url 'management:contract-review-reassign-preparer' item.pk as reassign_preparer_url %}
+              {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url reassign_preparer_url=reassign_preparer_url csrf_token=csrf_token only %}
               {% if item.workflow.can_edit %}{% module_link "management:contract-review-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:contract-review-delete' item.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Delete this monitoring record?" %}">{% translate "Delete" %}</button></form>{% endmodule_link %}{% endif %}
               {% if can_record_financial and item.state == 'APPROVED' %}{% if item.unrecognized > 0 %}{% module_link "management:financial-create" %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}?review={{ item.pk }}{% endscope_link %}">{% translate "Record settlement" %}</a>{% endmodule_link %}{% else %}<span class="text-sm text-muted">{% translate "Accepted amount recognized" %}</span>{% endif %}{% endif %}
             </td>

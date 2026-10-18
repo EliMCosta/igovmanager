@@ -17,6 +17,7 @@ from core.review import (
     record_transition,
     request_subject,
     require_assigned_reviewer,
+    reviewer_queryset,
     settle_own_requests,
     settle_requests,
     validate_reviewer,
@@ -1450,6 +1451,61 @@ def reassign_contract_review(
         actor,
         "REASSIGN",
         metadata={"from": previous_id, "to": reviewer.pk, "reason": reason},
+    )
+    return review
+
+
+@transaction.atomic
+def reassign_contract_preparer(
+    review: ContractPerformanceReview, actor, preparer, *, reason: str
+) -> ContractPerformanceReview:
+    """Hand a draft or returned monitoring record to another preparer, who takes over its task."""
+    lock_graph()
+    review = (
+        ContractPerformanceReview.objects.select_for_update(of=("self",))
+        .select_related("contract")
+        .get(pk=review.pk)
+    )
+    if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
+        raise ValidationError(gettext("Only a draft or returned monitoring record can change its preparer."))
+    if not any(
+        has_action_capability(actor, role, "reassign", unit_id=str(review.contract.unit_id))
+        for role in CONTRACT_REVIEW_ROLES
+    ):
+        raise ValidationError(gettext("You do not have the permission to reassign the revision."))
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Give the reason for the reassignment."))
+    if (
+        preparer is None
+        or not reviewer_queryset(roles=CONTRACT_REVIEW_ROLES, unit_id=review.contract.unit_id)
+        .filter(pk=preparer.pk)
+        .exists()
+    ):
+        raise ValidationError(gettext("The selected preparer is not eligible in this scope."))
+    if review.prepared_by_id == preparer.pk:
+        raise ValidationError(gettext("Select a different preparer from the current one."))
+    _ensure_contract_measurements_visible(review, actor)
+    _ensure_contract_measurements_visible(review, preparer)
+    previous_id = review.prepared_by_id
+    review.prepared_by = preparer
+    review.save(update_fields=["prepared_by", "updated_at"])
+    notify(
+        preparer,
+        key=f"contract-review-preparer-reassigned:{review.pk}:{review.updated_at.isoformat()}:{preparer.pk}",
+        title=format_lazy(
+            gettext_lazy("Monitoring record assigned for preparation: {value0}"),
+            value0=f"{review.contract.display_number}",
+        ),
+        message=reason,
+        link=reverse("management:contract-detail", kwargs={"pk": review.contract_id}),
+        about=review,
+    )
+    record_transition(
+        review,
+        actor,
+        "REASSIGN_PREPARER",
+        metadata={"from": previous_id, "to": preparer.pk, "reason": reason},
     )
     return review
 

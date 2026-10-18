@@ -1088,6 +1088,7 @@ def continuity_improvement(exercise, actor):
 @transaction.atomic
 def prepare_contract_review(*, actor, agreement, reference_month, gross_amount, recommendation, notes):
     from governance.models import Contract, ContractPerformanceReview, IndicatorMeasurement, MonitoringKind
+    from governance.services.contracts import ensure_contract_open
     from governance.services.oversight import CONTRACT_WRITE_ROLES, _contract_review_totals, _require_action
 
     require(actor, agreement, "read")
@@ -1105,7 +1106,7 @@ def prepare_contract_review(*, actor, agreement, reference_month, gross_amount, 
         )
     _require_action(actor, CONTRACT_WRITE_ROLES, "create", agreement.unit_id)
     lock_graph()
-    Contract.objects.select_for_update().get(pk=agreement.contract_id)
+    ensure_contract_open(Contract.objects.select_for_update().get(pk=agreement.contract_id))
     # Agreement-driven monitoring is periodic over the calendar month.
     period_start = reference_month.replace(day=1)
     period_end = (period_start + timedelta(days=32)).replace(day=1) - timedelta(days=1)

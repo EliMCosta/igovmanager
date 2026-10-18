@@ -31,9 +31,14 @@ from governance.services.oversight import (
     submit_contract_review,
     submit_measurement,
 )
+from tests.support import releases as release_fixtures
 from tests.support.contract_integrity import month_period
 from tests.support.governance_oversight import reference
 from tests.support.planning_helpers import plan_execution
+
+release_actor = release_fixtures.release_actor
+release_reviewer = release_fixtures.release_reviewer
+release_setup = release_fixtures.release_setup
 
 pytestmark = pytest.mark.django_db
 
@@ -370,7 +375,9 @@ def test_api_still_deletes_a_draft_contract_review_in_an_open_contract(client, u
 def _review_post(measurement, **extra):
     return {
         "kind": "PERIODIC",
-        **{key: value.isoformat() for key, value in month_period(timezone.localdate().replace(day=1)).items()},
+        **{
+            key: value.isoformat() for key, value in month_period(timezone.localdate().replace(day=1)).items()
+        },
         "summary": "Corrected analysis",
         "gross_amount": "1000",
         "recommendation": AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION,
@@ -385,7 +392,8 @@ def test_unusable_gross_value_is_a_form_error_not_a_server_error(client, unit, u
     measurement = _approved_measurement(indicator, inspector, approver, value=Decimal("90.00"))
     client.force_login(inspector)
     response = client.post(
-        reverse("management:contract-review-create", args=[contract.pk]), _review_post(measurement, gross_amount=gross)
+        reverse("management:contract-review-create", args=[contract.pk]),
+        _review_post(measurement, gross_amount=gross),
     )
     assert response.status_code == 200
     assert "gross_amount" in response.context["form"].errors
@@ -420,7 +428,9 @@ def test_negative_gross_value_through_the_api_names_the_field(client, unit, user
 
 
 def test_returned_review_can_lower_its_gross_value_below_the_old_deduction(client, unit, user_factory):
-    inspector, approver, contract, indicator = _contract_case(unit, user_factory, missed_percent=Decimal("30.00"))
+    inspector, approver, contract, indicator = _contract_case(
+        unit, user_factory, missed_percent=Decimal("30.00")
+    )
     measurement = _approved_measurement(indicator, inspector, approver, value=Decimal("90.00"))
     review = _review(contract, inspector, measurement)
     submit_contract_review(review, inspector, approver)
@@ -466,3 +476,140 @@ def test_error_keyed_to_a_field_the_form_lacks_becomes_a_form_error(form_class, 
     assert (form.non_field_errors()[-2], form.non_field_errors()[-1]) == ("Not on this form.", "Whole form.")
     assert form.errors[present][-1] == "Stays here."
     assert absent not in form.errors
+
+
+@pytest.mark.locale("en")
+def test_service_agreement_cannot_prepare_monitoring_on_a_closed_contract(release_setup, unit):
+    from governance.services import service_management as services
+    from governance.services.oversight import approve_measurement, submit_measurement
+    from tests.support.releases import make_agreement, observation_values
+
+    s = release_setup
+    supplier = Supplier.objects.create(legal_name="Service supplier")
+    contract = Contract.objects.create(
+        number="SERVICE-9", year=2026, object="Service provision", supplier=supplier, unit=unit
+    )
+    agreement = make_agreement(s, unit, contract=contract)
+    values = observation_values(s, unit, agreement, availability=Decimal("99.90"), resolution_minutes=80)
+    values["quality"], values["response_minutes"] = "COMPLETE", 10
+    record = services.ingest_observation(actor=s["actor"], values=values)
+    plan_execution(indicator=agreement.indicator)
+    submit_measurement(record.measurement, s["actor"], s["reviewer"])
+    approve_measurement(record.measurement, s["reviewer"])
+    Contract.objects.filter(pk=contract.pk).update(status="CLOSED", active=False)
+    agreement.refresh_from_db()
+    with pytest.raises(ValidationError, match="Closed contracts are read-only"):
+        services.prepare_contract_review(
+            actor=s["actor"],
+            agreement=agreement,
+            reference_month=timezone.localdate().replace(day=1),
+            gross_amount=Decimal("100"),
+            recommendation="ACCEPT",
+            notes="Review imported service evidence",
+        )
+    assert not ContractPerformanceReview.objects.filter(contract=contract).exists()
+
+
+def _draft(contract, preparer, **values):
+    return ContractPerformanceReview.objects.create(
+        contract=contract,
+        **month_period(timezone.localdate().replace(day=1)),
+        prepared_by=preparer,
+        summary="Draft.",
+        gross_amount=Decimal("1000.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT,
+        **values,
+    )
+
+
+def _open_review_tasks(user):
+    from work.models import TERMINAL_TASK_STATUSES, Task
+
+    return Task.objects.filter(assignee=user, title__startswith="Monitoring record").exclude(
+        status__in=TERMINAL_TASK_STATUSES
+    )
+
+
+@pytest.mark.locale("en")
+@pytest.mark.parametrize("through", ["page", "api"])
+def test_deleting_a_draft_review_closes_the_preparer_task(client, unit, user_factory, through):
+    inspector, _, contract, _ = _contract_case(unit, user_factory)
+    review = _draft(contract, inspector)
+    assert _open_review_tasks(inspector).count() == 1
+    client.force_login(inspector)
+    if through == "page":
+        client.post(reverse("management:contract-review-delete", args=[review.pk]))
+    else:
+        client.delete(f"/api/v1/portfolio/contracts/performance-reviews/{review.pk}/")
+    assert not ContractPerformanceReview.objects.filter(pk=review.pk).exists()
+    assert not _open_review_tasks(inspector).exists()
+
+
+@pytest.mark.locale("en")
+@pytest.mark.parametrize("state", ["DRAFT", "RETURNED"])
+def test_preparer_can_be_reassigned_and_takes_the_task(unit, user_factory, state):
+    from governance.services.oversight import reassign_contract_preparer
+
+    inspector, approver, contract, _ = _contract_case(unit, user_factory)
+    successor = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    review = _draft(contract, inspector, state=state)
+    reassign_contract_preparer(review, approver, successor, reason="The preparer left the team.")
+    review.refresh_from_db()
+    assert review.prepared_by_id == successor.pk
+    assert not _open_review_tasks(inspector).exists()
+    assert _open_review_tasks(successor).count() == 1
+
+
+@pytest.mark.locale("en")
+def test_preparer_reassignment_refuses_the_wrong_state_actor_or_successor(unit, other_unit, user_factory):
+    from governance.services.oversight import reassign_contract_preparer
+
+    inspector, approver, contract, _ = _contract_case(unit, user_factory)
+    successor = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    outsider = user_factory(role=Role.CONTRACT_INSPECTOR, unit=other_unit)
+    inactive = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    inactive.is_active = False
+    inactive.save()
+    review = _draft(contract, inspector)
+    reason = "The preparer left the team."
+    with pytest.raises(ValidationError, match="permission to reassign"):
+        reassign_contract_preparer(review, user_factory(role=None), successor, reason=reason)
+    for bad in (outsider, inactive):
+        with pytest.raises(ValidationError, match="not eligible"):
+            reassign_contract_preparer(review, approver, bad, reason=reason)
+    with pytest.raises(ValidationError, match="different"):
+        reassign_contract_preparer(review, approver, inspector, reason=reason)
+    with pytest.raises(ValidationError, match="reason"):
+        reassign_contract_preparer(review, approver, successor, reason=" ")
+    ContractPerformanceReview.objects.filter(pk=review.pk).update(state="REVIEW", reviewer=approver)
+    with pytest.raises(ValidationError, match="draft or returned"):
+        reassign_contract_preparer(review, approver, successor, reason=reason)
+
+
+@pytest.mark.locale("en")
+def test_preparer_reassignment_through_the_page_and_the_api(client, unit, user_factory):
+    inspector, approver, contract, _ = _contract_case(unit, user_factory)
+    first, second = (user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit) for _ in range(2))
+    review = _draft(contract, inspector)
+    client.force_login(approver)
+    page = reverse("management:contract-review-reassign-preparer", args=[review.pk])
+    assert client.post(page, {"preparer": first.pk, "reason": "Left the team."}).status_code == 302
+    review.refresh_from_db()
+    assert review.prepared_by_id == first.pk
+    api = f"/api/v1/portfolio/contracts/performance-reviews/{review.pk}/reassign-preparer/"
+    response = client.post(
+        api, {"preparer": second.pk, "reason": "On leave."}, content_type="application/json"
+    )
+    assert response.status_code == 200, response.content
+    review.refresh_from_db()
+    assert review.prepared_by_id == second.pk
+    client.force_login(user_factory(role=None))
+    assert client.post(
+        api, {"preparer": first.pk, "reason": "No."}, content_type="application/json"
+    ).status_code in {403, 404}
+    assert client.post(page, {"preparer": first.pk, "reason": "No."}).status_code == 403
+    client.force_login(approver)
+    detail = client.get(reverse("management:contract-detail", args=[contract.pk]))
+    assert (
+        reverse("management:contract-review-reassign-preparer", args=[review.pk]).encode() in detail.content
+    )

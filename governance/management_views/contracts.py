@@ -41,6 +41,7 @@ from core.permissions import (
     is_access_administrator,
     scope_queryset,
 )
+from core.review import reviewer_queryset
 from governance.forms import (
     ContractAssignmentForm,
     ContractForm,
@@ -48,11 +49,13 @@ from governance.forms import (
     ContractObligationForm,
     ContractPerformanceReviewForm,
     FinancialEntryForm,
+    WorkflowPreparerReassignForm,
 )
 from governance.management_views.common import (
     _action_capabilities,
     _check_action_unit,
     _error_message,
+    _form_error_message,
     _limit_form_units,
     _page,
     _posted_reason,
@@ -111,6 +114,7 @@ from governance.services.oversight import (
     approve_contract_review,
     eligible_review_measurements,
     indicators_missing_review_measurement,
+    reassign_contract_preparer,
     reassign_contract_review,
     return_contract_review,
     submit_contract_review,
@@ -807,6 +811,19 @@ def _attach_contract_review_workflows(user, reviews) -> None:
             ),
             exclude_user_ids={review.prepared_by_id},
         )
+        # The preparer of a draft or returned record can be handed over by whoever may reassign reviewers.
+        review.workflow["can_reassign_preparer"] = bool(
+            review.state in {MeasurementState.DRAFT, MeasurementState.RETURNED}
+            and any(
+                has_action_capability(user, role, "reassign", unit_id=str(unit_id))
+                for role in CONTRACT_REVIEW_ROLES
+            )
+        )
+        review.workflow["preparer_choices"] = (
+            reviewer_queryset(roles=CONTRACT_REVIEW_ROLES, unit_id=unit_id).exclude(pk=review.prepared_by_id)
+            if review.workflow["can_reassign_preparer"]
+            else ()
+        )
 
 
 CONTRACT_REVIEW_SORT_FIELDS = {
@@ -1129,6 +1146,32 @@ def contract_review_reassign(request: HttpRequest, pk) -> HttpResponse:
         )
         reassign_contract_review(review, request.user, reviewer, reason=reason)
         messages.success(request, gettext("Monitoring record reviewer changed."))
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return _contract_review_redirect(request, review)
+
+
+@login_required
+@require_POST
+def contract_review_reassign_preparer(request: HttpRequest, pk) -> HttpResponse:
+    review = get_object_or_404(ContractPerformanceReview.objects.select_related("contract"), pk=pk)
+    _check_action_unit(
+        request.user,
+        review.contract.unit_id,
+        "reassign",
+        CapabilityCode.CONTRACTS_INSPECT_REVIEW,
+    )
+    form = WorkflowPreparerReassignForm(
+        request.POST,
+        preparer_queryset=reviewer_queryset(roles=CONTRACT_REVIEW_ROLES, unit_id=review.contract.unit_id),
+    )
+    try:
+        if not form.is_valid():
+            raise ValidationError(_form_error_message(form))
+        reassign_contract_preparer(
+            review, request.user, form.cleaned_data["preparer"], reason=form.cleaned_data["reason"]
+        )
+        messages.success(request, gettext("Monitoring record preparer changed."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return _contract_review_redirect(request, review)

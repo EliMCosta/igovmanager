@@ -260,6 +260,7 @@ from governance.services.oversight import (
     implement_decision,
     reassign_change,
     reassign_continuity_plan,
+    reassign_contract_preparer,
     reassign_contract_review,
     reassign_measurement,
     reassign_supplier_evaluation,
@@ -450,14 +451,14 @@ class RolePermission(permissions.BasePermission):
         return any(has_action_capability(request.user, role, action) for role in _required_write_roles(view))
 
 
-def _request_reviewer_id(request):
-    reviewer_id = request.data.get("reviewer")
+def _request_reviewer_id(request, field="reviewer", missing=None):
+    reviewer_id = request.data.get(field)
     if not reviewer_id:
-        raise serializers.ValidationError({"reviewer": gettext("Select the reviewer.")})
+        raise serializers.ValidationError({field: missing or gettext("Select the reviewer.")})
     try:
         reviewer_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1).run_validation(reviewer_id)
     except serializers.ValidationError as exc:
-        raise serializers.ValidationError({"reviewer": exc.detail}) from exc
+        raise serializers.ValidationError({field: exc.detail}) from exc
     return reviewer_id
 
 
@@ -1089,7 +1090,8 @@ class ContractObligationViewSet(ContractChildViewSet):
 
 
 class ContractPerformanceReviewViewSet(ContractChildViewSet):
-    admin_actions = {"reassign"}
+    admin_actions = {"reassign", "reassign_preparer"}
+    action_permission_names = {"reassign_preparer": "reassign"}
     queryset = ContractPerformanceReview.objects.select_related(
         "contract", "prepared_by", "reviewer", "approved_by"
     ).prefetch_related("measurements__indicator")
@@ -1205,6 +1207,19 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
         )
         try:
             review = reassign_contract_review(review, request.user, reviewer, reason=_request_reason(request))
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(review).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="reassign-preparer")
+    def reassign_preparer(self, request, pk=None):
+        review = self.get_object()
+        preparer_id = _request_reviewer_id(request, "preparer", gettext("Select the preparer."))
+        preparer = get_user_model().objects.filter(pk=preparer_id).first()
+        try:
+            review = reassign_contract_preparer(
+                review, request.user, preparer, reason=_request_reason(request)
+            )
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(review).data)

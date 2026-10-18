@@ -6,7 +6,7 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q
-from django.db.models.signals import post_save, pre_delete, pre_save
+from django.db.models.signals import post_delete, post_save, pre_delete, pre_save
 from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.translation import gettext
@@ -211,6 +211,29 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
         from .reconciliation import reconcile_operational_tasks
 
         if reconcile_operational_tasks()["failures"]:
+            _retry_reconciliation(label)
+
+
+@receiver(pre_delete)
+def lock_graph_before_source_delete(sender, instance, **kwargs):
+    # Same lock order as saving a source: task graph first, then the delete and its audit event.
+    if instance._meta.label_lower in RESPONSIBILITY_SOURCE_MODELS:
+        from .project_services import lock_graph
+
+        lock_graph()
+
+
+@receiver(post_delete)
+def synchronize_deleted_source_responsibilities(sender, instance, **kwargs):
+    """A deleted source takes its open tasks with it: settle the people it named."""
+    label = instance._meta.label_lower
+    if label not in RESPONSIBILITY_SOURCE_MODELS:
+        return
+    user_ids = _related_user_ids(instance)
+    if user_ids:
+        from .reconciliation import reconcile_responsibilities
+
+        if reconcile_responsibilities(user_ids)["failures"]:
             _retry_reconciliation(label)
 
 

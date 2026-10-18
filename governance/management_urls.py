@@ -1870,6 +1870,13 @@ urlpatterns = [
         local_item="contract-reviews",
     ),
     nav_path(
+        "portfolio/contracts/performance-reviews/<uuid:pk>/reassign-preparer/",
+        contracts.contract_review_reassign_preparer,
+        name="contract-review-reassign-preparer",
+        item="contracts",
+        local_item="contract-reviews",
+    ),
+    nav_path(
         "portfolio/contracts/performance-reviews/<uuid:pk>/delete/",
         contracts.contract_review_delete,
         name="contract-review-delete",

@@ -71268,3 +71268,28 @@ msgstr "removidos: %(names)s"
 
 msgid "You cannot read this contract, so it stays linked and cannot be changed here."
 msgstr "Você não pode ler este contrato; ele permanece vinculado e não pode ser alterado aqui."
+
+msgid "Only a draft or returned monitoring record can change its preparer."
+msgstr "Somente um registro de acompanhamento em rascunho ou devolvido pode trocar de preparador."
+
+msgid "The selected preparer is not eligible in this scope."
+msgstr "O preparador selecionado não é elegível neste escopo."
+
+msgid "Select a different preparer from the current one."
+msgstr "Selecione um preparador diferente do atual."
+
+msgid "Select the preparer."
+msgstr "Selecione o preparador."
+
+#, python-brace-format
+msgid "Monitoring record assigned for preparation: {value0}"
+msgstr "Registro de acompanhamento atribuído para preparação: {value0}"
+
+msgid "Monitoring record preparer changed."
+msgstr "Preparador do registro de acompanhamento alterado."
+
+msgid "Change preparer"
+msgstr "Trocar preparador"
+
+msgid "New preparer"
+msgstr "Novo preparador"

@@ -871,6 +871,21 @@ class WorkflowReassignForm(ReviewerAssignmentForm):
     reason = WorkflowReasonForm.base_fields["reason"]
 
 
+class WorkflowPreparerReassignForm(forms.Form):
+    preparer = forms.ModelChoiceField(
+        label=gettext_lazy("New preparer"),
+        queryset=get_user_model().objects.none(),
+        empty_label=gettext_lazy("Select a person"),
+        widget=forms.Select(attrs={"class": "ui-select"}),
+    )
+    reason = WorkflowReasonForm.base_fields["reason"]
+
+    def __init__(self, *args, preparer_queryset, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["preparer"].queryset = preparer_queryset
+        self.fields["preparer"].label_from_instance = picker_label
+
+
 class ServiceForm(StyledModelForm):
     layout_sections = (
         {"title": gettext_lazy("Identification"), "fields": ("name", "service_type", "description")},
