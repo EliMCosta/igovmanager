@@ -962,6 +962,23 @@ class FinancialEntry(TimeStampedUUIDModel):
                 ),
                 name="financial_reversal_has_source",
             ),
+            # The model's own rules, also for paths that skip it (bulk_create, raw SQL): a legacy adjustment
+            # keeps its sign, every other entry is positive.
+            models.CheckConstraint(
+                condition=(
+                    (models.Q(entry_type=FinancialEntryType.ADJUSTMENT) & ~models.Q(amount=0))
+                    | (~models.Q(entry_type=FinancialEntryType.ADJUSTMENT) & models.Q(amount__gt=0))
+                ),
+                name="financial_entry_amount_sign",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(fiscal_year__gte=2000, fiscal_year__lte=2100),
+                name="financial_entry_fiscal_year_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(entry_type__in=FinancialEntryType.values),
+                name="financial_entry_type_valid",
+            ),
         ]
 
     def _peers(self):

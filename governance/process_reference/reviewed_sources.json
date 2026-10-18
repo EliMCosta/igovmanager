@@ -340,7 +340,7 @@
   },
   "financial-ledger": {
     "governance/forms.py#FinancialEntryForm": "5efa127e738ea9ada16ad7cb5d51c7466fe09700e74cbad99753e033c89fe3d5",
-    "governance/models/contracts.py#FinancialEntry": "51fdb751d3f2d9977904520f1f2bfde9876a718da5f96c6523996ee25c583c42",
+    "governance/models/contracts.py#FinancialEntry": "46782a0be20e5ec49c03d411a39d75706ecc4b9fd4b61d495b796a643fd247ae",
     "governance/services/export_registry.py#_entry_records": "4981b4282ef8e09c6c5a3c2309e9b7f0068cfc26ef8fdc93504aa905f6fa793a",
     "governance/services/finance_imports.py#import_entries": "fc4fa52c1d7ffb57b9b0f59212869d7abc99e777afe5cac9e417d546ae07c6ae"
   },

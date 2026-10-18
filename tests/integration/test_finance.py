@@ -830,6 +830,35 @@ def test_the_database_keeps_the_values_of_a_recorded_entry_and_takes_text_edits(
     assert (entry.amount, entry.supplier, entry.reference) == (Decimal("100"), supplier, "NE-1A")
 
 
+def test_the_database_refuses_ledger_values_the_model_refuses(unit):
+    """S02-21: a path that skips the model (bulk_create, raw SQL) cannot store them either."""
+    appropriation = _appropriation(unit)
+    supplier = m.Supplier.objects.create(legal_name="Direct supplier")
+    valid = {
+        "supplier": supplier,
+        "appropriation": appropriation,
+        "entry_type": "COMMITMENT",
+        "reference": "NE-1",
+        "amount": Decimal("100"),
+        "occurred_on": TODAY,
+        "fiscal_year": YEAR,
+    }
+    for change in (
+        {"amount": Decimal("0")},
+        {"amount": Decimal("-1")},
+        {"entry_type": "ADJUSTMENT", "amount": Decimal("0")},
+        {"fiscal_year": 0},
+        {"fiscal_year": 2101},
+        {"entry_type": "GIFT"},
+    ):
+        with pytest.raises(IntegrityError), transaction.atomic():
+            m.FinancialEntry.objects.bulk_create([m.FinancialEntry(**{**valid, **change})])
+    # A legacy adjustment keeps its sign.
+    m.FinancialEntry.objects.bulk_create(
+        [m.FinancialEntry(**{**valid, "entry_type": "ADJUSTMENT", "amount": -5})]
+    )
+
+
 def test_the_database_guard_lets_a_recorded_entry_change_exactly_its_editable_fields():
     from core.database_protection import LEDGER_TABLES
 
