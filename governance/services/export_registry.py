@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from django.db.models import Case, Q, QuerySet, Value, When
 from django.utils.translation import gettext, gettext_lazy
 
-from core.localization import format_date, money_quantum
+from core.localization import format_date, money_label, money_number
 from core.models import CapabilityCode
 from core.permissions import (
     action_capability_candidates,
@@ -227,7 +227,6 @@ def _entry_action(entry) -> str:
 
 
 def _entry_rows(entries):
-    quantum = money_quantum()
     for entry in entries:
         yield [
             format_date(entry.occurred_on),
@@ -240,7 +239,7 @@ def _entry_rows(entries):
             f"{_entry_action(entry)} · {entry.budget_item.category}" if entry.budget_item_id else "",
             entry.fiscal_year,
             entry.accrual_period.strftime("%Y-%m") if entry.accrual_period else "",
-            entry.signed.quantize(quantum),
+            money_number(entry.signed),
         ]
 
 
@@ -324,7 +323,7 @@ RESOURCES = {
                 gettext_lazy("Plan budget item"),
                 gettext_lazy("Fiscal year"),
                 gettext_lazy("Accrual month"),
-                gettext_lazy("Amount"),
+                money_label(gettext_lazy("Amount")),
             ),
             can_export=_can_export_entries,
             records=_entry_records,

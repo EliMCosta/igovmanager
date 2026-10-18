@@ -12,7 +12,7 @@ from django.utils.translation import gettext, gettext_lazy
 from openpyxl import Workbook
 from weasyprint import HTML
 
-from core.localization import format_date, format_money, locale_snapshot, snapshot_locale
+from core.localization import format_date, locale_snapshot, money_label, money_number, snapshot_locale
 from core.models import BackgroundJob, CapabilityCode, lock_user
 from core.permissions import (
     CapabilityGrants,
@@ -34,7 +34,7 @@ HEADERS = [
     gettext_lazy("Phase"),
     gettext_lazy("Renewal decision"),
     gettext_lazy("End date"),
-    gettext_lazy("Current value"),
+    money_label(gettext_lazy("Current value")),
     gettext_lazy("Term and renewal"),
     gettext_lazy("Manager"),
     gettext_lazy("Reviewers"),
@@ -42,10 +42,10 @@ HEADERS = [
     gettext_lazy("Payment procedure"),
     gettext_lazy("Outstanding items"),
     gettext_lazy("Financial inconsistencies"),
-    gettext_lazy("Committed"),
-    gettext_lazy("Recognized obligations"),
-    gettext_lazy("Paid"),
-    gettext_lazy("Available balance"),
+    money_label(gettext_lazy("Committed")),
+    money_label(gettext_lazy("Recognized obligations")),
+    money_label(gettext_lazy("Paid")),
+    money_label(gettext_lazy("Available balance")),
 ]
 
 
@@ -115,7 +115,7 @@ def _contract_rows(contracts):
             row["phase_label"],
             row["decision_label"],
             format_date(row["end_date"]),
-            format_money(row["value"]),
+            money_number(row["value"]),
             row["state_label"],
             "; ".join(row["managers"]),
             "; ".join(row["reviewers"]),
@@ -123,10 +123,10 @@ def _contract_rows(contracts):
             row["payment_process"],
             "; ".join(row["issues"]),
             "; ".join(row["finance_warnings"]),
-            format_money(row["committed"]),
-            format_money(row["settled"]),
-            format_money(row["paid"]),
-            format_money(row["balance"]),
+            money_number(row["committed"]),
+            money_number(row["settled"]),
+            money_number(row["paid"]),
+            money_number(row["balance"]),
         ]
 
 

@@ -120,6 +120,20 @@ def format_money(value, currency=None):
 localized_money = lazy(format_money, str)
 
 
+def money_number(value):
+    """An amount for an export file: a plain number in the currency's precision, blank when unknown."""
+    return "" if value in (None, "") else Decimal(str(value)).quantize(money_quantum())
+
+
+def _money_label(label):
+    currency = organization_settings().currency
+    return f"{label} ({currency})" if currency else str(label)
+
+
+# The header of a column of money_number cells names the currency the numbers leave out.
+money_label = lazy(_money_label, str)
+
+
 def user_language(user, profile=None):
     profile = profile or organization_settings()
     from core.models import UserIdentity

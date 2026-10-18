@@ -141,7 +141,7 @@ Source fingerprints, English content and Portuguese/Spanish controls passed vali
 
 - Service observations retain source evidence while compatible intervals contribute to a duration-weighted draft; reviewed or conflicting measurements require reconciliation. Coverage completeness uses exact durations.
 - Contract export downloads recheck current access to the exported records and their original units.
-- Tasks, governance risks and compliance findings can also be exported (CSV, XLSX, PDF) from their lists with the current search filters. Each needs the export action of its capability, and the download is refused unless every exported row is still within the downloader's export scope. Contract exports also carry committed, recognized, paid and available amounts.
+- Tasks, governance risks and compliance findings can also be exported (CSV, XLSX, PDF) from their lists with the current search filters. Each needs the export action of its capability, and the download is refused unless every exported row is still within the downloader's export scope. Contract exports also carry committed, recognized, paid and available amounts. Money columns of the contract and ledger exports are plain numbers, negative ones included, and their headers name the installation's currency.
 - Organizational analysis filters were compared with the existing governance, contract, access and job workflows before refreshing their review attestations.
 
 ## Alignment changes in 1.1.0

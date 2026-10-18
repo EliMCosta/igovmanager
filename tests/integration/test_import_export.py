@@ -138,7 +138,7 @@ def test_export_distinguishes_zero_value_from_missing_value(unit, user_factory):
         for row in csv.DictReader(io.StringIO(bytes(export.content).decode("utf-8-sig")), delimiter=";")
     }
     assert rows["ZERO/2026"]["Current value"] == "0.00"
-    assert rows["UNKNOWN/2026"]["Current value"] == "—"
+    assert rows["UNKNOWN/2026"]["Current value"] == ""
 
 
 @pytest.fixture

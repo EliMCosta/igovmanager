@@ -81,7 +81,7 @@ def test_contract_export_includes_financial_columns(unit, user_factory):
     export, _ = request_export(actor=manager, format=ExportFormat.CSV)
     header, row = bytes(generate_export(export).content).decode("utf-8-sig").splitlines()[:2]
     assert header.split(";")[-4:] == ["Committed", "Recognized obligations", "Paid", "Available balance"]
-    assert "1,000" in row.split(";")[-4] or "1.000" in row.split(";")[-4]
+    assert row.split(";")[-4] == "1000.00"
 
 
 def test_exports_follow_each_resource_module(client, unit, other_unit, user_factory):
@@ -266,13 +266,21 @@ def test_ledger_export_writes_signed_numbers(unit, user_factory):
     assert {line[2]: line[-1] for line in sheet[1:]} == {"NE-1": 100, "EST-1": -30}
 
 
-def test_a_negative_balance_exports_as_a_plain_number(unit, user_factory):
+@pytest.mark.parametrize(
+    ("currency", "header"), [("", "Available balance"), ("BRL", "Available balance (BRL)")]
+)
+def test_a_negative_balance_exports_as_a_plain_number(unit, user_factory, currency, header):
     from datetime import date
     from decimal import Decimal
 
     from django.utils import timezone
 
+    from core.models import GovernanceSettings
     from governance.models import ContractInstrument
+
+    profile = GovernanceSettings.load()
+    profile.currency = currency
+    profile.save()
 
     contract = Contract.objects.create(
         number="1", year=2026, object="o", supplier=Supplier.objects.create(legal_name="S"), unit=unit
@@ -294,8 +302,8 @@ def test_a_negative_balance_exports_as_a_plain_number(unit, user_factory):
         fiscal_year=today.year,
     )
     export, _ = request_export(actor=user_factory(role=Role.CONTRACT_MANAGER), format=ExportFormat.CSV)
-    header, row = bytes(generate_export(export).content).decode("utf-8-sig").splitlines()[:2]
-    assert row.split(";")[header.split(";").index("Available balance")] == "-50.00"
+    headers, row = bytes(generate_export(export).content).decode("utf-8-sig").splitlines()[:2]
+    assert row.split(";")[headers.split(";").index(header)] == "-50.00"
 
 
 @pytest.mark.parametrize(
