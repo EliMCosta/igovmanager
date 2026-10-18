@@ -20,7 +20,7 @@ from core.list_filters import PAGE_SIZE
 from core.models import CapabilityCode
 from core.permissions import CapabilityGrants, authorized_queryset
 from governance import models as m
-from governance.forms import PlanningDecisionForm, StyledModelForm
+from governance.forms import FieldlessErrorsMixin, PlanningDecisionForm, StyledModelForm
 from governance.services import pdca
 from governance.services.planning import ensure_cycle_monitor
 from governance.services.planning_access import can_view_cycle, ensure_cycle_manager, scoped_planning_cycles
@@ -67,7 +67,7 @@ def limit_commitment_form(form, revision, user):
         form.fields["continuity_plan"].queryset = authorized_queryset(m.ContinuityPlan.objects.all(), user)
 
 
-class BaselinePlanningForm(forms.Form):
+class BaselinePlanningForm(FieldlessErrorsMixin, forms.Form):
     program = forms.ModelChoiceField(label=gettext_lazy("Program"), queryset=ComplianceProgram.objects.none())
     release = forms.ModelChoiceField(
         label=gettext_lazy("SCF version"), queryset=SCFCatalogRelease.objects.all()
@@ -88,7 +88,7 @@ class BaselinePlanningForm(forms.Form):
     )
 
 
-class CopyControlsForm(forms.Form):
+class CopyControlsForm(FieldlessErrorsMixin, forms.Form):
     controls = forms.ModelMultipleChoiceField(
         label=gettext_lazy("SCF controls"),
         queryset=SCFControl.objects.none(),
@@ -97,7 +97,7 @@ class CopyControlsForm(forms.Form):
     rationale = forms.CharField(label=gettext_lazy("Grounds for adoption"), widget=forms.Textarea)
 
 
-class AuthorizationForm(forms.Form):
+class AuthorizationForm(FieldlessErrorsMixin, forms.Form):
     action = forms.ModelChoiceField(
         label=gettext_lazy("Commitment / action"), queryset=m.PlanningAction.objects.none()
     )
@@ -150,7 +150,7 @@ class ImprovementForm(StyledModelForm):
         )
 
 
-class VerificationForm(forms.Form):
+class VerificationForm(FieldlessErrorsMixin, forms.Form):
     verification = forms.CharField(label=gettext_lazy("Checking the result"), widget=forms.Textarea)
 
 

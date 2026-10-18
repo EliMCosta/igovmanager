@@ -36,7 +36,7 @@ from governance.bpms_models import (
     ProcessSubscription,
     listed,
 )
-from governance.forms import StyledModelForm
+from governance.forms import FieldlessErrorsMixin, StyledModelForm
 from governance.management_views.common import _page, global_capabilities_required
 from governance.models import Contract, ITProcess
 from governance.services import bpm, bpms_events, bpms_summary
@@ -414,7 +414,7 @@ def _start_record(user, process, element, pk):
         raise Http404 from exc
 
 
-class StartForm(forms.Form):
+class StartForm(FieldlessErrorsMixin, forms.Form):
     """A start by a person: its reference, a test run and the fields of its start's form (``cf_<key>``)."""
 
     business_key = forms.CharField(

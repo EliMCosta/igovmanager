@@ -4070,7 +4070,7 @@ class PlanningRecorderForm(forms.Form):
 EVIDENCE_PAIR_HELP = gettext_lazy("Required: the minutes' PDF or URL (one of the two).")
 
 
-class PlanningDecisionForm(forms.Form):
+class PlanningDecisionForm(FieldlessErrorsMixin, forms.Form):
     outcome = forms.ChoiceField(
         label=gettext_lazy("Deliberation"),
         choices=PlanningDecisionOutcome.choices,

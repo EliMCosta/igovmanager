@@ -19,6 +19,7 @@ from compliance.permissions import (
     scoped_findings,
 )
 from compliance.services import dispositions, procedures
+from governance.forms import FieldlessErrorsMixin
 
 
 class RevisionForm(forms.ModelForm):
@@ -98,7 +99,7 @@ def test_revisions(request, pk):
     )
 
 
-class DispositionForm(forms.Form):
+class DispositionForm(FieldlessErrorsMixin, forms.Form):
     decision = forms.ChoiceField(
         label=gettext_lazy("Destination"),
         choices=[
