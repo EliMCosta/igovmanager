@@ -394,13 +394,16 @@ def test_report_exports_reconcile_and_respect_unit_permissions(
                 else content.decode("utf-8-sig")
             )
             assert "OUTSIDE-REPORT-SCOPE" not in text
-            for amount in (1280, 800, 600, 300):
-                assert format_money(amount).replace("\xa0", " ") in text.replace("\xa0", " ")
             if format == "CSV":
+                # The CSV writes money columns as plain numbers.
                 rows = list(csv.reader(io.StringIO(text), delimiter=";"))
                 assert len(rows) == 2
-                assert rows[1][-1] == format_money(400)
+                for amount in ("1280.00", "800.00", "600.00", "300.00"):
+                    assert amount in rows[1]
+                assert rows[1][-1] == "400.00"
             else:
+                for amount in (1280, 800, 600, 300):
+                    assert format_money(amount).replace("\xa0", " ") in text.replace("\xa0", " ")
                 assert "25,0%" in text
 
 
