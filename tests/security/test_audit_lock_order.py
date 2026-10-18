@@ -415,3 +415,26 @@ def test_admin_monitoring_record_save_does_not_revert_a_submit_committed_while_i
         admin.site._registry[m.ContractPerformanceReview].save_model(request, edited, None, True)
     review.refresh_from_db()
     assert (review.state, review.summary) == ("REVIEW", "Draft")
+
+
+def test_admin_measurement_save_refuses_an_approval_committed_while_it_waited(measured_contract, rf):
+    from django.contrib import admin
+    from django.core.exceptions import PermissionDenied
+
+    actor, _, current, _ = measured_contract
+    m.IndicatorMeasurement.objects.filter(pk=current.pk).update(state="REVIEW")
+
+    def approve():
+        m.IndicatorMeasurement.objects.filter(pk=current.pk).update(state="APPROVED")
+
+    request = rf.post("/admin/")
+    request.user = actor
+    edited = m.IndicatorMeasurement.objects.get(pk=current.pk)
+    edited.actual_value = Decimal("95")
+    with (
+        commits_while_waiting_for_the_graph(approve, "governance.admin"),
+        pytest.raises(PermissionDenied, match="Only editable measurements can be changed."),
+    ):
+        admin.site._registry[m.IndicatorMeasurement].save_model(request, edited, None, True)
+    current.refresh_from_db()
+    assert (current.state, current.actual_value) == ("APPROVED", Decimal("80"))

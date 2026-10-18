@@ -120,8 +120,8 @@ class WorkflowReadOnlyMixin(LockedSaveAdminMixin):
         from django.core.exceptions import PermissionDenied
 
         editable = {MeasurementState.DRAFT, MeasurementState.RETURNED}
-        # A submit or an approval committed while this save waited: the form was for an editable record.
-        if locked is not None and obj.state in editable and locked.state not in editable:
+        # A submit or an approval committed while this save waited: the form was for an earlier state.
+        if locked is not None and locked.state != obj.state and locked.state not in editable:
             raise PermissionDenied(self.locked_message)
         super()._check_locked(obj, locked)
 
