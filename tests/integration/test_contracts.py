@@ -1304,3 +1304,25 @@ def test_designation_changes_hand_the_renewal_task_to_and_from_the_unit_managers
     # Deleting it hands the task back to the manager.
     ContractAssignment.objects.filter(role="INSPECTOR").delete()
     assert participants() == {unit_manager.pk}
+
+
+@pytest.mark.django_db
+def test_a_name_only_designation_does_not_sync_the_unit_managers(contract, user_factory, monkeypatch):
+    """A designation without a user, before or after, cannot change who gets the renewal (the import saves many)."""
+    from work import reconciliation
+
+    unit_manager = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    synced = []
+    monkeypatch.setattr(
+        reconciliation,
+        "reconcile_responsibilities",
+        lambda user_ids=None: synced.append(set(user_ids or ())) or {"failures": 0},
+    )
+    ContractAssignment.objects.update_or_create(
+        contract=contract, role="MANAGER", name="Imported Manager", defaults={"registration": "1"}
+    )
+    ContractAssignment.objects.update_or_create(
+        contract=contract, role="MANAGER", name="Imported Manager", defaults={"registration": "2"}
+    )
+    ContractAssignment.objects.filter(name="Imported Manager").delete()
+    assert not any(unit_manager.pk in user_ids for user_ids in synced)

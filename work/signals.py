@@ -179,7 +179,8 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
                     people_only=False,
                 ).values_list("pk", flat=True)
             )
-        if label == "governance.contractassignment":
+        # Only a row with a user, now or before, can change who the renewal reaches (imports save many without).
+        if label == "governance.contractassignment" and user_ids:
             user_ids.update(_renewal_fallback_user_ids(instance))
         if label in {"governance.acquisitionconsumption", "governance.acquisitionacceptance"}:
             # The contract's managers accept a receipt: open their task on it, close it on acceptance or reversal.
@@ -241,7 +242,7 @@ def synchronize_deleted_source_responsibilities(sender, instance, **kwargs):
     if label not in RESPONSIBILITY_SOURCE_MODELS:
         return
     user_ids = _related_user_ids(instance)
-    if label == "governance.contractassignment":
+    if label == "governance.contractassignment" and user_ids:
         user_ids.update(_renewal_fallback_user_ids(instance))
     if user_ids:
         from .reconciliation import reconcile_responsibilities
