@@ -31,13 +31,15 @@ def protected_tables():
         return {row[0] for row in cursor.fetchall()}
 
 
-def assert_protected(apps, procurement_id):
-    # Other apps' tables keep the guards of their own last migration, which undoing a governance
-    # migration (and the later migrations depending on it) lifts.
+def assert_protected(apps, procurement_id, every_app=False):
+    # Between governance steps, other apps' tables keep the guards of their own last migration, which
+    # undoing a governance migration (and the later migrations depending on it) lifts.
     expected = {
         model._meta.db_table
         for model in apps.get_models(include_auto_created=True)
-        if model._meta.app_label == "governance" and model._meta.managed and not model._meta.proxy
+        if (every_app or model._meta.app_label == "governance")
+        and model._meta.managed
+        and not model._meta.proxy
     }
     assert expected <= protected_tables()
     procurement = apps.get_model("governance", "PlanningProcurement")
@@ -105,6 +107,6 @@ def test_existing_installation_keeps_identity_guards_on_upgrade_repair_and_rollb
         # A full upgrade runs every app's migrations: tables added after the repair migration must be guarded too.
         executor = MigrationExecutor(connection)
         executor.migrate(leaves)
-        assert_protected(executor.loader.project_state(leaves).apps, procurement.pk)
+        assert_protected(executor.loader.project_state(leaves).apps, procurement.pk, every_app=True)
     finally:
         MigrationExecutor(connection).migrate(leaves)
