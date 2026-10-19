@@ -11,7 +11,12 @@ from rest_framework.response import Response
 from .gantt_serializers import GanttEditorSerializer, GanttResultSerializer, GanttSimulationSerializer
 from .gantt_services import apply_gantt, editor_data, simulate_gantt
 from .models import ProjectChange, Task, TaskDependency
-from .permissions import can_manage_project, can_view_project_changes, can_view_tasks, task_queryset_for_user
+from .permissions import (
+    can_view_project_changes,
+    can_view_tasks,
+    is_project_manager,
+    task_queryset_for_user,
+)
 from .project_queries import outcomes, workspace_data
 from .project_serializers import (
     RECORD_SERIALIZERS,
@@ -342,7 +347,7 @@ class ProjectWorkspaceMixin:
             return Response(ProjectProcessSerializer(rows, many=True, context={"request": request}).data)
         from governance.services import bpms_engine
 
-        if not can_manage_project(request.user, project, action="execute"):  # 403 before any 400
+        if not is_project_manager(request.user, project):  # 403 before any 400
             raise PermissionDenied(gettext("Only the project manager can start processes in this project."))
         payload = ProjectProcessStartSerializer(data=request.data)
         payload.is_valid(raise_exception=True)

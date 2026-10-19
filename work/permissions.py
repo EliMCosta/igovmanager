@@ -80,6 +80,16 @@ def can_manage_project(user, project: Project, *, action: str = "update") -> boo
     )
 
 
+def is_project_manager(user, project: Project) -> bool:
+    """The project manager of its processes (start, cancel, who performs, step dates, variables, notices): its
+    manager holding PROJECTS_MANAGE "execute" in the project unit. Its creator gets nothing extra."""
+    return (
+        bool(project.manager_id)
+        and user.pk == project.manager_id
+        and can_manage_project(user, project, action="execute")
+    )
+
+
 def can_configure_project(user, project: Project) -> bool:
     return any(can_manage_project(user, project, action=action) for action in ("update", "assign", "execute"))
 

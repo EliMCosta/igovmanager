@@ -103,9 +103,9 @@ from work.models import (
     TaskTemplate,
 )
 from work.permissions import (
-    can_manage_project,
     can_view_task,
     eligible_users,
+    is_project_manager,
     pool_eligible_user_ids,
     required_capability_action,
     task_pool_policy,
@@ -402,7 +402,7 @@ def _project_deployment(process, project):
 def can_start_in_project(user, process, project) -> str:
     """Why ``user`` can't start ``process`` in ``project``, or "": its manager starts the processes whose version
     in force is available for projects, when the project unit is in the process unit line."""
-    if not can_manage_project(user, project, action="execute"):
+    if not is_project_manager(user, project):
         return _("Only the project manager can start processes in this project.")
     deployment, blocker = _project_deployment(process, project)
     if not blocker and not person_starts(deployment):
@@ -413,7 +413,7 @@ def can_start_in_project(user, process, project) -> str:
 def project_processes(user, project):
     """The processes ``user`` may start in ``project`` (``can_start_in_project``), in two queries; the version
     toggle refuses one with ``project_problems``, which ``start_in_project`` checks again."""
-    if project.status not in OPEN_PROJECT or not can_manage_project(user, project, action="execute"):
+    if project.status not in OPEN_PROJECT or not is_project_manager(user, project):
         return m.ITProcess.objects.none()
     available = m.ProcessDeployment.objects.filter(
         process=OuterRef("pk"), revision=_in_force(OuterRef("process")), project_use=True
@@ -486,7 +486,7 @@ def start_in_project(
     lock_graph()
     process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
     project = Project.objects.select_for_update().get(pk=project.pk)
-    if not can_manage_project(actor, project, action="execute"):
+    if not is_project_manager(actor, project):
         raise PermissionDenied(_("Only the project manager can start processes in this project."))
     start_key = str(start_key or "").strip()
     if len(start_key) > ProcessInstance._meta.get_field("start_key").max_length:
@@ -834,14 +834,12 @@ def _locked(instance):
 
 
 def _manages_project_of(user, instance):
-    return bool(instance.project_id) and can_manage_project(user, instance.project, action="execute")
+    return bool(instance.project_id) and is_project_manager(user, instance.project)
 
 
 def can_read_data(user, instance) -> bool:
-    """Who reads an instance's variables: its operators and, for a project instance, the project manager (not
-    whoever else may run the project)."""
-    manager = bool(instance.project_id) and user.is_active and instance.project.manager_id == user.pk
-    return manager or can_start_manually(user, instance.process)
+    """Who reads an instance's variables: its operators and, for a project instance, the project manager."""
+    return _manages_project_of(user, instance) or can_start_manually(user, instance.process)
 
 
 def _require_operator_or_manager(user, instance):
@@ -2280,7 +2278,9 @@ def _open(instance, token, kind, message, **details):
         severity=NotificationSeverity.WARNING,
     )
     manager = instance.project.manager if instance.project_id else None
-    if manager and manager.is_active and manager not in operators:  # told it stopped, not why: no case data
+    if (
+        manager and is_project_manager(manager, instance.project) and manager not in operators
+    ):  # not why: no case data
         _notify_after_commit(
             [manager],
             f"bpms-incident:{incident.pk}:",

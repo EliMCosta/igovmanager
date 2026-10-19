@@ -52,9 +52,9 @@ from work.flow_types import get_flow_type
 from work.forms import add_custom_value_fields, pop_custom_values
 from work.models import Task, TaskTemplate
 from work.permissions import (
-    can_manage_project,
     can_view_project_summary,
     can_view_task,
+    is_project_manager,
     project_queryset_for_user,
 )
 
@@ -375,9 +375,7 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
         )
     # The project team reads state, history and decisions; an incident's message is for the process's readers.
     reads_process = scope_queryset(ITProcess.objects.filter(pk=process.pk), request.user).exists()
-    manages_project = bool(instance.project_id) and can_manage_project(
-        request.user, instance.project, action="execute"
-    )
+    manages_project = bool(instance.project_id) and is_project_manager(request.user, instance.project)
     incidents = list(instance.incidents.order_by("-created_at"))
     waiting = {token.pk for token in live if token.state == "WAITING"}
     for incident in incidents:

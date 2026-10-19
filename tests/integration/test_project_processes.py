@@ -388,17 +388,6 @@ def test_a_task_of_a_project_that_starts_later_counts_its_due_from_the_project_s
     assert (task.start_date, task.due_date, task.deadline) == (later, deadline, deadline)
 
 
-def test_only_the_project_manager_reads_the_data_not_the_projects_creator(world):
-    w = world
-    instance = begin(w)
-    type(w.project).objects.filter(pk=w.project.pk).update(
-        manager=w.member
-    )  # the creator no longer manages it
-    instance = m.ProcessInstance.objects.get(pk=instance.pk)
-    assert engine.can_read_data(w.member, instance)
-    assert not engine.can_read_data(w.manager, instance)
-
-
 def test_setting_the_same_holder_again_changes_nothing(world):
     w = world
     instance = begin(w)

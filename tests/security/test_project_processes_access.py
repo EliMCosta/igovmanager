@@ -3,10 +3,11 @@
 from datetime import timedelta
 
 import pytest
+from django.core.exceptions import PermissionDenied
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import AccessRole, Capability
+from core.models import AccessRole, Capability, Notification
 from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
@@ -15,6 +16,7 @@ from tests.support.planning_helpers import plan_execution
 from tests.support.project_processes import begin, person, world
 from tests.support.project_processes import step_task as task_at
 from work import services as work
+from work.models import Project, ProjectMember
 
 actors = _fixture_actors
 process = _fixture_process
@@ -97,3 +99,50 @@ def test_the_project_manager_neither_retries_nor_corrects_a_run(world, client):
     incident.refresh_from_db()
     instance.refresh_from_db()
     assert incident.state == "OPEN" and "x" not in instance.variables
+
+
+def _refused_every_manager_action(w, user, instance):
+    """``user`` neither starts, cancels, changes who performs, gives a step to someone, plans its dates nor
+    reads the variables of the project's processes."""
+    project = Project.objects.get(pk=w.project.pk)
+    instance.refresh_from_db()
+    assert engine.can_start_in_project(user, w.process, project)
+    assert not engine.project_processes(user, project).exists()
+    with pytest.raises(PermissionDenied):
+        engine.start_in_project(user, w.process, project, business_key="Y", parent=w.delivery)
+    with pytest.raises(PermissionDenied):
+        engine.cancel(user, instance, reason="Not needed")
+    with pytest.raises(PermissionDenied):
+        engine.change_responsibility(user, instance, key="executor", value=f"user:{w.operator.pk}")
+    prepare = task_at(instance, "Prepare")
+    with pytest.raises(PermissionDenied):
+        work.assign_task(actor=user, task=prepare, assignee=w.operator)
+    with pytest.raises(PermissionDenied, match="Only the project manager plans"):
+        work.update_task(actor=user, task=prepare, due_date=prepare.due_date + timedelta(days=1))
+    assert not engine.can_read_data(user, instance)
+
+
+def test_the_projects_creator_who_is_not_its_manager_gets_no_manager_action(world, user_factory):
+    w = world
+    same = f"user:{w.member.pk}"
+    instance = begin(w, responsibilities={"executor": same, "reviewer": same})
+    successor = person(user_factory, AccessRole.objects.get(code="PM"), w.unit)
+    ProjectMember.objects.create(project=w.project, user=successor, unit=w.unit, added_by=w.manager)
+    Project.objects.filter(pk=w.project.pk).update(manager=successor)  # w.manager created it
+    _refused_every_manager_action(w, w.manager, instance)
+    assert engine.can_read_data(successor, instance)
+    step = task_at(instance, "Prepare")
+    work.transition_task(actor=w.member, task=step, target_status="IN_PROGRESS")
+    work.transition_task(actor=w.member, task=step, target_status="DONE")
+    run_jobs()
+    assert instance.incidents.exists()  # the new manager is told, not the creator
+    told = "A process in your project stopped and its operators were told."
+    assert Notification.objects.filter(recipient=successor, message=told).exists()
+    assert not Notification.objects.filter(recipient=w.manager, message=told).exists()
+
+
+def test_a_manager_without_the_projects_execute_right_gets_no_manager_action(world):
+    w = world
+    instance = begin(w)
+    Project.objects.filter(pk=w.project.pk).update(manager=w.member)  # reads projects, doesn't run them
+    _refused_every_manager_action(w, w.member, instance)

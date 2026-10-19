@@ -124,10 +124,10 @@ def source_editable_fields(task) -> set[str]:
 
 def can_plan_source_dates(user, task) -> bool:
     """Only the project manager plans the dates a source leaves to its project."""
-    from .permissions import can_manage_project
+    from .permissions import is_project_manager
 
     return bool(
-        {"start_date", "due_date"} & source_editable_fields(task) and can_manage_project(user, task.project)
+        {"start_date", "due_date"} & source_editable_fields(task) and is_project_manager(user, task.project)
     )
 
 

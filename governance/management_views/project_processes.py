@@ -23,7 +23,7 @@ from governance.forms import FieldlessErrorsMixin
 from governance.services import bpms_engine as engine
 from work.forms import add_custom_value_fields, pop_custom_values
 from work.models import Task, TaskStatus, TaskStructure, TaskTemplate
-from work.permissions import can_manage_project
+from work.permissions import is_project_manager
 from work.project_views import project_for_request
 
 
@@ -91,7 +91,7 @@ def project_process_list(request: HttpRequest, pk) -> HttpResponse:
     team = team_choices(project) if running else []
     # Who changes who performs and cancels a run: the project manager or its process's operators (the engine
     # checks it again).
-    manages = can_manage_project(request.user, project, action="execute")
+    manages = is_project_manager(request.user, project)
     operates, choices = {}, {}
     for instance in instances:
         process = instance.process
@@ -143,7 +143,6 @@ def project_process_list(request: HttpRequest, pk) -> HttpResponse:
             "instances": instances,
             "summary": summary,
             "can_start": startable,
-            "can_manage": can_manage_project(request.user, project),
         },
     )
 
@@ -207,7 +206,7 @@ class ProjectStartForm(FieldlessErrorsMixin, forms.Form):
 def project_process_start(request: HttpRequest, pk) -> HttpResponse:
     """The project manager starts a process available for projects (``?process=``, the only one by default)."""
     project = project_for_request(request, pk)
-    if not can_manage_project(request.user, project, action="execute"):
+    if not is_project_manager(request.user, project):
         raise PermissionDenied(gettext("Only the project manager can start processes in this project."))
     processes = list(engine.project_processes(request.user, project).order_by("code"))
     chosen = request.GET.get("process") or (str(processes[0].pk) if len(processes) == 1 else "")

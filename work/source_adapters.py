@@ -630,10 +630,10 @@ class ProcessTokenAdapter:
             if task.project_id and not claimed:
                 from governance.services.bpms_engine import can_start_manually
 
-                from .permissions import can_manage_project
+                from .permissions import is_project_manager
 
                 if not (
-                    can_manage_project(actor, task.project, action="execute")
+                    is_project_manager(actor, task.project)
                     or token
                     and can_start_manually(actor, token.instance.process)
                 ):
