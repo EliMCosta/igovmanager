@@ -62,6 +62,8 @@ class ProcessCycle(ValidatedRecord):
     baseline_evidence = models.TextField(_("Baseline performance or measurement gaps"), blank=True)
     due_date = models.DateField(_("Target date"))
     state = models.CharField(max_length=12, choices=State.choices, default=State.ANALYZE, editable=False)
+    # A simplified edit (bpm.steps_draft): the owner publishes a list of steps without review or analysis.
+    light = models.BooleanField(_("Simplified edit"), default=False, editable=False)
     resume_state = models.CharField(max_length=12, blank=True, editable=False)
     version = models.PositiveIntegerField(default=1, editable=False)
     baseline = models.ForeignKey(

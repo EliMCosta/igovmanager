@@ -499,12 +499,12 @@
     "work/ppm_services.py#transition_group": "fa286c0a2e4659600d77f7710972c3e5b01ef44221714711a7945d3dc8a236c5"
   },
   "process-improvement": {
-    "governance/services/bpm.py": "2081f236d405dede598e2a07bf3b8a3c9bf82efc780442883aa5683e89f0eb51",
-    "governance/services/bpm.py#adopt_selected": "da9b402752e9a23a7b1f9c90ea7679190cd2f81bd62ffe13047533bebb387481",
+    "governance/services/bpm.py": "c33d625e495b51a210887a2230cf955298b9d0bfd7181c87125401753f536ef6",
+    "governance/services/bpm.py#adopt_selected": "5eadaf51753811ac7d0b2502e860f5c9f64b3f7ed444defc42e8b53fc890b81c",
     "governance/services/bpm.py#decline_referral": "68041c301e003df0bb3192671d1df18eb351f1bf872509984d3a8d82e7a617f4",
     "governance/services/bpm.py#fulfil_referral": "64e20d0d38ac989f9babb2d8b3f70b6d63434762e1572a5719e0a00e9ff6c697",
-    "governance/services/bpm.py#model_decision": "2904d07bfe1793f258c65b65c3f824798efd4a257a9a01c009e31ee9e7485b41",
-    "governance/services/bpm.py#readiness": "c438895da719a6e4b512fbf89691f887453800e0778f52224fa314cfa688584e",
+    "governance/services/bpm.py#model_decision": "27bf3dbf0ae40d4ce114b8f1752b180fad4ea7147ad62ac9a8286494fe459f6c",
+    "governance/services/bpm.py#readiness": "f194c1bf8010e8141956653ae503902d33fe4fdf2a9e854dd7824026b2e74183",
     "governance/services/bpm.py#record_owner_change": "615fb525579bbf2f12ec36010520d906b17a9fe0b93e9d2cb6b727ee2230dfe0",
     "governance/services/bpm.py#refer": "0b484e3dcb57580d8d4f45da11be49b42abd7a97519093dfa801e2b1cd4cb220",
     "governance/services/bpm.py#save_revision": "9e3d58eaf2965e00bd26cf98a35fc2f2b3657cb75b3b402f2bf2415088100b45",

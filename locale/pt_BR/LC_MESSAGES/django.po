@@ -71790,3 +71790,42 @@ msgstr ""
 
 msgid "Pending tasks"
 msgstr "Tarefas pendentes"
+msgid "Simplified edit"
+msgstr "Edição simplificada"
+
+#, python-format
+msgid "Simplified edit: %(process)s"
+msgstr "Edição simplificada: %(process)s"
+
+msgid "Update the steps of the process."
+msgstr "Atualizar as etapas do processo."
+
+msgid "The updated steps are in force."
+msgstr "As etapas atualizadas estão em vigor."
+
+msgid "This model is not a list of steps: edit it in the modeler."
+msgstr "Este modelo não é uma lista de etapas: edite-o no modelador."
+
+msgid "Only the process owner publishes a list of steps without review."
+msgstr "Somente o responsável pelo processo publica uma lista de etapas sem revisão."
+
+msgid "This process is critical: its versions go through review and a release."
+msgstr "Este processo é crítico: suas versões passam por revisão e por uma implantação em produção."
+
+msgid "Only a draft TO BE in design can be published."
+msgstr "Somente um rascunho TO BE em desenho pode ser publicado."
+
+msgid "Complete or waive the improvement's referrals first."
+msgstr "Conclua ou dispense antes os encaminhamentos da melhoria."
+
+msgid "Published by the process owner without independent review (simplified process)."
+msgstr "Publicado pelo responsável pelo processo sem revisão independente (processo simplificado)."
+
+msgid "You own this process: publish it yourself."
+msgstr "Você é o responsável por este processo: publique-o você mesmo."
+
+msgid "Steps of {process} are ready to publish"
+msgstr "As etapas de {process} estão prontas para publicação"
+
+msgid "An improvement is under way: finish it first."
+msgstr "Há uma melhoria em andamento: conclua-a primeiro."

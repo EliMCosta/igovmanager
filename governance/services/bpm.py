@@ -35,7 +35,14 @@ from governance.bpm_models import (
     ProcessModelRevision,
 )
 from governance.performance import MET, evaluate
-from governance.services import architecture, bpmn_ids, bpms_compile, planning_value, service_management
+from governance.services import (
+    architecture,
+    bpm_steps,
+    bpmn_ids,
+    bpms_compile,
+    planning_value,
+    service_management,
+)
 from work.models import TaskStatus
 
 CAP = CapabilityCode.PROCESSES_MANAGE
@@ -579,14 +586,25 @@ def create_revision(actor, cycle, purpose, parent=None, *, semver=None):
     cycle = locked(actor, cycle)
     if cycle.state not in {"ANALYZE", "DESIGN"} or purpose not in {"AS_IS", "TO_BE"}:
         raise ValidationError(_("Models can be prepared during analysis and design."))
-    if purpose == "TO_BE" and not cycle.baseline_id and cycle.process.lifecycle != m.Lifecycle.PLANNED:
+    if (
+        purpose == "TO_BE"
+        and not cycle.baseline_id
+        and not cycle.light  # a simplified edit starts its list of steps from scratch
+        and cycle.process.lifecycle != m.Lifecycle.PLANNED
+    ):
         raise ValidationError(_("Verify the AS IS baseline first."))
     if purpose == "AS_IS" and cycle.baseline_id:
         raise ValidationError(_("This cycle already has its AS IS baseline."))
     parent = parent or (cycle.baseline if purpose == "TO_BE" else None)
     if parent and (parent.cycle_id != cycle.pk and parent.pk != cycle.baseline_id):
         raise ValidationError(_("Select a source revision from this cycle or its baseline."))
-    xml = parent.xml if parent else (cycle.process.reference_snapshot.get("xml") or starter(cycle.process))
+    xml = parent.xml if parent else cycle.process.reference_snapshot.get("xml")
+    if not xml and cycle.light:  # one step the owner performs, for the steps editor
+        name = cycle.process.name
+        xml = bpm_steps.xml_from_steps(
+            [{"code": "", "name": name, "performer": "owner"}], [], process_code="", name=name
+        )
+    xml = xml or starter(cycle.process)
     # The copy keeps its parent's element codes; anything else is coded from the process sequence.
     xml, id_map = _code_elements(cycle.process_id, xml, bpmn_ids.ids(parent.xml) if parent else set())
     revision = ProcessModelRevision.objects.create(
@@ -1229,6 +1247,7 @@ def readiness(cycle, viewer=None, exclude_stage=None, released=False):
     if (
         not released
         and exclude_stage is None
+        and not cycle.light
         and not any(
             r.required
             and r.pk not in waived
@@ -1323,8 +1342,9 @@ def scope_changed(cycle) -> bool:
     return design_snapshot(cycle) != approved
 
 
-def adopt_selected(cycle, actor, evidence):
-    """The approved TO BE becomes the operational baseline; a planned process comes into force."""
+def adopt_selected(cycle, actor, evidence, *, measure=True):
+    """The approved TO BE becomes the operational baseline; a planned process comes into force. The cycle
+    then measures its results, or closes when there is nothing to measure (``measure=False``)."""
     process = m.ITProcess.objects.select_for_update().get(pk=cycle.process_id)
     ProcessBaselineAdoption.objects.create(
         process=process,
@@ -1334,13 +1354,15 @@ def adopt_selected(cycle, actor, evidence):
         delivery_snapshot=cycle.approval_snapshot["deliveries"],
     )
     bpms_compile.arm(cycle.selected)  # its timer starts count from going live, not from approval
-    cycle.state = "MEASURE"
+    cycle.state = "MEASURE" if measure else "CLOSED"
     if process.lifecycle == m.Lifecycle.PLANNED:
         process.lifecycle = m.Lifecycle.ACTIVE
         process.save(update_fields=["lifecycle", "updated_at"])
         record_transition(
             process, actor, "LIFECYCLE", metadata={"from": "PLANNED", "to": "ACTIVE", "reason": evidence}
         )
+    if not measure:
+        return
     for candidate in reviewer_queryset(
         roles=[CAP], unit_id=cycle.unit_id, exclude_user_ids={cycle.owner_id, cycle.created_by_id}
     ):
@@ -1417,9 +1439,10 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
             bpms_compile.compile_model(
                 revision.xml, unit=cycle.unit, owner=cycle.process.owner, process_id=cycle.process_id
             )
-        if not cycle.analysis.strip() or not cycle.baseline_evidence.strip():
+        # A simplified edit has no analysis or implementation route to record.
+        if not cycle.light and (not cycle.analysis.strip() or not cycle.baseline_evidence.strip()):
             raise ValidationError(_("Record the analysis and baseline evidence before review."))
-        if revision.purpose == "TO_BE" and not cycle.deliveries.exists():
+        if revision.purpose == "TO_BE" and not cycle.light and not cycle.deliveries.exists():
             raise ValidationError(_("Choose the implementation route before design approval."))
         if solution:
             validate_target(actor, cycle, solution)
@@ -1689,6 +1712,175 @@ def update_analysis(actor, cycle, *, version, values):
     _reset_reviews(cycle)
     changed(cycle, actor, "BPM_ANALYSIS_UPDATED")
     return cycle
+
+
+@transaction.atomic
+def steps_draft(actor, process):
+    """The draft TO BE the steps editor edits: that of the process's open improvement while it is in analysis
+    or design (created from the baseline when it has none), else that of a new simplified edit, a light cycle
+    in design that needs no analysis, referral or reviewer (``publish``)."""
+    from work.catalog_links import lock_catalog_links
+    from work.project_services import lock_graph
+
+    architecture.lock()
+    lock_graph()
+    lock_catalog_links()
+    process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
+    cycle = ProcessCycle.objects.filter(process=process).exclude(state__in=TERMINAL).first()
+    if cycle:
+        require(actor, cycle, "update")
+        if cycle.state not in {"ANALYZE", "DESIGN"}:
+            raise ValidationError(
+                _("An improvement is under way: finish it first."),
+                code="improvement_open",
+                params={"url": reverse("management:bpm-cycle", args=[cycle.pk])},
+            )
+        draft = cycle.revisions.filter(purpose="TO_BE", state="DRAFT").first()
+        return draft or create_revision(actor, cycle, "TO_BE")
+    if process.lifecycle in {m.Lifecycle.RETIRING, m.Lifecycle.RETIRED}:
+        raise ValidationError(_("A process being retired takes no new improvement cycles."))
+    cycle = ProcessCycle(
+        process=process,
+        unit=process.unit,
+        owner=process.owner,
+        created_by=actor,
+        title=_("Simplified edit: %(process)s") % {"process": process.name},
+        problem=_("Update the steps of the process."),
+        expected_outcome=_("The updated steps are in force."),
+        due_date=timezone.localdate() + timedelta(days=30),
+        state="DESIGN",
+        light=True,
+        baseline=latest_baseline(process),
+        scope_snapshot={
+            "name": process.name,
+            "purpose": process.purpose,
+            "inputs": process.inputs,
+            "outputs": process.outputs,
+        },
+    )
+    require(actor, cycle, "update")
+    if cycle.baseline and not visible(actor).filter(pk=cycle.baseline.cycle_id).exists():
+        raise PermissionDenied(_("The current baseline includes a restricted process scope."))
+    cycle.save()
+    record_transition(cycle, actor, "BPM_STARTED", metadata={"light": True})
+    return create_revision(actor, cycle, "TO_BE")
+
+
+@transaction.atomic
+def save_steps(actor, revision, *, steps, responsibilities, version, convert=False):
+    """Saves ``steps`` as the draft's model (``save_revision``, same version lock). A model that is not a
+    list of steps is replaced only when the caller confirms the conversion (``convert``)."""
+    locked(actor, revision.cycle)
+    revision = ProcessModelRevision.objects.get(pk=revision.pk)
+    problems, frame = bpm_steps.steps_from_xml(revision.xml)[2:]
+    if problems and not convert:
+        raise ValidationError(_("This model is not a list of steps: edit it in the modeler."))
+    try:
+        element = safe_fromstring(revision.xml, forbid_dtd=True).find("b:process", NS)
+    except (ET.ParseError, ValueError, DefusedXmlException):
+        element = None
+    xml = bpm_steps.xml_from_steps(
+        steps,
+        responsibilities,
+        process_code=element.get("id", "") if element is not None else "",
+        name=(element.get("name") if element is not None else None) or revision.cycle.process.name,
+        frame=frame,
+    )
+    return save_revision(actor, revision, xml=xml, version=version)
+
+
+def publish_eligibility(actor, revision) -> list[str]:
+    """Why ``actor`` may not publish ``revision`` without review (``publish``); empty when they may: the owner
+    of a non-critical process, a draft TO BE in design that is a list of steps and compiles. Otherwise the
+    model goes through review (``model_decision``)."""
+    cycle = revision.cycle
+    process = cycle.process
+    reasons = []
+    if actor.pk != process.owner_id or not _may(actor, cycle, "execute"):
+        reasons.append(_("Only the process owner publishes a list of steps without review."))
+    if requires_change(process):
+        reasons.append(_("This process is critical: its versions go through review and a release."))
+    if revision.purpose != "TO_BE" or revision.state != "DRAFT" or cycle.state != "DESIGN":
+        reasons.append(_("Only a draft TO BE in design can be published."))
+    elif not cycle.light:
+        waived = waivers(cycle)
+        if any(r.required and r.pk not in waived and not delivery_ready(r) for r in cycle.deliveries.all()):
+            reasons.append(_("Complete or waive the improvement's referrals first."))
+    problems = bpm_steps.steps_from_xml(revision.xml)[2] or [
+        problem["text"]
+        for problem in bpms_compile.problems(
+            revision.xml, unit=cycle.unit, owner=process.owner, process_id=process.pk
+        )
+    ]
+    return reasons + problems
+
+
+@transaction.atomic
+def publish(actor, revision, *, note=""):
+    """The owner puts a list of steps of a non-critical process in force without an independent reviewer: the
+    revision is approved by them, deployed and adopted, a standard change records it, and a simplified edit
+    closes (an improvement in design measures its results, as after an adoption)."""
+    from governance.services.grc_work import finish_task
+
+    cycle = locked(actor, revision.cycle, "execute")
+    revision = ProcessModelRevision.objects.select_for_update().get(pk=revision.pk)
+    process = m.ITProcess.objects.select_for_update().get(pk=cycle.process_id)
+    if reasons := publish_eligibility(actor, revision):
+        raise ValidationError(reasons)
+    evidence = "\n".join(
+        filter(
+            None,
+            [
+                _("Published by the process owner without independent review (simplified process)."),
+                note.strip(),
+            ],
+        )
+    )
+    revision.state, revision.evidence = "APPROVED", evidence
+    revision.submitted_by, revision.approved_by, revision.approved_at = actor, actor, timezone.now()
+    revision.version += 1
+    revision.save()
+    finish_task(revision)  # a request to publish it
+    _reset_reviews(cycle, notify_authors=False)
+    cycle.selected = revision
+    cycle.approval_snapshot = design_snapshot(cycle) | {"critical": False}
+    bpms_compile.deploy(revision, unit=cycle.unit, owner=process.owner)
+    adopt_selected(cycle, actor, evidence, measure=not cycle.light or bool(cycle.indicator_id))
+    record_owner_change(
+        process,
+        actor,
+        title=_("Process version %(version)s adopted: %(process)s")
+        % {"version": revision.semver, "process": process.name},
+        evidence=evidence,
+    )
+    changed(cycle, actor, "BPM_PUBLISHED_LIGHT", revision=str(revision.pk), evidence=evidence)
+    return revision
+
+
+@transaction.atomic
+def request_publication(actor, revision):
+    """An author who is not the owner asks the owner to publish the steps: a notice and a task for the owner."""
+    from governance.services.grc_work import pending_task
+
+    cycle = locked(actor, revision.cycle)
+    revision = ProcessModelRevision.objects.select_for_update().get(pk=revision.pk)
+    if revision.purpose != "TO_BE" or revision.state != "DRAFT" or cycle.state != "DESIGN":
+        raise ValidationError(_("Only a draft TO BE in design can be published."))
+    owner = cycle.process.owner
+    if actor.pk == owner.pk:
+        raise ValidationError(_("You own this process: publish it yourself."))
+    title = format_lazy(gettext_lazy("Steps of {process} are ready to publish"), process=cycle.process.name)
+    url = reverse("management:bpm-model", args=[revision.pk])
+    notify(
+        owner,
+        key=f"bpm-steps-ready:{revision.pk}:{revision.version}",
+        title=title,
+        message=revision.title,
+        link=url,
+        about=revision,
+    )
+    pending_task(revision, assignee=owner, title=title, url=url, unit_id=cycle.unit_id, domain="processos")
+    record_transition(revision, actor, "BPM_PUBLICATION_REQUESTED", metadata={"version": revision.version})
 
 
 def target_model(kind):

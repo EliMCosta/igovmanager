@@ -183,6 +183,8 @@ A process is **critical** when its criticality is Critical or when it manages a 
 | Version goes live | The approved TO BE becomes a version ready for release under **Releases**. Its content is the model digest, and the model approval stands as the version approval. The release needs a pilot (test) stage and then a production stage under an approved normal change that covers the process. The process owner accepts both stages and needs the release approval permission. Production also needs the improvement cycle ready, as for adoption. Accepting the production stage adopts the version and moves the cycle to **Measure results**. | The process owner adopts the version on the cycle page once readiness passes. Adoption enters an implemented standard change, authorized by the owner, in the change register. |
 | Retirement | Requires an implemented normal change whose scope covers the process. | Done by the process owner, which enters an implemented standard change in the change register. |
 
+A list of steps of a process that is not critical can also be published by its owner without an independent reviewer, through a simplified edit; see [simplified processes](executable-processes.md#simplified-processes-steps).
+
 If a process becomes critical after its TO BE approval, the cycle offers **Register the version for release**. An accepted production stage that brought a process version into force is not rolled back; a new version or a suspension remedies it. Rolling back a deployed stage that was not yet accepted leaves the version in force unchanged.
 
 An executable TO BE is run by the platform once it goes live; see [executable processes](executable-processes.md) for modeling, triggers, actions, test runs and monitoring.

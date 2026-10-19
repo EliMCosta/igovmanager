@@ -17,7 +17,11 @@ PENDING = {
     "governance.grcreport": ("DRAFT", "REVIEW", "RETURNED"),
     "governance.planningexecutionauthorization": ("PENDING",),
     "governance.risktreatmentreferral": ("PENDING",),
-    "governance.processmodelrevision": ("REVIEW",),
+    # In review, or a draft whose owner was asked to publish it (bpm.request_publication).
+    "governance.processmodelrevision": {
+        "state__in": ("REVIEW", "DRAFT"),
+        "cycle__state__in": ("ANALYZE", "DESIGN"),
+    },
     "governance.processcycle": ("ANALYZE", "DESIGN", "IMPLEMENT", "MEASURE", "DEFERRED"),
     # A referral waits for its destination manager while the cycle can still take it.
     "governance.processdelivery": {
