@@ -1075,8 +1075,9 @@ def update_task(*, actor, task: Task, **changes) -> Task:
     values_only = set(changes) == {"custom_values"}
     # A source may leave some fields (a process step's dates) to the project's manager.
     source_fields = set(changes) - {"custom_values", "preview_token"}
-    if task.source_managed and source_fields:
-        if not source_fields <= source_editable_fields(task):
+    if task.source_managed and not values_only:
+        # Nothing but a preview token (or nothing) is no edit a source leaves to anyone: still its fields.
+        if not source_fields or not source_fields <= source_editable_fields(task):
             raise ValidationError(gettext("Fields of this task are controlled by the source module."))
         if not can_plan_source_dates(actor, task):
             raise PermissionDenied(gettext("Only the project manager plans the dates of a process step."))

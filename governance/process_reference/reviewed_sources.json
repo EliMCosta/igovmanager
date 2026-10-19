@@ -574,7 +574,7 @@
     "work/project_services.py#save_resource": "97f9fd80adf44721d17d04bc3b03654f2a9287fa0842f2dd24bbe21188fbd176",
     "work/project_services.py#simulate_schedule": "87504dbc46a983f763589d7736edf9217ae9a1cf9188f3602ab9a0aa2b7fb414",
     "work/services.py#_activation_baseline": "b33d3ef18acafb6879dcaea9885d9de1c8298637e72c8388f0d9adf420bac099",
-    "work/services.py#update_task": "eccd2fc8b102245ccc44b5d40f6786af5c5bf66b35843f3e6e6cd18805f01799",
+    "work/services.py#update_task": "896e21f516eb62e54952fac59baca546881074cc1afffb60ca6cc51c834f0e89",
     "work/views.py#project_transition": "67e306c245c91b696516b5cdd0a272f16f160ee94fc45fd07bbde6aaab7c174b"
   },
   "publication": {
