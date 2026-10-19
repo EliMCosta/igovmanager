@@ -141,7 +141,14 @@ def evaluate_project_transition(
         raise ValidationError(gettext("The status of a parent task is calculated from its subtasks."))
     if target == task.status:
         raise ValidationError(gettext("The task is already in this status."))
-    if task.is_terminal or target == "TODO":
+    # The assignee of a process step gives it back to its pool, as they may return any pool task.
+    own_return = (
+        task.source_type == "governance.processtoken"
+        and target == "TODO"
+        and task.status == "IN_PROGRESS"
+        and task.assignee_id == actor.pk
+    )
+    if (task.is_terminal or target == "TODO") and not own_return:
         if not checked("manage", lambda: can_manage_task(actor, task)):
             raise PermissionDenied(gettext("You can't reopen this task."))
     if target == "CANCELLED":

@@ -1,10 +1,14 @@
 """Processes started inside projects: the engine side (start, bindings, project tasks, completion, ending)."""
 
+import re
 from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
 
 from core.access_control import granular_codes_for_capability
@@ -24,18 +28,22 @@ from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element
 from tests.support.bpms import adopt, run_jobs
+from tests.support.institutional_grc import pdf_upload
 from tests.support.planning_helpers import plan_execution
 from work import services as work
 from work.models import (
     ProjectActivity,
     ProjectMember,
     Task,
+    TaskChecklistItem,
     TaskFieldDefinition,
     TaskPoolPolicy,
     TaskTemplate,
 )
+from work.permissions import can_view_task, task_queryset_for_user
 from work.project_models import CalendarException
-from work.project_services import WorkCalendar
+from work.project_services import WorkCalendar, move_card
+from work.task_workflow import transition_options
 
 actors = _fixture_actors
 process = _fixture_process
@@ -122,6 +130,10 @@ def world(actors, process, unit, user_factory):
         user_factory, role("PM", CapabilityCode.PROJECTS_MANAGE, CapabilityCode.TASKS_MANAGE), unit
     )
     member = person(user_factory, role("DOER", CapabilityCode.TASKS_MANAGE), unit)
+    # Members read the project they work in.
+    AccessRole.objects.get(code="DOER").capabilities.add(
+        Capability.objects.get(code="portfolio.projects.read")
+    )
     today = timezone.localdate()
     project = work.create_project(
         actor=manager,
@@ -138,6 +150,8 @@ def world(actors, process, unit, user_factory):
         ProjectMember.objects.create(project=project, user=user, unit=unit, added_by=manager)
     plan_execution(project=project)
     project = work.transition_project(actor=manager, project=project, target_status="ACTIVE")
+    type(project).objects.filter(pk=project.pk).update(kanban_enabled=True)
+    project.refresh_from_db()
     delivery = project.tasks.get(structure_type="PACKAGE")
     return SimpleNamespace(
         owner=owner,
@@ -479,3 +493,228 @@ def test_cancelling_needs_a_reason(world):
         engine.cancel(w.manager, instance, reason="  ")
     instance.refresh_from_db()
     assert instance.state == "RUNNING"
+
+
+# The gate on a process step's moves, who assigns it, and who sees it (P1-T5) ---------------------------------
+
+
+def codes_role(code, *codes):
+    access = AccessRole.objects.create(code=code, name=code)
+    access.capabilities.add(*Capability.objects.filter(code__in=codes))
+    return access
+
+
+TEAM_READ = ("portfolio.projects.read", "management.tasks.read")
+CLAIM = (*TEAM_READ, "management.tasks.execute", "management.tasks.assign")
+
+
+def claimers(w, user_factory):
+    """A pool of people who carry out and take on tasks but manage none; ``helper`` is on the team."""
+    access = codes_role("CLAIMER", *CLAIM)
+    TaskPoolPolicy.objects.create(
+        unit=w.unit, self_claim_enabled=True, configured_by=w.owner, required_role=access
+    )
+    helper = person(user_factory, access, w.unit)
+    ProjectMember.objects.create(project=w.project, user=helper, unit=w.unit, added_by=w.manager)
+    return f"role:{access.id}", helper
+
+
+def refused(actor, task, target, message):
+    """``target`` is refused with ``message`` on the task page, on the board and in the board's options."""
+    task = Task.objects.get(pk=task.pk)
+    with pytest.raises(ValidationError, match=re.escape(message)):
+        work.transition_task(actor=actor, task=task, target_status=target, justification="Try")
+    with pytest.raises(ValidationError, match=re.escape(message)):
+        move_card(
+            actor=actor,
+            task=task,
+            version=task.updated_at.isoformat(),
+            target_status=target,
+            justification="Try",
+        )
+    option = next(o for o in transition_options(actor, task) if o["target_status"] == target)
+    assert not option["allowed"] and message in option["reason"]
+
+
+def test_a_step_no_longer_waiting_for_its_task_is_neither_started_nor_finished(world):
+    w = world
+    instance = begin(w)
+    task = task_at(instance, "Prepare")
+    engine._incident(
+        instance.tokens.get(element_id=step_id(instance, "Prepare")), engine.Kind.INTERNAL, "Broke"
+    )
+    message = "This process step is not waiting for this task any more."
+    refused(w.member, task, "DONE", message)
+    refused(w.member, task, "IN_PROGRESS", message)
+    assert (
+        work.transition_task(actor=w.member, task=task, target_status="BLOCKED", justification="Wait").status
+        == "BLOCKED"
+    )
+
+
+def test_required_fields_and_the_checklist_block_a_step_even_when_the_project_only_warns(world):
+    w = world
+    assert not w.project.task_workflow["require_checklist"]  # the project's policy only warns
+    TaskFieldDefinition.objects.filter(template=w.template, key="notes").update(required=True)
+    task = task_at(begin(w), "Prepare")
+    refused(w.member, task, "DONE", "Fill in the required fields before completing: Notes.")
+    Task.objects.filter(pk=task.pk).update(custom_values={"notes": "Ready"})
+    item = TaskChecklistItem.objects.create(task=task, title="Check the inputs")
+    refused(w.member, task, "DONE", "Complete all items in the checklist.")
+    TaskChecklistItem.objects.filter(pk=item.pk).update(completed_at=timezone.now(), completed_by=w.member)
+    assert work.transition_task(actor=w.member, task=task, target_status="DONE").status == "DONE"
+
+
+def test_only_the_assignee_completes_a_step_not_the_project_manager(world):
+    w = world
+    task = task_at(begin(w), "Prepare")
+    refused(w.manager, task, "DONE", "Only the person this step is assigned to can complete it.")
+    finish(w.member, task)
+    assert Task.objects.get(pk=task.pk).status == "DONE"
+
+
+def test_whoever_performed_a_step_to_keep_apart_neither_takes_on_is_given_nor_completes_it(
+    world, user_factory
+):
+    w = world
+    pool_of, _helper = claimers(w, user_factory)
+    RoleAssignment.objects.create(user=w.member, role=AccessRole.objects.get(code="CLAIMER"), unit=w.unit)
+    instance = begin(w, responsibilities={"executor": f"user:{w.member.pk}", "reviewer": pool_of})
+    finish(w.member, task_at(instance, "Prepare"))
+    review = task_at(instance, "Review")
+    message = "Someone other than who performed Prepare must perform this step."
+    with pytest.raises(ValidationError, match=message):
+        work.claim_task(actor=w.member, task=review)
+    with pytest.raises(ValidationError, match=message):
+        work.assign_task(actor=w.manager, task=review, assignee=w.member)
+    with pytest.raises(ValidationError, match=message):
+        engine.change_responsibility(w.manager, instance, key="reviewer", value=f"user:{w.member.pk}")
+    assert Task.objects.get(pk=review.pk).assignee is None
+    Task.objects.filter(pk=review.pk).update(assignee=w.member, custom_values={"verdict": "Approve"})
+    refused(w.member, review, "DONE", "Someone other than who performed Prepare must complete this step.")
+
+
+def test_only_the_project_manager_or_an_operator_assigns_a_project_step(world, user_factory):
+    w = world
+    pool_of, helper = claimers(w, user_factory)
+    instance = begin(w, responsibilities={"executor": f"user:{w.member.pk}", "reviewer": pool_of})
+    finish(w.member, task_at(instance, "Prepare"))
+    review = task_at(instance, "Review")
+    with pytest.raises(PermissionDenied, match="Only the project manager or the process operators"):
+        work.assign_task(actor=w.member, task=review, assignee=helper)  # manages tasks, not the project
+    assert work.assign_task(actor=w.manager, task=review, assignee=helper).assignee == helper
+    work.return_task_to_pool(actor=w.manager, task=review, justification="Someone else")
+    assert work.assign_task(actor=w.operator, task=review, assignee=helper).assignee == helper
+    work.return_task_to_pool(actor=w.operator, task=review, justification="Someone else")
+    assert work.claim_task(actor=helper, task=review).assignee == helper  # a self-claim from the pool
+    stranger = person(
+        user_factory, AccessRole.objects.get(code="CLAIMER"), w.unit
+    )  # of the pool, off the team
+    with pytest.raises(ValidationError, match="part of the project team"):
+        work.assign_task(actor=w.manager, task=review, assignee=stranger)
+
+
+def test_the_assignee_returns_a_pooled_step_and_a_board_move_back_to_do_empties_it(world, user_factory):
+    w = world
+    pool_of, helper = claimers(w, user_factory)
+    instance = begin(w, responsibilities={"executor": f"user:{w.member.pk}", "reviewer": pool_of})
+    finish(w.member, task_at(instance, "Prepare"))
+    review = work.claim_task(actor=helper, task=task_at(instance, "Review"))
+    review = work.transition_task(actor=helper, task=review, target_status="IN_PROGRESS")
+    moved = move_card(
+        actor=helper,
+        task=review,
+        version=review.updated_at.isoformat(),
+        target_status="TODO",
+        justification="Can't",
+    )
+    assert (moved.status, moved.assignee_id, moved.claimed_at) == ("TODO", None, None)
+    review = work.claim_task(actor=helper, task=review)
+    review = work.transition_task(actor=helper, task=review, target_status="IN_PROGRESS")
+    review = work.return_task_to_pool(actor=helper, task=review, justification="Still can't")
+    assert (review.status, review.assignee_id) == ("TODO", None)
+
+    # A step its process gives to someone goes back through the manager's change of who performs it.
+    prepare = task_at(begin(w, business_key="Product Y"), "Prepare")
+    prepare = work.transition_task(actor=w.member, task=prepare, target_status="IN_PROGRESS")
+    refused(w.manager, prepare, "TODO", "This step is assigned by its process; ask the project manager")
+
+
+def test_a_step_asking_for_evidence_finishes_with_the_file_sent_with_it(world, actors, client):
+    w = world
+    other = another(w.process, "BPX")
+    available(actors, other, model(w.template, govtic__evidenceRequired="true"))
+    task = task_at(begin(w, process=other), "Prepare")
+    refused(w.member, task, "DONE", "Attach the evidence before completing this step.")
+    client.force_login(w.member)
+    response = client.post(
+        reverse("management:task-transition", args=[task.pk, "done"]), {"evidence": pdf_upload()}
+    )
+    assert response.status_code == 302
+    task.refresh_from_db()
+    assert task.status == "DONE" and task.attachments.exists()
+
+
+def test_a_decision_step_needs_its_decision(world, user_factory):
+    w = world
+    instance = begin(
+        w, responsibilities={"executor": f"user:{w.member.pk}", "reviewer": f"user:{w.operator.pk}"}
+    )
+    finish(w.member, task_at(instance, "Prepare"))
+    review = task_at(instance, "Review")
+    refused(w.operator, review, "DONE", "Choose Verdict before completing this step.")
+    finish(w.operator, review, verdict="Adjust")
+    assert instance.tokens.get(element_id=step_id(instance, "Review")).outcome == "Adjust"
+
+
+def test_the_project_team_sees_the_process_tasks_but_a_process_reader_off_the_team_does_not(
+    world, user_factory
+):
+    w = world
+    task = task_at(begin(w), "Prepare")
+    viewer = person(user_factory, codes_role("TEAM_VIEWER", *TEAM_READ), w.unit)
+    ProjectMember.objects.create(project=w.project, user=viewer, unit=w.unit, added_by=w.manager)
+    outsider = person(user_factory, AccessRole.objects.get(code="TEAM_VIEWER"), w.unit)
+    reader = person(
+        user_factory, codes_role("PROCESS_READER", *TEAM_READ, "portfolio.processes.read"), w.unit
+    )
+    for user, sees in ((viewer, True), (w.manager, True), (outsider, False), (reader, False)):
+        assert can_view_task(user, task) is sees, user
+        assert task_queryset_for_user(user).filter(pk=task.pk).exists() is sees, user
+
+
+def test_a_board_of_process_cards_reads_a_bounded_number_of_queries_per_card(world, client):
+    w = world
+    client.force_login(w.member)
+    url = reverse("management:project-workspace", args=[w.project.pk, "kanban"])
+
+    def board():
+        with CaptureQueriesContext(connection) as queries:
+            assert client.get(url).status_code == 200
+        steps = [q for q in queries.captured_queries if 'FROM "governance_processtoken"' in q["sql"]]
+        return len(queries), len(steps)
+
+    begin(w)
+    one, steps = board()
+    for key in ("Product Y", "Product Z", "Product W"):
+        begin(w, business_key=key)
+    four, more_steps = board()
+    assert (steps, more_steps) == (1, 4)  # one step read per card, whatever statuses it is asked about
+    assert four - one <= 3 * 10, (one, four)
+
+
+def test_a_process_step_in_a_project_is_finished_or_put_on_hold_here(world):
+    w = world
+    task = task_at(begin(w), "Prepare")
+    with pytest.raises(ValidationError, match="source module"):
+        work.transition_task(actor=w.manager, task=task, target_status="CANCELLED", justification="No")
+    task = work.transition_task(actor=w.member, task=task, target_status="IN_PROGRESS")
+    task = work.transition_task(actor=w.member, task=task, target_status="WAITING", justification="Input")
+    with pytest.raises(ValidationError, match="source module"):
+        work.transition_task(
+            actor=w.manager, task=task, target_status="TODO", justification="Only from in progress"
+        )
+    task = work.transition_task(actor=w.member, task=task, target_status="DONE")
+    assert task.status == "DONE"
+    with pytest.raises(ValidationError, match="source module"):
+        work.transition_task(actor=w.manager, task=task, target_status="IN_PROGRESS", justification="Reopen")

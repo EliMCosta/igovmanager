@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from django.apps import apps
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.utils.module_loading import import_string
 from django.utils.translation import gettext
@@ -382,19 +382,42 @@ class FlowStepAdapter:
 register_adapter(FlowStepAdapter())
 
 
+def _project_team_q(user, grants):
+    """SQL twin of can_view_project_detail for the task's project."""
+    from django.db.models import Exists, OuterRef
+
+    from .models import Project, ProjectMember
+
+    project = OuterRef("project_id")
+    team = (
+        Q(project__manager=user)
+        | Q(project__created_by=user)
+        | Exists(ProjectMember.objects.filter(project_id=project, user=user))
+        | Exists(Project.products.through.objects.filter(project_id=project, product__owner=user))
+        | Exists(Project.services.through.objects.filter(project_id=project, service__owner=user))
+    )
+    readers = grants.scope_q(CapabilityCode.PROJECTS_MANAGE, "read", field="project__unit_id")
+    return Q(project__isnull=False) & readers & team
+
+
+def _empty(value) -> bool:
+    return value in (None, "", [])
+
+
 class ProcessTokenAdapter:
     """User and manual tasks of a running process instance, completed here.
 
     They carry case data (the instance's title, a filled description, pre-filled fields), which is for the
     process operators only: seen by the assignee, by members of the task's pool, and by the process owner or
     whoever executes processes in the process unit (both kept in the snapshot when the task is created), not
-    by the process's readers and reviewers.
+    by the process's readers and reviewers. A project instance's tasks are the project team's too, as any task
+    of the project.
     """
 
     source_type = "governance.processtoken"
 
     def can_view(self, *, user, task) -> bool:
-        from .permissions import user_meets_task_requirement
+        from .permissions import can_view_project_detail, user_meets_task_requirement
 
         unit = task.source_snapshot.get("process_unit")
         return (
@@ -406,6 +429,8 @@ class ProcessTokenAdapter:
             or task.source_snapshot.get("process_owner") == user.pk
             or bool(unit)
             and has_action_capability(user, CapabilityCode.PROCESSES_MANAGE, "execute", unit_id=unit)
+            or bool(task.project_id)
+            and can_view_project_detail(user, task.project)
         )
 
     def visibility_q(self, *, user, grants):
@@ -417,15 +442,125 @@ class ProcessTokenAdapter:
         visible |= Q(source_snapshot__process_owner=user.pk) | (
             Q(source_snapshot__has_key="process_unit") & operators
         )
-        return visible, Q(pk__in=[])
+        return visible | _project_team_q(user, grants), Q(pk__in=[])
+
+    @staticmethod
+    def _step(task):
+        """(token, node) of the task, read once per task object: boards ask about each status of a card."""
+        if not hasattr(task, "_process_step"):
+            from governance.bpms_models import ProcessToken
+
+            try:
+                token = (
+                    ProcessToken.objects.select_related("instance__deployment", "instance__process")
+                    .filter(pk=task.source_object_id)
+                    .first()
+                )
+            except ValidationError:  # not a token's id
+                token = None
+            node = token.instance.deployment.graph["nodes"].get(token.element_id, {}) if token else {}
+            task._process_step = token, node
+        return task._process_step
+
+    @staticmethod
+    def _performed_apart(token, node, user) -> str:
+        """The names of the steps ``node`` is kept apart from that ``user`` performed in this instance, or ""."""
+        separate = node.get("separate_from") or []
+        if not separate or user is None:
+            return ""
+        done = set(
+            token.instance.tokens.filter(element_id__in=separate, performed_by=user).values_list(
+                "element_id", flat=True
+            )
+        )
+        return ", ".join(token.instance.element_name(ident) for ident in separate if ident in done)
+
+    def transition_blocker(self, *, task, target, actor) -> str | None:
+        """A step moves only while its process waits for this task, back to its pool only when it has one, and
+        is completed by its assignee, with what the step asks for: required fields, the checklist, its
+        decision, its evidence, and someone other than who performed the steps it is kept apart from."""
+        from governance.bpms_models import ProcessInstance, ProcessToken
+
+        from .custom_fields import definitions
+        from .task_workflow import CHECKLIST_PENDING
+
+        if target in {"WAITING", "BLOCKED", "CANCELLED"}:
+            return None
+        if target == "TODO":  # back to its pool, which a step its process gives to someone has not
+            if task.required_role_id or task.required_capability_id:
+                return None
+            return gettext(
+                "This step is assigned by its process; ask the project manager to change who performs it."
+            )
+        token, node = self._step(task)
+        if not (
+            token
+            and token.instance.state == ProcessInstance.State.RUNNING
+            and (token.state, token.wait) == (ProcessToken.State.WAITING, ProcessToken.Wait.TASK)
+        ):
+            return gettext("This process step is not waiting for this task any more.")
+        if target != "DONE":
+            return None
+        if task.assignee_id != actor.pk:
+            return gettext("Only the person this step is assigned to can complete it.")
+        if names := self._performed_apart(token, node, actor):
+            return gettext("Someone other than who performed %(element)s must complete this step.") % {
+                "element": names
+            }
+        try:
+            fields = definitions(task.project, task.template)
+        except ValidationError as exc:
+            return " ".join(exc.messages)
+        values = task.custom_values or {}
+        if missing := [field.label for field in fields if field.required and _empty(values.get(field.key))]:
+            return gettext("Fill in the required fields before completing: %(fields)s.") % {
+                "fields": ", ".join(missing)
+            }
+        checklist = getattr(task, "_prefetched_objects_cache", {}).get("checklist")
+        if (
+            any(item.completed_at is None and not item.not_applicable_reason for item in checklist)
+            if checklist is not None
+            else task.checklist.filter(completed_at__isnull=True, not_applicable_reason="").exists()
+        ):
+            return str(CHECKLIST_PENDING)
+        if (decision := node.get("decision")) and _empty(values.get(decision)):
+            label = next((field.label for field in fields if field.key == decision), decision)
+            return gettext("Choose %(field)s before completing this step.") % {"field": label}
+        if node.get("evidence_required") and not task.attachments.exists():
+            return gettext("Attach the evidence before completing this step.")
+        return None
 
     def apply_assignment(self, *, task, assignee, actor, reason="") -> None:
-        """Local reassignment and pool claims are allowed: the token only waits for completion. What the task
-        asked of anyone else (its pool's notices, a previous assignee's) is no longer theirs to do."""
+        """Whoever takes a step on from its pool may; anyone else is given a project's step by its manager or
+        the process operators. Never someone who performed a step it is kept apart from. What the task asked of
+        anyone else (its pool's notices, a previous assignee's) is no longer theirs to do."""
         from django.contrib.auth import get_user_model
 
         from .services import settle_task_requests
 
+        if assignee is not None:
+            token, node = self._step(task)
+            claimed = assignee.pk == actor.pk and task.claimed_at is not None  # claim_task checked the pool
+            if task.project_id and not claimed:
+                from governance.services.bpms_engine import can_start_manually
+
+                from .permissions import can_manage_project
+
+                if not (
+                    can_manage_project(actor, task.project, action="execute")
+                    or token
+                    and can_start_manually(actor, token.instance.process)
+                ):
+                    raise PermissionDenied(
+                        gettext(
+                            "Only the project manager or the process operators can change who performs a step."
+                        )
+                    )
+            if token and (names := self._performed_apart(token, node, assignee)):
+                raise ValidationError(
+                    gettext("Someone other than who performed %(element)s must perform this step.")
+                    % {"element": names}
+                )
         others = get_user_model().objects.exclude(pk=getattr(assignee, "pk", None))
         settle_task_requests(task, others.values("pk"))
 

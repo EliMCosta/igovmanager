@@ -498,3 +498,72 @@ def test_task_api_list_rows_match_detail_with_flat_queries(client, user_factory)
     assert len(rows) == 12
     for row in rows:
         assert row == client.get(f"/api/v1/tasks/{row['id']}/").json()
+
+
+@pytest.mark.django_db
+def test_process_task_team_visibility_matches_its_sql_twin(unit, other_unit, user_factory):
+    from core.models import AccessRole, RoleAssignment
+    from core.permissions import CapabilityGrants
+    from tests.support.planning_helpers import link_project_product
+    from work.adapters import get_adapter
+
+    manager, member, creator, owner, outsider, insider, doer, boss = (
+        user_factory(role=None) for _ in range(8)
+    )
+    for user in (manager, member, creator, owner, outsider):
+        grant_work_management(user, unit=unit)
+    grant_work_management(boss)
+    reader = AccessRole.objects.create(code="TASK_READER", name="Task reader")
+    reader.capabilities.add(Capability.objects.get(code="management.tasks.read"))
+    RoleAssignment.objects.create(user=insider, role=reader, unit=unit)  # on the team, can't read projects
+    today = timezone.localdate()
+    projects = [
+        create_project(
+            actor=creator if scope == unit else boss,
+            code=f"TEAM-{index}",
+            title="Project",
+            description="Team visibility",
+            manager=manager if scope == unit else boss,
+            unit=scope,
+            planned_start=today,
+            planned_end=today + timedelta(days=30),
+        )
+        for index, scope in enumerate((unit, other_unit))
+    ]
+    for project in projects:
+        for user in (member, insider):
+            ProjectMember.objects.create(project=project, user=user, unit=unit, added_by=creator)
+        link_project_product(project, owner=owner)
+    snapshot = {"process_unit": str(other_unit.pk), "process_owner": doer.pk}  # nobody here operates it
+    tasks = Task.objects.bulk_create(
+        Task(
+            title=f"Step {index}",
+            assignee=doer,
+            unit=unit,
+            project=project,
+            parent=project.tasks.get() if project else None,
+            source_managed=True,
+            source_type="governance.processtoken",
+            source_key=f"team-{index}",
+            source_snapshot=snapshot,
+            origin=TaskOrigin.MODULE,
+        )
+        for index, project in enumerate((*projects, None))
+    )
+    adapter = get_adapter("governance.processtoken")
+    seen = {}
+    for user in (manager, member, creator, owner, outsider, insider):
+        visible, _undecided = adapter.visibility_q(user=user, grants=CapabilityGrants(user))
+        rows = Task.objects.filter(pk__in=[task.pk for task in tasks])
+        expected = {task.title for task in rows if adapter.can_view(user=user, task=task)}
+        assert set(rows.filter(visible).values_list("title", flat=True)) == expected, user
+        seen[user] = expected
+    # The team reads the step of the project in the unit it reads; nobody reads one outside projects.
+    assert [seen[user] for user in (manager, member, creator, owner, outsider, insider)] == [
+        {"Step 0"},
+        {"Step 0"},
+        {"Step 0"},
+        {"Step 0"},
+        set(),
+        set(),
+    ]

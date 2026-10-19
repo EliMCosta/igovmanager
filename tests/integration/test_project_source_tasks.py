@@ -11,7 +11,7 @@ from work import adapters
 from work.adapters import SourceTaskSpec
 from work.models import Task
 from work.project_services import move_card
-from work.services import return_task_to_pool, transition_task, upsert_source_task
+from work.services import close_source_task, return_task_to_pool, transition_task, upsert_source_task
 from work.task_workflow import transition_options
 
 pytestmark = pytest.mark.django_db
@@ -30,7 +30,7 @@ class BlockingAdapter:
         return None
 
     def transition_blocker(self, *, task, target, actor):
-        return BLOCKED if target == "IN_PROGRESS" else None
+        return BLOCKED if target in {"IN_PROGRESS", "TODO"} else None
 
 
 @pytest.fixture
@@ -129,23 +129,6 @@ def test_the_source_blocks_a_move_outside_projects(project_setup, blocking):
     assert transition_task(actor=actor, task=task, action="block", justification="Stuck").status == "BLOCKED"
 
 
-def test_a_process_task_in_a_project_is_finished_or_returned_here(project_setup):
-    actor, project = project_setup
-    task = source_task(actor, project, "5")
-    with pytest.raises(ValidationError, match="source module"):
-        transition_task(actor=actor, task=task, target_status="CANCELLED", justification="No")
-    task = transition_task(actor=actor, task=task, target_status="IN_PROGRESS")
-    task = transition_task(actor=actor, task=task, target_status="TODO", justification="Back to the pool")
-    assert task.status == "TODO"
-    task = transition_task(actor=actor, task=task, target_status="WAITING", justification="Input")
-    with pytest.raises(ValidationError, match="source module"):
-        transition_task(actor=actor, task=task, target_status="TODO", justification="Only from in progress")
-    task = transition_task(actor=actor, task=task, target_status="DONE")
-    assert task.status == "DONE"
-    with pytest.raises(ValidationError, match="source module"):
-        transition_task(actor=actor, task=task, target_status="IN_PROGRESS", justification="Reopen")
-
-
 def test_other_source_tasks_in_a_project_are_still_settled_by_their_source(project_setup, blocking):
     actor, project = project_setup
     task = source_task(actor, project, "6", source_type=BlockingAdapter.source_type)
@@ -184,7 +167,7 @@ def test_a_new_process_task_reopens_the_delivery_its_rollup_finished(project_set
     actor, project = project_setup
     delivery = task_for(actor, project, "Delivery", structure_type="PACKAGE")
     first = source_task(actor, project, "8", parent=delivery)
-    transition_task(actor=actor, task=first, target_status="DONE")
+    close_source_task(source_key=first.source_key, actor=actor)  # as the engine closes a step
     delivery.refresh_from_db()
     assert delivery.status == "DONE"
 
@@ -195,3 +178,23 @@ def test_a_new_process_task_reopens_the_delivery_its_rollup_finished(project_set
     assert second.parent_id == delivery.pk
     delivery.refresh_from_db()
     assert delivery.status == "IN_PROGRESS"
+
+    # A delivery closed by hand, not by its rollup, takes no process task.
+    empty = task_for(actor, project, "Empty delivery", structure_type="PACKAGE")
+    Task.objects.filter(pk=empty.pk).update(status="DONE", closed_at=timezone.now())
+    with pytest.raises(ValidationError, match="closed parent task"):
+        source_task(actor, project, "10", parent=empty)
+
+
+def test_the_source_blocks_a_return_to_the_pool_outside_projects(project_setup, blocking):
+    actor, _project = project_setup
+    from core.models import AccessRole
+
+    role = AccessRole.objects.get(code="TEST_PROJECT_MANAGER")
+    task = source_task(
+        actor, None, "11", source_type=BlockingAdapter.source_type, required_role_id=str(role.pk)
+    )
+    Task.objects.filter(pk=task.pk).update(status="WAITING")
+    task.refresh_from_db()
+    with pytest.raises(ValidationError, match=BLOCKED):
+        return_task_to_pool(actor=actor, task=task, justification="Someone else")

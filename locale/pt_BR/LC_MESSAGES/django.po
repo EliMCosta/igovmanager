@@ -71585,3 +71585,30 @@ msgstr "Responsabilidade alterada"
 
 msgid "This start key belongs to another start of this process."
 msgstr "Esta chave de início pertence a outro início deste processo."
+
+msgid "This process step is not waiting for this task any more."
+msgstr "Esta etapa do processo não está mais aguardando esta tarefa."
+
+msgid "Only the person this step is assigned to can complete it."
+msgstr "Só a pessoa a quem esta etapa está atribuída pode concluí-la."
+
+#, python-format
+msgid "Someone other than who performed %(element)s must complete this step."
+msgstr "Alguém diferente de quem executou %(element)s deve concluir esta etapa."
+
+msgid "Attach the evidence before completing this step."
+msgstr "Anexe a evidência antes de concluir esta etapa."
+
+#, python-format
+msgid "Choose %(field)s before completing this step."
+msgstr "Escolha %(field)s antes de concluir esta etapa."
+
+msgid "This step is assigned by its process; ask the project manager to change who performs it."
+msgstr "Esta etapa é atribuída pelo seu processo; peça ao gerente do projeto que mude quem a executa."
+
+#, python-format
+msgid "Someone other than who performed %(element)s must perform this step."
+msgstr "Alguém diferente de quem executou %(element)s deve executar esta etapa."
+
+msgid "Only the project manager or the process operators can change who performs a step."
+msgstr "Só o gerente do projeto ou os operadores do processo podem mudar quem executa uma etapa."

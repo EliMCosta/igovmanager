@@ -111,7 +111,7 @@ def validate_structure(task, *, dependencies=None):
                 task._state.adding
                 and task.source_type == "governance.processtoken"
                 and current.status == TaskStatus.DONE
-                and is_group(current)
+                and current.children.exists()
             )
             if (
                 current.is_terminal

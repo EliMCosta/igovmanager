@@ -1376,6 +1376,9 @@ def prepare_task_transition(
             _require_mitigation_decision(task)
         if target == "DONE":
             require_completion_note(task, justification)
+        if target == "TODO" and task.source_type == "governance.processtoken":
+            # Back to do, a process step goes back to its pool (its source refused one without a pool).
+            task.assignee, task.claimed_at = None, None
         task._gantt_execution_start = cycle_start or (
             timezone.localdate() if unstarted and target in {"IN_PROGRESS", "DONE"} else None
         )
@@ -1541,6 +1544,7 @@ def transition_task(
     task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
     previous = task.status
     previous_closed = task.closed_at
+    previous_assignee = task.assignee_id
     action = action.strip().casefold()
     justification = justification.strip()
     prepare_task_transition(
@@ -1554,6 +1558,8 @@ def transition_task(
     if previous == task.status:
         return task
     task.save()
+    if previous_assignee and not task.assignee_id:  # a process step back in its pool
+        apply_source_assignment(task=task, assignee=None, actor=actor)
     _task_activity(
         task,
         actor,
@@ -1579,6 +1585,9 @@ def transition_task(
                 }
                 if task.project_id
                 else {}
+            ),
+            **(
+                {"previous_assignee": previous_assignee} if previous_assignee and not task.assignee_id else {}
             ),
         },
     )
