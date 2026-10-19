@@ -6,6 +6,7 @@ from xml.sax.saxutils import quoteattr
 
 import pytest
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AuditEvent, RoleAssignment
@@ -309,10 +310,87 @@ def test_a_project_status_change_starts_a_project_instance_under_its_delivery(wo
         approach="TRADITIONAL",
     )
     plan_execution(project=project)
+    # The first delivery is done: the first open one takes the process.
+    first = project.tasks.get(structure_type="PACKAGE", parent__isnull=True)
+    second = Task.objects.create(
+        project=project,
+        title="Second delivery",
+        structure_type="PACKAGE",
+        unit=w.unit,
+        position=5,
+        assignee=w.manager,
+    )
+    Task.objects.filter(pk=first.pk).update(status="DONE", closed_at=timezone.now())
     with acting(w.manager):
         work.transition_project(actor=w.manager, project=project, target_status="ACTIVE")
     run_jobs()
     instance = other.instances.get()
-    root = project.tasks.get(structure_type="PACKAGE", parent__isnull=True)
-    assert (instance.project, instance.project_parent) == (project, root)
+    assert (instance.project, instance.project_parent) == (project, second)
     assert step_task(instance, "Accept").project == project
+
+
+def test_a_version_started_only_on_project_events_is_not_offered_to_start_by_hand(world, actors, client):
+    w = world
+    other = another(w.process, "EVT")
+    available(actors, other, on_event("work.task", "delivered")(w))
+    assert list(engine.project_processes(w.manager, w.project)) == [w.process]
+    assert engine.can_start_in_project(w.manager, other, w.project) == (
+        "This process starts only on project events, not by a person."
+    )
+    client.force_login(w.manager)
+    url = reverse("management:project-process-start", args=[w.project.pk])
+    page = client.get(url, {"process": str(other.pk)})
+    assert page.status_code == 200 and "EVT" not in page.content.decode()
+
+
+def test_a_closed_project_starts_nothing_on_its_status_change(world, actors):
+    w = world
+    other = another(w.process, "EVT")
+    available(actors, other, on_event("work.project", "state:status:CANCELLED")(w))
+    today = timezone.localdate()
+    project = work.create_project(
+        actor=w.manager,
+        code="PRJ-3",
+        title="Dropped",
+        description="Not needed",
+        manager=w.manager,
+        unit=w.unit,
+        planned_start=today,
+        planned_end=today + timedelta(days=90),
+        approach="TRADITIONAL",
+    )
+    with acting(w.manager):
+        work.transition_project(
+            actor=w.manager, project=project, target_status="CANCELLED", justification="Not needed"
+        )
+    results = run_jobs()
+    assert not other.instances.exists()
+    assert {"skipped": "Processes start only in planned or active projects."} in results
+
+
+def test_a_fixed_performer_off_the_team_skips_the_project_event(world, actors):
+    w = world
+    other = another(w.process, "EVT")
+    available(actors, other, on_event("work.task", "delivered")(w).replace(f"user:{w.manager.pk}", "owner"))
+    complete_delivery(w)
+    results = run_jobs()
+    assert not other.instances.exists()
+    assert any("to the project team before starting this process." in r.get("skipped", "") for r in results)
+
+
+def test_a_process_task_lands_under_a_completed_delivery_without_tasks_and_reopens_it(world):
+    w = world
+    Task.objects.filter(pk=w.delivery.pk).update(status="DONE", closed_at=timezone.now())
+    instance = begin(w)
+    assert step_task(instance, "Prepare").parent == w.delivery
+    w.delivery.refresh_from_db()
+    assert w.delivery.status != "DONE"
+
+
+def test_an_operator_starts_a_project_event_for_a_record_as_the_event_would(world, actors):
+    w = world
+    complete_delivery(w)  # before the process exists: the event was missed
+    other = another(w.process, "EVT")
+    deployment = available(actors, other, on_event("work.task", "delivered")(w))
+    instance = engine.start(w.owner, other, element_id=deployment.graph["starts"][0], subject=w.delivery)
+    assert (instance.project, instance.project_parent) == (w.project, w.delivery)

@@ -14,6 +14,7 @@ import time
 from contextvars import ContextVar
 from datetime import timedelta
 from time import monotonic
+from types import SimpleNamespace
 from uuid import UUID
 
 import httpx
@@ -314,6 +315,7 @@ def start(
     if blocker:
         raise ValidationError(blocker)
     responsibilities = _check_responsibilities(responsibilities, deployment)
+    project = parent = None
     events = deployment.triggers.filter(kind=Starts.EVENT, element_id=element_id)
     trigger = subject is not None and events.filter(object_type=subject._meta.label_lower).first()
     if trigger:
@@ -321,11 +323,17 @@ def start(
         if refusal := _unlike(trigger, subject) or _refusal(trigger, process, subject, values):
             raise ValidationError(refusal)
         variables, business_key = _record_variables(values), str(subject.pk)
+        if not is_test:  # as the event would: a project event's instance is its project's
+            project, parent, refusal = _event_project(trigger, process, subject, actor)
+            if refusal:
+                raise ValidationError(refusal)
+            if project is not None:
+                responsibilities = _check_responsibilities(responsibilities, deployment, project)
     elif subject is not None:  # the version that starts (a pilot) may start otherwise at this event
         raise ValidationError(_("This start event does not start the process for records of this type."))
     else:
         element_id, variables = _manual_start(deployment, element_id, variables)
-    return _start_at(
+    instance = _start_at(
         deployment,
         element_id,
         actor=actor,
@@ -335,7 +343,11 @@ def start(
         subject=subject,
         responsibilities=responsibilities,
         target_date=target_date,
+        project=project,
+        project_parent=parent,
     )
+    _project_started(instance, actor)
+    return instance
 
 
 def _manual_start(deployment, element_id, variables):
@@ -383,11 +395,14 @@ def can_start_in_project(user, process, project) -> str:
     in force is available for projects, when the project unit is in the process unit line."""
     if not can_manage_project(user, project, action="execute"):
         return _("Only the project manager can start processes in this project.")
-    return _project_deployment(process, project)[1]
+    deployment, blocker = _project_deployment(process, project)
+    if not blocker and not person_starts(deployment):
+        return _("This process starts only on project events, not by a person.")
+    return blocker
 
 
 def project_processes(user, project):
-    """The processes ``user`` may start in ``project`` (``can_start_in_project``), as one query; the version
+    """The processes ``user`` may start in ``project`` (``can_start_in_project``), in two queries; the version
     toggle refuses one with ``project_problems``, which ``start_in_project`` checks again."""
     if project.status not in OPEN_PROJECT or not can_manage_project(user, project, action="execute"):
         return m.ITProcess.objects.none()
@@ -398,7 +413,12 @@ def project_processes(user, project):
         line = Q(unit_id__in=unit_line(project.unit_id))  # whose line holds the project unit, both ways
     else:
         line = Q(unit_id__in=[unit for unit, parent in unit_tree().parent.items() if not parent])
-    return m.ITProcess.objects.filter(line, Exists(available), lifecycle=m.Lifecycle.ACTIVE)
+    found = m.ITProcess.objects.filter(line, Exists(available), lifecycle=m.Lifecycle.ACTIVE)
+    # Only those a person starts: a version started on project events alone is not offered.
+    graphs = m.ProcessDeployment.objects.filter(
+        process__in=found, revision=_in_force(OuterRef("process")), project_use=True
+    ).values_list("process_id", "graph")
+    return found.filter(pk__in=[pk for pk, graph in graphs if person_starts(SimpleNamespace(graph=graph))])
 
 
 def _fixed_people(graph, process, actor):
@@ -1320,14 +1340,11 @@ def _triggered(payload):
     values = bpms_events.payload(trigger.object_type, record, trigger.filter.get("template"))
     if refusal := _refusal(trigger, process, record, values):
         return {"skipped": refusal}
-    project, parent = _event_project(trigger, process, record)
-    if (
-        project is not None
-        and trigger.object_type == "work.task"
-        and process.instances.filter(project=project, subject_id=str(record.pk)).exists()
-    ):  # its own tasks reopen the delivery, which completes again once they are done
-        return {"skipped": _("This record already started this process in its project.")}
     actor = get_user_model().objects.filter(pk=payload["actor"]).first()
+    project, parent, refusal = _event_project(trigger, process, record, actor)
+    if refusal:
+        logger.info("Process %s skipped a project event of %s: %s", process.pk, record.pk, refusal)
+        return {"skipped": refusal}
     instance = _start_at(
         trigger.deployment,
         trigger.element_id,
@@ -1339,36 +1356,60 @@ def _triggered(payload):
         project=project,
         project_parent=parent,
     )
-    if project is not None:
-        record_project(
-            project,
-            actor,
-            "PROCESS_STARTED",
-            format_lazy(
-                gettext_lazy("Process {value0} started: {value1}"), value0=process.name, value1=instance.title
-            ),
-            metadata={"instance": str(instance.pk), "process": str(process.pk)},
-        )
+    _project_started(instance, actor)
     return {"instance": str(instance.pk)}
 
 
-def _event_project(trigger, process, record):
-    """(project, delivery) a start on a project event runs in: the event's project, under the completed delivery,
-    the milestone's delivery or, in a project that is not agile, its first delivery; (None, None) for another
-    event, or when the version in force can't run there (not available for projects, the project closed), so
-    the instance is an ordinary one."""
+def _project_started(instance, actor):
+    if instance.project_id:
+        record_project(
+            instance.project,
+            actor,
+            "PROCESS_STARTED",
+            format_lazy(
+                gettext_lazy("Process {value0} started: {value1}"),
+                value0=instance.process.name,
+                value1=instance.title,
+            ),
+            metadata={"instance": str(instance.pk), "process": str(instance.process_id)},
+        )
+
+
+def _event_project(trigger, process, record, actor):
+    """(project, delivery, refusal) of a start on a project event. The instance is the event's project's when
+    the version in force is available for projects: under the completed delivery, the milestone's delivery or,
+    in a project that is not agile, its first open delivery (else its first one). Without that mark, or for
+    another event, it is an ordinary one (None, None, ""). A project it can't start in (closed or paused, out
+    of the process unit line), a team lacking its fixed performers, or a delivery or milestone that already
+    started the process there (its own tasks reopen and complete the delivery again) refuse it."""
     if not bpms_events.project_bound(trigger.object_type, trigger.message_name):
-        return None, None
+        return None, None, ""
     project_id = record.pk if trigger.object_type == "work.project" else record.project_id
     # Locked after the graph and the process, as a start by the manager does.
     project = Project.objects.select_for_update().filter(pk=project_id).first() if project_id else None
-    if project is None or _project_deployment(process, project)[1]:
-        return None, None
+    deployment = live_deployment(process)
+    if project is None or deployment is None or not deployment.project_use:
+        return None, None, ""
+    if blocker := _project_deployment(process, project)[1]:
+        return None, None, blocker
+    if problem := _team_problem(deployment.graph, process, project, actor or process.owner):
+        return None, None, problem
+    if (
+        trigger.object_type == "work.task"
+        and process.instances.filter(project=project, subject_id=str(record.pk)).exists()
+    ):
+        return None, None, _("This record already started this process in its project.")
     parent = record if trigger.message_name == "delivered" else getattr(record, "parent", None)
     if parent is None and not project.is_agile:
-        deliveries = project.tasks.filter(structure_type=TaskStructure.PACKAGE, parent__isnull=True)
-        parent = deliveries.exclude(status=TaskStatus.CANCELLED).order_by("position", "pk").first()
-    return project, parent
+        deliveries = project.tasks.filter(structure_type=TaskStructure.PACKAGE, parent__isnull=True).exclude(
+            status=TaskStatus.CANCELLED
+        )
+        order = ("position", "pk")
+        parent = (
+            deliveries.exclude(status=TaskStatus.DONE).order_by(*order).first()
+            or deliveries.order_by(*order).first()
+        )
+    return project, parent, ""
 
 
 def _record_variables(values):

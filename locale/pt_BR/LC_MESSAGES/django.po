@@ -72187,3 +72187,6 @@ msgstr "Ação de módulo executada"
 
 msgid "No process runs for this kind of record by default, so its flow cannot be started yet."
 msgstr "Nenhum processo é executado por padrão para este tipo de registro, então seu fluxo ainda não pode ser iniciado."
+
+msgid "This process starts only on project events, not by a person."
+msgstr "Este processo só é iniciado por eventos do projeto, não por uma pessoa."
