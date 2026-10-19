@@ -663,7 +663,7 @@ def test_csv_report_uses_snapshot_and_evidence_manifest(tmp_path, catalog_factor
             def __init__(self, *, string):
                 rendered["html"] = string
 
-            def write_pdf(self):
+            def write_pdf(self, **options):
                 return b"%PDF-test"
 
         monkeypatch.setattr(report_service, "HTML", CapturingHTML)
@@ -752,7 +752,7 @@ def test_report_names_people_and_labels_the_execution_and_risk_columns_alike(
         def __init__(self, *, string):
             rendered["html"] = string
 
-        def write_pdf(self):
+        def write_pdf(self, **options):
             return b"%PDF-test"
 
     monkeypatch.setattr(report_service, "HTML", CapturingHTML)

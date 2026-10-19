@@ -4635,7 +4635,7 @@ def _render_plan_pdf(revision: ICTPlanRevision, *, public: bool) -> bytes:
             ),
         },
     )
-    return HTML(string=html).write_pdf()
+    return HTML(string=html).write_pdf(pdf_tags=True)
 
 
 def generate_plan_artifacts(revision: ICTPlanRevision) -> dict:

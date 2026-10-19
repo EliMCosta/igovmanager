@@ -160,11 +160,11 @@ def _table_html(rows: list[list], scope_label="", headers=HEADERS, title=None) -
 def _report_pdf(report) -> bytes:
     from governance.services.contract_report import render_report
 
-    return HTML(string=render_report(report, interactive=False)).write_pdf()
+    return HTML(string=render_report(report, interactive=False)).write_pdf(pdf_tags=True)
 
 
 def _pdf(rows: list[list], scope_label="", headers=HEADERS, title=None) -> bytes:
-    return HTML(string=_table_html(rows, scope_label, headers, title)).write_pdf()
+    return HTML(string=_table_html(rows, scope_label, headers, title)).write_pdf(pdf_tags=True)
 
 
 def generate_export(export: ExportRequest) -> ExportRequest:

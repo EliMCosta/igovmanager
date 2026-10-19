@@ -325,7 +325,7 @@ def _csv_content(snapshot: dict) -> bytes:
 
 def _pdf_content(snapshot: dict) -> bytes:
     html = render_to_string("exports/compliance_report_pdf.html", {"snapshot": snapshot})
-    return HTML(string=html).write_pdf()
+    return HTML(string=html).write_pdf(pdf_tags=True)
 
 
 def generate_report(report: ComplianceReport) -> ComplianceReport:

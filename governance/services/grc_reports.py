@@ -725,7 +725,7 @@ def render_pdf(snapshot):
         "table_rows": presentation_rows(data),
         "cards": [list(zip(data["headers"], row, strict=True)) for row in data["rows"]],
     }
-    return HTML(string=render_to_string("exports/grc_report_pdf.html", data)).write_pdf()
+    return HTML(string=render_to_string("exports/grc_report_pdf.html", data)).write_pdf(pdf_tags=True)
 
 
 def generate_report(report):

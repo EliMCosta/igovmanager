@@ -405,6 +405,10 @@ def test_report_exports_reconcile_and_respect_unit_permissions(
             assert [sheet.cell(2, col).value for col in range(4, 10)] == [1280, -80, 800, 600, 300, 0.25]
             assert [sheet.cell(3, col).value for col in range(4, 10)] == [1280, -80, 800, 600, 300, 0.25]
         else:
+            if format == "PDF":
+                # Tagged for assistive technology: marked content with a structure tree.
+                root = PdfReader(io.BytesIO(content)).trailer["/Root"]
+                assert root["/MarkInfo"]["/Marked"] and "/StructTreeRoot" in root
             text = (
                 "\n".join(page.extract_text() for page in PdfReader(io.BytesIO(content)).pages)
                 if format == "PDF"
