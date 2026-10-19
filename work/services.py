@@ -2145,6 +2145,42 @@ def close_source_task(*, source_key: str, cancelled: bool = False, actor=None) -
     return True
 
 
+@transaction.atomic
+def reassign_source_task(
+    *, task: Task, actor, assignee_id=None, required_role_id=None, required_capability_id=None
+) -> Task:
+    """The source hands an open task it manages to another person or pool, as its sync would (the new
+    responsibility starts from to do), at the request of ``actor``, whom the source authorized: the change is
+    theirs, through the adapter's assignment rules."""
+    lock_graph()
+    task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
+    if task.is_terminal:
+        return task
+    previous = task.assignee_id
+    task.assignee_id, task.required_role_id = assignee_id, required_role_id
+    task.required_capability_id = _granular_capability_id(required_capability_id)
+    if task.status != TaskStatus.TODO:
+        from .project_services import guard_execution_reset
+
+        guard_execution_reset(task)
+        task.status, task.planning_started_at = TaskStatus.TODO, None
+    task.status_note, task.claimed_at, task.updated_by = "", None, actor
+    task.full_clean()
+    task.save()
+    if previous not in (None, assignee_id):
+        settle_task_requests(task, {previous})
+    assignee = get_user_model().objects.get(pk=assignee_id) if assignee_id else None
+    apply_source_assignment(task=task, assignee=assignee, actor=actor)
+    _task_activity(
+        task,
+        actor,
+        "SOURCE_REASSIGNED",
+        gettext_lazy("Next responsibility synchronized by the source module."),
+        metadata={"from": previous, "to": assignee_id},
+    )
+    return task
+
+
 def settle_task_requests(task: Task, recipient_ids) -> None:
     """Mark read the notices that asked these users (anyone, if None) to act on the task's record."""
     from core.review import settle_requests
