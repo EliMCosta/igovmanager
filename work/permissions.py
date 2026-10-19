@@ -30,6 +30,7 @@ from .models import (
 from .project_configuration import is_portfolio_participant
 
 FLOW_SOURCE = "work.flowrun"
+PROCESS_SOURCE = "governance.processtoken"
 
 
 def _scope_value(unit_id) -> str:
@@ -322,7 +323,10 @@ def _assignee_action(task: Task) -> str:
 
 
 def _runs_flow(user, task: Task) -> bool:
-    """The person who started a flow answers for its steps: sees them and moves a stuck one."""
+    """The person who started a flow answers for its steps: sees them and moves a stuck one; so does who started a
+    process for a record (its tasks keep the starter, ``bpms_engine.start_in_context``)."""
+    if task.source_type == PROCESS_SOURCE:
+        return bool(task.source_snapshot.get("context")) and task.source_snapshot.get("starter") == user.pk
     return bool(
         task.source_type == FLOW_SOURCE
         and FlowRunStep.objects.filter(task_id=task.pk, run__owner_id=user.pk).exists()
@@ -565,6 +569,11 @@ def task_queryset_for_user(
             | manageable
             | Exists(TaskFollower.objects.filter(task_id=OuterRef("pk"), user=user))
             | Exists(FlowRunStep.objects.filter(task_id=OuterRef("pk"), run__owner=user))
+            | Q(
+                source_type=PROCESS_SOURCE,
+                source_snapshot__has_key="context",
+                source_snapshot__starter=user.pk,
+            )
             | Q(project__manager=user)
             | Exists(ProjectMember.objects.filter(project_id=OuterRef("project_id"), user=user))
             | Exists(

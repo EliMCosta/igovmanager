@@ -48,6 +48,7 @@ from governance.services.bpmn_ids import display_code
 from governance.services.bpms_compile import project_problems
 from governance.services.grc_journey import journey_url
 from governance.services.institutional_risks import visible_risks
+from work.flow_types import get_flow_type
 from work.forms import add_custom_value_fields, pop_custom_values
 from work.models import Task, TaskTemplate
 from work.permissions import (
@@ -218,6 +219,8 @@ def execution_context(user, process):
             }
             if live
             else None,
+            # The kind of record it runs for (``start_in_context``), set on the process form.
+            "runs_for": get_flow_type(process.flow_type) if process.flow_type else None,
             "open_incidents": ProcessIncident.objects.filter(
                 instance__in=instances, state=ProcessIncident.State.OPEN
             ).count(),

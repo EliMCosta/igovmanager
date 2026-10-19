@@ -308,7 +308,9 @@ def test_frame_names_the_gateways_by_the_steps_they_split_from_or_join_into():
         "join:UT-0005",
         "name:start",
         "name:end",
+        "margin",  # the process's safety margin, none here
     }
+    assert frame["margin"] == 0
 
 
 def test_a_changed_list_keeps_the_ids_of_what_remains_and_gives_new_parts_temporary_ids():

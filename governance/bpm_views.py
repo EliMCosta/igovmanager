@@ -107,6 +107,10 @@ EDITOR_TEXTS = (
     gettext_noop("Task template"),
     gettext_noop("Due in"),
     gettext_noop("Planned duration (working days)"),
+    gettext_noop("Safety margin (working days)"),
+    gettext_noop(
+        "Working days kept between the end of the steps and the target date of the record the process runs for."
+    ),
     gettext_noop("Time unit"),
     gettext_noop("minutes"),
     gettext_noop("hours"),

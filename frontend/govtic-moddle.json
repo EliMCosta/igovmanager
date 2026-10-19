@@ -30,6 +30,12 @@
       ]
     },
     {
+      "name": "Margined",
+      "isAbstract": true,
+      "extends": ["bpmn:Process"],
+      "properties": [{ "name": "safetyMargin", "isAttr": true, "type": "String" }]
+    },
+    {
       "name": "Controlled",
       "isAbstract": true,
       "extends": ["bpmn:UserTask", "bpmn:ManualTask"],

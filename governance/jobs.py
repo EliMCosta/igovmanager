@@ -311,9 +311,11 @@ def bpms_date_starts(payload):
 def bpms_reproject(payload):
     if not current_availability().enabled("processes"):
         return {"skipped": "processes module disabled"}  # the next day's run catches up
-    from governance.services.bpms_plan import reproject_all
+    from governance.services.bpms_engine import reconcile_contexts
+    from governance.services.bpms_plan import context_start_alerts, reproject_all
 
-    return reproject_all()
+    # Instances of closed records end first, then the rest is projected and the records' starts are warned of.
+    return {**reconcile_contexts(), **reproject_all(), **context_start_alerts()}
 
 
 @job_handler("bpms.purge")

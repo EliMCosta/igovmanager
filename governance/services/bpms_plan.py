@@ -12,11 +12,25 @@ import logging
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext_lazy
 
+from core.localization import localized_date
+from core.models import Notification, NotificationSeverity
 from governance.bpms_models import OPEN_STATES, ProcessInstance
 from governance.services.bpm_steps import step_predecessors
 from work.adapters import PROJECT_DATES
-from work.flows import StepActual, StepDefinition, plan, schedule_status
+from work.flow_models import ScheduleStatus
+from work.flows import (
+    BATCH_SIZE,
+    START_ALERT_DAYS,
+    StepActual,
+    StepDefinition,
+    latest_start,
+    longest_path_days,
+    plan,
+    schedule_status,
+)
 from work.models import TERMINAL_TASK_STATUSES, Task, TaskStatus
 from work.project_services import WorkCalendar, lock_graph
 
@@ -94,7 +108,10 @@ def _apply_plan(task, start, due):
 def _project(instance, planned):
     instance.projected_end = max((end for _start, end in planned.values()), default=None)
     instance.schedule_status = schedule_status(
-        instance.projected_end, instance.target_date, 0, calendar(instance)
+        instance.projected_end,
+        instance.target_date,
+        instance.deployment.graph.get("margin") or 0,  # at risk within its safety margin
+        calendar(instance),
     )
 
 
@@ -143,7 +160,116 @@ def reproject(instance_id, *, today=None):
         _project(instance, planned)
         if (instance.projected_end, instance.schedule_status) != previous:
             instance.save(update_fields=["projected_end", "schedule_status", "updated_at"])
+        if instance.context and SEVERITY[instance.schedule_status] > SEVERITY.get(previous[1], 0):
+            _notify_status(instance)
     return instance
+
+
+SEVERITY = {ScheduleStatus.ON_TRACK: 0, ScheduleStatus.AT_RISK: 1, ScheduleStatus.LATE: 2}
+
+
+def _notify_status(instance):
+    """An instance run for a record got at risk or late: its starter and the record's people are told, as of a
+    configurable flow (once per status and projected end)."""
+    from core.review import notify
+    from governance.services.bpms_engine import context_subject, context_type
+
+    flow_type, subject = context_type(instance), context_subject(instance)
+    if subject is None:
+        return
+    late = instance.schedule_status == ScheduleStatus.LATE
+    title = format_lazy(
+        gettext_lazy("Flow late: {value0}") if late else gettext_lazy("Flow at risk: {value0}"),
+        value0=instance.title,
+    )
+    message = format_lazy(
+        gettext_lazy("Projected end {value0}; target {value1}."),
+        value0=localized_date(instance.projected_end),
+        value1=localized_date(instance.target_date) if instance.target_date else "—",
+    )
+    people = {instance.started_by, *flow_type.recipients(subject)} - {None}
+    for person in people:
+        notify(
+            person,
+            key=f"bpms:context:{instance.pk}:{instance.schedule_status}:{instance.projected_end}:{person.pk}",
+            title=title,
+            message=message,
+            link=flow_type.url(subject),
+            severity=NotificationSeverity.CRITICAL if late else NotificationSeverity.WARNING,
+        )
+
+
+def context_start_alerts(*, today=None):
+    """Warn the people of the records that must start their flow soon (30, 7 and 0 days before the latest start,
+    and once late), when a process runs for their kind by default: its longest path of steps and its safety
+    margin before the record's target, as ``work.flows.start_alerts`` does with a default flow template."""
+    from core.review import notify
+    from governance.services.bpms_engine import default_process, live_deployment
+    from work.flow_models import FlowRun, FlowRunState
+    from work.flow_types import flow_types
+
+    today = today or timezone.localdate()
+    institutional = WorkCalendar.institutional()
+    created = 0
+    for code, flow_type in flow_types().items():
+        process = default_process(code)
+        if process is None:
+            continue
+        graph = live_deployment(process).graph
+        days, margin = longest_path_days(definitions(graph)), graph.get("margin") or 0
+        subjects = flow_type.pending_start(institutional.add(today, days + margin + max(START_ALERT_DAYS)))
+        if subjects is None:
+            continue
+        running = {  # a flow of either engine runs for these
+            *ProcessInstance.objects.filter(context=code, state__in=OPEN_STATES).values_list(
+                "subject_id", flat=True
+            ),
+            *FlowRun.objects.filter(flow_type=code, state=FlowRunState.RUNNING).values_list(
+                "subject_id", flat=True
+            ),
+        }
+        for subject in subjects.iterator(chunk_size=BATCH_SIZE):
+            target = flow_type.target_date(subject)
+            if str(subject.pk) in running or target is None:
+                continue
+            deadline = latest_start(target, days, margin, institutional)
+            remaining = (deadline - today).days
+            milestone = (
+                "late" if remaining < 0 else next((m for m in START_ALERT_DAYS if remaining <= m), None)
+            )
+            if milestone is None:
+                continue
+            title = (
+                format_lazy(gettext_lazy("Start the flow for {value0}: deadline passed"), value0=subject)
+                if remaining < 0
+                else format_lazy(
+                    gettext_lazy("Start the flow for {value0} by {value1}"),
+                    value0=subject,
+                    value1=localized_date(deadline),
+                )
+            )
+            for person in flow_type.recipients(subject):
+                key = f"bpms:context-start:{code}:{subject.pk}:{deadline}:{milestone}:{person.pk}"
+                existed = Notification.objects.filter(dedup_key=key).exists()
+                notification = notify(
+                    person,
+                    key=key,
+                    title=title,
+                    message=format_lazy(
+                        gettext_lazy(
+                            "{value0} working days of steps and {value1} of margin before {value2}."
+                        ),
+                        value0=days,
+                        value1=margin,
+                        value2=localized_date(target),
+                    ),
+                    link=flow_type.url(subject),
+                    severity=NotificationSeverity.CRITICAL
+                    if remaining <= 0
+                    else NotificationSeverity.WARNING,
+                )
+                created += int(notification is not None and not existed)
+    return {"created": created}
 
 
 def schedule_reprojection(instance_id):

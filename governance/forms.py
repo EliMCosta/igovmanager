@@ -1005,6 +1005,7 @@ class ITProcessForm(StyledModelForm):
             "title": gettext_lazy("Continuity and review"),
             "fields": ("rto_hours", "rpo_hours", "last_review", "next_review", "document_url"),
         },
+        {"title": gettext_lazy("Execution"), "fields": ("flow_type", "default_for_flow_type")},
     )
     field_presentation = {"code": {"size": "medium"}, "name": {"size": "wide"}}
 
@@ -1102,6 +1103,34 @@ class ITProcessForm(StyledModelForm):
                     self.instance, self._editable_services
                 ).values_list("pk", flat=True)
         self.fields["parent"].queryset = parent_queryset.order_by("code", "name")
+        self._runs_for()
+
+    def _runs_for(self):
+        """A process whose version in force is a list of steps may run for a kind of record (a contract renewal),
+        as a configurable flow does; otherwise the choice is offered only to clear one already made."""
+        from governance.services.bpms_compile import profile
+        from governance.services.bpms_engine import live_deployment
+        from work.flow_types import flow_type_choices
+
+        live = None if self.instance._state.adding else live_deployment(self.instance)
+        if not self.instance.flow_type and (live is None or profile(live.graph)):
+            del self.fields["flow_type"], self.fields["default_for_flow_type"]
+            return
+        self.fields["flow_type"] = forms.ChoiceField(
+            label=gettext_lazy("Runs for"),
+            choices=[("", gettext_lazy("No kind of record"))] + flow_type_choices(),
+            required=False,
+            help_text=gettext_lazy(
+                "Who operates flows for a record of this kind starts the process for it, and the record "
+                "follows it as it follows a configurable flow."
+            ),
+        )
+
+    def clean(self):
+        cleaned = super().clean()
+        if "flow_type" in self.fields and not cleaned.get("flow_type"):
+            cleaned["default_for_flow_type"] = False  # a default of no kind of record means nothing
+        return cleaned
 
     def save(self, commit=True):
         before = [] if self.instance._state.adding else list(self.instance.managed_services.all())
@@ -1142,6 +1171,8 @@ class ITProcessForm(StyledModelForm):
             "services",
             "managed_services",
             "workflow_keys",
+            "flow_type",
+            "default_for_flow_type",
         ]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),

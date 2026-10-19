@@ -168,6 +168,21 @@ class ResponsibilityForm(StyledFormMixin, forms.Form):
         return cleaned
 
 
+class MarginForm(StyledFormMixin, forms.Form):
+    margin = forms.IntegerField(
+        label=gettext_lazy("Safety margin (working days)"),
+        min_value=0,
+        required=False,
+        help_text=gettext_lazy(
+            "Working days kept between the end of the steps and the target date of the record the process runs for."
+        ),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style_fields()
+
+
 StepFormSet = formset_factory(StepForm, extra=2, can_delete=True)
 ResponsibilityFormSet = formset_factory(ResponsibilityForm, extra=1, can_delete=True)
 
@@ -372,11 +387,11 @@ def process_steps(request, pk):
         return redirect(detail + "#model")
     if operation in {"publish", "request", "discard"}:
         return _decide(request, process, draft, operation, detail)
-    steps, responsibilities, problems, _frame = bpm_steps.steps_from_xml(draft.xml)
+    steps, responsibilities, problems, frame = bpm_steps.steps_from_xml(draft.xml)
     editable = not problems and bpm.may_edit(request.user, draft.cycle)
     if operation == "save" and not editable and not problems:
         raise PermissionDenied(_("You cannot perform this process action in the participating units."))
-    formset = responsibility_formset = None
+    formset = responsibility_formset = margin_form = None
     error = None
     if editable:
         choices = editor_choices(request.user, process, steps, responsibilities)
@@ -385,7 +400,13 @@ def process_steps(request, pk):
         responsibility_formset = ResponsibilityFormSet(
             data, prefix="responsibilities", initial=responsibilities, form_kwargs={"choices": choices}
         )
-        if operation == "save" and formset.is_valid() and responsibility_formset.is_valid():
+        margin_form = MarginForm(data, prefix="process", initial={"margin": frame.get("margin") or 0})
+        if (
+            operation == "save"
+            and formset.is_valid()
+            and responsibility_formset.is_valid()
+            and margin_form.is_valid()
+        ):
             current = {step["code"]: step for step in steps}
             rows = _rows(process, formset, current)
             if rows is not None:
@@ -400,7 +421,14 @@ def process_steps(request, pk):
                 ]
                 try:
                     version = int(request.POST.get("version", ""))
-                    bpm.save_steps(request.user, draft, steps=rows, responsibilities=kept, version=version)
+                    bpm.save_steps(
+                        request.user,
+                        draft,
+                        steps=rows,
+                        responsibilities=kept,
+                        version=version,
+                        margin=margin_form.cleaned_data["margin"] or 0,
+                    )
                 except ValueError:
                     error = _("Invalid model request.")
                 except ValidationError as exc:
@@ -421,6 +449,7 @@ def process_steps(request, pk):
             "problems": problems,
             "formset": formset,
             "responsibility_formset": responsibility_formset,
+            "margin_form": margin_form,
             "error": error,
             "compile_problems": [] if problems else (model_problems(draft) or []),
             "rearranged": editable and bpm_steps.rearranged(draft.xml),

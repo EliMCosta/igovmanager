@@ -75,8 +75,8 @@ def step_predecessors(graph):
 def _frame(graph):
     """{role: id} of the start ("start"), the end ("end"), the gateways that split from or join into a step,
     the start or the end ("split:<code>", "join:<code>", "join:end") and the flows between those and the steps
-    ("flow:<role>><role>"), and the names of the start and the end ("name:start", "name:end"); the first of a
-    role counts."""
+    ("flow:<role>><role>"), the names of the start and the end ("name:start", "name:end") and the process's
+    safety margin ("margin", working days); the first of a role counts."""
     nodes, flows = graph["nodes"], graph["flows"]
     roles = {}
     for ident, node in nodes.items():
@@ -93,7 +93,7 @@ def _frame(graph):
             roles[ident] = f"split:{sources[0]}"
         elif len(sources) > 1 and len(targets) == 1 and targets[0]:
             roles[ident] = f"join:{targets[0]}"
-    frame = {}
+    frame = {"margin": graph.get("margin") or 0}
     for ident, role in roles.items():
         if role != ident:  # a step keeps its code anyway
             frame.setdefault(role, ident)
@@ -166,7 +166,8 @@ def xml_from_steps(steps, responsibilities, *, process_code, name, frame=None):
     ``process_code`` is the id of the process element (``Process_1`` when empty). A step keeps its code as
     its id; a new one is ``Step_<n>`` (its place in ``steps``) until the model is saved and coded. ``frame``,
     from ``steps_from_xml``, gives the ids of the start, the end, the gateways and the flows whose role remains,
-    so saving the same steps again recodes nothing; a new role gets a temporary id.
+    so saving the same steps again recodes nothing; a new role gets a temporary id; its "margin" is the process's
+    safety margin.
     ValidationError names a repeated code, an unknown predecessor, a step after itself or a loop."""
     from work.flows import StepDefinition, topological_order  # the planning of configurable flows
 
@@ -281,7 +282,12 @@ def xml_from_steps(steps, responsibilities, *, process_code, name, frame=None):
             "targetNamespace": "https://govtic.org/bpmn",
         },
     )
-    process = ET.SubElement(root, "process", {"id": process_id, "name": name, "isExecutable": "true"})
+    process = ET.SubElement(
+        root,
+        "process",
+        {"id": process_id, "name": name, "isExecutable": "true"}
+        | ({"govtic:safetyMargin": str(frame["margin"])} if frame.get("margin") else {}),
+    )
     if responsibilities:
         extensions = ET.SubElement(process, "extensionElements")
         for item in responsibilities:

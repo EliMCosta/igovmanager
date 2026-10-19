@@ -21,7 +21,7 @@ from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
-from django.db import OperationalError, models, transaction
+from django.db import IntegrityError, OperationalError, models, transaction
 from django.db.models import Exists, F, OuterRef, Q, Subquery
 from django.urls import reverse
 from django.utils import timezone
@@ -78,9 +78,11 @@ from governance.services.bpms_expr import (
     next_time,
     value,
 )
+from work import flows
 from work.adapters import SourceTaskSpec
 from work.custom_fields import _value as _field_value
 from work.custom_fields import clean_custom_values, definitions
+from work.flow_types import get_flow_type
 from work.models import Project, ProjectStatus, Task, TaskOrigin, TaskStatus, TaskStructure, TaskTemplate
 from work.permissions import (
     can_manage_project,
@@ -502,6 +504,105 @@ def start_in_project(
     return instance
 
 
+# Processes run for a record --------------------------------------------------------------------
+
+
+def context_type(instance):
+    """The flow type (``work.flow_types``) of the record an instance runs for, or None."""
+    return get_flow_type(instance.context) if instance.context else None
+
+
+def context_subject(instance):
+    """The record a context instance runs for (None if it is gone), read once per instance object."""
+    if not hasattr(instance, "_context_subject"):
+        flow_type = context_type(instance)
+        instance._context_subject = (
+            flow_type.model.objects.filter(pk=instance.subject_id).first() if flow_type else None
+        )
+    return instance._context_subject
+
+
+def default_process(flow_type_code):
+    """The process that runs for records of ``flow_type_code`` by default (``ITProcess.default_for_flow_type``),
+    while its version in force is a list of steps; else None."""
+    process = m.ITProcess.objects.filter(
+        flow_type=flow_type_code, default_for_flow_type=True, lifecycle=m.Lifecycle.ACTIVE
+    ).first()
+    deployment = live_deployment(process) if process else None
+    return process if deployment and not profile(deployment.graph) else None
+
+
+@transaction.atomic
+def start_in_context(actor, process, flow_type_code, subject, *, target_date=None):
+    """``actor`` starts ``process``, a list of steps that runs for records of ``flow_type_code``, for ``subject``,
+    as a configurable flow of that type starts: who operates the type's flows on the record (not the process's
+    operators), when the type accepts it (``is_open``, ``start_blocker``), one open instance per record; due by
+    ``target_date``, else the record's; its unitless steps work in the record's unit, and the type marks the
+    record (``on_start``) in the same transaction."""
+    lock_graph()
+    flow_type = get_flow_type(flow_type_code)
+    if flow_type is None:
+        raise ValidationError(_("Unknown flow type."))
+    process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
+    if process.flow_type != flow_type.code:
+        raise ValidationError(_("This process does not run for this kind of record."))
+    subject = flow_type.model.objects.select_for_update().get(pk=subject.pk)
+    flows.require_operate(actor, flow_type, subject)
+    if not flow_type.is_open(subject):
+        raise ValidationError(_("This record no longer accepts a flow."))
+    if blocker := getattr(flow_type, "start_blocker", lambda _subject: "")(subject):
+        raise ValidationError(blocker)
+    running = ProcessInstance.objects.filter(
+        context=flow_type.code, subject_id=str(subject.pk), state__in=OPEN_STATES
+    )
+    if running.exists() or flows.running_run(flow_type.code, subject.pk):  # either engine's
+        raise ValidationError(_("A flow is already running for this record."))
+    deployment, blocker = _deployment(process, False)
+    if blocker:
+        raise ValidationError(blocker)
+    if profile(deployment.graph):
+        raise ValidationError(
+            _("Only a process whose version in force is a list of steps runs for a record.")
+        )
+    element_id, variables = _manual_start(deployment, None, None)
+    try:
+        with transaction.atomic():
+            instance = _start_at(
+                deployment,
+                element_id,
+                actor=actor,
+                variables=variables,
+                business_key=str(subject)[: ProcessInstance._meta.get_field("business_key").max_length],
+                subject=subject,
+                target_date=target_date or flow_type.target_date(subject),
+                context=flow_type.code,
+            )
+    except IntegrityError as exc:  # another start for the record got there first
+        raise ValidationError(_("A flow is already running for this record.")) from exc
+    instance._context_subject = subject
+    flow_type.on_start(instance, actor=actor)
+    return instance
+
+
+@transaction.atomic
+def reconcile_contexts():
+    """The daily job terminates the open instances whose record is gone or no longer accepts a flow
+    (``is_open``), as the configurable flows' job cancels their runs."""
+    lock_graph()
+    terminated = 0
+    open_instances = (
+        ProcessInstance.objects.select_for_update().filter(state__in=OPEN_STATES).exclude(context="")
+    )
+    # ponytail: one record query per open instance, all in one transaction under the graph lock; batch the records
+    # per kind (as ``work.flows._reconcile``) if records run thousands of open processes.
+    for instance in open_instances.order_by("pk"):
+        flow_type, subject = context_type(instance), context_subject(instance)
+        if flow_type is not None and (subject is None or not flow_type.is_open(subject)):
+            _terminate(instance, None, reason=_("The record was closed."))
+            terminated += 1
+    return {"terminated": terminated}
+
+
 def _start_at(
     deployment,
     element_id,
@@ -520,6 +621,7 @@ def _start_at(
     responsibilities=None,
     start_key="",
     target_date=None,
+    context="",
 ):
     """An instance waiting to leave ``element_id``, any start of the deployment; the caller holds the locks. A
     list of steps (``bpms_compile.profile``) is planned: its start makes every step's task (``_plan``)."""
@@ -547,6 +649,7 @@ def _start_at(
         start_key=start_key,
         planned=_is_list_of_steps(deployment.graph),
         target_date=target_date,
+        context=context,
     )
     ProcessToken.objects.create(instance=instance, element_id=element_id)
     metadata = {"element": element_id, "test": is_test} | ({"project": str(project.pk)} if project else {})
@@ -689,10 +792,12 @@ def _locked_with_project(instance):
 
 @transaction.atomic
 def cancel(actor, instance, *, reason):
-    """Terminates a running instance with its tokens, their tasks and the instances they called; its operators
-    or, for a project instance, the project manager."""
+    """Terminates a running instance with its tokens, their tasks and the instances they called; its operators,
+    for a project instance the project manager, and for one run for a record who operates its flows."""
     instance = _locked_with_project(instance)
-    _require_operator_or_manager(actor, instance)
+    flow_type, subject = context_type(instance), context_subject(instance)
+    if not (subject is not None and flows.can_operate(actor, flow_type, subject)):  # as a flow is cancelled
+        _require_operator_or_manager(actor, instance)
     if not str(reason or "").strip():
         raise ValidationError(_("Please state a justification."))
     if instance.state not in OPEN_STATES:
@@ -1970,6 +2075,9 @@ def _finish(instance, state, actor=None, **metadata):
         ):
             close_source_task(source_key=key, cancelled=True)
         bpms_plan.finished(instance)
+    # The record's flow type follows its end, as a flow's: a cancel undoes what its start marked.
+    if (flow_type := context_type(instance)) and state in {"COMPLETED", "TERMINATED"}:
+        (flow_type.on_complete if state == "COMPLETED" else flow_type.on_cancel)(instance, actor=actor)
     if instance.parent_token_id:
         _enqueue(
             f"bpms-child-done:{instance.pk}",
@@ -2234,8 +2342,16 @@ def _task_fields(instance, element_id, node, *, planning=False, dates=None):
             return None
         raise _Stop(Kind.EXPRESSION, MOVED, {})
     values, doc, project = _scope_values(instance), node.get("doc", ""), instance.project
-    # A project instance's task works where its step says, else in the project unit.
-    unit = spec["unit"] or (project and project.unit_id) or instance.unit_id
+    # A project instance's task works where its step says, else in the project unit (the record's unit for an
+    # instance run for a record).
+    flow_type = context_type(instance)
+    record = context_subject(instance) if flow_type else None
+    unit = (
+        spec["unit"]
+        or (project and project.unit_id)
+        or (record is not None and flow_type.unit_id(record))
+        or instance.unit_id
+    )
     unit = str(UUID(str(unit)))  # a model's unit id in any spelling
     # A project task starts today, not before the project; its due counts from its start.
     start = max(timezone.localdate(), project.planned_start or timezone.localdate()) if project else None
@@ -2291,7 +2407,8 @@ def _task_fields(instance, element_id, node, *, planning=False, dates=None):
         "title": format_lazy(gettext_lazy("Test · {value0}"), value0=title) if instance.is_test else title,
         "description": description,
         "unit_id": unit,
-        "source_url": instance_url(instance),
+        # A record's flow step opens at the record, as a flow's.
+        "source_url": flow_type.url(record) if record is not None else instance_url(instance),
         "due_date": due,
         "template_id": spec["template"],
         "custom_values": {}
@@ -2314,6 +2431,16 @@ def _task_fields(instance, element_id, node, *, planning=False, dates=None):
             # arrives, its gate closed.
             **({"instance": str(instance.pk)} if instance.planned else {}),
             **({"planned": True} if planning else {}),
+            # Run for a record: its readers see the tasks, its starter reassigns them (task adapter, permissions).
+            **(
+                {
+                    "context": instance.context,
+                    "subject": instance.subject_id.replace("-", ""),
+                    "starter": instance.started_by_id,
+                }
+                if instance.context
+                else {}
+            ),
         },
         **placed,
         **people,

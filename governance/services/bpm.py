@@ -1774,14 +1774,17 @@ def steps_draft(actor, process):
 
 
 @transaction.atomic
-def save_steps(actor, revision, *, steps, responsibilities, version, convert=False):
-    """Saves ``steps`` as the draft's model (``save_revision``, same version lock). A model that is not a
-    list of steps is replaced only when the caller confirms the conversion (``convert``)."""
+def save_steps(actor, revision, *, steps, responsibilities, version, convert=False, margin=None):
+    """Saves ``steps`` as the draft's model (``save_revision``, same version lock), with the safety margin
+    ``margin`` (working days; None keeps the model's). A model that is not a list of steps is replaced only when
+    the caller confirms the conversion (``convert``)."""
     locked(actor, revision.cycle)
     revision = ProcessModelRevision.objects.get(pk=revision.pk)
     problems, frame = bpm_steps.steps_from_xml(revision.xml)[2:]
     if problems and not convert:
         raise ValidationError(_("This model is not a list of steps: edit it in the modeler."))
+    if margin is not None:
+        frame = {**frame, "margin": margin}
     try:
         element = safe_fromstring(revision.xml, forbid_dtd=True).find("b:process", NS)
     except (ET.ParseError, ValueError, DefusedXmlException):

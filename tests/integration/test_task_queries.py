@@ -369,8 +369,9 @@ def test_manual_manager_authorization_is_bounded_before_pagination(
     assert queries() == few
     # A manager with read/update authority can see these manual tasks, without
     # loading the whole result set to repeat the same authorization per row (flow steps resolve
-    # the flow records and pool capabilities the manager reads once).
-    with django_assert_max_num_queries(11):
+    # the flow records and pool capabilities the manager reads once; one more finds the kinds of record processes
+    # run for, none here).
+    with django_assert_max_num_queries(12):
         result = list(task_queryset_for_user(manager, managed_only=managed_only)[:10])
     assert len(result) == 10
     assert all(can_view_task(manager, task) and can_manage_task(manager, task) for task in result)

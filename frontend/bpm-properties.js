@@ -400,6 +400,11 @@ ExecutionProperties.prototype.getGroups = function (element) {
     }
     let starting = [];
     if (executable && isAny(element, ['bpmn:Process', 'bpmn:Participant'])) {
+      // The working days kept between the end of the steps and the target date of the record it runs for.
+      add('margin', 'Safety margin (working days)', { component: NumberFieldEntry, debounce: AT_ONCE, min: 0, step: 1,
+        description: 'Working days kept between the end of the steps and the target date of the record the process runs for.',
+        getValue: () => (process.get('govtic:safetyMargin') ? Number(process.get('govtic:safetyMargin')) : undefined),
+        setValue: days => update(process, { 'govtic:safetyMargin': days ? String(days) : undefined }) });
       // Each responsibility: a name, its key (from the name until edited) and an optional default pool.
       const start = entries.length;
       const own = item => Object.fromEntries(['key', 'name', 'default'].map(name => [name, item.get(name)]).filter(([, value]) => value));

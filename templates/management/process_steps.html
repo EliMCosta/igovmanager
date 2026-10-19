@@ -45,6 +45,8 @@
     {% include "management/_form_fields.html" with form=row %}
   </section>
   {% endfor %}
+  <hr>
+  {% include "management/_form_fields.html" with form=margin_form %}
   <div class="form-actions-sticky">
     <button class="ui-button ui-button-primary">{% translate "Save" %}</button><span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
   </div>

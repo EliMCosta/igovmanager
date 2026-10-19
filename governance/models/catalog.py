@@ -549,6 +549,12 @@ class ITProcess(TimeStampedUUIDModel):
     next_review = models.DateField(verbose_name=gettext_lazy("Next revision"))
     rto_hours = models.PositiveIntegerField(null=True, blank=True, verbose_name=gettext_lazy("RTO (hours)"))
     rpo_hours = models.PositiveIntegerField(null=True, blank=True, verbose_name=gettext_lazy("RPO (hours)"))
+    # The kind of record (a ``work.flow_types`` code) the process runs for, and whether it is the one that runs
+    # for that kind by default (``bpms_engine.start_in_context``).
+    flow_type = models.CharField(max_length=40, blank=True, default="", verbose_name=gettext_lazy("Runs for"))
+    default_for_flow_type = models.BooleanField(
+        default=False, verbose_name=gettext_lazy("Default process for this kind of record")
+    )
     # Governance, not dependency: kept out of the topology so impact analysis ignores it.
     managed_services = models.ManyToManyField(
         "governance.Service",
@@ -600,6 +606,14 @@ class ITProcess(TimeStampedUUIDModel):
             models.CheckConstraint(
                 condition=models.Q(parent__isnull=True) | ~models.Q(parent=models.F("id")),
                 name="it_process_not_own_parent",
+            ),
+            models.UniqueConstraint(
+                fields=["flow_type"],
+                condition=models.Q(default_for_flow_type=True) & ~models.Q(flow_type=""),
+                name="uniq_process_default_flow_type",
+                violation_error_message=gettext_lazy(
+                    "Another process is already the default for this kind of record."
+                ),
             ),
             models.CheckConstraint(
                 condition=models.Q(last_review__isnull=True)

@@ -118,6 +118,8 @@ class ProcessInstance(TimeStampedUUIDModel):
     responsibilities = models.JSONField(default=dict, blank=True)
     # The start form's idempotency key: one instance per key and process.
     start_key = models.CharField(max_length=64, blank=True)
+    # The kind of record (a ``work.flow_types`` code) it runs for, its subject: one open instance per record.
+    context = models.CharField(max_length=40, blank=True, default="")
     subject_type = models.CharField(max_length=100, blank=True)
     subject_id = models.CharField(max_length=80, blank=True)
     variables = models.JSONField(default=dict, blank=True)
@@ -156,7 +158,12 @@ class ProcessInstance(TimeStampedUUIDModel):
                 fields=["process", "start_key"],
                 condition=~models.Q(start_key=""),
                 name="uniq_bpms_instance_start_key",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["context", "subject_id"],
+                condition=models.Q(state__in=["RUNNING", "SUSPENDED"]) & ~models.Q(context=""),
+                name="uniq_bpms_instance_open_context",
+            ),
         ]
 
     def element_name(self, element_id):
@@ -164,6 +171,11 @@ class ProcessInstance(TimeStampedUUIDModel):
 
         node = self.deployment.graph["nodes"].get(element_id) or {}
         return node.get("name") or display_code(self.process, element_id)
+
+    @property
+    def started_on(self):
+        """Its start day: the flow types' hooks read it (and ``subject_id``) as they read a flow run's."""
+        return timezone.localdate(self.started_at)
 
     @property
     def title(self):

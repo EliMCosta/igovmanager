@@ -517,6 +517,8 @@ def compiled(xml, *, unit, owner=None, process_id=None):
         for ident, node in graph_nodes.items():
             if (node["action"] or {}).get("type") == "updateRecord":
                 fail(ident, _("Update record needs the process to start from a task event."))
+    # Working days kept between the end of a record's flow and its target (``govtic:safetyMargin``).
+    margin = _duration(process, fail, "safetyMargin") or 0
     names = {e.get("id"): e.get("name") for e in root.iter() if e.get("id")}
     labelled = [
         {"element": ident, "text": f"{element_label(ident, names.get(ident))}: {message}"}
@@ -524,6 +526,7 @@ def compiled(xml, *, unit, owner=None, process_id=None):
     ]
     graph = {
         "process": pid,
+        "margin": margin,
         "responsibilities": responsibilities,
         "nodes": graph_nodes,
         "flows": {
@@ -844,13 +847,19 @@ def _task(element, kind, lane, fail, line, process_unit, bindings):
     )
 
 
-def _duration(element, fail):
-    """The planned working days of a user or manual task (``govtic:duration``), or None."""
-    value = _attr(element, "duration")
+def _duration(element, fail, name="duration"):
+    """The planned working days of a user or manual task (``govtic:duration``), or None; a process's safety
+    margin (``govtic:safetyMargin``) too."""
+    value = _attr(element, name)
     if value is None:
         return None
     if not (value.isascii() and value.isdigit()):
-        fail(element.get("id"), _("Enter the planned duration as a whole number of working days."))
+        message = (
+            _("Enter the planned duration as a whole number of working days.")
+            if name == "duration"
+            else _("Enter the safety margin as a whole number of working days.")
+        )
+        fail(element.get("id"), message)
         return None
     return int(value)
 

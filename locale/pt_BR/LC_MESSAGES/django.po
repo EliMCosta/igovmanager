@@ -72101,3 +72101,30 @@ msgstr "Atualizar registro precisa de um registro de que a instância trate; uma
 msgctxt "audit action"
 msgid "Created by a process"
 msgstr "Criada por um processo"
+
+msgid "Runs for"
+msgstr "Executado para"
+
+msgid "Default process for this kind of record"
+msgstr "Processo padrão para este tipo de registro"
+
+msgid "Another process is already the default for this kind of record."
+msgstr "Outro processo já é o padrão para este tipo de registro."
+
+msgid "Enter the safety margin as a whole number of working days."
+msgstr "Informe a margem de segurança como um número inteiro de dias úteis."
+
+msgid "Working days kept between the end of the steps and the target date of the record the process runs for."
+msgstr "Dias úteis reservados entre o fim das etapas e a data-alvo do registro para o qual o processo é executado."
+
+msgid "No kind of record"
+msgstr "Nenhum tipo de registro"
+
+msgid "Who operates flows for a record of this kind starts the process for it, and the record follows it as it follows a configurable flow."
+msgstr "Quem opera fluxos de um registro deste tipo inicia o processo para ele, e o registro o acompanha como acompanha um fluxo configurável."
+
+msgid "This process does not run for this kind of record."
+msgstr "Este processo não é executado para este tipo de registro."
+
+msgid "Only a process whose version in force is a list of steps runs for a record."
+msgstr "Só um processo cuja versão vigente é uma lista de etapas é executado para um registro."

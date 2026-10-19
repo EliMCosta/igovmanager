@@ -34,6 +34,10 @@
         {% endif %}
       </dd>
     </div>{% endif %}
+    {% if bpms.runs_for %}<div>
+      <dt>{% translate "Runs for" %}</dt>
+      <dd>{{ bpms.runs_for.label }}{% if process.default_for_flow_type %} · {% translate "Default process for this kind of record" %}{% endif %}</dd>
+    </div>{% endif %}
     {% if bpms.pilot %}<div>
       <dt>{% translate "Pilot deployment" %}</dt>
       <dd>{% module_link "management:bpm-model" %}<a href="{% scope_link %}{% url 'management:bpm-model' bpms.pilot.revision_id %}{% endscope_link %}">{{ bpms.pilot.revision.semver|record_code }}</a>{% endmodule_link %}</dd>

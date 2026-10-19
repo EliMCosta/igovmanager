@@ -400,6 +400,46 @@ def _project_team_q(user, grants):
     return Q(project__isnull=False) & readers & team
 
 
+def _context_reader(user, task) -> bool:
+    """Whether ``user`` reads the record a process task's instance runs for (``bpms_engine.start_in_context``)."""
+    from .flow_types import get_flow_type
+
+    flow_type = get_flow_type(task.source_snapshot.get("context") or "")
+    subject = (
+        flow_type.model.objects.filter(pk=task.source_snapshot.get("subject")).first() if flow_type else None
+    )
+    return subject is not None and flow_type.can_view(user=user, subject=subject)
+
+
+def _context_reader_q(user):
+    """SQL twin of _context_reader: the snapshot's subject (its id without dashes) among the records the user
+    reads, per flow type."""
+    from django.db.models import CharField, Value
+    from django.db.models.fields.json import KT
+    from django.db.models.functions import Cast, Replace
+    from django.db.models.lookups import In
+
+    from governance.models import ITProcess
+
+    from .flow_types import get_flow_type
+
+    condition = Q(pk__in=[])
+    # Only the kinds some process runs for: reading the records a user sees costs queries per kind.
+    for code in (
+        ITProcess.objects.exclude(flow_type="").order_by().values_list("flow_type", flat=True).distinct()
+    ):
+        if (flow_type := get_flow_type(code)) is None:
+            continue
+        # uuid::varchar has dashes on PostgreSQL, SQLite stores the hex digits: compare without them.
+        subjects = flow_type.visible_subjects(user).annotate(
+            _subject=Replace(Cast("pk", CharField()), Value("-"), Value(""))
+        )
+        condition |= Q(source_snapshot__context=code) & Q(
+            In(KT("source_snapshot__subject"), subjects.values("_subject"))
+        )
+    return condition
+
+
 def _empty(value) -> bool:
     return value in (None, "", [])
 
@@ -411,7 +451,7 @@ class ProcessTokenAdapter:
     process operators only: seen by the assignee, by members of the task's pool, and by the process owner or
     whoever executes processes in the process unit (both kept in the snapshot when the task is created), not
     by the process's readers and reviewers. A project instance's tasks are the project team's too, as any task
-    of the project.
+    of the project; those of an instance run for a record, its readers' too, as a configurable flow's steps.
     """
 
     source_type = "governance.processtoken"
@@ -432,6 +472,7 @@ class ProcessTokenAdapter:
             and has_action_capability(user, CapabilityCode.PROCESSES_MANAGE, "execute", unit_id=unit)
             or bool(task.project_id)
             and can_view_project_detail(user, task.project)
+            or _context_reader(user, task)
         )
 
     def visibility_q(self, *, user, grants):
@@ -443,7 +484,7 @@ class ProcessTokenAdapter:
         visible |= Q(source_snapshot__process_owner=user.pk) | (
             Q(source_snapshot__has_key="process_unit") & operators
         )
-        return visible | _project_team_q(user, grants), Q(pk__in=[])
+        return visible | _project_team_q(user, grants) | _context_reader_q(user), Q(pk__in=[])
 
     @staticmethod
     def _step(task):
