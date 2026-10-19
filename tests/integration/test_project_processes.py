@@ -121,6 +121,29 @@ def test_completion_records_who_performed_the_decision_and_merges_only_template_
     assert (reviewed.performed_by, reviewed.outcome, instance.state) == (w.operator, "Approve", "COMPLETED")
 
 
+def test_the_retention_purge_keeps_who_performed_the_decision_and_the_projects_tasks(world, settings):
+    w = world
+    instance = begin(w)
+    finish(w.member, task_at(instance, "Prepare"), notes="Ready")
+    review = work.claim_task(actor=w.operator, task=task_at(instance, "Review"))
+    finish(w.operator, review, verdict="Approve")
+    tasks = set(
+        Task.objects.filter(project=w.project, source_type=engine.SOURCE).values_list("pk", flat=True)
+    )
+    m.ProcessInstance.objects.filter(pk=instance.pk).update(
+        ended_at=timezone.now() - timedelta(days=settings.BPMS_RETENTION_DAYS + 1)
+    )
+    engine.purge()
+    instance.refresh_from_db()
+    reviewed = instance.tokens.get(element_id=step_id(instance, "Review"))
+    assert instance.variables == {} and instance.project_id == w.project.pk
+    assert (reviewed.performed_by, reviewed.outcome) == (w.operator, "Approve")
+    assert set(
+        Task.objects.filter(project=w.project, source_type=engine.SOURCE).values_list("pk", flat=True)
+    ) == (tasks)
+    assert len(tasks) == 2
+
+
 REFUSALS = {
     "a plain member": lambda w: ({"actor": w.member}, PermissionDenied, "Only the project manager"),
     "a suspended process": lambda w: (
