@@ -11,7 +11,7 @@
     <a class="ui-button ui-button-secondary" href="{{ subject_url }}">{% translate "Back" %}</a>
   </div>
 </header>
-<form method="post" class="panel">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}
+<form method="post" class="panel">{% csrf_token %}{% if process %}<p>{% translate "Process" %}: <strong>{{ process.name }}</strong></p>{% endif %}{% include "management/_form_fields.html" with form=form %}
 <p class="text-sm text-muted">{% translate "Every step of the template becomes a task now, with planned dates; later steps are rescheduled as earlier ones finish." %}</p>
 <button class="ui-button ui-button-primary">{% translate "Start flow" %}</button></form>
 {% endblock %}

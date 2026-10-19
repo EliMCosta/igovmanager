@@ -2,7 +2,7 @@
 <section class="panel mt-4" aria-labelledby="flow-panel-{{ flow_type.code }}">
   <div class="panel-heading">
     <h2 id="flow-panel-{{ flow_type.code }}">{% blocktranslate with label=flow_type.label %}{{ label }} flow{% endblocktranslate %}</h2>
-    {% if run %}<a href="{% scope_link %}{% url 'management:flow-run-detail' run.pk %}{% endscope_link %}">{% translate "Open flow" %}</a>{% endif %}
+    {% if open_url %}<a href="{% scope_link %}{{ open_url }}{% endscope_link %}">{% translate "Open flow" %}</a>{% endif %}
   </div>
 {% if running %}
 <p>
@@ -11,9 +11,11 @@
 <ul class="text-sm">
   {% for step in next_steps %}<li><a href="{% scope_link %}{% url 'management:task-detail' step.task.pk %}{% endscope_link %}">{{ step.title }}</a> · {{ step.task.get_status_display }} · {% translate "until" %} {{ step.projected_end|date:"SHORT_DATE_FORMAT" }}{% if step.projected_end < today %} <span class="ui-badge ui-tone-danger">{% translate "Overdue" %}</span>{% endif %}</li>{% endfor %}
 </ul>
+{% endif %}{% if can_cancel %}
+<form method="post" action="{% scope_link %}{% url 'management:flow-cancel' flow_type.code subject.pk %}{% endscope_link %}">{% csrf_token %}<label for="flow-cancel-reason">{% translate "Reason" %}</label><input id="flow-cancel-reason" name="reason" class="ui-input" required><button class="ui-button ui-button-destructive" data-confirm="{% translate "Cancel this flow and all its open tasks?" %}">{% translate "Cancel flow and its open tasks" %}</button></form>
 {% endif %}
 {% else %}{% if run %}
-<p>{% translate "Last flow" %}: {% include "management/_flow_status_badge.html" %} {{ run.template }} · {{ run.started_on|date:"SHORT_DATE_FORMAT" }}</p>
+<p>{% translate "Last flow" %}: {% include "management/_flow_status_badge.html" %} {{ run.label }} · {{ run.started_on|date:"SHORT_DATE_FORMAT" }}</p>
 {% endif %}
 {% if deadline %}
 <p>{% translate "Latest start to finish before the target date" %}: <strong{% if deadline < today %} class="text-danger"{% endif %}>{{ deadline|date:"SHORT_DATE_FORMAT" }}</strong>
@@ -23,7 +25,9 @@
 <p class="text-sm text-muted">{% translate "No flow started." %}</p>
 {% endif %}{% if start_blocker %}
 <p class="text-sm text-muted">{{ start_blocker }}</p>
-{% endif %}{% if is_open and not has_templates %}
+{% endif %}{% if is_open and not has_templates and bpms %}
+<p class="text-sm">{% translate "No process runs for this kind of record by default, so its flow cannot be started yet." %}</p>
+{% elif is_open and not has_templates %}
 <p class="text-sm">{% translate "No active template exists for this flow type, so it cannot be started yet." %} {% if can_configure %}<a href="{% scope_link %}{% url 'management:flow-template-create' %}?flow_type={{ flow_type.code }}{% endscope_link %}">{% translate "Create a template" %}</a>{% else %}{% translate "Ask an administrator to create one in Settings → Configurable flows." %}{% endif %}
 </p>
 {% endif %}{% endif %}{% endif %}

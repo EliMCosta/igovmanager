@@ -6,6 +6,7 @@ from datetime import timedelta
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -209,6 +210,7 @@ def test_the_records_readers_see_its_steps_and_the_starter_reassigns_them(
     assert task.assignee == colleague
 
 
+@override_settings(FLOW_ENGINE={RENEWAL: "bpms"})  # renewals start on the process engine, which warns of them
 def test_start_alerts_warn_through_every_milestone(serving, manager, renewal, monkeypatch):
     from governance.flow_types import ContractRenewalFlow
 
@@ -340,9 +342,9 @@ def test_one_failing_record_neither_stops_the_others_nor_the_daily_job(
     assert (first.state, second.state) == ("RUNNING", "TERMINATED")
 
     monkeypatch.setattr(engine, "reconcile_contexts", lambda: 1 / 0)
-    result = bpms_reproject({})
-    assert result["reconcile"] == {"failed": True}
-    assert result["reproject"] == {"projected": 1, "failures": 0} and "created" in result["start_alerts"]
+    with pytest.raises(RuntimeError, match="parts failed: reconcile;") as failure:  # retried, once all ran
+        bpms_reproject({})
+    assert "'reproject': {'projected': 1, 'failures': 0}, 'start_alerts': {'created'" in str(failure.value)
 
 
 def test_the_records_flow_operators_are_offered_cancel_on_the_instance_page(

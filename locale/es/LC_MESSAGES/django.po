@@ -71619,3 +71619,6 @@ msgstr "Hito del proyecto alcanzado"
 msgctxt "audit action"
 msgid "Module action run"
 msgstr "Acción de módulo ejecutada"
+
+msgid "No process runs for this kind of record by default, so its flow cannot be started yet."
+msgstr "Ningún proceso se ejecuta de forma predeterminada para este tipo de registro, así que su flujo aún no se puede iniciar."

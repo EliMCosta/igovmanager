@@ -851,30 +851,22 @@ def contract_next_action(contract: Contract, user=None) -> dict:
         )
         return {"action": gettext("Record the renewal decision"), **renewal, "pending": with_trail(pending)}
     if state == RenewalState.RENEWING:
-        from work.flow_models import FlowRun, FlowRunState
         from work.flow_types import get_flow_type
-        from work.flows import default_template, running_run
+        from work.flows import completed_for, has_default, running_run
 
         run = running_run("contract-renewal", contract.pk)
         if run is not None:
             return {
                 "action": gettext("Carry out the renewal flow"),
                 **renewal,
-                "pending": with_trail(
-                    [Issue(gettext("Open flow"), url=reverse("management:flow-run-detail", args=[run.pk]))]
-                ),
+                "pending": with_trail([Issue(gettext("Open flow"), url=run.url)]),
             }
         # The configured flow (price research, legal opinion…) comes before the addendum it prepares,
         # as long as starting it is allowed: a hand-typed term outside the window falls through.
         if (
-            default_template("contract-renewal") is not None
+            has_default("contract-renewal")
             and get_flow_type("contract-renewal").startable(contract)
-            and not FlowRun.objects.filter(
-                flow_type="contract-renewal",
-                subject_id=str(contract.pk),
-                state=FlowRunState.COMPLETED,
-                target_date=contract.current_end_date,
-            ).exists()
+            and not completed_for("contract-renewal", contract.pk, contract.current_end_date)
         ):
             return {
                 "action": gettext("Start the renewal flow"),
