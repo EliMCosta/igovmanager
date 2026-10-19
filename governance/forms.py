@@ -1059,11 +1059,14 @@ class ITProcessForm(StyledModelForm):
         *args,
         services_queryset=None,
         processes_queryset=None,
-        can_set_default=True,
+        user=None,
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
-        self._can_set_default = can_set_default
+        from governance.services.bpms_engine import can_set_default_process
+
+        self._user = user
+        self._can_set_default = can_set_default_process(user)
         from governance import process_reference
         from governance.process_links import workflow_entries
 
@@ -1138,17 +1141,16 @@ class ITProcessForm(StyledModelForm):
         cleaned = super().clean()
         if "flow_type" in self.fields and not cleaned.get("flow_type"):
             cleaned["default_for_flow_type"] = False  # a default of no kind of record means nothing
-        if (
-            not self._can_set_default
-            and self.instance.default_for_flow_type
-            and cleaned.get("flow_type") != self.instance.flow_type
+        from governance.services.bpms_engine import default_change_problem
+
+        keys = [
+            key for key in ("flow_type", "default_for_flow_type") if key in self.fields and key in cleaned
+        ]
+        current = None if self.instance._state.adding else self.instance
+        if keys and (
+            problem := default_change_problem(self._user, current, {key: cleaned[key] for key in keys})
         ):
-            self.add_error(
-                "flow_type",
-                gettext_lazy(
-                    "Whoever manages configurable flows in Settings changes what a default process runs for."
-                ),
-            )
+            self.add_error(keys[0], problem)
         return cleaned
 
     def save(self, commit=True):

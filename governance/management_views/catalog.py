@@ -271,9 +271,7 @@ def _process_form(request: HttpRequest, instance: ITProcess | None = None) -> IT
         instance=instance,
         services_queryset=writable_services,
         processes_queryset=writable_processes,
-        can_set_default=has_action_capability(
-            request.user, CapabilityCode.SETTINGS_FLOWS_MANAGE, "update", unit_id=""
-        ),
+        user=request.user,
     )
     _limit_form_units(form, request.user, CapabilityCode.PROCESSES_MANAGE, action=action)
     hide_retired_choices(form, ("services", "parent"))

@@ -1005,8 +1005,13 @@ class ITProcessSerializer(LifecycleFieldMixin, ValidatedModelSerializer):
     review_overdue = serializers.BooleanField(read_only=True)
 
     def validate(self, attrs):
+        from governance.services.bpms_engine import default_change_problem
+
         self.validated_services = attrs.pop("services", serializers.empty)
         self.validated_managed_services = attrs.pop("managed_services", serializers.empty)
+        changes = {key: attrs[key] for key in ("flow_type", "default_for_flow_type") if key in attrs}
+        if problem := default_change_problem(self.context["request"].user, self.instance, changes):
+            raise serializers.ValidationError({next(iter(changes)): problem})
         return super().validate(attrs)
 
     def _save_managed_services(self, process):

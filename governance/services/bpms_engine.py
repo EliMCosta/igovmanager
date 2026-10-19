@@ -565,6 +565,29 @@ def operates_context(user, instance) -> bool:
     return subject is not None and flows.can_operate(user, context_type(instance), subject)
 
 
+def can_set_default_process(user) -> bool:
+    """Which process a kind of record runs by default is the configurable flows' setting."""
+    return bool(user) and has_action_capability(
+        user, CapabilityCode.SETTINGS_FLOWS_MANAGE, "update", unit_id=""
+    )
+
+
+def default_change_problem(user, process, changes) -> str:
+    """Why ``user`` can't make ``changes`` (``flow_type``, ``default_for_flow_type``) to ``process`` (None: a new
+    one), or "": marking or unmarking the default process of a kind, or moving a default process to another
+    kind, needs ``can_set_default_process`` (the form and the API both ask)."""
+    if can_set_default_process(user):
+        return ""
+    old_type, was = (process.flow_type, process.default_for_flow_type) if process else ("", False)
+    if bool(changes.get("default_for_flow_type", was)) != was:
+        return _(
+            "Whoever manages configurable flows in Settings sets the default process of a kind of record."
+        )
+    if was and changes.get("flow_type", old_type) != old_type:
+        return _("Whoever manages configurable flows in Settings changes what a default process runs for.")
+    return ""
+
+
 def default_process(flow_type_code):
     """The process that runs for records of ``flow_type_code`` by default (``ITProcess.default_for_flow_type``),
     while its version in force is a list of steps; else None."""

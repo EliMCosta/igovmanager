@@ -316,9 +316,9 @@ def test_only_who_manages_configurable_flows_sets_a_default_process(actors, serv
     from tests.support.bpm import another
 
     def edited(process, **changes):
-        form = ITProcessForm(instance=process, can_set_default=False)
+        form = ITProcessForm(instance=process, user=None)  # without the configurable flows' right
         data = {name: form[name].value() for name in form.fields if form[name].value() is not None}
-        return ITProcessForm({**data, **changes}, instance=process, can_set_default=False)
+        return ITProcessForm({**data, **changes}, instance=process, user=None)
 
     other = another(serving, "BPM-2")
     adopt(actors, other, xml_from_steps(STEPS, [], process_code="BPM-2", name="Buying"))
@@ -330,6 +330,46 @@ def test_only_who_manages_configurable_flows_sets_a_default_process(actors, serv
     assert not form.save().default_for_flow_type  # a disabled field keeps its value
     form = edited(serving, flow_type="procurement")  # a default can't move to another kind
     assert not form.is_valid() and "flow_type" in form.errors
+
+
+def test_the_api_sets_a_default_process_only_for_who_manages_configurable_flows(
+    actors, serving, client, user_factory
+):
+    from tests.support.bpm import another
+    from tests.support.bpms import process_editor
+
+    editor = process_editor(user_factory, serving.unit)
+    client.force_login(editor)
+    url = f"/api/v1/portfolio/processes/{serving.pk}/"
+    for body in ({"default_for_flow_type": False}, {"flow_type": "procurement"}):
+        response = client.patch(url, body, content_type="application/json")
+        assert response.status_code == 400, response.content
+        assert "Whoever manages configurable flows in Settings" in response.content.decode()
+    other = another(serving, "BPM-2")
+    response = client.patch(
+        f"/api/v1/portfolio/processes/{other.pk}/",
+        {"flow_type": "procurement", "default_for_flow_type": True},
+        content_type="application/json",
+    )
+    assert response.status_code == 400
+    assert (
+        client.patch(  # what it runs for stays the author's
+            f"/api/v1/portfolio/processes/{other.pk}/",
+            {"flow_type": "procurement"},
+            content_type="application/json",
+        ).status_code
+        == 200
+    )
+    serving.refresh_from_db()
+    assert (serving.flow_type, serving.default_for_flow_type) == (RENEWAL, True)
+
+    from core.models import CapabilityCode
+    from tests.support.project_processes import role
+
+    flows = role("FLOWS", CapabilityCode.PROCESSES_MANAGE, CapabilityCode.SETTINGS_FLOWS_MANAGE)
+    client.force_login(user_factory(role=flows))
+    response = client.patch(url, {"default_for_flow_type": False}, content_type="application/json")
+    assert response.status_code == 200, response.content
 
 
 def test_a_process_serves_only_records_of_its_unit_line(serving, manager, renewal, actors):
