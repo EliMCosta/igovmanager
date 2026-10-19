@@ -163,7 +163,7 @@ def test_a_process_task_returns_to_its_pool_in_a_project(project_setup):
     assert (task.status, task.assignee_id) == ("TODO", None)
 
 
-def test_a_new_process_task_reopens_the_delivery_its_rollup_finished(project_setup):
+def test_a_new_process_task_reopens_a_completed_delivery(project_setup):
     actor, project = project_setup
     delivery = task_for(actor, project, "Delivery", structure_type="PACKAGE")
     first = source_task(actor, project, "8", parent=delivery)
@@ -179,11 +179,15 @@ def test_a_new_process_task_reopens_the_delivery_its_rollup_finished(project_set
     delivery.refresh_from_db()
     assert delivery.status == "IN_PROGRESS"
 
-    # A delivery closed by hand, not by its rollup, takes no process task.
+    # Any completed delivery takes a process task (a project event's process starts under it); a cancelled
+    # one doesn't.
     empty = task_for(actor, project, "Empty delivery", structure_type="PACKAGE")
     Task.objects.filter(pk=empty.pk).update(status="DONE", closed_at=timezone.now())
+    assert source_task(actor, project, "10", parent=empty).parent_id == empty.pk
+    dropped = task_for(actor, project, "Dropped delivery", structure_type="PACKAGE")
+    Task.objects.filter(pk=dropped.pk).update(status="CANCELLED", closed_at=timezone.now())
     with pytest.raises(ValidationError, match="closed parent task"):
-        source_task(actor, project, "10", parent=empty)
+        source_task(actor, project, "11", parent=dropped)
 
 
 def test_the_source_blocks_a_return_to_the_pool_outside_projects(project_setup, blocking):
