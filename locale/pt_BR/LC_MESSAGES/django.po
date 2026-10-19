@@ -71390,3 +71390,70 @@ msgstr ""
 "Este lançamento tem data de {value0}, anterior ao primeiro empenho do "
 "exercício {value1} do mesmo favorecido ({value2}). Ele foi registrado como "
 "informado; confira a data."
+
+msgid "Available for projects"
+msgstr "Disponível para projetos"
+
+#, python-format
+msgid "The process declares no responsibility “%(key)s”."
+msgstr "O processo não declara a responsabilidade “%(key)s”."
+
+msgid "A decision field needs a task template: choose one or remove it."
+msgstr "Um campo de decisão precisa de um modelo de tarefa: escolha um ou remova o campo."
+
+#, python-format
+msgid "The decision field “%(field)s” is not an active choice field of the template."
+msgstr "O campo de decisão “%(field)s” não é um campo de escolha ativo do modelo."
+
+msgid "Set evidence required to true or false."
+msgstr "Defina a exigência de evidências como verdadeira ou falsa."
+
+msgid "A task can't be separated from itself."
+msgstr "Uma tarefa não pode ser separada de si mesma."
+
+#, python-format
+msgid "“%(element)s” is not a user or manual task of this process."
+msgstr "“%(element)s” não é uma tarefa de usuário ou manual deste processo."
+
+#, python-format
+msgid ""
+"Write the responsibility key “%(key)s” in lowercase letters, digits and "
+"underscores, starting with a letter."
+msgstr ""
+"Escreva a chave da responsabilidade “%(key)s” com letras minúsculas, "
+"dígitos e sublinhados, começando por uma letra."
+
+#, python-format
+msgid "Use each responsibility key once: “%(key)s”."
+msgstr "Use cada chave de responsabilidade uma só vez: “%(key)s”."
+
+#, python-format
+msgid "Name the responsibility “%(key)s”."
+msgstr "Dê um nome à responsabilidade “%(key)s”."
+
+#, python-format
+msgid "The default of the responsibility “%(key)s” is a role or a capability."
+msgstr "O padrão da responsabilidade “%(key)s” é um papel ou uma capacidade."
+
+msgid "A call activity can't run in a project."
+msgstr "Uma atividade de chamada não pode ser executada em um projeto."
+
+msgid "A task that creates or updates tasks can't run in a project."
+msgstr "Uma tarefa que cria ou atualiza tarefas não pode ser executada em um projeto."
+
+msgid "The process can run in a project only with a start by a person."
+msgstr "O processo só pode ser executado em um projeto com um início por uma pessoa."
+
+#, python-format
+msgid "Set when starting: %(name)s"
+msgstr "Definido ao iniciar: %(name)s"
+
+msgid "Separation"
+msgstr "Separação"
+
+#, python-format
+msgid "Must be someone other than who performed %(tasks)s"
+msgstr "Deve ser alguém diferente de quem executou %(tasks)s"
+
+msgid "Decision field"
+msgstr "Campo de decisão"

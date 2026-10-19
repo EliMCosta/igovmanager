@@ -7,6 +7,7 @@ each problem is labelled with the name and code of the element it concerns (``Re
 for a page that shows either.
 """
 
+import re
 from collections import defaultdict
 from urllib.parse import unquote, urlsplit
 from xml.etree.ElementTree import ParseError
@@ -34,7 +35,7 @@ from governance.services.bpms_expr import (
     computed,
     next_time,
 )
-from work.models import TaskFieldDefinition, TaskTemplate
+from work.models import TaskFieldDefinition, TaskFieldType, TaskTemplate
 from work.task_workflow import ACTIONS as TASK_ACTIONS
 
 BPMN = "http://www.omg.org/spec/BPMN/20100524/MODEL"
@@ -101,6 +102,8 @@ REFUSED = {
 }
 METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
 TASK_TEMPLATE = "task-template:"
+BINDING = "binding:"
+KEY = re.compile(r"[a-z][a-z0-9_]*")
 
 
 def _name(element):
@@ -141,11 +144,17 @@ def _exists(model, **lookup):
         return False
 
 
-def _performer(value, empty=None):
+def _performer(value, empty=None, bindings=None):
     """The problem with a performer reference, or None; ``empty`` asks to choose one (who performs the
-    task, by default)."""
+    task, by default). ``bindings``, the declared responsibility keys, allows ``binding:<key>`` (a task's or
+    lane's performer, set when starting)."""
     if value in {"starter", "owner"}:
         return None
+    if bindings is not None and value.startswith(BINDING):
+        key = value.removeprefix(BINDING)
+        return (
+            None if key in bindings else _("The process declares no responsibility “%(key)s”.") % {"key": key}
+        )
     if value.startswith("="):
         try:
             check(value[1:])
@@ -309,13 +318,15 @@ def compiled(xml, *, unit, owner=None, process_id=None):
 
     collect(process, None)
 
+    responsibilities = _responsibilities(process, unit, fail)
+    bindings = {item["key"] for item in responsibilities}
     lanes, lane_of = {}, {}
 
     def collect_lanes(lane_set, performer, lane_unit):
         for lane in lane_set.findall("b:lane", NS):
             ident = lane.get("id")
             own_performer, own_unit = _attr(lane, "performer"), _attr(lane, "unit")
-            if own_performer and (problem := _performer(own_performer)):
+            if own_performer and (problem := _performer(own_performer, bindings=bindings)):
                 fail(ident, problem)
             if own_unit and (problem := _unit_problem(own_unit, line)):
                 fail(ident, problem)
@@ -401,9 +412,12 @@ def compiled(xml, *, unit, owner=None, process_id=None):
         if event is not None:
             event["correlation"] = correlation
 
-        task = None
+        task, separate_from, decision, evidence = None, [], None, False
         if kind in {"userTask", "manualTask"}:
-            task = _task(element, kind, lanes.get(lane(ident)) or {}, fail, line, unit)
+            task, decision, evidence = _task(
+                element, kind, lanes.get(lane(ident)) or {}, fail, line, unit, bindings
+            )
+            separate_from = _separate_from(element, nodes, fail)
         action = None
         if kind in {"serviceTask", "sendTask", "intermediateThrowEvent"}:
             action = _action(element, kind, fail, unit, line)
@@ -479,6 +493,11 @@ def compiled(xml, *, unit, owner=None, process_id=None):
             "cancel": cancel,
             "event": event,
             "task": task,
+            # Task rules the engine and project adapter read: whom the performer must differ from, the field
+            # whose value is the outcome, and whether closing asks for evidence.
+            "separate_from": separate_from,
+            "decision": decision,
+            "evidence_required": evidence,
             "action": action,
             "call": call,
             "send": send,
@@ -503,6 +522,7 @@ def compiled(xml, *, unit, owner=None, process_id=None):
     ]
     graph = {
         "process": pid,
+        "responsibilities": responsibilities,
         "nodes": graph_nodes,
         "flows": {
             ident: {"src": e.get("sourceRef"), "dst": e.get("targetRef"), "cond": conditions[ident]}
@@ -515,6 +535,22 @@ def compiled(xml, *, unit, owner=None, process_id=None):
         "errors": errors,
     }
     return graph, labelled
+
+
+def project_problems(graph):
+    """Why the compiled ``graph`` can't run in a project, one text per element; empty when it can. A project
+    instance's work is the project's tasks: it calls no other process or task template, creates or moves no
+    task outside the project, and a person (the project manager) starts it."""
+    found = []
+    for ident, node in graph["nodes"].items():
+        if node["kind"] == "callActivity":
+            found.append((ident, node, _("A call activity can't run in a project.")))
+        elif (node["action"] or {}).get("type") in {"createTask", "updateRecord"}:
+            found.append((ident, node, _("A task that creates or updates tasks can't run in a project.")))
+    texts = [f"{element_label(ident, node['name'])}: {text}" for ident, node, text in found]
+    if not any(graph["nodes"][ident]["event"] is None for ident in graph["starts"]):
+        texts.append(_("The process can run in a project only with a start by a person."))
+    return texts
 
 
 def _definitions(element):
@@ -673,10 +709,12 @@ def _reserved_fields(template):
     ]
 
 
-def _task(element, kind, lane, fail, line, process_unit):
+def _task(element, kind, lane, fail, line, process_unit, bindings):
+    """(task, decision field, evidence required) of a user or manual task."""
     ident = element.get("id")
     performer, unit, template, due = (_attr(element, a) for a in ("performer", "unit", "template", "dueIn"))
-    if performer and (problem := _performer(performer)):
+    decision, evidence = _attr(element, "decision"), _attr(element, "evidenceRequired")
+    if performer and (problem := _performer(performer, bindings=bindings)):
         fail(ident, problem)
     if not (performer or lane.get("performer")):
         fail(ident, _("Choose who performs this task."))
@@ -692,11 +730,21 @@ def _task(element, kind, lane, fail, line, process_unit):
     elif template:
         for problem in _reserved_fields(template):
             fail(ident, problem)
-        fields = set(
+        fields = dict(
             TaskFieldDefinition.objects.filter(template_id=template, active=True).values_list(
-                "key", flat=True
+                "key", "field_type"
             )
         )
+    if decision and not template:
+        fail(ident, _("A decision field needs a task template: choose one or remove it."))
+    elif decision and fields is not None and fields.get(decision) != TaskFieldType.CHOICE:
+        fail(
+            ident,
+            _("The decision field “%(field)s” is not an active choice field of the template.")
+            % {"field": decision},
+        )
+    if evidence not in {None, "true", "false"}:
+        fail(ident, _("Set evidence required to true or false."))
     if due:
         try:
             check_timer("duration", due)
@@ -713,13 +761,68 @@ def _task(element, kind, lane, fail, line, process_unit):
                 _("Remove the initial value “%(field)s”: the template has no such active field.")
                 % {"field": name},
             )
-    return {
-        "performer": performer or lane.get("performer"),
-        "unit": unit or lane.get("unit"),
-        "template": template,
-        "due_in": due,
-        "presets": presets,
-    }
+    return (
+        {
+            "performer": performer or lane.get("performer"),
+            "unit": unit or lane.get("unit"),
+            "template": template,
+            "due_in": due,
+            "presets": presets,
+        },
+        decision,
+        evidence == "true",
+    )
+
+
+def _separate_from(element, nodes, fail):
+    """The user and manual tasks whose performer must not perform this one (``govtic:separateFrom``)."""
+    ident, found = element.get("id"), []
+    for other in (_attr(element, "separateFrom") or "").split(","):
+        other = other.strip()
+        if not other or other in found:
+            continue
+        if other == ident:
+            fail(ident, _("A task can't be separated from itself."))
+        elif other not in nodes or _name(nodes[other]) not in {"userTask", "manualTask"}:
+            fail(ident, _("“%(element)s” is not a user or manual task of this process.") % {"element": other})
+        else:
+            found.append(other)
+    return found
+
+
+def _responsibilities(process, unit, fail):
+    """The responsibilities the process declares (``govtic:responsibility``), in document order: who a
+    ``binding:<key>`` performer is is set when starting, from the ``default`` pool unless chosen."""
+    ident, found = process.get("id"), []
+    for container in process.findall("b:extensionElements", NS):
+        for item in container:
+            if _space(item) != GOVTIC or _name(item).lower() != "responsibility":
+                continue
+            key, name, default = ((item.get(a) or "").strip() or None for a in ("key", "name", "default"))
+            if not KEY.fullmatch(key or ""):
+                fail(
+                    ident,
+                    _(
+                        "Write the responsibility key “%(key)s” in lowercase letters, digits and underscores, "
+                        "starting with a letter."
+                    )
+                    % {"key": key or ""},
+                )
+            elif key in {other["key"] for other in found}:
+                fail(ident, _("Use each responsibility key once: “%(key)s”.") % {"key": key})
+                continue
+            if not name:
+                fail(ident, _("Name the responsibility “%(key)s”.") % {"key": key or ""})
+            if default and default.partition(":")[0] not in {"role", "capability"}:
+                fail(
+                    ident,
+                    _("The default of the responsibility “%(key)s” is a role or a capability.")
+                    % {"key": key or ""},
+                )
+            elif default and (problem := _performer(default) or _cannot_perform(default, unit)):
+                fail(ident, problem)
+            found.append({"key": key, "name": name, "default": default})
+    return found
 
 
 def task_roles():

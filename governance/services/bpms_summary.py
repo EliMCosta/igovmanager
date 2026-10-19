@@ -139,7 +139,7 @@ def _names(graph):
         performers.add(task.get("performer"))
         units.add(task.get("unit"))
         templates |= {task.get("template"), call.get("task_template"), event.get("filter"), node.get("form")}
-        if task.get("presets"):
+        if task.get("presets") or node.get("decision"):
             fielded.add(task["template"])
         if action.get("type") in {"notify", "createTask"}:
             performers.add(params.get("to"))
@@ -161,6 +161,7 @@ def _names(graph):
         return {value.partition(":")[2] for value in performers if value and value.startswith(prefix)}
 
     return {
+        "responsibility": {item["key"]: item["name"] for item in graph.get("responsibilities", ())},
         "user": named(get_user_model().objects, "pk", person_label, referenced("user:")),
         "role": named(AccessRole.objects, "id", lambda row: row.display_name, referenced("role:")),
         "capability": named(
@@ -233,6 +234,8 @@ def _performer(value, names, lane=None):
     kind, _sep, reference = (value or "").partition(":")
     if value in {"starter", "owner"}:
         text = _("Starter") if value == "starter" else _("Process owner")
+    elif kind == "binding":
+        text = _("Set when starting: %(name)s") % {"name": names["responsibility"].get(reference, reference)}
     elif (value or "").startswith("="):
         text = f"{_('Expression')} · {value}"
     elif kind == "user":
@@ -289,6 +292,13 @@ def _settings(graph, ident, names, unit):
         add(_("Unit"), unit_name(task.get("unit", (lane or {}).get("unit"))))
     add(_("Task template"), template_name(task.get("template")))
     add(_("Due in"), duration_text(task.get("due_in"), working=True))
+    if node.get("separate_from"):
+        others = ", ".join(element_label(other, nodes[other]["name"]) for other in node["separate_from"])
+        add(_("Separation"), _("Must be someone other than who performed %(tasks)s") % {"tasks": others})
+    if node.get("decision"):
+        add(_("Decision field"), names["field"].get((task["template"], node["decision"]), node["decision"]))
+    if node.get("evidence_required"):
+        add(_("Evidence"), _("Required"))
     presets = (task.get("presets") or {}).items()
     add(
         _("Initial values"),

@@ -23,6 +23,8 @@ class ProcessDeployment(TimeStampedUUIDModel):
     process = models.ForeignKey("governance.ITProcess", on_delete=models.PROTECT, related_name="deployments")
     graph = models.JSONField()
     digest = models.CharField(max_length=64)
+    # Set by the process owner on this version; a later deployment starts without it.
+    project_use = models.BooleanField(_("Available for projects"), default=False)
 
     class Meta:
         verbose_name = _("Process deployment")
@@ -102,6 +104,17 @@ class ProcessInstance(TimeStampedUUIDModel):
         "governance.ProcessToken", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
     business_key = models.CharField(max_length=120, blank=True)
+    # A project instance: its tasks belong to ``project``, under the delivery ``project_parent``.
+    project = models.ForeignKey(
+        "work.Project", on_delete=models.PROTECT, null=True, blank=True, related_name="process_instances"
+    )
+    project_parent = models.ForeignKey(
+        "work.Task", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    # Who holds each declared responsibility: {key: "user:<pk>" | "role:<id>" | "capability:<code>"}.
+    responsibilities = models.JSONField(default=dict, blank=True)
+    # The start form's idempotency key: one instance per key and process.
+    start_key = models.CharField(max_length=64, blank=True)
     subject_type = models.CharField(max_length=100, blank=True)
     subject_id = models.CharField(max_length=80, blank=True)
     variables = models.JSONField(default=dict, blank=True)
@@ -126,6 +139,13 @@ class ProcessInstance(TimeStampedUUIDModel):
         verbose_name_plural = _("Process instances")
         ordering = ["-started_at", "pk"]
         indexes = [models.Index(fields=["process", "state"], name="bpms_instance_process_state")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["process", "start_key"],
+                condition=~models.Q(start_key=""),
+                name="uniq_bpms_instance_start_key",
+            )
+        ]
 
     def element_name(self, element_id):
         from governance.services.bpmn_ids import display_code
@@ -183,6 +203,11 @@ class ProcessToken(TimeStampedUUIDModel):
     left_at = models.DateTimeField(null=True, blank=True)
     # What happened that the state does not say, e.g. a message recorded but delivered outside.
     note = models.CharField(max_length=255, blank=True)
+    # Who closed its task and the decision field's value then: kept when the variables are purged.
+    performed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    outcome = models.CharField(max_length=120, blank=True)
 
     class Meta:
         verbose_name = _("Process token")

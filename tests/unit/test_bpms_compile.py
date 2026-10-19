@@ -524,8 +524,10 @@ def test_only_a_start_by_a_person_takes_a_task_template_as_its_form():
 
 @pytest.mark.skipif(not (shutil.which("node") and MODDLE.exists()), reason="needs node and npm packages")
 def test_bpmn_js_reads_the_govtic_extension():
+    responsibility = '<govtic:responsibility key="executor" name="Executor" default="role:R-1" />'
     xml = definitions(
-        chain(
+        f"<bpmn:extensionElements>{responsibility}</bpmn:extensionElements>"
+        + chain(
             # A start takes a record type and a form (the compiler refuses them together, not the library).
             (
                 "startEvent",
@@ -538,6 +540,9 @@ def test_bpmn_js_reads_the_govtic_extension():
                 '<bpmn:extensionElements><govtic:preset name="priority" value="HIGH" /></bpmn:extensionElements>',
                 govtic__performer="starter",
                 govtic__dueIn="P3D",
+                govtic__separateFrom="UT-0007",
+                govtic__decision="verdict",
+                govtic__evidenceRequired="true",
             ),
             element(
                 "callActivity",
@@ -564,12 +569,17 @@ def test_bpmn_js_reads_the_govtic_extension():
         f"const govtic = JSON.parse(readFileSync({json.dumps(str(ROOT / 'frontend/govtic-moddle.json'))}));"
         "let xml = ''; for await (const chunk of process.stdin) xml += chunk;"
         "const { rootElement, warnings } = await new BpmnModdle({ govtic }).fromXML(xml);"
-        "const [start, task, call, send, wait] = rootElement.rootElements[0].flowElements;"
+        "const model = rootElement.rootElements[0];"
+        "const [start, task, call, send, wait] = model.flowElements;"
         "const pairs = e => e.extensionElements.values.map(v => [v.$type, v.name, v.value]);"
+        "const { xml: written } = await new BpmnModdle({ govtic }).toXML(rootElement);"
         "console.log(JSON.stringify({ warnings: warnings.map(w => w.message), performer: task.performer,"
         " due: task.dueIn, preset: pairs(task), result: call.result, params: pairs(call),"
         " message: send.get('govtic:message'), wait: [wait.trigger, wait.objectType, wait.correlation],"
-        " form: start.get('govtic:template') }));"
+        " form: start.get('govtic:template'), rules: [task.separateFrom, task.decision, task.evidenceRequired],"
+        " responsibilities: model.extensionElements.values.map(v => [v.$type, v.key, v.name, v.default]),"
+        " written: ['govtic:responsibility key=\"executor\"', 'govtic:evidenceRequired=\"true\"']"
+        ".every(text => written.includes(text)) }));"
     )
     result = subprocess.run(
         ["node", "--input-type=module", "-e", script], input=xml, capture_output=True, text=True, check=True
@@ -584,6 +594,9 @@ def test_bpmn_js_reads_the_govtic_extension():
         "message": "paid",
         "wait": ["state:status:DONE", "work.task", "created_task"],
         "form": "T-1",
+        "rules": ["UT-0007", "verdict", True],
+        "responsibilities": [["govtic:Responsibility", "executor", "Executor", "role:R-1"]],
+        "written": True,
     }
 
 
@@ -833,6 +846,9 @@ def test_graph_of_a_sample_model(unit):
             "due_in": "P2D",
             "presets": {"priority": "HIGH"},
         },
+        "separate_from": [],
+        "decision": None,
+        "evidence_required": False,
         "action": None,
         "call": None,
         "send": None,
@@ -1805,3 +1821,219 @@ def test_a_duration_is_said_in_words(text, working, words):
     from governance.services.bpms_summary import duration_text
 
     assert duration_text(text, working) == words
+
+
+def declared(*responsibilities, body=None):
+    """``simple``'s process (or ``body``) declaring the (key, name, default) ``responsibilities``."""
+    entries = "".join(
+        "<govtic:responsibility"
+        + "".join(
+            f" {attr}={quoteattr(value)}"
+            for attr, value in zip(("key", "name", "default"), item, strict=False)
+            if value is not None
+        )
+        + " />"
+        for item in responsibilities
+    )
+    body = body or chain(
+        ("startEvent", "SE-0001"),
+        ("userTask", "UT-0002", {"govtic__performer": "starter", "name": "Review"}),
+        ("endEvent", "EE-0099"),
+    )
+    return definitions(f"<bpmn:extensionElements>{entries}</bpmn:extensionElements>{body}")
+
+
+@pytest.mark.django_db
+def test_a_process_declares_the_responsibilities_set_when_starting(unit):
+    from core.models import AccessRole, Capability, Role
+    from governance.services.bpms_summary import describe
+
+    desk = AccessRole.objects.create(code="DESK", name="Desk")
+    desk.capabilities.add(*Capability.objects.filter(code__in=TASK_WORK))
+    reader = AccessRole.objects.get(code=Role.VIEWER)
+    bound = chain(
+        ("startEvent", "SE-0001"),
+        ("userTask", "UT-0002", {"govtic__performer": "binding:executor", "name": "Do"}),
+        ("endEvent", "EE-0099"),
+    )
+    graph = compile_model(
+        declared(("executor", "Executor", f"role:{desk.id}"), ("checker", "Checker", None), body=bound),
+        unit=unit,
+    )
+    assert graph["responsibilities"] == [
+        {"key": "executor", "name": "Executor", "default": f"role:{desk.id}"},
+        {"key": "checker", "name": "Checker", "default": None},
+    ]
+    assert graph["nodes"]["UT-0002"]["task"]["performer"] == "binding:executor"
+    rows = {row["code"]: dict(row["settings"]) for row in describe(graph, unit=unit)}
+    assert rows["UT-0002"]["Performer"] == "Set when starting: Executor"
+    assert compile_model(simple(), unit=None)["responsibilities"] == []
+    # A lane's binding too.
+    lane = (
+        '<bpmn:laneSet id="LS-0005"><bpmn:lane id="LN-0006" govtic:performer="binding:checker">'
+        "<bpmn:flowNodeRef>UT-0002</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>"
+    )
+    laned = lane + chain(("startEvent", "SE-0001"), ("userTask", "UT-0002"), ("endEvent", "EE-0099"))
+    assert compile_model(declared(("checker", "Checker", None), body=laned), unit=unit)
+    assert errors(definitions(laned), unit) == ["LN-0006: The process declares no responsibility “checker”."]
+    assert errors(definitions(bound), unit) == [
+        "Do (UT-0002): The process declares no responsibility “executor”."
+    ]
+    for item, problem in (
+        (
+            ("Executor", "Executor", None),
+            "Write the responsibility key “Executor” in lowercase letters, digits and underscores, starting with a letter.",
+        ),
+        (
+            ("1st", "First", None),
+            "Write the responsibility key “1st” in lowercase letters, digits and underscores, starting with a letter.",
+        ),
+        (("executor", None, None), "Name the responsibility “executor”."),
+        (
+            ("executor", "Executor", "starter"),
+            "The default of the responsibility “executor” is a role or a capability.",
+        ),
+        (
+            ("executor", "Executor", "user:1"),
+            "The default of the responsibility “executor” is a role or a capability.",
+        ),
+        (("executor", "Executor", "role:not-a-uuid"), "No active access role has this id."),
+        (
+            ("executor", "Executor", f"role:{reader.id}"),
+            f"The role {reader.display_name} cannot carry out tasks: choose a role that can.",
+        ),
+    ):
+        assert errors(declared(item), unit) == [f"P-0001: {problem}"]
+    twice = declared(("executor", "Executor", None), ("executor", "Doer", None))
+    assert errors(twice, unit) == ["P-0001: Use each responsibility key once: “executor”."]
+
+
+@pytest.mark.django_db
+def test_separation_decision_and_evidence_of_a_task():
+    from governance.services.bpms_summary import describe
+    from work.models import TaskFieldDefinition, TaskTemplate
+
+    template = TaskTemplate.objects.create(name="Review")
+    TaskFieldDefinition.objects.create(
+        template=template, key="verdict", label="Verdict", field_type="CHOICE", options="Yes\nNo"
+    )
+    TaskFieldDefinition.objects.create(template=template, key="note", label="Note")
+    TaskFieldDefinition.objects.create(
+        template=template, key="old", label="Old", field_type="CHOICE", active=False
+    )
+
+    def model(**attributes):
+        return definitions(
+            chain(
+                ("startEvent", "SE-0001"),
+                ("userTask", "UT-0002", {"govtic__performer": "starter", "name": "Prepare"}),
+                ("manualTask", "MT-0003", {"govtic__performer": "starter", "name": "Sign"}),
+                element(
+                    "userTask",
+                    "UT-0004",
+                    name="Approve",
+                    govtic__performer="owner",
+                    govtic__template=template.pk,
+                    **attributes,
+                ),
+                service("set", n="1"),
+                ("endEvent", "EE-0099"),
+            )
+        )
+
+    graph = compile_model(
+        model(
+            govtic__separateFrom=" UT-0002, MT-0003 ",
+            govtic__decision="verdict",
+            govtic__evidenceRequired="true",
+        ),
+        unit=None,
+    )
+    nodes = graph["nodes"]
+    settings = dict(next(row for row in describe(graph, unit=None) if row["code"] == "UT-0004")["settings"])
+    assert (settings["Separation"], settings["Decision field"], settings["Evidence"]) == (
+        "Must be someone other than who performed Prepare (UT-0002), Sign (MT-0003)",
+        "Verdict",
+        "Required",
+    )
+    assert (
+        nodes["UT-0004"]["separate_from"],
+        nodes["UT-0004"]["decision"],
+        nodes["UT-0004"]["evidence_required"],
+    ) == (
+        ["UT-0002", "MT-0003"],
+        "verdict",
+        True,
+    )
+    assert (
+        nodes["UT-0002"]["separate_from"],
+        nodes["UT-0002"]["decision"],
+        nodes["UT-0002"]["evidence_required"],
+    ) == ([], None, False)
+    assert (
+        compile_model(model(govtic__evidenceRequired="false"), unit=None)["nodes"]["UT-0004"][
+            "evidence_required"
+        ]
+        is False
+    )
+    label = "Approve (UT-0004): "
+    for attributes, problem in (
+        ({"govtic__separateFrom": "UT-0004"}, "A task can't be separated from itself."),
+        ({"govtic__separateFrom": "UT-0009"}, "“UT-0009” is not a user or manual task of this process."),
+        ({"govtic__separateFrom": "ST-0020"}, "“ST-0020” is not a user or manual task of this process."),
+        (
+            {"govtic__decision": "note"},
+            "The decision field “note” is not an active choice field of the template.",
+        ),
+        (
+            {"govtic__decision": "old"},
+            "The decision field “old” is not an active choice field of the template.",
+        ),
+        (
+            {"govtic__decision": "nothing"},
+            "The decision field “nothing” is not an active choice field of the template.",
+        ),
+        ({"govtic__evidenceRequired": "yes"}, "Set evidence required to true or false."),
+    ):
+        assert errors(model(**attributes)) == [label + problem]
+    untemplated = simple(
+        ("userTask", "UT-0002", {"govtic__performer": "starter", "govtic__decision": "verdict"})
+    )
+    assert errors(untemplated) == [
+        "UT-0002: A decision field needs a task template: choose one or remove it."
+    ]
+
+
+def test_project_problems_name_what_cannot_run_in_a_project():
+    from governance.services.bpms_compile import project_problems
+
+    assert project_problems(compile_model(simple(), unit=None)) == []
+    graph = compile_model(started_by(TASK_START, service("updateRecord", action="done")), unit=None)
+    assert project_problems(graph) == [
+        "ST-0020: A task that creates or updates tasks can't run in a project.",
+        "The process can run in a project only with a start by a person.",
+    ]
+    create = simple(
+        element(
+            "serviceTask",
+            "ST-0020",
+            '<bpmn:extensionElements><govtic:param name="title" value="T" /><govtic:param name="to" value="owner" /></bpmn:extensionElements>',
+            name="Follow up",
+            govtic__action="createTask",
+        )
+    )
+    assert project_problems(compile_model(create, unit=None)) == [
+        "Follow up (ST-0020): A task that creates or updates tasks can't run in a project."
+    ]
+    graph = compile_model(simple(service("notify", to="starter", title="Hi")), unit=None)
+    assert project_problems(graph) == []
+    graph = {
+        "nodes": {"CA-0002": {"kind": "callActivity", "name": "Pay", "action": None, "event": None}},
+        "starts": ["SE-0001"],
+    }
+    graph["nodes"]["SE-0001"] = {"kind": "startEvent", "name": "", "action": None, "event": None}
+    assert project_problems(graph) == ["Pay (CA-0002): A call activity can't run in a project."]
+    timed = definitions(chain(element("startEvent", "SE-0001", TIMER.format("P1D")), ("endEvent", "EE-0099")))
+    assert project_problems(compile_model(timed, unit=None)) == [
+        "The process can run in a project only with a start by a person."
+    ]

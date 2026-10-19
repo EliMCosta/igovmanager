@@ -27,6 +27,16 @@
       "properties": [{ "name": "dueIn", "isAttr": true, "type": "String" }]
     },
     {
+      "name": "Controlled",
+      "isAbstract": true,
+      "extends": ["bpmn:UserTask", "bpmn:ManualTask"],
+      "properties": [
+        { "name": "separateFrom", "isAttr": true, "type": "String" },
+        { "name": "decision", "isAttr": true, "type": "String" },
+        { "name": "evidenceRequired", "isAttr": true, "type": "Boolean" }
+      ]
+    },
+    {
       "name": "Automated",
       "isAbstract": true,
       "extends": ["bpmn:ServiceTask"],
@@ -84,6 +94,16 @@
       "properties": [
         { "name": "name", "isAttr": true, "type": "String" },
         { "name": "value", "isAttr": true, "type": "String" }
+      ]
+    },
+    {
+      "name": "Responsibility",
+      "superClass": ["Element"],
+      "meta": { "allowedIn": ["bpmn:Process"] },
+      "properties": [
+        { "name": "key", "isAttr": true, "type": "String" },
+        { "name": "name", "isAttr": true, "type": "String" },
+        { "name": "default", "isAttr": true, "type": "String" }
       ]
     },
     {

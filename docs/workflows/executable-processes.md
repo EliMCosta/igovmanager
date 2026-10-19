@@ -90,10 +90,21 @@ The **Performer** of a user task, a manual task or a lane (`govtic:performer`), 
 | **Role** (`role:<id>`) | Anyone holding the access role in the task unit (a pool task). For a task, a lane or **Create task**, approval refuses a role whose holders do not carry out tasks, such as Reader, Auditor or Administrator; a notice may go to any role. |
 | **Capability** (`capability:<code>`) | Anyone holding the capability in the task unit (a pool task). |
 | **Expression (advanced)** (`=expression`) | The person whose id the expression gives: an active user of the process unit line. |
+| **Set when starting** (`binding:<key>`) | Whoever the start names for the process's responsibility `<key>`, else its default pool. Only a task's or a lane's performer. |
+
+**Responsibilities.** A process declares the people chosen when it starts in its `extensionElements`, one `govtic:responsibility` each: a **Key** (`key`, a lowercase letter then lowercase letters, digits and underscores, once per process), a **Name** shown to users (`name`, required) and an optional **Default** pool (`default`, a `role:` or `capability:` performer, checked as a task's role is). Approval refuses a `binding:<key>` whose key the process does not declare. Whether a role named at start carries out tasks is checked when the instance starts. The run summary says `Set when starting: Executor`.
 
 A task without its own performer takes its lane's (or the enclosing lane's); a task without either is refused. The task unit is the task's own, else its lane's, else the process unit.
 
 A person named as a **User** or by an **Expression**, as the performer of a task, the recipient of **Notify** or the performer of **Create task**, must be an active person of the process unit line: someone holding a role in the process unit, a unit above it or below it, or a global role, and not a technical account. Anyone else fails the step at run time: an EXPRESSION incident for a task, a SERVICE error for an action. The person a task goes to, whoever its performer names (the starter, the owner, a user or an expression), and the person **Create task** gives its task to must also be active and carry out tasks in the task unit, as completing it requires: otherwise no task is created and the step stops, an EXPRESSION incident for a task (the person is in its details, for the operators) and a SERVICE error for **Create task**, saying that the person must be active or naming the unit where they lack the right; reactivate them or grant them that right and **Retry**. So a task for the **Starter**, as in the [requests](#requests) pattern, sits in a unit where the requesters carry out tasks; to tell the requester something, use **Notify**. Approval checks that a **User** performer exists and is active and, for a task (its own performer or its lane's, a call of a task template included) and for **Create task**, that the person carries out tasks in the task unit; the check at run time is the gate, since roles change.
+
+**Task rules.** A user or manual task may also take:
+
+- **Separation** (`govtic:separateFrom`, element codes such as `UT-0002,MT-0003`): its performer must be someone other than who performed those tasks; each must be another user or manual task of the process;
+- **Decision field** (`govtic:decision`): the key of an active choice field of the task's template, whose value is kept as the step's outcome when the task closes (it outlives the [retention](#retention-of-finished-instances) purge of the variables); approval refuses it without a template;
+- **Evidence required** (`govtic:evidenceRequired`, `true` or `false`): closing the task asks for evidence.
+
+The run summary lists them as **Separation**, **Decision field** and **Evidence**.
 
 ## Process tasks
 
@@ -106,6 +117,10 @@ A user task, a manual task and a call of a task template create a platform task 
 **Who sees them.** A process task carries case data, so it is seen only by its assignee, by the members of its pool who may take it on (its title, description and fields, before they claim it), and by the process operators (the process owner and whoever executes processes in the process unit) who manage tasks in its unit or follow it; not by the process's other readers. Auditors read the audit trail, which names a process task by its title and keeps its description, its fields and the source data stored with it as a [keyed digest](#monitoring), not in clear. On the instance page, **Current activity** names each current step, and its task for the operators only, linked when they may open it.
 
 **The task page** names its origin: the process, the step code (`BPM.UT-0003`) and the instance's title. The origin links to the instance, and **Open at source** opens it, only for whoever reads the process; a performer who does not sees neither, since the instance page would answer 404.
+
+## Processes in projects
+
+A version runs in a project only when the process owner marks it **Available for projects**; a later version starts without the mark. A project instance's work is the project's tasks, so the version must have a start by a person (a none start event) and no call activity and no **Create task** or **Update record** action; each of those is listed by element, such as `Pay (CA-0002): A call activity can't run in a project.`
 
 ## Triggers
 
