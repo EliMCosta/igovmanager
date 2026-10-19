@@ -1066,6 +1066,15 @@ def simulate_schedule(*, actor, project, changes, project_dates=None):
         raise PermissionDenied(
             gettext("The schedule contains restricted tasks; look for a manager with access to the set.")
         )
+    from .adapters import can_plan_source_dates
+
+    # A process step's dates are planned by the project manager alone, as on the Gantt and the task page.
+    if any(
+        tasks[key].source_managed and not can_plan_source_dates(actor, tasks[key])
+        for key in changes
+        if key in tasks
+    ):
+        raise PermissionDenied(gettext("Only the project manager plans the dates of a process step."))
     dependencies = schedule_dependencies(projects)
     snapshot = schedule_snapshot(projects, tasks=tasks.values(), dependencies=dependencies)
     proposed, conflicts, warnings = calculate_schedule(

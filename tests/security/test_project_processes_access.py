@@ -17,6 +17,8 @@ from tests.support.project_processes import begin, person, world
 from tests.support.project_processes import step_task as task_at
 from work import services as work
 from work.models import Project, ProjectMember
+from work.permissions import can_manage_project
+from work.project_services import simulate_schedule
 
 actors = _fixture_actors
 process = _fixture_process
@@ -119,6 +121,12 @@ def _refused_every_manager_action(w, user, instance):
         work.assign_task(actor=user, task=prepare, assignee=w.operator)
     with pytest.raises(PermissionDenied, match="Only the project manager plans"):
         work.update_task(actor=user, task=prepare, due_date=prepare.due_date + timedelta(days=1))
+    if can_manage_project(user, project):  # may reschedule the project, not its process steps
+        changes = {
+            str(prepare.pk): {"start": prepare.start_date, "end": prepare.due_date + timedelta(days=1)}
+        }
+        with pytest.raises(PermissionDenied, match="Only the project manager plans"):
+            simulate_schedule(actor=user, project=project, changes=changes)
     assert not engine.can_read_data(user, instance)
 
 
