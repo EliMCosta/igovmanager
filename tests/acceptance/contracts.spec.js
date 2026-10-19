@@ -1,6 +1,6 @@
 const { expect, test } = require("@playwright/test");
 
-const { hrefTo, login, resetSession, reveal } = require("./helpers");
+const { hrefTo, localDate, login, resetSession, reveal } = require("./helpers");
 
 test("contract manager records, follows up and closes a contract; the unit's inspector reads it without editing", async ({ page }) => {
   test.setTimeout(90000);
@@ -49,7 +49,7 @@ test("contract manager records, follows up and closes a contract; the unit's ins
   await (await field("entry_type")).selectOption({ label: "Commitment" });
   await (await field("reference")).fill(`NE-${suffix}`);
   await (await field("amount")).fill("120000");
-  await (await field("occurred_on")).fill(new Date().toISOString().slice(0, 10));
+  await (await field("occurred_on")).fill(localDate());
   await save();
 
   await page.getByRole("link", { name: "Add obligation", exact: true }).click();
@@ -101,7 +101,7 @@ test("contract manager records, follows up and closes a contract; the unit's ins
   await page.getByRole("button", { name: "Close contract", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Close contract" });
   await expect(dialog).toContainText("There is 1 pending obligation.");
-  await expect(dialog).toContainText("There is a committed amount not yet recognized of");
+  await expect(dialog.locator('a[href$="#contract-financial"]')).toContainText("120,000.00");
   await dialog.getByLabel("Reason").fill("Scope delivered; the service moves to a new contract.");
   await dialog.getByLabel("Achievement of objectives").fill("Availability targets met all year.");
   await dialog.getByLabel("Lessons learned").fill("Plan the transition three months ahead.");

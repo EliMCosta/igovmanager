@@ -221,6 +221,7 @@ def test_html_preserves_exact_money_and_filters_other_units(report_records, tmp_
         -get_currency_precision(currency)
     )
     rounding = make("Rounding", value="80", owner_unit=contracts[1].unit)
+    entry(rounding, "SETTLEMENT", "1")
     entry(rounding, "PAYMENT", "1")
     contracts.append(rounding)
     with organization_locale(language=language):

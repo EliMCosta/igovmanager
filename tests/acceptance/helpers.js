@@ -145,6 +145,13 @@ async function releaseControl(page, programControl, keep) {
   }
 }
 
+// The institution's calendar date, `days` from today (toISOString would give the UTC date).
+function localDate(days = 0) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
+    new Date(Date.now() + days * 86_400_000),
+  );
+}
+
 module.exports = {
   apiList,
   loadTranslations,
@@ -156,6 +163,7 @@ module.exports = {
   expectPage,
   PARTITIONED_SCOPE,
   hrefTo,
+  localDate,
   login,
   openPreferences,
   paginatedResults,

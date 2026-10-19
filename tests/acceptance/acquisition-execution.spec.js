@@ -11,7 +11,9 @@ test('need, planning, explicit supply, receipts, acceptance and reversal', async
   await page.emulateMedia({reducedMotion: 'reduce'});
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  const scenario = await acquisitionScenario(page, {contractId: fixture.contract});
+  // Both browsers share the seed: per-run descriptions keep each run's rows apart.
+  const suffix = `${testInfo.project.name}-${Date.now().toString(36)}`;
+  const scenario = await acquisitionScenario(page, {contractId: fixture.contract, suffix});
   await page.setViewportSize({width:1440,height:1000});
   async function create(kind, parent, description, source) {
     await page.goto(`/manage/portfolio/acquisition-items/new/?${kind}=${parent}&q=${encodeURIComponent(scenario.classificationDescription)}${source ? '&planned='+source : ''}`);
@@ -31,9 +33,9 @@ test('need, planning, explicit supply, receipts, acceptance and reversal', async
     const href=await row.getByRole('link',{name:'Details and history'}).getAttribute('href');
     return new URL(href, page.url()).pathname.split('/').filter(Boolean).at(-1);
   }
-  const needItem=await create('need',fixture.need,'Execution need');
-  const planned=await create('action',fixture.action,'Execution plan',needItem);
-  const supplied=await create('contract',fixture.contract,'Execution supply',planned);
+  const needItem=await create('need',fixture.need,`Execution need ${suffix}`);
+  const planned=await create('action',fixture.action,`Execution plan ${suffix}`,needItem);
+  const supplied=await create('contract',fixture.contract,`Execution supply ${suffix}`,planned);
   const detail=`/manage/portfolio/acquisition-items/${supplied}/`;
   async function common(reason) {
     await page.locator('#id_effective_on').fill('2026-01-10');
@@ -52,14 +54,14 @@ test('need, planning, explicit supply, receipts, acceptance and reversal', async
   await page.locator('#id_maximum_quantity').fill('10');
   await page.locator('#id_amount_state').selectOption('DEFINED');
   await page.locator('#id_maximum_amount').fill('100');
-  await page.locator('#id_currency').fill('BRL');
+  await expect(page.locator('#id_currency')).toHaveValue('BRL');
   await page.locator('#id_instrument').selectOption(fixture.instrument);
   await common('Signed maximum-only supply');
   await page.getByRole('button',{name:'Save',exact:true}).click();
   await page.getByRole('link',{name:'Record provisional receipt'}).click();
   await page.locator('#id_quantity').fill('11');
   await page.locator('#id_amount').fill('90');
-  await page.locator('#id_currency').fill('BRL');
+  await expect(page.locator('#id_currency')).toHaveValue('BRL');
   await page.locator('#id_evidence').fill('Acceptance document 001');
   await common('Confirmed receipt');
   await page.getByRole('button',{name:'Save',exact:true}).click();

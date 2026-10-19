@@ -7,11 +7,6 @@ const API = "/api/v1/management/compliance/";
 const WEB = "/manage/management/compliance/";
 const evidence = require("./compliance-evidence.cjs");
 const unique = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-function day(offset = 0) {
-  const date = new Date();
-  date.setDate(date.getDate() + offset);
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(date);
-}
 async function session(page, user) {
   evidence.actor(page, user);
   await resetSession(page);
@@ -56,7 +51,7 @@ async function newCampaign(page) {
   const { program, assessment } = await seed(page);
   await releaseControl(page, assessment.program_control, assessment.campaign);
   const campaign = await mutate(page, "post", "campaigns/", {
-    program: program.id, name: `Compliance acceptance ${unique()}`, starts_on: day(), due_date: day(20),
+    program: program.id, name: `Compliance acceptance ${unique()}`, starts_on: localDate(), due_date: localDate(20),
     controls: [assessment.program_control], reviewer: assessment.reviewer,
   }, 201);
   const created = (await list(page, "assessments")).find(item => item.campaign === campaign.id);
@@ -67,7 +62,7 @@ async function newEngagement(page) {
   const { program, assessment } = await seed(page);
   const engagement = await mutate(page, "post", "external-audits/", {
     program: program.id, reference: `AUD-${unique()}`, title: "Acceptance audit",
-    audit_firm: "Test audit firm", scope: "Controls and evidence", starts_on: day(-2),
+    audit_firm: "Test audit firm", scope: "Controls and evidence", starts_on: localDate(-2),
   }, 201);
   return { program, engagement, owner: assessment.executor };
 }
@@ -211,13 +206,13 @@ test("diligence supports correction, extension, review, delivery, and closure", 
   const { engagement, owner } = await newEngagement(page);
   const reference = `DIL-${unique()}`;
   await page.goto(WEB + `external-audits/${engagement.id}/diligences/create/`);
-  for (const [name, value] of Object.entries({ reference, title: "Requested samples", request_text: "Send control records", received_on: day(), response_due_date: day(-1) })) {
+  for (const [name, value] of Object.entries({ reference, title: "Requested samples", request_text: "Send control records", received_on: localDate(), response_due_date: localDate(-1) })) {
     await page.locator(`[name="${name}"]`).fill(value);
   }
   await page.locator('[name="owner"]').selectOption(String(owner));
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".error-summary")).toContainText("receipt");
-  await page.locator('[name="response_due_date"]').fill(day(10));
+  await page.locator('[name="response_due_date"]').fill(localDate(10));
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(reference);
   const url = page.url();
@@ -226,11 +221,11 @@ test("diligence supports correction, extension, review, delivery, and closure", 
   await session(page, "diego.arquiteto");
   await page.goto(url);
   await page.getByRole("link", { name: "Request extension", exact: true }).click();
-  await page.locator('[name="requested_due_date"]').fill(day(5));
+  await page.locator('[name="requested_due_date"]').fill(localDate(5));
   await page.locator('[name="justification"]').fill("Additional sample");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".error-summary")).toContainText("after the current deadline");
-  await page.locator('[name="requested_due_date"]').fill(day(20));
+  await page.locator('[name="requested_due_date"]').fill(localDate(20));
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(url);
   const extension = (await list(page, "diligence-extensions")).find(item => item.diligence === id);
@@ -263,7 +258,7 @@ test("external findings preserve records and independent response review", async
   const { engagement, owner } = await newEngagement(page);
   const suffix = unique();
   await page.goto(WEB + `external-audits/${engagement.id}/reports/create/`);
-  for (const [name, value] of Object.entries({ reference: `REL-${suffix}`, title: "Original acceptance report", issued_on: day(), received_on: day(), response_due_date: day(10) })) {
+  for (const [name, value] of Object.entries({ reference: `REL-${suffix}`, title: "Original acceptance report", issued_on: localDate(), received_on: localDate(), response_due_date: localDate(10) })) {
     await page.locator(`[name="${name}"]`).fill(value);
   }
   await page.locator('[name="file"]').setInputFiles({ name: "report.txt", mimeType: "text/plain", buffer: Buffer.from("Original report: fix the controls.") });
@@ -271,7 +266,7 @@ test("external findings preserve records and independent response review", async
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Original acceptance report");
   const reportId = page.url().split("/").at(-2);
   await page.goto(WEB + `audit-reports/${reportId}/findings/create/`);
-  for (const [name, value] of Object.entries({ reference: `ACH-${suffix}`, title: `Finding ${suffix}`, description: "The control review needs evidence", response_due_date: day(10), remediation_due_date: day(30) })) {
+  for (const [name, value] of Object.entries({ reference: `ACH-${suffix}`, title: `Finding ${suffix}`, description: "The control review needs evidence", response_due_date: localDate(10), remediation_due_date: localDate(30) })) {
     await page.locator(`[name="${name}"]`).fill(value);
   }
   await page.locator('[name="severity"]').selectOption("HIGH");
@@ -283,13 +278,13 @@ test("external findings preserve records and independent response review", async
   await session(page, "diego.arquiteto");
   await page.goto(url);
   await page.getByRole("link", { name: "Add action", exact: true }).click();
-  for (const [name, value] of Object.entries({ title: "Review records", description: "Check and document the controls", due_date: day(31) })) {
+  for (const [name, value] of Object.entries({ title: "Review records", description: "Check and document the controls", due_date: localDate(31) })) {
     await page.locator(`[name="${name}"]`).fill(value);
   }
   await page.locator('[name="owner"]').selectOption(String(owner));
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".error-summary")).toContainText("deadline");
-  await page.locator('[name="due_date"]').fill(day(20));
+  await page.locator('[name="due_date"]').fill(localDate(20));
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(url);
   await session(page, "carla.conformidade");
@@ -309,7 +304,7 @@ test("external findings preserve records and independent response review", async
   await evidenceForm.getByRole("button", { name: "Add evidence", exact: true }).click();
   await submitForm(page, `form${endsWith("action", "/move/COMPLETED/")}`, { completion_notes: "Records reviewed and verified" }, "Conclude action");
   await submitForm(page, `form${endsWith("action", "/responses/submit/")}`, { response_text: "The actions were completed; records attached" }, "Submit response");
-  const extension = await mutate(page, "post", "finding-extensions/", { finding: findingId, kind: "RESPONSE", requested_due_date: day(15), justification: "Additional time for filing" }, 201);
+  const extension = await mutate(page, "post", "finding-extensions/", { finding: findingId, kind: "RESPONSE", requested_due_date: localDate(15), justification: "Additional time for filing" }, 201);
   await session(page, "carla.conformidade");
   await page.goto(url);
   await submitForm(page, `form[action*="/finding-responses/"]${endsWith("action", "/approve/")}`, { notes: "Response validated" }, "Approve reply");
@@ -337,10 +332,10 @@ test("inherited control exceptions require future validity and another manager's
   await page.goto(WEB + `program-controls/${control.id}/exceptions/create/`);
   await page.locator('[name="justification"]').fill("Documented temporary dependency");
   await page.locator('[name="compensating_controls"]').fill("Daily monitoring and manual review");
-  await page.locator('[name="valid_until"]').fill(day(-1));
+  await page.locator('[name="valid_until"]').fill(localDate(-1));
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".error-summary")).toContainText("future date");
-  await page.locator('[name="valid_until"]').fill(day(30));
+  await page.locator('[name="valid_until"]').fill(localDate(30));
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expectPage(page, WEB + `programs/${program.id}/`);
   const exception = (await list(page, "exceptions")).find(item => item.program_control === control.id);

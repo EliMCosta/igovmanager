@@ -25,15 +25,6 @@ async function apiMutation(page, method, url, data, expectedStatus = 200) {
   return body;
 }
 
-function relativeDate(days) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(Date.now() + days * 86_400_000));
-}
-
 async function expectPublishedPlan(page, plan) {
   const publicResponse = await page.goto(`/planning/${plan.slug}/`);
   expect(publicResponse.status()).toBe(200);
@@ -330,7 +321,7 @@ test("continuity supports return and segregated decisions", async ({
       communication_plan:
         "Notify owners and record the timeline.",
       document_url: "https://continuity.example.invalid/playwright",
-      next_review: relativeDate(180),
+      next_review: localDate(180),
     },
     201,
   );
@@ -470,8 +461,8 @@ test("first and second lines complete an SCF campaign with intermediate return",
     {
       program: seedCampaign.program,
       name: `[PW] SCF campaign ${suffix}`,
-      starts_on: relativeDate(0),
-      due_date: relativeDate(30),
+      starts_on: localDate(0),
+      due_date: localDate(30),
       controls: [seedAssessment.program_control],
       reviewer: seedAssessment.reviewer,
     },

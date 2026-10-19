@@ -28,6 +28,6 @@ git diff --exit-code -- static/
 # acceptance stack (ACCEPTANCE_BASE_URL), browser journeys, and seeded suites on disposable PostgreSQL.
 if [ "${RUN_ACCEPTANCE:-0}" = 1 ]; then
   npm run test:acceptance
-  .venv/bin/python -m pytest tests/acceptance --run-browser -m browser -n4
+  .venv/bin/python -m pytest tests/acceptance tests/integration --run-browser -m browser -n4
   .venv/bin/python -m tests.acceptance.fixtures --browser chromium
 fi

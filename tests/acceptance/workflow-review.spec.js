@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { login, releaseControl, resetSession, apiList, csrfToken, endsWith, reveal } = require("./helpers");
+const { localDate, login, releaseControl, resetSession, apiList, csrfToken, endsWith, reveal } = require("./helpers");
 
 const TIC = "TIC — Information and Communication Technology";
 
@@ -23,10 +23,8 @@ test("risk acceptance requires rationale and validity and records the assessment
   await expect(page.locator(".error-summary")).toContainText("Acceptance shall be valid.");
   await expect(page.locator('[name="title"]')).toHaveValue(`Risk ${suffix}`);
   await (await field("rationale")).fill("Temporary acceptance within the approved tolerance.");
-  const future = new Date();
-  future.setUTCDate(future.getUTCDate() + 30);
-  await (await field("accepted_until")).fill(future.toISOString().slice(0, 10));
-  await (await field("next_review")).fill(future.toISOString().slice(0, 10));
+  await (await field("accepted_until")).fill(localDate(30));
+  await (await field("next_review")).fill(localDate(30));
   await (await field("treatment_plan")).fill("Reassess the exposure in the next cycle.");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(`Risk ${suffix}`);
@@ -103,8 +101,8 @@ test("three personas correct, return, and approve compliance assessments", async
   const campaigns = await apiList(page, "/api/v1/management/compliance/campaigns/");
   const source = campaigns.find(item => item.id === seed.campaign);
   await releaseControl(page, seed.program_control, source.id);
-  const today = new Date().toISOString().slice(0, 10);
-  const due = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const today = localDate();
+  const due = localDate(30);
   const created = await page.request.post("/api/v1/management/compliance/campaigns/", {
     headers: { "X-CSRFToken": await csrfToken(page) },
     data: { program: source.program, name: `[PW] Review ${Date.now()}`, starts_on: today,
