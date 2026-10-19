@@ -10,7 +10,7 @@ DROP = "ALTER TABLE governance_processcycle DROP COLUMN light"
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("governance", "0102_bpms_project_instances"),
+        ("governance", "0103_bpms_instance_schedule"),
     ]
 
     operations = [
