@@ -6,6 +6,8 @@ from io import StringIO
 
 import pytest
 from django.core.management import call_command
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from governance.bpms_models import ProcessInstance
 from tests.support.bpm import actors as _fixture_actors
@@ -82,6 +84,23 @@ def test_the_team_lists_the_instances_and_only_the_manager_reads_their_data(clie
     assert client.get(url(w)).status_code == 404
 
 
+def test_the_list_reads_in_the_same_queries_however_many_instances(client, world):
+    w = world
+    begin(w, variables={"amount": 1})
+    client.force_login(w.manager)
+
+    def queries():
+        with CaptureQueriesContext(connection) as captured:
+            response = client.get(url(w))
+        assert all(row["variables"] is not None for row in response.json())
+        return len(captured)
+
+    one = queries()
+    for reference in ("Product Y", "Product Z"):
+        begin(w, business_key=reference, variables={"amount": 2})
+    assert queries() == one
+
+
 def test_the_manager_cancels_an_instance_with_a_reason(client, world):
     w = world
     instance = begin(w)
@@ -91,6 +110,7 @@ def test_the_manager_cancels_an_instance_with_a_reason(client, world):
     blank = client.post(url(w, str(instance.pk), "cancel"), {"reason": ""})
     assert blank.status_code == 400 and "reason" in blank.json()["error"]["detail"]
     assert client.post(url(w, str(uuid.uuid4()), "cancel"), {"reason": "x"}).status_code == 404
+    assert client.post(url(w, "0-0", "cancel"), {"reason": "x"}).status_code == 404  # not an id
     done = client.post(url(w, str(instance.pk), "cancel"), {"reason": "No longer needed"})
     assert done.status_code == 200 and done.json()["state"] == "TERMINATED"
 

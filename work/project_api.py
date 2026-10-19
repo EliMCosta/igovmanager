@@ -292,6 +292,9 @@ class ProjectWorkspaceMixin:
         )
         return (
             listed(ProcessInstance.objects.filter(project=project))
+            .select_related("project")
+            .defer(None)  # the rows readable to the caller show their variables: no query per row
+            .defer("deployment__revision__xml")
             .annotate(
                 in_force_version=Subquery(in_force.values("revision__semver")[:1]),
                 ended=Case(
@@ -368,7 +371,7 @@ class ProjectWorkspaceMixin:
         detail=True,
         pagination_class=None,
         methods=["post"],
-        url_path=r"processes/(?P<instance_pk>[0-9a-f-]+)/cancel",
+        url_path=r"processes/(?P<instance_pk>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/cancel",
     )
     def process_cancel(self, request, pk=None, instance_pk=None):
         from governance.services import bpms_engine
@@ -386,7 +389,7 @@ class ProjectWorkspaceMixin:
         detail=True,
         pagination_class=None,
         methods=["post"],
-        url_path=r"processes/(?P<instance_pk>[0-9a-f-]+)/responsibilities",
+        url_path=r"processes/(?P<instance_pk>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/responsibilities",
     )
     def process_responsibility(self, request, pk=None, instance_pk=None):
         from governance.services import bpms_engine
