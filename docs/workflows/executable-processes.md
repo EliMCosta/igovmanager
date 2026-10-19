@@ -134,7 +134,11 @@ A task of a fixed performer (starter, owner, a user) needs that person on the pr
 
 **Tasks.** A project instance's task belongs to the project, under the chosen delivery, in its step's unit or else the project unit. Its start is today (not before the project's planned start); its deadline is its **Due in**, counted on the project's calendar (its holidays count), and its due date that deadline, else its start. When the task is created the engine checks again, each an EXPRESSION incident with what to do, then **Retry**: its assignee is on the team, its unit is on the team, the delivery is not cancelled, and the template's fields don't clash with the project's.
 
-**Separation.** A task whose performer is a person who performed a step it must be separate from waits in an EXPRESSION incident, `This step must be performed by someone other than who performed Prepare: set another person, then Retry.` A pool task is not checked here: whoever takes it on is.
+**Separation.** A task whose performer is a person who performed a step it must be separate from waits in an EXPRESSION incident, `This step must be performed by someone other than who performed Prepare: set another person, then Retry.` A pool task is not checked here: whoever takes it on is. Taking it on, being given it (also by **Change who performs**) or completing it is refused to that person: `Someone other than who performed Prepare must perform this step.`
+
+**Completing a step.** In a project or not, a process task moves (starts, finishes) only while its step waits for it, otherwise `This process step is not waiting for this task any more.` (an incident, say); waiting, blocking and going back to the pool stay open. Only its assignee completes it, not the project manager nor a task manager: `Only the person this step is assigned to can complete it.` Completing also needs its required fields and its whole checklist, even where the project's workflow only warns of them; the step's decision field (`Choose Verdict before completing this step.`); and, when the step asks for evidence, a file attached to the task, or sent with **Done** on the task page (`Attach the evidence before completing this step.`). On the board a refused move shows its reason.
+
+**Who sees and assigns.** The project team (whoever reads the project: its manager and creator, members and the owners of its products and services) sees a project instance's tasks in its lists, board and Gantt; the instance's data stays with the operators and the project manager. Someone of the pool takes a step on; otherwise only the project manager or the process operators give it to someone, who must be on the team.
 
 **Closing.** The task's template fields (not the project's) become variables; the step keeps who moved the task to done and its decision field's value as its outcome. Both hold for every instance.
 
@@ -144,7 +148,7 @@ A task of a fixed performer (starter, owner, a user) needs that person on the pr
 
 **Ending.** Cancelling an instance closes the open tasks of all its steps, those waiting in an incident too. When its project is cancelled, its running instances end the same way.
 
-In a project, a process task follows the project's task workflow: it is finished here, can wait or be blocked, and goes back to its pool from in progress; cancelling or reopening it belongs to its instance. A new process task may land under a delivery whose tasks were all done, which then reopens.
+In a project, a process task follows the project's task workflow: it is finished here, can wait or be blocked, and goes back to its pool from in progress (its assignee may, and moving it back to do on the board empties it); a step its process gives to someone does not, `This step is assigned by its process; ask the project manager to change who performs it.` Cancelling or reopening it belongs to its instance. A new process task may land under a delivery its rollup closed (all its tasks done), which then reopens; a delivery closed otherwise takes none.
 
 ## Triggers
 
