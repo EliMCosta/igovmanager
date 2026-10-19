@@ -262,3 +262,20 @@ def test_helpers():
     assert bpmn_ids.code_number("Task_1") is None
     assert bpmn_ids.code_number("UT-003") is None
     assert bpmn_ids.display_code(SimpleNamespace(code="GOV-1"), "UT-0003") == "GOV-1.UT-0003"
+
+
+def test_every_task_a_separation_names_follows_its_new_code():
+    xml = (
+        '<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" '
+        'xmlns:govtic="https://govtic.org/schema/bpmn/1.0" id="Definitions_1">'
+        '<bpmn:process id="P-0001"><bpmn:userTask id="UT-0002" /><bpmn:userTask id="Step_2" />'
+        '<bpmn:manualTask id="Step_3" govtic:separateFrom="UT-0002, Step_2,Step_9" /></bpmn:process>'
+        "</bpmn:definitions>"
+    )
+    coded, _counter, id_map = bpmn_ids.assign(xml, counter=3, known={"P-0001", "UT-0002"})
+    assert id_map == {"Step_2": "UT-0003", "Step_3": "MT-0004"}
+    assert 'govtic:separateFrom="UT-0002,UT-0003,Step_9"' in coded
+    single = xml.replace("UT-0002, Step_2,Step_9", "Step_2")
+    assert (
+        'govtic:separateFrom="UT-0003"' in bpmn_ids.assign(single, counter=3, known={"P-0001", "UT-0002"})[0]
+    )

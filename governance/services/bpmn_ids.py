@@ -11,6 +11,7 @@ from defusedxml.minidom import parseString
 
 BPMN = "http://www.omg.org/spec/BPMN/20100524/MODEL"
 BPMNDI = "http://www.omg.org/spec/BPMN/20100524/DI"
+GOVTIC = "https://govtic.org/schema/bpmn/1.0"
 CODE = re.compile(r"\A([A-Z]{1,3})-(\d{4,})\Z")
 PREFIXES = {
     "process": "P",
@@ -116,6 +117,11 @@ def assign(xml, *, counter, known):
         for attribute in element.attributes.values():
             if attribute.name not in NOT_REFERENCES and attribute.value in renames:
                 attribute.value = renames[attribute.value]
+            elif attribute.localName == "separateFrom" and attribute.namespaceURI == GOVTIC:
+                # A list of codes, each followed.
+                codes = [code.strip() for code in attribute.value.split(",")]
+                if any(code in renames for code in codes):
+                    attribute.value = ",".join(renames.get(code, code) for code in codes)
         name = element.localName
         if name in {"incoming", "outgoing"} or name.endswith(("Ref", "Refs")):
             text = element.firstChild

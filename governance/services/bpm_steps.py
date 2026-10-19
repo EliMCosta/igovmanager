@@ -27,11 +27,12 @@ LEFT, TOP, COLUMN, ROW = 150, 100, 180, 120
 
 
 def steps_from_xml(xml):
-    """(steps, responsibilities, problems) of a model: the problems say why it is not a list of steps
-    (``profile``); its steps are then read as well as they can be, for a list only to look at."""
+    """(steps, responsibilities, problems, frame) of a model: the problems say why it is not a list of steps
+    (``profile``); its steps are then read as well as they can be, for a list only to look at. The frame
+    names the ids of what surrounds the steps by role (``_frame``), for ``xml_from_steps`` to keep them."""
     graph, found = bpms_compile.compiled(xml, unit=None)
     if graph is None:
-        return [], [], [problem["text"] for problem in found]
+        return [], [], [problem["text"] for problem in found], {}
     nodes, flows = graph["nodes"], graph["flows"]
     steps = [ident for ident, node in nodes.items() if node["kind"] in STEPS and not node["scope"]]
 
@@ -56,7 +57,38 @@ def steps_from_xml(xml):
         [_step(ident, nodes[ident], sorted(predecessors[ident], key=rank.get)) for ident in order],
         graph["responsibilities"],
         bpms_compile.profile(graph),
+        _frame(graph),
     )
+
+
+def _frame(graph):
+    """{role: id} of the start ("start"), the end ("end"), the gateways that split from or join into a step,
+    the start or the end ("split:<code>", "join:<code>", "join:end") and the flows between those and the steps
+    ("flow:<role>><role>"); the first of a role counts."""
+    nodes, flows = graph["nodes"], graph["flows"]
+    roles = {}
+    for ident, node in nodes.items():
+        if node["scope"] is None and node["kind"] in STEPS:
+            roles[ident] = ident
+        elif node["scope"] is None and node["kind"] in {"startEvent", "endEvent"}:
+            roles[ident] = "start" if node["kind"] == "startEvent" else "end"
+    for ident, node in nodes.items():
+        if node["kind"] != "parallelGateway" or node["scope"] is not None:
+            continue
+        sources = [roles.get(flows[flow]["src"]) for flow in node["in"]]
+        targets = [roles.get(flows[flow]["dst"]) for flow in node["out"]]
+        if len(sources) == 1 and len(targets) > 1 and sources[0]:
+            roles[ident] = f"split:{sources[0]}"
+        elif len(sources) > 1 and len(targets) == 1 and targets[0]:
+            roles[ident] = f"join:{targets[0]}"
+    frame = {}
+    for ident, role in roles.items():
+        if role != ident:  # a step keeps its code anyway
+            frame.setdefault(role, ident)
+    for ident, flow in flows.items():
+        if flow["src"] in roles and flow["dst"] in roles:
+            frame.setdefault(f"flow:{roles[flow['src']]}>{roles[flow['dst']]}", ident)
+    return frame
 
 
 def _places(xml):
@@ -112,13 +144,15 @@ def _step(ident, node, predecessors):
     }
 
 
-def xml_from_steps(steps, responsibilities, *, process_code, name):
+def xml_from_steps(steps, responsibilities, *, process_code, name, frame=None):
     """The BPMN of ``steps``: start, the steps as their predecessors say, end, with parallel gateways where
     a step (or the start) leads to several steps (``split_<source>``) and where several lead to a step (or
     the end: ``join_<target>``), and a diagram worked out from the steps alone, the same for the same steps.
 
     ``process_code`` is the id of the process element (``Process_1`` when empty). A step keeps its code as
-    its id; a new one is ``Step_<n>`` (its place in ``steps``) until the model is saved and coded.
+    its id; a new one is ``Step_<n>`` (its place in ``steps``) until the model is saved and coded. ``frame``,
+    from ``steps_from_xml``, gives the ids of the start, the end, the gateways and the flows whose role remains,
+    so saving the same steps again recodes nothing; a new role gets a temporary id.
     ValidationError names a repeated code, an unknown predecessor, a step after itself or a loop."""
     from work.flows import StepDefinition, topological_order  # the planning of configurable flows
 
@@ -184,6 +218,37 @@ def xml_from_steps(steps, responsibilities, *, process_code, name):
     position = {ident: index for index, ident in enumerate(kinds)}
     edges.sort(key=lambda edge: (position[edge[0]], position[edge[1]]))
 
+    # The ids: a step's code, else the frame's id for the element's role, else a temporary one never taken.
+    def role(node):
+        if node in by_id:
+            return node
+        if node in {START, END}:
+            return "start" if node == START else "end"
+        kind, _sep, around_node = node.partition("_")
+        return f"{kind}:{role(around_node)}"
+
+    process_id = process_code or "Process_1"
+    frame, taken, final = frame or {}, {process_id, *idents}, {ident: ident for ident in idents}
+    flow_roles = [f"flow:{role(source)}>{role(target)}" for source, target in edges]
+    wanted = [(node, role(node)) for node in kinds if node not in by_id] + list(enumerate(flow_roles))
+    for key, wanted_role in wanted:
+        if frame.get(wanted_role) and frame[wanted_role] not in taken:
+            final[key] = frame[wanted_role]
+            taken.add(final[key])
+    counter = 0
+    for key, _role in wanted:
+        if key not in final:
+            temporary = key if isinstance(key, str) else None
+            while temporary is None or temporary in taken:
+                counter += 1
+                temporary = f"{key}_{counter}" if isinstance(key, str) else f"Flow_{counter}"
+            final[key] = temporary
+            taken.add(temporary)
+    flow_ids = [final[index] for index in range(len(edges))]
+    kinds = {final[node]: kind for node, kind in kinds.items()}
+    flow_order = [final[node] for node in flow_order]
+    edges = [(final[source], final[target]) for source, target in edges]
+
     root = ET.Element(
         "definitions",
         {
@@ -196,7 +261,6 @@ def xml_from_steps(steps, responsibilities, *, process_code, name):
             "targetNamespace": "https://govtic.org/bpmn",
         },
     )
-    process_id = process_code or "Process_1"
     process = ET.SubElement(root, "process", {"id": process_id, "name": name, "isExecutable": "true"})
     if responsibilities:
         extensions = ET.SubElement(process, "extensionElements")
@@ -224,10 +288,7 @@ def xml_from_steps(steps, responsibilities, *, process_code, name):
                 extensions = ET.SubElement(element, "extensionElements")
                 for key, value in step["presets"].items():
                     ET.SubElement(extensions, "govtic:preset", {"name": key, "value": str(value)})
-    flow_ids = []
-    for index, (source, target) in enumerate(edges, 1):
-        ident = f"Flow_{index}"
-        flow_ids.append(ident)
+    for ident, (source, target) in zip(flow_ids, edges, strict=True):
         ET.SubElement(elements[source], "outgoing").text = ident
         ET.SubElement(elements[target], "incoming").text = ident
     for ident, (source, target) in zip(flow_ids, edges, strict=True):

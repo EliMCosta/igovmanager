@@ -38,7 +38,7 @@ def generate(steps, responsibilities=()):
 
 
 def read(xml):
-    steps, responsibilities, issues = steps_from_xml(xml)
+    steps, responsibilities, issues, _frame = steps_from_xml(xml)
     assert issues == []
     return steps, responsibilities
 
@@ -234,7 +234,7 @@ def test_a_model_outside_the_profile_reads_its_steps_with_the_reasons():
         + flow("SF-2", "UT-0002", "GX-0007")
         + flow("SF-3", "GX-0007", "EE-0099")
     )
-    steps, _responsibilities, issues = steps_from_xml(definitions(body))
+    steps, _responsibilities, issues, _frame = steps_from_xml(definitions(body))
     assert [s["code"] for s in steps] == ["UT-0002"]
     assert issues == ["Uses Exclusive Gateway GX-0007."]
 
@@ -265,3 +265,69 @@ def test_generated_model_compiles_with_a_unit_and_people_who_carry_out_tasks(act
     xml = generate(steps, [{"key": "clerk", "name": "Clerk", "default": f"role:{role.id}"}])
     assert problems(xml, unit=unit) == []
     assert read(xml) == (steps, [{"key": "clerk", "name": "Clerk", "default": f"role:{role.id}"}])
+
+
+def saved(xml, counter=1, known=frozenset()):
+    """The model as the server saves it: (xml, counter, id map)."""
+    return bpmn_ids.assign(xml, counter=counter, known=set(known))
+
+
+def again(xml, steps=None):
+    """The steps of a saved model written back with its frame, as the steps editor saves them."""
+    read_steps, responsibilities, _issues, frame = steps_from_xml(xml)
+    process = compile_model(xml, unit=None)["process"]
+    return xml_from_steps(
+        read_steps if steps is None else steps,
+        responsibilities,
+        process_code=process,
+        name="Purchase",
+        frame=frame,
+    )
+
+
+@pytest.mark.parametrize("steps", [LINEAR, FORK, ENDS], ids=["linear", "fork-join", "several-ends"])
+def test_saving_the_same_steps_again_recodes_nothing(steps):
+    first, counter, _map = saved(generate(steps))
+    frame = steps_from_xml(first)[3]
+    assert frame["start"].startswith("SE-") and frame["end"].startswith("EE-")
+    second = again(first)
+    assert bpmn_ids.ids(second) == bpmn_ids.ids(first)
+    assert saved(second, counter, bpmn_ids.ids(first))[1:] == (counter, {})
+
+
+def test_frame_names_the_gateways_by_the_steps_they_split_from_or_join_into():
+    first = saved(generate(FORK))[0]
+    graph = compile_model(first, unit=None)
+    frame = steps_from_xml(first)[3]
+    gateways = {ident for ident, node in graph["nodes"].items() if node["kind"] == "parallelGateway"}
+    assert {frame["split:UT-0002"], frame["join:UT-0005"]} == gateways
+    assert {key for key in frame if not key.startswith("flow:")} == {
+        "start",
+        "end",
+        "split:UT-0002",
+        "join:UT-0005",
+    }
+
+
+def test_a_changed_list_keeps_the_ids_of_what_remains_and_gives_new_parts_temporary_ids():
+    first, counter, _map = saved(generate(FORK))
+    read_steps = steps_from_xml(first)[0]
+    # Approve no longer waits for the budget review: the join goes, the rest stays.
+    changed = [*read_steps[:3], read_steps[3] | {"predecessors": [read_steps[1]["code"]]}]
+    second = again(first, changed)
+    kept = bpmn_ids.ids(first) & bpmn_ids.ids(second)
+    frame = steps_from_xml(first)[3]
+    assert {frame["start"], frame["end"], frame["split:UT-0002"]} <= kept
+    assert frame["join:UT-0005"] not in bpmn_ids.ids(second)
+    _coded, _counter, id_map = saved(second, counter, bpmn_ids.ids(first))
+    assert all(not bpmn_ids.CODE.match(old) for old in id_map)  # only the new parts are coded
+
+
+def test_frame_ids_that_clash_with_temporary_ones_are_not_given_twice():
+    xml = generate(FORK)  # never saved: its ids are the temporary ones
+    frame = steps_from_xml(xml)[3]
+    second = xml_from_steps(
+        [*steps_from_xml(xml)[0], step("UT-0009", ["UT-0005"])], [], process_code="PRC", name="P", frame=frame
+    )
+    ids = [e.get("id") for e in fromstring(second).iter() if e.get("id")]
+    assert len(ids) == len(set(ids))
