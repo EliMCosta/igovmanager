@@ -33,10 +33,26 @@ def steps_from_xml(xml):
     graph, found = bpms_compile.compiled(xml, unit=None)
     if graph is None:
         return [], [], [problem["text"] for problem in found], {}
-    nodes, flows = graph["nodes"], graph["flows"]
-    steps = [ident for ident, node in nodes.items() if node["kind"] in STEPS and not node["scope"]]
+    nodes = graph["nodes"]
+    predecessors = step_predecessors(graph)
+    steps = list(predecessors)
+    places = _places(xml)
+    order = _ordered(steps, predecessors, lambda ident: (*places.get(ident, (float("inf"),) * 2), ident))
+    rank = {ident: index for index, ident in enumerate(order)}
+    return (
+        [_step(ident, nodes[ident], sorted(predecessors[ident], key=rank.get)) for ident in order],
+        graph["responsibilities"],
+        bpms_compile.profile(graph),
+        _frame(graph),
+    )
 
-    def before(ident, seen):  # the steps right before ``ident``, through gateways
+
+def step_predecessors(graph):
+    """{step id: the steps right before it, through gateways} of a compiled graph's top-level user and manual
+    tasks; a step right after the start has none."""
+    nodes, flows = graph["nodes"], graph["flows"]
+
+    def before(ident, seen):
         found = []
         for flow in nodes[ident]["in"]:
             source = flows[flow]["src"]
@@ -49,16 +65,11 @@ def steps_from_xml(xml):
                 found += before(source, seen)
         return found
 
-    predecessors = {ident: before(ident, {ident}) for ident in steps}
-    places = _places(xml)
-    order = _ordered(steps, predecessors, lambda ident: (*places.get(ident, (float("inf"),) * 2), ident))
-    rank = {ident: index for index, ident in enumerate(order)}
-    return (
-        [_step(ident, nodes[ident], sorted(predecessors[ident], key=rank.get)) for ident in order],
-        graph["responsibilities"],
-        bpms_compile.profile(graph),
-        _frame(graph),
-    )
+    return {
+        ident: before(ident, {ident})
+        for ident, node in nodes.items()
+        if node["kind"] in STEPS and not node["scope"]
+    }
 
 
 def _frame(graph):
