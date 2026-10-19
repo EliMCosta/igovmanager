@@ -5,6 +5,7 @@ module.exports = defineConfig({
   testMatch: "**/*.spec.js",
   fullyParallel: false,
   forbidOnly: true,
+  globalSetup: require.resolve("./preflight.cjs"),
   retries: 0,
   workers: 1,
   outputDir: "../../artifacts/tests/acceptance/results",
