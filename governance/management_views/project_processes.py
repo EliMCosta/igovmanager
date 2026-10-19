@@ -193,10 +193,11 @@ def project_process_start(request: HttpRequest, pk) -> HttpResponse:
     processes = list(engine.project_processes(request.user, project).order_by("code"))
     chosen = request.GET.get("process") or (str(processes[0].pk) if len(processes) == 1 else "")
     process = next((row for row in processes if str(row.pk) == chosen), None)
+    # Each render below names it: the cancel destination stays deterministic.
+    cancel_url = reverse("management:project-processes", args=[project.pk])
     page = {
         "project": project,
         "title": gettext("Start process"),
-        "cancel_url": reverse("management:project-processes", args=[project.pk]),
         # Choosing another process reloads the form with its responsibilities and fields.
         "heading_choice": {
             "name": "process",
@@ -214,11 +215,15 @@ def project_process_start(request: HttpRequest, pk) -> HttpResponse:
             else gettext("No process is available to start in this project.")
         )
         return render(
-            request, "management/form.html", {**page, "description": description, "guidance_only": True}
+            request,
+            "management/form.html",
+            {**page, "description": description, "guidance_only": True, "cancel_url": cancel_url},
         )
     if blocker := engine.can_start_in_project(request.user, process, project):
         return render(
-            request, "management/form.html", {**page, "description": blocker, "guidance_only": True}
+            request,
+            "management/form.html",
+            {**page, "description": blocker, "guidance_only": True, "cancel_url": cancel_url},
         )
     deployment = engine.live_deployment(process)
     # ponytail: the first start event a person starts; an element choice if a project process needs several
@@ -259,6 +264,7 @@ def project_process_start(request: HttpRequest, pk) -> HttpResponse:
             "form": form,
             "description": f"{process.code} · {process.name}.",
             "submit_label": gettext("Start process"),
+            "cancel_url": cancel_url,
         },
     )
 
