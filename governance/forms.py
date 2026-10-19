@@ -1127,7 +1127,8 @@ class ITProcessForm(StyledModelForm):
                 "follows it as it follows a configurable flow."
             ),
         )
-        if not self._can_set_default:  # which process a kind of record runs is the configurable flows' setting
+        # Which process a kind of record runs by default is the configurable flows' setting.
+        if not self._can_set_default:
             self.fields["default_for_flow_type"].disabled = True
             self.fields["default_for_flow_type"].help_text = gettext_lazy(
                 "Whoever manages configurable flows in Settings sets the default process of a kind of record."

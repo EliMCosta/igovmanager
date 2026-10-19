@@ -118,7 +118,9 @@ def test_the_api_plans_a_step_whose_change_moves_a_project_task_after_its_previe
 def test_nobody_cancels_a_step_not_reached_yet(world):
     w = world
     review_task = planned(begin(w), "Review")
-    assert source_transition_blocker(review_task, "CANCELLED", w.owner) == "Cancelling belongs to its process."
+    assert (
+        source_transition_blocker(review_task, "CANCELLED", w.owner) == "Cancelling belongs to its process."
+    )
     with pytest.raises(ValidationError):
         work.transition_task(actor=w.owner, task=review_task, target_status="CANCELLED", justification="No")
     review_task.refresh_from_db()
