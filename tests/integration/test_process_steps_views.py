@@ -170,6 +170,13 @@ def test_categories_and_process_groups_have_no_steps(actors, process, client):
     response = client.post(steps_url(process), {"operation": "open"}, follow=True)
     assert "Categories and process groups have no steps." in response.content.decode()
     assert not m.ProcessCycle.objects.filter(process=process).exists()
+    m.ITProcess.objects.filter(pk=process.pk).update(classification_level="")
+    revision, code = draft_of(actors[0], process)  # a draft made before it became a group
+    m.ITProcess.objects.filter(pk=process.pk).update(classification_level="CATEGORY")
+    assert client.get(steps_url(process)).status_code == 302
+    post_steps(client, process, revision, [{"code": code, "name": "Renamed", "performer": "owner"}])
+    revision.refresh_from_db()
+    assert "Renamed" not in revision.xml
 
 
 def test_the_steps_editor_saves_a_fork(actors, process, client):

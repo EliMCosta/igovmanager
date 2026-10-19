@@ -498,7 +498,8 @@ def process_create(request: HttpRequest) -> HttpResponse:
         if parent.classification_level:
             form.initial["classification_level"] = levels[levels.index(parent.classification_level) + 1]
     # A process, activity or task (not a category or process group) may define its steps at once.
-    grouping = {ITProcess.ClassificationLevel.CATEGORY, ITProcess.ClassificationLevel.PROCESS_GROUP}
+    from governance.management_views.process_steps import GROUPING as grouping
+
     form.fields["define_steps"] = forms.BooleanField(
         label=gettext_lazy("Define steps now"),
         required=False,

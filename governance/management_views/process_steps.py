@@ -383,10 +383,10 @@ def process_steps(request, pk):
     )
     detail = reverse("management:process-detail", args=[process.pk])
     operation = request.POST.get("operation") if request.method == "POST" else None
+    if process.classification_level in GROUPING:  # whatever draft it holds is edited in the modeler
+        messages.error(request, _("Categories and process groups have no steps."))
+        return redirect(detail + "#model")
     if operation == "open":
-        if process.classification_level in GROUPING:
-            messages.error(request, _("Categories and process groups have no steps."))
-            return redirect(detail + "#model")
         try:
             bpm.steps_draft(request.user, process)
         except ValidationError as exc:
