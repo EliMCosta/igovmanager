@@ -78,7 +78,7 @@
       <bpmn:outgoing>Flow_13</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_close" name="Close project" calledElement="Process_project-delivery-close">
-      <bpmn:documentation>Complete the project once closure checks pass: no open tasks and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically.</bpmn:documentation>
+      <bpmn:documentation>Complete the project once closure checks pass: no open tasks or running processes and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically.</bpmn:documentation>
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_14</bpmn:outgoing>
     </bpmn:callActivity>
@@ -101,7 +101,7 @@
       <bpmn:outgoing>Flow_20</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_cancel" name="Cancel the project" calledElement="Process_project-delivery-cancel">
-      <bpmn:documentation>Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks in the same step; tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.</bpmn:documentation>
+      <bpmn:documentation>Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks and ending its running processes with their tasks in the same step (effects they already applied are not undone); tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.</bpmn:documentation>
       <bpmn:incoming>Flow_20</bpmn:incoming>
       <bpmn:outgoing>Flow_18</bpmn:outgoing>
     </bpmn:callActivity>
@@ -260,7 +260,7 @@
     <bpmn:participant id="project-delivery-close__Pool" name="Close project" processRef="Process_project-delivery-close" />
   </bpmn:collaboration>
   <bpmn:process id="Process_project-delivery-close" isExecutable="false">
-    <bpmn:documentation>Complete the project once closure checks pass: no open tasks and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically.</bpmn:documentation>
+    <bpmn:documentation>Complete the project once closure checks pass: no open tasks or running processes and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically.</bpmn:documentation>
     <bpmn:laneSet id="project-delivery-close__LaneSet">
       <bpmn:lane id="project-delivery-close__Lane_0" name="Project manager">
         <bpmn:flowNodeRef>project-delivery-close__Event_start</bpmn:flowNodeRef>
@@ -273,7 +273,7 @@
       <bpmn:outgoing>project-delivery-close__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="project-delivery-close__Activity_project_delivery_close_1" name="Close project">
-      <bpmn:documentation>Complete the project once closure checks pass: no open tasks and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically.</bpmn:documentation>
+      <bpmn:documentation>Complete the project once closure checks pass: no open tasks or running processes and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically.</bpmn:documentation>
       <bpmn:incoming>project-delivery-close__Flow_1</bpmn:incoming>
       <bpmn:outgoing>project-delivery-close__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -316,7 +316,7 @@
     <bpmn:participant id="project-delivery-cancel__Pool" name="Cancel the project" processRef="Process_project-delivery-cancel" />
   </bpmn:collaboration>
   <bpmn:process id="Process_project-delivery-cancel" isExecutable="false">
-    <bpmn:documentation>Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks in the same step; tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.</bpmn:documentation>
+    <bpmn:documentation>Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks and ending its running processes with their tasks in the same step (effects they already applied are not undone); tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.</bpmn:documentation>
     <bpmn:laneSet id="project-delivery-cancel__LaneSet">
       <bpmn:lane id="project-delivery-cancel__Lane_0" name="Project manager">
         <bpmn:flowNodeRef>project-delivery-cancel__Event_start</bpmn:flowNodeRef>
@@ -329,7 +329,7 @@
       <bpmn:outgoing>project-delivery-cancel__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="project-delivery-cancel__Activity_project_delivery_cancel_cancel" name="Cancel the project">
-      <bpmn:documentation>Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks in the same step; tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.</bpmn:documentation>
+      <bpmn:documentation>Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks and ending its running processes with their tasks in the same step (effects they already applied are not undone); tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.</bpmn:documentation>
       <bpmn:incoming>project-delivery-cancel__Flow_1</bpmn:incoming>
       <bpmn:outgoing>project-delivery-cancel__Flow_2</bpmn:outgoing>
     </bpmn:userTask>

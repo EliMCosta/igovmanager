@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Cancel the project" processRef="Process_project-delivery-cancel" />
   </bpmn:collaboration>
   <bpmn:process id="Process_project-delivery-cancel" isExecutable="false">
-    <bpmn:documentation>Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks in the same step; tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.</bpmn:documentation>
+    <bpmn:documentation>Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks and ending its running processes with their tasks in the same step (effects they already applied are not undone); tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Project manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_project_delivery_cancel_cancel" name="Cancel the project">
-      <bpmn:documentation>Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks in the same step; tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.</bpmn:documentation>
+      <bpmn:documentation>Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks and ending its running processes with their tasks in the same step (effects they already applied are not undone); tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

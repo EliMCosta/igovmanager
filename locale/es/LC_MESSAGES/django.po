@@ -58102,8 +58102,8 @@ msgid "Resolve open tasks; when a charter exists, record acceptance and lessons 
 msgstr "Resuelva las tareas abiertas; cuando exista acta de constitución, registre la aceptación y las lecciones aprendidas antes de la finalización. Mientras el proyecto esté activo o en pausa, sus fechas planificadas, su alcance y su línea base de costos cambian solo mediante una solicitud de cambio del proyecto."
 
 msgctxt "process reference"
-msgid "Complete the project once closure checks pass: no open tasks and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically."
-msgstr "Complete el proyecto cuando se cumplan las verificaciones de cierre: ninguna tarea abierta y, cuando exista acta de constitución, aceptación y lecciones aprendidas. Los paquetes vacíos se cierran, los sprints planificados se cancelan y las solicitudes de cambio pendientes del proyecto se rechazan automáticamente."
+msgid "Complete the project once closure checks pass: no open tasks or running processes and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically."
+msgstr "Complete el proyecto cuando se cumplan las verificaciones de cierre: ninguna tarea abierta ni proceso en ejecución y, cuando exista acta de constitución, aceptación y lecciones aprendidas. Los paquetes vacíos se cierran, los sprints planificados se cancelan y las solicitudes de cambio pendientes del proyecto se rechazan automáticamente."
 
 msgctxt "process reference"
 msgid "Active project with resolved tasks, acceptance and lessons; project execution authority."
@@ -58138,8 +58138,8 @@ msgid "Paused project with its justification in the project history."
 msgstr "Proyecto en pausa con su justificación en el historial del proyecto."
 
 msgctxt "process reference"
-msgid "Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks in the same step; tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically."
-msgstr "Cancele un proyecto planificado, activo o en pausa con justificación, pudiendo cancelar en el mismo paso sus tareas manuales abiertas; las tareas de un módulo de origen se cierran antes en él, y un sprint activo se cierra o cancela antes. Los paquetes vacíos y los sprints planificados se cancelan y las solicitudes de cambio pendientes se rechazan automáticamente."
+msgid "Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks and ending its running processes with their tasks in the same step (effects they already applied are not undone); tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically."
+msgstr "Cancele un proyecto planificado, activo o en pausa con justificación, pudiendo cancelar en el mismo paso sus tareas manuales abiertas y terminar sus procesos en ejecución con sus tareas (los efectos ya aplicados no se deshacen); las tareas de un módulo de origen se cierran antes en él, y un sprint activo se cierra o cancela antes. Los paquetes vacíos y los sprints planificados se cancelan y las solicitudes de cambio pendientes se rechazan automáticamente."
 
 msgctxt "process reference"
 msgid "Planned, active or paused project and cancellation justification"
@@ -58158,8 +58158,8 @@ msgid "Planned, active or paused project and cancellation justification availabl
 msgstr "Proyecto planificado, activo o en pausa y justificación de la cancelación disponibles."
 
 msgctxt "process reference"
-msgid "Planned, active or paused project; justification; every task closed, or the option to cancel open manual tasks; project execution authority."
-msgstr "Proyecto planificado, activo o en pausa; justificación; todas las tareas cerradas, o la opción de cancelar las tareas manuales abiertas; autoridad de ejecución del proyecto."
+msgid "Planned, active or paused project; justification; every task closed and no process running, or the option to cancel open manual tasks and running processes; project execution authority."
+msgstr "Proyecto planificado, activo o en pausa; justificación; todas las tareas cerradas y ningún proceso en ejecución, o la opción de cancelar las tareas manuales abiertas y los procesos en ejecución; autoridad de ejecución del proyecto."
 
 msgctxt "process reference"
 msgid "Cancelled project with its justification in the project history."
@@ -71046,3 +71046,21 @@ msgstr "Alguien distinto de quien realizó %(element)s debe realizar esta etapa.
 
 msgid "Only the project manager or the process operators can change who performs a step."
 msgstr "Solo el gerente del proyecto o los operadores del proceso pueden cambiar quién realiza una etapa."
+#, python-format
+msgid "Process %(process)s is still running."
+msgstr "El proceso %(process)s sigue en ejecución."
+
+#, python-format
+msgid "%(person)s is set to perform a step of %(process)s; change who performs it first."
+msgstr "%(person)s está asignado para ejecutar un paso de %(process)s; cambie antes quién lo ejecuta."
+
+#, python-format
+msgid "This key is used by the process step %(task)s."
+msgstr "Esta clave la usa el paso de proceso %(task)s."
+
+#, python-format
+msgid "These running processes will be cancelled with the project: %(processes)s."
+msgstr "Estos procesos en ejecución se cancelarán con el proyecto: %(processes)s."
+
+msgid "Effects already applied by these processes are not undone."
+msgstr "Los efectos ya aplicados por estos procesos no se deshacen."

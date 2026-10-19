@@ -538,6 +538,17 @@ def protect_project_member_removal(sender, instance: ProjectMember, **kwargs):
         raise ValidationError(
             gettext("Change the person responsible for the project before removing it from the team.")
         )
+    from core.forms import person_label
+
+    from .services import process_label, running_processes
+
+    bound = f"user:{instance.user_id}"
+    for process in running_processes(instance.project):
+        if bound in process.responsibilities.values():
+            raise ValidationError(
+                gettext("%(person)s is set to perform a step of %(process)s; change who performs it first.")
+                % {"person": person_label(instance.user), "process": process_label(process)}
+            )
     if (
         instance.project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES)
         .filter(assignee_id=instance.user_id)

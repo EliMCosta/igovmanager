@@ -382,7 +382,9 @@ def test_a_task_whose_assignee_left_the_team_waits_in_an_incident(world):
         parent=w.delivery,
         responsibilities={"executor": f"user:{w.member.pk}"},
     )
-    ProjectMember.objects.get(project=w.project, user=w.member).delete()
+    # The team now keeps a bound person; the engine still checks, should they leave by another way.
+    leaving = ProjectMember.objects.filter(project=w.project, user=w.member)
+    leaving._raw_delete(leaving.db)
     run_jobs()
     assert instance.incidents.get().message == (
         "The person this task goes to isn't on the project team: add them to it, then Retry."
@@ -718,3 +720,114 @@ def test_a_process_step_in_a_project_is_finished_or_put_on_hold_here(world):
     assert task.status == "DONE"
     with pytest.raises(ValidationError, match="source module"):
         work.transition_task(actor=w.manager, task=task, target_status="IN_PROGRESS", justification="Reopen")
+
+
+# The project lifecycle with running processes ------------------------------------------------
+
+
+def test_a_running_process_blocks_completing_the_project_with_a_link_to_it(world):
+    w = world
+    instance = begin(w)
+    issues = [issue for issue in work.project_close_issues(w.project) if "still running" in issue]
+    assert [(str(issue), issue.url) for issue in issues] == [
+        ("Process Case handling · Product X is still running.", engine.instance_url(instance))
+    ]
+    with pytest.raises(ValidationError, match="Process Case handling · Product X is still running."):
+        work.transition_project(actor=w.manager, project=w.project, target_status="COMPLETED")
+    instance.refresh_from_db()
+    assert instance.state == "RUNNING"  # never cancelled on its own
+
+
+def test_cancelling_the_project_ends_its_processes_and_their_tasks(world):
+    w = world
+    waiting = begin(w)
+    stuck = begin(w, business_key="Product Y")
+    token = stuck.tokens.get(element_id=step_id(stuck, "Prepare"))
+    engine._incident(token, engine.Kind.INTERNAL, "Failed while waiting")  # its task stays open
+    with pytest.raises(ValidationError, match="Process Case handling · Product X is still running."):
+        work.transition_project(
+            actor=w.manager, project=w.project, target_status="CANCELLED", justification="Dropped"
+        )
+    project = work.transition_project(
+        actor=w.manager,
+        project=w.project,
+        target_status="CANCELLED",
+        justification="Dropped",
+        cancel_open_tasks=True,
+    )
+    assert project.status == "CANCELLED"
+    for instance in (waiting, stuck):
+        instance.refresh_from_db()
+        assert instance.state == "TERMINATED"
+        assert task_at(instance, "Prepare").status == "CANCELLED"
+
+
+def test_a_failure_while_cancelling_the_project_keeps_its_processes_running(world):
+    w = world
+    instance = begin(w)
+    other = work.create_task(
+        actor=w.manager, title="Survey", project=w.project, parent=w.delivery, assignee=w.manager
+    )
+    Task.objects.filter(pk=other.pk).update(source_managed=True, source_type="work.flowrun")
+    with pytest.raises(ValidationError, match="Close these tasks in their source module first: Survey."):
+        work.transition_project(
+            actor=w.manager,
+            project=w.project,
+            target_status="CANCELLED",
+            justification="Dropped",
+            cancel_open_tasks=True,
+        )
+    instance.refresh_from_db()
+    assert instance.state == "RUNNING"
+    assert task_at(instance, "Prepare").status == "TODO"
+
+
+def test_the_cancel_confirmation_lists_the_processes_it_ends(world, client):
+    w = world
+    begin(w)
+    client.force_login(w.manager)
+    page = client.get(reverse("management:project-edit", args=[w.project.pk])).content.decode()
+    assert "These running processes will be cancelled with the project: Case handling · Product X." in page
+    assert "Effects already applied by these processes are not undone." in page
+    assert 'name="cancel_open_tasks"' in page
+    assert "managed by another module" not in page
+
+
+def test_a_member_bound_to_a_step_of_a_running_process_stays_on_the_team(world):
+    w = world
+    instance = begin(
+        w, responsibilities={"executor": f"user:{w.member.pk}", "reviewer": f"user:{w.operator.pk}"}
+    )
+    membership = ProjectMember.objects.get(project=w.project, user=w.operator)
+    with pytest.raises(
+        ValidationError, match="is set to perform a step of Case handling · Product X; change"
+    ):
+        work.remove_project_member(actor=w.manager, member=membership)
+    engine.cancel(w.manager, instance, reason="Not needed")
+    work.remove_project_member(actor=w.manager, member=membership)  # nothing binds them any more
+    assert not ProjectMember.objects.filter(pk=membership.pk).exists()
+
+
+def test_the_only_representative_of_a_process_steps_unit_stays_on_the_team(world, actors, user_factory):
+    w = world
+    elsewhere = OrganizationUnit.objects.create(code="SUB", name="Sub unit", parent=w.unit)
+    RoleAssignment.objects.create(user=w.operator, role_id="BPM_TEST", unit=elsewhere)
+    delegate = person(user_factory, AccessRole.objects.get(pk="BPM_TEST"), elsewhere)
+    membership = ProjectMember.objects.create(
+        project=w.project, user=delegate, unit=elsewhere, added_by=w.manager
+    )
+    other = another(w.process, "BPX")
+    available(
+        actors, other, model(w.template, prepare=f"user:{w.operator.pk}", govtic__unit=str(elsewhere.pk))
+    )
+    begin(w, process=other)
+    with pytest.raises(ValidationError, match="keep a representative in the team"):
+        work.remove_project_member(actor=w.manager, member=membership)
+
+
+def test_a_project_field_cannot_take_the_key_of_an_open_process_step(world):
+    w = world
+    begin(w)
+    with pytest.raises(ValidationError, match="This key is used by the process step Prepare."):
+        TaskFieldDefinition(project=w.project, key="notes", label="Notes").full_clean()
+    TaskFieldDefinition(project=w.project, key="budget", label="Budget").full_clean()

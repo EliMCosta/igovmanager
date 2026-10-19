@@ -8,7 +8,14 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.fields import MoneyField
 from core.models import TimeStampedUUIDModel
-from work.models import ProjectApproach, SchedulingMode, TaskKind, TaskStructure, WorkPriority
+from work.models import (
+    TERMINAL_TASK_STATUSES,
+    ProjectApproach,
+    SchedulingMode,
+    TaskKind,
+    TaskStructure,
+    WorkPriority,
+)
 
 
 class CalendarException(TimeStampedUUIDModel):
@@ -457,6 +464,16 @@ class TaskFieldDefinition(TimeStampedUUIDModel):
         if self.field_type == TaskFieldType.CHOICE and not self.option_list:
             raise ValidationError({"options": gettext("Choice fields need at least one option.")})
         owner = self.project if self.project_id else self.template if self.template_id else None
+        if self.project_id and (
+            step := self.project.tasks.filter(
+                source_type="governance.processtoken", template__task_fields__key=self.key
+            )
+            .exclude(status__in=TERMINAL_TASK_STATUSES)
+            .first()
+        ):
+            raise ValidationError(
+                {"key": gettext("This key is used by the process step %(task)s.") % {"task": step.title}}
+            )
         # A project field and a template field with one key would share one value of a task.
         other_side = (
             models.Q(template__tasks__project_id=self.project_id)

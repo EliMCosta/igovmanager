@@ -133,11 +133,13 @@ from .services import (
     mitigation_wait,
     move_checklist_item,
     open_project_tasks,
+    process_label,
     project_close_issues,
     remove_attachment,
     remove_checklist_item,
     remove_project_member,
     return_task_to_pool,
+    running_processes,
     set_checklist_item_not_applicable,
     toggle_checklist_item,
     transition_project,
@@ -560,6 +562,12 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
         # The preview follows the dates it reschedules, before the other panels (R10-PLAN-02).
         general, *others = form.layout_sections
         form.layout_sections = ({**general, "include": "management/_schedule_preview.html"}, *others)
+    running = list(running_processes(project))
+    process_tokens = [
+        str(pk)
+        for pk in project.process_instances.filter(state="RUNNING").values_list("tokens", flat=True)
+        if pk
+    ]
     return render(
         request,
         "management/project_settings.html",
@@ -579,8 +587,15 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
                 unit_id=str(project.unit_id) if project.unit_id else "",
             ),
             "team_members": project_team(project, request.user),
-            "open_task_count": open_project_tasks(project).filter(source_managed=False).count(),
-            "source_task_count": open_project_tasks(project).filter(source_managed=True).count(),
+            # Tasks of running processes are cancelled with them, so they don't block (P1-T6).
+            "open_task_count": open_project_tasks(project)
+            .filter(Q(source_managed=False) | Q(source_object_id__in=process_tokens))
+            .count(),
+            "source_task_count": open_project_tasks(project)
+            .filter(source_managed=True)
+            .exclude(source_object_id__in=process_tokens)
+            .count(),
+            "running_processes": ", ".join(process_label(instance) for instance in running),
             "member_form": ProjectMemberForm(auto_id="id_project_member_%s"),
             "portfolio_rows": portfolio_rows(project, request.user),
             "portfolio_issues": portfolio_issues(project, request.user),

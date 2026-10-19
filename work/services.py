@@ -574,7 +574,31 @@ def project_close_issues(project: Project) -> list:
         )
         for task in open_project_tasks(project)
     )
+    # Never cancelled on their own: the manager decides whether to wait or to cancel the project.
+    issues.extend(
+        Issue(
+            still_running(instance),
+            url=reverse("management:process-instance-detail", args=[instance.pk]),
+        )
+        for instance in running_processes(project)
+    )
     return issues
+
+
+def running_processes(project: Project):
+    return (
+        project.process_instances.filter(state="RUNNING")
+        .select_related("process")
+        .order_by("started_at", "pk")
+    )
+
+
+def process_label(instance) -> str:
+    return f"{instance.process.name} · {instance.business_key}"
+
+
+def still_running(instance) -> str:
+    return gettext("Process %(process)s is still running.") % {"process": process_label(instance)}
 
 
 def _task_titles(tasks, limit: int = 5) -> str:
@@ -636,7 +660,13 @@ def transition_project(
     ) and not justification.strip():
         raise ValidationError(gettext("Please state the justification for this transition."))
     if target_status == ProjectStatus.CANCELLED and cancel_open_tasks:
+        from governance.services.bpms_engine import terminate_for_project
+
+        # Its processes end first, closing their tasks; a failure below rolls them back too.
+        terminate_for_project(project, actor, reason=justification.strip())
         _cancel_open_project_tasks(actor=actor, project=project, justification=justification.strip())
+    elif target_status == ProjectStatus.CANCELLED and (running := list(running_processes(project))):
+        raise ValidationError([still_running(instance) for instance in running])
     if target_status in TERMINAL_PROJECT_STATUSES:
         # Empty structural records have no executable work to close separately.
         from .project_services import rollup

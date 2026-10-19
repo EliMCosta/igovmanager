@@ -10148,6 +10148,7 @@
         }
       ],
       "sources": [
+        "governance/services/bpms_engine.py#terminate_for_project",
         "governance/services/pdca.py#require_project",
         "work/planning.py#create_linked_project",
         "work/planning.py#link_project",
@@ -10571,7 +10572,7 @@
       "level_label": "Activity",
       "parent": "project-delivery",
       "operational_category": "OPERATION",
-      "description": "Complete the project once closure checks pass: no open tasks and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically.",
+      "description": "Complete the project once closure checks pass: no open tasks or running processes and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically.",
       "purpose": "Close project",
       "inputs": "Resolved tasks, acceptance and lessons",
       "outputs": "Completed project and closed change requests",
@@ -10623,7 +10624,7 @@
       "level_label": "Task",
       "parent": "project-delivery-close",
       "operational_category": "OPERATION",
-      "description": "Complete the project once closure checks pass: no open tasks and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically.",
+      "description": "Complete the project once closure checks pass: no open tasks or running processes and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically.",
       "purpose": "Close project",
       "inputs": "Resolved tasks, acceptance and lessons",
       "outputs": "Completed project and closed change requests",
@@ -10633,7 +10634,7 @@
         "work/services.py#project_close_issues",
         "work/services.py#transition_project"
       ],
-      "instructions": "Complete the project once closure checks pass: no open tasks and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically.",
+      "instructions": "Complete the project once closure checks pass: no open tasks or running processes and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to close project: Resolved tasks, acceptance and lessons.",
@@ -10743,13 +10744,14 @@
       "level_label": "Activity",
       "parent": "project-delivery",
       "operational_category": "OPERATION",
-      "description": "Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks in the same step; tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.",
+      "description": "Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks and ending its running processes with their tasks in the same step (effects they already applied are not undone); tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.",
       "purpose": "Cancel the project",
       "inputs": "Planned, active or paused project and cancellation justification",
       "outputs": "Cancelled project",
       "actor": "Project manager",
       "element_id": "Activity_cancel",
       "sources": [
+        "governance/services/bpms_engine.py#terminate_for_project",
         "work/services.py#_cancel_open_project_tasks",
         "work/services.py#transition_project"
       ],
@@ -10795,21 +10797,22 @@
       "level_label": "Task",
       "parent": "project-delivery-cancel",
       "operational_category": "OPERATION",
-      "description": "Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks in the same step; tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.",
+      "description": "Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks and ending its running processes with their tasks in the same step (effects they already applied are not undone); tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.",
       "purpose": "Cancel the project",
       "inputs": "Planned, active or paused project and cancellation justification",
       "outputs": "Cancelled project",
       "actor": "Project manager",
       "element_id": "Activity_project_delivery_cancel_cancel",
       "sources": [
+        "governance/services/bpms_engine.py#terminate_for_project",
         "work/services.py#_cancel_open_project_tasks",
         "work/services.py#transition_project"
       ],
-      "instructions": "Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks in the same step; tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.",
+      "instructions": "Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks and ending its running processes with their tasks in the same step (effects they already applied are not undone); tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Planned, active or paused project and cancellation justification available.",
-      "prerequisites": "Planned, active or paused project; justification; every task closed, or the option to cancel open manual tasks; project execution authority.",
+      "prerequisites": "Planned, active or paused project; justification; every task closed and no process running, or the option to cancel open manual tasks and running processes; project execution authority.",
       "completion_evidence": "Cancelled project with its justification in the project history.",
       "destinations": [
         {
