@@ -31,7 +31,7 @@ The server is a minimal OAuth 2.1 authorization server: protected resource metad
 | Tool | Purpose |
 | --- | --- |
 | `list_collections` | The `/api/v1/` collection index. |
-| `describe_collection` | The OpenAPI operations, filters and fields of a collection. |
+| `describe_collection` | The OpenAPI operations, filters and fields of a collection, or with `path` of one of its paths. A description over about 100 KB lists only the collection's paths and operation ids, to describe one by one. |
 | `get` | Read a collection (with filters, search and `page`) or a record. |
 | `write` | POST, PATCH or PUT a collection, record or record action. Listed only for keys with **Allow changes**. |
 

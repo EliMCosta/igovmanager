@@ -57,10 +57,19 @@ TOOLS = (
     {
         "name": "describe_collection",
         "title": "Describe a collection",
-        "description": "Show the operations, filters and fields of a collection (OpenAPI excerpt).",
+        "description": (
+            "Show the operations, filters and fields of a collection (OpenAPI excerpt). A collection too "
+            "large for one result returns its operations only: describe them one path at a time."
+        ),
         "inputSchema": {
             "type": "object",
-            "properties": {"collection": {"type": "string", "description": "Collection path, e.g. 'tasks'."}},
+            "properties": {
+                "collection": {"type": "string", "description": "Collection path, e.g. 'tasks'."},
+                "path": {
+                    "type": "string",
+                    "description": "One OpenAPI path of the collection, e.g. '/api/v1/tasks/{id}/'.",
+                },
+            },
             "required": ["collection"],
         },
         "annotations": READ_ONLY,
@@ -171,10 +180,14 @@ def _call_api(request, method: str, path: str, *, query=None, data=None) -> dict
     }
 
 
-def _describe(collection: str) -> dict:
+def _describe(collection: str, path: str = "") -> dict:
     prefix = _api_path(collection)
     schema = _schema(get_language())
-    paths = {path: operations for path, operations in schema["paths"].items() if path.startswith(prefix)}
+    paths = {
+        key: operations
+        for key, operations in schema["paths"].items()
+        if key.startswith(prefix) and (not path or key == path)
+    }
     if not paths:
         raise ToolError(gettext("Unknown collection. Call list_collections for the available paths."))
     names, pending = set(), [paths]
@@ -192,9 +205,15 @@ def _describe(collection: str) -> dict:
         "paths": paths,
         "schemas": {name: schema["components"]["schemas"][name] for name in sorted(names)},
     }
-    text = json.dumps(excerpt, default=str)
+    text = json.dumps(excerpt, default=str, separators=(",", ":"))
     if len(text) > MAX_RESULT_CHARS:
-        text = text[:MAX_RESULT_CHARS] + "\n" + gettext("[Truncated.]")
+        # Cutting the text would leave invalid JSON: list the operations to describe one by one.
+        index = {
+            key: {method: operation.get("operationId", "") for method, operation in operations.items()}
+            for key, operations in paths.items()
+        }
+        note = gettext("Too large for one result: call describe_collection again with one of these paths.")
+        text = json.dumps({"note": note, "paths": index}, separators=(",", ":"))
     return {"content": [{"type": "text", "text": text}], "isError": False}
 
 
@@ -210,7 +229,7 @@ def _call_tool(request, name: str, arguments: dict) -> dict:
         if name == "list_collections":
             return _call_api(request, "GET", API_PREFIX)
         if name == "describe_collection":
-            return _describe(arguments.get("collection", ""))
+            return _describe(arguments.get("collection", ""), str(arguments.get("path") or ""))
         query = arguments.get("query") or {}
         if not isinstance(query, dict):
             raise ToolError(gettext("The query must be an object."))

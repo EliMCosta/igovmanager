@@ -44,6 +44,26 @@ def test_tools_read_with_the_users_permissions(client, user_factory):
     assert denied["isError"] or '"results":[]' in denied["content"][0]["text"]
 
 
+def test_an_oversized_description_stays_json_and_is_described_path_by_path(client, user_factory, monkeypatch):
+    monkeypatch.setattr("core.mcp.MAX_RESULT_CHARS", 2000)
+    _key, raw = mcp_key(user_factory(role=Role.CONTRACT_MANAGER))
+    index = json.loads(
+        call(client, raw, "describe_collection", collection="portfolio/suppliers")["content"][0]["text"]
+    )
+    assert "schemas" not in index and "/api/v1/portfolio/suppliers/{id}/" in index["paths"]
+    monkeypatch.setattr("core.mcp.MAX_RESULT_CHARS", 100_000)
+    one = json.loads(
+        call(
+            client,
+            raw,
+            "describe_collection",
+            collection="portfolio/suppliers",
+            path="/api/v1/portfolio/suppliers/{id}/",
+        )["content"][0]["text"]
+    )
+    assert list(one["paths"]) == ["/api/v1/portfolio/suppliers/{id}/"] and "Supplier" in one["schemas"]
+
+
 @pytest.mark.parametrize("path", ["settings/users", "integrations/glpi", "../admin", "Tasks"])
 def test_settings_integrations_and_odd_paths_are_refused(client, user_factory, path):
     _key, raw = mcp_key(user_factory(role=Role.ADMIN), allow_write=True)

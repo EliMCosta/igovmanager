@@ -66999,8 +66999,8 @@ msgstr "[Truncado: acote la consulta o pida otra página.]"
 msgid "Unknown collection. Call list_collections for the available paths."
 msgstr "Colección desconocida. Llame a list_collections para ver las rutas disponibles."
 
-msgid "[Truncated.]"
-msgstr "[Truncado.]"
+msgid "Too large for one result: call describe_collection again with one of these paths."
+msgstr "Demasiado grande para un solo resultado: llame de nuevo a describe_collection con una de estas rutas."
 
 msgid "The query must be an object."
 msgstr "La consulta debe ser un objeto."
