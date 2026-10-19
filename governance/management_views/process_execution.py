@@ -4,14 +4,15 @@ from collections import Counter
 from datetime import date, timedelta
 from functools import wraps
 from urllib.parse import urlencode
-from uuid import UUID
 
 from django import forms
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Count, Q
+from django.db import connection
+from django.db.models import CharField, Count, Q, Value
+from django.db.models.functions import Cast, Replace
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -140,14 +141,33 @@ def _health(figures) -> str:
     return "ok" if figures["observed_since"] else "quiet"
 
 
+def _runs_of(executions):
+    """The process instances behind ``executions``, as a subquery."""
+    if connection.vendor == "postgresql":
+        return ProcessInstance.objects.annotate(_subject=Cast("pk", CharField())).filter(
+            _subject__in=executions.values("subject_id")
+        )
+    return ProcessInstance.objects.filter(
+        pk__in=executions.annotate(_hex=Replace("subject_id", Value("-"), Value(""))).values("_hex")
+    )
+
+
+def _executions_of(executions, instances):
+    """``executions`` narrowed to those of ``instances``, as a subquery."""
+    if connection.vendor == "postgresql":
+        return executions.filter(
+            subject_id__in=instances.annotate(_subject=Cast("pk", CharField())).values("_subject")
+        )
+    return executions.annotate(_hex=Replace("subject_id", Value("-"), Value(""))).filter(
+        _hex__in=instances.values("pk")
+    )
+
+
 def _engine_scope(request, key, queryset):
     """An executable process's executions by project and by the kind of record its runs are for: the filters
     offered (only the projects the user sees), the executions they keep, and the schedule and open incidents of
     the runs they keep. ``queryset`` is already in the user's scope, so are the runs."""
-    # ponytail: loads the ids of the observed runs in scope; a stored instance key on executions if it grows.
-    instances = ProcessInstance.objects.filter(
-        pk__in=[UUID(pk) for pk in queryset.values_list("subject_id", flat=True)]
-    )
+    instances = _runs_of(queryset)
     projects = [
         (str(project.pk), f"{project.code} · {project.title}")
         for project in project_queryset_for_user(request.user, detail=True)
@@ -164,7 +184,7 @@ def _engine_scope(request, key, queryset):
     if (context := request.GET.get("context", "")) in dict(contexts):
         instances, values["context"] = instances.filter(context=context), context
     if values:
-        queryset = queryset.filter(subject_id__in=[str(pk) for pk in instances.values_list("pk", flat=True)])
+        queryset = _executions_of(queryset, instances)
     open_runs = instances.filter(state__in=OPEN_STATES)
     schedule = Counter(
         open_runs.filter(state=ProcessInstance.State.RUNNING).values_list("schedule_status", flat=True)
@@ -173,8 +193,7 @@ def _engine_scope(request, key, queryset):
         reverse("management:process-instance-list")
         + "?"
         + urlencode(
-            {"process": key.removeprefix(monitoring.EXECUTABLE), "incident": "open", "test": "real"}
-            | ({"project": values["project"]} if "project" in values else {})
+            {"process": key.removeprefix(monitoring.EXECUTABLE), "incident": "open", "test": "real"} | values
         )
     )
     return queryset, {
@@ -186,7 +205,7 @@ def _engine_scope(request, key, queryset):
         "schedule_rows": [(label, schedule[status]) for status, label in ScheduleStatus.choices],
         "paused": open_runs.filter(state=ProcessInstance.State.SUSPENDED).count(),
         "incidents": ProcessIncident.objects.filter(
-            instance__in=instances, state=ProcessIncident.State.OPEN
+            instance__in=instances, instance__is_test=False, state=ProcessIncident.State.OPEN
         ).count(),
         "incidents_url": incidents_url,
     }

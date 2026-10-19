@@ -4,10 +4,13 @@ project's Processes tab."""
 from datetime import timedelta
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
 from governance.bpms_models import ProcessInstance
+from governance.models import ActivityOccurrence, ProcessExecution
 from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
@@ -30,7 +33,8 @@ def outside(w):
         w.owner, w.process, business_key="Outside", responsibilities={"executor": f"user:{w.owner.pk}"}
     )
     run_jobs()
-    ProcessInstance.objects.filter(pk=instance.pk).update(context=RENEWAL)
+    # One open run per record of a kind: each its own record.
+    ProcessInstance.objects.filter(pk=instance.pk).update(context=RENEWAL, subject_id=str(instance.pk))
     task = task_at(instance, "Prepare")
     task.status, task.closed_at = "CANCELLED", timezone.now()
     task.save()
@@ -103,3 +107,53 @@ def test_the_processes_tab_sums_up_runs_late_steps_incidents_and_projected_ends(
     assert summary["projected_end"] == late.projected_end
     html = page.content.decode()
     assert "Late steps" in html and "Projected end" in html
+
+
+def test_the_panel_reads_the_same_queries_however_many_runs_it_filters(world, client):
+    w = world
+    begin(w)
+    outside(w)
+    client.force_login(w.operator)
+    query = {"project": str(w.project.pk)}
+    with CaptureQueriesContext(connection) as few:
+        panel(client, w, **query)
+    for n in range(3):
+        begin(w, business_key=f"Product {n}")
+        outside(w)
+    with CaptureQueriesContext(connection) as more:
+        page = panel(client, w, **query)
+    assert page.context["summary"]["running"] == 4
+    assert len(more) == len(few)
+    # The runs are matched in the database: no query lists their ids.
+    sql = " ".join(query["sql"] for query in more.captured_queries)
+    assert not [
+        pk for pk in ProcessInstance.objects.values_list("pk", flat=True) if pk.hex in sql or str(pk) in sql
+    ]
+
+
+def test_the_stays_of_an_executable_process_show_their_80th_percentile(world, client):
+    w = world
+    instance = begin(w)
+    observed = ProcessExecution.objects.get(subject_id=str(instance.pk))
+    now = timezone.now()
+    for attempt, elapsed in enumerate((1, 2, 3, 4, 5), start=2):
+        ActivityOccurrence.objects.create(
+            execution=observed,
+            activity="UT-0003",
+            attempt=attempt,
+            entered_at=now - timedelta(days=elapsed, hours=1),
+            exited_at=now - timedelta(hours=1),
+        )
+    client.force_login(w.operator)
+    row = next(row for row in panel(client, w).context["stays"] if row["activity"] == "UT-0003")
+    assert (row["median"], row["p80"], row["p90"]) == (3, 4.2, 4.6)
+
+
+def test_the_incidents_link_lists_what_the_panel_counts_for_a_kind_of_record(world, client):
+    w = world
+    begin(w)
+    held = outside(w)
+    client.force_login(w.operator)
+    scope = panel(client, w, context=RENEWAL).context["engine_scope"]
+    assert scope["incidents"] == 1 and f"context={RENEWAL}" in scope["incidents_url"]
+    assert [row.pk for row in client.get(scope["incidents_url"]).context["page"]] == [held.pk]

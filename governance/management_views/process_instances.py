@@ -242,8 +242,13 @@ def instance_list(request: HttpRequest) -> HttpResponse:
     )
     values = {
         key: request.GET.get(key, "").strip()
-        for key in ("q", "process", "project", "state", "test", "incident")
+        for key in ("q", "process", "project", "context", "state", "test", "incident")
     }
+    # The kinds of record the listed runs are for.
+    contexts = [
+        (code, str(flow_type.label) if (flow_type := get_flow_type(code)) else code)
+        for code in sorted(set(visible.exclude(context="").values_list("context", flat=True).distinct()))
+    ]
     controls = [
         search_filter("q", gettext("Reference"), values["q"]),
         choice_filter("process", gettext("Process"), values["process"], [(p.pk, str(p)) for p in processes]),
@@ -253,6 +258,7 @@ def instance_list(request: HttpRequest) -> HttpResponse:
             values["project"],
             [(p.pk, f"{p.code} · {p.title}") for p in projects],
         ),
+        choice_filter("context", gettext("Runs for"), values["context"], contexts),
         choice_filter("state", gettext("Status"), values["state"], ProcessInstance.State.choices),
         choice_filter("test", gettext("Runs"), values["test"], tests),
         choice_filter("incident", gettext("Incidents"), values["incident"], incidents),
@@ -264,6 +270,8 @@ def instance_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(process_id=values["process"])
     if values["project"] in {str(p.pk) for p in projects}:
         queryset = queryset.filter(project_id=values["project"])
+    if values["context"] in dict(contexts):
+        queryset = queryset.filter(context=values["context"])
     if values["state"] in ProcessInstance.State.values:
         queryset = queryset.filter(state=values["state"])
     if values["test"] in dict(tests):
