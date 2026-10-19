@@ -141,6 +141,12 @@ def may_route(user, cycle) -> bool:
     return _may(user, cycle, "update")
 
 
+def may_edit(user, cycle) -> bool:
+    """Who edits the cycle's models (``save_revision``, ``save_steps``): update rights in every participating
+    unit."""
+    return _may(user, cycle, "update")
+
+
 def may_approve_model(user, revision) -> bool:
     """model_decision's rule: an approver in every participating unit who did not shape the model."""
     return user.pk not in model_authors(revision) and _may(user, revision.cycle, "approve")
@@ -1872,6 +1878,8 @@ def request_publication(actor, revision):
     owner = cycle.process.owner
     if actor.pk == owner.pk:
         raise ValidationError(_("You own this process: publish it yourself."))
+    if reasons := publish_eligibility(owner, revision):  # the owner could not publish it: it goes to review
+        raise ValidationError(reasons)
     title = format_lazy(gettext_lazy("Steps of {process} are ready to publish"), process=cycle.process.name)
     url = reverse("management:bpm-model", args=[revision.pk])
     notify(

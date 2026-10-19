@@ -1592,6 +1592,8 @@ def model_problems(revision):
 @login_required
 @require_http_methods(["GET", "POST"])
 def model(request, pk):
+    from governance.management_views.process_steps import current_draft
+
     revision = get_object_or_404(
         ProcessModelRevision.objects.filter(cycle__in=bpm.visible(request.user)), pk=pk
     )
@@ -1703,7 +1705,10 @@ def model(request, pk):
             "run_summary": run_summary,
             # A draft that is a list of steps can also be edited on the process's steps page.
             "steps_url": reverse("management:process-steps", args=[cycle.process_id])
-            if editable and revision.purpose == "TO_BE" and not bpm_steps.steps_from_xml(revision.xml)[2]
+            if editable
+            and revision.purpose == "TO_BE"
+            and current_draft(request.user, cycle.process) == revision  # the draft the steps page edits
+            and not bpm_steps.steps_from_xml(revision.xml)[2]
             else "",
             "editor_config": {
                 "xml": revision.xml,

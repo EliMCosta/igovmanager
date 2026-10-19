@@ -922,6 +922,23 @@
     update();
   });
 
+  // A checkbox that does not apply for some values of another field ("name=value,value"): hidden and
+  // unticked while that field holds one of them. The server ignores it then too.
+  document.querySelectorAll("[data-off-when]").forEach((box) => {
+    const form = box.form;
+    const [name, values] = box.dataset.offWhen.split("=");
+    const field = form?.elements[name];
+    if (!field) return;
+    const wrapper = box.closest("[data-field-name]") || box;
+    const update = () => {
+      const off = values.split(",").includes(field.value);
+      wrapper.hidden = off;
+      if (off) box.checked = false;
+    };
+    field.addEventListener("change", update);
+    update();
+  });
+
   // Toast notifications. Server responses can trigger one via the HTMX
   // header HX-Trigger: {"govticToast": {"message": "…", "tone": "success"}}
   // and client code can call window.govticToast(message, tone).

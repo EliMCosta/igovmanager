@@ -2,6 +2,7 @@
 publication by the owner (``bpm.steps_draft``, ``save_steps``, ``publish``, ``request_publication``)."""
 
 import re
+from uuid import UUID
 
 from django import forms
 from django.contrib import messages
@@ -15,16 +16,19 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_http_methods
 
+from core.models import OrganizationUnit
 from core.permissions import scope_queryset
 from governance.bpm_models import ProcessBaselineAdoption
 from governance.models import ITProcess
 from governance.services import bpm, bpm_steps, bpms_compile, bpms_summary
 from governance.services.bpmn_ids import display_code
 from work.forms import StyledFormMixin
+from work.models import TaskTemplate
 
 # Step numbers (their row) or codes; blank: the row before; "-": right after the start (flows' convention).
 PREDECESSORS_HELP = gettext_lazy(
-    'Step numbers or codes separated by commas. Blank: previous step. "-": starts with the process.'
+    'Step numbers (as the rows are shown) or codes separated by commas. Blank: previous step. "-": starts '
+    "with the process."
 )
 
 
@@ -79,14 +83,17 @@ def model_context(user, process, cycles, adoption, can_edit):
     if shown:
         context["rows"], _responsibilities, context["problems"] = step_rows(process, shown.xml)
         # A model that is not a list of steps is drawn; a reference process's page already draws its own.
+        # ponytail: the viewer takes one diagram per page, so a reference process's model is drawn only in the
+        # modeler; a viewer instance per root if both are wanted here.
         if context["problems"] and not process.reference_key:
             context["viewer"] = {"xml": shown.xml, "editable": False}
     if draft:
         cycle = draft.cycle
-        context["author"] = bpm._may(user, cycle, "update")
+        context["author"] = bpm.may_edit(user, cycle)
         context["owner"] = user.pk == process.owner_id
         if context["author"] or context["owner"]:
-            context["reasons"] = bpm.publish_eligibility(user, draft)
+            # Why the owner could not publish it: then it is submitted for review, by the owner or an author.
+            context["reasons"] = bpm.publish_eligibility(process.owner, draft)
     adoptions = ProcessBaselineAdoption.objects.filter(process=process, revision__cycle__in=cycles)
     context["history"] = adoptions.select_related("revision", "accepted_by")
     return {"steps_model": context}
@@ -133,7 +140,12 @@ class StepForm(StyledFormMixin, forms.Form):
     def clean(self):
         cleaned = super().clean()
         template, decision = cleaned.get("template"), cleaned.get("decision")
-        if decision and decision not in self.fields_by_template.get(template, ()):
+        saved = (self.initial.get("template"), self.initial.get("decision"))
+        if (
+            decision
+            and decision not in self.fields_by_template.get(template, ())
+            and (template, decision) != saved
+        ):
             self.add_error("decision", _("Choose a choice field of the step's task template."))
         return cleaned
 
@@ -186,31 +198,70 @@ def editor_choices(user, process, steps, responsibilities):
         (_("Role pools"), [(f"role:{pk}", label) for pk, label in offered["task_roles"]]),
         (_("Capability pools"), [(f"capability:{code}", label) for code, label in offered["capabilities"]]),
     ]
-    known = {value for _group, rows in performers[1:] for value, _label in rows}
-    # A performer the model names that is not offered (an expression, someone who left) stays as it is.
-    kept = sorted(
-        {step["performer"] for step in steps if step["performer"] and step["performer"] not in known}
-    )
-    if kept:
-        performers.append((_("Current"), [(value, value) for value in kept]))
     pools = [("", _("None"))] + [
         (f"role:{pk}", f"{_('Role')} · {label}") for pk, label in offered["task_roles"]
     ]
     pools += [
         (f"capability:{code}", f"{_('Capability')} · {label}") for code, label in offered["capabilities"]
     ]
+    unit_names = {
+        str(row.pk): str(row)
+        for row in OrganizationUnit.objects.filter(pk__in=_ids(s["unit"] for s in steps))
+    }
+    template_names = {
+        str(pk): name
+        for pk, name in TaskTemplate.objects.filter(pk__in=_ids(s["template"] for s in steps)).values_list(
+            "pk", "name"
+        )
+    }
+    # A value the model names that is not offered (an expression, someone who left, an inactive template or a
+    # field of one) stays as it is, so saving never drops it.
     return {
-        "performer": performers,
-        "unit": [("", _("Process unit")), *map(tuple, offered["units"])],
-        "template": [("", _("None")), *map(tuple, templates)],
-        "decision": [("", _("None"))]
-        + [(names.get(template, template), rows) for template, rows in choice_fields.items() if rows],
+        "performer": _keep(performers, {step["performer"] for step in steps}),
+        "unit": _keep(
+            [("", _("Process unit")), *map(tuple, offered["units"])],
+            {step["unit"] for step in steps},
+            lambda value: unit_names.get(value, value),
+        ),
+        "template": _keep(
+            [("", _("None")), *map(tuple, templates)],
+            {step["template"] for step in steps},
+            lambda value: template_names.get(value, value),
+        ),
+        "decision": _keep(
+            [("", _("None"))]
+            + [(names.get(template, template), rows) for template, rows in choice_fields.items() if rows],
+            {step["decision"] for step in steps},
+        ),
         "fields_by_template": {
             template: {key for key, _label in rows} for template, rows in choice_fields.items()
         },
         "steps": [(step["code"], f"{number}. {step['name']}") for number, step in enumerate(steps, 1)],
-        "pools": pools,
+        "pools": _keep(pools, {item.get("default") or "" for item in responsibilities}),
     }
+
+
+def _ids(values):
+    """The values that can be primary keys, for a lookup that a malformed id must not break."""
+    found = []
+    for value in values:
+        try:
+            found.append(UUID(value))
+        except (TypeError, ValueError):
+            if str(value).isdigit():
+                found.append(int(value))
+    return found
+
+
+def _keep(choices, values, label=str):
+    """``choices`` with a "Current" group of the ``values`` they don't offer."""
+    offered = {
+        value
+        for value, text in choices
+        for value in ([row[0] for row in text] if isinstance(text, (list, tuple)) else [value])
+    }
+    kept = sorted(value for value in values if value and value not in offered)
+    return [*choices, (_("Current"), [(value, label(value)) for value in kept])] if kept else choices
 
 
 def _due_days(due_in):
@@ -322,7 +373,7 @@ def process_steps(request, pk):
     if operation in {"publish", "request", "discard"}:
         return _decide(request, process, draft, operation, detail)
     steps, responsibilities, problems, _frame = bpm_steps.steps_from_xml(draft.xml)
-    editable = not problems and bpm._may(request.user, draft.cycle, "update")
+    editable = not problems and bpm.may_edit(request.user, draft.cycle)
     if operation == "save" and not editable and not problems:
         raise PermissionDenied(_("You cannot perform this process action in the participating units."))
     formset = responsibility_formset = None

@@ -19,7 +19,18 @@ process = _fixture_process
 
 pytestmark = pytest.mark.django_db
 
-FIELDS = ("code", "name", "performer", "unit", "duration", "due_days", "due_in", "predecessors", "template")
+FIELDS = (
+    "code",
+    "name",
+    "performer",
+    "unit",
+    "duration",
+    "due_days",
+    "due_in",
+    "predecessors",
+    "template",
+    "decision",
+)
 
 
 def page(client, process):
@@ -36,7 +47,7 @@ def post_steps(client, process, revision, rows, *, version=None):
         "operation": "save",
         "version": revision.version if version is None else version,
         "steps-TOTAL_FORMS": len(rows),
-        "steps-INITIAL_FORMS": 0,
+        "steps-INITIAL_FORMS": sum(1 for row in rows if row.get("code")),  # saved rows come first
         "steps-MIN_NUM_FORMS": 0,
         "steps-MAX_NUM_FORMS": 1000,
         "responsibilities-TOTAL_FORMS": 0,
@@ -273,3 +284,104 @@ def test_the_steps_editor_warns_when_the_modeler_drew_the_diagram(actors, proces
     assert "Saving here rearranges the diagram." not in client.get(steps_url(process)).content.decode()
     bpm.save_revision(owner, revision, xml=simple(), version=revision.version)  # no diagram positions
     assert "Saving here rearranges the diagram." in client.get(steps_url(process)).content.decode()
+
+
+def test_saving_keeps_a_unit_template_and_decision_the_editor_does_not_offer(actors, process, client):
+    from core.models import OrganizationUnit
+    from work.models import TaskFieldDefinition, TaskTemplate
+
+    owner, _author = actors
+    revision, code = draft_of(owner, process)
+    retired = TaskTemplate.objects.create(name="Old approval", active=False)
+    TaskFieldDefinition.objects.create(
+        template=retired, key="approved", label="Approved", field_type="CHOICE", options="yes\nno"
+    )
+    elsewhere = OrganizationUnit.objects.create(code="FAR", name="Far away unit")
+    saved = {"unit": str(elsewhere.pk), "template": str(retired.pk), "decision": "approved"}
+    step = {"code": code, "name": "Approve", "performer": "owner", **saved}
+    revision = bpm.save_steps(owner, revision, steps=[step], responsibilities=[], version=revision.version)
+
+    client.force_login(owner)
+    body = client.get(steps_url(process)).content.decode()
+    assert "Far away unit" in body and "Old approval" in body
+    response = post_steps(client, process, revision, [{**step, "predecessors": "-"}])
+    assert response.status_code == 302, response.content.decode()
+    revision.refresh_from_db()
+    kept = bpm_steps.steps_from_xml(revision.xml)[0][0]
+    assert {key: kept[key] for key in saved} == saved
+
+
+def test_categories_and_process_groups_do_not_define_steps(actors, process, client):
+    owner, _author = actors
+    client.force_login(owner)
+    body = client.get(reverse("management:process-create")).content.decode()
+    # Beside the classification level, not under "Additional information".
+    assert body.index('id="id_classification_level"') < body.index('id="id_define_steps"')
+    assert body.index('id="id_define_steps"') < body.index('id="id_unit"')
+    assert "Additional information" not in body
+    response = client.post(
+        reverse("management:process-create"),
+        {
+            "code": "GROUP",
+            "name": "Service operations",
+            "description": "A group",
+            "purpose": "Group processes",
+            "category": process.category_id,
+            "classification_level": m.ITProcess.ClassificationLevel.PROCESS_GROUP,
+            "unit": process.unit_id,
+            "owner": owner.pk,
+            "criticality": m.Criticality.MEDIUM,
+            "lifecycle": m.Lifecycle.PLANNED,
+            "inputs": "Request",
+            "outputs": "Loan",
+            "next_review": (timezone.localdate() + timedelta(days=90)).isoformat(),
+            "define_steps": "on",
+        },
+    )
+    group = m.ITProcess.objects.get(code="GROUP")
+    assert response.url.startswith(reverse("management:process-detail", args=[group.pk]))
+    assert not m.ProcessCycle.objects.filter(process=group).exists()
+
+
+def test_a_draft_the_owner_cannot_publish_goes_to_review(actors, process, client):
+    owner, author = actors
+    revision, code = draft_of(author, process)
+    step = {
+        "code": code,
+        "name": "Receive",
+        "performer": "role:00000000-0000-0000-0000-000000000000",
+    }  # no such role: it does not compile
+    bpm.save_steps(author, revision, steps=[step], responsibilities=[], version=revision.version)
+
+    client.force_login(author)
+    body = page(client, process)
+    assert "Submit for review" in body and "No active access role has this id." in body
+    assert 'value="request"' not in body
+    client.post(steps_url(process), {"operation": "request"})
+    assert not Notification.objects.filter(recipient=owner).exists()
+
+
+def test_readers_and_authors_cannot_decide_for_the_owner(actors, process, client, user_factory):
+    owner, author = actors
+    revision, _code = draft_of(author, process)
+    cycle = revision.cycle
+    client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))
+    for operation in ("publish", "request", "discard"):
+        client.post(steps_url(process), {"operation": operation, "version": revision.version})
+    client.force_login(author)
+    client.post(steps_url(process), {"operation": "publish", "version": revision.version})
+
+    revision.refresh_from_db()
+    cycle.refresh_from_db()
+    assert (revision.state, cycle.state) == ("DRAFT", "DESIGN")
+    assert not Notification.objects.filter(recipient=owner).exists()
+
+
+def test_the_modeler_offers_the_steps_only_on_the_draft_they_edit(actors, process, client):
+    owner, _author = actors
+    older, _code = draft_of(owner, process)
+    newer = bpm.create_revision(owner, older.cycle, "TO_BE", parent=older)
+    client.force_login(owner)
+    banner = "This process can also be edited as steps."
+    assert banner in client.get(reverse("management:bpm-model", args=[newer.pk])).content.decode()
+    assert banner not in client.get(reverse("management:bpm-model", args=[older.pk])).content.decode()

@@ -71301,8 +71301,8 @@ msgctxt "process reference"
 msgid "Version approved by the owner, deployment, adoption and implemented standard change recorded."
 msgstr "Versión aprobada por el responsable, despliegue, adopción y cambio estándar implementado registrados."
 
-msgid "Step numbers or codes separated by commas. Blank: previous step. \"-\": starts with the process."
-msgstr "Números o códigos de pasos separados por comas. En blanco: paso anterior. \"-\": empieza con el proceso."
+msgid "Step numbers (as the rows are shown) or codes separated by commas. Blank: previous step. \"-\": starts with the process."
+msgstr "Números de pasos (según se muestran las filas) o códigos separados por comas. En blanco: paso anterior. \"-\": empieza con el proceso."
 
 msgid "Due in (working days)"
 msgstr "Plazo (días hábiles)"
@@ -71356,8 +71356,8 @@ msgstr "Edición simplificada descartada."
 msgid "Define steps now"
 msgstr "Definir pasos ahora"
 
-msgid "Opens the steps editor: who does what, in which order, and how long it takes."
-msgstr "Abre el editor de pasos: quién hace qué, en qué orden y en cuánto tiempo."
+msgid "Opens the steps editor: who does what, in which order, and how long it takes. Not for categories and process groups."
+msgstr "Abre el editor de pasos: quién hace qué, en qué orden y en cuánto tiempo. No se aplica a categorías ni grupos de procesos."
 
 msgid "The model is no longer a list of steps: from now on it is edited here."
 msgstr "El modelo ya no es una lista de pasos: a partir de ahora se edita aquí."

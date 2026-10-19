@@ -25,13 +25,13 @@
       <p class="ui-hint" id="publish-hint">{% translate "Publishing puts this version in force at once, without an independent reviewer, and records a standard change." %}</p>
       <div><button class="ui-button ui-button-primary" aria-describedby="publish-hint">{% translate "Publish" %}</button></div>
     </form>
+    {% elif steps_model.reasons %}
+    <p id="publish-reasons">{% translate "This version can't be published by the owner without review:" %}</p>
+    <ul>{% for reason in steps_model.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>
+    {% module_link "management:bpm-model" %}<a class="ui-button ui-button-secondary mt-2" href="{% scope_link %}{% url 'management:bpm-model' draft.pk %}{% endscope_link %}">{% translate "Submit for review" %}</a>{% endmodule_link %}
     {% else %}
-    {% if steps_model.reasons %}<p id="publish-reasons">{% translate "This version can't be published by the owner without review:" %}</p>
-    <ul>{% for reason in steps_model.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% endif %}
-    <div class="flex flex-wrap gap-2 mt-2">
-      {% if steps_model.owner %}{% module_link "management:bpm-model" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-model' draft.pk %}{% endscope_link %}">{% translate "Submit for review" %}</a>{% endmodule_link %}
-      {% elif draft.cycle.state == "DESIGN" %}<form method="post" action="{% scope_link %}{% url 'management:process-steps' process.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="operation" value="request"><button class="ui-button ui-button-primary">{% translate "Ask the owner to publish" %}</button></form>{% endif %}
-    </div>
+    <p class="ui-hint" id="request-hint">{% translate "Only the process owner publishes a list of steps without review." %}</p>
+    <form method="post" action="{% scope_link %}{% url 'management:process-steps' process.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="operation" value="request"><button class="ui-button ui-button-primary" aria-describedby="request-hint">{% translate "Ask the owner to publish" %}</button></form>
     {% endif %}
     {% if steps_model.author and draft.cycle.light %}
     <form method="post" action="{% scope_link %}{% url 'management:process-steps' process.pk %}{% endscope_link %}" class="mt-2">{% csrf_token %}

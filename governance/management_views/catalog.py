@@ -496,20 +496,34 @@ def process_create(request: HttpRequest) -> HttpResponse:
         form.initial.update(parent=parent.pk, unit=parent.unit_id)
         if parent.classification_level:
             form.initial["classification_level"] = levels[levels.index(parent.classification_level) + 1]
+    # A process, activity or task (not a category or process group) may define its steps at once.
+    grouping = {ITProcess.ClassificationLevel.CATEGORY, ITProcess.ClassificationLevel.PROCESS_GROUP}
     form.fields["define_steps"] = forms.BooleanField(
         label=gettext_lazy("Define steps now"),
         required=False,
-        initial=True,
+        initial=form.initial.get("classification_level") not in grouping,
         help_text=gettext_lazy(
-            "Opens the steps editor: who does what, in which order, and how long it takes."
+            "Opens the steps editor: who does what, in which order, and how long it takes. Not for categories "
+            "and process groups."
         ),
-        widget=forms.CheckboxInput(attrs={"class": "ui-choice"}),
+        widget=forms.CheckboxInput(
+            attrs={
+                "class": "ui-choice",
+                "data-off-when": "classification_level=" + ",".join(sorted(grouping)),
+            }
+        ),
     )
+    form.layout_sections = [
+        {**section, "fields": (*section["fields"], "define_steps")}
+        if "classification_level" in section["fields"]
+        else section
+        for section in form.layout_sections
+    ]
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             process = form.save()
         messages.success(request, gettext("Process created."))
-        if form.cleaned_data["define_steps"]:
+        if form.cleaned_data["define_steps"] and process.classification_level not in grouping:
             from governance.services import bpm
 
             try:
