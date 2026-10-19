@@ -429,3 +429,53 @@ def test_the_manager_cancels_reads_the_data_and_hears_of_incidents_but_does_not_
     engine.cancel(w.manager, instance, reason="Not needed")
     instance.refresh_from_db()
     assert instance.state == "TERMINATED"
+
+
+def test_a_start_key_of_another_start_is_refused(world):
+    w = world
+    first = begin(w, start_key="form-1")
+    m.ProcessInstance.objects.filter(pk=first.pk).update(project=None)  # the key's start was elsewhere
+    with pytest.raises(ValidationError, match="belongs to another start"):
+        begin(w, start_key="form-1")
+
+
+def test_a_task_of_a_project_that_starts_later_counts_its_due_from_the_project_start(world):
+    w = world
+    later = timezone.localdate() + timedelta(days=10)
+    type(w.project).objects.filter(pk=w.project.pk).update(planned_start=later)
+    w.project.refresh_from_db()
+    task = task_at(begin(w), "Prepare")
+    deadline = WorkCalendar(w.project).add(later, 2)
+    assert (task.start_date, task.due_date, task.deadline) == (later, deadline, deadline)
+
+
+def test_only_the_project_manager_reads_the_data_not_the_projects_creator(world):
+    w = world
+    instance = begin(w)
+    type(w.project).objects.filter(pk=w.project.pk).update(
+        manager=w.member
+    )  # the creator no longer manages it
+    instance = m.ProcessInstance.objects.get(pk=instance.pk)
+    assert engine.can_read_data(w.member, instance)
+    assert not engine.can_read_data(w.manager, instance)
+
+
+def test_setting_the_same_holder_again_changes_nothing(world):
+    w = world
+    instance = begin(w)
+    task = work.transition_task(
+        actor=w.member, task=task_at(instance, "Prepare"), target_status="IN_PROGRESS"
+    )
+    engine.change_responsibility(w.manager, instance, key="executor", value=f"user:{w.member.pk}")
+    task.refresh_from_db()
+    assert (task.assignee, task.status) == (w.member, "IN_PROGRESS")
+    assert not AuditEvent.objects.filter(action="WORKFLOW_BPMS_RESPONSIBILITY_CHANGED").exists()
+
+
+def test_cancelling_needs_a_reason(world):
+    w = world
+    instance = begin(w)
+    with pytest.raises(ValidationError, match="Please state a justification."):
+        engine.cancel(w.manager, instance, reason="  ")
+    instance.refresh_from_db()
+    assert instance.state == "RUNNING"

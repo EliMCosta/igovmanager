@@ -442,7 +442,9 @@ def start_in_project(
     start_key = str(start_key or "").strip()
     if len(start_key) > ProcessInstance._meta.get_field("start_key").max_length:
         raise ValidationError(_("This start key is too long."))
-    if start_key and (found := process.instances.filter(project=project, start_key=start_key).first()):
+    if start_key and (found := process.instances.filter(start_key=start_key).first()):
+        if found.project_id != project.pk:  # the key is unique per process
+            raise ValidationError(_("This start key belongs to another start of this process."))
         return found  # a form sent twice
     deployment, blocker = _project_deployment(process, project)
     if blocker:
@@ -641,8 +643,10 @@ def _manages_project_of(user, instance):
 
 
 def can_read_data(user, instance) -> bool:
-    """Who reads an instance's variables: its operators and, for a project instance, the project manager."""
-    return can_start_manually(user, instance.process) or _manages_project_of(user, instance)
+    """Who reads an instance's variables: its operators and, for a project instance, the project manager (not
+    whoever else may run the project)."""
+    manager = bool(instance.project_id) and user.is_active and instance.project.manager_id == user.pk
+    return manager or can_start_manually(user, instance.process)
 
 
 def _require_operator_or_manager(user, instance):
@@ -667,6 +671,8 @@ def cancel(actor, instance, *, reason):
     or, for a project instance, the project manager."""
     instance = _locked_with_project(instance)
     _require_operator_or_manager(actor, instance)
+    if not str(reason or "").strip():
+        raise ValidationError(_("Please state a justification."))
     if instance.state != RUNNING:
         raise ValidationError(_("Only a running instance can be cancelled."))
     _terminate(instance, actor, reason=reason)
@@ -698,6 +704,8 @@ def change_responsibility(actor, instance, *, key, value):
         raise ValidationError(_("The process declares no responsibility “%(key)s”.") % {"key": key})
     value = _check_holder(instance.deployment, key, str(value or "").strip(), instance.project)
     previous = instance.responsibilities.get(key, "")
+    if value == previous:  # nothing changes: its tasks keep their progress
+        return instance
     instance.responsibilities = {**instance.responsibilities, key: value}
     instance.save(update_fields=["responsibilities", "updated_at"])
     people = _people(BINDING + key, instance)
@@ -2047,13 +2055,16 @@ def _check_responsibilities(given, deployment, project=None):
     return cleaned
 
 
-def _due(text, values, project=None):
+def _due(text, values, project=None, since=None):
     """Months count calendar months, days (and weeks) working days after them, of the project's calendar for a
     project instance, else the institutional one; hours move the day past midnight; a day found by months or
-    hours moves onto a working day."""
+    hours moves onto a working day. Counted from now, or from the same time on the day ``since`` (a project
+    task's start)."""
     text = as_text(value(text.strip(), values))
     now = timezone.now()
     next_time("duration", text, now)  # validates the duration
+    if since is not None:
+        now += timedelta(days=(since - timezone.localdate(now)).days)
     calendar = WorkCalendar(project) if project is not None else WorkCalendar.institutional()
     today = timezone.localdate(now)
     # Floats, as ``bpms_expr`` reads a duration: the validation above bounded them to 100 years, and int() of
@@ -2083,9 +2094,11 @@ def _task(token, node):
     # A project instance's task works where its step says, else in the project unit.
     unit = spec["unit"] or (project and project.unit_id) or instance.unit_id
     unit = str(UUID(str(unit)))  # a model's unit id in any spelling
+    # A project task starts today, not before the project; its due counts from its start.
+    start = max(timezone.localdate(), project.planned_start or timezone.localdate()) if project else None
     try:
         people = _people(spec["performer"], instance)
-        due = _due(spec["due_in"], values, project) if spec["due_in"] else None
+        due = _due(spec["due_in"], values, project, start) if spec["due_in"] else None
         presets = {name: value(text, values) for name, text in spec["presets"].items()}
     except ExpressionError as exc:
         return _incident(token, Kind.EXPRESSION, str(exc))
@@ -2101,14 +2114,13 @@ def _task(token, node):
             return _incident(
                 token, Kind.EXPRESSION, message, **({"performer": person_label(person)} if person else {})
             )
-        start = max(timezone.localdate(), project.planned_start or timezone.localdate())
         placed = {
             "project_id": str(project.pk),
             "parent_id": str(instance.project_parent_id) if instance.project_parent_id else None,
             "start_date": start,
             "deadline": due,
         }
-        due = max(due or start, start)
+        due = due or start
     try:  # placeholders show the case data the modeler chose
         description = fill(doc, values)
     except ExpressionError:  # past the size limit, filled or not: as written, and the case goes on

@@ -71016,3 +71016,6 @@ msgstr "La versión vigente de este proceso no está disponible para proyectos."
 msgctxt "audit action"
 msgid "Responsibility changed"
 msgstr "Responsabilidad cambiada"
+
+msgid "This start key belongs to another start of this process."
+msgstr "Esta clave de inicio pertenece a otro inicio de este proceso."
