@@ -77,7 +77,7 @@ uv run --env-file .env --frozen python -m pytest \
   --ds=tests.settings.postgres --create-db -m 'postgres or migration'
 ```
 
-Do not overlap runs that share reusable databases. Prefer fresh databases for migration and serialized-fixture regressions; stale reusable state can omit seed data or conflict with append-only audit protections. xdist manages its worker databases; separate invocations still need independent test database names.
+Do not overlap runs that share reusable databases. On PostgreSQL, `--reuse-db` recreates the test database: kept state either lacks seed data or holds append-only audit rows that the serialized reload cannot overwrite. xdist manages its worker databases; separate invocations still need independent test database names.
 
 For performance tooling, install its optional group with `uv sync --frozen --group performance`. Read `python -m tests.performance.run --help` for setup/snapshot/session/run commands before measuring. The existing harness must target its disposable stack; it is not a load generator for production by default.
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import re
 import threading
+import warnings
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -180,6 +181,14 @@ def pytest_collection_modifyitems(config, items):
         (deselected if unavailable else selected).append(item)
     if connection.vendor != "sqlite":
         from tests.support.planning_workspace import _transactional
+
+        # A kept database is serialized as found: after an interrupted run it holds append-only
+        # audit rows the next setup cannot overwrite, after a clean one it lacks the seed rows.
+        if config.option.reuse_db and not config.option.create_db:
+            config.option.create_db = True
+            warnings.warn(
+                pytest.PytestWarning("--reuse-db recreates the PostgreSQL test database"), stacklevel=1
+            )
 
         # No migrated template outside SQLite: a transactional test's flush would leave the next
         # one without data-migration rows (reference values), and mixing serialized and plain
