@@ -205,8 +205,8 @@ def test_incidents_are_retried_and_resolved_and_instances_cancelled(client, acto
     assert (
         "Task cancelled" in page and reverse("management:process-incident-retry", args=[incident.pk]) in page
     )
-    # Under the reason of Cancel instance and the note of Resolve: the trail keeps both as written.
-    assert page.count("Don't write case or personal data here: it is kept in the audit trail.") == 2
+    # Under the reasons of Suspend instance and Cancel instance and the note of Resolve: the trail keeps them.
+    assert page.count("Don't write case or personal data here: it is kept in the audit trail.") == 3
 
     client.post(reverse("management:process-incident-retry", args=[incident.pk]))
     run_jobs()

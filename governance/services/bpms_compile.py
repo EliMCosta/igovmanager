@@ -540,19 +540,12 @@ def compiled(xml, *, unit, owner=None, process_id=None):
 
 
 def project_problems(graph):
-    """Why the compiled ``graph`` can't run in a project, one text per element; empty when it can. A project
-    instance's work is the project's tasks: it calls no other process or task template, creates or moves no
-    task outside the project, and a person (the project manager) starts it."""
-    found = []
-    for ident, node in graph["nodes"].items():
-        if node["kind"] == "callActivity":
-            found.append((ident, node, _("A call activity can't run in a project.")))
-        elif (node["action"] or {}).get("type") in {"createTask", "updateRecord"}:
-            found.append((ident, node, _("A task that creates or updates tasks can't run in a project.")))
-    texts = [f"{element_label(ident, node['name'])}: {text}" for ident, node, text in found]
-    if not any(graph["nodes"][ident]["event"] is None for ident in graph["starts"]):
-        texts.append(_("The process can run in a project only with a start by a person."))
-    return texts
+    """Why the compiled ``graph`` can't run in a project; empty when it can: a person (the project manager)
+    starts it. Its called processes and the tasks it creates stay in the project (``bpms_engine``), and it
+    updates only the task it is about."""
+    if any(graph["nodes"][ident]["event"] is None for ident in graph["starts"]):
+        return []
+    return [_("The process can run in a project only with a start by a person.")]
 
 
 STEP_KINDS = {"startEvent", "endEvent", "userTask", "manualTask", "parallelGateway"}

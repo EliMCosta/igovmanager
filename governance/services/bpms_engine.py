@@ -50,6 +50,7 @@ from core.permissions import has_action_capability, scope_queryset, unit_tree, u
 from core.review import notify, record_transition, request_subject, settle_requests
 from governance import models as m
 from governance.bpms_models import (
+    OPEN_STATES,
     RESERVED_VARIABLES,
     ProcessIncident,
     ProcessInstance,
@@ -114,6 +115,10 @@ HTTP_JOB = "bpms.http"
 DRY_RUN = {"dry_run": True}
 INTERNAL_KEY = "govtic:"  # idempotency keys of internal sends; refused from clients
 RUNNING, ACTIVE, WAITING, DONE, CANCELLED = "RUNNING", "ACTIVE", "WAITING", "DONE", "CANCELLED"
+SUSPENDED = ProcessInstance.State.SUSPENDED
+# What a suspended instance keeps for its resume: what wakes its tokens. A start, a retry or a cancel needs
+# nothing kept (the resume runs its active tokens; a cancel ends it suspended or not).
+DEFERRED = {"task", "child", "http", "resolve", "timer", "message", "event"}
 LIVE = (ACTIVE, WAITING)
 Kind = ProcessIncident.Kind
 Starts = m.ProcessStartTrigger.Kind
@@ -690,7 +695,7 @@ def cancel(actor, instance, *, reason):
     _require_operator_or_manager(actor, instance)
     if not str(reason or "").strip():
         raise ValidationError(_("Please state a justification."))
-    if instance.state != RUNNING:
+    if instance.state not in OPEN_STATES:
         raise ValidationError(_("Only a running instance can be cancelled."))
     _terminate(instance, actor, reason=reason)
     return instance
@@ -702,11 +707,81 @@ def terminate_for_project(project, actor, *, reason):
     caller holds the project row in a transaction. Their pending jobs find them ended and do nothing."""
     lock_graph()
     ended = []
-    running = ProcessInstance.objects.select_for_update().filter(project=project, state=RUNNING)
+    running = ProcessInstance.objects.select_for_update().filter(project=project, state__in=OPEN_STATES)
     for instance in running.order_by("pk"):
         _terminate(instance, actor, reason=reason)
         ended.append(instance)
     return ended
+
+
+@transaction.atomic
+def suspend_for_project(project, actor, *, reason):
+    """Suspends the running instances of ``project``, which is being paused; the caller holds the project row.
+    One its operators suspended stays as it is, and so stays suspended when the project resumes."""
+    lock_graph()
+    running = ProcessInstance.objects.select_for_update().filter(project=project, state=RUNNING)
+    for instance in running.order_by("pk"):
+        _suspend(instance, actor, with_project=True, reason=reason)
+
+
+@transaction.atomic
+def resume_for_project(project, actor):
+    """Resumes the instances the pause of ``project`` suspended; the caller holds the project row."""
+    lock_graph()
+    paused = ProcessInstance.objects.select_for_update().filter(
+        project=project, state=SUSPENDED, paused_with_project=True
+    )
+    for instance in paused.order_by("pk"):
+        _resume(instance, actor)
+
+
+@transaction.atomic
+def suspend(actor, instance, *, reason):
+    """Its operators pause a running instance: its steps wait and its tasks can't be completed until it resumes."""
+    instance = _locked_with_project(instance)
+    require_operator(actor, instance.process)
+    if not str(reason or "").strip():
+        raise ValidationError(_("Please state a justification."))
+    if instance.state != RUNNING:
+        raise ValidationError(_("Only a running instance can be suspended."))
+    _suspend(instance, actor, reason=reason)
+    return instance
+
+
+@transaction.atomic
+def resume(actor, instance, *, reason):
+    """Its operators resume a suspended instance, unless its project is paused (it resumes with the project)."""
+    instance = _locked_with_project(instance)
+    require_operator(actor, instance.process)
+    if not str(reason or "").strip():
+        raise ValidationError(_("Please state a justification."))
+    if instance.state != SUSPENDED:
+        raise ValidationError(_("Only a suspended instance can be resumed."))
+    if instance.project_id and instance.project.status == ProjectStatus.PAUSED:
+        raise ValidationError(_("The project is paused: resume the project to resume this instance."))
+    _resume(instance, actor, reason=reason)
+    return instance
+
+
+def _suspend(instance, actor, *, with_project=False, **metadata):
+    instance.state, instance.paused_with_project = SUSPENDED, with_project
+    instance.save(update_fields=["state", "paused_with_project", "updated_at"])
+    record_transition(instance, actor, "BPMS_INSTANCE_SUSPENDED", metadata=metadata)
+
+
+def _resume(instance, actor, **metadata):
+    """Runs again: its active tokens go on, then what reached it while suspended applies in order (a timer due
+    meanwhile fires now); a planned instance's schedule is projected again, its pause counted."""
+    deferred = instance.deferred
+    instance.state, instance.paused_with_project, instance.deferred = RUNNING, False, []
+    instance.save(update_fields=["state", "paused_with_project", "deferred", "updated_at"])
+    record_transition(instance, actor, "BPMS_INSTANCE_RESUMED", metadata=metadata)
+    # No keys: each signal was deduplicated when it first came; the jobs run in this order.
+    _enqueue(None, kind="resume", instance=str(instance.pk))
+    for payload in deferred:
+        _enqueue(None, **payload)
+    if instance.planned:
+        bpms_plan.schedule_reprojection(instance.pk)
 
 
 @transaction.atomic
@@ -715,7 +790,7 @@ def change_responsibility(actor, instance, *, key, value):
     its open tasks; its operators or, for a project instance, the project manager."""
     instance = _locked_with_project(instance)
     _require_operator_or_manager(actor, instance)
-    if instance.state != RUNNING:
+    if instance.state not in OPEN_STATES:
         raise ValidationError(_("Only a running instance can change who performs its steps."))
     if key not in declared_responsibilities(instance.deployment.graph):
         raise ValidationError(_("The process declares no responsibility “%(key)s”.") % {"key": key})
@@ -779,7 +854,7 @@ def _settle(actor, incident, **details):
     incident.details = {**incident.details, **details}
     incident.save()
     token = instance.tokens.filter(pk=incident.token_id).first()
-    live = instance.state == RUNNING and token is not None and token.state == WAITING
+    live = instance.state in OPEN_STATES and token is not None and token.state == WAITING
     return instance, incident, token if live else None
 
 
@@ -822,7 +897,7 @@ def correct_variable(actor, instance, *, name, text, reason):
     instance = _locked(instance)
     require_operator(actor, instance.process)
     retryable = instance.incidents.filter(state=ProcessIncident.State.OPEN, token__state=WAITING)
-    if instance.state != RUNNING or not retryable.exists():  # as ``retry`` needs
+    if instance.state not in OPEN_STATES or not retryable.exists():  # as ``retry`` needs
         raise ValidationError(_("Variables can be corrected only while an open incident can be retried."))
     if not name.isidentifier():  # as expressions and placeholders read names
         raise ValidationError(
@@ -875,7 +950,7 @@ def correlate(actor, process, *, name, key, payload, idempotency_key=None, is_te
             message_name=name,
             correlation=key,
             instance__process=process,
-            instance__state=RUNNING,
+            instance__state__in=OPEN_STATES,  # a suspended instance takes it when it resumes
             instance__is_test=is_test,
         )[:2]
     )
@@ -1183,13 +1258,17 @@ def _signal(payload):
     if called and instance.state == RUNNING:
         list(m.ITProcess.objects.select_for_update().filter(pk__in=called).order_by("pk").values_list("pk"))
     outcome = {}
+    if instance.state == SUSPENDED and kind in DEFERRED:  # kept for the resume, in the order it came
+        instance.deferred = [*instance.deferred, payload]
+        instance.save(update_fields=["deferred", "updated_at"])
+        return {"state": SUSPENDED, "deferred": True}
     if instance.state == RUNNING and kind in {"task", "child", "http", "resolve"}:
         _guarded(instance, payload["token"], _apply, instance, kind, payload)
     elif instance.state == RUNNING and kind in {"timer", "message", "event"}:
         subscription = instance.subscriptions.get(pk=payload["subscription"])
         fired = _guarded(instance, subscription.token_id, _fire, instance, subscription, payload)
         outcome = fired if isinstance(fired, dict) else {}
-    elif instance.state == RUNNING and kind == "cancel":
+    elif instance.state in OPEN_STATES and kind == "cancel":
         _terminate(instance)
     elif kind in {"message", "event"}:  # the instance ended before its message or record event
         outcome = {"dropped": payload["subscription"]}
@@ -1486,9 +1565,23 @@ def _call(token, node):
         return _incident(token, Kind.CALL, OUTSIDE)
     if problem := consent_problem(instance.process.owner, called):  # and owners and rights
         return _incident(token, Kind.CALL, problem)
-    deployment, blocker = _deployment(called, instance.is_test)
+    # In a project, the child is the project's too: its process must be available for projects there.
+    project = instance.project
+    deployment, blocker = (
+        _project_deployment(called, project) if project else _deployment(called, instance.is_test)
+    )
     if blocker:
         return _incident(token, Kind.CALL, blocker)
+    # The holders of the responsibilities the child declares too, checked for its steps.
+    declared = declared_responsibilities(deployment.graph)
+    try:
+        held = {
+            key: _check_holder(deployment, key, holder, project)
+            for key, holder in instance.responsibilities.items()
+            if project and key in declared
+        }
+    except ValidationError as exc:
+        return _incident(token, Kind.CALL, exc.messages[0])
     nodes = deployment.graph["nodes"]
     begins = [ident for ident in deployment.graph["starts"] if nodes[ident]["event"] is None]
     if len(begins) != 1:
@@ -1512,6 +1605,9 @@ def _call(token, node):
         is_test=instance.is_test,
         parent_token=token,
         hops=instance.hops,  # a call and message loop counts its sends across calls
+        project=project,
+        project_parent=instance.project_parent,
+        responsibilities=held,
     )
     token.save(update_fields=["child", "updated_at"])
 
@@ -1840,7 +1936,7 @@ def _cancel(tokens):
         incident.state, incident.resolved_at = ProcessIncident.State.RESOLVED, timezone.now()
         incident.details = {**incident.details, "closed": "token cancelled"}
         incident.save()
-    for child in ProcessInstance.objects.filter(parent_token__in=tokens, state=RUNNING).values_list(
+    for child in ProcessInstance.objects.filter(parent_token__in=tokens, state__in=OPEN_STATES).values_list(
         "pk", flat=True
     ):
         _enqueue(f"bpms-cancel:{child}", kind="cancel", instance=str(child))
@@ -1851,7 +1947,7 @@ ENDINGS = {"COMPLETED": "COMPLETED", "FAILED": "FAILED", "TERMINATED": "CANCELLE
 
 def _finish(instance, state, actor=None, **metadata):
     """The single place an instance ends; a called instance signals its calling token from here."""
-    instance.state, instance.ended_at = state, timezone.now()
+    instance.state, instance.ended_at, instance.deferred = state, timezone.now(), []  # what it never applied
     instance.save()
     instance.subscriptions.filter(active=True).update(active=False)
     record_transition(instance, actor, f"BPMS_INSTANCE_{ENDINGS[state]}", metadata=metadata)
@@ -2504,24 +2600,36 @@ def _create_task(token, params):
     values = _scope_values(instance)
     title = _text(params, "title", values)
     people = _people(params["to"], instance)
-    due = _due(params["due_in"], values) if params.get("due_in") else None
+    project = instance.project
+    # A project's task starts today, not before the project, and works in the project unit by default.
+    start = max(timezone.localdate(), project.planned_start or timezone.localdate()) if project else None
+    due = _due(params["due_in"], values, project, start) if params.get("due_in") else None
     if params.get("unit") and _left_the_line(params["unit"], instance.process):  # units move after approval
         raise ValidationError(MOVED)
-    unit = OrganizationUnit.objects.get(pk=params.get("unit") or instance.unit_id)
+    unit = OrganizationUnit.objects.get(
+        pk=params.get("unit") or (project and project.unit_id) or instance.unit_id
+    )
     assignee = get_user_model().objects.get(pk=people["assignee_id"]) if "assignee_id" in people else None
     if assignee and (message := _cannot_carry_out(assignee, str(unit.pk))):  # who only reads tasks would pass
+        raise ValidationError(message)
+    template = params.get("template") or None
+    if project and (message := _project_task_problem(project, instance, str(unit.pk), assignee, template)):
         raise ValidationError(message)
     if instance.is_test:
         return DRY_RUN
     # ponytail: no ``about``: a request notice settles only when a task sourced from its record
     # closes, and this task is a normal one.
     task = create_task(
-        actor=instance.process.owner,
+        # In a project, created as its manager's, who started the process there: the owner may not see it.
+        actor=project.manager if project else instance.process.owner,
+        project=project,
+        parent=instance.project_parent if project else None,
+        start_date=start,
         title=title,
         **({"description": _text(params, "description", values)} if params.get("description") else {}),
         unit=unit,
-        template=TaskTemplate.objects.get(pk=params["template"]) if params.get("template") else None,
-        due_date=due,
+        template=TaskTemplate.objects.get(pk=template) if template else None,
+        due_date=max(due or start, start) if project else due,
         assignee=assignee,
         required_role=AccessRole.objects.get(pk=people["required_role_id"])
         if "required_role_id" in people

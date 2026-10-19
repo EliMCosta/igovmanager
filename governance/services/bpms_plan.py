@@ -13,7 +13,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from governance.bpms_models import ProcessInstance
+from governance.bpms_models import OPEN_STATES, ProcessInstance
 from governance.services.bpm_steps import step_predecessors
 from work.adapters import PROJECT_DATES
 from work.flows import StepActual, StepDefinition, plan, schedule_status
@@ -176,9 +176,7 @@ def forecast(project, *, today=None):
     """The steps not reached yet of the running instances of ``project`` that plan no tasks (not lists of steps),
     with their forecast dates, read only: [(instance, step id, start, end)]."""
     found = []
-    running = ProcessInstance.objects.filter(
-        project=project, planned=False, state=ProcessInstance.State.RUNNING
-    )
+    running = ProcessInstance.objects.filter(project=project, planned=False, state__in=OPEN_STATES)
     for instance in running.select_related("deployment", "process", "project").order_by("started_at", "pk"):
         tokens = [str(pk) for pk in instance.tokens.values_list("pk", flat=True)]
         reached = {

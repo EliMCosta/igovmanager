@@ -17,15 +17,13 @@ from django.views.decorators.http import require_POST
 
 from core.forms import person_label
 from core.models import AccessRole, Capability
-from governance.bpms_models import ProcessIncident, ProcessInstance, ProcessToken, listed
+from governance.bpms_models import OPEN_STATES, ProcessIncident, ProcessToken, listed
 from governance.forms import FieldlessErrorsMixin
 from governance.services import bpms_engine as engine
 from work.forms import add_custom_value_fields, pop_custom_values
 from work.models import Task, TaskStatus, TaskStructure, TaskTemplate
 from work.permissions import can_manage_project
 from work.project_views import project_for_request
-
-RUNNING = ProcessInstance.State.RUNNING
 
 
 def _tab(project):
@@ -63,12 +61,12 @@ def project_process_list(request: HttpRequest, pk) -> HttpResponse:
     project = project_for_request(request, pk)
     instances = list(
         listed(project.process_instances.all()).order_by(
-            Case(When(state=RUNNING, then=Value(0)), default=Value(1), output_field=IntegerField()),
+            Case(When(state__in=OPEN_STATES, then=Value(0)), default=Value(1), output_field=IntegerField()),
             "-started_at",
             "pk",
         )
     )
-    running = [instance for instance in instances if instance.state == RUNNING]
+    running = [instance for instance in instances if instance.state in OPEN_STATES]  # suspended: paused
     # Open steps per instance: the project's open process tasks, by their token's instance.
     open_tokens = Task.objects.filter(project=project, source_type=engine.SOURCE).exclude(
         status__in=[TaskStatus.DONE, TaskStatus.CANCELLED]
@@ -99,9 +97,9 @@ def project_process_list(request: HttpRequest, pk) -> HttpResponse:
         )  # a newer version was adopted since it started
         instance.open_tasks = open_tasks.get(instance.pk, 0)
         instance.incident_kinds = sorted(set(incidents.get(instance.pk, [])))
-        if instance.state == RUNNING and not manages and process.pk not in operates:
+        if instance.state in OPEN_STATES and not manages and process.pk not in operates:
             operates[process.pk] = engine.can_start_manually(request.user, process)
-        instance.can_act = instance.state == RUNNING and (manages or operates[process.pk])
+        instance.can_act = instance.state in OPEN_STATES and (manages or operates[process.pk])
         if instance.can_act:
             declared = engine.declared_responsibilities(instance.deployment.graph)
             if instance.deployment_id not in choices:  # once per version: a pool's name is a query

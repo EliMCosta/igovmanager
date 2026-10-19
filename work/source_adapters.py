@@ -516,7 +516,7 @@ class ProcessTokenAdapter:
         """A step moves only while its process waits for this task, back to its pool only when it has one, and
         is completed by its assignee, with what the step asks for: required fields, the checklist, its
         decision, its evidence, and someone other than who performed the steps it is kept apart from."""
-        from governance.bpms_models import ProcessInstance, ProcessToken
+        from governance.bpms_models import OPEN_STATES, ProcessInstance, ProcessToken
 
         from .custom_fields import definitions
         from .task_workflow import CHECKLIST_PENDING
@@ -539,12 +539,19 @@ class ProcessTokenAdapter:
         token, node = self._step(task)
         if not (
             token
-            and token.instance.state == ProcessInstance.State.RUNNING
+            and token.instance.state in OPEN_STATES
             and (token.state, token.wait) == (ProcessToken.State.WAITING, ProcessToken.Wait.TASK)
         ):
             return gettext("This process step is not waiting for this task any more.")
         if target != "DONE":
             return None
+        if (
+            token.instance.state == ProcessInstance.State.SUSPENDED
+        ):  # it would not go on: done once it resumes
+            project = token.instance.project
+            if project is not None and project.status == "PAUSED":
+                return gettext("The project is paused.")
+            return gettext("This process is suspended.")
         if task.assignee_id != actor.pk and not authorized:  # the engine moving it as the process
             return gettext("Only the person this step is assigned to can complete it.")
         if names := self._performed_apart(token, node, actor):

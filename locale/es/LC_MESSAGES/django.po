@@ -58110,8 +58110,8 @@ msgid "Active project with resolved tasks, acceptance and lessons; project execu
 msgstr "Proyecto activo con tareas resueltas, aceptación y lecciones; autoridad de ejecución del proyecto."
 
 msgctxt "process reference"
-msgid "Pause an active project with a justification. Its tasks cannot start while it is paused. Resuming returns it to active once its portfolio items have active owners, without a new planning check."
-msgstr "Pause un proyecto activo con justificación. Sus tareas no pueden iniciarse mientras esté en pausa. La reanudación lo devuelve a activo cuando sus elementos de portafolio tengan responsables activos, sin nueva verificación de la planificación."
+msgid "Pause an active project with a justification. Its tasks cannot start while it is paused, and its running processes are suspended: their steps wait until it resumes. Resuming returns it to active once its portfolio items have active owners, without a new planning check, and resumes those processes."
+msgstr "Pause un proyecto activo con justificación. Sus tareas no pueden iniciarse mientras esté en pausa, y sus procesos en ejecución quedan suspendidos: sus pasos esperan hasta la reanudación. La reanudación lo devuelve a activo cuando sus elementos de portafolio tengan responsables activos, sin nueva verificación de la planificación, y reanuda esos procesos."
 
 msgctxt "process reference"
 msgid "Active project and pause justification"
@@ -70869,12 +70869,6 @@ msgstr "Dé un nombre a la responsabilidad “%(key)s”."
 msgid "The default of the responsibility “%(key)s” is a role or a capability."
 msgstr "El valor predeterminado de la responsabilidad “%(key)s” es un rol o una capacidad."
 
-msgid "A call activity can't run in a project."
-msgstr "Una actividad de llamada no puede ejecutarse en un proyecto."
-
-msgid "A task that creates or updates tasks can't run in a project."
-msgstr "Una tarea que crea o actualiza tareas no puede ejecutarse en un proyecto."
-
 msgid "The process can run in a project only with a start by a person."
 msgstr "El proceso solo puede ejecutarse en un proyecto con un inicio por una persona."
 
@@ -71479,3 +71473,44 @@ msgstr "Previsión"
 
 msgid "Forecast of a step its process has not reached: not a task yet."
 msgstr "Previsión de un paso que el proceso aún no alcanzó: todavía no es una tarea."
+
+msgid "Only a running instance can be suspended."
+msgstr "Solo una instancia en ejecución puede suspenderse."
+
+msgid "Only a suspended instance can be resumed."
+msgstr "Solo una instancia suspendida puede reanudarse."
+
+msgid "The project is paused: resume the project to resume this instance."
+msgstr "El proyecto está en pausa: reanude el proyecto para reanudar esta instancia."
+
+msgid "The project is paused."
+msgstr "El proyecto está en pausa."
+
+msgid "This process is suspended."
+msgstr "Este proceso está suspendido."
+
+msgid "Process instance suspended."
+msgstr "Instancia de proceso suspendida."
+
+msgid "Process instance resumed."
+msgstr "Instancia de proceso reanudada."
+
+msgid "Suspend instance"
+msgstr "Suspender instancia"
+
+msgid "Resume instance"
+msgstr "Reanudar instancia"
+
+msgid "Its steps wait and its tasks can't be completed until it resumes; what reaches it meanwhile applies then."
+msgstr "Sus pasos esperan y sus tareas no pueden completarse hasta que se reanude; lo que le llegue mientras tanto se aplica entonces."
+
+msgid "Its steps go on, and what reached it while suspended applies now."
+msgstr "Sus pasos continúan, y lo que le llegó mientras estaba suspendida se aplica ahora."
+
+msgctxt "process instance"
+msgid "Suspended"
+msgstr "Suspendida"
+
+msgctxt "audit action"
+msgid "Suspended"
+msgstr "Suspendido"

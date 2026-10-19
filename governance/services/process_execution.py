@@ -1423,7 +1423,14 @@ def overdue(queryset, targets: dict, *, now: datetime | None = None):
         late |= Q(started_at__lt=cut) | Q(started_at__isnull=True, first_event_at__lt=cut)
     if not late:
         return queryset.none()
-    return queryset.filter(late, state=ExecutionState.RUNNING).distinct()
+    from governance.bpms_models import ProcessInstance
+
+    # A suspended process instance is not late while paused: its time counts again when it resumes.
+    paused = ProcessInstance.objects.filter(state=ProcessInstance.State.SUSPENDED).values_list(
+        "pk", flat=True
+    )
+    suspended = Q(subject_type="governance.processinstance", subject_id__in=[str(pk) for pk in paused])
+    return queryset.filter(late, state=ExecutionState.RUNNING).exclude(suspended).distinct()
 
 
 # Targets ----------------------------------------------------------------------

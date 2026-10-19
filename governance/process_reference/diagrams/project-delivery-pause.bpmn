@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Pause the project" processRef="Process_project-delivery-pause" />
   </bpmn:collaboration>
   <bpmn:process id="Process_project-delivery-pause" isExecutable="false">
-    <bpmn:documentation>Pause an active project with a justification. Its tasks cannot start while it is paused. Resuming returns it to active once its portfolio items have active owners, without a new planning check.</bpmn:documentation>
+    <bpmn:documentation>Pause an active project with a justification. Its tasks cannot start while it is paused, and its running processes are suspended: their steps wait until it resumes. Resuming returns it to active once its portfolio items have active owners, without a new planning check, and resumes those processes.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Project manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_project_delivery_pause_pause" name="Pause the project">
-      <bpmn:documentation>Pause an active project with a justification. Its tasks cannot start while it is paused. Resuming returns it to active once its portfolio items have active owners, without a new planning check.</bpmn:documentation>
+      <bpmn:documentation>Pause an active project with a justification. Its tasks cannot start while it is paused, and its running processes are suspended: their steps wait until it resumes. Resuming returns it to active once its portfolio items have active owners, without a new planning check, and resumes those processes.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

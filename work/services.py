@@ -590,7 +590,7 @@ def project_close_issues(project: Project) -> list:
 
 def running_processes(project: Project):
     return (
-        project.process_instances.filter(state="RUNNING")
+        project.process_instances.filter(state__in=["RUNNING", "SUSPENDED"])
         .select_related("process")
         .order_by("started_at", "pk")
     )
@@ -670,6 +670,15 @@ def transition_project(
         _cancel_open_project_tasks(actor=actor, project=project, justification=justification.strip())
     elif target_status == ProjectStatus.CANCELLED and (running := list(running_processes(project))):
         raise ValidationError([still_running(instance) for instance in running])
+    # Its processes pause and resume with it: their steps wait, and what reached them meanwhile applies then.
+    if target_status == ProjectStatus.PAUSED:
+        from governance.services.bpms_engine import suspend_for_project
+
+        suspend_for_project(project, actor, reason=justification.strip())
+    elif target_status == ProjectStatus.ACTIVE and project.status == ProjectStatus.PAUSED:
+        from governance.services.bpms_engine import resume_for_project
+
+        resume_for_project(project, actor)
     if target_status in TERMINAL_PROJECT_STATUSES:
         # Empty structural records have no executable work to close separately.
         from .project_services import rollup

@@ -10148,6 +10148,8 @@
         }
       ],
       "sources": [
+        "governance/services/bpms_engine.py#resume_for_project",
+        "governance/services/bpms_engine.py#suspend_for_project",
         "governance/services/bpms_engine.py#terminate_for_project",
         "governance/services/pdca.py#require_project",
         "work/planning.py#create_linked_project",
@@ -10659,13 +10661,15 @@
       "level_label": "Activity",
       "parent": "project-delivery",
       "operational_category": "OPERATION",
-      "description": "Pause an active project with a justification. Its tasks cannot start while it is paused. Resuming returns it to active once its portfolio items have active owners, without a new planning check.",
+      "description": "Pause an active project with a justification. Its tasks cannot start while it is paused, and its running processes are suspended: their steps wait until it resumes. Resuming returns it to active once its portfolio items have active owners, without a new planning check, and resumes those processes.",
       "purpose": "Pause the project",
       "inputs": "Active project and pause justification",
       "outputs": "Paused project",
       "actor": "Project manager",
       "element_id": "Activity_pause",
       "sources": [
+        "governance/services/bpms_engine.py#resume_for_project",
+        "governance/services/bpms_engine.py#suspend_for_project",
         "work/services.py#transition_project"
       ],
       "trigger": "Ready to pause the project: Active project and pause justification.",
@@ -10710,16 +10714,18 @@
       "level_label": "Task",
       "parent": "project-delivery-pause",
       "operational_category": "OPERATION",
-      "description": "Pause an active project with a justification. Its tasks cannot start while it is paused. Resuming returns it to active once its portfolio items have active owners, without a new planning check.",
+      "description": "Pause an active project with a justification. Its tasks cannot start while it is paused, and its running processes are suspended: their steps wait until it resumes. Resuming returns it to active once its portfolio items have active owners, without a new planning check, and resumes those processes.",
       "purpose": "Pause the project",
       "inputs": "Active project and pause justification",
       "outputs": "Paused project",
       "actor": "Project manager",
       "element_id": "Activity_project_delivery_pause_pause",
       "sources": [
+        "governance/services/bpms_engine.py#resume_for_project",
+        "governance/services/bpms_engine.py#suspend_for_project",
         "work/services.py#transition_project"
       ],
-      "instructions": "Pause an active project with a justification. Its tasks cannot start while it is paused. Resuming returns it to active once its portfolio items have active owners, without a new planning check.",
+      "instructions": "Pause an active project with a justification. Its tasks cannot start while it is paused, and its running processes are suspended: their steps wait until it resumes. Resuming returns it to active once its portfolio items have active owners, without a new planning check, and resumes those processes.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Active project and pause justification available.",

@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.fields.json import KT
 from django.utils import timezone
-from django.utils.translation import gettext
+from django.utils.translation import gettext, pgettext_lazy
 from django.utils.translation import gettext_lazy as _
 
 from core.encryption import EncryptedTextField
@@ -91,6 +91,8 @@ class ProcessInstance(TimeStampedUUIDModel):
 
     class State(models.TextChoices):
         RUNNING = "RUNNING", _("Running")
+        # Paused: its steps wait, and what reaches it meanwhile (``deferred``) applies when it resumes.
+        SUSPENDED = "SUSPENDED", pgettext_lazy("process instance", "Suspended")
         COMPLETED = "COMPLETED", _("Completed")
         TERMINATED = "TERMINATED", _("Terminated")
         FAILED = "FAILED", _("Failed")
@@ -132,6 +134,9 @@ class ProcessInstance(TimeStampedUUIDModel):
     ended_at = models.DateTimeField(null=True, blank=True)
     # A list of steps (``bpms_compile.profile``) plans every step's task at its start (``bpms_plan``).
     planned = models.BooleanField(default=False)
+    # The engine signals that reached it while suspended, in order; and whether its project's pause did it.
+    deferred = models.JSONField(default=list, blank=True)
+    paused_with_project = models.BooleanField(default=False)
     target_date = models.DateField(null=True, blank=True)
     baseline_end = models.DateField(null=True, blank=True)
     projected_end = models.DateField(null=True, blank=True)
@@ -139,7 +144,7 @@ class ProcessInstance(TimeStampedUUIDModel):
 
     # The audit trail can never be erased, so it keeps a keyed digest of the data, never the data: a
     # business key is a reference typed by people and may identify a person.
-    audit_digest_fields = {"variables", "business_key"}
+    audit_digest_fields = {"variables", "business_key", "deferred"}  # a deferred message holds its payload
 
     class Meta:
         verbose_name = _("Process instance")
@@ -176,6 +181,10 @@ class ProcessInstance(TimeStampedUUIDModel):
         if tokens is None:
             tokens = self.tokens.filter(state__in=LIVE_STATES)
         return [self.element_name(token.element_id) for token in tokens]
+
+
+# Instances not ended: a suspended one is running, paused.
+OPEN_STATES = (ProcessInstance.State.RUNNING, ProcessInstance.State.SUSPENDED)
 
 
 class ProcessToken(TimeStampedUUIDModel):

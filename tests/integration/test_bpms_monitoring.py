@@ -303,3 +303,16 @@ def test_open_incidents_of_real_runs_make_an_executable_process_need_attention(c
     )
     # The link lists what the badge counts: the real run, not the test run with an incident of its own.
     assert [row.pk for row in client.get(link).context["page"]] == [real.pk]
+
+
+def test_a_suspended_instance_is_not_late_while_suspended(actors, process, user_factory):
+    owner, starter = actors
+    adopt(actors, process, ONE_TASK)
+    key = f"itprocess:{process.pk}"
+    monitoring.set_targets(user_factory(role=Role.GOVERNANCE_MANAGER), key, {"UT-0952": 2})
+    instance = begin(starter, process)
+    engine.suspend(owner, instance, reason="Supplier strike")
+    later = timezone.now() + timedelta(days=3)
+    assert monitoring.alert_overdue(now=later)["sent"] == 0
+    engine.resume(owner, instance, reason="Strike over")
+    assert monitoring.alert_overdue(now=later)["sent"] == 1  # its time counts again, the pause included

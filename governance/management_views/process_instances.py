@@ -29,6 +29,7 @@ from core.scheduler import DATE_STARTS_AT
 from core.unit_scope import scope_url
 from governance.bpms_models import (
     LIVE_STATES,
+    OPEN_STATES,
     ProcessConnector,
     ProcessDeployment,
     ProcessIncident,
@@ -207,7 +208,7 @@ def execution_context(user, process):
             "test_only": blocker if allow_test else "",
             "allow_test": allow_test,
             "instances": listed(instances)[:10],
-            "running": instances.filter(state=ProcessInstance.State.RUNNING).count(),
+            "running": instances.filter(state__in=OPEN_STATES).count(),
             # What the version the section is about will do, as its model page says.
             "summary": bpms_summary.describe(deployment.graph, unit=process.unit) if deployment else None,
             # The owner offers the version in force to projects, once it can run in one.
@@ -396,11 +397,15 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
             "reads_process": reads_process,
             "waits": waits,
             "incidents": incidents,
-            "can_cancel": (can_operate or manages_project)
-            and instance.state == ProcessInstance.State.RUNNING,
+            "can_cancel": (can_operate or manages_project) and instance.state in OPEN_STATES,
+            # Its operators pause and resume it; a paused project's instance resumes with the project.
+            "can_suspend": can_operate and instance.state == ProcessInstance.State.RUNNING,
+            "can_resume": can_operate
+            and instance.state == ProcessInstance.State.SUSPENDED
+            and not (instance.project_id and instance.project.status == "PAUSED"),
             # Its operators may correct a variable only where Retry is offered, to run the step with it.
             "can_correct": can_operate
-            and instance.state == ProcessInstance.State.RUNNING
+            and instance.state in OPEN_STATES
             and any(
                 incident.retryable and incident.state == ProcessIncident.State.OPEN for incident in incidents
             ),
@@ -644,6 +649,28 @@ def instance_cancel(request: HttpRequest, pk) -> HttpResponse:
         return _back(instance)
     engine.cancel(request.user, instance, reason=reason)
     messages.success(request, gettext("Process instance cancelled."))
+    return _back(instance)
+
+
+@login_required
+@require_POST
+def instance_suspend(request: HttpRequest, pk) -> HttpResponse:
+    instance = get_object_or_404(_instances(request.user).select_related("process"), pk=pk)
+    if not (reason := _required(request, "reason")):
+        return _back(instance)
+    engine.suspend(request.user, instance, reason=reason)
+    messages.success(request, gettext("Process instance suspended."))
+    return _back(instance)
+
+
+@login_required
+@require_POST
+def instance_resume(request: HttpRequest, pk) -> HttpResponse:
+    instance = get_object_or_404(_instances(request.user).select_related("process"), pk=pk)
+    if not (reason := _required(request, "reason")):
+        return _back(instance)
+    engine.resume(request.user, instance, reason=reason)
+    messages.success(request, gettext("Process instance resumed."))
     return _back(instance)
 
 

@@ -2010,10 +2010,8 @@ def test_project_problems_name_what_cannot_run_in_a_project():
 
     assert project_problems(compile_model(simple(), unit=None)) == []
     graph = compile_model(started_by(TASK_START, service("updateRecord", action="done")), unit=None)
-    assert project_problems(graph) == [
-        "ST-0020: A task that creates or updates tasks can't run in a project.",
-        "The process can run in a project only with a start by a person.",
-    ]
+    # Calls, created tasks and record updates stay in the project: only a start by a person is needed.
+    assert project_problems(graph) == ["The process can run in a project only with a start by a person."]
     create = simple(
         element(
             "serviceTask",
@@ -2023,9 +2021,7 @@ def test_project_problems_name_what_cannot_run_in_a_project():
             govtic__action="createTask",
         )
     )
-    assert project_problems(compile_model(create, unit=None)) == [
-        "Follow up (ST-0020): A task that creates or updates tasks can't run in a project."
-    ]
+    assert project_problems(compile_model(create, unit=None)) == []
     graph = compile_model(simple(service("notify", to="starter", title="Hi")), unit=None)
     assert project_problems(graph) == []
     graph = {
@@ -2033,7 +2029,7 @@ def test_project_problems_name_what_cannot_run_in_a_project():
         "starts": ["SE-0001"],
     }
     graph["nodes"]["SE-0001"] = {"kind": "startEvent", "name": "", "action": None, "event": None}
-    assert project_problems(graph) == ["Pay (CA-0002): A call activity can't run in a project."]
+    assert project_problems(graph) == []
     timed = definitions(chain(element("startEvent", "SE-0001", TIMER.format("P1D")), ("endEvent", "EE-0099")))
     assert project_problems(compile_model(timed, unit=None)) == [
         "The process can run in a project only with a start by a person."

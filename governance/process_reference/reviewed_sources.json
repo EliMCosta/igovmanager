@@ -547,10 +547,12 @@
     "work/project_services.py#decide_change": "7f69b24b18435db7a1a54483efa7a10ea60866af8c6609b5a6cb7e3faaada441",
     "work/project_services.py#save_resource": "97f9fd80adf44721d17d04bc3b03654f2a9287fa0842f2dd24bbe21188fbd176",
     "work/scheduling.py#review_mutation": "5bd82225562fe6934f5412ad67f3c59c98a28c81971d55836c09ea8314e4ee14",
-    "work/services.py#transition_project": "0431ed5bb48d80ba8e7bf5b45dbd9935a5b08cf4b2e34e1890dfdd4ae8f098ab"
+    "work/services.py#transition_project": "ad16352d87b64e5dd29a8f6f29ef96721fd91d3167a47754e7cb02b909a4f347"
   },
   "project-delivery": {
-    "governance/services/bpms_engine.py#terminate_for_project": "6c65d9896c39a5a5ba08ec7f1fafdeb7a528755f545dd5d5f777cf405c7d316d",
+    "governance/services/bpms_engine.py#resume_for_project": "cdaf8fc8e1c4b8ddc71e8811ad766927043d453a42c5f11ec98e58f012321f07",
+    "governance/services/bpms_engine.py#suspend_for_project": "9f981cd911154e367cd3b63d06c6611a509a0b241a93f9f1172d07317101d46e",
+    "governance/services/bpms_engine.py#terminate_for_project": "9ac8d08f451d5295273154aa50a2bfd352e80a53d45a712c126fc0b925565352",
     "governance/services/pdca.py#require_project": "8d4bebeaf5836d657e74b72aef73f6307aa24966e1417e8f60cb1eeced543b56",
     "work/planning.py#create_linked_project": "698fea1a3a81177aa043991f93ecebbf251f4f057b2e13e413643da11bf7e741",
     "work/planning.py#link_project": "6f8ceae91dc91f7ff19f60560ccf3c5041c2a4b5e5fc1f8c7921e44a4b092a90",
@@ -561,7 +563,7 @@
     "work/services.py#_cancel_open_project_tasks": "9f88ecca983653fd46d457d50eab0dcd8f8d1c3b5cd6a2cc185f083d658621bd",
     "work/services.py#create_project": "53d3f1b74bc558df332320541cd716f10d7f2c25d0bff93787125470c52c7fd7",
     "work/services.py#project_close_issues": "d31fb15badfbbe2ea8afc90b38cfb6d9525f2e54e8cea37bb3ecafe00ea3b64b",
-    "work/services.py#transition_project": "0431ed5bb48d80ba8e7bf5b45dbd9935a5b08cf4b2e34e1890dfdd4ae8f098ab",
+    "work/services.py#transition_project": "ad16352d87b64e5dd29a8f6f29ef96721fd91d3167a47754e7cb02b909a4f347",
     "work/views.py#project_transition": "67e306c245c91b696516b5cdd0a272f16f160ee94fc45fd07bbde6aaab7c174b"
   },
   "project-scheduling": {
@@ -670,7 +672,7 @@
     "work/scrum_services.py#scrum_action": "e0cbce5b1cfa35a89c59a0069b352c55aed5dcc8ca87edad706601f79355458e",
     "work/scrum_services.py#snapshot": "fad77ff8af01a3c6d1bb0e4adbcde6d9e4e492b3e9f4e4bb49a02c00316ae944",
     "work/scrum_services.py#validate_project_scrum": "6aee60e6418c60c49872e6a59cf12517c3ae0abc52db849ae5276638ecac0009",
-    "work/services.py#transition_project": "0431ed5bb48d80ba8e7bf5b45dbd9935a5b08cf4b2e34e1890dfdd4ae8f098ab",
+    "work/services.py#transition_project": "ad16352d87b64e5dd29a8f6f29ef96721fd91d3167a47754e7cb02b909a4f347",
     "work/services.py#transition_task": "7dbacdeea5c412b5a3bdcbe6990d342fe88b3ebc998ec59f297cf95547c0431d"
   },
   "service-handover": {

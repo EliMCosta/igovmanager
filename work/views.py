@@ -564,10 +564,10 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
         general, *others = form.layout_sections
         form.layout_sections = ({**general, "include": "management/_schedule_preview.html"}, *others)
     running = list(running_processes(project))
-    from governance.bpms_models import LIVE_STATES, ProcessToken
+    from governance.bpms_models import LIVE_STATES, OPEN_STATES, ProcessToken
 
     live = ProcessToken.objects.filter(
-        instance__project=project, instance__state="RUNNING", state__in=LIVE_STATES
+        instance__project=project, instance__state__in=OPEN_STATES, state__in=LIVE_STATES
     )
     # And the steps they planned but haven't reached (keyed by the instance).
     process_tokens = [str(pk) for pk in live.values_list("pk", flat=True)] + [str(i.pk) for i in running]

@@ -1502,6 +1502,20 @@ urlpatterns = [
         label=gettext_lazy("Process instance"),
     ),
     nav_path(
+        "portfolio/processes/instances/<uuid:pk>/suspend/",
+        process_instances.instance_suspend,
+        name="process-instance-suspend",
+        item="processes",
+        label=gettext_lazy("Process instance"),
+    ),
+    nav_path(
+        "portfolio/processes/instances/<uuid:pk>/resume/",
+        process_instances.instance_resume,
+        name="process-instance-resume",
+        item="processes",
+        label=gettext_lazy("Process instance"),
+    ),
+    nav_path(
         "portfolio/processes/instances/<uuid:pk>/correct/",
         process_instances.instance_correct,
         name="process-instance-correct",

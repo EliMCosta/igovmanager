@@ -21,6 +21,15 @@
   <div class="page-header-actions">
     {% if reads_process %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-detail' process.pk %}#execution{% endscope_link %}">{% translate "Back to process" %}</a>{% endif %}
     {% if instance.project_id %}{% module_link "management:project-processes" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-processes' instance.project_id %}{% endscope_link %}">{% translate "Project processes" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_suspend or can_resume %}<details class="workflow-action">
+      <summary class="ui-button ui-button-secondary">{% if can_suspend %}{% translate "Suspend instance" %}{% else %}{% translate "Resume instance" %}{% endif %}</summary>
+      <form method="post" action="{% scope_link %}{% if can_suspend %}{% url 'management:process-instance-suspend' instance.pk %}{% else %}{% url 'management:process-instance-resume' instance.pk %}{% endif %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
+        <label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" required></textarea></label>
+        <p class="text-muted">{% translate "Don't write case or personal data here: it is kept in the audit trail." %}</p>
+        <p class="text-muted">{% if can_suspend %}{% translate "Its steps wait and its tasks can't be completed until it resumes; what reaches it meanwhile applies then." %}{% else %}{% translate "Its steps go on, and what reached it while suspended applies now." %}{% endif %}</p>
+        <button class="ui-button ui-button-primary">{% if can_suspend %}{% translate "Suspend instance" %}{% else %}{% translate "Resume instance" %}{% endif %}</button>
+      </form>
+    </details>{% endif %}
     {% if can_cancel %}<details class="workflow-action">
       <summary class="ui-button ui-button-secondary">{% translate "Cancel instance" %}</summary>
       <form method="post" action="{% scope_link %}{% url 'management:process-instance-cancel' instance.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}

@@ -285,7 +285,7 @@ class ProjectWorkspaceMixin:
     def _process_instances(self, project):
         """The project's instances as its Processes tab lists them: running first, then the latest."""
         from governance.bpm_models import ProcessBaselineAdoption
-        from governance.bpms_models import ProcessIncident, ProcessInstance, listed
+        from governance.bpms_models import OPEN_STATES, ProcessIncident, ProcessInstance, listed
 
         in_force = ProcessBaselineAdoption.objects.filter(process=OuterRef("process")).order_by(
             "-created_at", "pk"
@@ -298,7 +298,7 @@ class ProjectWorkspaceMixin:
             .annotate(
                 in_force_version=Subquery(in_force.values("revision__semver")[:1]),
                 ended=Case(
-                    When(state=ProcessInstance.State.RUNNING, then=Value(0)),
+                    When(state__in=OPEN_STATES, then=Value(0)),
                     default=Value(1),
                     output_field=IntegerField(),
                 ),
