@@ -38,7 +38,7 @@ const moment = trigger => {
   const [kind = '', field = '', ...value] = (trigger || '').split(':');
   return [field ? `${kind}:${field}` : kind, value.join(':')];
 };
-const MOMENTS = { created: 'Created', received: 'Received' };
+const MOMENTS = { created: 'Created', received: 'Received', delivered: 'Project delivery completed', milestone: 'Project milestone reached' };
 // A responsibility's key from its name: lowercase letters, digits and underscores, starting with a letter.
 const slug = text => (text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/[^a-z0-9]+/g, '_').replace(/^[^a-z]+|_+$/g, '');
@@ -224,7 +224,8 @@ ExecutionProperties.prototype.getGroups = function (element) {
         // Another action's parameters and result variable go with the action: hidden, they would still fail
         // the approval or show in what the process will do.
         add('action', 'Action', { ...attr('action'), options: options(
-          [['set', t('Set variables')], ['notify', t('Notify')], ['createTask', t('Create task')], ['updateRecord', t('Update record')], ['http', t('HTTP call')]], 'Choose'),
+          [['set', t('Set variables')], ['notify', t('Notify')], ['createTask', t('Create task')], ['updateRecord', t('Update record')], ['http', t('HTTP call')],
+            ['markMilestoneDone', t('Mark milestone done')], ['acceptReleaseDelivery', t('Accept release delivery')]], 'Choose'),
           setValue: value => writeExtensions('govtic:Param', [], { 'govtic:action': value || undefined, 'govtic:result': undefined }) });
       }
       if (action === 'set') add('params', 'Variables', lines);
@@ -245,6 +246,22 @@ ExecutionProperties.prototype.getGroups = function (element) {
       if (action === 'updateRecord') {
         add('task-action', 'Task action', { ...param('action'), options: options(choices.task_actions, 'Choose') });
         add('justification', 'Justification', { ...param('justification'), description: TEXT });
+      }
+      // A module action runs as whoever performed a user or manual task of the process, with that person's rights.
+      if (action === 'markMilestoneDone' || action === 'acceptReleaseDelivery') {
+        const steps = descendants(process).filter(item => isAny(item, ['bpmn:UserTask', 'bpmn:ManualTask']))
+          .map(item => [item.id, item.name ? `${item.name} (${item.id})` : item.id]);  // their own names
+        add('performed-by', 'Performed by', { ...param('performedBy'), options: options(steps, 'Choose'),
+          description: 'The action runs as the person who performed this step, with that person\'s own permissions.' });
+      }
+      if (action === 'markMilestoneDone') {
+        add('milestone', 'Milestone', { ...param('milestone'), description: "The milestone's title in the project; {name} inserts a value." });
+        add('justification', 'Justification', { ...param('justification'), description: TEXT });
+      }
+      if (action === 'acceptReleaseDelivery') {
+        add('release-delivery', 'Release delivery', { ...param('delivery'),
+          description: 'The release delivery id; empty means the one of the project delivery the process works under.' });
+        add('notes', 'Acceptance notes', { ...param('notes'), description: TEXT });
       }
       // A throw event sends only with a message; a plain one runs nothing, which approval refuses.
       const throws = is(element, 'bpmn:IntermediateThrowEvent');
@@ -326,11 +343,11 @@ ExecutionProperties.prototype.getGroups = function (element) {
       }
       const catalog = conditional && (starts || waits) && types[type];
       if (catalog) {
-        // The moments a start (or a wait: no creation, no date) may name, then the value of a state or date.
+        // The moments a start (or a wait: no creation, date or project moment) may name, then the value of a state or date.
         const [event, value] = moment(bo.get('govtic:trigger'));
         const write = (chosen, next = '') => update(bo, { 'govtic:trigger': !chosen ? undefined : chosen.includes(':') ? `${chosen}:${next}` : chosen });
         add('event', 'Event', { getValue: () => event, setValue: chosen => write(chosen), options: options([
-          ...catalog.moments.filter(name => starts || name !== 'created').map(name => [name, t(MOMENTS[name] || name)]),
+          ...catalog.moments.filter(name => starts || name === 'received').map(name => [name, t(MOMENTS[name] || name)]),
           ...Object.entries(catalog.states).map(([name, state]) => [`state:${name}`, t('{field} becomes', { field: state.label })]),
           ...(starts ? Object.entries(catalog.dates).map(([name, label]) => [`date:${name}`, t('{field} — days before/after', { field: label })]) : []),
         ], 'Choose') });

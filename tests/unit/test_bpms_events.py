@@ -15,6 +15,7 @@ from governance.services.bpms_events import (
     describe,
     holds,
     payload,
+    project_bound,
     raised,
     record,
     triggers,
@@ -60,6 +61,23 @@ def test_a_write_raises_its_creation_its_person_and_its_new_states():
     assert "received" in raised("work.task", {}, claimed, created=True)
     assert raised("core.organizationunit", {}, {"code": "IT"}, created=True) == set()
     assert raised("work.task", new, {}, created=False) == set()  # a delete: nothing after
+
+
+def test_a_project_delivery_or_milestone_done_is_a_project_event():
+    package = {"structure_type": "PACKAGE", "status": "IN_PROGRESS", "project": "p1"}
+    done = {**package, "status": "DONE"}
+    assert raised("work.task", package, done, created=False) == {"state:status:DONE", "delivered"}
+    assert "delivered" not in raised(
+        "work.task", {**package, "project": None}, {**done, "project": None}, created=False
+    )
+    milestone = {"structure_type": "MILESTONE", "status": "TODO", "project": "p1"}
+    assert "milestone" in raised("work.task", milestone, {**milestone, "status": "DONE"}, created=False)
+    assert holds("work.task", "delivered", done) and not holds("work.task", "delivered", package)
+    assert {"delivered", "milestone"} <= triggers("work.task", start=True)
+    assert not {"delivered", "milestone"} & triggers("work.task", start=False)
+    assert describe("work.task", "delivered") == "Project · delivery completed"
+    assert project_bound("work.task", "milestone") and project_bound("work.project", "state:status:PAUSED")
+    assert not project_bound("work.task", "state:status:DONE") and not project_bound("core.user", "created")
 
 
 def test_a_record_keeps_its_whitelisted_fields_with_amounts_as_numbers():
@@ -140,7 +158,7 @@ def test_the_modeler_choices():
     assert data["offsets"] == list(OFFSETS)
     assert list(data["types"]) == list(CATALOG)
     task = data["types"]["work.task"]
-    assert (task["label"], task["moments"]) == ("Task", ["created", "received"])
+    assert (task["label"], task["moments"]) == ("Task", ["created", "received", "delivered", "milestone"])
     assert task["states"]["status"]["label"] == "Status"
     assert ["DONE", "Completed"] in task["states"]["status"]["values"]
     assert task["dates"] == {"due_date": "Due date", "deadline": "Deadline"}

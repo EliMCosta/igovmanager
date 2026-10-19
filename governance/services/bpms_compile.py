@@ -67,9 +67,19 @@ ALLOWED = FLOW_NODES | {
     *("errorEventDefinition", "definitions"),
 }
 TIMERS = {"timeDate": "date", "timeDuration": "duration", "timeCycle": "cycle"}
-ACTIONS = {"set", "notify", "createTask", "updateRecord", "http"}
+# Module actions: a module's own operation, run as whoever performed the decision step ``performedBy`` names.
+EFFECTS = {"markMilestoneDone", "acceptReleaseDelivery"}
+ACTIONS = {"set", "notify", "createTask", "updateRecord", "http", *EFFECTS}
 # The parameters each action needs, named as the panel labels them.
 REQUIRED_PARAMS = {
+    "markMilestoneDone": (
+        ("performedBy", gettext_noop("Performed by")),
+        ("milestone", gettext_noop("Milestone")),
+    ),
+    "acceptReleaseDelivery": (
+        ("performedBy", gettext_noop("Performed by")),
+        ("notes", gettext_noop("Acceptance notes")),
+    ),
     "notify": (("to", gettext_noop("Recipient")), ("title", gettext_noop("Title"))),
     "createTask": (("title", gettext_noop("Title")), ("to", gettext_noop("Performer"))),
     "updateRecord": (("action", gettext_noop("Task action")),),
@@ -421,7 +431,7 @@ def compiled(xml, *, unit, owner=None, process_id=None):
             duration = _duration(element, fail)
         action = None
         if kind in {"serviceTask", "sendTask", "intermediateThrowEvent"}:
-            action = _action(element, kind, fail, unit, line)
+            action = _action(element, kind, fail, unit, line, nodes)
         call, params, result = None, {}, None
         if kind == "callActivity":
             called = (element.get("calledElement") or "").strip()
@@ -545,15 +555,24 @@ def compiled(xml, *, unit, owner=None, process_id=None):
 def project_problems(graph):
     """Why the compiled ``graph`` can't run in a project, one text per element; empty when it can: a person (the
     project manager) starts it, and it updates no record. Its called processes and the tasks it creates stay in
-    the project (``bpms_engine``)."""
+    the project (``bpms_engine``). A start on a project event runs in that event's project."""
     texts = [
         f"{element_label(ident, node['name'])}: "
         + _("Update record needs a record the instance is about; a project instance has none.")
         for ident, node in graph["nodes"].items()
         if (node["action"] or {}).get("type") == "updateRecord"
     ]
-    if not any(graph["nodes"][ident]["event"] is None for ident in graph["starts"]):
-        texts.append(_("The process can run in a project only with a start by a person."))
+    if not any(
+        (event := graph["nodes"][ident]["event"]) is None
+        or (
+            event["type"] == "conditional"
+            and bpms_events.project_bound(event["object_type"], event["trigger"])
+        )
+        for ident in graph["starts"]
+    ):
+        texts.append(
+            _("The process can run in a project only with a start by a person or on a project event.")
+        )
     return texts
 
 
@@ -1001,11 +1020,11 @@ def _path(path):
     return None
 
 
-def _action(element, kind, fail, unit, line):
+def _action(element, kind, fail, unit, line, nodes):
     """The action of a service task, send task or message throw.
 
-    Parameters are values, except ``to`` (a performer), ``template`` and ``unit`` (ids) and ``due_in``
-    (a duration, which may be a value too).
+    Parameters are values, except ``to`` (a performer), ``template`` and ``unit`` (ids), ``due_in``
+    (a duration, which may be a value too) and a module action's ``performedBy`` (a user or manual task).
     """
     ident = element.get("id")
     action = _attr(element, "action") if kind == "serviceTask" else None
@@ -1013,6 +1032,11 @@ def _action(element, kind, fail, unit, line):
         fail(ident, _("Choose the action of this service task."))
     params = _extension(element, "param", fail)
     plain = {"to", "template", "unit", "due_in"} if action in {"notify", "createTask"} else set()
+    if action in EFFECTS:
+        plain = {"performedBy"}
+        step = params.get("performedBy")
+        if step and (step not in nodes or _name(nodes[step]) not in {"userTask", "manualTask"}):
+            fail(ident, _("“%(element)s” is not a user or manual task of this process.") % {"element": step})
     _values(ident, (text for name, text in params.items() if name not in plain), fail)
     missing = [_(label) for name, label in REQUIRED_PARAMS.get(action, ()) if not params.get(name)]
     if missing:

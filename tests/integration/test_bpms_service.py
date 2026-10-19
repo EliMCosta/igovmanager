@@ -1115,7 +1115,7 @@ def test_the_modeler_offers_people_template_fields_waited_messages_and_operable_
     events = choices["events"]
     assert set(events["types"]) == set(CATALOG) and events["offsets"] == list(OFFSETS)
     task = events["types"]["work.task"]
-    assert (task["label"], task["moments"]) == ("Task", ["created", "received"])
+    assert (task["label"], task["moments"]) == ("Task", ["created", "received", "delivered", "milestone"])
     assert (
         task["states"]["status"]["label"] == "Status"
         and ["DONE", "Completed"] in task["states"]["status"]["values"]

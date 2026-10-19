@@ -36,6 +36,8 @@ ACTIONS = {
     "createTask": gettext_noop("Create task"),
     "updateRecord": gettext_noop("Update record"),
     "http": gettext_noop("HTTP call"),
+    "markMilestoneDone": gettext_noop("Mark milestone done"),
+    "acceptReleaseDelivery": gettext_noop("Accept release delivery"),
 }
 # The element types a model's list of saved activities names (``kind_text``) and the panel's header does not:
 # registered for the catalogs as the panel's own are.
@@ -323,6 +325,13 @@ def _settings(graph, ident, names, unit):
         add(_("Due in"), duration_text(params.get("due_in"), working=True))
     if action.get("type") == "updateRecord":
         add(_("Task action"), ACTION_LABELS.get(params.get("action"), params.get("action")))
+    if (step := params.get("performedBy")) and action.get("type") in (
+        "markMilestoneDone",
+        "acceptReleaseDelivery",
+    ):
+        add(_("Performed by"), element_label(step, (nodes.get(step) or {}).get("name")))
+        add(_("Milestone"), params.get("milestone"))
+        add(_("Release delivery"), params.get("delivery"))
     if action.get("connector"):
         add(_("Connector"), names["connector"].get(action["connector"], action["connector"]))
     if action.get("type") == "http":

@@ -2,8 +2,9 @@
 
 An event is a plain text (a "moment"): ``created``; ``received`` (the type's person field takes a new
 person); ``state:<field>:<value>`` (a state field takes that value, a new record its first one); and
-``date:<field>:<days>`` (days before, at or after a date). Each type also lists the fields a process may
-read of its records: the ``record`` variable and the conditions see those and nothing else.
+``date:<field>:<days>`` (days before, at or after a date); and a project's moments, such as ``delivered`` (a
+project delivery is completed). Each type also lists the fields a process may read of its records: the
+``record`` variable and the conditions see those and nothing else.
 """
 
 from collections.abc import Callable
@@ -35,6 +36,9 @@ class Source:
     label_of: Callable = str  # the record's label; a GLPI ticket's title is free text from its requester
     related: tuple = ()  # the relations ``label_of`` reads, for lists of labels (select_related)
     example: str = ""  # a condition on its fields, which the modeler shows as an example
+    # A project's moments: {moment: (its words, the values a record of a project then has)}. A record reaches
+    # one when it comes to have them; a start on one runs in the project when its version may (``project_bound``).
+    reached: dict = field(default_factory=dict)
 
 
 CATALOG = {
@@ -47,6 +51,16 @@ CATALOG = {
         person="assignee",
         ended={"status": ("DONE", "CANCELLED")},
         example='record.priority == "HIGH"',
+        reached={
+            "delivered": (
+                gettext_lazy("Project · delivery completed"),
+                {"structure_type": "PACKAGE", "status": "DONE"},
+            ),
+            "milestone": (
+                gettext_lazy("Project · milestone reached"),
+                {"structure_type": "MILESTONE", "status": "DONE"},
+            ),
+        },
     ),
     "work.project": Source(
         gettext_lazy("Project"),
@@ -111,14 +125,15 @@ def moments(object_type):
         return capfirst(meta.get_field(name).verbose_name)
 
     return {
-        "plain": ["created", *(["received"] if source.person else [])],
+        "plain": ["created", *(["received"] if source.person else []), *source.reached],
         "states": {name: (label(name), dict(meta.get_field(name).flatchoices)) for name in source.states},
         "dates": {name: label(name) for name in source.dates},
     }
 
 
 def triggers(object_type, *, start):
-    """The event texts a start (else a wait) may name for ``object_type``; a wait takes no creation nor date."""
+    """The event texts a start (else a wait) may name for ``object_type``; a wait takes no creation, date nor
+    project moment."""
     if object_type not in CATALOG:
         return set()
     found = moments(object_type)
@@ -127,8 +142,23 @@ def triggers(object_type, *, start):
     }
     texts |= {"received"} & set(found["plain"])
     if start:
-        texts |= {"created"} | {f"date:{name}:{days}" for name in found["dates"] for days in OFFSETS}
+        texts |= {"created", *CATALOG[object_type].reached}
+        texts |= {f"date:{name}:{days}" for name in found["dates"] for days in OFFSETS}
     return texts
+
+
+def project_bound(object_type, trigger):
+    """Whether ``trigger`` is a project event: a project's moment, such as a delivery completed, or its status
+    changing. A process it starts runs in that project when its version is available for projects."""
+    source = CATALOG.get(object_type)
+    return bool(source) and (
+        trigger in source.reached or (object_type == "work.project" and trigger.startswith("state:status:"))
+    )
+
+
+def _reaches(object_type, moment, values):
+    wanted = CATALOG[object_type].reached[moment][1]
+    return bool(values.get("project")) and all(values.get(name) == value for name, value in wanted.items())
 
 
 def choices():
@@ -156,6 +186,8 @@ def describe(object_type, trigger):
     if trigger not in triggers(object_type, start=True):
         return trigger
     found, words = moments(object_type), {"type": CATALOG[object_type].label}
+    if trigger in CATALOG[object_type].reached:
+        return str(CATALOG[object_type].reached[trigger][0])
     kind, _sep, rest = trigger.partition(":")
     name, _sep, value = rest.partition(":")
     if kind == "created":
@@ -197,11 +229,18 @@ def raised(object_type, before, after, *, created):
         value = after.get(name)
         if value not in (None, "") and value != before.get(name):
             keys.add("received" if name == source.person else f"state:{name}:{value}")
+    keys |= {
+        moment
+        for moment in source.reached
+        if _reaches(object_type, moment, after) and not _reaches(object_type, moment, {**after, **before})
+    }
     return keys
 
 
 def holds(object_type, trigger, values):
     """Whether a record with ``values`` already has its person (``received``) or the state ``trigger`` names."""
+    if trigger in CATALOG[object_type].reached:
+        return _reaches(object_type, trigger, values)
     kind, _sep, rest = trigger.partition(":")
     if kind == "received":
         return values.get(CATALOG[object_type].person) is not None

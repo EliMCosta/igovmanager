@@ -2013,7 +2013,7 @@ def test_project_problems_name_what_cannot_run_in_a_project():
     # Calls and created tasks stay in the project; a record update needs a record a project instance lacks.
     assert project_problems(graph) == [
         "ST-0020: Update record needs a record the instance is about; a project instance has none.",
-        "The process can run in a project only with a start by a person.",
+        "The process can run in a project only with a start by a person or on a project event.",
     ]
     create = simple(
         element(
@@ -2035,7 +2035,7 @@ def test_project_problems_name_what_cannot_run_in_a_project():
     assert project_problems(graph) == []
     timed = definitions(chain(element("startEvent", "SE-0001", TIMER.format("P1D")), ("endEvent", "EE-0099")))
     assert project_problems(compile_model(timed, unit=None)) == [
-        "The process can run in a project only with a start by a person."
+        "The process can run in a project only with a start by a person or on a project event."
     ]
 
 

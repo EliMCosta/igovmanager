@@ -71435,8 +71435,8 @@ msgstr "Dê um nome à responsabilidade “%(key)s”."
 msgid "The default of the responsibility “%(key)s” is a role or a capability."
 msgstr "O padrão da responsabilidade “%(key)s” é um papel ou uma capacidade."
 
-msgid "The process can run in a project only with a start by a person."
-msgstr "O processo só pode ser executado em um projeto com um início por uma pessoa."
+msgid "The process can run in a project only with a start by a person or on a project event."
+msgstr "O processo só pode ser executado em um projeto com um início por uma pessoa ou por um evento do projeto."
 
 #, python-format
 msgid "Set when starting: %(name)s"
@@ -72128,3 +72128,59 @@ msgstr "Este processo não é executado para este tipo de registro."
 
 msgid "Only a process whose version in force is a list of steps runs for a record."
 msgstr "Só um processo cuja versão vigente é uma lista de etapas é executado para um registro."
+
+msgid "Project · delivery completed"
+msgstr "Projeto · entrega concluída"
+
+msgid "Project · milestone reached"
+msgstr "Projeto · marco atingido"
+
+msgid "This record already started this process in its project."
+msgstr "Este registro já iniciou este processo no seu projeto."
+
+#, python-format
+msgid "No one has performed %(element)s in this instance yet."
+msgstr "Ninguém executou %(element)s nesta instância ainda."
+
+#, python-format
+msgid "%(person)s, who performed %(element)s, is no longer active."
+msgstr "%(person)s, que executou %(element)s, não está mais ativo."
+
+msgid "Mark milestone done runs only in a process instance of a project."
+msgstr "Concluir marco só é executado em uma instância de processo de um projeto."
+
+#, python-format
+msgid "The project has no milestone “%(milestone)s”."
+msgstr "O projeto não tem o marco “%(milestone)s”."
+
+#, python-format
+msgid "Several milestones of the project are called “%(milestone)s”."
+msgstr "Vários marcos do projeto se chamam “%(milestone)s”."
+
+msgid "No release delivery of this project to accept was found."
+msgstr "Nenhuma entrega da implantação deste projeto a aceitar foi encontrada."
+
+msgid "Mark milestone done"
+msgstr "Concluir marco"
+
+msgid "Accept release delivery"
+msgstr "Aceitar entrega da implantação"
+
+msgid "The action runs as the person who performed this step, with that person's own permissions."
+msgstr "A ação é executada como a pessoa que executou esta etapa, com as permissões dessa pessoa."
+
+msgid "The milestone's title in the project; {name} inserts a value."
+msgstr "O título do marco no projeto; {name} insere um valor."
+
+msgid "The release delivery id; empty means the one of the project delivery the process works under."
+msgstr "O id da entrega da implantação; vazio indica a da entrega do projeto sob a qual o processo trabalha."
+
+msgid "Project delivery completed"
+msgstr "Entrega do projeto concluída"
+
+msgid "Project milestone reached"
+msgstr "Marco do projeto atingido"
+
+msgctxt "audit action"
+msgid "Module action run"
+msgstr "Ação de módulo executada"
