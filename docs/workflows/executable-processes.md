@@ -123,6 +123,27 @@ A user task, a manual task and a call of a task template create a platform task 
 
 A version runs in a project only when the process owner marks it **Available for projects**; a later version starts without the mark. A project instance's work is the project's tasks, so the version must have a start by a person (a none start event) and no call activity and no **Create task** or **Update record** action; each of those is listed by element, such as `Pay (CA-0002): A call activity can't run in a project.`
 
+**Starting.** The project manager (whoever may run the project) starts the process in a planned or active project, without operating the process, when the process is active, its version in force is available for projects and the project unit is in the process unit line. A paused, completed or cancelled project refuses. The start asks for:
+
+- a **Reference** (required, at most 120 characters, no personal data): it tells repeated runs apart, such as `Product X · revision 2`, and names the tasks;
+- the **Delivery** the tasks go under: an open delivery of the project, required unless the project is agile;
+- who holds each declared **responsibility**: a person of the project team (a member or the manager) who carries out tasks in the units of the steps they perform, or a pool (`role:<id>`, `capability:<code>`); one with a default pool may be left empty. Nothing is granted;
+- the fields of the start's form, as an operator's start.
+
+A task of a fixed performer (starter, owner, a user) needs that person on the project team, and a task of a fixed unit needs that unit on the team (the project unit or a member's): otherwise the start is refused with what to add, such as `Add Ana Lima to the project team before starting this process.` A form sent twice (the same start key) returns the first instance. The project's activity records `Process Case handling started: Product X`.
+
+**Tasks.** A project instance's task belongs to the project, under the chosen delivery, in its step's unit or else the project unit. Its start is today (not before the project's planned start); its deadline is its **Due in**, counted on the project's calendar (its holidays count), and its due date that deadline, else its start. When the task is created the engine checks again, each an EXPRESSION incident with what to do, then **Retry**: its assignee is on the team, its unit is on the team, the delivery is not cancelled, and the template's fields don't clash with the project's.
+
+**Separation.** A task whose performer is a person who performed a step it must be separate from waits in an EXPRESSION incident, `This step must be performed by someone other than who performed Prepare: set another person, then Retry.` A pool task is not checked here: whoever takes it on is.
+
+**Closing.** The task's template fields (not the project's) become variables; the step keeps who moved the task to done and its decision field's value as its outcome. Both hold for every instance.
+
+**Who performs.** A `binding:<key>` performer takes the holder set at the start, else the responsibility's default pool, else waits in an EXPRESSION incident, `No one was set for Executor: set who performs it, then Retry.` **Change who performs** (operators, and the project manager for a project instance) sets another holder, checked as at the start, and hands it the open tasks of that responsibility, which start over from to do; the audit trail records `Responsibility changed`. An operator's start outside projects may set the holders too: a person of the process unit line who carries out tasks in the steps' units.
+
+**The project manager** may start, change who performs and cancel (with a reason); retrying, resolving and correcting variables stay with the operators. An incident also tells the project manager, without its details: `A process in your project stopped and its operators were told.`
+
+**Ending.** Cancelling an instance closes the open tasks of all its steps, those waiting in an incident too. When its project is cancelled, its running instances end the same way.
+
 In a project, a process task follows the project's task workflow: it is finished here, can wait or be blocked, and goes back to its pool from in progress; cancelling or reopening it belongs to its instance. A new process task may land under a delivery whose tasks were all done, which then reopens.
 
 ## Triggers
