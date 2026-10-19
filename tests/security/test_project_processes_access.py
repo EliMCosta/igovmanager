@@ -29,7 +29,7 @@ def test_a_member_without_the_projects_execute_right_cannot_start(world, client)
     url = reverse("management:project-process-start", args=[w.project.pk])
     assert client.get(url).status_code == 403
     response = client.post(url, {"business_key": "X", "parent": w.delivery.pk, "start_key": "k"})
-    assert response.status_code in {302, 403}
+    assert response.status_code == 302  # the refusal goes back to the page as a message
     assert not w.project.process_instances.exists()
 
 
@@ -70,7 +70,7 @@ def test_a_process_reader_off_the_team_does_not_open_the_projects_steps(world, c
     reader_role.capabilities.add(Capability.objects.get(code="portfolio.projects.read"))
     client.force_login(reader)
     step = task_at(instance, "Prepare")
-    assert client.get(reverse("management:task-detail", args=[step.pk])).status_code in {403, 404}
+    assert client.get(reverse("management:task-detail", args=[step.pk])).status_code == 403
     assert client.get(reverse("management:project-processes", args=[w.project.pk])).status_code == 404
     # The instance page is the process's: it shows the run, not its variables.
     page = client.get(reverse("management:process-instance-detail", args=[instance.pk])).content.decode()

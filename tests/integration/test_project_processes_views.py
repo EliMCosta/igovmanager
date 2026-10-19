@@ -4,6 +4,8 @@ cancelling there, the instance page for the team, the task page of a step, the m
 import re
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from core.models import AccessRole, AuditEvent, Capability
@@ -13,7 +15,7 @@ from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element
 from tests.support.bpms import adopt, run_jobs
-from tests.support.project_processes import begin, person, pool, world
+from tests.support.project_processes import available, begin, model, person, pool, world
 from tests.support.project_processes import step_task as task_at
 from work.models import ProjectMember
 
@@ -245,9 +247,38 @@ def test_the_instances_list_filters_by_project(world, client):
     engine.start(
         w.owner, w.process, business_key="Outside", responsibilities={"executor": f"user:{w.owner.pk}"}
     )
-    client.force_login(w.owner)
+    client.force_login(w.operator)  # on the team: the project is offered
     url = reverse("management:process-instance-list")
     page = client.get(url).content.decode()
     assert "Outside" in page and "Product X" in page and "PRJ-1 · Rollout" in page
     page = client.get(url, {"project": str(w.project.pk)}).content.decode()
     assert "Outside" not in page and "Product X" in page
+    client.force_login(w.owner)  # reads the process, off the team: lists the run, not the project
+    page = client.get(url).content.decode()
+    assert "Product X" in page and "PRJ-1 · Rollout" not in page
+
+
+def test_the_tab_reads_the_same_queries_however_many_runs_it_lists(world, client):
+    w = world
+    begin(w)
+    client.force_login(w.manager)
+    with CaptureQueriesContext(connection) as one:
+        client.get(tab(w))
+    for n in range(3):
+        begin(w, business_key=f"Product {n}")
+    with CaptureQueriesContext(connection) as four:
+        page = client.get(tab(w)).content.decode()
+    assert page.count("Change who performs") == 4
+    assert len(four) == len(one)
+
+
+def test_choosing_another_process_reloads_the_start_form(world, actors, client):
+    w = world
+    other = another(w.process, "BPX")
+    available(actors, other, model(w.template, prepare="owner"))
+    client.force_login(w.manager)
+    page = client.get(start_url(w)).content.decode()
+    assert '<select class="ui-select" id="heading-choice" name="process" required>' in page
+    assert "Choose the process to start." in page and "Executor" not in page
+    page = client.get(start_url(w), {"process": str(w.process.pk)}).content.decode()
+    assert f'<option value="{w.process.pk}" selected>' in page and "Executor" in page

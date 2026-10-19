@@ -58,14 +58,6 @@ def holder_choices(item, team):
     return [(default, pool_label(default))] + team if default else [("", "—")] + team
 
 
-def can_act(user, instance):
-    """Who changes who performs and cancels a project instance: the project manager or the process
-    operators (the engine checks it again)."""
-    return can_manage_project(user, instance.project, action="execute") or engine.can_start_manually(
-        user, instance.process
-    )
-
-
 @login_required
 def project_process_list(request: HttpRequest, pk) -> HttpResponse:
     project = project_for_request(request, pk)
@@ -83,7 +75,7 @@ def project_process_list(request: HttpRequest, pk) -> HttpResponse:
     )
     open_tasks = Counter(
         ProcessToken.objects.filter(
-            pk__in=[pk for pk in open_tokens.values_list("source_object_id", flat=True)]
+            pk__in=list(open_tokens.values_list("source_object_id", flat=True))
         ).values_list("instance_id", flat=True)
     )
     incidents = defaultdict(list)
@@ -93,6 +85,10 @@ def project_process_list(request: HttpRequest, pk) -> HttpResponse:
         incidents[instance_id].append(ProcessIncident.Kind(kind).label)
     in_force = {}
     team = team_choices(project) if running else []
+    # Who changes who performs and cancels a run: the project manager or its process's operators (the engine
+    # checks it again).
+    manages = can_manage_project(request.user, project, action="execute")
+    operates, choices = {}, {}
     for instance in instances:
         process = instance.process
         if process.pk not in in_force:
@@ -103,16 +99,23 @@ def project_process_list(request: HttpRequest, pk) -> HttpResponse:
         )  # a newer version was adopted since it started
         instance.open_tasks = open_tasks.get(instance.pk, 0)
         instance.incident_kinds = sorted(set(incidents.get(instance.pk, [])))
-        instance.can_act = instance.state == RUNNING and can_act(request.user, instance)
+        if instance.state == RUNNING and not manages and process.pk not in operates:
+            operates[process.pk] = engine.can_start_manually(request.user, process)
+        instance.can_act = instance.state == RUNNING and (manages or operates[process.pk])
         if instance.can_act:
+            declared = engine.declared_responsibilities(instance.deployment.graph)
+            if instance.deployment_id not in choices:  # once per version: a pool's name is a query
+                choices[instance.deployment_id] = {
+                    key: holder_choices(item, team) for key, item in declared.items()
+                }
             instance.responsibility_fields = [
                 {
                     "key": key,
                     "name": item["name"],
-                    "choices": holder_choices(item, team),
+                    "choices": choices[instance.deployment_id][key],
                     "current": instance.responsibilities.get(key) or item.get("default") or "",
                 }
-                for key, item in engine._declared(instance.deployment.graph).items()
+                for key, item in declared.items()
             ]
     startable = engine.project_processes(request.user, project).exists()
     return render(
@@ -161,7 +164,7 @@ class ProjectStartForm(FieldlessErrorsMixin, forms.Form):
             parent.initial = open_deliveries[0].pk
         team = team_choices(project)
         self.responsibilities = []
-        for key, item in engine._declared(deployment.graph).items():
+        for key, item in engine.declared_responsibilities(deployment.graph).items():
             name = f"resp_{key}"
             self.fields[name] = forms.ChoiceField(
                 label=item["name"],
@@ -197,11 +200,14 @@ def project_process_start(request: HttpRequest, pk) -> HttpResponse:
         "title": gettext("Start process"),
         "cancel_url": reverse("management:project-processes", args=[project.pk]),
         # Choosing another process reloads the form with its responsibilities and fields.
-        "heading_links": [
-            {"url": f"{request.path}?process={row.pk}", "label": f"{row.code} · {row.name}"}
-            for row in processes
-            if row is not process
-        ],
+        "heading_choice": {
+            "name": "process",
+            "label": gettext("Process"),
+            "value": str(process.pk) if process else "",
+            "choices": [(str(row.pk), f"{row.code} · {row.name}") for row in processes],
+        }
+        if len(processes) > 1
+        else None,
     }
     if process is None:
         description = (

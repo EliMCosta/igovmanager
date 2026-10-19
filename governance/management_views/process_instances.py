@@ -48,7 +48,7 @@ from governance.services.bpms_compile import project_problems
 from governance.services.grc_journey import journey_url
 from governance.services.institutional_risks import visible_risks
 from work.forms import add_custom_value_fields, pop_custom_values
-from work.models import Project, Task, TaskTemplate
+from work.models import Task, TaskTemplate
 from work.permissions import (
     can_manage_project,
     can_view_project_summary,
@@ -211,8 +211,8 @@ def execution_context(user, process):
             "summary": bpms_summary.describe(deployment.graph, unit=process.unit) if deployment else None,
             # The owner offers the version in force to projects, once it can run in one.
             "project_use": {
-                "owner": user.pk == process.owner_id,
-                "problems": project_problems(live.graph),
+                "owner": (owner := user.pk == process.owner_id),
+                "problems": project_problems(live.graph) if owner else [],
             }
             if live
             else None,
@@ -229,7 +229,12 @@ def instance_list(request: HttpRequest) -> HttpResponse:
     processes = ITProcess.objects.filter(pk__in=visible.values("process_id")).order_by("code")
     tests = [("real", gettext("Real runs")), ("test", gettext("Test runs"))]
     incidents = [("open", gettext("With open incidents"))]
-    projects = Project.objects.filter(pk__in=visible.values("project_id")).order_by("code")
+    # A process reader lists the runs of projects they don't see: only the projects they see are offered.
+    projects = (
+        project_queryset_for_user(request.user, detail=True)
+        .filter(pk__in=visible.values("project_id"))
+        .order_by("code")
+    )
     values = {
         key: request.GET.get(key, "").strip()
         for key in ("q", "process", "project", "state", "test", "incident")
@@ -592,9 +597,10 @@ def project_use(request: HttpRequest, pk) -> HttpResponse:
     if enable and (problems := project_problems(live.graph)):
         raise ValidationError(problems)
     with transaction.atomic():
-        # The deployment refuses save(): it is immutable but for this flag.
-        ProcessDeployment.objects.filter(pk=live.pk).update(project_use=enable)
+        # The audit lock before the row (lock order). The deployment refuses save(): it is immutable but for
+        # this flag.
         record_transition(live, request.user, "BPMS_PROJECT_USE_CHANGED", metadata={"project_use": enable})
+        ProcessDeployment.objects.filter(pk=live.pk).update(project_use=enable)
     messages.success(
         request,
         gettext("The version in force is available for projects.")
