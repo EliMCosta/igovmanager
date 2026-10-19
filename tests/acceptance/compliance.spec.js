@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { csrfToken, endsWith, expectManagementHome, expectPage, login, releaseControl, resetSession } = require("./helpers");
+const { csrfToken, endsWith, expectManagementHome, expectPage, localDate, login, releaseControl, resetSession } = require("./helpers");
 
 test.use({ actionTimeout: 10000 });
 

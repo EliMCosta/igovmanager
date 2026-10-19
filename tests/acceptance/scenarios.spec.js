@@ -4,6 +4,7 @@ const {
   apiList,
   csrfToken,
   endsWith,
+  localDate,
   login,
   paginatedResults,
   releaseControl,
@@ -189,6 +190,8 @@ test("approved planning passes editorial publication in the browser", async ({ p
 
 test("contract review supports creation, editing, return, and independent approval", async ({
   page,
+  browser,
+  baseURL,
 }) => {
   const suffix = Date.now().toString(36);
   await login(page, "elena.contratos");
@@ -230,67 +233,78 @@ test("contract review supports creation, editing, return, and independent approv
   );
   expect(editedContract.notes).toContain("created and edited");
 
-  const review = await apiMutation(
-    page,
-    "post",
-    "/api/v1/portfolio/contracts/performance-reviews/",
-    {
-      contract: contract.id,
-      kind: "PERIODIC",
-      period_start: `${new Date().getFullYear()}-01-01`,
-      period_end: `${new Date().getFullYear()}-01-31`,
-      summary: "Contract inspection created by Playwright.",
-      gross_amount: "1000.00",
-      recommendation: "ACCEPT",
-      evidence_url: "https://evidence.example.invalid/playwright-contract",
-      measurements: [],
-    },
-    201,
-  );
-  const submitted = await apiMutation(
-    page,
-    "post",
-    `/api/v1/portfolio/contracts/performance-reviews/${review.id}/submit/`,
-    { reviewer: seedReview.reviewer },
-  );
-  expect(submitted.state).toBe("REVIEW");
+  // The review itself goes through the contract page, each person in their own browser context.
+  const detail = `/manage/portfolio/contracts/${contract.id}/`;
+  const task = `Monitoring record · PW-${suffix}`;
+  const reviewRow = (current) =>
+    current.locator("#contract-monitoring tbody tr:not(.workflow-note-row)").first();
+  const sendForReview = async (current) => {
+    const row = reviewRow(current);
+    await row.locator("summary", { hasText: "Send for review" }).click();
+    await row.locator('select[name="reviewer"]').selectOption(String(seedReview.reviewer));
+    await row.getByRole("button", { name: "Send for review", exact: true }).click();
+    await expect(reviewRow(current)).toContainText("In review");
+  };
+  const inbox = async (current) => {
+    await current.goto("/manage/tasks/");
+    return current.locator("main");
+  };
 
-  const csrf = await csrfToken(page);
+  await page.goto(detail);
+  await page.getByRole("link", { name: "New monitoring record", exact: true }).click();
+  await page.locator("#id_kind").selectOption("PERIODIC");
+  await (await reveal(page.locator("#id_summary"))).fill("Contract inspection created by Playwright.");
+  await (await reveal(page.locator("#id_gross_amount"))).fill("1000.00");
+  await (await reveal(page.locator("#id_recommendation"))).selectOption("ACCEPT");
+  await (await reveal(page.locator("#id_evidence_url"))).fill("https://evidence.example.invalid/playwright-contract");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Monitoring record saved as draft." })).toBeVisible();
+  await expect(reviewRow(page)).toContainText("Draft");
+
+  await reviewRow(page).getByRole("link", { name: "Edit", exact: true }).click();
+  await (await reveal(page.locator("#id_gross_amount"))).fill("1200.00");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(reviewRow(page)).toContainText("1,200.00");
+
+  await sendForReview(page);
+  // Whoever prepared it is not offered the decision, and the server refuses it anyway.
+  await expect(reviewRow(page).getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+  const review = (await apiList(page, "/api/v1/portfolio/contracts/performance-reviews/")).find(
+    (item) => item.contract === contract.id,
+  );
   const selfApproval = await page.request.post(
     `/api/v1/portfolio/contracts/performance-reviews/${review.id}/approve/`,
-    { data: {}, headers: { "X-CSRFToken": csrf } },
+    { data: {}, headers: { "X-CSRFToken": await csrfToken(page) } },
   );
   expect([400, 403]).toContain(selfApproval.status());
 
-  await resetSession(page);
-  await login(page, "joao.multifuncao");
-  const returned = await apiMutation(
-    page,
-    "post",
-    `/api/v1/portfolio/contracts/performance-reviews/${review.id}/return/`,
-    { reason: "Attach the inspection calculation worksheet." },
-  );
-  expect(returned.state).toBe("RETURNED");
+  const reviewerContext = await browser.newContext({ locale: "en-US", baseURL });
+  try {
+    const reviewer = await reviewerContext.newPage();
+    reviewer.on("dialog", (dialog) => dialog.accept());
+    await login(reviewer, "joao.multifuncao");
+    await expect(await inbox(reviewer)).toContainText(task);
+    await reviewer.goto(detail);
+    const row = reviewRow(reviewer);
+    await row.locator("summary", { hasText: "Return" }).click();
+    await row.getByLabel("Reason for return").fill("Attach the inspection calculation worksheet.");
+    await row.getByRole("button", { name: "Confirm return", exact: true }).click();
+    await expect(reviewRow(reviewer)).toContainText("Returned");
+    await expect(await inbox(reviewer)).not.toContainText(task);
 
-  await resetSession(page);
-  await login(page, "elena.contratos");
-  await apiMutation(
-    page,
-    "post",
-    `/api/v1/portfolio/contracts/performance-reviews/${review.id}/submit/`,
-    {
-      reviewer: seedReview.reviewer,
-    },
-  );
-  await resetSession(page);
-  await login(page, "joao.multifuncao");
-  const approved = await apiMutation(
-    page,
-    "post",
-    `/api/v1/portfolio/contracts/performance-reviews/${review.id}/approve/`,
-    {},
-  );
-  expect(approved.state).toBe("APPROVED");
+    await page.goto(detail);
+    await expect(page.locator("#contract-monitoring")).toContainText("Attach the inspection calculation worksheet.");
+    await expect(await inbox(page)).toContainText(task);
+    await page.goto(detail);
+    await sendForReview(page);
+
+    await reviewer.goto(detail);
+    await reviewRow(reviewer).getByRole("button", { name: "Approve", exact: true }).click();
+    await expect(reviewRow(reviewer)).toContainText("Approved");
+    await expect(await inbox(reviewer)).not.toContainText(task);
+  } finally {
+    await reviewerContext.close();
+  }
 });
 
 test("continuity supports return and segregated decisions", async ({
