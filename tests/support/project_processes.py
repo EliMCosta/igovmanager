@@ -22,9 +22,9 @@ def pool():
     return f"role:{AccessRole.objects.get(pk='BPM_TEST').id}"
 
 
-def model(template, *, prepare="binding:executor", **extra):
+def model(template, *, prepare="binding:executor", after=(), **extra):
     """Prepare (the executor, due in two working days) → Review (the reviewer, someone other than who
-    prepared, the verdict its decision) → end."""
+    prepared, the verdict its decision) → ``after`` → end."""
     responsibilities = (
         "<bpmn:extensionElements>"
         '<govtic:responsibility key="executor" name="Executor" />'
@@ -53,6 +53,7 @@ def model(template, *, prepare="binding:executor", **extra):
                 govtic__separateFrom="UT-0002",
                 govtic__decision="verdict",
             ),
+            *after,
             ("endEvent", "EE-0099"),
         )
     )

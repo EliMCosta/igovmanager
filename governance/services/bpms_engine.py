@@ -14,6 +14,7 @@ import time
 from contextvars import ContextVar
 from datetime import timedelta
 from time import monotonic
+from types import SimpleNamespace
 from uuid import UUID
 
 import httpx
@@ -35,6 +36,7 @@ from core.audit import digest as audit_digest
 from core.forms import person_label
 from core.models import (
     AccessRole,
+    AuditEvent,
     BackgroundJob,
     Capability,
     CapabilityCode,
@@ -64,7 +66,14 @@ from governance.release_models import ReleaseStage
 from governance.services import bpm, bpms_events, bpms_plan, bpms_projection
 from governance.services.bpm_steps import step_predecessors
 from governance.services.bpmn_ids import display_code
-from governance.services.bpms_compile import BINDING, message_waits, profile, project_problems, start_due
+from governance.services.bpms_compile import (
+    BINDING,
+    element_label,
+    message_waits,
+    profile,
+    project_problems,
+    start_due,
+)
 from governance.services.bpms_compile import _performer as performer_problem
 from governance.services.bpms_expr import (
     CYCLE,
@@ -83,7 +92,16 @@ from work.adapters import SourceTaskSpec
 from work.custom_fields import _value as _field_value
 from work.custom_fields import clean_custom_values, definitions
 from work.flow_types import get_flow_type
-from work.models import Project, ProjectStatus, Task, TaskOrigin, TaskStatus, TaskStructure, TaskTemplate
+from work.models import (
+    TERMINAL_PROJECT_STATUSES,
+    Project,
+    ProjectStatus,
+    Task,
+    TaskOrigin,
+    TaskStatus,
+    TaskStructure,
+    TaskTemplate,
+)
 from work.permissions import (
     can_manage_project,
     can_view_task,
@@ -306,6 +324,7 @@ def start(
     if blocker:
         raise ValidationError(blocker)
     responsibilities = _check_responsibilities(responsibilities, deployment)
+    project = parent = None
     events = deployment.triggers.filter(kind=Starts.EVENT, element_id=element_id)
     trigger = subject is not None and events.filter(object_type=subject._meta.label_lower).first()
     if trigger:
@@ -313,11 +332,17 @@ def start(
         if refusal := _unlike(trigger, subject) or _refusal(trigger, process, subject, values):
             raise ValidationError(refusal)
         variables, business_key = _record_variables(values), str(subject.pk)
+        if not is_test:  # as the event would: a project event's instance is its project's
+            project, parent, refusal = _event_project(trigger, process, subject, actor, manual=True)
+            if refusal:
+                raise ValidationError(refusal)
+            if project is not None:
+                responsibilities = _check_responsibilities(responsibilities, deployment, project)
     elif subject is not None:  # the version that starts (a pilot) may start otherwise at this event
         raise ValidationError(_("This start event does not start the process for records of this type."))
     else:
         element_id, variables = _manual_start(deployment, element_id, variables)
-    return _start_at(
+    instance = _start_at(
         deployment,
         element_id,
         actor=actor,
@@ -327,7 +352,11 @@ def start(
         subject=subject,
         responsibilities=responsibilities,
         target_date=target_date,
+        project=project,
+        project_parent=parent,
     )
+    _project_started(instance, actor)
+    return instance
 
 
 def _manual_start(deployment, element_id, variables):
@@ -375,11 +404,14 @@ def can_start_in_project(user, process, project) -> str:
     in force is available for projects, when the project unit is in the process unit line."""
     if not can_manage_project(user, project, action="execute"):
         return _("Only the project manager can start processes in this project.")
-    return _project_deployment(process, project)[1]
+    deployment, blocker = _project_deployment(process, project)
+    if not blocker and not person_starts(deployment):
+        return _("This process starts only on project events, not by a person.")
+    return blocker
 
 
 def project_processes(user, project):
-    """The processes ``user`` may start in ``project`` (``can_start_in_project``), as one query; the version
+    """The processes ``user`` may start in ``project`` (``can_start_in_project``), in two queries; the version
     toggle refuses one with ``project_problems``, which ``start_in_project`` checks again."""
     if project.status not in OPEN_PROJECT or not can_manage_project(user, project, action="execute"):
         return m.ITProcess.objects.none()
@@ -390,7 +422,12 @@ def project_processes(user, project):
         line = Q(unit_id__in=unit_line(project.unit_id))  # whose line holds the project unit, both ways
     else:
         line = Q(unit_id__in=[unit for unit, parent in unit_tree().parent.items() if not parent])
-    return m.ITProcess.objects.filter(line, Exists(available), lifecycle=m.Lifecycle.ACTIVE)
+    found = m.ITProcess.objects.filter(line, Exists(available), lifecycle=m.Lifecycle.ACTIVE)
+    # Only those a person starts: a version started on project events alone is not offered.
+    graphs = m.ProcessDeployment.objects.filter(
+        process__in=found, revision=_in_force(OuterRef("process")), project_use=True
+    ).values_list("process_id", "graph")
+    return found.filter(pk__in=[pk for pk, graph in graphs if person_starts(SimpleNamespace(graph=graph))])
 
 
 def _fixed_people(graph, process, actor):
@@ -1273,11 +1310,12 @@ def _refusal(trigger, process, record, values):
 
 
 def _unlike(trigger, record):
-    """Why a record started by hand is not one its event describes, or "": it has the person or the state its
-    event names (any record was created), and a date event needs its date and skips an ended record as the
-    daily job does, but not one whose day is past: a recovery may come late."""
+    """Why a record started by hand is not one its event describes, or "": it has the person, the state or the
+    project moment its event names (any record was created), and a date event needs its date and skips an
+    ended record as the daily job does, but not one whose day is past: a recovery may come late."""
     kind, _sep, rest = trigger.message_name.partition(":")
-    if kind in {"received", "state"} and not bpms_events.holds(
+    moments = {"received", "state", *bpms_events.CATALOG[trigger.object_type].reached}
+    if kind in moments and not bpms_events.holds(
         trigger.object_type, trigger.message_name, serialize_instance(record)
     ):
         return _("The record does not match the event: %(event)s.") % {
@@ -1316,16 +1354,85 @@ def _triggered(payload):
     values = bpms_events.payload(trigger.object_type, record, trigger.filter.get("template"))
     if refusal := _refusal(trigger, process, record, values):
         return {"skipped": refusal}
+    actor = get_user_model().objects.filter(pk=payload["actor"]).first()
+    project, parent, refusal = _event_project(trigger, process, record, actor)
+    if refusal:
+        logger.info("Process %s skipped a project event of %s: %s", process.pk, record.pk, refusal)
+        return {"skipped": refusal}
     instance = _start_at(
         trigger.deployment,
         trigger.element_id,
-        actor=get_user_model().objects.filter(pk=payload["actor"]).first(),
+        actor=actor,
         variables=_record_variables(values),
         business_key=str(record.pk),
         subject=record,
         key=key,
+        project=project,
+        project_parent=parent,
     )
+    _project_started(instance, actor)
     return {"instance": str(instance.pk)}
+
+
+def _project_started(instance, actor):
+    if instance.project_id:
+        record_project(
+            instance.project,
+            actor,
+            "PROCESS_STARTED",
+            format_lazy(
+                gettext_lazy("Process {value0} started: {value1}"),
+                value0=instance.process.name,
+                value1=instance.title,
+            ),
+            metadata={"instance": str(instance.pk), "process": str(instance.process_id)},
+        )
+
+
+def _event_project(trigger, process, record, actor, *, manual=False):
+    """(project, delivery, refusal) of a start on a project event. The instance is the event's project's when
+    the version in force is available for projects: under the completed delivery, the milestone's delivery or,
+    in a project that is not agile, its first open delivery (else its first one). Without that mark, or for
+    another event, it is an ordinary one (None, None, ""). A project it can't start in (closed or paused, out
+    of the process unit line), a team lacking its fixed performers, or a delivery or milestone that already
+    started the process there (its own tasks reopen and complete the delivery again) refuse it; an operator's
+    start for the record (``manual``) is refused only by one still open or completed. An empty delivery the
+    project closed with itself is no delivery completed: it starts nothing, of any kind."""
+    if not bpms_events.project_bound(trigger.object_type, trigger.message_name):
+        return None, None, ""
+    project_id = record.pk if trigger.object_type == "work.project" else record.project_id
+    # Locked after the graph and the process, as a start by the manager does.
+    project = Project.objects.select_for_update().filter(pk=project_id).first() if project_id else None
+    if (
+        trigger.message_name == "delivered"
+        and project is not None
+        and project.status in TERMINAL_PROJECT_STATUSES
+        and not record.children.exists()
+    ):
+        return None, None, _("The delivery was closed with its project.")
+    deployment = live_deployment(process)
+    if project is None or deployment is None or not deployment.project_use:
+        return None, None, ""
+    if blocker := _project_deployment(process, project)[1]:
+        return None, None, blocker
+    if problem := _team_problem(deployment.graph, process, project, actor or process.owner):
+        return None, None, problem
+    earlier = process.instances.filter(project=project, subject_id=str(record.pk))
+    if manual:
+        earlier = earlier.filter(state__in=(*OPEN_STATES, ProcessInstance.State.COMPLETED))
+    if trigger.object_type == "work.task" and earlier.exists():
+        return None, None, _("This record already started this process in its project.")
+    parent = record if trigger.message_name == "delivered" else getattr(record, "parent", None)
+    if parent is None and not project.is_agile:
+        deliveries = project.tasks.filter(structure_type=TaskStructure.PACKAGE, parent__isnull=True).exclude(
+            status=TaskStatus.CANCELLED
+        )
+        order = ("position", "pk")
+        parent = (
+            deliveries.exclude(status=TaskStatus.DONE).order_by(*order).first()
+            or deliveries.order_by(*order).first()
+        )
+    return project, parent, ""
 
 
 def _record_variables(values):
@@ -2861,7 +2968,137 @@ def _update_record(token, params):
     return None
 
 
-SERVICES = {"set": _set, "notify": _notify, "createTask": _create_task, "updateRecord": _update_record}
+# Module actions --------------------------------------------------------------------------------
+# Each is a module's own operation, run as the person who performed the decision step ``performedBy`` names,
+# through the module's service and its permission checks: the process owner lends no rights. To add one:
+# a function here calling ``_effect``, its name in SERVICES and ``bpms_compile.EFFECTS`` (with its required
+# parameters), its panel entries (frontend/bpm-properties.js) and its line in the docs.
+
+
+def _effect(token, params, action, change):
+    """Runs ``change(performer, values)`` as whoever performed ``params["performedBy"]`` in the instance; a
+    test run changes nothing. Its key ``bpms-effect:<token>``, recorded (audited) before the module is called
+    and rolled back with a refusal, keeps one change per token."""
+    instance = token.instance
+    step = params["performedBy"]
+    node = _graph(token)["nodes"].get(step) or {}
+    label = element_label(step, node.get("name"))
+    done = (
+        instance.tokens.filter(element_id=step, performed_by__isnull=False)
+        .select_related("performed_by")
+        .order_by("-entered_at", "-pk")
+        .first()
+    )
+    if done is None:
+        raise ValidationError(
+            _("No one has performed %(element)s in this instance yet.") % {"element": label}
+        )
+    performer = done.performed_by
+    if not performer.is_active:
+        raise ValidationError(
+            _("%(person)s, who performed %(element)s, is no longer active.")
+            % {"person": person_label(performer), "element": label}
+        )
+    if instance.is_test:
+        return DRY_RUN
+    key = f"bpms-effect:{token.pk}"
+    if AuditEvent.objects.filter(
+        object_type=ProcessInstance._meta.label_lower,
+        object_id=str(instance.pk),
+        action="WORKFLOW_BPMS_EFFECT",
+        metadata__key=key,
+    ).exists():
+        return None
+    record_transition(
+        instance, performer, "BPMS_EFFECT", metadata={"key": key, "action": action, "element": step}
+    )
+    reset = audit_actor_id.set(performer.pk)  # the module's own audited writes are the performer's
+    try:
+        return change(performer, _scope_values(instance))
+    finally:
+        audit_actor_id.reset(reset)
+
+
+def _uuid(text):
+    try:
+        return UUID(as_text(text).strip())
+    except ValueError:
+        return None
+
+
+def _mark_milestone_done(token, params):
+    """Marks done the milestone (not cancelled) of the instance's project named by its title (any case) or id."""
+    project = token.instance.project
+    if project is None:
+        raise ValidationError(_("Mark milestone done runs only in a process instance of a project."))
+
+    def change(performer, values):
+        wanted = as_text(value(params["milestone"], values)).strip()
+        milestones = project.tasks.filter(structure_type=TaskStructure.MILESTONE).exclude(
+            status=TaskStatus.CANCELLED
+        )
+        named = Q(title__iexact=wanted) | (Q(pk=found) if (found := _uuid(wanted)) else Q())
+        matches = list(milestones.filter(named)[:2])
+        if len(matches) != 1:
+            message = (
+                _("The project has no milestone “%(milestone)s”.")
+                if not matches
+                else _("Several milestones of the project are called “%(milestone)s”.")
+            )
+            raise ValidationError(message % {"milestone": wanted})
+        if matches[0].status == TaskStatus.DONE:
+            return None
+        justification = _text(params, "justification", values) or _("Closed by the process %(code)s.") % {
+            "code": token.instance.process.code
+        }
+        transition_task(actor=performer, task=matches[0], action="done", justification=justification)
+        return None
+
+    return _effect(token, params, "markMilestoneDone", change)
+
+
+def _accept_release_delivery(token, params):
+    """Accepts a release delivery through the releases module: the one ``delivery`` names (an id), else the
+    release delivery, not yet accepted, of the project delivery the instance works under."""
+    from governance.services.releases import accept_delivery
+    from work.release_models import ReleaseDelivery
+
+    instance = token.instance
+    project = instance.project
+
+    def change(performer, values):
+        deliveries = ReleaseDelivery.objects.select_related("contribution")
+        if params.get("delivery"):
+            found = _uuid(value(params["delivery"], values))
+            delivery = deliveries.filter(pk=found).first() if found else None
+        elif project is not None and instance.project_parent_id:
+            matches = list(
+                deliveries.filter(
+                    contribution__project=project,
+                    task_id=instance.project_parent_id,
+                    accepted_at__isnull=True,
+                )[:2]
+            )
+            delivery = matches[0] if len(matches) == 1 else None
+        else:
+            delivery = None
+        if delivery is None or (project is not None and delivery.contribution.project_id != project.pk):
+            raise ValidationError(_("No release delivery of this project to accept was found."))
+        if delivery.accepted_at is None:
+            accept_delivery(actor=performer, delivery=delivery, notes=_text(params, "notes", values))
+        return None
+
+    return _effect(token, params, "acceptReleaseDelivery", change)
+
+
+SERVICES = {
+    "set": _set,
+    "notify": _notify,
+    "createTask": _create_task,
+    "updateRecord": _update_record,
+    "markMilestoneDone": _mark_milestone_done,
+    "acceptReleaseDelivery": _accept_release_delivery,
+}
 
 
 def _service(token, node):

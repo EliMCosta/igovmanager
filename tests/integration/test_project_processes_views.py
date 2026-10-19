@@ -231,7 +231,7 @@ def test_a_version_that_cannot_run_in_a_project_is_not_offered(world, actors, cl
     client.force_login(w.owner)
     page = client.get(reverse("management:process-detail", args=[other.pk])).content.decode()
     assert "This version can't run in projects:" in page
-    assert "The process can run in a project only with a start by a person." in page
+    assert "The process can run in a project only with a start by a person or on a project event." in page
     assert 'disabled aria-describedby="project-use-problems"' in page
     url = reverse("management:process-project-use", args=[other.pk])
     client.post(url, {"enable": "1"}, HTTP_REFERER=url)

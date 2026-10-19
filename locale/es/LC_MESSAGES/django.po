@@ -70869,8 +70869,8 @@ msgstr "Dé un nombre a la responsabilidad “%(key)s”."
 msgid "The default of the responsibility “%(key)s” is a role or a capability."
 msgstr "El valor predeterminado de la responsabilidad “%(key)s” es un rol o una capacidad."
 
-msgid "The process can run in a project only with a start by a person."
-msgstr "El proceso solo puede ejecutarse en un proyecto con un inicio por una persona."
+msgid "The process can run in a project only with a start by a person or on a project event."
+msgstr "El proceso solo puede ejecutarse en un proyecto con un inicio por una persona o por un evento del proyecto."
 
 #, python-format
 msgid "Set when starting: %(name)s"
@@ -71564,8 +71564,69 @@ msgstr "Este proceso no se ejecuta para este tipo de registro."
 msgid "Only a process whose version in force is a list of steps runs for a record."
 msgstr "Solo un proceso cuya versión vigente es una lista de etapas se ejecuta para un registro."
 
+msgid "Project · delivery completed"
+msgstr "Proyecto · entrega completada"
+
+msgid "Project · milestone reached"
+msgstr "Proyecto · hito alcanzado"
+
+msgid "This record already started this process in its project."
+msgstr "Este registro ya inició este proceso en su proyecto."
+
+#, python-format
+msgid "No one has performed %(element)s in this instance yet."
+msgstr "Nadie ha realizado %(element)s en esta instancia todavía."
+
+#, python-format
+msgid "%(person)s, who performed %(element)s, is no longer active."
+msgstr "%(person)s, que realizó %(element)s, ya no está activo."
+
+msgid "Mark milestone done runs only in a process instance of a project."
+msgstr "Completar hito solo se ejecuta en una instancia de proceso de un proyecto."
+
+#, python-format
+msgid "The project has no milestone “%(milestone)s”."
+msgstr "El proyecto no tiene el hito “%(milestone)s”."
+
+#, python-format
+msgid "Several milestones of the project are called “%(milestone)s”."
+msgstr "Varios hitos del proyecto se llaman “%(milestone)s”."
+
+msgid "No release delivery of this project to accept was found."
+msgstr "No se encontró ninguna entrega del lanzamiento de este proyecto para aceptar."
+
+msgid "Mark milestone done"
+msgstr "Completar hito"
+
+msgid "Accept release delivery"
+msgstr "Aceptar entrega del lanzamiento"
+
+msgid "The action runs as the person who performed this step, with that person's own permissions."
+msgstr "La acción se ejecuta como la persona que realizó este paso, con los permisos de esa persona."
+
+msgid "The milestone's title in the project; {name} inserts a value."
+msgstr "El título del hito en el proyecto; {name} inserta un valor."
+
+msgid "The release delivery id; empty means the one of the project delivery the process works under."
+msgstr "El id de la entrega del lanzamiento; vacío indica la de la entrega del proyecto bajo la que trabaja el proceso."
+
+msgid "Project delivery completed"
+msgstr "Entrega del proyecto completada"
+
+msgid "Project milestone reached"
+msgstr "Hito del proyecto alcanzado"
+
+msgctxt "audit action"
+msgid "Module action run"
+msgstr "Acción de módulo ejecutada"
+
 msgid "No process runs for this kind of record by default, so its flow cannot be started yet."
 msgstr "Ningún proceso se ejecuta de forma predeterminada para este tipo de registro, así que su flujo aún no se puede iniciar."
 
 msgid "Every step of the process becomes a task now, with planned dates; later steps are rescheduled as earlier ones finish."
 msgstr "Cada etapa del proceso se convierte ahora en una tarea, con fechas planificadas; las etapas siguientes se reprograman a medida que terminan las anteriores."
+msgid "This process starts only on project events, not by a person."
+msgstr "Este proceso solo se inicia con eventos del proyecto, no por una persona."
+
+msgid "The delivery was closed with its project."
+msgstr "La entrega se cerró con su proyecto."

@@ -207,6 +207,21 @@ EDITOR_TEXTS = (
     gettext_noop("Decision field"),
     gettext_noop("Evidence required"),
     gettext_noop("Must be someone other than who performed"),
+    gettext_noop("Mark milestone done"),
+    gettext_noop("Accept release delivery"),
+    gettext_noop("Performed by"),
+    gettext_noop(
+        "The action runs as the person who performed this step, with that person's own permissions."
+    ),
+    gettext_noop("Milestone"),
+    gettext_noop("The milestone's title in the project; {name} inserts a value."),
+    gettext_noop("Release delivery"),
+    gettext_noop(
+        "The release delivery id; empty means the one of the project delivery the process works under."
+    ),
+    gettext_noop("Acceptance notes"),
+    gettext_noop("Project delivery completed"),
+    gettext_noop("Project milestone reached"),
     # The library's own texts, as its translate service receives them.
     # The palette and the context pad.
     gettext_noop("Activate hand tool"),
