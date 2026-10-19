@@ -184,6 +184,33 @@ def test_the_manager_plans_a_step_on_the_gantt_and_the_schedule_simulation(world
     assert prepare.source_snapshot["dates_by_project"]
 
 
+@pytest.mark.parametrize("path", ["gantt", "simulation"])
+def test_a_step_the_projects_scheduling_moves_along_keeps_the_projects_dates(world, path):
+    w = world
+    prepare = task_at(begin(w), "Prepare")
+    inputs = task_for(w.manager, w.project, "Gather inputs", parent=w.delivery, scheduling_mode="MANUAL")
+    Task.objects.filter(pk=inputs.pk).update(start_date=prepare.start_date, due_date=prepare.start_date)
+    inputs.refresh_from_db()
+    # A step is scheduled by hand, so nothing moves it along today; were one automatic, both paths agree.
+    Task.objects.filter(pk=prepare.pk).update(scheduling_mode="AUTO", working_duration=2)
+    save_reviewed_dependency(
+        actor=w.manager, instance=None, predecessor=inputs, successor=prepare, lag=0, dependency_type="FS"
+    )
+    prepare.refresh_from_db()
+    start, due = later(w, inputs, 5)
+    if path == "gantt":
+        op = {"type": "dates", "ref": str(inputs.pk), "start": start, "end": due}
+        apply_gantt(actor=w.manager, project=w.project, token=review(w.manager, w.project, [op])["token"])
+    else:
+        result = simulate_schedule(
+            actor=w.manager, project=w.project, changes={str(inputs.pk): {"start": start, "end": due}}
+        )
+        apply_schedule(actor=w.manager, project=w.project, token=result["token"])
+    prepare.refresh_from_db()
+    assert prepare.start_date > due  # moved along after the task it waits for
+    assert prepare.source_snapshot["dates_by_project"]
+
+
 def test_a_step_waits_for_a_project_task_but_not_for_its_own_process_nor_in_a_loop(world):
     w = world
     instance = begin(w)

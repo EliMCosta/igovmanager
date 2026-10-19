@@ -1135,9 +1135,10 @@ def apply_schedule(*, actor, project, token):
             normalize_task(task, {"start_date": edit["start"], "due_date": edit["end"]})
             task.full_clean()
             task.save()
-        for change in result["changes"]:
+        for change in result["changes"]:  # a process step moved along is the project's too, as on the Gantt
             task = Task.objects.get(pk=change["id"])
-            task.start_date, task.due_date = (
+            set_planned_dates(
+                task,
                 date.fromisoformat(change["start"]) if change["start"] else None,
                 date.fromisoformat(change["end"]) if change["end"] else None,
             )
