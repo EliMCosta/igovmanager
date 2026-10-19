@@ -5,6 +5,7 @@ from datetime import timedelta
 from xml.sax.saxutils import quoteattr
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -392,5 +393,28 @@ def test_an_operator_starts_a_project_event_for_a_record_as_the_event_would(worl
     complete_delivery(w)  # before the process exists: the event was missed
     other = another(w.process, "EVT")
     deployment = available(actors, other, on_event("work.task", "delivered")(w))
-    instance = engine.start(w.owner, other, element_id=deployment.graph["starts"][0], subject=w.delivery)
+    start = deployment.graph["starts"][0]
+    instance = engine.start(w.owner, other, element_id=start, subject=w.delivery)
     assert (instance.project, instance.project_parent) == (w.project, w.delivery)
+    # Once per delivery while that instance is open (or completed); after a cancel it may start again.
+    with pytest.raises(ValidationError, match="already started this process"):
+        engine.start(w.owner, other, element_id=start, subject=w.delivery)
+    engine.cancel(w.owner, instance, reason="Started by mistake")
+    run_jobs()
+    again = engine.start(w.owner, other, element_id=start, subject=w.delivery)
+    assert again != instance and again.project == w.project
+
+
+@pytest.mark.parametrize("project_use", [True, False])
+def test_an_empty_delivery_closed_with_its_project_starts_nothing(world, actors, project_use):
+    w = world
+    other = another(w.process, "EVT")
+    deployment = available(actors, other, on_event("work.task", "delivered")(w))
+    m.ProcessDeployment.objects.filter(pk=deployment.pk).update(project_use=project_use)
+    with acting(w.manager):
+        work.transition_project(actor=w.manager, project=w.project, target_status="COMPLETED")
+    w.delivery.refresh_from_db()
+    assert w.delivery.status == "DONE"  # closed with the project
+    results = run_jobs()
+    assert not other.instances.exists()
+    assert {"skipped": "The delivery was closed with its project."} in results

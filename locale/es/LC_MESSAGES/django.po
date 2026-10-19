@@ -71625,3 +71625,6 @@ msgstr "Ningún proceso se ejecuta de forma predeterminada para este tipo de reg
 
 msgid "This process starts only on project events, not by a person."
 msgstr "Este proceso solo se inicia con eventos del proyecto, no por una persona."
+
+msgid "The delivery was closed with its project."
+msgstr "La entrega se cerró con su proyecto."

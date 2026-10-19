@@ -72190,3 +72190,6 @@ msgstr "Nenhum processo é executado por padrão para este tipo de registro, ent
 
 msgid "This process starts only on project events, not by a person."
 msgstr "Este processo só é iniciado por eventos do projeto, não por uma pessoa."
+
+msgid "The delivery was closed with its project."
+msgstr "A entrega foi encerrada com o seu projeto."
