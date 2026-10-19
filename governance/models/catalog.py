@@ -555,6 +555,9 @@ class ITProcess(TimeStampedUUIDModel):
     default_for_flow_type = models.BooleanField(
         default=False, verbose_name=gettext_lazy("Default process for this kind of record")
     )
+    # Shipped by the platform for its kind of record (``builtin_processes``): it stays in the catalog, running
+    # for that kind; the institution edits its steps and may make another process the default.
+    builtin = models.BooleanField(default=False, editable=False, verbose_name=gettext_lazy("Built-in"))
     # Governance, not dependency: kept out of the topology so impact analysis ignores it.
     managed_services = models.ManyToManyField(
         "governance.Service",
@@ -648,6 +651,13 @@ class ITProcess(TimeStampedUUIDModel):
                     raise ValidationError({"parent": gettext("The process hierarchy cannot contain cycles.")})
                 visited.add(ancestor.pk)
                 ancestor = ancestor.parent
+        if self.builtin and self.pk:
+            if ITProcess.objects.filter(pk=self.pk).exclude(flow_type=self.flow_type).exists():
+                raise ValidationError(
+                    {"flow_type": gettext("A built-in process always runs for its kind of record.")}
+                )
+            if self.lifecycle in {Lifecycle.RETIRING, Lifecycle.RETIRED}:
+                raise ValidationError({"lifecycle": gettext("A built-in process is never retired.")})
         if self.pk:
             previous_unit_id = ITProcess.objects.filter(pk=self.pk).values_list("unit_id", flat=True).first()
             if previous_unit_id and previous_unit_id != self.unit_id:

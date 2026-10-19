@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Project progress and completion" processRef="Process_contract-renewal-project" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-project" isExecutable="false">
-    <bpmn:documentation>Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run leaves the contract renewing until an addendum extends the term.</bpmn:documentation>
+    <bpmn:documentation>Use the flow's planned steps and actual task dates with the institutional calendar. Update projected dates and the projected end, warn the starter and the record's people when the flow becomes at risk or late, and record completion; steps published later on the process do not change a running flow. Completing the flow leaves the contract renewing until an addendum extends the term.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Worker">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_contract_renewal_project_project" name="Reproject the running flow">
-      <bpmn:documentation>Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run leaves the contract renewing until an addendum extends the term.</bpmn:documentation>
+      <bpmn:documentation>Use the flow's planned steps and actual task dates with the institutional calendar. Update projected dates and the projected end, warn the starter and the record's people when the flow becomes at risk or late, and record completion; steps published later on the process do not change a running flow. Completing the flow leaves the contract renewing until an addendum extends the term.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

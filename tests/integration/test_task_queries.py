@@ -343,14 +343,14 @@ def test_manual_manager_authorization_is_bounded_before_pagination(
     grant_work_management(manager)
     Task.objects.bulk_create([Task(title=f"Other person's task {i}", assignee=other) for i in range(40)])
 
-    # Pool steps of flows are decided in SQL too, however many there are.
+    # Pool steps of processes are decided in SQL too, however many there are.
     def pool_steps(start):
         Task.objects.bulk_create(
             [
                 Task(
                     title=f"Pool step {i}",
                     source_managed=True,
-                    source_type="work.flowrun",
+                    source_type="governance.processtoken",
                     source_key=f"pool-step-{i}",
                     required_role_id=Role.CONTRACT_MANAGER,
                 )

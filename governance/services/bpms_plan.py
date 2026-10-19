@@ -1,7 +1,7 @@
 """Planned steps of a list-of-steps instance (``ProcessInstance.planned``): every step's task exists from the
 start, dated by the plan, and the instance's end is projected against its target date.
 
-The scheduling rule is the configurable flows' (``work.flows.plan``): finish to start, in working days of the
+The scheduling rule is the flows' (``work.flows.plan``): finish to start, in working days of the
 project's calendar for a project instance, else the institutional one; a step lasts its planned duration (one
 day without one), a done step keeps its actual dates and an open one starts no earlier than today. Each step's
 task exists from the start unless its performer can't be resolved yet: its token's arrival makes that one.
@@ -22,7 +22,6 @@ from governance.services.bpm_steps import step_predecessors
 from work.adapters import PROJECT_DATES
 from work.flow_models import ScheduleStatus
 from work.flows import (
-    BPMS,
     StepActual,
     StepDefinition,
     plan,
@@ -138,7 +137,8 @@ def reproject(instance_id, *, today=None):
     with transaction.atomic():
         lock_graph()  # graph, then the instance, as the engine
         instance = (
-            ProcessInstance.objects.select_for_update()
+            # Only the instance row: PostgreSQL refuses to lock the nullable side (no project) of the join.
+            ProcessInstance.objects.select_for_update(of=("self",))
             .select_related("deployment", "project")
             .filter(pk=instance_id, planned=True, state=ProcessInstance.State.RUNNING)
             .first()
@@ -167,8 +167,8 @@ SEVERITY = {ScheduleStatus.ON_TRACK: 0, ScheduleStatus.AT_RISK: 1, ScheduleStatu
 
 
 def _notify_status(instance):
-    """An instance run for a record got at risk or late: its starter and the record's people are told, as of a
-    configurable flow (once per status and projected end)."""
+    """An instance run for a record got at risk or late: its starter and the record's people are told (once per
+    status and projected end)."""
     from core.review import notify
     from governance.services.bpms_engine import context_subject, context_type
 
@@ -198,10 +198,9 @@ def _notify_status(instance):
 
 
 def context_start_alerts(*, today=None):
-    """The start alerts (30, 7 and 0 days before the latest start, and once late) of the kinds of record whose
-    flows start on the process engine (``settings.FLOW_ENGINE``): ``work.flows.start_alerts``, with the default
-    process's longest path of steps and safety margin."""
-    return start_alerts(today=today, engine_code=BPMS)
+    """The start alerts (30, 7 and 0 days before the latest start, and once late) of the kinds of record:
+    ``work.flows.start_alerts``, with the default process's longest path of steps and safety margin."""
+    return start_alerts(today=today)
 
 
 def schedule_reprojection(instance_id):

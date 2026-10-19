@@ -25,10 +25,11 @@
 <p class="text-sm text-muted">{% translate "No flow started." %}</p>
 {% endif %}{% if start_blocker %}
 <p class="text-sm text-muted">{{ start_blocker }}</p>
-{% endif %}{% if is_open and not has_templates and bpms %}
-<p class="text-sm">{% translate "No process runs for this kind of record by default, so its flow cannot be started yet." %}</p>
-{% elif is_open and not has_templates %}
-<p class="text-sm">{% translate "No active template exists for this flow type, so it cannot be started yet." %} {% if can_configure %}<a href="{% scope_link %}{% url 'management:flow-template-create' %}?flow_type={{ flow_type.code }}{% endscope_link %}">{% translate "Create a template" %}</a>{% else %}{% translate "Ask an administrator to create one in Settings → Configurable flows." %}{% endif %}
-</p>
+{% endif %}{% if is_open and processes_off %}
+<p class="text-sm">{% translate "Flows of records run as processes, and the processes module is turned off." %}</p>
+{% elif is_open and missing_head %}
+<p class="text-sm">{% blocktranslate with label=flow_type.label unit=missing_head %}{{ label }} flows start once {{ unit }} has a head: the platform then creates their process.{% endblocktranslate %}{% if can_set_head %} <a href="{% scope_link %}{% url 'management:unit-positions' missing_head.pk %}{% endscope_link %}">{% translate "Set the head" %}</a>{% endif %}</p>
+{% elif is_open and not has_default %}
+<p class="text-sm">{% translate "No process runs for this kind of record by default, so its flow cannot be started yet." %} {% if can_configure %}<a href="{% scope_link %}{% url 'management:process-list' %}{% endscope_link %}">{% translate "Set its default process" %}</a>{% else %}{% translate "Whoever manages record flows sets the default process of a kind of record." %}{% endif %}</p>
 {% endif %}{% endif %}{% endif %}
 </section>

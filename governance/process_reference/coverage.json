@@ -444,7 +444,6 @@
     "governance": "task-execution-prepare-reconcile",
     "compliance": "task-execution-prepare-reconcile",
     "operation": "task-execution-prepare-reconcile",
-    "work.flowrun": "procurement-flow-perform-perform",
     "compliance.findingdisposition": "finding-dispositions-decide-decide",
     "compliance.controltestrevision": "control-test-procedures-review-review",
     "compliance.controlexception": "control-exception-decide-1",
@@ -468,7 +467,7 @@
     "work.reconcile": "task-execution-prepare-reconcile",
     "work.deadline_alerts": "task-execution-alerts-alerts",
     "work.routines": "routine-lifecycle-generate-generate",
-    "work.flows": "contract-renewal-project-project",
+    "bpms.reproject": "contract-renewal-project-project",
     "compliance.schedule": "control-assessment-campaign-schedule",
     "compliance.report.generate": "compliance-reports-generate-1",
     "service_management.reviews": "service-practices-schedule-schedule",
@@ -505,8 +504,7 @@
     "bpms.start_timers": "Runtime of executable process models: timer starts; each deployed model documents its own workflow.",
     "bpms.date_starts": "Runtime of executable process models: record date starts; each deployed model documents its own workflow.",
     "bpms.http": "Runtime of executable process models: connector calls; each deployed model documents its own workflow.",
-    "bpms.purge": "Runtime of executable process models: retention of finished instance data; each deployed model documents its own workflow.",
-    "bpms.reproject": "Runtime of executable process models: daily schedule projection of planned steps; each deployed model documents its own workflow."
+    "bpms.purge": "Runtime of executable process models: retention of finished instance data; each deployed model documents its own workflow."
   },
   "internal_exclusions": [
     {

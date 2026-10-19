@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Cancel the flow automatically" processRef="Process_contract-renewal-autocancel" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-autocancel" isExecutable="false">
-    <bpmn:documentation>Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose contract was closed or no longer renews. Closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the run set.</bpmn:documentation>
+    <bpmn:documentation>The daily process job cancels a running flow whose contract was closed, removed or no longer renews; closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the flow set. A cancelled step task does not end the flow.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Worker">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -13,11 +13,11 @@
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Running flow">
-      <bpmn:documentation>All steps cancelled or contract closed.</bpmn:documentation>
+      <bpmn:documentation>Contract closed or renewal ended.</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_contract_renewal_autocancel_autocancel" name="Cancel the flow automatically">
-      <bpmn:documentation>Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose contract was closed or no longer renews. Closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the run set.</bpmn:documentation>
+      <bpmn:documentation>The daily process job cancels a running flow whose contract was closed, removed or no longer renews; closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the flow set. A cancelled step task does not end the flow.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

@@ -6,12 +6,13 @@ from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
+from django.core.management import CommandError
+
 from core.models import AccessRole, AssignmentSource, Capability, Role, RoleAssignment
-from governance.models import PlanningAction, Product
+from governance.models import ITProcess, PlanningAction, Product
+from governance.services import builtin_processes
 from governance.services.planning_solutions import execution_scope_snapshot
 from tests.support.testbed_data._shared import SEED_OPERATOR_USERNAME, SyntheticContext, _text_upload
-from work.flow_models import FlowTemplate, FlowTemplateStep
-from work.flows import save_template
 from work.models import PlanningActionProjectLink
 from work.project_services import create_baseline, save_dependency, save_resource
 from work.scheduling import SchedulePreviewRequired
@@ -751,55 +752,16 @@ def _seed_project_records(context, project, *, delivery, estimated, actual, scop
     )
 
 
-# Default templates let contract managers start renewal and procurement flows from the record.
-FLOW_TEMPLATES = {
-    "contract-renewal": (
-        "Renovação contratual padrão",
-        (
-            ("ASSESS", "Avaliar a necessidade de renovação e o desempenho do fornecedor", 5),
-            ("PRICES", "Coletar pesquisa de preços", 10),
-            ("LEGAL", "Obter parecer jurídico", 5),
-            ("SIGN", "Assinar o termo aditivo", 3),
-        ),
-    ),
-    "procurement": (
-        "Contratação padrão",
-        (
-            ("STUDY", "Preparar o estudo técnico preliminar", 10),
-            ("TERMS", "Aprovar o termo de referência", 5),
-            ("NOTICE", "Publicar o edital e receber propostas", 15),
-            ("AWARD", "Adjudicar e assinar o contrato", 10),
-        ),
-    ),
-}
-
-
 def _seed_flows_and_pools(context: SyntheticContext) -> None:
     admin = context.users[SEED_OPERATOR_USERNAME]
-    contract_manager = AccessRole.objects.get(code=Role.CONTRACT_MANAGER)
-    for flow_type, (name, steps) in FLOW_TEMPLATES.items():
-        template = FlowTemplate(
-            flow_type=flow_type,
-            name=name,
-            description="Modelo fictício de demonstração; cada etapa é assumida por um gestor de contratos.",
-            safety_margin_days=5,
-            is_default=True,
-            active=True,
-        )
-        rows = [
-            {
-                "instance": FlowTemplateStep(
-                    position=position,
-                    code=code,
-                    title=title,
-                    required_role=contract_manager,
-                    duration_days=days,
-                ),
-                "predecessors": steps[position - 2][0] if position > 1 else "",
-            }
-            for position, (code, title, days) in enumerate(steps, start=1)
-        ]
-        save_template(template, rows)
+    # Contract managers start renewal and procurement flows from the record, on the processes the platform ships
+    # once the root unit has a head.
+    builtin_processes.ensure()
+    if (
+        ITProcess.objects.filter(flow_type__in=builtin_processes.STEPS, default_for_flow_type=True).count()
+        != 2
+    ):
+        raise CommandError("The built-in processes of contract renewals and procurements were not created.")
     # Unassigned work with a functional requirement can be claimed from the task pools.
     # Policies match the task unit exactly (work.permissions.task_pool_policy).
     for unit_code in ("TIC", "ADM"):

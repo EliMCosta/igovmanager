@@ -107,9 +107,7 @@ from tests.support.synthetic_data.governance import (
 )
 from tests.support.synthetic_data.planning import _seed_monitoring, _seed_planning
 from tests.support.synthetic_data.portfolio import _seed_portfolio, _seed_references
-from tests.support.synthetic_data.work import FLOW_TEMPLATES as FLOW_TEMPLATES
 from tests.support.synthetic_data.work import _seed_flows_and_pools, _seed_work
-from work.flow_models import FlowTemplate
 from work.models import BacklogItem, Project, Sprint, Task, TaskOrigin, TaskPoolPolicy
 from work.project_models import TaskDependency
 
@@ -384,7 +382,7 @@ def _dataset_counts() -> dict[str, int]:
         "estimated_backlog_items": BacklogItem.objects.filter(
             project__code="ACE-PRJ-03", story_points__isnull=False
         ).count(),
-        "default_flow_templates": FlowTemplate.objects.filter(is_default=True, active=True).count(),
+        "default_record_processes": ITProcess.objects.filter(default_for_flow_type=True).count(),
         "self_claim_pool_policies": TaskPoolPolicy.objects.filter(self_claim_enabled=True).count(),
         "monitoring_reports": PlanningMonitoringPeriod.objects.filter(state="APPROVED").count(),
         "planning_improvements": PlanningImprovement.objects.count(),
@@ -437,7 +435,7 @@ def verify_synthetic_data() -> dict[str, int]:
         "scrum_backlog_items": 8,
         "scrum_sprints": 4,
         "estimated_backlog_items": 8,
-        "default_flow_templates": 2,
+        "default_record_processes": 2,
         "self_claim_pool_policies": 4,
         "monitoring_reports": 1,
         "planning_improvements": 1,

@@ -500,8 +500,8 @@ class TaskFieldDefinition(TimeStampedUUIDModel):
                     .exists()
                 )
 
-            # Tasks hold values; routines and flow steps preset them for the tasks they generate.
-            holders = [owner.tasks, *([owner.routines, owner.flow_steps] if self.template_id else [])]
+            # Tasks hold values; routines preset them for the tasks they generate.
+            holders = [owner.tasks, *([owner.routines] if self.template_id else [])]
             if any(removed_in_use(rows) for rows in holders):
                 raise ValidationError(
                     {

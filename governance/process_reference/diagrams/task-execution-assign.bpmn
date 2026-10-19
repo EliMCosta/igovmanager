@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Assign or claim work" processRef="Process_task-execution-assign" />
   </bpmn:collaboration>
   <bpmn:process id="Process_task-execution-assign" isExecutable="false">
-    <bpmn:documentation>Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the configured flow the step belongs to. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it.</bpmn:documentation>
+    <bpmn:documentation>Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Task manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -26,7 +26,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_task_execution_assign_assign" name="Assign an executor">
-      <bpmn:documentation>Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the configured flow the step belongs to.</bpmn:documentation>
+      <bpmn:documentation>Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:userTask>

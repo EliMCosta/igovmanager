@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_procurement-flow-start" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_procurement-flow-start">
-    <bpmn:participant id="Pool" name="Start the configured flow" processRef="Process_procurement-flow-start" />
+    <bpmn:participant id="Pool" name="Start the flow on the default process" processRef="Process_procurement-flow-start" />
   </bpmn:collaboration>
   <bpmn:process id="Process_procurement-flow-start" isExecutable="false">
-    <bpmn:documentation>Select an active matching template and target date, by default the term end of the contract the demand renews; when procurements run on processes, the kind's default process starts instead, for a procurement of its unit line. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.</bpmn:documentation>
+    <bpmn:documentation>From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Procurement manager">
         <bpmn:flowNodeRef>Event_begin</bpmn:flowNodeRef>
@@ -12,17 +12,17 @@
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_begin" name="Eligible subject and active matching template">
-      <bpmn:documentation>Eligible subject and active matching template</bpmn:documentation>
+    <bpmn:startEvent id="Event_begin" name="Eligible procurement and its default process">
+      <bpmn:documentation>Eligible procurement and its default process</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_procurement_flow_start_start" name="Start a saved template">
-      <bpmn:documentation>Select an active matching template and target date, by default the term end of the contract the demand renews; when procurements run on processes, the kind's default process starts instead, for a procurement of its unit line. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.</bpmn:documentation>
+    <bpmn:userTask id="Activity_procurement_flow_start_start" name="Start the default process">
+      <bpmn:documentation>From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:endEvent id="Event_end" name="Running flow and frozen task steps">
-      <bpmn:documentation>Running flow and frozen task steps</bpmn:documentation>
+    <bpmn:endEvent id="Event_end" name="Running flow and its planned step tasks">
+      <bpmn:documentation>Running flow and its planned step tasks</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_begin" targetRef="Activity_procurement_flow_start_start" />

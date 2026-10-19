@@ -11313,7 +11313,7 @@
       "level_label": "Activity",
       "parent": "task-execution",
       "operational_category": "OPERATION",
-      "description": "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the configured flow the step belongs to. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it.",
+      "description": "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it.",
       "purpose": "Assign or claim work",
       "inputs": "Unassigned task and eligible participants",
       "outputs": "Accountable executor",
@@ -11604,7 +11604,7 @@
       "level_label": "Activity",
       "parent": "task-execution",
       "operational_category": "OPERATION",
-      "description": "Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, configured flow steps and risk mitigation actions are completed here; other source-owned work closes through its owning record. Reflect the authoritative source decision in the derived task without inventing an independent task approval. Cancel an open manual task, from To do onwards, with a justification. Cancelling needs task deletion authority in the task's unit; project tasks also follow the project task workflow, and source-owned tasks are cancelled in their source module.",
+      "description": "Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, process steps and risk mitigation actions are completed here; other source-owned work closes through its owning record. Reflect the authoritative source decision in the derived task without inventing an independent task approval. Cancel an open manual task, from To do onwards, with a justification. Cancelling needs task deletion authority in the task's unit; project tasks also follow the project task workflow, and source-owned tasks are cancelled in their source module.",
       "purpose": "Apply permitted completion",
       "inputs": "Work result or source decision",
       "outputs": "Completed or cancelled task",
@@ -32680,7 +32680,8 @@
         "A pending referral becomes a task for the destination manager the requester chose, who creates, links or declines it on the referral page without managing the cycle.",
         "Model approval excludes every co-author, meaning anyone who saved the model or linked context. Adoption is owner-only; effectiveness verification excludes both owner and cycle creator and closes the cycle for every recorded outcome.",
         "A follow-up started from a still-open cycle cancels that cycle, so the process keeps one open cycle.",
-        "A list of steps of a process that is not critical can be published by its owner without an independent reviewer through a simplified edit, which closes on publication; an abandoned simplified edit is cancelled before a full improvement starts."
+        "A list of steps of a process that is not critical can be published by its owner without an independent reviewer through a simplified edit, which closes on publication; an abandoned simplified edit is cancelled before a full improvement starts.",
+        "The platform publishes the built-in process of each kind of record that runs flows as a simplified edit in the owner's name, without a person acting; the owner adapts its steps afterwards."
       ],
       "measures": [
         {
@@ -38973,10 +38974,10 @@
       "level_label": "Task",
       "parent": "task-execution-assign",
       "operational_category": "OPERATION",
-      "description": "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the configured flow the step belongs to.",
+      "description": "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to.",
       "purpose": "Assign an executor",
       "actor": "Task manager",
-      "instructions": "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the configured flow the step belongs to.",
+      "instructions": "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Open assignable task and eligible executor available.",
@@ -39144,10 +39145,10 @@
       "level_label": "Task",
       "parent": "task-execution-complete",
       "operational_category": "OPERATION",
-      "description": "Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, configured flow steps and risk mitigation actions are completed here; other source-owned work closes through its owning record.",
+      "description": "Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, process steps and risk mitigation actions are completed here; other source-owned work closes through its owning record.",
       "purpose": "Complete or cancel manual work",
       "actor": "Executor",
-      "instructions": "Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, configured flow steps and risk mitigation actions are completed here; other source-owned work closes through its owning record.",
+      "instructions": "Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, process steps and risk mitigation actions are completed here; other source-owned work closes through its owning record.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Task result and allowed transition available.",
@@ -40873,20 +40874,27 @@
     {
       "key": "procurement-flow",
       "code": "GOVTIC-4.1.3",
-      "name": "Procurement and configured delivery flow",
+      "name": "Procurement and its delivery flow",
       "level": "PROCESS",
       "level_label": "Process",
       "parent": "acquisitions",
       "operational_category": "MANAGEMENT",
-      "description": "Prepare, authorize and conclude a procurement by lot, with its optional configured flow.",
-      "purpose": "Prepare, authorize and conclude a procurement by lot, with its optional configured flow.",
+      "description": "Prepare, authorize and conclude a procurement by lot, with an optional flow on the default procurement process.",
+      "purpose": "Prepare, authorize and conclude a procurement by lot, with an optional flow on the default procurement process.",
       "inputs": "Demand, planning authorization, lots and procurement documents",
       "outputs": "Contracted or cancelled procurement and its flow",
       "trigger": "A demand needs a procurement.",
       "sources": [
         "governance/flow_types.py#ProcurementFlow",
+        "governance/jobs.py#bpms_reproject",
         "governance/planning_value_models.py#PlanningProcurement",
+        "governance/services/bpms_engine.py#end_for_record",
+        "governance/services/bpms_engine.py#reconcile_contexts",
         "governance/services/bpms_engine.py#start_in_context",
+        "governance/services/bpms_plan.py#reproject",
+        "governance/services/bpms_plan.py#reproject_all",
+        "governance/services/bpms_plan.py#schedule_reprojection",
+        "governance/services/builtin_processes.py#ensure",
         "governance/services/planning_assurance.py#procurement_issues",
         "governance/services/planning_assurance.py#require_procurement",
         "governance/services/planning_assurance.py#save_allocation",
@@ -40896,15 +40904,9 @@
         "governance/services/planning_value.py#close_lot",
         "governance/services/planning_value.py#demand_next_action",
         "governance/services/planning_value.py#save_record",
-        "work/flows.py#_reconcile",
         "work/flows.py#cancel_for_subject",
-        "work/flows.py#cancel_run",
-        "work/flows.py#project_all",
-        "work/flows.py#reproject",
-        "work/flows.py#request_cancel",
-        "work/flows.py#schedule_reprojection",
+        "work/flows.py#request_cancel_for_subject",
         "work/flows.py#start_run",
-        "work/jobs.py#flow_projections",
         "work/services.py#transition_task"
       ],
       "destinations": [
@@ -40916,8 +40918,8 @@
           ]
         },
         {
-          "route": "management:flow-template-list",
-          "label": "Configured templates",
+          "route": "management:process-list",
+          "label": "Processes and improvement",
           "args": []
         }
       ],
@@ -40925,12 +40927,12 @@
         "Execution and authorization remain in the owning domain services. Documentation does not grant access or start work.",
         "A procurement only moves forward, from planned to preparation, supplier selection, and contracted or cancelled; supplier selection may return to preparation while no lot has an outcome, and only GovTIC marks it contracted. Concluded procurements and lots are kept as history.",
         "Supplier selection and every award need a current approved planning authorization. Lots, documents, participating demands and allocations are organized before supplier selection.",
-        "The configured flow runs alongside the procurement: awards do not wait for it, and its steps may continue after the procurement is contracted."
+        "The flow runs alongside the procurement: awards do not wait for it, and its steps may continue after the procurement is contracted."
       ],
       "decisions": [
         "Procurement decision?: Start supplier selection → Start supplier selection; Cancel the procurement → Cancel the procurement.",
         "Lot outcomes?: Lots still open → Conclude procurement lots; A lot awarded and none open → Mark the procurement contracted; Every lot ended without an award → Flag the unawarded procurement on the demand.",
-        "Flow outcome?: More steps → Perform the configured tasks; Cancel flow → Cancel an open flow; Flow complete → Flow concluded or cancelled; Steps or procurement cancelled → Cancel the flow automatically."
+        "Flow outcome?: More steps → Perform the process steps; Cancel flow → Cancel an open flow; Flow complete → Flow concluded or cancelled; Procurement cancelled or removed → Cancel the flow automatically."
       ],
       "measures": [],
       "related": [],
@@ -41017,14 +41019,14 @@
           "id": "flow_begin",
           "type": "startEvent",
           "actor": "Procurement manager",
-          "name": "Configured flow requested",
+          "name": "Procurement flow requested",
           "event_kind": "conditional"
         },
         {
           "id": "start",
           "type": "userTask",
           "actor": "Procurement manager",
-          "name": "Start the configured flow"
+          "name": "Start the flow on the default process"
         },
         {
           "id": "join_perform",
@@ -41036,7 +41038,7 @@
           "id": "perform",
           "type": "userTask",
           "actor": "Assigned executor or eligible pool member",
-          "name": "Perform the configured tasks"
+          "name": "Perform the process steps"
         },
         {
           "id": "project",
@@ -41182,8 +41184,8 @@
         {
           "source": "status",
           "target": "autocancel",
-          "label": "Steps or procurement cancelled",
-          "condition": "Flow outcome? — Steps or procurement cancelled"
+          "label": "Procurement cancelled or removed",
+          "condition": "Flow outcome? — Procurement cancelled or removed"
         },
         {
           "source": "cancel",
@@ -41355,15 +41357,15 @@
     {
       "key": "procurement-flow-start",
       "code": "GOVTIC-4.1.3.2",
-      "name": "Start the configured flow",
+      "name": "Start the flow on the default process",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "procurement-flow",
       "operational_category": "MANAGEMENT",
-      "description": "Select an active matching template and target date, by default the term end of the contract the demand renews; when procurements run on processes, the kind's default process starts instead, for a procurement of its unit line. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.",
-      "purpose": "Start the configured flow",
-      "inputs": "Eligible subject and active matching template",
-      "outputs": "Running flow and frozen task steps",
+      "description": "From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
+      "purpose": "Start the flow on the default process",
+      "inputs": "Eligible procurement and its default process",
+      "outputs": "Running flow and its planned step tasks",
       "actor": "Procurement manager",
       "element_id": "Activity_start",
       "nodes": [
@@ -41371,8 +41373,8 @@
           "id": "begin",
           "type": "startEvent",
           "actor": "Procurement manager",
-          "name": "Eligible subject and active matching template",
-          "documentation": "Eligible subject and active matching template"
+          "name": "Eligible procurement and its default process",
+          "documentation": "Eligible procurement and its default process"
         },
         {
           "id": "start",
@@ -41382,8 +41384,8 @@
           "id": "end",
           "type": "endEvent",
           "actor": "Procurement manager",
-          "name": "Running flow and frozen task steps",
-          "documentation": "Running flow and frozen task steps"
+          "name": "Running flow and its planned step tasks",
+          "documentation": "Running flow and its planned step tasks"
         }
       ],
       "flows": [
@@ -41401,27 +41403,28 @@
       "sources": [
         "governance/flow_types.py#ProcurementFlow",
         "governance/services/bpms_engine.py#start_in_context",
+        "governance/services/builtin_processes.py#ensure",
         "work/flows.py#start_run"
       ]
     },
     {
       "key": "procurement-flow-start-start",
       "code": "GOVTIC-4.1.3.2.1",
-      "name": "Start a saved template",
+      "name": "Start the default process",
       "level": "TASK",
       "level_label": "Task",
       "parent": "procurement-flow-start",
       "operational_category": "MANAGEMENT",
-      "description": "Select an active matching template and target date, by default the term end of the contract the demand renews; when procurements run on processes, the kind's default process starts instead, for a procurement of its unit line. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.",
-      "purpose": "Start the configured flow",
+      "description": "From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
+      "purpose": "Start the flow on the default process",
       "actor": "Procurement manager",
-      "instructions": "Select an active matching template and target date, by default the term end of the contract the demand renews; when procurements run on processes, the kind's default process starts instead, for a procurement of its unit line. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.",
+      "instructions": "From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Configured flow requested for a procurement.",
-      "inputs": "Eligible subject and active matching template",
-      "outputs": "Running flow and frozen task steps",
-      "prerequisites": "Procurement not cancelled; planning management update permission in the lead demand's unit; active procurement template whose steps have eligible executors.",
+      "trigger": "Flow requested for a procurement.",
+      "inputs": "Eligible procurement and its default process",
+      "outputs": "Running flow and its planned step tasks",
+      "prerequisites": "Procurement not cancelled; planning management update permission in the lead demand's unit; processes module enabled and a default procurement process in force as a list of steps serving the demand's unit.",
       "completion_evidence": "Running flow with its step tasks and baseline.",
       "destinations": [
         {
@@ -41432,15 +41435,16 @@
           ]
         },
         {
-          "route": "management:flow-template-list",
-          "label": "Configured templates",
+          "route": "management:process-list",
+          "label": "Processes and improvement",
           "args": []
         }
       ],
       "sources": [
         "work/flows.py#start_run",
         "governance/flow_types.py#ProcurementFlow",
-        "governance/services/bpms_engine.py#start_in_context"
+        "governance/services/bpms_engine.py#start_in_context",
+        "governance/services/builtin_processes.py#ensure"
       ],
       "element_id": "Activity_procurement_flow_start_start",
       "rules": [
@@ -41450,14 +41454,14 @@
     {
       "key": "procurement-flow-perform",
       "code": "GOVTIC-4.1.3.3",
-      "name": "Perform the configured tasks",
+      "name": "Perform the process steps",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "procurement-flow",
       "operational_category": "MANAGEMENT",
-      "description": "Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.",
-      "purpose": "Perform the configured tasks",
-      "inputs": "Frozen run step and completed prerequisites",
+      "description": "Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.",
+      "purpose": "Perform the process steps",
+      "inputs": "Step task and finished predecessors",
       "outputs": "Step result and task evidence",
       "actor": "Assigned executor or eligible pool member",
       "element_id": "Activity_perform",
@@ -41466,8 +41470,8 @@
           "id": "start",
           "type": "startEvent",
           "actor": "Assigned executor or eligible pool member",
-          "name": "Frozen run step and completed prerequisites",
-          "documentation": "Frozen run step and completed prerequisites"
+          "name": "Step task and finished predecessors",
+          "documentation": "Step task and finished predecessors"
         },
         {
           "id": "perform",
@@ -41500,21 +41504,21 @@
     {
       "key": "procurement-flow-perform-perform",
       "code": "GOVTIC-4.1.3.3.1",
-      "name": "Execute a saved flow step",
+      "name": "Perform a step task",
       "level": "TASK",
       "level_label": "Task",
       "parent": "procurement-flow-perform",
       "operational_category": "MANAGEMENT",
-      "description": "Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.",
-      "purpose": "Perform the configured tasks",
+      "description": "Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.",
+      "purpose": "Perform the process steps",
       "actor": "Assigned executor or eligible pool member",
-      "instructions": "Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.",
+      "instructions": "Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Frozen run step and completed prerequisites available.",
-      "inputs": "Frozen run step and completed prerequisites",
+      "trigger": "Step reached after its predecessors finished.",
+      "inputs": "Step task and finished predecessors",
       "outputs": "Step result and task evidence",
-      "prerequisites": "Frozen run step and completed prerequisites; applicable source-record permissions and scope.",
+      "prerequisites": "Step task and finished predecessors; applicable source-record permissions and scope.",
       "completion_evidence": "Step result and task evidence. Retain the source record and supporting evidence.",
       "destinations": [
         {
@@ -41546,7 +41550,7 @@
       "level_label": "Activity",
       "parent": "procurement-flow",
       "operational_category": "MANAGEMENT",
-      "description": "Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run does not change the procurement.",
+      "description": "Use the flow's planned steps and actual task dates with the institutional calendar. Update projected dates and the projected end, warn the starter and the record's people when the flow becomes at risk or late, and record completion; steps published later on the process do not change a running flow. Completing the flow does not change the procurement.",
       "purpose": "Project progress and completion",
       "inputs": "Running flow and actual step dates",
       "outputs": "Projection, alerts or completed run",
@@ -41585,10 +41589,10 @@
         }
       ],
       "sources": [
-        "work/flows.py#project_all",
-        "work/flows.py#reproject",
-        "work/flows.py#schedule_reprojection",
-        "work/jobs.py#flow_projections"
+        "governance/jobs.py#bpms_reproject",
+        "governance/services/bpms_plan.py#reproject",
+        "governance/services/bpms_plan.py#reproject_all",
+        "governance/services/bpms_plan.py#schedule_reprojection"
       ]
     },
     {
@@ -41599,13 +41603,13 @@
       "level_label": "Task",
       "parent": "procurement-flow-project",
       "operational_category": "MANAGEMENT",
-      "description": "Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run does not change the procurement.",
+      "description": "Use the flow's planned steps and actual task dates with the institutional calendar. Update projected dates and the projected end, warn the starter and the record's people when the flow becomes at risk or late, and record completion; steps published later on the process do not change a running flow. Completing the flow does not change the procurement.",
       "purpose": "Project progress and completion",
       "actor": "Worker",
-      "instructions": "Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run does not change the procurement.",
+      "instructions": "Use the flow's planned steps and actual task dates with the institutional calendar. Update projected dates and the projected end, warn the starter and the record's people when the flow becomes at risk or late, and record completion; steps published later on the process do not change a running flow. Completing the flow does not change the procurement.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
-      "trigger": "A step task changes, or the daily flow job runs.",
+      "trigger": "A step task changes, or the daily process job runs.",
       "inputs": "Running flow and actual step dates",
       "outputs": "Projection, alerts or completed run",
       "prerequisites": "Running flow and actual step dates; applicable source-record permissions and scope.",
@@ -41618,10 +41622,10 @@
         }
       ],
       "sources": [
-        "work/flows.py#reproject",
-        "work/flows.py#schedule_reprojection",
-        "work/flows.py#project_all",
-        "work/jobs.py#flow_projections"
+        "governance/services/bpms_plan.py#reproject",
+        "governance/services/bpms_plan.py#schedule_reprojection",
+        "governance/services/bpms_plan.py#reproject_all",
+        "governance/jobs.py#bpms_reproject"
       ],
       "element_id": "Activity_procurement_flow_project_project",
       "rules": [
@@ -41675,7 +41679,8 @@
         }
       ],
       "sources": [
-        "work/flows.py#request_cancel"
+        "governance/services/bpms_engine.py#end_for_record",
+        "work/flows.py#request_cancel_for_subject"
       ]
     },
     {
@@ -41712,7 +41717,8 @@
         }
       ],
       "sources": [
-        "work/flows.py#request_cancel"
+        "work/flows.py#request_cancel_for_subject",
+        "governance/services/bpms_engine.py#end_for_record"
       ],
       "element_id": "Activity_procurement_flow_cancel_cancel",
       "rules": [
@@ -42303,7 +42309,7 @@
       "level_label": "Activity",
       "parent": "procurement-flow",
       "operational_category": "MANAGEMENT",
-      "description": "Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose procurement was cancelled or removed.",
+      "description": "The daily process job cancels a running flow whose procurement was cancelled or removed, with its open step tasks. A cancelled step task does not end the flow.",
       "purpose": "Cancel the flow automatically",
       "inputs": "Running flow",
       "outputs": "Cancelled flow",
@@ -42315,7 +42321,7 @@
           "type": "startEvent",
           "actor": "Worker",
           "name": "Running flow",
-          "documentation": "All steps cancelled or procurement cancelled."
+          "documentation": "Procurement cancelled or removed."
         },
         {
           "id": "autocancel",
@@ -42342,10 +42348,10 @@
         }
       ],
       "sources": [
-        "work/flows.py#_reconcile",
-        "work/flows.py#cancel_run"
+        "governance/flow_types.py#ProcurementFlow",
+        "governance/services/bpms_engine.py#reconcile_contexts"
       ],
-      "trigger": "All steps cancelled or procurement cancelled."
+      "trigger": "Procurement cancelled or removed."
     },
     {
       "key": "procurement-flow-autocancel-autocancel",
@@ -42355,13 +42361,13 @@
       "level_label": "Task",
       "parent": "procurement-flow-autocancel",
       "operational_category": "MANAGEMENT",
-      "description": "Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose procurement was cancelled or removed.",
+      "description": "The daily process job cancels a running flow whose procurement was cancelled or removed, with its open step tasks. A cancelled step task does not end the flow.",
       "purpose": "Cancel the flow automatically",
       "actor": "Worker",
-      "instructions": "Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose procurement was cancelled or removed.",
+      "instructions": "The daily process job cancels a running flow whose procurement was cancelled or removed, with its open step tasks. A cancelled step task does not end the flow.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
-      "trigger": "All steps cancelled or procurement cancelled.",
+      "trigger": "Procurement cancelled or removed.",
       "inputs": "Running flow",
       "outputs": "Cancelled flow",
       "prerequisites": "Running flow.",
@@ -42374,8 +42380,8 @@
         }
       ],
       "sources": [
-        "work/flows.py#_reconcile",
-        "work/flows.py#cancel_run"
+        "governance/services/bpms_engine.py#reconcile_contexts",
+        "governance/flow_types.py#ProcurementFlow"
       ],
       "element_id": "Activity_procurement_flow_autocancel_autocancel",
       "rules": [
@@ -42385,25 +42391,32 @@
     {
       "key": "contract-renewal",
       "code": "GOVTIC-4.2.4",
-      "name": "Contract renewal and configured flow",
+      "name": "Contract renewal and its flow",
       "level": "PROCESS",
       "level_label": "Process",
       "parent": "supplier-contracts",
       "operational_category": "MANAGEMENT",
-      "description": "Decide and carry out the renewal of a contract term, with its optional configured flow.",
-      "purpose": "Decide and carry out the renewal of a contract term, with its optional configured flow.",
-      "inputs": "Contract term, approved supplier evaluation, renewal decision and renewal template",
+      "description": "Decide and carry out the renewal of a contract term, with an optional flow on the default renewal process.",
+      "purpose": "Decide and carry out the renewal of a contract term, with an optional flow on the default renewal process.",
+      "inputs": "Contract term, approved supplier evaluation, renewal decision and default renewal process",
       "outputs": "Extended term, new procurement demand or decision not to renew",
       "trigger": "Contract term enters the renewal window.",
       "sources": [
         "governance/flow_types.py#ContractRenewalFlow",
+        "governance/jobs.py#bpms_reproject",
         "governance/jobs.py#renewal_alerts",
         "governance/management_views/contracts.py#contract_edit",
         "governance/management_views/contracts.py#contract_renewal_request",
         "governance/management_views/contracts.py#instrument_create",
         "governance/models/contracts.py#Contract",
+        "governance/services/bpms_engine.py#end_for_record",
+        "governance/services/bpms_engine.py#reconcile_contexts",
         "governance/services/bpms_engine.py#start_in_context",
         "governance/services/bpms_plan.py#context_start_alerts",
+        "governance/services/bpms_plan.py#reproject",
+        "governance/services/bpms_plan.py#reproject_all",
+        "governance/services/bpms_plan.py#schedule_reprojection",
+        "governance/services/builtin_processes.py#ensure",
         "governance/services/contracts.py#close_contract",
         "governance/services/contracts.py#contract_next_action",
         "governance/services/contracts.py#contract_renewal_state",
@@ -42412,15 +42425,10 @@
         "governance/services/contracts.py#schedule_renewal_alerts",
         "governance/services/planning_value.py#refer_source",
         "governance/services/responsibilities.py#_personal_task_candidates",
-        "work/flows.py#_reconcile",
-        "work/flows.py#cancel_run",
-        "work/flows.py#project_all",
-        "work/flows.py#reproject",
-        "work/flows.py#request_cancel",
-        "work/flows.py#schedule_reprojection",
+        "work/flows.py#cancel_for_subject",
+        "work/flows.py#request_cancel_for_subject",
         "work/flows.py#start_alerts",
         "work/flows.py#start_run",
-        "work/jobs.py#flow_projections",
         "work/services.py#transition_task"
       ],
       "destinations": [
@@ -42430,21 +42438,21 @@
           "args": []
         },
         {
-          "route": "management:flow-template-list",
-          "label": "Configured templates",
+          "route": "management:process-list",
+          "label": "Processes and improvement",
           "args": []
         }
       ],
       "rules": [
         "Execution and authorization remain in the owning domain services. Documentation does not grant access or start work.",
         "A renewal decision is recorded inside the renewal window and rests on an approved performance evaluation of the contract from the last 12 months; an ended term cannot be renewed.",
-        "The configured flow starts only after a Renew decision, inside the window and before the term ends. Cancelling it clears the renewal start date it set; completing it does not, and the contract stays renewing until an addendum extends the term.",
+        "The renewal flow starts only after a Renew decision, inside the window and before the term ends. Cancelling it clears the renewal start date it set; completing it does not, and the contract stays renewing until an addendum extends the term.",
         "Term alerts and latest-start alerts are daily jobs, independent of any running flow."
       ],
       "decisions": [
-        "Renewal decision?: Renew → Use a configured flow?; New procurement → Plan the renewal or new procurement demand; No renewal → Contract ends without renewal.",
-        "Use a configured flow?: Start configured flow → Start the configured flow; Formalize without a flow → Formalize the term extension.",
-        "Flow outcome?: More steps → Perform the configured tasks; Cancel flow → Cancel an open flow; Flow complete → Formalize the term extension; Steps cancelled or renewal ended → Cancel the flow automatically."
+        "Renewal decision?: Renew → Run the renewal flow?; New procurement → Plan the renewal or new procurement demand; No renewal → Contract ends without renewal.",
+        "Run the renewal flow?: Start the flow → Start the flow on the default process; Formalize without a flow → Formalize the term extension.",
+        "Flow outcome?: More steps → Perform the process steps; Cancel flow → Cancel an open flow; Flow complete → Formalize the term extension; Contract closed or renewal ended → Cancel the flow automatically."
       ],
       "measures": [],
       "related": [],
@@ -42495,13 +42503,13 @@
           "id": "route",
           "type": "exclusiveGateway",
           "actor": "Contract manager",
-          "name": "Use a configured flow?"
+          "name": "Run the renewal flow?"
         },
         {
           "id": "start",
           "type": "userTask",
           "actor": "Contract manager",
-          "name": "Start the configured flow"
+          "name": "Start the flow on the default process"
         },
         {
           "id": "join_perform",
@@ -42513,7 +42521,7 @@
           "id": "perform",
           "type": "userTask",
           "actor": "Assigned executor or eligible pool member",
-          "name": "Perform the configured tasks"
+          "name": "Perform the process steps"
         },
         {
           "id": "project",
@@ -42635,14 +42643,14 @@
         {
           "source": "route",
           "target": "start",
-          "label": "Start configured flow",
-          "condition": "Use a configured flow? — Start configured flow"
+          "label": "Start the flow",
+          "condition": "Run the renewal flow? — Start the flow"
         },
         {
           "source": "route",
           "target": "join_extend",
           "label": "Formalize without a flow",
-          "condition": "Use a configured flow? — Formalize without a flow"
+          "condition": "Run the renewal flow? — Formalize without a flow"
         },
         {
           "source": "start",
@@ -42680,8 +42688,8 @@
         {
           "source": "status",
           "target": "autocancel",
-          "label": "Steps cancelled or renewal ended",
-          "condition": "Flow outcome? — Steps cancelled or renewal ended"
+          "label": "Contract closed or renewal ended",
+          "condition": "Flow outcome? — Contract closed or renewal ended"
         },
         {
           "source": "cancel",
@@ -42817,15 +42825,15 @@
     {
       "key": "contract-renewal-start",
       "code": "GOVTIC-4.2.4.2",
-      "name": "Start the configured flow",
+      "name": "Start the flow on the default process",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "contract-renewal",
       "operational_category": "MANAGEMENT",
-      "description": "Select an active matching template and target date, by default the term end; when contract renewals run on processes, the kind's default process starts instead, for a contract of its unit line. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.",
-      "purpose": "Start the configured flow",
-      "inputs": "Eligible subject and active matching template",
-      "outputs": "Running flow and frozen task steps",
+      "description": "From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line or a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
+      "purpose": "Start the flow on the default process",
+      "inputs": "Eligible contract and its default process",
+      "outputs": "Running flow and its planned step tasks",
       "actor": "Contract manager",
       "element_id": "Activity_start",
       "nodes": [
@@ -42833,8 +42841,8 @@
           "id": "begin",
           "type": "startEvent",
           "actor": "Contract manager",
-          "name": "Eligible subject and active matching template",
-          "documentation": "Eligible subject and active matching template"
+          "name": "Eligible contract and its default process",
+          "documentation": "Eligible contract and its default process"
         },
         {
           "id": "start",
@@ -42844,8 +42852,8 @@
           "id": "end",
           "type": "endEvent",
           "actor": "Contract manager",
-          "name": "Running flow and frozen task steps",
-          "documentation": "Running flow and frozen task steps"
+          "name": "Running flow and its planned step tasks",
+          "documentation": "Running flow and its planned step tasks"
         }
       ],
       "flows": [
@@ -42863,27 +42871,28 @@
       "sources": [
         "governance/flow_types.py#ContractRenewalFlow",
         "governance/services/bpms_engine.py#start_in_context",
+        "governance/services/builtin_processes.py#ensure",
         "work/flows.py#start_run"
       ]
     },
     {
       "key": "contract-renewal-start-start",
       "code": "GOVTIC-4.2.4.2.1",
-      "name": "Start a saved template",
+      "name": "Start the default process",
       "level": "TASK",
       "level_label": "Task",
       "parent": "contract-renewal-start",
       "operational_category": "MANAGEMENT",
-      "description": "Select an active matching template and target date, by default the term end; when contract renewals run on processes, the kind's default process starts instead, for a contract of its unit line. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.",
-      "purpose": "Start the configured flow",
+      "description": "From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line or a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
+      "purpose": "Start the flow on the default process",
       "actor": "Contract manager",
-      "instructions": "Select an active matching template and target date, by default the term end; when contract renewals run on processes, the kind's default process starts instead, for a contract of its unit line. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.",
+      "instructions": "From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line or a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Renew decision recorded inside the renewal window.",
-      "inputs": "Eligible subject and active matching template",
-      "outputs": "Running flow and frozen task steps",
-      "prerequisites": "Active contract with a Renew decision, inside the renewal window and before the term ends; contract update permission in the contract unit; active renewal template whose steps have eligible executors.",
+      "inputs": "Eligible contract and its default process",
+      "outputs": "Running flow and its planned step tasks",
+      "prerequisites": "Active contract with a Renew decision, inside the renewal window and before the term ends; contract update permission in the contract unit; processes module enabled and a default renewal process in force as a list of steps serving the contract unit.",
       "completion_evidence": "Running flow, renewal start date on the contract and step tasks.",
       "destinations": [
         {
@@ -42892,15 +42901,16 @@
           "args": []
         },
         {
-          "route": "management:flow-template-list",
-          "label": "Configured templates",
+          "route": "management:process-list",
+          "label": "Processes and improvement",
           "args": []
         }
       ],
       "sources": [
         "work/flows.py#start_run",
         "governance/flow_types.py#ContractRenewalFlow",
-        "governance/services/bpms_engine.py#start_in_context"
+        "governance/services/bpms_engine.py#start_in_context",
+        "governance/services/builtin_processes.py#ensure"
       ],
       "element_id": "Activity_contract_renewal_start_start",
       "rules": [
@@ -42910,14 +42920,14 @@
     {
       "key": "contract-renewal-perform",
       "code": "GOVTIC-4.2.4.3",
-      "name": "Perform the configured tasks",
+      "name": "Perform the process steps",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "contract-renewal",
       "operational_category": "MANAGEMENT",
-      "description": "Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.",
-      "purpose": "Perform the configured tasks",
-      "inputs": "Frozen run step and completed prerequisites",
+      "description": "Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.",
+      "purpose": "Perform the process steps",
+      "inputs": "Step task and finished predecessors",
       "outputs": "Step result and task evidence",
       "actor": "Assigned executor or eligible pool member",
       "element_id": "Activity_perform",
@@ -42926,8 +42936,8 @@
           "id": "start",
           "type": "startEvent",
           "actor": "Assigned executor or eligible pool member",
-          "name": "Frozen run step and completed prerequisites",
-          "documentation": "Frozen run step and completed prerequisites"
+          "name": "Step task and finished predecessors",
+          "documentation": "Step task and finished predecessors"
         },
         {
           "id": "perform",
@@ -42960,21 +42970,21 @@
     {
       "key": "contract-renewal-perform-perform",
       "code": "GOVTIC-4.2.4.3.1",
-      "name": "Execute a saved flow step",
+      "name": "Perform a step task",
       "level": "TASK",
       "level_label": "Task",
       "parent": "contract-renewal-perform",
       "operational_category": "MANAGEMENT",
-      "description": "Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.",
-      "purpose": "Perform the configured tasks",
+      "description": "Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.",
+      "purpose": "Perform the process steps",
       "actor": "Assigned executor or eligible pool member",
-      "instructions": "Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.",
+      "instructions": "Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Frozen run step and completed prerequisites available.",
-      "inputs": "Frozen run step and completed prerequisites",
+      "trigger": "Step reached after its predecessors finished.",
+      "inputs": "Step task and finished predecessors",
       "outputs": "Step result and task evidence",
-      "prerequisites": "Frozen run step and completed prerequisites; applicable source-record permissions and scope.",
+      "prerequisites": "Step task and finished predecessors; applicable source-record permissions and scope.",
       "completion_evidence": "Step result and task evidence. Retain the source record and supporting evidence.",
       "destinations": [
         {
@@ -43004,7 +43014,7 @@
       "level_label": "Activity",
       "parent": "contract-renewal",
       "operational_category": "MANAGEMENT",
-      "description": "Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run leaves the contract renewing until an addendum extends the term.",
+      "description": "Use the flow's planned steps and actual task dates with the institutional calendar. Update projected dates and the projected end, warn the starter and the record's people when the flow becomes at risk or late, and record completion; steps published later on the process do not change a running flow. Completing the flow leaves the contract renewing until an addendum extends the term.",
       "purpose": "Project progress and completion",
       "inputs": "Running flow and actual step dates",
       "outputs": "Projection, alerts or completed run",
@@ -43043,10 +43053,10 @@
         }
       ],
       "sources": [
-        "work/flows.py#project_all",
-        "work/flows.py#reproject",
-        "work/flows.py#schedule_reprojection",
-        "work/jobs.py#flow_projections"
+        "governance/jobs.py#bpms_reproject",
+        "governance/services/bpms_plan.py#reproject",
+        "governance/services/bpms_plan.py#reproject_all",
+        "governance/services/bpms_plan.py#schedule_reprojection"
       ]
     },
     {
@@ -43057,13 +43067,13 @@
       "level_label": "Task",
       "parent": "contract-renewal-project",
       "operational_category": "MANAGEMENT",
-      "description": "Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run leaves the contract renewing until an addendum extends the term.",
+      "description": "Use the flow's planned steps and actual task dates with the institutional calendar. Update projected dates and the projected end, warn the starter and the record's people when the flow becomes at risk or late, and record completion; steps published later on the process do not change a running flow. Completing the flow leaves the contract renewing until an addendum extends the term.",
       "purpose": "Project progress and completion",
       "actor": "Worker",
-      "instructions": "Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run leaves the contract renewing until an addendum extends the term.",
+      "instructions": "Use the flow's planned steps and actual task dates with the institutional calendar. Update projected dates and the projected end, warn the starter and the record's people when the flow becomes at risk or late, and record completion; steps published later on the process do not change a running flow. Completing the flow leaves the contract renewing until an addendum extends the term.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
-      "trigger": "A step task changes, or the daily flow job runs.",
+      "trigger": "A step task changes, or the daily process job runs.",
       "inputs": "Running flow and actual step dates",
       "outputs": "Projection, alerts or completed run",
       "prerequisites": "Running flow and actual step dates; applicable source-record permissions and scope.",
@@ -43076,10 +43086,10 @@
         }
       ],
       "sources": [
-        "work/flows.py#reproject",
-        "work/flows.py#schedule_reprojection",
-        "work/flows.py#project_all",
-        "work/jobs.py#flow_projections"
+        "governance/services/bpms_plan.py#reproject",
+        "governance/services/bpms_plan.py#schedule_reprojection",
+        "governance/services/bpms_plan.py#reproject_all",
+        "governance/jobs.py#bpms_reproject"
       ],
       "element_id": "Activity_contract_renewal_project_project",
       "rules": [
@@ -43133,7 +43143,8 @@
         }
       ],
       "sources": [
-        "work/flows.py#request_cancel"
+        "governance/services/bpms_engine.py#end_for_record",
+        "work/flows.py#request_cancel_for_subject"
       ]
     },
     {
@@ -43168,7 +43179,8 @@
         }
       ],
       "sources": [
-        "work/flows.py#request_cancel"
+        "work/flows.py#request_cancel_for_subject",
+        "governance/services/bpms_engine.py#end_for_record"
       ],
       "element_id": "Activity_contract_renewal_cancel_cancel",
       "rules": [
@@ -43183,9 +43195,9 @@
       "level_label": "Activity",
       "parent": "contract-renewal",
       "operational_category": "MANAGEMENT",
-      "description": "Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes.",
+      "description": "Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily process job, for active contracts of the default renewal process's unit line, undecided or decided to renew, without a renewal start or running flow, whose term ends within the process's longest path of steps and safety margin, warn the designated people 30, 7 and 0 days before the latest viable start and once it passes.",
       "purpose": "Monitor renewal deadlines",
-      "inputs": "Term, renewal decision and configured template duration",
+      "inputs": "Term, renewal decision and default process duration",
       "outputs": "Deduplicated renewal alerts",
       "actor": "Worker",
       "element_id": "Activity_alerts",
@@ -43194,7 +43206,7 @@
           "id": "start",
           "type": "startEvent",
           "actor": "Worker",
-          "name": "Term, renewal decision and configured template duration",
+          "name": "Term, renewal decision and default process duration",
           "documentation": "Daily schedule."
         },
         {
@@ -43257,11 +43269,11 @@
       ],
       "sources": [
         "governance/flow_types.py#ContractRenewalFlow",
+        "governance/jobs.py#bpms_reproject",
         "governance/jobs.py#renewal_alerts",
         "governance/services/bpms_plan.py#context_start_alerts",
         "governance/services/contracts.py#schedule_renewal_alerts",
-        "work/flows.py#start_alerts",
-        "work/jobs.py#flow_projections"
+        "work/flows.py#start_alerts"
       ],
       "trigger": "Daily schedule."
     },
@@ -43308,16 +43320,16 @@
       "level_label": "Task",
       "parent": "contract-renewal-alerts",
       "operational_category": "MANAGEMENT",
-      "description": "In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes.",
+      "description": "In the daily process job, for active contracts of the default renewal process's unit line, undecided or decided to renew, without a renewal start or running flow, whose term ends within the process's longest path of steps and safety margin, warn the designated people 30, 7 and 0 days before the latest viable start and once it passes.",
       "purpose": "Monitor renewal deadlines",
       "actor": "Worker",
-      "instructions": "In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes.",
+      "instructions": "In the daily process job, for active contracts of the default renewal process's unit line, undecided or decided to renew, without a renewal start or running flow, whose term ends within the process's longest path of steps and safety margin, warn the designated people 30, 7 and 0 days before the latest viable start and once it passes.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Daily schedule.",
-      "inputs": "Default renewal template and contract terms",
+      "inputs": "Default renewal process and contract terms",
       "outputs": "Deduplicated start alerts",
-      "prerequisites": "Default active renewal template; current designations with users.",
+      "prerequisites": "Default renewal process in force as a list of steps; current designations with users.",
       "completion_evidence": "One notification per deadline, milestone and person.",
       "destinations": [
         {
@@ -43326,16 +43338,16 @@
           "args": []
         },
         {
-          "route": "management:flow-template-list",
-          "label": "Configured templates",
+          "route": "management:process-list",
+          "label": "Processes and improvement",
           "args": []
         }
       ],
       "sources": [
         "work/flows.py#start_alerts",
         "governance/flow_types.py#ContractRenewalFlow",
-        "work/jobs.py#flow_projections",
-        "governance/services/bpms_plan.py#context_start_alerts"
+        "governance/services/bpms_plan.py#context_start_alerts",
+        "governance/jobs.py#bpms_reproject"
       ],
       "element_id": "Activity_contract_renewal_alerts_latest",
       "rules": [
@@ -43606,7 +43618,7 @@
       "level_label": "Activity",
       "parent": "contract-renewal",
       "operational_category": "MANAGEMENT",
-      "description": "Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose contract was closed or no longer renews. Closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the run set.",
+      "description": "The daily process job cancels a running flow whose contract was closed, removed or no longer renews; closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the flow set. A cancelled step task does not end the flow.",
       "purpose": "Cancel the flow automatically",
       "inputs": "Running flow",
       "outputs": "Cancelled flow",
@@ -43618,7 +43630,7 @@
           "type": "startEvent",
           "actor": "Worker",
           "name": "Running flow",
-          "documentation": "All steps cancelled or contract closed."
+          "documentation": "Contract closed or renewal ended."
         },
         {
           "id": "autocancel",
@@ -43645,11 +43657,12 @@
         }
       ],
       "sources": [
+        "governance/flow_types.py#ContractRenewalFlow",
+        "governance/services/bpms_engine.py#reconcile_contexts",
         "governance/services/contracts.py#close_contract",
-        "work/flows.py#_reconcile",
-        "work/flows.py#cancel_run"
+        "work/flows.py#cancel_for_subject"
       ],
-      "trigger": "All steps cancelled or contract closed."
+      "trigger": "Contract closed or renewal ended."
     },
     {
       "key": "contract-renewal-autocancel-autocancel",
@@ -43659,13 +43672,13 @@
       "level_label": "Task",
       "parent": "contract-renewal-autocancel",
       "operational_category": "MANAGEMENT",
-      "description": "Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose contract was closed or no longer renews. Closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the run set.",
+      "description": "The daily process job cancels a running flow whose contract was closed, removed or no longer renews; closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the flow set. A cancelled step task does not end the flow.",
       "purpose": "Cancel the flow automatically",
       "actor": "Worker",
-      "instructions": "Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose contract was closed or no longer renews. Closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the run set.",
+      "instructions": "The daily process job cancels a running flow whose contract was closed, removed or no longer renews; closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the flow set. A cancelled step task does not end the flow.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
-      "trigger": "All steps cancelled or contract closed.",
+      "trigger": "Contract closed or renewal ended.",
       "inputs": "Running flow",
       "outputs": "Cancelled flow",
       "prerequisites": "Running flow.",
@@ -43678,8 +43691,9 @@
         }
       ],
       "sources": [
-        "work/flows.py#_reconcile",
-        "work/flows.py#cancel_run",
+        "governance/services/bpms_engine.py#reconcile_contexts",
+        "governance/flow_types.py#ContractRenewalFlow",
+        "work/flows.py#cancel_for_subject",
         "governance/services/contracts.py#close_contract"
       ],
       "element_id": "Activity_contract_renewal_autocancel_autocancel",

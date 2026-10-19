@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Monitor renewal deadlines" processRef="Process_contract-renewal-alerts" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-alerts" isExecutable="false">
-    <bpmn:documentation>Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes.</bpmn:documentation>
+    <bpmn:documentation>Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily process job, for active contracts of the default renewal process's unit line, undecided or decided to renew, without a renewal start or running flow, whose term ends within the process's longest path of steps and safety margin, warn the designated people 30, 7 and 0 days before the latest viable start and once it passes.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Worker">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -15,7 +15,7 @@
         <bpmn:flowNodeRef>Event_end_latest</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_start" name="Term, renewal decision and configured template duration">
+    <bpmn:startEvent id="Event_start" name="Term, renewal decision and default process duration">
       <bpmn:documentation>Daily schedule.</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
@@ -25,7 +25,7 @@
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:serviceTask id="Activity_contract_renewal_alerts_latest" name="Issue latest flow start alerts">
-      <bpmn:documentation>In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes.</bpmn:documentation>
+      <bpmn:documentation>In the daily process job, for active contracts of the default renewal process's unit line, undecided or decided to renew, without a renewal start or running flow, whose term ends within the process's longest path of steps and safety margin, warn the designated people 30, 7 and 0 days before the latest viable start and once it passes.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:serviceTask>

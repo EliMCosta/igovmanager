@@ -1,5 +1,6 @@
-"""Governance 0102–0106 and work 0024 (processes in projects, schedules, the light cycle, suspension, contexts and
-migrated flow templates) roll back and forward again on a database holding a project's process instance."""
+"""Governance 0102–0106 and work 0024–0025 (processes in projects, schedules, the light cycle, suspension, contexts,
+and the flow templates' link to processes and their removal) roll back and forward again on a database holding a
+project's process instance."""
 
 import pytest
 from django.db import connection
@@ -28,7 +29,7 @@ def test_the_process_unification_migrations_roll_back_and_forward_keeping_the_in
         return executor.loader.project_state(targets).apps
 
     try:
-        # Governance 0101 unapplies work 0024, which depends on governance 0106.
+        # Governance 0101 unapplies work 0024 and 0025, which depend on governance 0106.
         apps = migrate([("governance", "0101_ledger_check_constraints"), ("work", "0023_project_templates")])
         Instance = apps.get_model("governance", "ProcessInstance")
         assert Instance.objects.filter(pk=instance.pk).exists()
@@ -48,6 +49,5 @@ def test_the_process_unification_migrations_roll_back_and_forward_keeping_the_in
         )
         assert found.state == instance.state
         assert apps.get_model("governance", "ProcessCycle").objects.filter(light=True).count() == 0
-        assert not apps.get_model("work", "FlowTemplate").objects.exclude(migrated_to=None).exists()
     finally:
         MigrationExecutor(connection).migrate(leaves)

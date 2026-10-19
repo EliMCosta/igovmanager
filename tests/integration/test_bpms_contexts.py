@@ -1,12 +1,11 @@
-"""A list of steps run "for" a record (a contract renewal): the flow type's rules and effects, as the configurable
-flows have them, on the process engine."""
+"""A list of steps run "for" a record (a contract renewal): the flow type's rules and effects on the process
+engine."""
 
 from datetime import timedelta
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -210,7 +209,6 @@ def test_the_records_readers_see_its_steps_and_the_starter_reassigns_them(
     assert task.assignee == colleague
 
 
-@override_settings(FLOW_ENGINE={RENEWAL: "bpms"})  # renewals start on the process engine, which warns of them
 def test_start_alerts_warn_through_every_milestone(serving, manager, renewal, monkeypatch):
     from governance.flow_types import ContractRenewalFlow
 
@@ -316,7 +314,7 @@ def test_only_who_manages_configurable_flows_sets_a_default_process(actors, serv
     from tests.support.bpm import another
 
     def edited(process, **changes):
-        form = ITProcessForm(instance=process, user=None)  # without the configurable flows' right
+        form = ITProcessForm(instance=process, user=None)  # without the right to manage record flows
         data = {name: form[name].value() for name in form.fields if form[name].value() is not None}
         return ITProcessForm({**data, **changes}, instance=process, user=None)
 
@@ -332,11 +330,11 @@ def test_only_who_manages_configurable_flows_sets_a_default_process(actors, serv
         form = edited(serving, flow_type=kind)
         assert not form.is_valid()
         assert form.errors["flow_type"] == [
-            "Whoever manages configurable flows in Settings changes what a default process runs for."
+            "Whoever manages record flows changes what a default process runs for."
         ]
 
 
-def test_the_api_sets_a_default_process_only_for_who_manages_configurable_flows(
+def test_the_api_sets_a_default_process_only_for_who_manages_record_flows(
     actors, serving, client, user_factory
 ):
     from tests.support.bpm import another
@@ -348,7 +346,7 @@ def test_the_api_sets_a_default_process_only_for_who_manages_configurable_flows(
     for body in ({"default_for_flow_type": False}, {"flow_type": "procurement"}):
         response = client.patch(url, body, content_type="application/json")
         assert response.status_code == 400, response.content
-        assert "Whoever manages configurable flows in Settings" in response.content.decode()
+        assert "Whoever manages record flows" in response.content.decode()
     other = another(serving, "BPM-2")
     response = client.patch(
         f"/api/v1/portfolio/processes/{other.pk}/",
@@ -376,7 +374,6 @@ def test_the_api_sets_a_default_process_only_for_who_manages_configurable_flows(
     assert response.status_code == 200, response.content
 
 
-@override_settings(FLOW_ENGINE={RENEWAL: "bpms"})
 def test_a_process_serves_only_records_of_its_unit_line(serving, manager, renewal, actors, monkeypatch):
     from governance.flow_types import ContractRenewalFlow
     from work.flows import has_default
@@ -394,6 +391,21 @@ def test_a_process_serves_only_records_of_its_unit_line(serving, manager, renewa
     Contract.objects.filter(pk=renewal.pk).update(renewal_decision="UNDECIDED")
     late = latest_start(renewal.current_end_date, 6, 2, WorkCalendar.institutional()) + timedelta(days=1)
     assert bpms_plan.context_start_alerts(today=late) == {"created": 0}
+
+
+def test_nothing_asks_for_a_start_while_the_processes_module_is_off(serving, manager, renewal):
+    from core.models import ModuleConfiguration
+    from work.flow_types import get_flow_type
+    from work.flows import has_default, overdue_starts, start_deadline
+
+    calendar = WorkCalendar.institutional()
+    Contract.objects.filter(pk=renewal.pk).update(renewal_decision="UNDECIDED")
+    late = latest_start(renewal.current_end_date, 6, 2, calendar) + timedelta(days=1)
+    assert overdue_starts(manager, today=late)
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["processes"]})
+    assert not has_default(RENEWAL, renewal)
+    assert start_deadline(get_flow_type(RENEWAL), renewal, calendar) is None
+    assert overdue_starts(manager, today=late) == []
 
 
 def test_one_failing_record_neither_stops_the_others_nor_the_daily_job(
@@ -442,3 +454,21 @@ def test_the_records_flow_operators_are_offered_cancel_on_the_instance_page(
     client.force_login(manager)
     body = client.get(reverse("management:process-instance-detail", args=[instance.pk])).content.decode()
     assert "Cancel instance" in body
+
+
+def test_a_closed_step_names_the_steps_it_made_ready_then_what_the_record_needs(serving, manager, renewal):
+    from work.flows import completed_flow_next, next_flow_steps
+
+    instance = started(manager, serving, renewal)
+    work.transition_task(actor=manager, task=tasks(instance)["Consult the contractor"], target_status="DONE")
+    run_jobs()
+    found = tasks(instance)
+    # Authorization also waits for Report: only Report is ready.
+    assert [step.title for step in next_flow_steps(found["Consult the contractor"])] == ["Report"]
+    assert completed_flow_next(found["Consult the contractor"], manager) is None  # the flow still runs
+    for name in ("Report", "Authorization"):
+        work.transition_task(actor=manager, task=tasks(instance)[name], target_status="DONE")
+        run_jobs()
+    last = tasks(instance)["Authorization"]
+    assert next_flow_steps(last) == []
+    assert completed_flow_next(last, manager)["subject"] == str(renewal)

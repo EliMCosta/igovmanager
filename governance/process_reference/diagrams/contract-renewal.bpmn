@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_contract-renewal" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_contract-renewal">
-    <bpmn:participant id="Pool" name="Contract renewal and configured flow" processRef="Process_contract-renewal" />
+    <bpmn:participant id="Pool" name="Contract renewal and its flow" processRef="Process_contract-renewal" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal" isExecutable="false">
-    <bpmn:documentation>Decide and carry out the renewal of a contract term, with its optional configured flow.</bpmn:documentation>
+    <bpmn:documentation>Decide and carry out the renewal of a contract term, with an optional flow on the default renewal process.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Contract manager">
         <bpmn:flowNodeRef>Event_begin</bpmn:flowNodeRef>
@@ -74,14 +74,14 @@
       <bpmn:documentation>Contract ends without renewal</bpmn:documentation>
       <bpmn:incoming>Flow_6</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:exclusiveGateway id="Gateway_route" name="Use a configured flow?">
-      <bpmn:documentation>Use a configured flow?</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_route" name="Run the renewal flow?">
+      <bpmn:documentation>Run the renewal flow?</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="Activity_start" name="Start the configured flow" calledElement="Process_contract-renewal-start">
-      <bpmn:documentation>Select an active matching template and target date, by default the term end; when contract renewals run on processes, the kind's default process starts instead, for a contract of its unit line. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.</bpmn:documentation>
+    <bpmn:callActivity id="Activity_start" name="Start the flow on the default process" calledElement="Process_contract-renewal-start">
+      <bpmn:documentation>From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line or a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:callActivity>
@@ -91,13 +91,13 @@
       <bpmn:incoming>Flow_13</bpmn:incoming>
       <bpmn:outgoing>Flow_22</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="Activity_perform" name="Perform the configured tasks" calledElement="Process_contract-renewal-perform">
-      <bpmn:documentation>Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.</bpmn:documentation>
+    <bpmn:callActivity id="Activity_perform" name="Perform the process steps" calledElement="Process_contract-renewal-perform">
+      <bpmn:documentation>Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.</bpmn:documentation>
       <bpmn:incoming>Flow_22</bpmn:incoming>
       <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_project" name="Project progress and completion" calledElement="Process_contract-renewal-project">
-      <bpmn:documentation>Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run leaves the contract renewing until an addendum extends the term.</bpmn:documentation>
+      <bpmn:documentation>Use the flow's planned steps and actual task dates with the institutional calendar. Update projected dates and the projected end, warn the starter and the record's people when the flow becomes at risk or late, and record completion; steps published later on the process do not change a running flow. Completing the flow leaves the contract renewing until an addendum extends the term.</bpmn:documentation>
       <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:outgoing>Flow_12</bpmn:outgoing>
     </bpmn:callActivity>
@@ -115,7 +115,7 @@
       <bpmn:outgoing>Flow_17</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_autocancel" name="Cancel the flow automatically" calledElement="Process_contract-renewal-autocancel">
-      <bpmn:documentation>Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose contract was closed or no longer renews. Closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the run set.</bpmn:documentation>
+      <bpmn:documentation>The daily process job cancels a running flow whose contract was closed, removed or no longer renews; closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the flow set. A cancelled step task does not end the flow.</bpmn:documentation>
       <bpmn:incoming>Flow_16</bpmn:incoming>
       <bpmn:outgoing>Flow_18</bpmn:outgoing>
     </bpmn:callActivity>
@@ -146,7 +146,7 @@
       </bpmn:timerEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_alerts" name="Monitor renewal deadlines" calledElement="Process_contract-renewal-alerts">
-      <bpmn:documentation>Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes.</bpmn:documentation>
+      <bpmn:documentation>Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily process job, for active contracts of the default renewal process's unit line, undecided or decided to renew, without a renewal start or running flow, whose term ends within the process's longest path of steps and safety margin, warn the designated people 30, 7 and 0 days before the latest viable start and once it passes.</bpmn:documentation>
       <bpmn:incoming>Flow_20</bpmn:incoming>
       <bpmn:outgoing>Flow_21</bpmn:outgoing>
     </bpmn:callActivity>
@@ -171,11 +171,11 @@
       <bpmn:conditionExpression>Renewal decision? — No renewal</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_plan" targetRef="Event_new_procurement" />
-    <bpmn:sequenceFlow id="Flow_8" name="Start configured flow" sourceRef="Gateway_route" targetRef="Activity_start">
-      <bpmn:conditionExpression>Use a configured flow? — Start configured flow</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="Flow_8" name="Start the flow" sourceRef="Gateway_route" targetRef="Activity_start">
+      <bpmn:conditionExpression>Run the renewal flow? — Start the flow</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_9" name="Formalize without a flow" sourceRef="Gateway_route" targetRef="Gateway_join_extend">
-      <bpmn:conditionExpression>Use a configured flow? — Formalize without a flow</bpmn:conditionExpression>
+      <bpmn:conditionExpression>Run the renewal flow? — Formalize without a flow</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_start" targetRef="Gateway_join_perform" />
     <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_perform" targetRef="Activity_project" />
@@ -189,8 +189,8 @@
     <bpmn:sequenceFlow id="Flow_15" name="Flow complete" sourceRef="Gateway_status" targetRef="Gateway_join_extend">
       <bpmn:conditionExpression>Flow outcome? — Flow complete</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="Flow_16" name="Steps cancelled or renewal ended" sourceRef="Gateway_status" targetRef="Activity_autocancel">
-      <bpmn:conditionExpression>Flow outcome? — Steps cancelled or renewal ended</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="Flow_16" name="Contract closed or renewal ended" sourceRef="Gateway_status" targetRef="Activity_autocancel">
+      <bpmn:conditionExpression>Flow outcome? — Contract closed or renewal ended</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_17" sourceRef="Activity_cancel" targetRef="Event_flow_cancelled" />
     <bpmn:sequenceFlow id="Flow_18" sourceRef="Activity_autocancel" targetRef="Event_flow_cancelled_autocancel" />
@@ -229,10 +229,10 @@
     <bpmn:sequenceFlow id="contract-renewal-prepare__Flow_2" sourceRef="contract-renewal-prepare__Activity_contract_renewal_prepare_prepare" targetRef="contract-renewal-prepare__Event_end" />
   </bpmn:process>
   <bpmn:collaboration id="contract-renewal-start__Collaboration_contract-renewal-start">
-    <bpmn:participant id="contract-renewal-start__Pool" name="Start the configured flow" processRef="Process_contract-renewal-start" />
+    <bpmn:participant id="contract-renewal-start__Pool" name="Start the flow on the default process" processRef="Process_contract-renewal-start" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-start" isExecutable="false">
-    <bpmn:documentation>Select an active matching template and target date, by default the term end; when contract renewals run on processes, the kind's default process starts instead, for a contract of its unit line. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.</bpmn:documentation>
+    <bpmn:documentation>From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line or a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
     <bpmn:laneSet id="contract-renewal-start__LaneSet">
       <bpmn:lane id="contract-renewal-start__Lane_0" name="Contract manager">
         <bpmn:flowNodeRef>contract-renewal-start__Event_begin</bpmn:flowNodeRef>
@@ -240,27 +240,27 @@
         <bpmn:flowNodeRef>contract-renewal-start__Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="contract-renewal-start__Event_begin" name="Eligible subject and active matching template">
-      <bpmn:documentation>Eligible subject and active matching template</bpmn:documentation>
+    <bpmn:startEvent id="contract-renewal-start__Event_begin" name="Eligible contract and its default process">
+      <bpmn:documentation>Eligible contract and its default process</bpmn:documentation>
       <bpmn:outgoing>contract-renewal-start__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="contract-renewal-start__Activity_contract_renewal_start_start" name="Start a saved template">
-      <bpmn:documentation>Select an active matching template and target date, by default the term end; when contract renewals run on processes, the kind's default process starts instead, for a contract of its unit line. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.</bpmn:documentation>
+    <bpmn:userTask id="contract-renewal-start__Activity_contract_renewal_start_start" name="Start the default process">
+      <bpmn:documentation>From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line or a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
       <bpmn:incoming>contract-renewal-start__Flow_1</bpmn:incoming>
       <bpmn:outgoing>contract-renewal-start__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:endEvent id="contract-renewal-start__Event_end" name="Running flow and frozen task steps">
-      <bpmn:documentation>Running flow and frozen task steps</bpmn:documentation>
+    <bpmn:endEvent id="contract-renewal-start__Event_end" name="Running flow and its planned step tasks">
+      <bpmn:documentation>Running flow and its planned step tasks</bpmn:documentation>
       <bpmn:incoming>contract-renewal-start__Flow_2</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="contract-renewal-start__Flow_1" sourceRef="contract-renewal-start__Event_begin" targetRef="contract-renewal-start__Activity_contract_renewal_start_start" />
     <bpmn:sequenceFlow id="contract-renewal-start__Flow_2" sourceRef="contract-renewal-start__Activity_contract_renewal_start_start" targetRef="contract-renewal-start__Event_end" />
   </bpmn:process>
   <bpmn:collaboration id="contract-renewal-perform__Collaboration_contract-renewal-perform">
-    <bpmn:participant id="contract-renewal-perform__Pool" name="Perform the configured tasks" processRef="Process_contract-renewal-perform" />
+    <bpmn:participant id="contract-renewal-perform__Pool" name="Perform the process steps" processRef="Process_contract-renewal-perform" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-perform" isExecutable="false">
-    <bpmn:documentation>Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.</bpmn:documentation>
+    <bpmn:documentation>Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.</bpmn:documentation>
     <bpmn:laneSet id="contract-renewal-perform__LaneSet">
       <bpmn:lane id="contract-renewal-perform__Lane_0" name="Assigned executor or eligible pool member">
         <bpmn:flowNodeRef>contract-renewal-perform__Event_start</bpmn:flowNodeRef>
@@ -268,12 +268,12 @@
         <bpmn:flowNodeRef>contract-renewal-perform__Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="contract-renewal-perform__Event_start" name="Frozen run step and completed prerequisites">
-      <bpmn:documentation>Frozen run step and completed prerequisites</bpmn:documentation>
+    <bpmn:startEvent id="contract-renewal-perform__Event_start" name="Step task and finished predecessors">
+      <bpmn:documentation>Step task and finished predecessors</bpmn:documentation>
       <bpmn:outgoing>contract-renewal-perform__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="contract-renewal-perform__Activity_contract_renewal_perform_perform" name="Execute a saved flow step">
-      <bpmn:documentation>Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.</bpmn:documentation>
+    <bpmn:userTask id="contract-renewal-perform__Activity_contract_renewal_perform_perform" name="Perform a step task">
+      <bpmn:documentation>Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.</bpmn:documentation>
       <bpmn:incoming>contract-renewal-perform__Flow_1</bpmn:incoming>
       <bpmn:outgoing>contract-renewal-perform__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -288,7 +288,7 @@
     <bpmn:participant id="contract-renewal-project__Pool" name="Project progress and completion" processRef="Process_contract-renewal-project" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-project" isExecutable="false">
-    <bpmn:documentation>Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run leaves the contract renewing until an addendum extends the term.</bpmn:documentation>
+    <bpmn:documentation>Use the flow's planned steps and actual task dates with the institutional calendar. Update projected dates and the projected end, warn the starter and the record's people when the flow becomes at risk or late, and record completion; steps published later on the process do not change a running flow. Completing the flow leaves the contract renewing until an addendum extends the term.</bpmn:documentation>
     <bpmn:laneSet id="contract-renewal-project__LaneSet">
       <bpmn:lane id="contract-renewal-project__Lane_0" name="Worker">
         <bpmn:flowNodeRef>contract-renewal-project__Event_start</bpmn:flowNodeRef>
@@ -301,7 +301,7 @@
       <bpmn:outgoing>contract-renewal-project__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="contract-renewal-project__Activity_contract_renewal_project_project" name="Reproject the running flow">
-      <bpmn:documentation>Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run leaves the contract renewing until an addendum extends the term.</bpmn:documentation>
+      <bpmn:documentation>Use the flow's planned steps and actual task dates with the institutional calendar. Update projected dates and the projected end, warn the starter and the record's people when the flow becomes at risk or late, and record completion; steps published later on the process do not change a running flow. Completing the flow leaves the contract renewing until an addendum extends the term.</bpmn:documentation>
       <bpmn:incoming>contract-renewal-project__Flow_1</bpmn:incoming>
       <bpmn:outgoing>contract-renewal-project__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -344,7 +344,7 @@
     <bpmn:participant id="contract-renewal-alerts__Pool" name="Monitor renewal deadlines" processRef="Process_contract-renewal-alerts" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-alerts" isExecutable="false">
-    <bpmn:documentation>Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes.</bpmn:documentation>
+    <bpmn:documentation>Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily process job, for active contracts of the default renewal process's unit line, undecided or decided to renew, without a renewal start or running flow, whose term ends within the process's longest path of steps and safety margin, warn the designated people 30, 7 and 0 days before the latest viable start and once it passes.</bpmn:documentation>
     <bpmn:laneSet id="contract-renewal-alerts__LaneSet">
       <bpmn:lane id="contract-renewal-alerts__Lane_0" name="Worker">
         <bpmn:flowNodeRef>contract-renewal-alerts__Event_start</bpmn:flowNodeRef>
@@ -355,7 +355,7 @@
         <bpmn:flowNodeRef>contract-renewal-alerts__Event_end_latest</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="contract-renewal-alerts__Event_start" name="Term, renewal decision and configured template duration">
+    <bpmn:startEvent id="contract-renewal-alerts__Event_start" name="Term, renewal decision and default process duration">
       <bpmn:documentation>Daily schedule.</bpmn:documentation>
       <bpmn:outgoing>contract-renewal-alerts__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
@@ -365,7 +365,7 @@
       <bpmn:outgoing>contract-renewal-alerts__Flow_3</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:serviceTask id="contract-renewal-alerts__Activity_contract_renewal_alerts_latest" name="Issue latest flow start alerts">
-      <bpmn:documentation>In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes.</bpmn:documentation>
+      <bpmn:documentation>In the daily process job, for active contracts of the default renewal process's unit line, undecided or decided to renew, without a renewal start or running flow, whose term ends within the process's longest path of steps and safety margin, warn the designated people 30, 7 and 0 days before the latest viable start and once it passes.</bpmn:documentation>
       <bpmn:incoming>contract-renewal-alerts__Flow_4</bpmn:incoming>
       <bpmn:outgoing>contract-renewal-alerts__Flow_5</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -483,7 +483,7 @@
     <bpmn:participant id="contract-renewal-autocancel__Pool" name="Cancel the flow automatically" processRef="Process_contract-renewal-autocancel" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-autocancel" isExecutable="false">
-    <bpmn:documentation>Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose contract was closed or no longer renews. Closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the run set.</bpmn:documentation>
+    <bpmn:documentation>The daily process job cancels a running flow whose contract was closed, removed or no longer renews; closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the flow set. A cancelled step task does not end the flow.</bpmn:documentation>
     <bpmn:laneSet id="contract-renewal-autocancel__LaneSet">
       <bpmn:lane id="contract-renewal-autocancel__Lane_0" name="Worker">
         <bpmn:flowNodeRef>contract-renewal-autocancel__Event_start</bpmn:flowNodeRef>
@@ -492,11 +492,11 @@
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="contract-renewal-autocancel__Event_start" name="Running flow">
-      <bpmn:documentation>All steps cancelled or contract closed.</bpmn:documentation>
+      <bpmn:documentation>Contract closed or renewal ended.</bpmn:documentation>
       <bpmn:outgoing>contract-renewal-autocancel__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="contract-renewal-autocancel__Activity_contract_renewal_autocancel_autocancel" name="Cancel the flow automatically">
-      <bpmn:documentation>Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose contract was closed or no longer renews. Closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the run set.</bpmn:documentation>
+      <bpmn:documentation>The daily process job cancels a running flow whose contract was closed, removed or no longer renews; closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the flow set. A cancelled step task does not end the flow.</bpmn:documentation>
       <bpmn:incoming>contract-renewal-autocancel__Flow_1</bpmn:incoming>
       <bpmn:outgoing>contract-renewal-autocancel__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -713,7 +713,7 @@
         <di:waypoint x="1440" y="140" />
         <di:waypoint x="1480" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1311" y="250" width="78" height="31" />
+          <dc:Bounds x="1317.5" y="250" width="65" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">

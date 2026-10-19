@@ -118,7 +118,7 @@ RESOURCE_LABELS = {
     "settings.access-assignments": gettext_lazy("Access assignments"),
     "settings.access-catalog": gettext_lazy("Permission catalog"),
     "settings.access-roles": gettext_lazy("Access roles"),
-    "settings.flows": gettext_lazy("Configurable flows"),
+    "settings.flows": gettext_lazy("Record flows"),
     "settings.integrations": gettext_lazy("Integrations"),
     "settings.reference-data": gettext_lazy("Reference data"),
     "settings.sod": gettext_lazy("Separation of duties"),

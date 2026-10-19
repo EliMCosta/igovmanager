@@ -682,7 +682,7 @@ def test_a_failure_while_cancelling_the_project_keeps_its_processes_running(worl
     other = work.create_task(
         actor=w.manager, title="Survey", project=w.project, parent=w.delivery, assignee=w.manager
     )
-    Task.objects.filter(pk=other.pk).update(source_managed=True, source_type="work.flowrun")
+    Task.objects.filter(pk=other.pk).update(source_managed=True, source_type="governance.risktreatmentaction")
     with pytest.raises(ValidationError, match="Close these tasks in their source module first: Survey."):
         work.transition_project(
             actor=w.manager,

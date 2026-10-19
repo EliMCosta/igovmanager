@@ -201,18 +201,9 @@ Risks, contracts, decisions and compliance findings carry comments and followers
 
 Sources: [work models](../../work/models.py), [reconciliation](../../work/reconciliation.py), [planning links](../../work/planning.py).
 
-### Configurable flows
+### Flows of records
 
-```mermaid
-erDiagram
-    FlowTemplate ||--o{ FlowTemplateStep : defines
-    FlowTemplateStep }o--o{ FlowTemplateStep : precedes
-    FlowTemplate ||--o{ FlowRun : instantiates
-    FlowRun ||--o{ FlowRunStep : copies
-    FlowRunStep ||--|| Task : tracks
-```
-
-FlowTemplate stores a registered flow type code, a safety margin, an active flag, and the default flag (at most one active default per type). Its steps have unique codes and positions within the template, a duration of at least one working day, exactly one of assignee, required role, or required capability, and predecessor steps (validated as acyclic). A FlowRun references its subject logically through `flow_type` and `subject_id`; at most one RUNNING run exists per subject. FlowRunStep freezes the step definition at start (predecessors as codes), links the generated task (source type `work.flowrun`), and keeps baseline and projected dates. CalendarDay holds institutional calendar exceptions.
+A flow of a record is a ProcessInstance of the kind's default ITProcess with `context` (the registered kind code), `subject_id` and `target_date` set; at most one open instance exists per record. ITProcess `flow_type` and `default_for_flow_type` (one default per kind) say which process runs for a kind; the platform creates one per kind in a root unit, marked `builtin` ([built-in processes](../../governance/services/builtin_processes.py)), which keeps its kind and is never retired. Its tasks have source type `governance.processtoken`. CalendarDay holds institutional calendar exceptions.
 
 Sources: [flow models](../../work/flow_models.py), [flow engine](../../work/flows.py).
 

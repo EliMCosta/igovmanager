@@ -1,14 +1,16 @@
 from __future__ import annotations
 
+import logging
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.db import connections, transaction
+from django.db import DEFAULT_DB_ALIAS, connections, transaction
 from django.db.models import Q
 from django.db.models.signals import m2m_changed, post_delete, post_migrate, post_save, pre_save
 from django.dispatch import receiver
 from django.utils.translation import gettext
 
-from core.models import RoleAssignment
+from core.models import Position, RoleAssignment
 from governance.models import (
     SERVICE_NODE_KIND,
     Application,
@@ -45,6 +47,8 @@ from governance.models import (
     TopologyReachability,
 )
 from governance.services.topology import add_edge_to_closure, rebuild_closure, validate_edge
+
+logger = logging.getLogger(__name__)
 
 
 @receiver(post_save, sender=Service)
@@ -384,6 +388,35 @@ def enforce_planned_execution(sender, instance, raw=False, **kwargs):
     elif name == "IndicatorMeasurement" and instance.state in {"REVIEW", "APPROVED"}:
         if previous is None or previous.state in {"DRAFT", "RETURNED"}:
             pdca.require_indicator(instance.indicator, monitoring_period=instance.source_monitoring_period)
+
+
+@receiver(post_migrate)
+def ensure_builtin_processes(sender, using, plan=None, **kwargs):
+    """Upgrades and restores: the built-in processes of a root unit that already has a head."""
+    if sender.name != "governance" or any(backwards for _migration, backwards in plan or ()):
+        return
+    # ensure() writes through the default database; the schema is migrated whatever it meets.
+    if (
+        using != DEFAULT_DB_ALIAS
+        or "governance_itprocess" not in connections[using].introspection.table_names()
+    ):
+        return
+    from governance.services import builtin_processes
+
+    try:
+        builtin_processes.ensure()
+    except Exception:
+        logger.exception("Built-in processes not created; they are created when a root unit's head is saved.")
+
+
+@receiver(post_save, sender=Position)
+def ensure_builtin_processes_for_head(sender, instance, raw=False, **kwargs):
+    """A root unit that gets a head gets the built-in processes, after the assignment commits."""
+    if raw or instance.leadership != "HEAD" or not instance.occupant_id or instance.unit.parent_id:
+        return
+    from governance.services import builtin_processes
+
+    transaction.on_commit(builtin_processes.ensure, robust=True)
 
 
 @receiver(post_migrate)

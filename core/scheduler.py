@@ -45,8 +45,6 @@ def _schedule_periodic_jobs() -> int:
         "service_management.reviews", unique_key=f"service-management-reviews:{today}", priority=44
     )
     created += int(was_created)
-    _, was_created = BackgroundJob.enqueue("work.flows", unique_key=f"work-flows:{today}", priority=41)
-    created += int(was_created)
     # Hourly: recovers operations whose process event was not recorded live and refreshes reconciliation.
     _, was_created = BackgroundJob.enqueue(
         "process_monitoring.maintain",

@@ -174,8 +174,9 @@ def cycle_requires_change(cycle) -> bool:
     return bool(cycle.approval_snapshot.get("critical")) or requires_change(cycle.process)
 
 
-def record_owner_change(process, actor, *, title, evidence):
-    """Enter the owner's authorization in the change register as an implemented standard change."""
+def record_owner_change(process, actor, *, title, evidence, system=False):
+    """Enter the owner's authorization in the change register as an implemented standard change; ``system``:
+    the platform entered it in the owner's name, so the audit names no person."""
     now = timezone.now()
     change = m.ChangeAssessment(
         operational_class="STANDARD",
@@ -200,7 +201,12 @@ def record_owner_change(process, actor, *, title, evidence):
     m.ChangeAssessment.target_nodes.through.objects.create(
         changeassessment=change, topologynode=process.topology_node
     )
-    record_transition(change, actor, "PROCESS_OWNER_AUTHORIZATION", metadata={"process": str(process.pk)})
+    record_transition(
+        change,
+        None if system else actor,
+        "PROCESS_OWNER_AUTHORIZATION",
+        metadata={"process": str(process.pk)},
+    )
     return change
 
 
@@ -1866,6 +1872,64 @@ def publish(actor, revision, *, version, note=""):
         evidence=evidence,
     )
     changed(cycle, actor, "BPM_PUBLISHED_LIGHT", revision=str(revision.pk), evidence=evidence)
+    return revision
+
+
+@transaction.atomic
+def install(process, steps, *, margin, evidence):
+    """The platform puts ``steps`` in force on a new ``process`` it ships (``builtin_processes``): a simplified
+    edit approved, adopted and entered in the change register in the owner's name (those records need a person),
+    with no person acting (the audit's actor is the system). The owner edits and publishes later versions as any
+    owner does."""
+    owner = process.owner
+    cycle = ProcessCycle.objects.create(
+        process=process,
+        unit=process.unit,
+        owner=owner,
+        created_by=owner,
+        title=_("Simplified edit: %(process)s") % {"process": process.name},
+        problem=_("Update the steps of the process."),
+        expected_outcome=_("The updated steps are in force."),
+        due_date=timezone.localdate(),
+        state="DESIGN",
+        light=True,
+        scope_snapshot={
+            "name": process.name,
+            "purpose": process.purpose,
+            "inputs": process.inputs,
+            "outputs": process.outputs,
+        },
+    )
+    record_transition(cycle, None, "BPM_STARTED", metadata={"light": True, "builtin": process.flow_type})
+    xml = bpm_steps.xml_from_steps(steps, [], process_code="", name=process.name, frame={"margin": margin})
+    xml = _code_elements(process.pk, xml, set())[0]
+    revision = ProcessModelRevision.objects.create(
+        cycle=cycle,
+        purpose="TO_BE",
+        title=f"TO BE · {cycle.title}"[:220],
+        xml=xml,
+        digest=hashlib.sha256(xml.encode()).hexdigest(),
+        state="APPROVED",
+        evidence=evidence,
+        created_by=owner,
+        edited_by=owner,
+        submitted_by=owner,
+        approved_by=owner,
+        approved_at=timezone.now(),
+    )
+    cycle.selected = revision
+    cycle.approval_snapshot = design_snapshot(cycle) | {"critical": False}
+    bpms_compile.deploy(revision, unit=cycle.unit, owner=owner)
+    adopt_selected(cycle, owner, evidence, measure=False)
+    record_owner_change(
+        process,
+        owner,
+        title=_("Process version %(version)s adopted: %(process)s")
+        % {"version": revision.semver, "process": process.name},
+        evidence=evidence,
+        system=True,
+    )
+    changed(cycle, None, "BPM_PUBLISHED_LIGHT", revision=str(revision.pk), evidence=evidence)
     return revision
 
 

@@ -15,7 +15,7 @@ Read governance before planning/work, then assurance and platform workflows rele
 | [Flexible execution](flexible-execution.md) | Action alignment, standalone activities, routines and recovery |
 | [Executable processes](executable-processes.md) | Modeling an executable TO BE, element codes, values and expressions, performers, process tasks, triggers, start forms and record events, service actions, requests, test runs, operating instances, who sees their data, retention and monitoring |
 | [Process execution monitoring](process-execution-monitoring.md) | Observed executions of platform workflows, collection guarantees, operational measures, draft institutional measurements |
-| [Configurable flows](configurable-flows.md) | Flow templates, institutional calendar, task generation, projection and latest start; registering new flow types |
+| [Flows of records](record-flows.md) | Built-in processes of procurements and contract renewals, institutional calendar, task generation, projection and latest start; registering new kinds of record |
 | [Compliance](compliance.md) | 8. Programs/baselines; 9. Campaigns/assessments; 10. Audits, findings, exceptions, reports |
 | [Publication, jobs, and integrations](publication-jobs-integrations.md) | 7. Publication; 11. Imports/exports/jobs; 12. GLPI synchronization/webhooks |
 

@@ -36,12 +36,3 @@ def recurring_work(payload: dict) -> dict:
     from .routines import generate_all
 
     return generate_all(payload.get("routine_id"))
-
-
-@job_handler("work.flows")
-def flow_projections(payload: dict) -> dict:
-    if not current_availability().enabled("tasks"):
-        return {"skipped": "tasks disabled"}
-    from .flows import project_all, start_alerts
-
-    return {**project_all(), **start_alerts()}

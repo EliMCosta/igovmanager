@@ -44,8 +44,17 @@ LIFECYCLE_CAPABILITIES = {
 }
 
 
+# A built-in process (``ITProcess.builtin``) stays in the catalog: it is suspended at most.
+BUILTIN_PROCESS_TRANSITIONS = {
+    state: tuple(target for target in targets if target not in {Lifecycle.RETIRING, Lifecycle.RETIRED})
+    for state, targets in PROCESS_TRANSITIONS.items()
+}
+
+
 def lifecycle_transitions(item) -> dict:
-    return PROCESS_TRANSITIONS if isinstance(item, ITProcess) else LIFECYCLE_TRANSITIONS
+    if not isinstance(item, ITProcess):
+        return LIFECYCLE_TRANSITIONS
+    return BUILTIN_PROCESS_TRANSITIONS if item.builtin else PROCESS_TRANSITIONS
 
 
 def retirement_changes(process):

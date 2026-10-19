@@ -362,7 +362,6 @@ def _rows(process, forms, current, deleted=()):
                 "separate_from": data["separate_from"],
                 "evidence_required": data["evidence_required"],
                 "manual": old.get("manual", False),
-                "legacy_code": old.get("legacy_code", ""),  # a migrated step keeps its statistics
             }
         )
         previous = code

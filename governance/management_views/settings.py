@@ -61,7 +61,7 @@ from governance.models import (
     ReferenceValueKind,
 )
 from integrations.models import GLPIConnection
-from work.flow_models import FlowTemplate
+from work.flow_models import CalendarDay
 
 
 def _require_config_action(request, capability: str, action: str) -> None:
@@ -235,7 +235,7 @@ def settings_overview(request: HttpRequest) -> HttpResponse:
             "can_manage_flows": has_action_capability(
                 request.user, CapabilityCode.SETTINGS_FLOWS_MANAGE, "update", unit_id=""
             ),
-            "flow_template_count": FlowTemplate.objects.filter(active=True).count(),
+            "calendar_day_count": CalendarDay.objects.count(),
             "can_view_reference_data": has_action_capability(
                 request.user, CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE, "read", unit_id=""
             ),

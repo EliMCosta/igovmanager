@@ -125,7 +125,7 @@
     {% empty %}<li>{% translate "No GovTIC workflow linked. This process can be performed outside the platform." %}</li>{% endfor %}
   </ul>
 </section>
-{% if reference_document %}{% include "management/_process_reference_document.html" %}{% else %}{% include "management/_process_reference_templates.html" %}{% endif %}
+{% if reference_document %}{% include "management/_process_reference_document.html" %}{% endif %}
 <section id="relationships" aria-labelledby="relationships-heading">
   <h2 id="relationships-heading" class="mb-4">{% translate "Relationships" %}</h2>
 <div class="grid grid-cols-12 gap-4 mb-4">

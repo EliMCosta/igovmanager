@@ -106,35 +106,6 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.setViewportSize({ width: 390, height: 1000 });
       await check('individual-task-mobile');
       await page.setViewportSize({ width: 1440, height: 1000 });
-      await go(data.template);
-      await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
-      // Valid start/end step codes coexist with the flow's boundary gateways.
-      for (const id of ['fork_start', 'join_end', 'flow_fork', 'flow_join']) {
-        await expect(page.locator(`[data-element-id="Gateway_${id}"]`)).toBeVisible();
-      }
-      await expect(page.getByText('Collect <documents> & "evidence"', { exact: true }).first()).toBeVisible();
-      for (const width of [1440, 390]) {
-        await page.setViewportSize({ width, height: 1000 });
-        await check(`template-${width}`);
-      }
-      await page.setViewportSize({ width: 1440, height: 1000 });
-      for (const [name, extension] of [['Download BPMN', '.bpmn'], ['Export SVG', '.svg']]) {
-        const pending = page.waitForEvent('download');
-        await page.getByRole('button', { name, exact: true }).click();
-        const download = await pending;
-        expect(download.suggestedFilename()).toContain(extension);
-        const artifact = fs.readFileSync(await download.path(), 'utf8');
-        const decoded = await page.evaluate(({ artifact, extension }) => {
-          const doc = new DOMParser().parseFromString(artifact, 'application/xml');
-          if (extension === '.bpmn') return [...doc.getElementsByTagNameNS('http://www.omg.org/spec/BPMN/20100524/MODEL', 'userTask')].map(node => node.getAttribute('name')).join(' ');
-          return doc.documentElement.textContent;
-        }, { artifact, extension });
-        expect(decoded).toContain('<documents>');
-      }
-      await page.route('**/vendor/bpm-editor.js', route => route.abort());
-      await page.reload();
-      await expect(page.getByText('Use both completed inputs.', { exact: true })).toBeVisible();
-      await page.unroute('**/vendor/bpm-editor.js');
       await go(referenceUrl);
       await page.route('**/vendor/bpm-editor.js', route => route.abort());
       await page.reload();
@@ -163,6 +134,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       }
       await page.setViewportSize({ width: 1440, height: 1000 });
       await page.locator('.form-actions-sticky button[type=submit]').click();
+      // A new process opens on its steps editor; its page is one link away.
+      await page.getByRole('link', { name: 'Back to process', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Organizational measurements', exact: true })).toBeVisible();
       await expect(page.locator('#supporting-workflows').getByRole('link', { name: /Record and approve indicator measurements/ })).toBeVisible();
       for (const width of [1440, 768, 390]) {

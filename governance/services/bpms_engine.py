@@ -571,7 +571,7 @@ def serves(process, flow_type, subject) -> bool:
 
 
 def can_set_default_process(user) -> bool:
-    """Which process a kind of record runs by default is the configurable flows' setting."""
+    """Which process a kind of record runs by default is set by who manages record flows."""
     return bool(user) and has_action_capability(
         user, CapabilityCode.SETTINGS_FLOWS_MANAGE, "update", unit_id=""
     )
@@ -585,11 +585,9 @@ def default_change_problem(user, process, changes) -> str:
         return ""
     old_type, was = (process.flow_type, process.default_for_flow_type) if process else ("", False)
     if was and changes.get("flow_type", old_type) != old_type:  # cleared or moved to another kind
-        return _("Whoever manages configurable flows in Settings changes what a default process runs for.")
+        return _("Whoever manages record flows changes what a default process runs for.")
     if bool(changes.get("default_for_flow_type", was)) != was:
-        return _(
-            "Whoever manages configurable flows in Settings sets the default process of a kind of record."
-        )
+        return _("Whoever manages record flows sets the default process of a kind of record.")
     return ""
 
 
@@ -606,7 +604,7 @@ def default_process(flow_type_code):
 @transaction.atomic
 def start_in_context(actor, process, flow_type_code, subject, *, target_date=None):
     """``actor`` starts ``process``, a list of steps that runs for records of ``flow_type_code``, for ``subject``,
-    as a configurable flow of that type starts: who operates the type's flows on the record (not the process's
+    as a flow of that type starts: who operates the type's flows on the record (not the process's
     operators), when the type accepts it (``is_open``, ``start_blocker``), one open instance per record; due by
     ``target_date``, else the record's; its unitless steps work in the record's unit, and the type marks the
     record (``on_start``) in the same transaction."""
@@ -633,7 +631,7 @@ def start_in_context(actor, process, flow_type_code, subject, *, target_date=Non
     running = ProcessInstance.objects.filter(
         context=flow_type.code, subject_id=str(subject.pk), state__in=OPEN_STATES
     )
-    if running.exists() or flows.running_run(flow_type.code, subject.pk):  # either engine's
+    if running.exists():
         raise ValidationError(_("A flow is already running for this record."))
     deployment, blocker = _deployment(process, False)
     if blocker:
@@ -664,8 +662,7 @@ def start_in_context(actor, process, flow_type_code, subject, *, target_date=Non
 
 def reconcile_contexts():
     """The daily job terminates the open instances whose record is gone or no longer accepts a flow
-    (``is_open``), as the configurable flows' job cancels their runs: each in its own transaction, a failure
-    logged and counted without stopping the others."""
+    (``is_open``): each in its own transaction, a failure logged and counted without stopping the others."""
     result = {"terminated": 0, "failures": 0}
     pending = ProcessInstance.objects.filter(state__in=OPEN_STATES).exclude(context="")
     for pk in list(pending.order_by("pk").values_list("pk", flat=True)):

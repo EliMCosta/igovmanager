@@ -17,7 +17,6 @@ from core.permissions import (
 from work.models import TaskStructure
 
 from .adapters import source_can_view, source_visibility_q
-from .flow_models import FlowRunStep
 from .models import (
     TERMINAL_TASK_STATUSES,
     Project,
@@ -29,7 +28,6 @@ from .models import (
 )
 from .project_configuration import is_portfolio_participant
 
-FLOW_SOURCE = "work.flowrun"
 PROCESS_SOURCE = "governance.processtoken"
 
 
@@ -328,18 +326,17 @@ def can_log_time(user, task: Task) -> bool:
 
 
 def _assignee_action(task: Task) -> str:
-    # Project and flow-step work is done by its assignee; elsewhere the assignee only has to open the task.
-    return "execute" if task.project_id or task.source_type == FLOW_SOURCE else "read"
+    # Project work is done by its assignee; elsewhere the assignee only has to open the task.
+    return "execute" if task.project_id else "read"
 
 
 def _runs_flow(user, task: Task) -> bool:
-    """The person who started a flow answers for its steps: sees them and moves a stuck one; so does who started a
-    process for a record (its tasks keep the starter, ``bpms_engine.start_in_context``)."""
-    if task.source_type == PROCESS_SOURCE:
-        return bool(task.source_snapshot.get("context")) and task.source_snapshot.get("starter") == user.pk
-    return bool(
-        task.source_type == FLOW_SOURCE
-        and FlowRunStep.objects.filter(task_id=task.pk, run__owner_id=user.pk).exists()
+    """The person who started a process for a record answers for its steps: sees them and moves a stuck one (its
+    tasks keep the starter, ``bpms_engine.start_in_context``)."""
+    return (
+        task.source_type == PROCESS_SOURCE
+        and bool(task.source_snapshot.get("context"))
+        and task.source_snapshot.get("starter") == user.pk
     )
 
 
@@ -580,7 +577,6 @@ def task_queryset_for_user(
             | Q(assignee=user)
             | manageable
             | Exists(TaskFollower.objects.filter(task_id=OuterRef("pk"), user=user))
-            | Exists(FlowRunStep.objects.filter(task_id=OuterRef("pk"), run__owner=user))
             | Q(
                 source_type=PROCESS_SOURCE,
                 source_snapshot__has_key="context",

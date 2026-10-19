@@ -614,12 +614,3 @@ def announce_mitigation_outcome(sender, instance, created=False, raw=False, **kw
         from governance.services.institutional_risks import announce_action_outcome
 
         announce_action_outcome(instance)
-
-
-@receiver(post_save, sender=Task)
-def reproject_flow(sender, instance, created=False, raw=False, **kwargs):
-    # Creation happens inside start_run, which already planned the dates.
-    if not raw and not created and instance.source_type == "work.flowrun":
-        from .flows import schedule_reprojection
-
-        schedule_reprojection(instance)

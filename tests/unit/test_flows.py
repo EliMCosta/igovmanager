@@ -8,7 +8,6 @@ from work.flows import (
     StepDefinition,
     latest_start,
     longest_path_days,
-    parse_predecessors,
     plan,
     schedule_status,
     topological_order,
@@ -104,10 +103,3 @@ def test_latest_start_and_status():
     assert schedule_status(date(2026, 11, 2), target, 0, CALENDAR) == "LATE"
     # A weekend target counts back from the previous working day.
     assert latest_start(date(2026, 11, 1), 5, 2, CALENDAR) == start
-
-
-def test_predecessor_shorthand():
-    assert parse_predecessors("", previous="3") == ("3",)
-    assert parse_predecessors("", previous=None) == ()
-    assert parse_predecessors("-", previous="3") == ()
-    assert parse_predecessors("1, 2;2", previous="3") == ("1", "2")

@@ -347,47 +347,45 @@ def test_supplier_evaluation_handover_is_a_reassignment_and_a_return_is_rework(c
     assert _execution(None, "supplier-evaluation", discarded_id).state == "CANCELLED"
 
 
-def test_contract_renewal_counts_decision_flow_and_extension(crew, contract):
+def test_contract_renewal_counts_decision_flow_and_extension(crew, contract, user_factory):
+    from governance.services import bpms_plan
     from governance.services.contracts import close_contract
+    from tests.support.bpms import run_jobs
+    from tests.support.builtin import builtin
     from work import flows
-    from work.flow_models import FlowTemplate, FlowTemplateStep
-    from work.models import Task
+    from work.services import assign_task, transition_task
 
     manager = crew[0]
+    builtin(contract.unit, user_factory(role=None, username="head"))
     m.ContractInstrument.objects.create(
         contract=contract,
         instrument_type="ORIGINAL",
         sequence=0,
-        start_date=date(2025, 10, 24),
-        end_date=date(2026, 10, 23),
+        start_date=timezone.localdate() - timedelta(days=300),
+        end_date=timezone.localdate() + timedelta(days=60),
     )
     contract.refresh_from_db()
     contract.renewal_decision = "RENEW"
     contract.save()
-    template = flows.save_template(
-        FlowTemplate(flow_type="contract-renewal", name="Renewal", is_default=True),
-        [
-            {"instance": FlowTemplateStep(position=1, title="Consult", duration_days=2, assignee=manager)},
-            {"instance": FlowTemplateStep(position=2, title="Report", duration_days=3, assignee=manager)},
-        ],
+    instance = flows.start_run(actor=manager, flow_type_code="contract-renewal", subject=contract)
+    run_jobs()
+    step = next(
+        task
+        for ident, task in bpms_plan.tasks(instance).items()
+        if instance.element_name(ident).startswith("Assess")
     )
-    run = flows.start_run(
-        actor=manager,
-        flow_type_code="contract-renewal",
-        subject=contract,
-        template=template,
-        today=date(2026, 10, 5),
-    )
-    step = Task.objects.filter(flow_step__run=run).order_by("flow_step__position").first()
-    step.status = "DONE"
-    step.closed_at = timezone.now()
-    step.save()
+    step = assign_task(
+        actor=manager, task=step, assignee=manager, reason="Takes the first step"
+    )  # who started it
+    transition_task(actor=manager, task=step, target_status="IN_PROGRESS")
+    transition_task(actor=manager, task=step, target_status="DONE")
+    run_jobs()
     m.ContractInstrument.objects.create(
         contract=contract,
         instrument_type="ADDENDUM",
         sequence=1,
-        start_date=date(2026, 10, 24),
-        end_date=date(2027, 10, 23),
+        start_date=timezone.localdate() + timedelta(days=61),
+        end_date=timezone.localdate() + timedelta(days=426),
     )
     contract.refresh_from_db()
     close_contract(

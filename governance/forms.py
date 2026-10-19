@@ -1111,8 +1111,8 @@ class ITProcessForm(StyledModelForm):
         self._runs_for()
 
     def _runs_for(self):
-        """A process whose version in force is a list of steps may run for a kind of record (a contract renewal),
-        as a configurable flow does; otherwise the choice is offered only to clear one already made."""
+        """A process whose version in force is a list of steps may run for a kind of record (a contract renewal);
+        otherwise the choice is offered only to clear one already made."""
         from governance.services.bpms_compile import profile
         from governance.services.bpms_engine import live_deployment
         from work.flow_types import flow_type_choices
@@ -1126,15 +1126,20 @@ class ITProcessForm(StyledModelForm):
             choices=[("", gettext_lazy("No kind of record"))] + flow_type_choices(),
             required=False,
             help_text=gettext_lazy(
-                "Who operates flows for a record of this kind starts the process for it, and the record "
-                "follows it as it follows a configurable flow."
+                "Who operates flows for a record of this kind starts the process for it from the record, which "
+                "follows it."
             ),
         )
-        # Which process a kind of record runs by default is the configurable flows' setting.
+        if self.instance.builtin:
+            self.fields["flow_type"].disabled = True
+            self.fields["flow_type"].help_text = gettext_lazy(
+                "A built-in process always runs for its kind of record."
+            )
+        # Which process a kind of record runs by default is set by who manages record flows.
         if not self._can_set_default:
             self.fields["default_for_flow_type"].disabled = True
             self.fields["default_for_flow_type"].help_text = gettext_lazy(
-                "Whoever manages configurable flows in Settings sets the default process of a kind of record."
+                "Whoever manages record flows sets the default process of a kind of record."
             )
 
     def clean(self):

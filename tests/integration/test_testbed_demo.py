@@ -48,14 +48,14 @@ def test_full_demo_load_is_idempotent_and_verify_only_is_read_only(demo_environm
     assert Project.objects.count() == 3
     assert Project.objects.get(code="GOVTIC-DEV").sprints.filter(state="CLOSED").exists()
     assert Project.objects.get(code="DEMO-PRJ-02").kanban_enabled
-    from governance.models import ProcessCycle
-    from work.models import FlowRun, ManagementPortfolio, Program, Routine
+    from governance.models import ProcessCycle, ProcessInstance
+    from work.models import ManagementPortfolio, Program, Routine
 
     assert ManagementPortfolio.objects.count() == 1
     assert Program.objects.count() == 1
     assert Routine.objects.get().occurrences.count() == 2
-    assert FlowRun.objects.count() == 1
-    assert ProcessCycle.objects.get().revisions.filter(state="APPROVED").exists()
+    assert ProcessInstance.objects.filter(context="contract-renewal").count() == 1  # the renewal flow
+    assert ProcessCycle.objects.get(process__flow_type="").revisions.filter(state="APPROVED").exists()
     assert Contract.objects.count() == 6
     from governance.models import ExportRequest
 

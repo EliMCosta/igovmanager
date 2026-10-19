@@ -78,17 +78,6 @@ urlpatterns = [
         list_destination=True,
     ),
     nav_path(
-        "tasks/flows/<uuid:pk>/",
-        flow_views.flow_run_detail,
-        name="flow-run-detail",
-        item="tasks",
-        label=gettext_lazy("Flow"),
-        label_source="run.subject_label",
-    ),
-    nav_path(
-        "tasks/flows/<uuid:pk>/cancel/", flow_views.flow_run_cancel, name="flow-run-cancel", item="tasks"
-    ),
-    nav_path(
         "tasks/flows/cancel/<slug:flow_type>/<str:subject_id>/",
         flow_views.flow_cancel,
         name="flow-cancel",
@@ -3607,46 +3596,10 @@ urlpatterns = [
         item="settings-users",
     ),
     nav_path(
-        "settings/flows/",
-        flow_views.flow_template_list,
-        name="flow-template-list",
-        item="settings-flows",
-        list_destination=True,
-    ),
-    nav_path(
-        "settings/flows/create/",
-        flow_views.flow_template_edit,
-        name="flow-template-create",
-        item="settings-flows",
-        label=gettext_lazy("New flow template"),
-    ),
-    nav_path(
-        "settings/flows/calendar/",
+        "settings/calendar/",
         flow_views.flow_calendar,
         name="flow-calendar",
-        item="settings-flows",
-        label=gettext_lazy("Institutional calendar"),
-    ),
-    nav_path(
-        "settings/flows/<uuid:pk>/",
-        flow_views.flow_template_detail,
-        name="flow-template-detail",
-        item="settings-flows",
-        label=gettext_lazy("Flow template"),
-        label_source="template.name",
-    ),
-    nav_path(
-        "settings/flows/<uuid:pk>/edit/",
-        flow_views.flow_template_edit,
-        name="flow-template-edit",
-        item="settings-flows",
-        label=gettext_lazy("Edit flow template"),
-    ),
-    nav_path(
-        "settings/flows/<uuid:pk>/duplicate/",
-        flow_views.flow_template_duplicate,
-        name="flow-template-duplicate",
-        item="settings-flows",
+        item="settings-calendar",
     ),
     nav_path(
         "settings/lists/",

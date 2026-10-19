@@ -49,7 +49,7 @@
       <bpmn:outgoing>Flow_17</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_assign" name="Assign or claim work" calledElement="Process_task-execution-assign">
-      <bpmn:documentation>Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the configured flow the step belongs to. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it.</bpmn:documentation>
+      <bpmn:documentation>Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it.</bpmn:documentation>
       <bpmn:incoming>Flow_17</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
@@ -95,7 +95,7 @@
       <bpmn:outgoing>Flow_20</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_complete" name="Apply permitted completion" calledElement="Process_task-execution-complete">
-      <bpmn:documentation>Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, configured flow steps and risk mitigation actions are completed here; other source-owned work closes through its owning record. Reflect the authoritative source decision in the derived task without inventing an independent task approval. Cancel an open manual task, from To do onwards, with a justification. Cancelling needs task deletion authority in the task's unit; project tasks also follow the project task workflow, and source-owned tasks are cancelled in their source module.</bpmn:documentation>
+      <bpmn:documentation>Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, process steps and risk mitigation actions are completed here; other source-owned work closes through its owning record. Reflect the authoritative source decision in the derived task without inventing an independent task approval. Cancel an open manual task, from To do onwards, with a justification. Cancelling needs task deletion authority in the task's unit; project tasks also follow the project task workflow, and source-owned tasks are cancelled in their source module.</bpmn:documentation>
       <bpmn:incoming>Flow_20</bpmn:incoming>
       <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:callActivity>
@@ -224,7 +224,7 @@
     <bpmn:participant id="task-execution-assign__Pool" name="Assign or claim work" processRef="Process_task-execution-assign" />
   </bpmn:collaboration>
   <bpmn:process id="Process_task-execution-assign" isExecutable="false">
-    <bpmn:documentation>Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the configured flow the step belongs to. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it.</bpmn:documentation>
+    <bpmn:documentation>Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it.</bpmn:documentation>
     <bpmn:laneSet id="task-execution-assign__LaneSet">
       <bpmn:lane id="task-execution-assign__Lane_0" name="Task manager">
         <bpmn:flowNodeRef>task-execution-assign__Event_start</bpmn:flowNodeRef>
@@ -246,7 +246,7 @@
       <bpmn:outgoing>task-execution-assign__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="task-execution-assign__Activity_task_execution_assign_assign" name="Assign an executor">
-      <bpmn:documentation>Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the configured flow the step belongs to.</bpmn:documentation>
+      <bpmn:documentation>Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to.</bpmn:documentation>
       <bpmn:incoming>task-execution-assign__Flow_2</bpmn:incoming>
       <bpmn:outgoing>task-execution-assign__Flow_5</bpmn:outgoing>
     </bpmn:userTask>
@@ -353,7 +353,7 @@
     <bpmn:participant id="task-execution-complete__Pool" name="Apply permitted completion" processRef="Process_task-execution-complete" />
   </bpmn:collaboration>
   <bpmn:process id="Process_task-execution-complete" isExecutable="false">
-    <bpmn:documentation>Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, configured flow steps and risk mitigation actions are completed here; other source-owned work closes through its owning record. Reflect the authoritative source decision in the derived task without inventing an independent task approval. Cancel an open manual task, from To do onwards, with a justification. Cancelling needs task deletion authority in the task's unit; project tasks also follow the project task workflow, and source-owned tasks are cancelled in their source module.</bpmn:documentation>
+    <bpmn:documentation>Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, process steps and risk mitigation actions are completed here; other source-owned work closes through its owning record. Reflect the authoritative source decision in the derived task without inventing an independent task approval. Cancel an open manual task, from To do onwards, with a justification. Cancelling needs task deletion authority in the task's unit; project tasks also follow the project task workflow, and source-owned tasks are cancelled in their source module.</bpmn:documentation>
     <bpmn:laneSet id="task-execution-complete__LaneSet">
       <bpmn:lane id="task-execution-complete__Lane_0" name="Executor">
         <bpmn:flowNodeRef>task-execution-complete__Event_start</bpmn:flowNodeRef>
@@ -375,7 +375,7 @@
       <bpmn:outgoing>task-execution-complete__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="task-execution-complete__Activity_task_execution_complete_complete" name="Complete the task">
-      <bpmn:documentation>Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, configured flow steps and risk mitigation actions are completed here; other source-owned work closes through its owning record.</bpmn:documentation>
+      <bpmn:documentation>Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, process steps and risk mitigation actions are completed here; other source-owned work closes through its owning record.</bpmn:documentation>
       <bpmn:incoming>task-execution-complete__Flow_2</bpmn:incoming>
       <bpmn:outgoing>task-execution-complete__Flow_5</bpmn:outgoing>
     </bpmn:userTask>

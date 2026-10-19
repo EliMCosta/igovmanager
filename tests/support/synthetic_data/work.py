@@ -6,12 +6,20 @@ from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
-from core.models import AccessRole, AssignmentSource, Capability, Role, RoleAssignment
+from core.models import (
+    AccessRole,
+    AssignmentSource,
+    Capability,
+    JobPosition,
+    JobPositionKind,
+    Position,
+    Role,
+    RoleAssignment,
+)
 from governance.models import PlanningAction
+from governance.services import builtin_processes
 from governance.services.planning_solutions import execution_scope_snapshot
 from tests.support.synthetic_data._shared import SEED_OPERATOR_USERNAME, SyntheticContext, _text_upload
-from work.flow_models import FlowTemplate, FlowTemplateStep
-from work.flows import save_template
 from work.models import PlanningActionProjectLink
 from work.project_services import create_baseline, save_dependency, save_resource
 from work.scheduling import SchedulePreviewRequired
@@ -736,103 +744,21 @@ def _seed_project_records(context, project, *, delivery, estimated, actual, scop
     )
 
 
-# Default templates let contract managers start renewal and procurement flows from the record.
-FLOW_TEMPLATES = {
-    "contract-renewal": (
-        "Standard contract renewal",
-        (
-            (
-                "ASSESS",
-                "Assess the renewal need and supplier performance",
-                5,
-                "Check that the need remains, review the supplier's performance evaluations and open "
-                "obligations, and record whether renewing still serves the unit.",
-            ),
-            (
-                "PRICES",
-                "Collect price research",
-                10,
-                "Gather current prices for the same scope and compare them with the contract's, "
-                "showing that the renewal stays advantageous.",
-            ),
-            (
-                "LEGAL",
-                "Obtain the legal opinion",
-                5,
-                "Send the renewal file to the legal area, attach its opinion and settle any condition it "
-                "sets before signing.",
-            ),
-            (
-                "SIGN",
-                "Sign the addendum",
-                3,
-                "Collect the signatures, then add the addendum that extends the term on the contract page.",
-            ),
-        ),
-    ),
-    "procurement": (
-        "Standard procurement",
-        (
-            (
-                "STUDY",
-                "Prepare the preliminary technical study",
-                10,
-                "Describe the need, the alternatives considered and the chosen solution, with estimated "
-                "quantities and costs.",
-            ),
-            (
-                "TERMS",
-                "Approve the terms of reference",
-                5,
-                "Write the object, requirements, acceptance criteria and obligations, and have the "
-                "requesting area approve them.",
-            ),
-            (
-                "NOTICE",
-                "Publish the notice and receive bids",
-                15,
-                "Publish the notice through the procurement channel and collect the bids within the "
-                "announced period.",
-            ),
-            (
-                "AWARD",
-                "Award and sign the contract",
-                10,
-                "Judge the bids, award the winner and sign the contract, then register it in Contracts.",
-            ),
-        ),
-    ),
-}
-
-
 def _seed_flows_and_pools(context: SyntheticContext) -> None:
     admin = context.users[SEED_OPERATOR_USERNAME]
-    contract_manager = AccessRole.objects.get(code=Role.CONTRACT_MANAGER)
-    for flow_type, (name, steps) in FLOW_TEMPLATES.items():
-        template = FlowTemplate(
-            flow_type=flow_type,
-            name=name,
-            description="Synthetic acceptance template; each step is claimed by a contract manager.",
-            safety_margin_days=5,
-            is_default=True,
-            active=True,
+    # Contract managers start renewal and procurement flows from the record, on the processes the platform ships
+    # once the root unit has a head.
+    if not Position.objects.filter(unit=context.units["ORG"], leadership="HEAD").exists():
+        career = JobPosition.objects.get_or_create(
+            kind=JobPositionKind.CAREER, code="SYN-HEAD", defaults={"name": "Head of unit"}
+        )[0]
+        Position.objects.create(
+            unit=context.units["ORG"],
+            career_position=career,
+            leadership="HEAD",
+            occupant=context.users["bruno.governanca"],
         )
-        rows = [
-            {
-                "instance": FlowTemplateStep(
-                    position=position,
-                    code=code,
-                    title=title,
-                    required_role=contract_manager,
-                    duration_days=days,
-                    # Each step task says what to do (FIN-10), not "Step 1 of 4 of the flow…".
-                    description=description,
-                ),
-                "predecessors": "",
-            }
-            for position, (code, title, days, description) in enumerate(steps, start=1)
-        ]
-        save_template(template, rows)
+    builtin_processes.ensure()
     # Unassigned work with a functional requirement can be claimed from the task pools.
     # Policies match the task unit exactly (work.permissions.task_pool_policy).
     for unit_code in ("TIC", "ADM"):

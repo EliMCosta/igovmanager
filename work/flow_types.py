@@ -1,4 +1,4 @@
-"""Registry of the business records a configurable flow can run for.
+"""Registry of the business records a flow (a process run for a record) can run for.
 
 A module registers one ``FlowType`` per kind of subject (a procurement, a
 contract renewal...). The engine in ``work.flows`` never imports business

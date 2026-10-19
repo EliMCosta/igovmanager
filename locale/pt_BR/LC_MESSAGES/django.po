@@ -3512,8 +3512,8 @@ msgstr "Catálogo de permissões"
 msgid "Access roles"
 msgstr "Funções de acesso"
 
-msgid "Configurable flows"
-msgstr "Fluxos configuráveis"
+msgid "Record flows"
+msgstr "Fluxos de registros"
 
 msgid "Integrations"
 msgstr "Integrações"
@@ -4206,8 +4206,8 @@ msgstr "Gerenciar unidades organizacionais"
 msgid "Manage auxiliary lists"
 msgstr "Gerenciar listas auxiliares"
 
-msgid "Manage configurable flows"
-msgstr "Gerenciar fluxos configuráveis"
+msgid "Manage record flows"
+msgstr "Gerenciar fluxos de registros"
 
 msgid "See Integrations"
 msgstr "Consultar integrações"
@@ -5516,14 +5516,8 @@ msgstr "Nova integração"
 msgid "Edit Integration"
 msgstr "Editar integração"
 
-msgid "New flow template"
-msgstr "Novo modelo de fluxo"
-
 msgid "Flow template"
 msgstr "Modelo de fluxo"
-
-msgid "Edit flow template"
-msgstr "Editar modelo de fluxo"
 
 msgid "Institutional calendar"
 msgstr "Calendário institucional"
@@ -23720,18 +23714,8 @@ msgstr "Data-limite de início para terminar antes da data-alvo"
 msgid "No flow started."
 msgstr "Nenhum fluxo iniciado."
 
-msgid ""
-"No active template exists for this flow type, so it cannot be started yet."
-msgstr ""
-"Não há modelo ativo para este tipo de fluxo; por isso ele ainda não pode ser "
-"iniciado."
-
 msgid "Create a template"
 msgstr "Criar um modelo"
-
-msgid "Ask an administrator to create one in Settings → Configurable flows."
-msgstr ""
-"Peça a um administrador que crie um em Configurações → Fluxos configuráveis."
 
 msgid "Review the indicated fields before continuing."
 msgstr "Revise os campos indicados antes de continuar."
@@ -24758,9 +24742,6 @@ msgstr "Periodicidade e responsabilidade"
 
 msgid "Measurement limits"
 msgstr "Limitações da medição"
-
-msgid "Configured flow templates"
-msgstr "Modelos de fluxo configurados"
 
 msgid "Project timing"
 msgstr "Cronograma do projeto"
@@ -26875,27 +26856,14 @@ msgstr "Concluído em"
 msgid "Planned end"
 msgstr "Término previsto"
 
-msgid "Slack (working days)"
-msgstr "Folga (dias úteis)"
-
-msgid "Projected / actual"
-msgstr "Projetado / real"
-
-msgid "Delay (working days)"
-msgstr "Atraso (dias úteis)"
-
 msgid "Cancel flow"
 msgstr "Cancelar fluxo"
 
 msgid "Cancel flow and its open tasks"
 msgstr "Cancelar o fluxo e suas tarefas abertas"
 
-msgid ""
-"Configurable flows in progress, projected from the actual progress of their "
-"steps."
-msgstr ""
-"Fluxos configuráveis em andamento, projetados a partir do andamento real de "
-"suas etapas."
+msgid "Processes run for records, projected from the actual progress of their steps."
+msgstr "Processos executados para registros, projetados a partir do andamento real de suas etapas."
 
 msgid "Flows that should already have started"
 msgstr "Fluxos que já deveriam ter começado"
@@ -26908,13 +26876,6 @@ msgstr "Tipo de fluxo"
 
 msgid "No flows in this view."
 msgstr "Nenhum fluxo nesta visão."
-
-msgid ""
-"Every step of the template becomes a task now, with planned dates; later "
-"steps are rescheduled as earlier ones finish."
-msgstr ""
-"Cada etapa do modelo vira uma tarefa agora, com datas previstas; as etapas "
-"seguintes são reprogramadas conforme as anteriores terminam."
 
 #, python-format
 msgid "%(count)s working day on the critical path"
@@ -26934,66 +26895,14 @@ msgid_plural "%(count)s running flows keep the steps they started with."
 msgstr[0] "%(count)s fluxo em andamento mantém as etapas com que começou."
 msgstr[1] "%(count)s fluxos em andamento mantêm as etapas com que começaram."
 
-msgid ""
-"Simulation for a flow started today, using the institutional calendar. "
-"History shows the actual working days of finished flows of this type."
-msgstr ""
-"Simulação de um fluxo iniciado hoje, com o calendário institucional. O "
-"histórico mostra os dias úteis reais dos fluxos concluídos deste tipo."
-
 msgid "Estimate"
 msgstr "Estimativa"
-
-msgid "History (median · P80)"
-msgstr "Histórico (mediana · P80)"
-
-msgid "Simulated period"
-msgstr "Período simulado"
-
-msgid "Unit of the record"
-msgstr "Unidade do registro"
-
-msgid "No steps."
-msgstr "Nenhuma etapa."
-
-msgid ""
-"Each step becomes a task when a flow starts. Durations are working days of "
-"the institutional calendar."
-msgstr ""
-"Cada etapa vira uma tarefa quando um fluxo começa. As durações são dias "
-"úteis do calendário institucional."
-
-msgid ""
-"Choose one of assignee, role or capability per step; the unit defaults to "
-"the unit of the record. Codes identify steps in dependencies and in the "
-"duration history — keep them stable. Empty extra rows are ignored; save to "
-"get more rows."
-msgstr ""
-"Escolha um responsável, papel ou capacidade por etapa; a unidade padrão é a "
-"do registro. Os códigos identificam as etapas nas dependências e no "
-"histórico de durações — mantenha-os estáveis. Linhas extras vazias são "
-"ignoradas; salve para obter mais linhas."
 
 msgid "New step"
 msgstr "Nova etapa"
 
-msgid "Each kind of record starts its flows on its default process; the templates below serve the kinds still on flow templates, and migrated ones are read-only."
-msgstr "Cada tipo de registro inicia seus fluxos pelo seu processo padrão; os modelos abaixo atendem aos tipos que ainda usam modelos de fluxo, e os migrados são somente leitura."
-
 msgid "New template"
 msgstr "Novo modelo"
-
-msgid "Critical path (working days)"
-msgstr "Caminho crítico (dias úteis)"
-
-msgid "No flow templates yet."
-msgstr "Ainda não há modelos de fluxo."
-
-msgid "Create one per flow type and mark it as the default."
-msgstr "Crie um por tipo de fluxo e marque-o como padrão."
-
-msgid "No flow templates match these filters."
-msgstr "Nenhum modelo de fluxo corresponde a estes filtros."
 
 msgid "Remove this calendar day?"
 msgstr "Remover este dia do calendário?"
@@ -31822,17 +31731,13 @@ msgid_plural "enabled connections"
 msgstr[0] "conexão habilitada"
 msgstr[1] "conexões habilitadas"
 
-msgid ""
-"Define the steps, durations and people of each flow and the institutional "
-"calendar."
-msgstr ""
-"Defina as etapas, as durações e as pessoas de cada fluxo e o calendário "
-"institucional."
+msgid "Holidays and other non-working days that schedule processes, flows and tasks."
+msgstr "Feriados e outros dias não úteis que programam processos, fluxos e tarefas."
 
-msgid "active template"
-msgid_plural "active templates"
-msgstr[0] "modelo ativo"
-msgstr[1] "modelos ativos"
+msgid "registered day"
+msgid_plural "registered days"
+msgstr[0] "dia cadastrado"
+msgstr[1] "dias cadastrados"
 
 msgid "Keep the available values in the form selection fields."
 msgstr "Mantenha os valores disponíveis nos campos de seleção dos formulários."
@@ -33006,21 +32911,8 @@ msgstr ""
 msgid "Flow started"
 msgstr "Fluxo iniciado"
 
-#, python-brace-format
-msgid "{count} working day"
-msgid_plural "{count} working days"
-msgstr[0] "{count} dia útil"
-msgstr[1] "{count} dias úteis"
-
 msgid "Flow completed"
 msgstr "Fluxo concluído"
-
-msgid ""
-"Step codes separated by commas. Blank: previous step. \"-\": starts with the "
-"flow."
-msgstr ""
-"Códigos das etapas separados por vírgula. Em branco: etapa anterior. \"-\": "
-"começa com o fluxo."
 
 msgid ""
 "The date the flow must be finished by; the projection is compared with it."
@@ -33043,12 +32935,6 @@ msgstr "Padrão do tipo de fluxo"
 
 msgid "Flow templates"
 msgstr "Modelos de fluxo"
-
-msgid "Select a registered flow type."
-msgstr "Selecione um tipo de fluxo registrado."
-
-msgid "An inactive template cannot be the default."
-msgstr "Um modelo inativo não pode ser o padrão."
 
 msgid "Use letters, digits, dot, dash or _."
 msgstr "Use letras, dígitos, ponto, hífen ou _."
@@ -33077,9 +32963,6 @@ msgstr "Etapa do fluxo"
 msgid "Flow steps"
 msgstr "Etapas do fluxo"
 
-msgid "Select one assignee, role or capability."
-msgstr "Selecione um responsável, papel ou capacidade."
-
 msgid "The required role must be active."
 msgstr "O papel requerido deve estar ativo."
 
@@ -33100,12 +32983,6 @@ msgstr "Etapa da execução de fluxo"
 
 msgid "Flow run steps"
 msgstr "Etapas da execução de fluxo"
-
-msgid "Flow template saved."
-msgstr "Modelo de fluxo salvo."
-
-msgid "Template duplicated as inactive; review it before activating."
-msgstr "Modelo duplicado como inativo; revise-o antes de ativar."
 
 msgid "Calendar day removed."
 msgstr "Dia do calendário removido."
@@ -33141,14 +33018,6 @@ msgstr "A etapa {code} não pode depender de si mesma."
 msgid "The steps {codes} form a dependency cycle."
 msgstr "As etapas {codes} formam um ciclo de dependência."
 
-#, python-brace-format
-msgid "{name} (copy)"
-msgstr "{name} (cópia)"
-
-#, python-brace-format
-msgid "Finish the previous flow steps first: {steps}."
-msgstr "Conclua antes as etapas anteriores do fluxo: {steps}."
-
 msgid "You cannot operate flows for this record."
 msgstr "Você não pode operar fluxos deste registro."
 
@@ -33160,12 +33029,6 @@ msgstr "Este registro não aceita mais um fluxo."
 
 msgid "A flow is already running for this record."
 msgstr "Já existe um fluxo em andamento para este registro."
-
-msgid "Select an active template of this flow type."
-msgstr "Selecione um modelo ativo deste tipo de fluxo."
-
-msgid "Every step was cancelled."
-msgstr "Todas as etapas foram canceladas."
 
 #, python-brace-format
 msgid "Flow late: {value0}"
@@ -33182,14 +33045,8 @@ msgstr "Término projetado {value0}; alvo {value1}."
 msgid "Explain why the flow is cancelled."
 msgstr "Explique por que o fluxo é cancelado."
 
-msgid "Reprojection failed. It will be retried by the daily job."
-msgstr "A reprojeção falhou. Ela será refeita pela rotina diária."
-
 msgid "The record was closed."
 msgstr "O registro foi encerrado."
-
-msgid "Reprojection failed. Review the processing log."
-msgstr "A reprojeção falhou. Consulte o registro de processamento."
 
 #, python-brace-format
 msgid "Start the flow for {value0}: deadline passed"
@@ -47372,8 +47229,8 @@ msgid "Closed routine and preserved occurrences. Retain the source record and su
 msgstr "Rotina encerrada e ocorrências preservadas. Mantenha o registro de origem e a evidência de apoio."
 
 msgctxt "process reference"
-msgid "Procurement and configured delivery flow"
-msgstr "Contratação e fluxo de entrega configurado"
+msgid "Procurement and its delivery flow"
+msgstr "Contratação e seu fluxo de entrega"
 
 msgctxt "process reference"
 msgid "Document the built-in flow lifecycle and link to the actual saved template tasks."
@@ -47396,20 +47253,16 @@ msgid "Procurements"
 msgstr "Contratações"
 
 msgctxt "process reference"
-msgid "Configured templates"
-msgstr "Modelos configurados"
-
-msgctxt "process reference"
 msgid "Prepare the business record"
 msgstr "Preparar o registro de negócio"
 
 msgctxt "process reference"
-msgid "Start the configured flow"
-msgstr "Iniciar o fluxo configurado"
+msgid "Start the flow on the default process"
+msgstr "Iniciar o fluxo no processo padrão"
 
 msgctxt "process reference"
-msgid "Perform the configured tasks"
-msgstr "Executar as tarefas configuradas"
+msgid "Perform the process steps"
+msgstr "Executar as etapas do processo"
 
 msgctxt "process reference"
 msgid "Project progress and completion"
@@ -47424,8 +47277,8 @@ msgid "Conclude procurement lots"
 msgstr "Concluir lotes da contratação"
 
 msgctxt "process reference"
-msgid "Use a configured flow?"
-msgstr "Usar um fluxo configurado?"
+msgid "Run the renewal flow?"
+msgstr "Executar o fluxo de renovação?"
 
 msgctxt "process reference"
 msgid "Flow outcome?"
@@ -47460,16 +47313,20 @@ msgid "Select an active matching template and target date. GovTIC locks the subj
 msgstr "Selecionar um modelo ativo correspondente e a data-alvo. O GovTIC bloqueia o assunto, impede fluxos simultâneos em execução e copia cada etapa salva para uma tarefa real, com códigos de predecessoras e datas de linha de base congelados."
 
 msgctxt "process reference"
-msgid "Eligible subject and active matching template"
-msgstr "Assunto elegível e modelo ativo correspondente"
+msgid "Eligible procurement and its default process"
+msgstr "Contratação elegível e seu processo padrão"
 
 msgctxt "process reference"
-msgid "Running flow and frozen task steps"
-msgstr "Fluxo em execução e etapas de tarefa congeladas"
+msgid "Eligible contract and its default process"
+msgstr "Contrato elegível e seu processo padrão"
 
 msgctxt "process reference"
-msgid "Start a saved template"
-msgstr "Iniciar um modelo salvo"
+msgid "Running flow and its planned step tasks"
+msgstr "Fluxo em execução e suas tarefas de etapa planejadas"
+
+msgctxt "process reference"
+msgid "Start the default process"
+msgstr "Iniciar o processo padrão"
 
 msgctxt "process reference"
 msgid "Eligible subject and active matching template available."
@@ -47484,12 +47341,12 @@ msgid "Running flow and frozen task steps. Retain the source record and supporti
 msgstr "Fluxo em execução e etapas de tarefa congeladas. Mantenha o registro de origem e a evidência de apoio."
 
 msgctxt "process reference"
-msgid "Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps."
-msgstr "Abrir a tarefa real da etapa, assumi-la quando elegível e executar suas instruções salvas. As dependências e a autorização da origem regem as transições. Use o diagrama do modelo associado para o trabalho configurado; esta referência não inventa suas etapas."
+msgid "Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them."
+msgstr "Abrir a tarefa da etapa, assumi-la quando elegível e executá-la como a etapa descreve. Uma etapa se abre quando suas predecessoras terminam, e a autorização da origem rege as transições; uma tarefa de etapa cancelada retém o fluxo nessa etapa até que um operador do processo a tente de novo ou encerre o caminho. As etapas são as da versão do processo padrão em que o fluxo começou, que a instituição adapta na página do processo; esta referência não as inventa."
 
 msgctxt "process reference"
-msgid "Frozen run step and completed prerequisites"
-msgstr "Etapa congelada da execução e pré-requisitos concluídos"
+msgid "Step task and finished predecessors"
+msgstr "Tarefa da etapa e predecessoras concluídas"
 
 msgctxt "process reference"
 msgid "Step result and task evidence"
@@ -47500,16 +47357,16 @@ msgid "Assigned executor or eligible pool member"
 msgstr "Executor atribuído ou membro elegível da fila"
 
 msgctxt "process reference"
-msgid "Execute a saved flow step"
-msgstr "Executar uma etapa salva do fluxo"
+msgid "Perform a step task"
+msgstr "Executar uma tarefa de etapa"
 
 msgctxt "process reference"
-msgid "Frozen run step and completed prerequisites available."
-msgstr "Etapa congelada da execução e pré-requisitos concluídos disponíveis."
+msgid "Step reached after its predecessors finished."
+msgstr "Etapa alcançada depois que suas predecessoras terminaram."
 
 msgctxt "process reference"
-msgid "Frozen run step and completed prerequisites; applicable source-record permissions and scope."
-msgstr "Etapa congelada da execução e pré-requisitos concluídos; permissões e escopo aplicáveis do registro de origem."
+msgid "Step task and finished predecessors; applicable source-record permissions and scope."
+msgstr "Tarefa da etapa e predecessoras concluídas; permissões e escopo aplicáveis do registro de origem."
 
 msgctxt "process reference"
 msgid "Step result and task evidence. Retain the source record and supporting evidence."
@@ -47632,8 +47489,8 @@ msgid "Closed lot without award. Retain the source record and supporting evidenc
 msgstr "Lote encerrado sem adjudicação. Mantenha o registro de origem e a evidência de apoio."
 
 msgctxt "process reference"
-msgid "Contract renewal and configured flow"
-msgstr "Renovação de contrato e fluxo configurado"
+msgid "Contract renewal and its flow"
+msgstr "Renovação de contrato e seu fluxo"
 
 msgctxt "process reference"
 msgid "Active renewable contract with a current term"
@@ -47668,8 +47525,8 @@ msgid "Notify responsible actors about approaching terms and the latest viable f
 msgstr "Notificar os atores responsáveis sobre prazos que se aproximam e sobre o último início viável do fluxo. Concluir ou cancelar uma execução limpa apenas a data de início da renovação definida por ela."
 
 msgctxt "process reference"
-msgid "Term, renewal decision and configured template duration"
-msgstr "Prazo, decisão de renovação e duração configurada do modelo"
+msgid "Term, renewal decision and default process duration"
+msgstr "Prazo, decisão de renovação e duração do processo padrão"
 
 msgctxt "process reference"
 msgid "Issue renewal and latest-start alerts"
@@ -50043,9 +49900,6 @@ msgstr "Ainda não há trabalhos na fila."
 
 msgid "Flows start from their source record, such as a contract renewal or a procurement, not from this page."
 msgstr "Os fluxos começam no registro de origem, como uma renovação de contrato ou uma contratação, e não nesta página."
-
-msgid "Available templates:"
-msgstr "Modelos disponíveis:"
 
 #, python-format
 msgid "Analysis scope: %(scope)s."
@@ -54663,8 +54517,8 @@ msgid "Start campaign"
 msgstr "Iniciar campanha"
 
 msgctxt "process reference"
-msgid "Start configured flow"
-msgstr "Iniciar fluxo configurado"
+msgid "Start the flow"
+msgstr "Iniciar o fluxo"
 
 msgctxt "process reference"
 msgid "Submit regular plan"
@@ -55659,15 +55513,6 @@ msgstr "Confirmar resultado"
 msgid "In force"
 msgstr "Vigente"
 
-msgid "Previous flow steps pending"
-msgstr "Etapas anteriores do fluxo pendentes"
-
-msgid "This step starts after:"
-msgstr "Esta etapa começa depois de:"
-
-msgid "Ready to start"
-msgstr "Pronta para iniciar"
-
 msgid "Who can act"
 msgstr "Quem pode agir"
 
@@ -55881,23 +55726,8 @@ msgstr "{person} não pode executar tarefas em {unit}."
 msgid "Step \"{step}\" is assigned to {person}, who is inactive or cannot carry out tasks in this unit. Change the assignee in the flow template."
 msgstr "A etapa \"{step}\" está atribuída a {person}, que está inativo ou não pode executar tarefas nesta unidade. Altere o responsável no modelo de fluxo."
 
-#, python-brace-format
-msgid "Replaces the current default of its flow type, used in start alerts and when a flow starts. Current defaults: {defaults}."
-msgstr "Substitui o padrão atual do seu tipo de fluxo, usado nos alertas de início e ao iniciar um fluxo. Padrões atuais: {defaults}."
-
-#, python-brace-format
-msgid "This template replaces \"{name}\" as the default: start alerts and new flows use it now."
-msgstr "Este modelo substitui \"{name}\" como padrão: os alertas de início e os novos fluxos passam a usá-lo."
-
-#, python-brace-format
-msgid "Step {value0} of {value1} of the flow {value2} for {value3}."
-msgstr "Etapa {value0} de {value1} do fluxo {value2} para {value3}."
-
 msgid "Next step:"
 msgstr "Próxima etapa:"
-
-msgid "The planned end is the baseline set when the flow started; the projected end is recalculated from the progress of the steps."
-msgstr "O término previsto é a linha de base definida ao iniciar o fluxo; o término projetado é recalculado conforme o andamento das etapas."
 
 #, python-format
 msgid "The projected end leaves less than %(days)s working day of slack before the target date."
@@ -56319,8 +56149,8 @@ msgstr "Carga útil na devolução"
 msgid "A verified improvement needs no demand."
 msgstr "Uma melhoria verificada não precisa de demanda."
 
-msgid "Maintain flow templates, their steps, the institutional calendar, task pool policies, task templates and project templates."
-msgstr "Manter modelos de fluxo, suas etapas, o calendário institucional, as políticas de filas de tarefas, os modelos de tarefa e os modelos de projeto."
+msgid "Set the default process of each kind of record and maintain the institutional calendar, task pool policies, task templates and project templates."
+msgstr "Definir o processo padrão de cada tipo de registro e manter o calendário institucional, as políticas de filas de tarefas, os modelos de tarefa e os modelos de projeto."
 
 #, python-format
 msgid "%(total)s task waiting, pool closed by its policy"
@@ -56761,20 +56591,8 @@ msgid "Fulfilled by you:"
 msgstr "Atendido por você:"
 
 #, python-brace-format
-msgid "Step \"{step}\" is assigned to {person}, who is inactive or cannot carry out tasks in this unit. Ask an administrator (Settings → Configurable flows): {names}."
-msgstr "A etapa \"{step}\" está atribuída a {person}, que está inativo ou não pode executar tarefas nesta unidade. Peça a um administrador (Configurações → Fluxos configuráveis): {names}."
-
-#, python-brace-format
-msgid "Step \"{step}\" is assigned to {person}, who is inactive or cannot carry out tasks in this unit. Ask an administrator to change it in Settings → Configurable flows."
-msgstr "A etapa \"{step}\" está atribuída a {person}, que está inativo ou não pode executar tarefas nesta unidade. Peça a um administrador que a altere em Configurações → Fluxos configuráveis."
-
-#, python-brace-format
 msgid "Step \"{step}\": {person} carries out tasks only in {units}; flows for records of other units will be refused at start."
 msgstr "Etapa \"{step}\": {person} só executa tarefas em {units}; fluxos de registros de outras unidades serão recusados ao iniciar."
-
-#, python-brace-format
-msgid "Step \"{step}\": {person} cannot carry out tasks in any unit; the flow will be refused at start."
-msgstr "Etapa \"{step}\": {person} não pode executar tarefas em nenhuma unidade; o fluxo será recusado ao iniciar."
 
 msgid "Flow completed."
 msgstr "Fluxo concluído."
@@ -58803,8 +58621,8 @@ msgid "Stays closed"
 msgstr "Permanece encerrada"
 
 msgctxt "process reference"
-msgid "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the configured flow the step belongs to. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it."
-msgstr "Selecione um executor elegível usando a ação de reatribuição; um motivo opcional fica no histórico de atribuição. Atribuir a outra pessoa exige autoridade de reatribuição, ou ter iniciado o fluxo configurado a que a etapa pertence. Assumir para si uma tarefa não atribuída. O GovTIC bloqueia a tarefa e verifica a elegibilidade para a fila; uma tentativa simultânea não pode substituir quem assumiu com sucesso. Devolva a tarefa à fila de tarefas com justificativa, antes ou durante a execução; ela volta para A fazer, sem responsável, e pode ser assumida ou atribuída de novo. Seu responsável ou alguém com autoridade de reatribuição pode devolvê-la."
+msgid "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it."
+msgstr "Selecione um executor elegível usando a ação de reatribuição; um motivo opcional fica no histórico de atribuição. Atribuir a outra pessoa exige autoridade de reatribuição, ou ter iniciado o fluxo do registro a que a etapa pertence. Assumir para si uma tarefa não atribuída. O GovTIC bloqueia a tarefa e verifica a elegibilidade para a fila; uma tentativa simultânea não pode substituir quem assumiu com sucesso. Devolva a tarefa à fila de tarefas com justificativa, antes ou durante a execução; ela volta para A fazer, sem responsável, e pode ser assumida ou atribuída de novo. Seu responsável ou alguém com autoridade de reatribuição pode devolvê-la."
 
 msgctxt "process reference"
 msgid "Check source, current state, project activation, dependencies, the project task workflow and the planning authorization gate before the task starts or completes; completion also needs its required custom fields."
@@ -58815,8 +58633,8 @@ msgid "Task state, dependencies and execution authority; for project tasks and g
 msgstr "Estado da tarefa, dependências e autoridade de execução; para tarefas de projeto e atividades sujeitas ao planejamento, uma ação do plano autorizada ou uma autorização urgente válida."
 
 msgctxt "process reference"
-msgid "Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, configured flow steps and risk mitigation actions are completed here; other source-owned work closes through its owning record. Reflect the authoritative source decision in the derived task without inventing an independent task approval. Cancel an open manual task, from To do onwards, with a justification. Cancelling needs task deletion authority in the task's unit; project tasks also follow the project task workflow, and source-owned tasks are cancelled in their source module."
-msgstr "Marque a tarefa como concluída, com a nota de conclusão que a origem pedir, quando a lista de verificação e as dependências permitirem. Tarefas manuais, etapas de fluxos configurados e ações de mitigação de riscos são concluídas aqui; os demais trabalhos da origem se encerram pelo registro responsável. Refletir a decisão da origem de referência na tarefa derivada sem criar uma aprovação independente da tarefa. Cancele uma tarefa manual aberta, a partir de A fazer, com justificativa. Cancelar exige autoridade de exclusão de tarefas na unidade da tarefa; tarefas de projeto seguem também o fluxo de tarefas do projeto, e tarefas da origem são canceladas no módulo de origem."
+msgid "Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, process steps and risk mitigation actions are completed here; other source-owned work closes through its owning record. Reflect the authoritative source decision in the derived task without inventing an independent task approval. Cancel an open manual task, from To do onwards, with a justification. Cancelling needs task deletion authority in the task's unit; project tasks also follow the project task workflow, and source-owned tasks are cancelled in their source module."
+msgstr "Marque a tarefa como concluída, com a nota de conclusão que a origem pedir, quando a lista de verificação e as dependências permitirem. Tarefas manuais, etapas de processos e ações de mitigação de riscos são concluídas aqui; os demais trabalhos da origem se encerram pelo registro responsável. Refletir a decisão da origem de referência na tarefa derivada sem criar uma aprovação independente da tarefa. Cancele uma tarefa manual aberta, a partir de A fazer, com justificativa. Cancelar exige autoridade de exclusão de tarefas na unidade da tarefa; tarefas de projeto seguem também o fluxo de tarefas do projeto, e tarefas da origem são canceladas no módulo de origem."
 
 msgctxt "process reference"
 msgid "Completed or cancelled task"
@@ -59235,8 +59053,8 @@ msgid "Rejected requests with the automatic reason in the project history."
 msgstr "Solicitações rejeitadas com o motivo automático no histórico do projeto."
 
 msgctxt "process reference"
-msgid "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the configured flow the step belongs to."
-msgstr "Selecione um executor elegível usando a ação de reatribuição; um motivo opcional fica no histórico de atribuição. Atribuir a outra pessoa exige autoridade de reatribuição, ou ter iniciado o fluxo configurado a que a etapa pertence."
+msgid "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to."
+msgstr "Selecione um executor elegível usando a ação de reatribuição; um motivo opcional fica no histórico de atribuição. Atribuir a outra pessoa exige autoridade de reatribuição, ou ter iniciado o fluxo do registro a que a etapa pertence."
 
 msgctxt "process reference"
 msgid "Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it."
@@ -59255,8 +59073,8 @@ msgid "Open task with a pool role or permission; you are its assignee or hold re
 msgstr "Tarefa aberta com papel ou permissão de fila; você é o responsável por ela ou tem autoridade de reatribuição."
 
 msgctxt "process reference"
-msgid "Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, configured flow steps and risk mitigation actions are completed here; other source-owned work closes through its owning record."
-msgstr "Marque a tarefa como concluída, com a nota de conclusão que a origem pedir, quando a lista de verificação e as dependências permitirem. Tarefas manuais, etapas de fluxos configurados e ações de mitigação de riscos são concluídas aqui; os demais trabalhos da origem se encerram pelo registro responsável."
+msgid "Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, process steps and risk mitigation actions are completed here; other source-owned work closes through its owning record."
+msgstr "Marque a tarefa como concluída, com a nota de conclusão que a origem pedir, quando a lista de verificação e as dependências permitirem. Tarefas manuais, etapas de processos e ações de mitigação de riscos são concluídas aqui; os demais trabalhos da origem se encerram pelo registro responsável."
 
 msgctxt "process reference"
 msgid "Task result and allowed transition"
@@ -63903,8 +63721,8 @@ msgid "Reassign the evaluation reviewer"
 msgstr "Reatribuir o revisor da avaliação"
 
 msgctxt "process reference"
-msgid "Prepare, authorize and conclude a procurement by lot, with its optional configured flow."
-msgstr "Preparar, autorizar e concluir uma contratação por lote, com seu fluxo configurado opcional."
+msgid "Prepare, authorize and conclude a procurement by lot, with an optional flow on the default procurement process."
+msgstr "Preparar, autorizar e concluir uma contratação por lote, com um fluxo opcional no processo padrão de contratação."
 
 msgctxt "process reference"
 msgid "Demand, planning authorization, lots and procurement documents"
@@ -63927,8 +63745,8 @@ msgid "Supplier selection and every award need a current approved planning autho
 msgstr "A seleção do fornecedor e cada adjudicação exigem autorização vigente e aprovada do planejamento. Lotes, documentos, demandas participantes e alocações são organizados antes da seleção do fornecedor."
 
 msgctxt "process reference"
-msgid "The configured flow runs alongside the procurement: awards do not wait for it, and its steps may continue after the procurement is contracted."
-msgstr "O fluxo configurado corre em paralelo à contratação: as adjudicações não esperam por ele, e suas etapas podem continuar depois que a contratação é contratada."
+msgid "The flow runs alongside the procurement: awards do not wait for it, and its steps may continue after the procurement is contracted."
+msgstr "O fluxo corre em paralelo à contratação: as adjudicações não esperam por ele, e suas etapas podem continuar depois que a contratação é contratada."
 
 msgctxt "process reference"
 msgid "Procurement decision?: Start supplier selection → Start supplier selection; Cancel the procurement → Cancel the procurement."
@@ -63939,8 +63757,8 @@ msgid "Lot outcomes?: Lots still open → Conclude procurement lots; A lot award
 msgstr "Resultados dos lotes?: Lotes ainda abertos → Concluir lotes da contratação; Um lote adjudicado e nenhum aberto → Marcar a contratação como contratada; Todos os lotes terminaram sem adjudicação → Sinalizar na demanda a contratação sem adjudicação."
 
 msgctxt "process reference"
-msgid "Flow outcome?: More steps → Perform the configured tasks; Cancel flow → Cancel an open flow; Flow complete → Flow concluded or cancelled; Steps or procurement cancelled → Cancel the flow automatically."
-msgstr "Resultado do fluxo?: Mais etapas → Executar as tarefas configuradas; Cancelar fluxo → Cancelar um fluxo aberto; Fluxo concluído → Fluxo concluído ou cancelado; Etapas ou contratação canceladas → Cancelar o fluxo automaticamente."
+msgid "Flow outcome?: More steps → Perform the process steps; Cancel flow → Cancel an open flow; Flow complete → Flow concluded or cancelled; Procurement cancelled or removed → Cancel the flow automatically."
+msgstr "Resultado do fluxo?: Mais etapas → Executar as etapas do processo; Cancelar fluxo → Cancelar um fluxo aberto; Fluxo concluído → Fluxo concluído ou cancelado; Contratação cancelada ou removida → Cancelar o fluxo automaticamente."
 
 msgctxt "process reference"
 msgid "Procurement registered"
@@ -63983,8 +63801,8 @@ msgid "Procurement cancelled"
 msgstr "Contratação cancelada"
 
 msgctxt "process reference"
-msgid "Configured flow requested"
-msgstr "Fluxo configurado solicitado"
+msgid "Procurement flow requested"
+msgstr "Fluxo da contratação solicitado"
 
 msgctxt "process reference"
 msgid "Cancel the flow automatically"
@@ -64007,8 +63825,8 @@ msgid "Every lot ended without an award"
 msgstr "Todos os lotes terminaram sem adjudicação"
 
 msgctxt "process reference"
-msgid "Steps or procurement cancelled"
-msgstr "Etapas ou contratação canceladas"
+msgid "Procurement cancelled or removed"
+msgstr "Contratação cancelada ou removida"
 
 msgctxt "process reference"
 msgid "Register the procurement against its demand with the procurement plan item, fiscal year and authoritative record; add lots, participating demands and the demand request document, and, when the settings require procurement documents, the business case and terms of reference. Lots, their items and participating demands change only while the procurement is planned or in preparation. Allocate the procurement to an approved assessment and the annual allocation of a plan action in force. The procurement page lists what the authorization still lacks; allocations change only before supplier selection."
@@ -64075,16 +63893,16 @@ msgid "The authorization limits the procurement to the approved scope; a catalog
 msgstr "A autorização limita a contratação ao escopo aprovado; um catálogo que já atende à necessidade bloqueia contratação duplicada."
 
 msgctxt "process reference"
-msgid "Select an active matching template and target date, by default the term end of the contract the demand renews; when procurements run on processes, the kind's default process starts instead, for a procurement of its unit line. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection."
-msgstr "Selecione um modelo ativo compatível e a data-alvo, por padrão o fim da vigência do contrato que a demanda renova; quando as contratações rodam em processos, inicia-se em seu lugar o processo padrão do tipo, para uma contratação da sua linha de unidades. O GovTIC bloqueia a contratação, recusa contratação cancelada ou um segundo fluxo em andamento e torna cada etapa uma tarefa real: as de um modelo com códigos predecessores e datas de linha de base congelados, as de um processo datadas pela sua projeção."
+msgid "From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish."
+msgstr "No painel de fluxo da contratação, confirme a data-alvo, por padrão o fim da vigência do contrato que a demanda renova. Roda o processo padrão de contratação: salvo se a instituição marcar outro, o processo que a plataforma fornece na unidade raiz, cujas etapas genéricas a instituição adapta na página do processo. O GovTIC bloqueia a contratação, recusa contratação cancelada, fora da linha de unidades do processo ou com um segundo fluxo em andamento, e torna cada etapa uma tarefa real datada pela projeção, que se abre quando suas predecessoras terminam."
 
 msgctxt "process reference"
-msgid "Configured flow requested for a procurement."
-msgstr "Fluxo configurado solicitado para uma contratação."
+msgid "Flow requested for a procurement."
+msgstr "Fluxo solicitado para uma contratação."
 
 msgctxt "process reference"
-msgid "Procurement not cancelled; planning management update permission in the lead demand's unit; active procurement template whose steps have eligible executors."
-msgstr "Contratação não cancelada; permissão de atualização na gestão do planejamento na unidade da demanda principal; modelo ativo de contratação cujas etapas tenham executores elegíveis."
+msgid "Procurement not cancelled; planning management update permission in the lead demand's unit; processes module enabled and a default procurement process in force as a list of steps serving the demand's unit."
+msgstr "Contratação não cancelada; permissão de atualização na gestão do planejamento na unidade da demanda principal; módulo de processos ativado e um processo padrão de contratação vigente como lista de etapas que atenda à unidade da demanda."
 
 msgctxt "process reference"
 msgid "Running flow with its step tasks and baseline."
@@ -64099,12 +63917,12 @@ msgid "Flows"
 msgstr "Fluxos"
 
 msgctxt "process reference"
-msgid "Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run does not change the procurement."
-msgstr "Use as definições congeladas da execução e as datas reais das tarefas com o calendário institucional. Atualize datas projetadas, alertas de prazo e conclusão; alterar o modelo não substitui as etapas da execução. Concluir a execução não altera a contratação."
+msgid "Use the flow's planned steps and actual task dates with the institutional calendar. Update projected dates and the projected end, warn the starter and the record's people when the flow becomes at risk or late, and record completion; steps published later on the process do not change a running flow. Completing the flow does not change the procurement."
+msgstr "Use as etapas planejadas do fluxo e as datas reais das tarefas com o calendário institucional. Atualize as datas projetadas e o fim projetado, avise quem iniciou e as pessoas do registro quando o fluxo fica em risco ou atrasado, e registre a conclusão; etapas publicadas depois no processo não alteram um fluxo em andamento. Concluir o fluxo não altera a contratação."
 
 msgctxt "process reference"
-msgid "A step task changes, or the daily flow job runs."
-msgstr "Uma tarefa de etapa muda, ou a tarefa diária de fluxos é executada."
+msgid "A step task changes, or the daily process job runs."
+msgstr "Uma tarefa de etapa muda, ou a tarefa diária de processos é executada."
 
 msgctxt "process reference"
 msgid "Running flow and cancellation reason; planning management update permission in the lead demand's unit."
@@ -64307,8 +64125,8 @@ msgid "Awarded lots are never cancelled."
 msgstr "Lotes adjudicados nunca são cancelados."
 
 msgctxt "process reference"
-msgid "Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose procurement was cancelled or removed."
-msgstr "A reprojeção cancela um fluxo em andamento cujas etapas foram todas canceladas; a tarefa diária de fluxos cancela execuções cuja contratação foi cancelada ou removida."
+msgid "The daily process job cancels a running flow whose procurement was cancelled or removed, with its open step tasks. A cancelled step task does not end the flow."
+msgstr "A tarefa diária de processos cancela um fluxo em andamento cuja contratação foi cancelada ou removida, com suas tarefas de etapa abertas. Uma tarefa de etapa cancelada não encerra o fluxo."
 
 msgctxt "process reference"
 msgid "Running flow"
@@ -64319,8 +64137,8 @@ msgid "Cancelled flow"
 msgstr "Fluxo cancelado"
 
 msgctxt "process reference"
-msgid "All steps cancelled or procurement cancelled."
-msgstr "Todas as etapas canceladas ou contratação cancelada."
+msgid "Procurement cancelled or removed."
+msgstr "Contratação cancelada ou removida."
 
 msgctxt "process reference"
 msgid "Running flow."
@@ -64335,12 +64153,12 @@ msgid "A contracted procurement keeps its flow running."
 msgstr "Uma contratação contratada mantém seu fluxo em andamento."
 
 msgctxt "process reference"
-msgid "Decide and carry out the renewal of a contract term, with its optional configured flow."
-msgstr "Decidir e executar a renovação da vigência de um contrato, com seu fluxo configurado opcional."
+msgid "Decide and carry out the renewal of a contract term, with an optional flow on the default renewal process."
+msgstr "Decidir e executar a renovação da vigência de um contrato, com um fluxo opcional no processo padrão de renovação."
 
 msgctxt "process reference"
-msgid "Contract term, approved supplier evaluation, renewal decision and renewal template"
-msgstr "Vigência do contrato, avaliação de fornecedor aprovada, decisão de renovação e modelo de renovação"
+msgid "Contract term, approved supplier evaluation, renewal decision and default renewal process"
+msgstr "Vigência do contrato, avaliação de fornecedor aprovada, decisão de renovação e processo padrão de renovação"
 
 msgctxt "process reference"
 msgid "Extended term, new procurement demand or decision not to renew"
@@ -64355,24 +64173,24 @@ msgid "A renewal decision is recorded inside the renewal window and rests on an 
 msgstr "A decisão de renovação é registrada dentro da janela de renovação e se apoia em avaliação de desempenho aprovada do contrato dos últimos 12 meses; uma vigência encerrada não pode ser renovada."
 
 msgctxt "process reference"
-msgid "The configured flow starts only after a Renew decision, inside the window and before the term ends. Cancelling it clears the renewal start date it set; completing it does not, and the contract stays renewing until an addendum extends the term."
-msgstr "O fluxo configurado só começa após a decisão Renovar, dentro da janela e antes do fim da vigência. Cancelá-lo limpa a data de início da renovação que ele definiu; concluí-lo não, e o contrato segue em renovação até que um aditivo prorrogue a vigência."
+msgid "The renewal flow starts only after a Renew decision, inside the window and before the term ends. Cancelling it clears the renewal start date it set; completing it does not, and the contract stays renewing until an addendum extends the term."
+msgstr "O fluxo de renovação só começa após a decisão Renovar, dentro da janela e antes do fim da vigência. Cancelá-lo limpa a data de início da renovação que ele definiu; concluí-lo não, e o contrato segue em renovação até que um aditivo prorrogue a vigência."
 
 msgctxt "process reference"
 msgid "Term alerts and latest-start alerts are daily jobs, independent of any running flow."
 msgstr "Alertas de vigência e de último início são tarefas diárias, independentes de qualquer fluxo em andamento."
 
 msgctxt "process reference"
-msgid "Renewal decision?: Renew → Use a configured flow?; New procurement → Plan the renewal or new procurement demand; No renewal → Contract ends without renewal."
-msgstr "Decisão de renovação?: Renovar → Usar um fluxo configurado?; Nova contratação → Planejar a demanda de renovação ou de nova contratação; Sem renovação → Contrato termina sem renovação."
+msgid "Renewal decision?: Renew → Run the renewal flow?; New procurement → Plan the renewal or new procurement demand; No renewal → Contract ends without renewal."
+msgstr "Decisão de renovação?: Renovar → Executar o fluxo de renovação?; Nova contratação → Planejar a demanda de renovação ou de nova contratação; Sem renovação → Contrato termina sem renovação."
 
 msgctxt "process reference"
-msgid "Use a configured flow?: Start configured flow → Start the configured flow; Formalize without a flow → Formalize the term extension."
-msgstr "Usar um fluxo configurado?: Iniciar fluxo configurado → Iniciar o fluxo configurado; Formalizar sem fluxo → Formalizar a prorrogação da vigência."
+msgid "Run the renewal flow?: Start the flow → Start the flow on the default process; Formalize without a flow → Formalize the term extension."
+msgstr "Executar o fluxo de renovação?: Iniciar o fluxo → Iniciar o fluxo no processo padrão; Formalizar sem fluxo → Formalizar a prorrogação da vigência."
 
 msgctxt "process reference"
-msgid "Flow outcome?: More steps → Perform the configured tasks; Cancel flow → Cancel an open flow; Flow complete → Formalize the term extension; Steps cancelled or renewal ended → Cancel the flow automatically."
-msgstr "Resultado do fluxo?: Mais etapas → Executar as tarefas configuradas; Cancelar fluxo → Cancelar um fluxo aberto; Fluxo concluído → Formalizar a prorrogação da vigência; Etapas canceladas ou renovação encerrada → Cancelar o fluxo automaticamente."
+msgid "Flow outcome?: More steps → Perform the process steps; Cancel flow → Cancel an open flow; Flow complete → Formalize the term extension; Contract closed or renewal ended → Cancel the flow automatically."
+msgstr "Resultado do fluxo?: Mais etapas → Executar as etapas do processo; Cancelar fluxo → Cancelar um fluxo aberto; Fluxo concluído → Formalizar a prorrogação da vigência; Contrato encerrado ou renovação encerrada → Cancelar o fluxo automaticamente."
 
 msgctxt "process reference"
 msgid "Renewal window opens"
@@ -64435,8 +64253,8 @@ msgid "Formalize without a flow"
 msgstr "Formalizar sem fluxo"
 
 msgctxt "process reference"
-msgid "Steps cancelled or renewal ended"
-msgstr "Etapas canceladas ou renovação encerrada"
+msgid "Contract closed or renewal ended"
+msgstr "Contrato encerrado ou renovação encerrada"
 
 msgctxt "process reference"
 msgid "From the configured number of days before the term ends, the contract's designated people see it in their work queue as renewal decision due, then overdue. Check the term and the responsible people, and that an approved performance evaluation of this contract from the last 12 months exists; start one in supplier evaluation when it is missing."
@@ -64459,24 +64277,24 @@ msgid "Approved recent evaluation available for the decision."
 msgstr "Avaliação recente aprovada disponível para a decisão."
 
 msgctxt "process reference"
-msgid "Select an active matching template and target date, by default the term end; when contract renewals run on processes, the kind's default process starts instead, for a contract of its unit line. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection."
-msgstr "Selecione um modelo ativo compatível e a data-alvo, por padrão o fim da vigência; quando as renovações de contrato rodam em processos, inicia-se em seu lugar o processo padrão do tipo, para um contrato da sua linha de unidades. O GovTIC recusa um segundo fluxo em andamento, marca o contrato como em renovação ao definir a data de início da renovação e torna cada etapa uma tarefa real: as de um modelo com códigos predecessores e datas de linha de base congelados, as de um processo datadas pela sua projeção."
+msgid "From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line or a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish."
+msgstr "No painel de fluxo do contrato, confirme a data-alvo, por padrão o fim da vigência. Roda o processo padrão de renovação de contrato: salvo se a instituição marcar outro, o processo que a plataforma fornece na unidade raiz, cujas etapas genéricas a instituição adapta na página do processo. O GovTIC recusa contrato fora da linha de unidades do processo ou com um segundo fluxo em andamento, marca o contrato como em renovação ao definir a data de início da renovação e torna cada etapa uma tarefa real datada pela projeção, que se abre quando suas predecessoras terminam."
 
 msgctxt "process reference"
 msgid "Renew decision recorded inside the renewal window."
 msgstr "Decisão Renovar registrada dentro da janela de renovação."
 
 msgctxt "process reference"
-msgid "Active contract with a Renew decision, inside the renewal window and before the term ends; contract update permission in the contract unit; active renewal template whose steps have eligible executors."
-msgstr "Contrato ativo com decisão Renovar, dentro da janela de renovação e antes do fim da vigência; permissão de atualização de contratos na unidade do contrato; modelo ativo de renovação cujas etapas tenham executores elegíveis."
+msgid "Active contract with a Renew decision, inside the renewal window and before the term ends; contract update permission in the contract unit; processes module enabled and a default renewal process in force as a list of steps serving the contract unit."
+msgstr "Contrato ativo com decisão Renovar, dentro da janela de renovação e antes do fim da vigência; permissão de atualização de contratos na unidade do contrato; módulo de processos ativado e um processo padrão de renovação vigente como lista de etapas que atenda à unidade do contrato."
 
 msgctxt "process reference"
 msgid "Running flow, renewal start date on the contract and step tasks."
 msgstr "Fluxo em andamento, data de início da renovação no contrato e tarefas das etapas."
 
 msgctxt "process reference"
-msgid "Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run leaves the contract renewing until an addendum extends the term."
-msgstr "Use as definições congeladas da execução e as datas reais das tarefas com o calendário institucional. Atualize datas projetadas, alertas de prazo e conclusão; alterar o modelo não substitui as etapas da execução. Concluir a execução deixa o contrato em renovação até que um aditivo prorrogue a vigência."
+msgid "Use the flow's planned steps and actual task dates with the institutional calendar. Update projected dates and the projected end, warn the starter and the record's people when the flow becomes at risk or late, and record completion; steps published later on the process do not change a running flow. Completing the flow leaves the contract renewing until an addendum extends the term."
+msgstr "Use as etapas planejadas do fluxo e as datas reais das tarefas com o calendário institucional. Atualize as datas projetadas e o fim projetado, avise quem iniciou e as pessoas do registro quando o fluxo fica em risco ou atrasado, e registre a conclusão; etapas publicadas depois no processo não alteram um fluxo em andamento. Concluir o fluxo deixa o contrato em renovação até que um aditivo prorrogue a vigência."
 
 msgctxt "process reference"
 msgid "Provide a reason and use the subject-authorized cancellation action. Open step tasks are cancelled, and the renewal start date this run set is cleared; the Renew decision stays."
@@ -64487,8 +64305,8 @@ msgid "Running flow and cancellation reason; contract update permission in the c
 msgstr "Fluxo em andamento e motivo do cancelamento; permissão de atualização de contratos na unidade do contrato."
 
 msgctxt "process reference"
-msgid "Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes."
-msgstr "Todo dia, para contratos ativos com vigência datada, exceto os decididos a não renovar sem nova contratação cuja vigência ainda não terminou, notifique o gestor, o fiscal e o fiscal substituto vigentes quando a vigência passa por cada dia de alerta configurado e depois que termina. Na tarefa diária de fluxos, para contratos ativos sem decisão ou decididos a renovar, sem início de renovação e cuja vigência termina dentro da duração e da margem do modelo padrão (quando as renovações de contrato rodam em processos, na projeção diária do cronograma de processos, dentro do caminho mais longo de etapas e da margem de segurança do processo padrão), avise as pessoas designadas quando o último início viável se aproxima ou passa."
+msgid "Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily process job, for active contracts of the default renewal process's unit line, undecided or decided to renew, without a renewal start or running flow, whose term ends within the process's longest path of steps and safety margin, warn the designated people 30, 7 and 0 days before the latest viable start and once it passes."
+msgstr "Todo dia, para contratos ativos com vigência datada, exceto os decididos a não renovar sem nova contratação cuja vigência ainda não terminou, notifique o gestor, o fiscal e o fiscal substituto vigentes quando a vigência passa por cada dia de alerta configurado e depois que termina. Na tarefa diária de processos, para contratos ativos da linha de unidades do processo padrão de renovação, sem decisão ou decididos a renovar, sem início de renovação nem fluxo em andamento, cuja vigência termina dentro do caminho mais longo de etapas e da margem de segurança do processo, avise as pessoas designadas 30, 7 e 0 dias antes do último início viável e uma vez quando ele passa."
 
 msgctxt "process reference"
 msgid "Daily job?"
@@ -64535,20 +64353,20 @@ msgid "Alerts never record a decision or start a flow."
 msgstr "Alertas nunca registram decisão nem iniciam fluxo."
 
 msgctxt "process reference"
-msgid "In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes."
-msgstr "Na tarefa diária de fluxos, para contratos ativos sem decisão ou decididos a renovar, sem início de renovação e cuja vigência termina dentro da duração e da margem do modelo padrão (quando as renovações de contrato rodam em processos, na projeção diária do cronograma de processos, dentro do caminho mais longo de etapas e da margem de segurança do processo padrão), avise as pessoas designadas quando o último início viável se aproxima ou passa."
+msgid "In the daily process job, for active contracts of the default renewal process's unit line, undecided or decided to renew, without a renewal start or running flow, whose term ends within the process's longest path of steps and safety margin, warn the designated people 30, 7 and 0 days before the latest viable start and once it passes."
+msgstr "Na tarefa diária de processos, para contratos ativos da linha de unidades do processo padrão de renovação, sem decisão ou decididos a renovar, sem início de renovação nem fluxo em andamento, cuja vigência termina dentro do caminho mais longo de etapas e da margem de segurança do processo, avise as pessoas designadas 30, 7 e 0 dias antes do último início viável e uma vez quando ele passa."
 
 msgctxt "process reference"
-msgid "Default renewal template and contract terms"
-msgstr "Modelo padrão de renovação e vigências dos contratos"
+msgid "Default renewal process and contract terms"
+msgstr "Processo padrão de renovação e vigências dos contratos"
 
 msgctxt "process reference"
 msgid "Deduplicated start alerts"
 msgstr "Alertas de início sem duplicidade"
 
 msgctxt "process reference"
-msgid "Default active renewal template; current designations with users."
-msgstr "Modelo padrão ativo de renovação; designações vigentes com usuários."
+msgid "Default renewal process in force as a list of steps; current designations with users."
+msgstr "Processo padrão de renovação vigente como lista de etapas; designações vigentes com usuários."
 
 msgctxt "process reference"
 msgid "One notification per deadline, milestone and person."
@@ -64659,12 +64477,12 @@ msgid "A satisfied or withdrawn earlier demand does not block the demand for a l
 msgstr "Uma demanda anterior atendida ou retirada não bloqueia a demanda de uma renovação posterior."
 
 msgctxt "process reference"
-msgid "Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose contract was closed or no longer renews. Closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the run set."
-msgstr "A reprojeção cancela um fluxo em andamento cujas etapas foram todas canceladas; a tarefa diária de fluxos cancela execuções cujo contrato foi encerrado ou não será mais renovado. Encerrar o contrato cancela de imediato seu fluxo de renovação em andamento. Cada cancelamento limpa a data de início da renovação definida pela execução."
+msgid "The daily process job cancels a running flow whose contract was closed, removed or no longer renews; closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the flow set. A cancelled step task does not end the flow."
+msgstr "A tarefa diária de processos cancela um fluxo em andamento cujo contrato foi encerrado, removido ou não será mais renovado; encerrar o contrato cancela de imediato seu fluxo de renovação em andamento. Cada cancelamento limpa a data de início da renovação definida pelo fluxo. Uma tarefa de etapa cancelada não encerra o fluxo."
 
 msgctxt "process reference"
-msgid "All steps cancelled or contract closed."
-msgstr "Todas as etapas canceladas ou contrato encerrado."
+msgid "Contract closed or renewal ended."
+msgstr "Contrato encerrado ou renovação encerrada."
 
 msgctxt "process reference"
 msgid "An earlier renewal start date recorded by hand is kept."
@@ -71833,6 +71651,10 @@ msgid "A list of steps of a process that is not critical can be published by its
 msgstr "Uma lista de etapas de um processo não crítico pode ser publicada pelo responsável sem revisor independente por meio de uma edição simplificada, que se encerra na publicação; uma edição simplificada abandonada é cancelada antes de iniciar uma melhoria completa."
 
 msgctxt "process reference"
+msgid "The platform publishes the built-in process of each kind of record that runs flows as a simplified edit in the owner's name, without a person acting; the owner adapts its steps afterwards."
+msgstr "A plataforma publica o processo embutido de cada tipo de registro que executa fluxos como uma edição simplificada em nome do responsável, sem uma pessoa agir; o responsável adapta suas etapas depois."
+
+msgctxt "process reference"
 msgid "Anyone who updates processes edits a list of steps in a simplified edit, a cycle that starts in design without analysis or referrals, and may ask the owner to publish it. The owner of a process that is not critical publishes it without an independent reviewer: the version is approved, deployed and adopted, a standard change records it, and the simplified edit closes."
 msgstr "Quem atualiza processos edita uma lista de etapas em uma edição simplificada, um ciclo que começa no desenho sem análise nem encaminhamentos, e pode pedir ao responsável que a publique. O responsável por um processo não crítico a publica sem revisor independente: a versão é aprovada, implantada e adotada, uma mudança padrão a registra e a edição simplificada se encerra."
 
@@ -72120,8 +71942,8 @@ msgstr "Dias úteis reservados entre o fim das etapas e a data-alvo do registro 
 msgid "No kind of record"
 msgstr "Nenhum tipo de registro"
 
-msgid "Who operates flows for a record of this kind starts the process for it, and the record follows it as it follows a configurable flow."
-msgstr "Quem opera fluxos de um registro deste tipo inicia o processo para ele, e o registro o acompanha como acompanha um fluxo configurável."
+msgid "Who operates flows for a record of this kind starts the process for it from the record, which follows it."
+msgstr "Quem opera fluxos de um registro deste tipo inicia o processo para ele a partir do registro, que o acompanha."
 
 msgid "This process does not run for this kind of record."
 msgstr "Este processo não é executado para este tipo de registro."
@@ -72199,19 +72021,6 @@ msgstr "A entrega foi encerrada com o seu projeto."
 msgid "Migrated to"
 msgstr "Migrado para"
 
-msgid "Migrated to process {process}: edit it there."
-msgstr "Migrado para o processo {process}: edite-o lá."
-
-#, python-format
-msgid "Steps of the flow template “%(name)s”, migrated from Settings → Configurable flows."
-msgstr "Etapas do modelo de fluxo “%(name)s”, migradas de Configurações → Fluxos configuráveis."
-
-msgid "Flows are now edited as processes."
-msgstr "Os fluxos agora são editados como processos."
-
-msgid "New flows start on"
-msgstr "Novos fluxos iniciam por"
-
 msgid "Default process"
 msgstr "Processo padrão"
 msgid "Schedule of open runs"
@@ -72247,11 +72056,11 @@ msgstr "Este processo não atende registros sem unidade."
 msgid "This process doesn't serve records of %(unit)s."
 msgstr "Este processo não atende registros de %(unit)s."
 
-msgid "Whoever manages configurable flows in Settings sets the default process of a kind of record."
-msgstr "Quem gerencia os fluxos configuráveis em Configurações define o processo padrão de um tipo de registro."
+msgid "Whoever manages record flows sets the default process of a kind of record."
+msgstr "Quem gerencia os fluxos de registros define o processo padrão de um tipo de registro."
 
-msgid "Whoever manages configurable flows in Settings changes what a default process runs for."
-msgstr "Quem gerencia os fluxos configuráveis em Configurações altera para que um processo padrão é executado."
+msgid "Whoever manages record flows changes what a default process runs for."
+msgstr "Quem gerencia os fluxos de registros altera para que um processo padrão é executado."
 
 msgid "Add step"
 msgstr "Adicionar etapa"
@@ -72265,3 +72074,61 @@ msgstr "Etapa desconhecida {code}."
 
 msgid "The figures cover open contracts; closed ones are listed at the end."
 msgstr "Os números abrangem os contratos não encerrados; os encerrados são listados ao final."
+
+msgid "Set its default process"
+msgstr "Definir seu processo padrão"
+
+msgid "Define the need"
+msgstr "Definir a necessidade"
+
+msgid "Specify the solution"
+msgstr "Especificar a solução"
+
+msgid "Research the market"
+msgstr "Pesquisar o mercado"
+
+msgid "Select the supplier"
+msgstr "Selecionar o fornecedor"
+
+msgid "Sign the contract"
+msgstr "Assinar o contrato"
+
+msgid "Assess contract performance"
+msgstr "Avaliar o desempenho do contrato"
+
+msgid "Confirm the supplier's interest"
+msgstr "Confirmar o interesse do fornecedor"
+
+msgid "Check prices"
+msgstr "Conferir os preços"
+
+msgid "Legal review"
+msgstr "Revisão jurídica"
+
+msgid "Sign the addendum"
+msgstr "Assinar o aditivo"
+
+msgid "Set the head"
+msgstr "Definir o chefe"
+
+msgid "Built-in process published by the platform."
+msgstr "Processo integrado publicado pela plataforma."
+
+msgid "The platform's process for this kind of record: adapt its steps to the institution."
+msgstr "O processo da plataforma para este tipo de registro: adapte suas etapas à instituição."
+
+msgid "Flows of records run as processes, and the processes module is turned off."
+msgstr "Os fluxos de registros são executados como processos, e o módulo de processos está desativado."
+
+#, python-format
+msgid "%(label)s flows start once %(unit)s has a head: the platform then creates their process."
+msgstr "Os fluxos de %(label)s começam quando %(unit)s tiver um chefe: a plataforma então cria o processo deles."
+
+msgid "Built-in"
+msgstr "Integrado"
+
+msgid "A built-in process always runs for its kind of record."
+msgstr "Um processo integrado sempre é executado para o seu tipo de registro."
+
+msgid "A built-in process is never retired."
+msgstr "Um processo integrado nunca é desativado."

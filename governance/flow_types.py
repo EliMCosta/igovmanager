@@ -1,4 +1,4 @@
-"""Governance records that run configurable flows (see work.flow_types)."""
+"""Governance records that run flows on their default process (see work.flow_types)."""
 
 from django.core.exceptions import ValidationError
 from django.urls import reverse

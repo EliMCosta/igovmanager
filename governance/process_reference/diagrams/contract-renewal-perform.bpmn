@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_contract-renewal-perform" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_contract-renewal-perform">
-    <bpmn:participant id="Pool" name="Perform the configured tasks" processRef="Process_contract-renewal-perform" />
+    <bpmn:participant id="Pool" name="Perform the process steps" processRef="Process_contract-renewal-perform" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-perform" isExecutable="false">
-    <bpmn:documentation>Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.</bpmn:documentation>
+    <bpmn:documentation>Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Assigned executor or eligible pool member">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -12,12 +12,12 @@
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_start" name="Frozen run step and completed prerequisites">
-      <bpmn:documentation>Frozen run step and completed prerequisites</bpmn:documentation>
+    <bpmn:startEvent id="Event_start" name="Step task and finished predecessors">
+      <bpmn:documentation>Step task and finished predecessors</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_contract_renewal_perform_perform" name="Execute a saved flow step">
-      <bpmn:documentation>Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.</bpmn:documentation>
+    <bpmn:userTask id="Activity_contract_renewal_perform_perform" name="Perform a step task">
+      <bpmn:documentation>Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

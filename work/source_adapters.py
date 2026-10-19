@@ -330,58 +330,6 @@ def _pool_member_q(source_type, user, grants):
     return visible
 
 
-class FlowStepAdapter:
-    """Steps of a configurable flow: seen by the step's assignee or pool and by readers of the run's record."""
-
-    source_type = "work.flowrun"
-
-    def planning_policy(self, task) -> str:
-        return "CONTEXT"
-
-    def can_view(self, *, user, task) -> bool:
-        from .flow_models import FlowRun
-        from .permissions import user_meets_task_requirement
-
-        if task.assignee_id == user.pk or (
-            (task.required_role_id or task.required_capability_id) and user_meets_task_requirement(user, task)
-        ):
-            return True
-        run = FlowRun.objects.filter(steps__task_id=task.pk).first()
-        flow_type = run.flow if run else None
-        subject = flow_type.model.objects.filter(pk=run.subject_id).first() if flow_type else None
-        return subject is not None and flow_type.can_view(user=user, subject=subject)
-
-    def visibility_q(self, *, user, grants):
-        from django.db.models import Exists, OuterRef
-
-        from .flow_models import FlowRunStep
-        from .flows import subject_visible_runs
-
-        visible = (
-            Q(assignee_id=user.pk)
-            | _pool_member_q(self.source_type, user, grants)
-            | Exists(FlowRunStep.objects.filter(task_id=OuterRef("pk"), run__in=subject_visible_runs(user)))
-        )
-        return visible, Q(pk__in=[])
-
-    def apply_assignment(self, *, task, assignee, actor, reason="") -> None:
-        # The run froze the template's responsibility; local reassignment is allowed.
-        return None
-
-    def transition_blocker(self, *, task, target, actor, authorized=False) -> str | None:
-        """A flow step starts or finishes only after the steps it depends on are closed."""
-        from .flows import pending_flow_steps
-
-        if target in {"IN_PROGRESS", "DONE"} and (
-            pending := list(pending_flow_steps(task).values_list("title", flat=True))
-        ):
-            return gettext("Finish the previous flow steps first: {steps}.").format(steps=", ".join(pending))
-        return None
-
-
-register_adapter(FlowStepAdapter())
-
-
 def _project_team_q(user, grants):
     """SQL twin of can_view_project_detail for the task's project."""
     from django.db.models import Exists, OuterRef
@@ -444,7 +392,7 @@ class ProcessTokenAdapter:
     process operators only: seen by the assignee, by members of the task's pool, and by the process owner or
     whoever executes processes in the process unit (both kept in the snapshot when the task is created), not
     by the process's readers and reviewers. A project instance's tasks are the project team's too, as any task
-    of the project; those of an instance run for a record, its readers' too, as a configurable flow's steps.
+    of the project; those of an instance run for a record, its readers' too.
     """
 
     source_type = "governance.processtoken"

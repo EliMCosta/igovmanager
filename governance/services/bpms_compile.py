@@ -510,8 +510,6 @@ def compiled(xml, *, unit, owner=None, process_id=None):
             "decision": decision,
             "evidence_required": evidence,
             "duration": duration,  # planned working days (govtic:duration), for planning only
-            # The step code of the flow template it was migrated from (govtic:legacyCode): its statistics.
-            "legacy_code": _attr(element, "legacyCode") if kind in {"userTask", "manualTask"} else None,
             "action": action,
             "call": call,
             "send": send,

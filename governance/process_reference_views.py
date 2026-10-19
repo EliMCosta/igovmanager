@@ -76,13 +76,11 @@ def destination_allowed(actor, route):
         "management:flow-run-list": (cap.TASKS_MANAGE,),
         "management:user-list": (cap.SETTINGS_USERS_MANAGE,),
         "management:segregation-rule-list": (cap.SETTINGS_SOD_MANAGE,),
-        "management:flow-template-list": (cap.SETTINGS_FLOWS_MANAGE,),
         "management:topology": (cap.TOPOLOGY_MANAGE,),
     }
     global_routes = {
         "management:access-role-list",
         "management:audit-list",
-        "management:flow-template-list",
         "management:user-list",
         "management:segregation-rule-list",
     }
@@ -169,25 +167,7 @@ def document_context(document, request, process=None):
                 if step.get("level") == "ACTIVITY" and step.get("url")
             },
         },
-        "reference_templates": template_links(actor, key=document.get("key"), process=process),
     }
-
-
-def template_links(actor, *, key=None, process=None):
-    from work.flow_models import FlowTemplate
-    from work.flow_types import flow_types
-
-    if not current_availability().route_enabled(
-        "management:flow-template-detail"
-    ) or not has_action_capability(actor, CapabilityCode.SETTINGS_FLOWS_MANAGE, "read", unit_id=""):
-        return []
-    templates = FlowTemplate.objects.all()
-    if process is not None:
-        templates = templates.filter(process=process)
-    else:
-        codes = [code for code, item in flow_types().items() if item.reference_process_key == key]
-        templates = templates.filter(flow_type__in=codes)
-    return templates.order_by("flow_type", "name")
 
 
 def catalog_reader(actor):

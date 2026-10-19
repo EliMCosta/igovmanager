@@ -6,9 +6,6 @@
     <h1>{% translate "Institutional calendar" %}</h1>
     <p>{% translate "Holidays and other non-working days (or exceptional working days) used by every flow. Project calendars are kept per project." %}</p>
   </div>
-  <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:flow-template-list' %}{% endscope_link %}">{% translate "Templates" %}</a>
-  </div>
 </header>
 <form method="post" class="panel mb-4">{% csrf_token %}<input type="hidden" name="operation" value="add">{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% translate "Add day" %}</button></form>
 {% include "management/_list_filters.html" %}

@@ -1,4 +1,3 @@
-from datetime import date
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -6,14 +5,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import Role
-from governance.models import Contract
 from tests.support.contracts import contract as contract
 from tests.support.contracts import supplier as supplier
 from tests.support.project_workspace import project_setup as project_setup
 from tests.support.project_workspace import task_for
-from work import flows, routines
+from work import routines
 from work.custom_fields import missing_required
-from work.flow_models import FlowTemplate, FlowTemplateStep
 from work.models import Task, TaskFieldDefinition, TaskTemplate
 from work.project_services import save_resource
 from work.services import create_task, toggle_checklist_item, transition_task, update_task
@@ -214,62 +211,6 @@ def test_routine_tasks_inherit_the_template_and_the_executor_completes_its_field
     task.refresh_from_db()
     assert task.custom_values["risk"] == "Low"
     assert transition_task(actor=actor, task=task, action="done").status == "DONE"
-
-
-def test_flow_step_tasks_inherit_the_template_and_take_executor_values(
-    unit, user_factory, contract, client  # noqa: F811
-):
-    template = change_request(user_factory(role=Role.ADMIN))
-    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
-    step = FlowTemplateStep(
-        position=1,
-        title="Assess",
-        duration_days=1,
-        assignee=manager,
-        task_template=template,
-        custom_values={"risk": "High"},
-    )
-    flows.save_template(
-        FlowTemplate(flow_type="contract-renewal", name="Renewal", is_default=True), [{"instance": step}]
-    )
-    Contract.objects.filter(pk=contract.pk).update(
-        current_end_date=date(2026, 10, 23), renewal_decision="RENEW"
-    )
-    contract.refresh_from_db()
-    run = flows.start_run(
-        actor=manager, flow_type_code="contract-renewal", subject=contract, today=date(2026, 10, 5)
-    )
-    task = run.steps.get().task
-    assert (task.source_managed, task.template, task.kind, task.custom_values) == (
-        True,
-        template,
-        "REVIEW",
-        {"risk": "High"},
-    )
-    assert task.checklist.count() == 2
-    # Values belong to whoever carries the task out; the rest stays with the flow.
-    assert update_task(actor=manager, task=task, custom_values={"risk": "Low"}).custom_values == {
-        "risk": "Low"
-    }
-    for changes in ({"title": "Other"}, {}, {"preview_token": "x"}):
-        with pytest.raises(ValidationError, match="controlled by the source"):
-            update_task(actor=manager, task=task, **changes)
-    client.force_login(manager)
-    response = client.patch(
-        f"/api/v1/tasks/{task.pk}/", {"custom_values": {"risk": "High"}}, content_type="application/json"
-    )
-    assert response.status_code == 200 and response.json()["custom_values"] == {"risk": "High"}
-    admin = user_factory(role=Role.ADMIN)
-    client.force_login(admin)
-    flow = FlowTemplate.objects.get(name="Renewal")
-    formset = client.get(reverse("management:flow-template-edit", args=[flow.pk])).context["formset"]
-    assert formset.forms[0]["cf_risk"].value() == "High"
-    # Not only tasks: the step's preset keeps "High" an option.
-    Task.objects.filter(pk=task.pk).update(custom_values={"risk": "Low"})
-    risk = template.task_fields.get(key="risk")
-    risk.options = "Low"
-    with pytest.raises(ValidationError, match="already in use"):
-        save_template(actor=admin, template=template, fields=[risk])
 
 
 def test_gantt_creates_tasks_from_a_template(project_setup, user_factory, client):  # noqa: F811

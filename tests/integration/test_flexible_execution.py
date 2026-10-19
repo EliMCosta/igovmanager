@@ -166,11 +166,11 @@ def test_activity_picker_offers_only_open_unlinked_execution_work(linked_task, u
 
 def test_activity_origin_filter_names_every_origin(linked_task, unit, client):
     actor, planner, action, _task, _project = linked_task
-    # A synced task without a module domain (a flow step) is grouped by its origin, not under "module:".
-    # Assigned to the reader: a flow step is seen by its assignee or by readers of its run's record.
+    # A synced task without a module domain (a process step) is grouped by its origin, not under "module:".
+    # Assigned to the reader: a process step is seen by its assignee.
     step = create_task(actor=actor, title="Flow step", assignee=planner, unit=unit)
     Task.objects.filter(pk=step.pk).update(
-        source_managed=True, source_type="work.flowrun", source_key="step-1", domain=""
+        source_managed=True, source_type="governance.processtoken", source_key="step-1", domain=""
     )
     client.force_login(planner)
     page = client.get(reverse("management:planning-action-projects", args=[action.pk])).content.decode()
@@ -713,7 +713,6 @@ def _source_tasks_of_every_module(unit, assignee):
             }
         ),
         ("release", "governance.release"),  # release_services.reconcile_release_tasks
-        ("work.flowrun", "work.flowrun"),  # flows.py
     ]
     return [
         (

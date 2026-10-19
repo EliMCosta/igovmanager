@@ -111,7 +111,6 @@ def seed_execution_examples(context):
         actor=context.users["elena.contratos"],
         flow_type_code="contract-renewal",
         subject=context.contracts["renewing"],
-        today=context.today,
     )
     cycle = bpm.start(
         diego,

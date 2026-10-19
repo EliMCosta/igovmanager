@@ -896,10 +896,9 @@ class Task(TimeStampedUUIDModel):
 
     @property
     def completion_managed_by_source(self) -> bool:
-        # Flow steps, risk mitigation actions and process instance tasks are executed here; their
-        # source observes completion.
+        # Risk mitigation actions and process instance tasks are executed here; their source observes
+        # completion.
         return self.source_managed and self.source_type not in {
-            "work.flowrun",
             "governance.risktreatmentaction",
             "governance.processtoken",
         }
@@ -1618,13 +1617,7 @@ def with_schedule_rollups(queryset):
     )
 
 
-from .flow_models import (  # noqa: E402, F401
-    CalendarDay,
-    FlowRun,
-    FlowRunStep,
-    FlowTemplate,
-    FlowTemplateStep,
-)
+from .flow_models import CalendarDay  # noqa: E402, F401
 from .routine_models import (  # noqa: E402, F401
     PlanningActionRoutineLink,
     PlanningActionTaskLink,

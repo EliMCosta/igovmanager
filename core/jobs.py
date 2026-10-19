@@ -73,7 +73,6 @@ JOB_TYPE_LABELS = {
     "service_management.reviews": gettext_lazy("Service reviews"),
     "service_management.rollback": gettext_lazy("Service change rollback"),
     "work.deadline_alerts": gettext_lazy("Task deadline alerts"),
-    "work.flows": gettext_lazy("Flow maintenance"),
     "work.reconcile": gettext_lazy("Task reconciliation"),
     "work.routines": gettext_lazy("Recurring tasks"),
 }

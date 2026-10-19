@@ -579,7 +579,7 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
     visible_services = scope_queryset(Service.objects.all(), request.user)
     from governance import process_reference
     from governance.process_links import workflow_documents
-    from governance.process_reference_views import document_context, template_links
+    from governance.process_reference_views import document_context
 
     ancestors = []
     parent_id = process.parent_id
@@ -643,7 +643,7 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
             **(
                 document_context(process.reference_snapshot, request, process)
                 if process.reference_key
-                else {"reference_templates": template_links(request.user, process=process)}
+                else {}
             ),
             # A reference later dropped from the platform catalog keeps only its frozen snapshot.
             "reference_current": process.reference_key in process_reference.entries(),

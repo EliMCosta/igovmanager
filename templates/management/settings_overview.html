@@ -132,12 +132,12 @@
       </a>{% endmodule_link %}
       {% endif %}
       {% if can_manage_flows %}
-      <a class="settings-card" href="{% scope_link %}{% url 'management:flow-template-list' %}{% endscope_link %}">
-        <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#processes"></use></svg></span>
-        <h3>{% translate "Configurable flows" %}</h3>
-        <p>{% translate "Define the steps, durations and people of each flow and the institutional calendar." %}</p>
+      <a class="settings-card" href="{% scope_link %}{% url 'management:flow-calendar' %}{% endscope_link %}">
+        <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#calendar"></use></svg></span>
+        <h3>{% translate "Institutional calendar" %}</h3>
+        <p>{% translate "Holidays and other non-working days that schedule processes, flows and tasks." %}</p>
         <div class="settings-card-footer">
-          <span><strong>{{ flow_template_count }}</strong> {% blocktranslate count count=flow_template_count %}active template{% plural %}active templates{% endblocktranslate %}</span>
+          <span><strong>{{ calendar_day_count }}</strong> {% blocktranslate count count=calendar_day_count %}registered day{% plural %}registered days{% endblocktranslate %}</span>
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
         </div>
       </a>

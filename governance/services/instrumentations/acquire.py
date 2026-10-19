@@ -89,8 +89,8 @@ def _readable_procurements(actor):
     return None if actor.is_superuser else visible(actor, PlanningProcurement)
 
 
-# ponytail: the configured flow of a procurement (work.flowrun "procurement") is not projected: one flow per
-# process, and the procurement's own state carries the workflow. Lots concluded without an award leave it in
+# ponytail: the process run for a procurement (its built-in process) is not projected: one flow per process,
+# and the procurement's own state carries the workflow. Lots concluded without an award leave it in
 # supplier selection until it is cancelled.
 PROCUREMENT_FLOW = StateFlow(
     process_key="procurement-flow",
@@ -248,13 +248,21 @@ SUPPLIER_EVALUATION = StateFlow(
 
 RENEWAL = "contract-renewal"
 CONTRACT = "governance.contract"
-RUN = "work.flowrun"
+INSTANCE = "governance.processinstance"
 
 
-def _renewal_run(event) -> bool:
-    from work.flow_models import FlowRun
+def _renewal_instance(event) -> bool:
+    from governance.bpms_models import ProcessInstance
 
-    return FlowRun._base_manager.filter(pk=event.object_id, flow_type=RENEWAL).exists()
+    return ProcessInstance._base_manager.filter(pk=event.object_id, context=RENEWAL).exists()
+
+
+def _renewal_step(event) -> bool:
+    """A task of a renewal's process: its audited snapshot is a digest, so the live task says (ponytail: one
+    query per closed process task; a stored context flag on the event if it ever shows)."""
+    from work.models import Task
+
+    return Task._base_manager.filter(pk=event.object_id, source_snapshot__context=RENEWAL).exists()
 
 
 def _extended(event) -> bool:
@@ -303,33 +311,34 @@ CONTRACT_RENEWAL = VolumeFlow(
         ),
         Tally(
             task="contract-renewal-start-start",
-            object_type=RUN,
+            object_type=INSTANCE,
             actions=("CREATE",),
-            where={"flow_type": RENEWAL},
+            where={"context": RENEWAL},
         ),
         Tally(
             task="contract-renewal-perform-perform",
             object_type="work.task",
             actions=("UPDATE",),
-            where={"source_type": RUN, "status": "DONE"},
+            where={"source_type": "governance.processtoken", "status": "DONE"},
             changed="status",
-            when=lambda event: ((event.after or {}).get("source_snapshot") or {}).get("flow_type") == RENEWAL,
+            when=_renewal_step,
         ),
         # A cancellation requested by someone, or the cascade of closing the contract, names its actor.
         Tally(
             task="contract-renewal-cancel-cancel",
-            object_type=RUN,
-            actions=("WORKFLOW_FLOW_CANCELLED",),
-            when=lambda event: event.actor_id is not None and _renewal_run(event),
+            object_type=INSTANCE,
+            actions=("WORKFLOW_BPMS_INSTANCE_CANCELLED",),
+            when=lambda event: event.actor_id is not None and _renewal_instance(event),
         ),
         Tally(
             task="contract-renewal-autocancel-autocancel",
-            object_type=RUN,
-            actions=("WORKFLOW_FLOW_CANCELLED",),
-            when=lambda event: event.actor_id is None and _renewal_run(event),
+            object_type=INSTANCE,
+            actions=("WORKFLOW_BPMS_INSTANCE_CANCELLED",),
+            when=lambda event: event.actor_id is None and _renewal_instance(event),
         ),
     ),
     roles=CONTRACT_ROLES,
+    mapping_version=2,  # the renewal's flow runs on its process
 )
 
 INSTRUMENTATIONS = (

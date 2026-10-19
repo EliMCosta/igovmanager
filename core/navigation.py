@@ -417,8 +417,8 @@ ITEMS = {
     "reference-values": NavigationItem(
         "reference-values", gettext_lazy("Auxiliary lists"), "management:reference-value-list", "settings"
     ),
-    "settings-flows": NavigationItem(
-        "settings-flows", gettext_lazy("Configurable flows"), "management:flow-template-list", "settings"
+    "settings-calendar": NavigationItem(
+        "settings-calendar", gettext_lazy("Institutional calendar"), "management:flow-calendar", "settings"
     ),
 }
 
@@ -503,7 +503,7 @@ READ_RULES = {
         _CODE.BUDGET_MANAGE,
         action="export",
     ),
-    "settings-flows": _read(_CODE.SETTINGS_FLOWS_MANAGE, global_only=True),
+    "settings-calendar": _read(_CODE.SETTINGS_FLOWS_MANAGE, global_only=True),
     # Integration settings holders read the queue limited to integration jobs (core.jobs.visible_jobs).
     "jobs": _read(
         _CODE.JOBS_VIEW,
@@ -837,7 +837,7 @@ HELP_ANCHORS = {
     "settings-roles": "#administration",
     "settings-units": "#administration",
     "reference-values": "#administration",
-    "settings-flows": "#administration",
+    "settings-calendar": "#administration",
     "integrations": "#glpi",
 }
 

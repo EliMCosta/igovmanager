@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_procurement-flow" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_procurement-flow">
-    <bpmn:participant id="Pool" name="Procurement and configured delivery flow" processRef="Process_procurement-flow" />
+    <bpmn:participant id="Pool" name="Procurement and its delivery flow" processRef="Process_procurement-flow" />
   </bpmn:collaboration>
   <bpmn:process id="Process_procurement-flow" isExecutable="false">
-    <bpmn:documentation>Prepare, authorize and conclude a procurement by lot, with its optional configured flow.</bpmn:documentation>
+    <bpmn:documentation>Prepare, authorize and conclude a procurement by lot, with an optional flow on the default procurement process.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Procurement manager">
         <bpmn:flowNodeRef>Event_begin</bpmn:flowNodeRef>
@@ -105,15 +105,15 @@
       <bpmn:documentation>Procurement cancelled</bpmn:documentation>
       <bpmn:incoming>Flow_12</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:startEvent id="Event_flow_begin" name="Configured flow requested">
-      <bpmn:documentation>Configured flow requested</bpmn:documentation>
+    <bpmn:startEvent id="Event_flow_begin" name="Procurement flow requested">
+      <bpmn:documentation>Procurement flow requested</bpmn:documentation>
       <bpmn:outgoing>Flow_13</bpmn:outgoing>
       <bpmn:conditionalEventDefinition id="Condition_flow_begin">
-        <bpmn:condition xsi:type="bpmn:tFormalExpression">Configured flow requested</bpmn:condition>
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Procurement flow requested</bpmn:condition>
       </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_start" name="Start the configured flow" calledElement="Process_procurement-flow-start">
-      <bpmn:documentation>Select an active matching template and target date, by default the term end of the contract the demand renews; when procurements run on processes, the kind's default process starts instead, for a procurement of its unit line. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.</bpmn:documentation>
+    <bpmn:callActivity id="Activity_start" name="Start the flow on the default process" calledElement="Process_procurement-flow-start">
+      <bpmn:documentation>From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
       <bpmn:incoming>Flow_13</bpmn:incoming>
       <bpmn:outgoing>Flow_14</bpmn:outgoing>
     </bpmn:callActivity>
@@ -123,13 +123,13 @@
       <bpmn:incoming>Flow_17</bpmn:incoming>
       <bpmn:outgoing>Flow_25</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="Activity_perform" name="Perform the configured tasks" calledElement="Process_procurement-flow-perform">
-      <bpmn:documentation>Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.</bpmn:documentation>
+    <bpmn:callActivity id="Activity_perform" name="Perform the process steps" calledElement="Process_procurement-flow-perform">
+      <bpmn:documentation>Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.</bpmn:documentation>
       <bpmn:incoming>Flow_25</bpmn:incoming>
       <bpmn:outgoing>Flow_15</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_project" name="Project progress and completion" calledElement="Process_procurement-flow-project">
-      <bpmn:documentation>Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run does not change the procurement.</bpmn:documentation>
+      <bpmn:documentation>Use the flow's planned steps and actual task dates with the institutional calendar. Update projected dates and the projected end, warn the starter and the record's people when the flow becomes at risk or late, and record completion; steps published later on the process do not change a running flow. Completing the flow does not change the procurement.</bpmn:documentation>
       <bpmn:incoming>Flow_15</bpmn:incoming>
       <bpmn:outgoing>Flow_16</bpmn:outgoing>
     </bpmn:callActivity>
@@ -147,7 +147,7 @@
       <bpmn:outgoing>Flow_21</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_autocancel" name="Cancel the flow automatically" calledElement="Process_procurement-flow-autocancel">
-      <bpmn:documentation>Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose procurement was cancelled or removed.</bpmn:documentation>
+      <bpmn:documentation>The daily process job cancels a running flow whose procurement was cancelled or removed, with its open step tasks. A cancelled step task does not end the flow.</bpmn:documentation>
       <bpmn:incoming>Flow_20</bpmn:incoming>
       <bpmn:outgoing>Flow_22</bpmn:outgoing>
     </bpmn:callActivity>
@@ -197,8 +197,8 @@
     <bpmn:sequenceFlow id="Flow_19" name="Flow complete" sourceRef="Gateway_status" targetRef="Gateway_join_flow_end">
       <bpmn:conditionExpression>Flow outcome? — Flow complete</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="Flow_20" name="Steps or procurement cancelled" sourceRef="Gateway_status" targetRef="Activity_autocancel">
-      <bpmn:conditionExpression>Flow outcome? — Steps or procurement cancelled</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="Flow_20" name="Procurement cancelled or removed" sourceRef="Gateway_status" targetRef="Activity_autocancel">
+      <bpmn:conditionExpression>Flow outcome? — Procurement cancelled or removed</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_21" sourceRef="Activity_cancel" targetRef="Gateway_join_flow_end" />
     <bpmn:sequenceFlow id="Flow_22" sourceRef="Activity_autocancel" targetRef="Gateway_join_flow_end" />
@@ -243,10 +243,10 @@
     <bpmn:sequenceFlow id="procurement-flow-prepare__Flow_3" sourceRef="procurement-flow-prepare__Activity_procurement_flow_prepare_authorize" targetRef="procurement-flow-prepare__Event_end" />
   </bpmn:process>
   <bpmn:collaboration id="procurement-flow-start__Collaboration_procurement-flow-start">
-    <bpmn:participant id="procurement-flow-start__Pool" name="Start the configured flow" processRef="Process_procurement-flow-start" />
+    <bpmn:participant id="procurement-flow-start__Pool" name="Start the flow on the default process" processRef="Process_procurement-flow-start" />
   </bpmn:collaboration>
   <bpmn:process id="Process_procurement-flow-start" isExecutable="false">
-    <bpmn:documentation>Select an active matching template and target date, by default the term end of the contract the demand renews; when procurements run on processes, the kind's default process starts instead, for a procurement of its unit line. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.</bpmn:documentation>
+    <bpmn:documentation>From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
     <bpmn:laneSet id="procurement-flow-start__LaneSet">
       <bpmn:lane id="procurement-flow-start__Lane_0" name="Procurement manager">
         <bpmn:flowNodeRef>procurement-flow-start__Event_begin</bpmn:flowNodeRef>
@@ -254,27 +254,27 @@
         <bpmn:flowNodeRef>procurement-flow-start__Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="procurement-flow-start__Event_begin" name="Eligible subject and active matching template">
-      <bpmn:documentation>Eligible subject and active matching template</bpmn:documentation>
+    <bpmn:startEvent id="procurement-flow-start__Event_begin" name="Eligible procurement and its default process">
+      <bpmn:documentation>Eligible procurement and its default process</bpmn:documentation>
       <bpmn:outgoing>procurement-flow-start__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="procurement-flow-start__Activity_procurement_flow_start_start" name="Start a saved template">
-      <bpmn:documentation>Select an active matching template and target date, by default the term end of the contract the demand renews; when procurements run on processes, the kind's default process starts instead, for a procurement of its unit line. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.</bpmn:documentation>
+    <bpmn:userTask id="procurement-flow-start__Activity_procurement_flow_start_start" name="Start the default process">
+      <bpmn:documentation>From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
       <bpmn:incoming>procurement-flow-start__Flow_1</bpmn:incoming>
       <bpmn:outgoing>procurement-flow-start__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:endEvent id="procurement-flow-start__Event_end" name="Running flow and frozen task steps">
-      <bpmn:documentation>Running flow and frozen task steps</bpmn:documentation>
+    <bpmn:endEvent id="procurement-flow-start__Event_end" name="Running flow and its planned step tasks">
+      <bpmn:documentation>Running flow and its planned step tasks</bpmn:documentation>
       <bpmn:incoming>procurement-flow-start__Flow_2</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="procurement-flow-start__Flow_1" sourceRef="procurement-flow-start__Event_begin" targetRef="procurement-flow-start__Activity_procurement_flow_start_start" />
     <bpmn:sequenceFlow id="procurement-flow-start__Flow_2" sourceRef="procurement-flow-start__Activity_procurement_flow_start_start" targetRef="procurement-flow-start__Event_end" />
   </bpmn:process>
   <bpmn:collaboration id="procurement-flow-perform__Collaboration_procurement-flow-perform">
-    <bpmn:participant id="procurement-flow-perform__Pool" name="Perform the configured tasks" processRef="Process_procurement-flow-perform" />
+    <bpmn:participant id="procurement-flow-perform__Pool" name="Perform the process steps" processRef="Process_procurement-flow-perform" />
   </bpmn:collaboration>
   <bpmn:process id="Process_procurement-flow-perform" isExecutable="false">
-    <bpmn:documentation>Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.</bpmn:documentation>
+    <bpmn:documentation>Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.</bpmn:documentation>
     <bpmn:laneSet id="procurement-flow-perform__LaneSet">
       <bpmn:lane id="procurement-flow-perform__Lane_0" name="Assigned executor or eligible pool member">
         <bpmn:flowNodeRef>procurement-flow-perform__Event_start</bpmn:flowNodeRef>
@@ -282,12 +282,12 @@
         <bpmn:flowNodeRef>procurement-flow-perform__Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="procurement-flow-perform__Event_start" name="Frozen run step and completed prerequisites">
-      <bpmn:documentation>Frozen run step and completed prerequisites</bpmn:documentation>
+    <bpmn:startEvent id="procurement-flow-perform__Event_start" name="Step task and finished predecessors">
+      <bpmn:documentation>Step task and finished predecessors</bpmn:documentation>
       <bpmn:outgoing>procurement-flow-perform__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="procurement-flow-perform__Activity_procurement_flow_perform_perform" name="Execute a saved flow step">
-      <bpmn:documentation>Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.</bpmn:documentation>
+    <bpmn:userTask id="procurement-flow-perform__Activity_procurement_flow_perform_perform" name="Perform a step task">
+      <bpmn:documentation>Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.</bpmn:documentation>
       <bpmn:incoming>procurement-flow-perform__Flow_1</bpmn:incoming>
       <bpmn:outgoing>procurement-flow-perform__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -302,7 +302,7 @@
     <bpmn:participant id="procurement-flow-project__Pool" name="Project progress and completion" processRef="Process_procurement-flow-project" />
   </bpmn:collaboration>
   <bpmn:process id="Process_procurement-flow-project" isExecutable="false">
-    <bpmn:documentation>Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run does not change the procurement.</bpmn:documentation>
+    <bpmn:documentation>Use the flow's planned steps and actual task dates with the institutional calendar. Update projected dates and the projected end, warn the starter and the record's people when the flow becomes at risk or late, and record completion; steps published later on the process do not change a running flow. Completing the flow does not change the procurement.</bpmn:documentation>
     <bpmn:laneSet id="procurement-flow-project__LaneSet">
       <bpmn:lane id="procurement-flow-project__Lane_0" name="Worker">
         <bpmn:flowNodeRef>procurement-flow-project__Event_start</bpmn:flowNodeRef>
@@ -315,7 +315,7 @@
       <bpmn:outgoing>procurement-flow-project__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="procurement-flow-project__Activity_procurement_flow_project_project" name="Reproject the running flow">
-      <bpmn:documentation>Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run does not change the procurement.</bpmn:documentation>
+      <bpmn:documentation>Use the flow's planned steps and actual task dates with the institutional calendar. Update projected dates and the projected end, warn the starter and the record's people when the flow becomes at risk or late, and record completion; steps published later on the process do not change a running flow. Completing the flow does not change the procurement.</bpmn:documentation>
       <bpmn:incoming>procurement-flow-project__Flow_1</bpmn:incoming>
       <bpmn:outgoing>procurement-flow-project__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -532,7 +532,7 @@
     <bpmn:participant id="procurement-flow-autocancel__Pool" name="Cancel the flow automatically" processRef="Process_procurement-flow-autocancel" />
   </bpmn:collaboration>
   <bpmn:process id="Process_procurement-flow-autocancel" isExecutable="false">
-    <bpmn:documentation>Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose procurement was cancelled or removed.</bpmn:documentation>
+    <bpmn:documentation>The daily process job cancels a running flow whose procurement was cancelled or removed, with its open step tasks. A cancelled step task does not end the flow.</bpmn:documentation>
     <bpmn:laneSet id="procurement-flow-autocancel__LaneSet">
       <bpmn:lane id="procurement-flow-autocancel__Lane_0" name="Worker">
         <bpmn:flowNodeRef>procurement-flow-autocancel__Event_start</bpmn:flowNodeRef>
@@ -541,11 +541,11 @@
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="procurement-flow-autocancel__Event_start" name="Running flow">
-      <bpmn:documentation>All steps cancelled or procurement cancelled.</bpmn:documentation>
+      <bpmn:documentation>Procurement cancelled or removed.</bpmn:documentation>
       <bpmn:outgoing>procurement-flow-autocancel__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="procurement-flow-autocancel__Activity_procurement_flow_autocancel_autocancel" name="Cancel the flow automatically">
-      <bpmn:documentation>Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose procurement was cancelled or removed.</bpmn:documentation>
+      <bpmn:documentation>The daily process job cancels a running flow whose procurement was cancelled or removed, with its open step tasks. A cancelled step task does not end the flow.</bpmn:documentation>
       <bpmn:incoming>procurement-flow-autocancel__Flow_1</bpmn:incoming>
       <bpmn:outgoing>procurement-flow-autocancel__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -801,7 +801,7 @@
         <di:waypoint x="1760" y="1160" />
         <di:waypoint x="1780" y="1160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1649" y="1066" width="62" height="44" />
+          <dc:Bounds x="1647" y="1066" width="66" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21">
