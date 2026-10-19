@@ -14,7 +14,9 @@ import statistics
 from collections import deque
 from dataclasses import dataclass
 from datetime import date, timedelta
+from functools import cached_property
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.db.models import CharField, F, Q, Value, prefetch_related_objects
@@ -38,6 +40,8 @@ from .project_services import WorkCalendar, lock_graph
 logger = logging.getLogger(__name__)
 
 SOURCE_TYPE = "work.flowrun"
+PROCESS_SOURCE = "governance.processtoken"  # the tasks of a process run for a record (``bpms_engine.SOURCE``)
+LEGACY, BPMS = "legacy", "bpms"
 BATCH_SIZE = 200
 # Days before the latest start at which the subject's responsible people are warned (ascending:
 # the closest milestone wins).
@@ -272,13 +276,21 @@ def pending_flow_steps(task: Task):
 
 
 def next_flow_steps(task: Task) -> list[FlowRunStep]:
-    """Open steps the closed ``task`` made ready: every step they wait for is closed."""
-    if task.status not in TERMINAL_TASK_STATUSES or task.source_type != SOURCE_TYPE:
+    """Open steps the closed ``task`` made ready: every step they wait for is closed (of a flow, or of a process
+    run for a record)."""
+    if task.status not in TERMINAL_TASK_STATUSES:
         return []
-    step = FlowRunStep.objects.filter(task=task).first()
+    if task.source_type == PROCESS_SOURCE:
+        run = _context_run(task)
+        step = run and next((item for item in run.steps if item.task == task), None)
+        steps = [item for item in run.steps if item.task is not None] if step else []
+    elif task.source_type == SOURCE_TYPE:
+        step = FlowRunStep.objects.filter(task=task).first()
+        steps = list(step.run.steps.select_related("task").order_by("position")) if step else []
+    else:
+        return []
     if step is None:
         return []
-    steps = list(step.run.steps.select_related("task").order_by("position"))
     closed = {item.code for item in steps if item.task.status in TERMINAL_TASK_STATUSES}
     return [
         item
@@ -291,13 +303,32 @@ def next_flow_steps(task: Task) -> list[FlowRunStep]:
 
 def completed_flow_next(task: Task, user) -> dict | None:
     """Once the flow of this closed step completed: what its record needs next, for a reader who sees it."""
-    if task.source_type != SOURCE_TYPE or task.status not in TERMINAL_TASK_STATUSES:
+    if task.status not in TERMINAL_TASK_STATUSES:
         return None
-    run = FlowRun.objects.filter(pk=task.source_object_id).first()
+    if task.source_type == PROCESS_SOURCE:
+        run = _context_run(task)
+    elif task.source_type == SOURCE_TYPE:
+        run = FlowRun.objects.filter(pk=task.source_object_id).first()
+    else:
+        return None
     return completed_run_next(run, user) if run else None
 
 
-def completed_run_next(run: FlowRun, user) -> dict | None:
+def _context_run(task) -> RunView | None:
+    """The run for a record a process task belongs to, or None (a process not run for a record)."""
+    if not task.source_snapshot.get("context"):
+        return None
+    from governance.bpms_models import ProcessInstance
+
+    instance = (
+        ProcessInstance.objects.select_related("process", "deployment")
+        .filter(pk=task.source_snapshot.get("instance"))
+        .first()
+    )
+    return RunView(instance) if instance else None
+
+
+def completed_run_next(run, user) -> dict | None:
     """What the record of a completed flow needs next, for a reader who sees it.
 
     A flow type may say it (``next_action(subject, user)``: an action with pending items carrying urls);
@@ -362,10 +393,170 @@ def require_operate(actor, flow_type, subject):
         raise PermissionDenied(gettext("You cannot operate flows for this record."))
 
 
-def running_run(flow_type_code: str, subject_id) -> FlowRun | None:
-    return FlowRun.objects.filter(
-        flow_type=flow_type_code, subject_id=str(subject_id), state=FlowRunState.RUNNING
-    ).first()
+def engine(flow_type_code: str) -> str:
+    """The engine new flows of this kind of record start on (``settings.FLOW_ENGINE``); a kind not listed is
+    legacy. What already runs on the other engine keeps running there until it ends."""
+    return BPMS if settings.FLOW_ENGINE.get(flow_type_code) == BPMS else LEGACY
+
+
+@dataclass
+class StepView:
+    """A step of a run for a record, as its pages read it (a ``FlowRunStep`` reads the same)."""
+
+    code: str
+    title: str
+    task: Task | None
+    projected_start: date | None
+    projected_end: date | None
+    predecessor_codes: tuple = ()
+
+    @property
+    def task_id(self):
+        return self.task.pk if self.task else None
+
+
+_INSTANCE_STATES = {"RUNNING": FlowRunState.RUNNING, "SUSPENDED": FlowRunState.RUNNING}
+
+
+class RunView:
+    """A run for a record of either engine, as pages and the records' services read it: a ``FlowRun``, or a
+    process instance run for the record (``ProcessInstance.context``), in the flows' terms. ``url`` is where the
+    run is followed: the flow's page, or the record's for an instance (its flow panel shows it to whoever reads
+    the record; ``instance_url`` is the instance's page, for who reads the process)."""
+
+    def __init__(self, source):
+        self.source, self.pk = source, source.pk
+        self.subject_id, self.target_date = source.subject_id, source.target_date
+        self.projected_end = source.projected_end
+        self.schedule_status = source.schedule_status or ScheduleStatus.ON_TRACK
+        if isinstance(source, FlowRun):
+            self.engine, self.flow_type_code, self.state = LEGACY, source.flow_type, source.state
+            self.subject_label, self.started_on = source.subject_label, source.started_on
+            self.safety_margin_days = source.safety_margin_days
+        else:
+            self.engine, self.flow_type_code = BPMS, source.context
+            self.state = _INSTANCE_STATES.get(source.state, source.state)
+            if self.state not in FlowRunState.values:  # terminated or failed
+                self.state = FlowRunState.CANCELLED
+            self.subject_label, self.started_on = source.business_key, source.started_on
+            self.safety_margin_days = source.deployment.graph.get("margin") or 0
+
+    @property
+    def flow(self):
+        return get_flow_type(self.flow_type_code)
+
+    @cached_property
+    def label(self) -> str:
+        return str(self.source.template) if self.engine == LEGACY else self.source.process.name
+
+    @cached_property
+    def url(self) -> str:
+        if self.engine == LEGACY:
+            return reverse("management:flow-run-detail", args=[self.pk])
+        from governance.services.bpms_engine import context_subject
+
+        subject = context_subject(self.source)
+        return self.flow.url(subject) if subject is not None else ""
+
+    @property
+    def instance_url(self) -> str:
+        return reverse("management:process-instance-detail", args=[self.pk]) if self.engine == BPMS else ""
+
+    def get_state_display(self):
+        return FlowRunState(self.state).label
+
+    def get_schedule_status_display(self):
+        return ScheduleStatus(self.schedule_status).label
+
+    @cached_property
+    def steps(self) -> list:
+        """Its steps by planned start: a flow's ``FlowRunStep``; an instance's ``StepView`` (task dates)."""
+        if self.engine == LEGACY:
+            return list(self.source.steps.select_related("task").order_by("projected_start", "position"))
+        from governance.services import bpms_plan
+        from governance.services.bpm_steps import step_predecessors
+
+        found = bpms_plan.tasks(self.source)
+        before = step_predecessors(self.source.deployment.graph)
+        steps = [
+            StepView(
+                ident,
+                self.source.element_name(ident),
+                found.get(ident),
+                getattr(found.get(ident), "start_date", None),
+                getattr(found.get(ident), "due_date", None),
+                tuple(codes),
+            )
+            for ident, codes in before.items()
+        ]
+        order = {step.code: n for n, step in enumerate(steps)}
+        return sorted(steps, key=lambda step: (step.projected_start or date.max, order[step.code]))
+
+
+def _instances(flow_type_code, subject_id):
+    from governance.bpms_models import ProcessInstance
+
+    return ProcessInstance.objects.filter(context=flow_type_code, subject_id=str(subject_id)).select_related(
+        "process", "deployment"
+    )
+
+
+def running_run(flow_type_code: str, subject_id) -> RunView | None:
+    """The flow running for a record, of either engine (one at most)."""
+    from governance.bpms_models import OPEN_STATES
+
+    run = (
+        FlowRun.objects.filter(
+            flow_type=flow_type_code, subject_id=str(subject_id), state=FlowRunState.RUNNING
+        )
+        .select_related("template")
+        .first()
+        or _instances(flow_type_code, subject_id).filter(state__in=OPEN_STATES).first()
+    )
+    return RunView(run) if run else None
+
+
+def latest_run(flow_type_code: str, subject_id) -> RunView | None:
+    """The running flow of a record, else its latest one, of either engine."""
+    if running := running_run(flow_type_code, subject_id):
+        return running
+    run = (
+        FlowRun.objects.filter(flow_type=flow_type_code, subject_id=str(subject_id))
+        .select_related("template")
+        # Same-day runs: the latest created wins, so a completed run outranks the cancelled one before it.
+        .order_by("-started_on", "-created_at")
+        .first()
+    )
+    instance = _instances(flow_type_code, subject_id).order_by("-started_at", "-pk").first()
+    if instance is not None and (run is None or instance.started_on >= run.started_on):
+        return RunView(instance)
+    return RunView(run) if run else None
+
+
+def completed_for(flow_type_code: str, subject_id, target) -> bool:
+    """Whether a flow of either engine completed for the record against this very target date."""
+    from governance.bpms_models import ProcessInstance
+
+    return (
+        FlowRun.objects.filter(
+            flow_type=flow_type_code,
+            subject_id=str(subject_id),
+            state=FlowRunState.COMPLETED,
+            target_date=target,
+        ).exists()
+        or _instances(flow_type_code, subject_id)
+        .filter(state=ProcessInstance.State.COMPLETED, target_date=target)
+        .exists()
+    )
+
+
+def has_default(flow_type_code: str) -> bool:
+    """Whether new flows of this kind have what to start on their engine: a default template, or process."""
+    if engine(flow_type_code) == BPMS:
+        from governance.services.bpms_engine import default_process
+
+        return default_process(flow_type_code) is not None
+    return default_template(flow_type_code) is not None
 
 
 def _record(run, actor, action, **metadata):
@@ -409,7 +600,12 @@ def _require_executors(steps, unit_id) -> None:
 
 
 @transaction.atomic
-def start_run(*, actor, flow_type_code, subject, template=None, target_date=None, today=None) -> FlowRun:
+def start_run(*, actor, flow_type_code, subject, template=None, target_date=None, today=None):
+    """Starts the flow of a record on its kind's engine (``engine``): a ``FlowRun`` from ``template`` (else the
+    default one), or the kind's default process (``bpms_engine.start_in_context``, which returns its instance and
+    starts today). Either refuses while a flow of either engine runs for the record."""
+    if engine(flow_type_code) == BPMS:
+        return _start_process(actor, flow_type_code, subject, target_date)
     lock_graph()
     flow_type = get_flow_type(flow_type_code)
     if flow_type is None:
@@ -516,6 +712,17 @@ def start_run(*, actor, flow_type_code, subject, template=None, target_date=None
     flow_type.on_start(run, actor=actor)
     _record(run, actor, "FLOW_STARTED", template=str(template.pk), subject=run.subject_id)
     return run
+
+
+def _start_process(actor, flow_type_code, subject, target_date):
+    from governance.services.bpms_engine import default_process, start_in_context
+
+    process = default_process(flow_type_code)
+    if process is None:
+        raise ValidationError(
+            gettext("No process runs for this kind of record by default, so its flow cannot be started yet.")
+        )
+    return start_in_context(actor, process, flow_type_code, subject, target_date=target_date)
 
 
 def _actual(step: FlowRunStep, today: date) -> tuple[StepActual, date | None]:
@@ -668,8 +875,24 @@ def _mark_cancelled(run, actor, reason):
 
 
 def cancel_for_subject(flow_type_code: str, subject_id, *, actor=None, reason="") -> bool:
+    """Cancels the flow running for a record, of either engine, as the record's own service decides (it closed,
+    it was cancelled): no permission check of its own."""
     run = running_run(flow_type_code, subject_id)
-    return cancel_run(run, actor=actor, reason=reason) if run else False
+    if run is None:
+        return False
+    if run.engine == BPMS:
+        from governance.services.bpms_engine import end_for_record
+
+        return end_for_record(run.source, actor=actor, reason=reason)
+    return cancel_run(run.source, actor=actor, reason=reason)
+
+
+def request_cancel_for_subject(actor, flow_type, subject, reason: str) -> bool:
+    """Who operates the record's flows cancels the one running for it, of either engine, from the record."""
+    require_operate(actor, flow_type, subject)
+    if not reason.strip():
+        raise ValidationError(gettext("Explain why the flow is cancelled."))
+    return cancel_for_subject(flow_type.code, subject.pk, actor=actor, reason=reason.strip())
 
 
 def request_cancel(actor, run: FlowRun, reason: str):
@@ -758,38 +981,70 @@ def project_all(*, today=None) -> dict:
     return result
 
 
-def start_deadline(flow_type, template, subject, calendar) -> date | None:
-    target = flow_type.target_date(subject)
-    if target is None:
+def _start_plan(flow_type_code):
+    """(working days of the longest path, safety margin, notice key prefix) of what new flows of this kind start
+    on its engine: the default template, or the default process; None without one."""
+    if engine(flow_type_code) == BPMS:
+        from governance.services import bpms_plan
+        from governance.services.bpms_engine import default_process, live_deployment
+
+        process = default_process(flow_type_code)
+        if process is None:
+            return None
+        graph = live_deployment(process).graph
+        return longest_path_days(bpms_plan.definitions(graph)), graph.get("margin") or 0, "bpms:context-start"
+    template = default_template(flow_type_code)
+    if template is None:
         return None
-    days = longest_path_days(template_definitions(template))
-    return latest_start(target, days, template.safety_margin_days, calendar)
+    return longest_path_days(template_definitions(template)), template.safety_margin_days, "work:flow-start"
 
 
-def start_alerts(*, today=None) -> dict:
-    """Warn the people responsible for subjects that must start a flow soon (or already should have)."""
+def _running_subjects(flow_type_code) -> list:
+    """The records a flow of either engine runs for."""
+    from governance.bpms_models import OPEN_STATES, ProcessInstance
+
+    return [
+        *FlowRun.objects.filter(flow_type=flow_type_code, state=FlowRunState.RUNNING).values_list(
+            "subject_id", flat=True
+        ),
+        *ProcessInstance.objects.filter(context=flow_type_code, state__in=OPEN_STATES).values_list(
+            "subject_id", flat=True
+        ),
+    ]
+
+
+def start_deadline(flow_type, subject, calendar) -> date | None:
+    """The latest start of the record's flow on its kind's engine, or None (no default, no target date)."""
+    target = flow_type.target_date(subject)
+    found = _start_plan(flow_type.code) if target else None
+    if found is None:
+        return None
+    days, margin, _prefix = found
+    return latest_start(target, days, margin, calendar)
+
+
+def start_alerts(*, today=None, engine_code=LEGACY) -> dict:
+    """Warn the people responsible for subjects that must start a flow soon (or already should have), for the
+    kinds whose flows start on ``engine_code``: each kind is warned by the daily job of one engine only."""
     from core.review import notify
 
     today = today or timezone.localdate()
     calendar = WorkCalendar.institutional()
     created = 0
     for code, flow_type in flow_types().items():
-        template = default_template(code)
-        if template is None:
+        found = _start_plan(code) if engine(code) == engine_code else None
+        if found is None:
             continue
-        days = longest_path_days(template_definitions(template))
-        horizon = calendar.add(today, days + template.safety_margin_days + max(START_ALERT_DAYS))
+        days, margin, prefix = found
+        horizon = calendar.add(today, days + margin + max(START_ALERT_DAYS))
         subjects = flow_type.pending_start(horizon)
         if subjects is None:
             continue
-        running = FlowRun.objects.filter(flow_type=code, state=FlowRunState.RUNNING).values_list(
-            "subject_id", flat=True
-        )
-        for subject in subjects.exclude(pk__in=list(running)).iterator(chunk_size=BATCH_SIZE):
+        for subject in subjects.exclude(pk__in=_running_subjects(code)).iterator(chunk_size=BATCH_SIZE):
             target = flow_type.target_date(subject)
             if target is None:
                 continue
-            deadline = latest_start(target, days, template.safety_margin_days, calendar)
+            deadline = latest_start(target, days, margin, calendar)
             remaining = (deadline - today).days
             milestone = (
                 "late" if remaining < 0 else next((m for m in START_ALERT_DAYS if remaining <= m), None)
@@ -806,7 +1061,7 @@ def start_alerts(*, today=None) -> dict:
                 )
             )
             for person in flow_type.recipients(subject):
-                key = f"work:flow-start:{code}:{subject.pk}:{deadline}:{milestone}:{person.pk}"
+                key = f"{prefix}:{code}:{subject.pk}:{deadline}:{milestone}:{person.pk}"
                 existed = Notification.objects.filter(dedup_key=key).exists()
                 notification = notify(
                     person,
@@ -817,7 +1072,7 @@ def start_alerts(*, today=None) -> dict:
                             "{value0} working days of steps and {value1} of margin before {value2}."
                         ),
                         value0=days,
-                        value1=template.safety_margin_days,
+                        value1=margin,
                         value2=localized_date(target),
                     ),
                     link=flow_type.url(subject),
@@ -835,22 +1090,19 @@ def overdue_starts(user, *, today=None, limit=50) -> list[dict]:
     calendar = WorkCalendar.institutional()
     rows = []
     for code, flow_type in flow_types().items():
-        template = default_template(code)
-        if template is None:
+        found = _start_plan(code)
+        if found is None:
             continue
-        days = longest_path_days(template_definitions(template))
-        horizon = calendar.add(today, days + template.safety_margin_days)
+        days, margin, _prefix = found
+        horizon = calendar.add(today, days + margin)
         subjects = flow_type.pending_start(horizon)
         if subjects is None:
             continue
-        running = FlowRun.objects.filter(flow_type=code, state=FlowRunState.RUNNING).values_list(
-            "subject_id", flat=True
-        )
-        for subject in subjects.exclude(pk__in=list(running)).iterator(chunk_size=BATCH_SIZE):
+        for subject in subjects.exclude(pk__in=_running_subjects(code)).iterator(chunk_size=BATCH_SIZE):
             target = flow_type.target_date(subject)
             if target is None:
                 continue
-            deadline = latest_start(target, days, template.safety_margin_days, calendar)
+            deadline = latest_start(target, days, margin, calendar)
             if deadline >= today or not can_operate(user, flow_type, subject):
                 continue
             rows.append(

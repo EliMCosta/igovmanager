@@ -6,6 +6,7 @@ from datetime import timedelta
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -209,6 +210,7 @@ def test_the_records_readers_see_its_steps_and_the_starter_reassigns_them(
     assert task.assignee == colleague
 
 
+@override_settings(FLOW_ENGINE={RENEWAL: "bpms"})  # renewals start on the process engine, which warns of them
 def test_start_alerts_warn_through_every_milestone(serving, manager, renewal, monkeypatch):
     from governance.flow_types import ContractRenewalFlow
 

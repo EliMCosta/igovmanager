@@ -263,31 +263,45 @@ def flow_run_start(request, flow_type, subject_id):
     flows.require_operate(request.user, flow_type, subject)
     running = flows.running_run(flow_type.code, subject.pk)
     if running:
-        return redirect("management:flow-run-detail", pk=running.pk)
-    default = flows.default_template(flow_type.code)
+        return redirect(running.url)
+    # On the process engine the kind's default process starts: there is no template to choose.
+    process = None
+    if bpms := flows.engine(flow_type.code) == flows.BPMS:
+        from governance.services.bpms_engine import default_process
+
+        process = default_process(flow_type.code)
+    default = None if bpms else flows.default_template(flow_type.code)
     form = StartFlowForm(
         request.POST or None,
         flow_type_code=flow_type.code,
         initial={"template": default, "target_date": flow_type.target_date(subject)},
     )
+    if bpms:
+        del form.fields["template"]
     if request.method == "POST" and form.is_valid():
         try:
             run = flows.start_run(
                 actor=request.user,
                 flow_type_code=flow_type.code,
                 subject=subject,
-                template=form.cleaned_data["template"],
+                template=form.cleaned_data.get("template"),
                 target_date=form.cleaned_data["target_date"],
             )
         except ValidationError as exc:
             form.add_error(None, " ".join(exc.messages))
         else:
             messages.success(request, _("Flow started and its tasks created."))
-            return redirect("management:flow-run-detail", pk=run.pk)
+            return redirect(flows.RunView(run).url)
     return render(
         request,
         "management/flow_run_start.html",
-        {"form": form, "flow_type": flow_type, "subject": subject, "subject_url": flow_type.url(subject)},
+        {
+            "form": form,
+            "flow_type": flow_type,
+            "subject": subject,
+            "subject_url": flow_type.url(subject),
+            "process": process,
+        },
     )
 
 
@@ -364,6 +378,25 @@ def flow_run_cancel(request, pk):
         else:
             messages.info(request, _("This flow is no longer running."))
     return redirect("management:flow-run-detail", pk=pk)
+
+
+@login_required
+@require_POST
+def flow_cancel(request, flow_type, subject_id):
+    """Cancels the flow running for a record, of either engine, from the record's flow panel."""
+    flow_type, subject = _subject(flow_type, subject_id)
+    try:
+        cancelled = flows.request_cancel_for_subject(
+            request.user, flow_type, subject, request.POST.get("reason", "")
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        if cancelled:
+            messages.success(request, _("Flow cancelled; its open tasks were cancelled."))
+        else:
+            messages.info(request, _("This flow is no longer running."))
+    return redirect(flow_type.url(subject))
 
 
 @login_required

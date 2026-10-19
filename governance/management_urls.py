@@ -89,6 +89,12 @@ urlpatterns = [
         "tasks/flows/<uuid:pk>/cancel/", flow_views.flow_run_cancel, name="flow-run-cancel", item="tasks"
     ),
     nav_path(
+        "tasks/flows/cancel/<slug:flow_type>/<str:subject_id>/",
+        flow_views.flow_cancel,
+        name="flow-cancel",
+        item="tasks",
+    ),
+    nav_path(
         "tasks/flows/start/<slug:flow_type>/<str:subject_id>/",
         flow_views.flow_run_start,
         name="flow-run-start",

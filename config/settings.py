@@ -357,6 +357,11 @@ if BPMS_RETENTION_DAYS < 8:
         "BPMS_RETENTION_DAYS must be at least 8: a date event starts a record once only while the jobs of its "
         "first start are kept, and the daily scan looks for them during the seven days after the event"
     )
+# Which engine starts the flows of each kind of record: "legacy" (configurable flows) or "bpms" (the kind's default
+# process). Runs already open on the other engine keep running until they end. A kind not listed is legacy.
+FLOW_ENGINE = {"contract-renewal": "legacy", "procurement": "legacy", **env_json_object("FLOW_ENGINE")}
+if not set(FLOW_ENGINE.values()) <= {"legacy", "bpms"}:
+    raise ImproperlyConfigured('FLOW_ENGINE values must be "legacy" or "bpms".')
 
 # Recoverable credentials use independently provisioned keys, never SECRET_KEY.
 _encryption_inline = os.getenv("CREDENTIAL_ENCRYPTION_KEYS", "").strip()

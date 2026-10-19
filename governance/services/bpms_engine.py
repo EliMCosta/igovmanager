@@ -616,6 +616,21 @@ def reconcile_contexts():
     return result
 
 
+@transaction.atomic
+def end_for_record(instance, *, actor=None, reason=""):
+    """Terminates an instance run for a record because the record's own service ended its flow (the record was
+    closed or cancelled), as ``work.flows.cancel_for_subject`` cancels a flow: no permission check of its own.
+    False when it had already ended."""
+    lock_graph()
+    instance = (
+        ProcessInstance.objects.select_for_update().filter(pk=instance.pk, state__in=OPEN_STATES).first()
+    )
+    if instance is None:
+        return False
+    _terminate(instance, actor, reason=reason)
+    return True
+
+
 def _start_at(
     deployment,
     element_id,

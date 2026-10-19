@@ -71563,3 +71563,6 @@ msgstr "Este proceso no se ejecuta para este tipo de registro."
 
 msgid "Only a process whose version in force is a list of steps runs for a record."
 msgstr "Solo un proceso cuya versión vigente es una lista de etapas se ejecuta para un registro."
+
+msgid "No process runs for this kind of record by default, so its flow cannot be started yet."
+msgstr "Ningún proceso se ejecuta de forma predeterminada para este tipo de registro, así que su flujo aún no se puede iniciar."
