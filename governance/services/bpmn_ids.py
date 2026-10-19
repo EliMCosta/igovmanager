@@ -115,6 +115,8 @@ def assign(xml, *, counter, known):
         return xml, counter, id_map
     for element in elements:
         for attribute in element.attributes.values():
+            if attribute.localName == "legacyCode" and attribute.namespaceURI == GOVTIC:
+                continue  # a flow template's step code, not an element id
             if attribute.name not in NOT_REFERENCES and attribute.value in renames:
                 attribute.value = renames[attribute.value]
             elif attribute.localName == "separateFrom" and attribute.namespaceURI == GOVTIC:

@@ -850,6 +850,7 @@ def test_graph_of_a_sample_model(unit):
         "decision": None,
         "evidence_required": False,
         "duration": None,
+        "legacy_code": None,
         "action": None,
         "call": None,
         "send": None,

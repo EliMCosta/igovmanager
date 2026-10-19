@@ -36,6 +36,12 @@
       "properties": [{ "name": "safetyMargin", "isAttr": true, "type": "String" }]
     },
     {
+      "name": "Migrated",
+      "isAbstract": true,
+      "extends": ["bpmn:UserTask", "bpmn:ManualTask"],
+      "properties": [{ "name": "legacyCode", "isAttr": true, "type": "String" }]
+    },
+    {
       "name": "Controlled",
       "isAbstract": true,
       "extends": ["bpmn:UserTask", "bpmn:ManualTask"],

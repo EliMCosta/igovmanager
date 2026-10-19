@@ -30,6 +30,7 @@ def step(code, predecessors=(), **fields):
         "separate_from": [],
         "evidence_required": False,
         "manual": False,
+        "legacy_code": "",
     } | fields
 
 
@@ -244,6 +245,17 @@ def test_steps_are_ordered_by_dependency_then_by_their_place_in_the_diagram():
         [step("UT-0009", name="Upper"), step("UT-0002", name="Lower"), step("UT-0003", ["UT-0002"])]
     )
     assert [s["code"] for s in read(xml)[0]] == ["UT-0009", "UT-0002", "UT-0003"]
+
+
+def test_a_migrated_step_keeps_its_flow_template_code_through_compile_read_and_coding():
+    xml = generate([step("", name="Consult", legacy_code="Step_2"), step("", ["Step_1"], legacy_code="7")])
+    assert [
+        n.get("legacy_code")
+        for n in compile_model(xml, unit=None)["nodes"].values()
+        if n["kind"] == "userTask"
+    ] == ["Step_2", "7"]
+    coded = bpmn_ids.assign(xml, counter=10, known=set())[0]  # a code like a temporary id is not an id
+    assert [s["legacy_code"] for s in read(coded)[0]] == ["Step_2", "7"]
 
 
 def test_saving_codes_the_temporary_ids_and_keeps_the_profile():

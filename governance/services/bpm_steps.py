@@ -4,7 +4,8 @@ into steps and written back as BPMN with a generated diagram. Pure: nothing is s
 A step is a dict: ``code`` (the element id, "" for a new step), ``name``, ``performer``, ``unit`` (id or ""),
 ``duration`` (planned working days or None), ``due_in``, ``template`` (id or ""), ``presets`` ({field: text}),
 ``predecessors`` (codes; [] runs it after the start), ``description``, ``decision``, ``separate_from``
-(codes), ``evidence_required`` and ``manual`` (a manual task, done outside the platform).
+(codes), ``evidence_required``, ``manual`` (a manual task, done outside the platform) and ``legacy_code`` (the
+step code of the flow template it was migrated from, "" when none).
 """
 
 import heapq
@@ -155,6 +156,7 @@ def _step(ident, node, predecessors):
         "separate_from": list(node["separate_from"]),
         "evidence_required": node["evidence_required"],
         "manual": node["kind"] == "manualTask",
+        "legacy_code": node.get("legacy_code") or "",
     }
 
 
@@ -334,6 +336,7 @@ def _attributes(step):
         "govtic:decision": step.get("decision"),
         "govtic:separateFrom": ",".join(step.get("separate_from") or ()),
         "govtic:evidenceRequired": "true" if step.get("evidence_required") else "",
+        "govtic:legacyCode": step.get("legacy_code"),
     }
     return {key: str(value) for key, value in values.items() if value}
 
