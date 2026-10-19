@@ -86,7 +86,11 @@ test("imports reject invalid files, import CSV, and export through the worker", 
   await page.goto("/manage/portfolio/contracts/");
   await page.getByRole("button", { name: "Export contracts", exact: true }).click();
   await page.getByRole("button", { name: "Full CSV", exact: true }).click();
-  await expect(page.getByRole("link", { name: "Download file" })).toBeVisible({ timeout: 60000 });
+  // A refused export is never queued: fail on the warning instead of waiting for a file.
+  const download = page.getByRole("link", { name: "Download file" });
+  const refusal = page.locator(".ui-alert-warning[role=alert]");
+  await expect(download.or(refusal)).toBeVisible({ timeout: 60000 });
+  expect(await refusal.allInnerTexts(), "export refused").toEqual([]);
   const response = await page.request.get(await page.getByRole("link", { name: "Download file" }).getAttribute("href"));
   expect(response.status()).toBe(200);
   expect(await response.text()).toContain(`[PW] Delivery ${suffix}`);

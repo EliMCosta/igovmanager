@@ -1165,12 +1165,25 @@ def test_contract_report_chart_geometry_ignores_decimal_comma_locales(reported_c
 
 
 @pytest.mark.django_db
-def test_export_limit_sends_the_user_back_with_a_translated_wait(client, user_factory):
+@pytest.mark.parametrize(
+    "running,message",
+    [
+        (False, "Request limit reached. Try again in 10 minutes."),
+        (True, "Your previous requests are still being processed. Try again in 1 minute."),
+    ],
+)
+def test_export_limit_sends_the_user_back_with_a_translated_wait(client, user_factory, running, message):
     from django.contrib.messages import get_messages
 
+    from governance.services.exports import request_export
+
     user = user_factory(role=Role.CONTRACT_MANAGER)
-    for _ in range(5):
-        ExportRequest.objects.create(requested_by=user, format=ExportFormat.CSV)
+    if running:
+        for _ in range(2):
+            request_export(actor=user, format="CSV")
+    else:
+        for _ in range(5):
+            ExportRequest.objects.create(requested_by=user, format=ExportFormat.CSV)
     client.force_login(user)
     contracts = reverse("management:contract-list")
     response = client.post(
@@ -1179,9 +1192,7 @@ def test_export_limit_sends_the_user_back_with_a_translated_wait(client, user_fa
         HTTP_REFERER=f"http://testserver{contracts}",
     )
     assert response.status_code == 302 and response["Location"].endswith(contracts)
-    assert [str(message) for message in get_messages(response.wsgi_request)] == [
-        "Too many requests in progress. Try again in 10 minutes."
-    ]
+    assert [str(sent) for sent in get_messages(response.wsgi_request)] == [message]
     outside = client.post(
         reverse("management:export-create", args=["HTML"]),
         {"resource": "CONTRACTS"},

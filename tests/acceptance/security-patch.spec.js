@@ -88,7 +88,7 @@ test('imports render and export admission rejects a third pending job', async ({
   expect(blocked.status()).toBe(302);
   expect(new URL(blocked.headers().location, page.url()).pathname).toBe('/manage/operation/exports/');
   await page.goto('/manage/operation/exports/');
-  await expect(page.getByRole('alert').filter({hasText:'Too many requests in progress. Try again in 1 minute.'})).toBeVisible();
+  await expect(page.getByRole('alert').filter({hasText:'Your previous requests are still being processed. Try again in 1 minute.'})).toBeVisible();
   await expect(page.locator('main tbody tr')).toHaveCount(2);
 });
 

@@ -3658,12 +3658,16 @@ msgid "Too many outstanding requests. Try again later."
 msgstr "Há muitas solicitações em andamento. Tente novamente mais tarde."
 
 #, python-brace-format
-msgid "Too many requests in progress. Try again in {minutes} minute."
-msgid_plural "Too many requests in progress. Try again in {minutes} minutes."
-msgstr[0] ""
-"Há muitas solicitações em andamento. Tente novamente em {minutes} minuto."
-msgstr[1] ""
-"Há muitas solicitações em andamento. Tente novamente em {minutes} minutos."
+msgid "Your previous requests are still being processed. Try again in {minutes} minute."
+msgid_plural "Your previous requests are still being processed. Try again in {minutes} minutes."
+msgstr[0] "Suas solicitações anteriores ainda estão em processamento. Tente novamente em {minutes} minuto."
+msgstr[1] "Suas solicitações anteriores ainda estão em processamento. Tente novamente em {minutes} minutos."
+
+#, python-brace-format
+msgid "Request limit reached. Try again in {minutes} minute."
+msgid_plural "Request limit reached. Try again in {minutes} minutes."
+msgstr[0] "Limite de solicitações atingido. Tente novamente em {minutes} minuto."
+msgstr[1] "Limite de solicitações atingido. Tente novamente em {minutes} minutos."
 
 msgid "This record has protected links and cannot be deleted."
 msgstr "Este registro possui vínculos protegidos e não pode ser excluído."

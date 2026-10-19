@@ -310,7 +310,7 @@ def request_export(*, actor, format, unit_id="", scope=None, filters=None, resou
         actor_id=actor.pk,
     )
     if active.count() >= 2:
-        raise AdmissionLimited(wait=60)
+        raise AdmissionLimited(wait=60, in_progress=True)
     recent = exports.filter(created_at__gt=timezone.now() - timedelta(minutes=10)).order_by("created_at")
     if recent.count() >= 5:
         raise AdmissionLimited(
