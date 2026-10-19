@@ -71514,3 +71514,18 @@ msgstr "Suspendida"
 msgctxt "audit action"
 msgid "Suspended"
 msgstr "Suspendido"
+#, python-format
+msgid "(%(times)sst time)"
+msgstr "(%(times)s.ª vez)"
+
+#, python-format
+msgid "(%(times)snd time)"
+msgstr "(%(times)s.ª vez)"
+
+#, python-format
+msgid "(%(times)srd time)"
+msgstr "(%(times)s.ª vez)"
+
+#, python-format
+msgid "(%(times)sth time)"
+msgstr "(%(times)s.ª vez)"

@@ -142,6 +142,10 @@ See [Flexible planning execution and recurring work](flexible-execution.md) for 
 
 See [Configurable flows](configurable-flows.md) for step templates (such as procurement and contract renewal) that create dated tasks, project the end of the flow and alert on late starts.
 
+## Processes in projects
+
+The project manager starts, from the project's **Processes** tab, an organizational process whose owner made its version in force available for projects, when the project unit is in the process unit line: a reference that tells runs apart (`Product X`), the delivery its tasks go under and who holds each responsibility (a team member or a pool). Its steps become project tasks, marked **Process step** in the list, Kanban and Gantt, seen by the whole team; only the step's assignee finishes one, once the process waits for it, its decision and required fields are filled and, if asked, its evidence attached, and a refused board move shows why. A step reached again, such as a return for adjustments, is a new task named `Prepare product · Product X (2nd time)`. Several runs of the same process share a project; a running one blocks completing it, and cancelling the project with its open tasks ends them. See [Processes in projects](executable-processes.md#processes-in-projects).
+
 
 ## Revision-owned solutions and measurable outcomes
 

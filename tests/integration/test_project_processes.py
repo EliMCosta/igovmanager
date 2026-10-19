@@ -8,7 +8,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from core.models import (
     AccessRole,
@@ -23,6 +23,7 @@ from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
+from tests.support.bpmn import chain, definitions, element, flow
 from tests.support.bpms import run_jobs
 from tests.support.institutional_grc import pdf_upload
 from tests.support.project_processes import available, begin, model, person, pool
@@ -737,3 +738,145 @@ def test_a_project_field_cannot_take_the_key_of_an_open_process_step(world):
     with pytest.raises(ValidationError, match="This key is used by the process step (Prepare|Review)"):
         TaskFieldDefinition(project=w.project, key="notes", label="Notes").full_clean()
     TaskFieldDefinition(project=w.project, key="budget", label="Budget").full_clean()
+
+
+def review_and_accept(w):
+    """Prepare product (the executor) → Review product (the reviewer, apart from who prepared; approve or
+    adjust) → adjust goes back to Prepare product, approve goes on to Accept product (whoever started, apart
+    from who prepared, with evidence) → end."""
+    responsibilities = (
+        "<bpmn:extensionElements>"
+        '<govtic:responsibility key="executor" name="Executor" />'
+        f'<govtic:responsibility key="reviewer" name="Reviewer" default="{pool()}" />'
+        "</bpmn:extensionElements>"
+    )
+    template = str(w.template.pk)
+    return definitions(
+        responsibilities
+        + chain(
+            ("startEvent", "SE-0001"),
+            ("exclusiveGateway", "GX-0002"),
+            element(
+                "userTask",
+                "UT-0003",
+                name="Prepare product",
+                govtic__performer="binding:executor",
+                govtic__template=template,
+            ),
+            element(
+                "userTask",
+                "UT-0004",
+                name="Review product",
+                govtic__performer="binding:reviewer",
+                govtic__template=template,
+                govtic__separateFrom="UT-0003",
+                govtic__decision="verdict",
+            ),
+            element("exclusiveGateway", "GX-0005", default="SF-00050006"),
+            element(
+                "userTask",
+                "UT-0006",
+                name="Accept product",
+                govtic__performer="starter",
+                govtic__template=template,
+                govtic__separateFrom="UT-0003",
+                govtic__evidenceRequired="true",
+            ),
+            ("endEvent", "EE-0099"),
+        )
+        + flow("SF-0007", "GX-0005", "GX-0002", "verdict == 'Adjust'")
+    )
+
+
+def test_review_and_accept_a_product_in_a_project_end_to_end(world, actors, client):
+    w = world
+    rap = another(w.process, "RAP")
+    available(actors, rap, review_and_accept(w))
+    assert rap in engine.project_processes(w.manager, w.project)
+    instance = begin(w, process=rap)
+
+    # The executor prepares; the reviewer, from the pool, asks for adjustments.
+    first = task_at(instance, "Prepare product")
+    assert (first.assignee, first.title) == (w.member, "Prepare product · Product X")
+    finish(w.member, first, notes="Draft")
+    review = work.claim_task(actor=w.operator, task=task_at(instance, "Review product"))
+    finish(w.operator, review, verdict="Adjust")
+
+    # Back to the executor, as a new task that says it is the second time.
+    again = task_at(instance, "Prepare product")
+    assert again.pk != first.pk and (again.assignee, again.status) == (w.member, "TODO")
+    assert again.title == "Prepare product · Product X (2nd time)"
+    # The same task in the project's list, Kanban and Gantt, and on the instance page.
+    client.force_login(w.manager)
+    link = reverse("management:task-detail", args=[again.pk])
+    for view in ("work", "kanban"):
+        page = client.get(reverse("management:project-workspace", args=[w.project.pk, view]))
+        assert link in page.content.decode(), view
+    gantt = client.get(reverse("management:project-workspace", args=[w.project.pk, "gantt"]))
+    assert str(again.pk) in {str(row["id"]) for row in gantt.context["gantt_data"]}
+    detail = client.get(reverse("management:process-instance-detail", args=[instance.pk]))
+    assert link in detail.content.decode()
+
+    finish(w.member, again, notes="Final")
+    review = work.claim_task(actor=w.operator, task=task_at(instance, "Review product"))
+    assert review.title == "Review product · Product X (2nd time)"
+    finish(w.operator, review, verdict="Approve")
+
+    # Whoever started accepts, someone other than who prepared, with the evidence sent with Done.
+    accept = task_at(instance, "Accept product")
+    assert accept.assignee == w.manager
+    refused(w.manager, accept, "DONE", "Attach the evidence before completing this step.")
+    response = client.post(
+        reverse("management:task-transition", args=[accept.pk, "done"]), {"evidence": pdf_upload()}
+    )
+    assert response.status_code == 302
+    run_jobs()
+    instance.refresh_from_db()
+    assert instance.state == "COMPLETED"
+    history = [
+        (instance.element_name(token.element_id), token.performed_by, token.outcome)
+        for token in instance.tokens.filter(performed_by__isnull=False).order_by("created_at", "pk")
+    ]
+    assert history == [
+        ("Prepare product", w.member, ""),
+        ("Review product", w.operator, "Adjust"),
+        ("Prepare product", w.member, ""),
+        ("Review product", w.operator, "Approve"),
+        ("Accept product", w.manager, ""),
+    ]
+
+    # Two runs in the same project, told apart by their references.
+    second = begin(w, process=rap, business_key="Product Y")
+    assert task_at(second, "Prepare product").title == "Prepare product · Product Y"
+    assert sorted(w.project.process_instances.filter(process=rap).values_list("business_key", flat=True)) == [
+        "Product X",
+        "Product Y",
+    ]
+
+    # A project of a sibling unit, which the same manager runs, is outside the process unit line.
+    ops = OrganizationUnit.objects.create(code="OPS", name="Operations")
+    RoleAssignment.objects.create(user=w.manager, role=AccessRole.objects.get(code="PM"), unit=ops)
+    sibling = work.create_project(
+        actor=w.manager,
+        code="PRJ-2",
+        title="Operations rollout",
+        description="Roll the product out in operations",
+        manager=w.manager,
+        unit=ops,
+        planned_start=timezone.localdate(),
+        planned_end=timezone.localdate() + timedelta(days=90),
+        approach="TRADITIONAL",
+    )
+    assert rap not in engine.project_processes(w.manager, sibling)
+    with pytest.raises(ValidationError, match="doesn't serve the unit of this project"):
+        engine.start_in_project(w.manager, rap, sibling, business_key="Product Z")
+
+
+def test_a_step_reached_again_says_which_time_it_is():
+    assert [engine._nth_time(n) for n in (2, 3, 4, 11, 12, 13, 21, 22, 101, 112)] == [
+        f"({n} time)" for n in ("2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "101st", "112th")
+    ]
+    with translation.override("pt-br"):
+        assert engine._nth_time(2) == "(2ª vez)"
+    with translation.override("es"):
+        assert engine._nth_time(3) == "(3.ª vez)"

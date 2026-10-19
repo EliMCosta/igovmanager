@@ -2308,6 +2308,17 @@ def _task_fields(instance, element_id, node, *, planning=False, dates=None):
     }
 
 
+def _nth_time(times):
+    """'(2nd time)', '(3rd time)', '(11th time)': which time a step is reached."""
+    if 10 <= times % 100 <= 20:
+        return _("(%(times)sth time)") % {"times": times}
+    return {
+        1: _("(%(times)sst time)"),
+        2: _("(%(times)snd time)"),
+        3: _("(%(times)srd time)"),
+    }.get(times % 10, _("(%(times)sth time)")) % {"times": times}
+
+
 def _task(token, node):
     instance = token.instance
     # A planned instance's step has its task already (``_plan``): the token takes it on, dated by the plan.
@@ -2322,6 +2333,12 @@ def _task(token, node):
     except _Stop as stop:
         kind, message, details = stop.args
         return _incident(token, kind, message, **details)
+    # A step reached again after it was done (a return for adjustments) says which time this is: "(2nd time)".
+    # A retry's fresh token follows a cancelled one, so it keeps the count.
+    if (times := instance.tokens.filter(element_id=token.element_id, state=DONE).count() + 1) > 1:
+        suffix = f" {_nth_time(times)}"
+        room = Task._meta.get_field("title").max_length - len(suffix)
+        fields["title"] = str(fields["title"])[:room] + suffix
     try:
         with transaction.atomic():  # a refused upsert leaves the planned task as it was
             if found and found.source_key != _task_key(token):
