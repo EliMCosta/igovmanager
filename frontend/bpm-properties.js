@@ -180,6 +180,9 @@ ExecutionProperties.prototype.getGroups = function (element) {
       const fields = choices.fields?.[bo.get('govtic:template')] || [];
       if (isAny(element, ['bpmn:UserTask', 'bpmn:ManualTask'])) {
         add('due', 'Due in', { ...attr('dueIn'), ...due });
+        add('duration', 'Planned duration (working days)', { component: NumberFieldEntry, debounce: AT_ONCE, min: 0, step: 1,
+          getValue: () => (bo.get('govtic:duration') ? Number(bo.get('govtic:duration')) : undefined),
+          setValue: days => update(bo, { 'govtic:duration': days === undefined || days === '' ? undefined : String(days) }) });
         // The choice field whose value is the step's outcome; one left by a manual task's copy is shown to clear.
         if (is(element, 'bpmn:UserTask') || bo.get('govtic:decision')) {
           add('decision', 'Decision field', { ...attr('decision'),

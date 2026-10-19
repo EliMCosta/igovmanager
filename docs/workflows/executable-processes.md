@@ -103,9 +103,12 @@ A person named as a **User** or by an **Expression**, as the performer of a task
 
 - **Separation** (`govtic:separateFrom`, element codes such as `UT-0002,MT-0003`): its performer must be someone other than who performed those tasks; each must be another user or manual task of the process;
 - **Decision field** (`govtic:decision`): the key of an active choice field of the task's template, whose value is kept as the step's outcome when the task closes (it outlives the [retention](#retention-of-finished-instances) purge of the variables); approval refuses it without a template;
-- **Evidence required** (`govtic:evidenceRequired`, `true` or `false`): closing the task asks for evidence.
+- **Evidence required** (`govtic:evidenceRequired`, `true` or `false`): closing the task asks for evidence;
+- **Planned duration (working days)** (`govtic:duration`, a whole number such as `5`): how long the step is planned to take, for planning only; it sets no due time. Approval refuses anything else.
 
-The run summary lists them as **Separation**, **Decision field** and **Evidence**.
+The run summary lists them as **Separation**, **Decision field**, **Evidence** and **Planned duration**.
+
+**Steps profile.** A model that is only a list of steps can be read and written as one: one start event without a trigger or start form, user and manual tasks, parallel gateways that either split or join, one end event without a trigger, and no conditions, lanes or loops; responsibilities are allowed. Written from steps, a step with several predecessors waits for all of them through a join gateway (`join_<step>`), a step with several successors leads to them through a split gateway (`split_<step>`), the steps without predecessors follow the start and those without successors lead to the end; the diagram is laid out again, one column per step of the longest path. A model outside the profile lists why, element by element, such as `Uses Exclusive Gateway GX-0007.`
 
 ## Process tasks
 

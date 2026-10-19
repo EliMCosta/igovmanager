@@ -849,6 +849,7 @@ def test_graph_of_a_sample_model(unit):
         "separate_from": [],
         "decision": None,
         "evidence_required": False,
+        "duration": None,
         "action": None,
         "call": None,
         "send": None,
@@ -2037,3 +2038,168 @@ def test_project_problems_name_what_cannot_run_in_a_project():
     assert project_problems(compile_model(timed, unit=None)) == [
         "The process can run in a project only with a start by a person."
     ]
+
+
+@pytest.mark.parametrize(("duration", "expected"), [("5", 5), ("0", 0), (" 12 ", 12), (None, None)])
+def test_a_task_takes_a_planned_duration_in_working_days(duration, expected):
+    attributes = {"govtic__performer": "starter"} | ({"govtic__duration": duration} if duration else {})
+    graph = compile_model(simple(("manualTask", "MT-0002", attributes)), unit=None)
+    assert graph["nodes"]["MT-0002"]["duration"] == expected
+    assert graph["nodes"]["SE-0001"]["duration"] is None
+
+
+@pytest.mark.parametrize("duration", ["-1", "2.5", "P3D", "five", "²"])
+def test_a_planned_duration_that_is_not_a_whole_number_of_days_is_refused(duration):
+    xml = simple(("userTask", "UT-0002", {"govtic__performer": "starter", "govtic__duration": duration}))
+    assert errors(xml) == ["UT-0002: Enter the planned duration as a whole number of working days."]
+
+
+def test_the_summary_says_the_planned_duration():
+    from governance.services.bpms_summary import describe
+
+    graph = compile_model(
+        simple(("manualTask", "MT-0002", {"govtic__performer": "starter", "govtic__duration": "5"})),
+        unit=None,
+    )
+    settings = {row["code"]: row["settings"] for row in describe(graph, unit=None)}["MT-0002"]
+    assert ("Planned duration", "5 working days") in settings
+
+
+STEP = {"govtic__performer": "starter"}
+
+
+def test_a_list_of_steps_is_in_the_steps_profile():
+    from governance.services.bpms_compile import profile
+
+    body = (
+        element("startEvent", "SE-0001")
+        + element("userTask", "UT-0002", name="Draft", **STEP)
+        + element("parallelGateway", "GP-0003")
+        + element("manualTask", "MT-0004", name="Sign", **STEP, govtic__duration="2")
+        + element("userTask", "UT-0005", name="Publish", **STEP)
+        + element("parallelGateway", "GP-0006")
+        + element("endEvent", "EE-0007")
+        + flow("SF-1", "SE-0001", "UT-0002")
+        + flow("SF-2", "UT-0002", "GP-0003")
+        + flow("SF-3", "GP-0003", "MT-0004")
+        + flow("SF-4", "GP-0003", "UT-0005")
+        + flow("SF-5", "MT-0004", "GP-0006")
+        + flow("SF-6", "UT-0005", "GP-0006")
+        + flow("SF-7", "GP-0006", "EE-0007")
+    )
+    assert profile(compile_model(definitions(body), unit=None)) == []
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("xml", "expected"),
+    [
+        (
+            simple(
+                ("userTask", "UT-0002", STEP),
+                element("exclusiveGateway", "GX-0007", name="Approved?"),
+                ("userTask", "UT-0003", STEP),
+            ),
+            ["Uses Exclusive Gateway Approved? (GX-0007)."],
+        ),
+        (simple(("serviceTask", "ST-0002", {"govtic__action": "set"})), ["Uses Service Task ST-0002."]),
+        (
+            simple(element("intermediateCatchEvent", "IC-0002", TIMER.format("P1D"))),
+            ["Uses Timer Intermediate Catch Event IC-0002."],
+        ),
+        (
+            definitions(
+                chain(element("startEvent", "SE-0001", TIMER.format("P1D")), ("endEvent", "EE-0099"))
+            ),
+            ["Uses Timer Start Event SE-0001."],
+        ),
+        (
+            definitions(chain(("startEvent", "SE-0001", {"govtic__template": "1"}), ("endEvent", "EE-0099"))),
+            ["Uses a start form on SE-0001."],
+        ),
+        (
+            definitions(
+                element("startEvent", "SE-0001")
+                + element("startEvent", "SE-0002")
+                + element("endEvent", "EE-0099")
+                + flow("SF-1", "SE-0001", "EE-0099")
+                + flow("SF-2", "SE-0002", "EE-0099")
+            ),
+            ["A list of steps has exactly one start event and one end event."],
+        ),
+        (
+            definitions(
+                element("startEvent", "SE-0001")
+                + element("parallelGateway", "GP-0002")
+                + element("endEvent", "EE-0098")
+                + element("endEvent", "EE-0099")
+                + flow("SF-1", "SE-0001", "GP-0002")
+                + flow("SF-2", "GP-0002", "EE-0098")
+                + flow("SF-3", "GP-0002", "EE-0099")
+            ),
+            ["A list of steps has exactly one start event and one end event."],
+        ),
+        (
+            definitions(
+                element("startEvent", "SE-0001")
+                + element("userTask", "UT-0002", **STEP)
+                + element("userTask", "UT-0003", **STEP)
+                + element("endEvent", "EE-0099")
+                + flow("SF-1", "SE-0001", "UT-0002")
+                + flow("SF-2", "UT-0002", "UT-0003")
+                + flow("SF-3", "UT-0002", "EE-0099", "amount &gt; 1")
+                + flow("SF-4", "UT-0003", "EE-0099")
+            ),
+            ["Uses a condition on SF-3."],
+        ),
+        (
+            definitions(
+                '<bpmn:laneSet id="LS-0010"><bpmn:lane id="LN-0011" name="Desk">'
+                "<bpmn:flowNodeRef>UT-0002</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>"
+                + chain(("startEvent", "SE-0001"), ("userTask", "UT-0002", STEP), ("endEvent", "EE-0099"))
+            ),
+            ["Uses Lane Desk (LN-0011)."],
+        ),
+        (
+            definitions(
+                element("startEvent", "SE-0001")
+                + element("userTask", "UT-0002", **STEP)
+                + element("userTask", "UT-0003", **STEP)
+                + element("parallelGateway", "GP-0004")
+                + element("userTask", "UT-0005", **STEP)
+                + element("userTask", "UT-0006", **STEP)
+                + element("parallelGateway", "GP-0007")
+                + element("endEvent", "EE-0099")
+                + flow("SF-1", "SE-0001", "UT-0002")
+                + flow("SF-2", "SE-0001", "UT-0003")
+                + flow("SF-3", "UT-0002", "GP-0004")
+                + flow("SF-4", "UT-0003", "GP-0004")
+                + flow("SF-5", "GP-0004", "UT-0005")
+                + flow("SF-6", "GP-0004", "UT-0006")
+                + flow("SF-7", "UT-0005", "GP-0007")
+                + flow("SF-8", "UT-0006", "GP-0007")
+                + flow("SF-9", "GP-0007", "EE-0099")
+            ),
+            ["GP-0004 both joins and splits the flow."],
+        ),
+        (
+            definitions(
+                element("startEvent", "SE-0001")
+                + element("parallelGateway", "GP-0002")
+                + element("userTask", "UT-0003", name="Fix", **STEP)
+                + element("parallelGateway", "GP-0004")
+                + element("endEvent", "EE-0099")
+                + flow("SF-1", "SE-0001", "GP-0002")
+                + flow("SF-2", "GP-0002", "UT-0003")
+                + flow("SF-3", "UT-0003", "GP-0004")
+                + flow("SF-4", "GP-0004", "GP-0002")
+                + flow("SF-5", "GP-0004", "EE-0099")
+            ),
+            ["The flow loops back to GP-0002."],
+        ),
+    ],
+)
+def test_the_steps_profile_names_what_a_list_of_steps_cannot_hold(xml, expected):
+    from governance.services.bpms_compile import profile
+
+    assert profile(compiled(xml, unit=None)[0]) == expected

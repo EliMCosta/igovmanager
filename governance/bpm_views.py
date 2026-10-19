@@ -105,6 +105,7 @@ EDITOR_TEXTS = (
     gettext_noop("Process unit"),
     gettext_noop("Task template"),
     gettext_noop("Due in"),
+    gettext_noop("Planned duration (working days)"),
     gettext_noop("Time unit"),
     gettext_noop("minutes"),
     gettext_noop("hours"),

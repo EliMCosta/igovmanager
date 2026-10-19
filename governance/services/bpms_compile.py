@@ -412,12 +412,13 @@ def compiled(xml, *, unit, owner=None, process_id=None):
         if event is not None:
             event["correlation"] = correlation
 
-        task, separate_from, decision, evidence = None, [], None, False
+        task, separate_from, decision, evidence, duration = None, [], None, False, None
         if kind in {"userTask", "manualTask"}:
             task, decision, evidence = _task(
                 element, kind, lanes.get(lane(ident)) or {}, fail, line, unit, bindings
             )
             separate_from = _separate_from(element, nodes, fail)
+            duration = _duration(element, fail)
         action = None
         if kind in {"serviceTask", "sendTask", "intermediateThrowEvent"}:
             action = _action(element, kind, fail, unit, line)
@@ -498,6 +499,7 @@ def compiled(xml, *, unit, owner=None, process_id=None):
             "separate_from": separate_from,
             "decision": decision,
             "evidence_required": evidence,
+            "duration": duration,  # planned working days (govtic:duration), for planning only
             "action": action,
             "call": call,
             "send": send,
@@ -551,6 +553,70 @@ def project_problems(graph):
     if not any(graph["nodes"][ident]["event"] is None for ident in graph["starts"]):
         texts.append(_("The process can run in a project only with a start by a person."))
     return texts
+
+
+STEP_KINDS = {"startEvent", "endEvent", "userTask", "manualTask", "parallelGateway"}
+
+
+def profile(graph):
+    """Why the compiled ``graph`` is not a list of steps, one text per element; empty when it is (the steps
+    profile): one start without a trigger or form, user and manual tasks, parallel gateways that either split
+    or join, one end without a trigger, no conditions, no lanes and no loops."""
+    from governance.services.bpms_summary import kind_text  # the summary imports this module
+
+    nodes, texts = graph["nodes"], []
+    if [node["kind"] for node in nodes.values()].count("startEvent") != 1 or [
+        node["kind"] for node in nodes.values()
+    ].count("endEvent") != 1:
+        texts.append(_("A list of steps has exactly one start event and one end event."))
+    for ident, node in nodes.items():
+        label, kind = element_label(ident, node["name"]), node["kind"]
+        event = (node["event"] or {}).get("type") or ""
+        if node["scope"]:  # inside a subprocess, named as such
+            continue
+        if kind not in STEP_KINDS or event:
+            kind = kind_text(f"{event.capitalize()}{kind[0].upper()}{kind[1:]}")
+            texts.append(_("Uses %(kind)s %(element)s.") % {"kind": kind, "element": label})
+        elif node["form"]:
+            texts.append(_("Uses a start form on %(element)s.") % {"element": label})
+        elif kind == "parallelGateway" and len(node["in"]) > 1 and len(node["out"]) > 1:
+            texts.append(_("%(element)s both joins and splits the flow.") % {"element": label})
+    for ident, lane in graph["lanes"].items():
+        texts.append(
+            _("Uses %(kind)s %(element)s.")
+            % {"kind": kind_text("lane"), "element": element_label(ident, lane["name"])}
+        )
+    texts += [
+        _("Uses a condition on %(element)s.") % {"element": ident}
+        for ident, f in graph["flows"].items()
+        if f["cond"]
+    ]
+    if (target := _loop(graph)) is not None:
+        texts.append(
+            _("The flow loops back to %(element)s.")
+            % {"element": element_label(target, nodes[target]["name"])}
+        )
+    return texts
+
+
+def _loop(graph):
+    """The element a flow loops back to, depth first from the starts, or None."""
+    nodes, state = graph["nodes"], {}
+    for root in graph["starts"]:
+        state[root], stack = "open", [(root, iter(nodes[root]["out"]))]
+        while stack:
+            ident, out = stack[-1]
+            if (flow := next(out, None)) is None:
+                state[ident] = "done"
+                stack.pop()
+                continue
+            target = graph["flows"][flow]["dst"]
+            if state.get(target) == "open":
+                return target
+            if target in nodes and target not in state:
+                state[target] = "open"
+                stack.append((target, iter(nodes[target]["out"])))
+    return None
 
 
 def _definitions(element):
@@ -772,6 +838,17 @@ def _task(element, kind, lane, fail, line, process_unit, bindings):
         decision,
         evidence == "true",
     )
+
+
+def _duration(element, fail):
+    """The planned working days of a user or manual task (``govtic:duration``), or None."""
+    value = _attr(element, "duration")
+    if value is None:
+        return None
+    if not (value.isascii() and value.isdigit()):
+        fail(element.get("id"), _("Enter the planned duration as a whole number of working days."))
+        return None
+    return int(value)
 
 
 def _separate_from(element, nodes, fail):

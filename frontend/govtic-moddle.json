@@ -24,7 +24,10 @@
       "name": "Due",
       "isAbstract": true,
       "extends": ["bpmn:UserTask", "bpmn:ManualTask"],
-      "properties": [{ "name": "dueIn", "isAttr": true, "type": "String" }]
+      "properties": [
+        { "name": "dueIn", "isAttr": true, "type": "String" },
+        { "name": "duration", "isAttr": true, "type": "String" }
+      ]
     },
     {
       "name": "Controlled",

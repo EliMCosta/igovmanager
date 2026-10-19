@@ -71633,3 +71633,34 @@ msgstr "Os efeitos já aplicados por esses processos não são desfeitos."
 
 msgid "Also cancel these processes with this reason"
 msgstr "Também cancelar estes processos com este motivo"
+msgid "Enter the planned duration as a whole number of working days."
+msgstr "Informe a duração prevista como um número inteiro de dias úteis."
+
+msgid "Planned duration (working days)"
+msgstr "Duração prevista (dias úteis)"
+
+msgid "Planned duration"
+msgstr "Duração prevista"
+
+msgid "A list of steps has exactly one start event and one end event."
+msgstr "Uma lista de etapas tem exatamente um evento de início e um evento de fim."
+
+#, python-format
+msgid "Uses %(kind)s %(element)s."
+msgstr "Usa %(kind)s %(element)s."
+
+#, python-format
+msgid "Uses a start form on %(element)s."
+msgstr "Usa um formulário de início em %(element)s."
+
+#, python-format
+msgid "%(element)s both joins and splits the flow."
+msgstr "%(element)s junta e divide o fluxo ao mesmo tempo."
+
+#, python-format
+msgid "Uses a condition on %(element)s."
+msgstr "Usa uma condição em %(element)s."
+
+#, python-format
+msgid "The flow loops back to %(element)s."
+msgstr "O fluxo volta a %(element)s."

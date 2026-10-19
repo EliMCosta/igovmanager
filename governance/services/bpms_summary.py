@@ -292,6 +292,8 @@ def _settings(graph, ident, names, unit):
         add(_("Unit"), unit_name(task.get("unit", (lane or {}).get("unit"))))
     add(_("Task template"), template_name(task.get("template")))
     add(_("Due in"), duration_text(task.get("due_in"), working=True))
+    if node.get("duration") is not None:  # a graph compiled before durations has none
+        add(_("Planned duration"), WORKING_DAYS % {"count": node["duration"]})
     if node.get("separate_from"):
         others = ", ".join(element_label(other, nodes[other]["name"]) for other in node["separate_from"])
         add(_("Separation"), _("Must be someone other than who performed %(tasks)s") % {"tasks": others})
