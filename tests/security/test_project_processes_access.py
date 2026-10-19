@@ -12,7 +12,8 @@ from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpms import process_editor, run_jobs
 from tests.support.planning_helpers import plan_execution
-from tests.support.project_processes import begin, person, task_at, world
+from tests.support.project_processes import begin, person, world
+from tests.support.project_processes import step_task as task_at
 from work import services as work
 
 actors = _fixture_actors

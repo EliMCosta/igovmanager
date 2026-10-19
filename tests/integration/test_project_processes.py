@@ -2,7 +2,6 @@
 
 import re
 from datetime import timedelta
-from types import SimpleNamespace
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -11,12 +10,10 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from core.access_control import granular_codes_for_capability
 from core.models import (
     AccessRole,
     AuditEvent,
     Capability,
-    CapabilityCode,
     Notification,
     OrganizationUnit,
     RoleAssignment,
@@ -26,10 +23,10 @@ from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
-from tests.support.bpmn import chain, definitions, element
-from tests.support.bpms import adopt, run_jobs
+from tests.support.bpms import run_jobs
 from tests.support.institutional_grc import pdf_upload
-from tests.support.planning_helpers import plan_execution
+from tests.support.project_processes import available, begin, model, person, pool
+from tests.support.project_processes import world as _fixture_world
 from work import services as work
 from work.models import (
     ProjectActivity,
@@ -38,7 +35,6 @@ from work.models import (
     TaskChecklistItem,
     TaskFieldDefinition,
     TaskPoolPolicy,
-    TaskTemplate,
 )
 from work.permissions import can_view_task, task_queryset_for_user
 from work.project_models import CalendarException
@@ -47,136 +43,9 @@ from work.task_workflow import transition_options
 
 actors = _fixture_actors
 process = _fixture_process
+world = _fixture_world
 
 pytestmark = pytest.mark.django_db
-
-
-def pool():
-    return f"role:{AccessRole.objects.get(pk='BPM_TEST').id}"
-
-
-def model(template, *, prepare="binding:executor", **extra):
-    """Prepare (the executor, due in two working days) → Review (the reviewer, someone other than who
-    prepared, the verdict its decision) → end."""
-    responsibilities = (
-        "<bpmn:extensionElements>"
-        '<govtic:responsibility key="executor" name="Executor" />'
-        f'<govtic:responsibility key="reviewer" name="Reviewer" default="{pool()}" />'
-        "</bpmn:extensionElements>"
-    )
-    return definitions(
-        responsibilities
-        + chain(
-            ("startEvent", "SE-0001"),
-            element(
-                "userTask",
-                "UT-0002",
-                name="Prepare",
-                govtic__performer=prepare,
-                govtic__template=str(template.pk),
-                govtic__dueIn="P2D",
-                **extra,
-            ),
-            element(
-                "userTask",
-                "UT-0003",
-                name="Review",
-                govtic__performer="binding:reviewer",
-                govtic__template=str(template.pk),
-                govtic__separateFrom="UT-0002",
-                govtic__decision="verdict",
-            ),
-            ("endEvent", "EE-0099"),
-        )
-    )
-
-
-def role(code, *capabilities):
-    access = AccessRole.objects.create(code=code, name=code)
-    codes = {code for capability in capabilities for code in granular_codes_for_capability(capability)}
-    access.capabilities.add(*Capability.objects.filter(code__in=codes))
-    return access
-
-
-def person(user_factory, access, unit):
-    user = user_factory(role=None)
-    RoleAssignment.objects.create(user=user, role=access, unit=unit)
-    return user
-
-
-def available(actors, process, xml):
-    deployment = adopt(actors, process, xml)
-    m.ProcessDeployment.objects.filter(pk=deployment.pk).update(project_use=True)
-    return deployment
-
-
-@pytest.fixture
-def world(actors, process, unit, user_factory):
-    owner, operator = actors
-    TaskPoolPolicy.objects.create(
-        unit=unit,
-        self_claim_enabled=True,
-        configured_by=owner,
-        required_role=AccessRole.objects.get(pk="BPM_TEST"),
-    )
-    template = TaskTemplate.objects.create(name="Product review")
-    TaskFieldDefinition.objects.create(template=template, key="notes", label="Notes")
-    TaskFieldDefinition.objects.create(
-        template=template, key="verdict", label="Verdict", field_type="CHOICE", options="Approve\nAdjust"
-    )
-    available(actors, process, model(template))
-    # The manager runs projects and their tasks but does not operate processes.
-    manager = person(
-        user_factory, role("PM", CapabilityCode.PROJECTS_MANAGE, CapabilityCode.TASKS_MANAGE), unit
-    )
-    member = person(user_factory, role("DOER", CapabilityCode.TASKS_MANAGE), unit)
-    # Members read the project they work in.
-    AccessRole.objects.get(code="DOER").capabilities.add(
-        Capability.objects.get(code="portfolio.projects.read")
-    )
-    today = timezone.localdate()
-    project = work.create_project(
-        actor=manager,
-        code="PRJ-1",
-        title="Rollout",
-        description="Roll the product out",
-        manager=manager,
-        unit=unit,
-        planned_start=today - timedelta(days=30),
-        planned_end=today + timedelta(days=365),
-        approach="TRADITIONAL",
-    )
-    for user in (member, operator):
-        ProjectMember.objects.create(project=project, user=user, unit=unit, added_by=manager)
-    plan_execution(project=project)
-    project = work.transition_project(actor=manager, project=project, target_status="ACTIVE")
-    type(project).objects.filter(pk=project.pk).update(kanban_enabled=True)
-    project.refresh_from_db()
-    delivery = project.tasks.get(structure_type="PACKAGE")
-    return SimpleNamespace(
-        owner=owner,
-        operator=operator,
-        manager=manager,
-        member=member,
-        project=project,
-        delivery=delivery,
-        process=process,
-        template=template,
-        unit=unit,
-    )
-
-
-def begin(w, **options):
-    options = {
-        "business_key": "Product X",
-        "parent": w.delivery,
-        "responsibilities": {"executor": f"user:{w.member.pk}"},
-        **options,
-    }
-    instance = engine.start_in_project(w.manager, options.pop("process", w.process), w.project, **options)
-    run_jobs()
-    instance.refresh_from_db()
-    return instance
 
 
 def step_id(instance, name):
@@ -358,6 +227,59 @@ def test_a_responsibility_takes_its_default_its_holder_or_opens_an_incident(worl
     )
     with pytest.raises(ValidationError, match="Choose who performs “Executor”"):
         engine.start(w.owner, w.process)
+
+
+COMPLETION_REFUSALS = {
+    # who tries, on which step, refused with what; then what lets the step's assignee complete it
+    "someone else than the assignee": (
+        "manager",
+        "Prepare",
+        "Only the person this step is assigned to can complete it.",
+        lambda w, task: Task.objects.filter(pk=task.pk).update(custom_values={"notes": "Ready"}) and "member",
+    ),
+    "a required field left empty": (
+        "member",
+        "Prepare",
+        "Fill in the required fields before completing: Notes.",
+        lambda w, task: Task.objects.filter(pk=task.pk).update(custom_values={"notes": "Ready"}) and "member",
+    ),
+    "no decision": (
+        "operator",
+        "Review",
+        "Choose Verdict before completing this step.",
+        lambda w, task: Task.objects.filter(pk=task.pk).update(
+            custom_values={"notes": "Ready", "verdict": "Adjust"}
+        )
+        and "operator",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", COMPLETION_REFUSALS)
+def test_completing_a_step_is_refused_on_the_page_and_the_board_until_it_is_ready(world, case):
+    w = world
+    who, step, message, fix = COMPLETION_REFUSALS[case]
+    TaskFieldDefinition.objects.filter(template=w.template, key="notes").update(required=True)
+    instance = begin(
+        w, responsibilities={"executor": f"user:{w.member.pk}", "reviewer": f"user:{w.operator.pk}"}
+    )
+    if step == "Review":
+        finish(w.member, task_at(instance, "Prepare"), notes="Ready")
+    task = task_at(instance, step)
+    refused(getattr(w, who), task, "DONE", message)  # transition_task, move_card and the board's options
+    finish(getattr(w, fix(w, task)), Task.objects.get(pk=task.pk))
+    assert Task.objects.get(pk=task.pk).status == "DONE"
+    if step == "Review":
+        assert instance.tokens.get(element_id=step_id(instance, "Review")).outcome == "Adjust"
+
+
+def test_the_engine_moving_a_step_as_its_process_is_not_held_to_its_assignee(world):
+    w = world
+    task = task_at(begin(w), "Prepare")
+    moved = work.transition_task(
+        actor=w.owner, task=task, action="done", justification="Closed by the process.", authorized=True
+    )
+    assert (moved.status, moved.assignee) == ("DONE", w.member)
 
 
 def test_whoever_performed_a_step_to_keep_apart_is_refused_by_an_incident(world):
@@ -554,25 +476,14 @@ def test_a_step_no_longer_waiting_for_its_task_is_neither_started_nor_finished(w
     )
 
 
-def test_required_fields_and_the_checklist_block_a_step_even_when_the_project_only_warns(world):
+def test_the_checklist_blocks_a_step_even_when_the_project_only_warns(world):
     w = world
     assert not w.project.task_workflow["require_checklist"]  # the project's policy only warns
-    TaskFieldDefinition.objects.filter(template=w.template, key="notes").update(required=True)
     task = task_at(begin(w), "Prepare")
-    refused(w.member, task, "DONE", "Fill in the required fields before completing: Notes.")
-    Task.objects.filter(pk=task.pk).update(custom_values={"notes": "Ready"})
     item = TaskChecklistItem.objects.create(task=task, title="Check the inputs")
     refused(w.member, task, "DONE", "Complete all items in the checklist.")
     TaskChecklistItem.objects.filter(pk=item.pk).update(completed_at=timezone.now(), completed_by=w.member)
     assert work.transition_task(actor=w.member, task=task, target_status="DONE").status == "DONE"
-
-
-def test_only_the_assignee_completes_a_step_not_the_project_manager(world):
-    w = world
-    task = task_at(begin(w), "Prepare")
-    refused(w.manager, task, "DONE", "Only the person this step is assigned to can complete it.")
-    finish(w.member, task)
-    assert Task.objects.get(pk=task.pk).status == "DONE"
 
 
 def test_whoever_performed_a_step_to_keep_apart_neither_takes_on_is_given_nor_completes_it(
@@ -657,18 +568,6 @@ def test_a_step_asking_for_evidence_finishes_with_the_file_sent_with_it(world, a
     assert task.status == "DONE" and task.attachments.exists()
 
 
-def test_a_decision_step_needs_its_decision(world, user_factory):
-    w = world
-    instance = begin(
-        w, responsibilities={"executor": f"user:{w.member.pk}", "reviewer": f"user:{w.operator.pk}"}
-    )
-    finish(w.member, task_at(instance, "Prepare"))
-    review = task_at(instance, "Review")
-    refused(w.operator, review, "DONE", "Choose Verdict before completing this step.")
-    finish(w.operator, review, verdict="Adjust")
-    assert instance.tokens.get(element_id=step_id(instance, "Review")).outcome == "Adjust"
-
-
 def test_the_project_team_sees_the_process_tasks_but_a_process_reader_off_the_team_does_not(
     world, user_factory
 ):
@@ -702,7 +601,7 @@ def test_a_board_of_process_cards_reads_a_bounded_number_of_queries_per_card(wor
         begin(w, business_key=key)
     four, more_steps = board()
     assert (steps, more_steps) == (1, 4)  # one step read per card, whatever statuses it is asked about
-    assert four - one <= 3 * 10, (one, four)
+    assert four - one <= 3 * 9, (one, four)  # measured: 9 a card, about 4 of them the gate's
 
 
 def test_a_process_step_in_a_project_is_finished_or_put_on_hold_here(world):

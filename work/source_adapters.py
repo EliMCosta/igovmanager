@@ -368,7 +368,7 @@ class FlowStepAdapter:
         # The run froze the template's responsibility; local reassignment is allowed.
         return None
 
-    def transition_blocker(self, *, task, target, actor) -> str | None:
+    def transition_blocker(self, *, task, target, actor, authorized=False) -> str | None:
         """A flow step starts or finishes only after the steps it depends on are closed."""
         from .flows import pending_flow_steps
 
@@ -475,7 +475,7 @@ class ProcessTokenAdapter:
         )
         return ", ".join(token.instance.element_name(ident) for ident in separate if ident in done)
 
-    def transition_blocker(self, *, task, target, actor) -> str | None:
+    def transition_blocker(self, *, task, target, actor, authorized=False) -> str | None:
         """A step moves only while its process waits for this task, back to its pool only when it has one, and
         is completed by its assignee, with what the step asks for: required fields, the checklist, its
         decision, its evidence, and someone other than who performed the steps it is kept apart from."""
@@ -492,6 +492,9 @@ class ProcessTokenAdapter:
             return gettext(
                 "This step is assigned by its process; ask the project manager to change who performs it."
             )
+        # ponytail: one token query per card (plus the field definitions when the viewer is its assignee), cached
+        # per task object across the statuses a board asks about; batch the tokens into transition_options' facts
+        # if boards of many process cards get slow.
         token, node = self._step(task)
         if not (
             token
@@ -501,7 +504,7 @@ class ProcessTokenAdapter:
             return gettext("This process step is not waiting for this task any more.")
         if target != "DONE":
             return None
-        if task.assignee_id != actor.pk:
+        if task.assignee_id != actor.pk and not authorized:  # the engine moving it as the process
             return gettext("Only the person this step is assigned to can complete it.")
         if names := self._performed_apart(token, node, actor):
             return gettext("Someone other than who performed %(element)s must complete this step.") % {
@@ -540,7 +543,8 @@ class ProcessTokenAdapter:
 
         if assignee is not None:
             token, node = self._step(task)
-            claimed = assignee.pk == actor.pk and task.claimed_at is not None  # claim_task checked the pool
+            # Only claim_task sets claimed_at (assign_task and reassign_source_task clear it), after checking the pool.
+            claimed = assignee.pk == actor.pk and task.claimed_at is not None
             if task.project_id and not claimed:
                 from governance.services.bpms_engine import can_start_manually
 

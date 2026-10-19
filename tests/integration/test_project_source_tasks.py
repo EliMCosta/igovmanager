@@ -29,7 +29,7 @@ class BlockingAdapter:
     def apply_assignment(self, *, task, assignee, actor, reason=""):
         return None
 
-    def transition_blocker(self, *, task, target, actor):
+    def transition_blocker(self, *, task, target, actor, authorized=False):
         return BLOCKED if target in {"IN_PROGRESS", "TODO"} else None
 
 

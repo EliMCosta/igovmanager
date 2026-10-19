@@ -1,7 +1,5 @@
-"""A project with a process available for projects: its manager, a member and the process operators.
-
-ponytail: tests/integration/test_project_processes.py keeps its own copy of this world while another task edits
-it; it can import these helpers once that settles."""
+"""A project running a process: the owner and operator, a manager who is not an operator, a member, an active
+traditional project with its delivery, and a process available for projects (Prepare → Review)."""
 
 from datetime import timedelta
 from types import SimpleNamespace
@@ -25,8 +23,8 @@ def pool():
 
 
 def model(template, *, prepare="binding:executor", **extra):
-    """Prepare (the executor) → Review (the reviewer, someone other than who prepared, the verdict its
-    decision) → end."""
+    """Prepare (the executor, due in two working days) → Review (the reviewer, someone other than who
+    prepared, the verdict its decision) → end."""
     responsibilities = (
         "<bpmn:extensionElements>"
         '<govtic:responsibility key="executor" name="Executor" />'
@@ -73,7 +71,14 @@ def person(user_factory, access, unit):
     return user
 
 
-def project_world(actors, process, unit, user_factory, *, project_use=True):
+def available(actors, process, xml):
+    deployment = adopt(actors, process, xml)
+    m.ProcessDeployment.objects.filter(pk=deployment.pk).update(project_use=True)
+    return deployment
+
+
+@pytest.fixture
+def world(actors, process, unit, user_factory):
     owner, operator = actors
     TaskPoolPolicy.objects.create(
         unit=unit,
@@ -86,12 +91,13 @@ def project_world(actors, process, unit, user_factory, *, project_use=True):
     TaskFieldDefinition.objects.create(
         template=template, key="verdict", label="Verdict", field_type="CHOICE", options="Approve\nAdjust"
     )
-    deployment = adopt(actors, process, model(template))
-    m.ProcessDeployment.objects.filter(pk=deployment.pk).update(project_use=project_use)
+    available(actors, process, model(template))
+    # The manager runs projects and their tasks but does not operate processes.
     manager = person(
         user_factory, role("PM", CapabilityCode.PROJECTS_MANAGE, CapabilityCode.TASKS_MANAGE), unit
     )
     member = person(user_factory, role("DOER", CapabilityCode.TASKS_MANAGE), unit)
+    # Members read the project they work in.
     AccessRole.objects.get(code="DOER").capabilities.add(
         Capability.objects.get(code="portfolio.projects.read")
     )
@@ -113,23 +119,18 @@ def project_world(actors, process, unit, user_factory, *, project_use=True):
     project = work.transition_project(actor=manager, project=project, target_status="ACTIVE")
     type(project).objects.filter(pk=project.pk).update(kanban_enabled=True)
     project.refresh_from_db()
+    delivery = project.tasks.get(structure_type="PACKAGE")
     return SimpleNamespace(
         owner=owner,
         operator=operator,
         manager=manager,
         member=member,
         project=project,
-        delivery=project.tasks.get(structure_type="PACKAGE"),
+        delivery=delivery,
         process=process,
         template=template,
         unit=unit,
-        deployment=deployment,
     )
-
-
-@pytest.fixture
-def world(actors, process, unit, user_factory):
-    return project_world(actors, process, unit, user_factory)
 
 
 def begin(w, **options):
@@ -145,7 +146,8 @@ def begin(w, **options):
     return instance
 
 
-def task_at(instance, name):
+def step_task(instance, name):
+    """The latest task of the step ``name`` of ``instance``."""
     ident = next(key for key, node in instance.deployment.graph["nodes"].items() if node["name"] == name)
     tokens = instance.tokens.filter(element_id=ident).values_list("pk", flat=True)
     return Task.objects.filter(source_object_id__in=[str(pk) for pk in tokens]).latest("created_at")

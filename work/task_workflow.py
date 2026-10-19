@@ -168,7 +168,7 @@ def evaluate_project_transition(
             raise ValidationError(gettext("Change this task in the source module."))
     from .adapters import source_transition_blocker
 
-    if blocker := source_transition_blocker(task, target, actor):
+    if blocker := source_transition_blocker(task, target, actor, authorized):
         raise ValidationError(blocker)
     if target not in TERMINAL and task.project.status in {ProjectStatus.COMPLETED, ProjectStatus.CANCELLED}:
         raise ValidationError(gettext("Unable to reopen closed project task."))

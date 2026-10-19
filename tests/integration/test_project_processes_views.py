@@ -13,7 +13,8 @@ from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element
 from tests.support.bpms import adopt, run_jobs
-from tests.support.project_processes import begin, person, pool, task_at, world
+from tests.support.project_processes import begin, person, pool, world
+from tests.support.project_processes import step_task as task_at
 from work.models import ProjectMember
 
 actors = _fixture_actors
@@ -205,7 +206,7 @@ def test_only_the_owner_offers_the_version_to_projects_and_it_is_audited(world, 
     client.post(url, {"enable": "1"})
     assert engine.live_deployment(w.process).project_use
     events = AuditEvent.objects.filter(
-        action="WORKFLOW_BPMS_PROJECT_USE_CHANGED", object_id=str(w.deployment.pk)
+        action="WORKFLOW_BPMS_PROJECT_USE_CHANGED", object_id=str(engine.live_deployment(w.process).pk)
     )
     assert [event.metadata["project_use"] for event in events.order_by("occurred_at", "id")] == [False, True]
 
