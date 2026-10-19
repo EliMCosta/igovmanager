@@ -71672,3 +71672,19 @@ msgstr "%(element)s é alcançado por vários fluxos sem um gateway."
 #, python-format
 msgid "%(element)s leads to several flows without a gateway."
 msgstr "%(element)s leva a vários fluxos sem um gateway."
+
+msgid "Planned steps"
+msgstr "Etapas planejadas"
+
+msgid "Baseline end"
+msgstr "Término da linha de base"
+
+#, python-format
+msgid "This step starts after %(steps)s."
+msgstr "Esta etapa começa depois de %(steps)s."
+
+msgid "This step starts when its process reaches it."
+msgstr "Esta etapa começa quando o processo chegar a ela."
+
+msgid "Process schedule projection"
+msgstr "Projeção do cronograma dos processos"

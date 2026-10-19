@@ -42,6 +42,7 @@ JOB_TYPE_LABELS = {
     "bpms.date_starts": gettext_lazy("Process date starts"),
     "bpms.http": gettext_lazy("Process HTTPS call"),
     "bpms.purge": gettext_lazy("Process data purge"),
+    "bpms.reproject": gettext_lazy("Process schedule projection"),
     "bpms.signal": gettext_lazy("Process instance step"),
     "bpms.start_timers": gettext_lazy("Process timer starts"),
     "compliance.catalog.import": gettext_lazy("Control catalog import"),

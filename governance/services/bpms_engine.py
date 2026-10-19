@@ -60,9 +60,10 @@ from governance.bpms_models import (
     usable_connectors,
 )
 from governance.release_models import ReleaseStage
-from governance.services import bpm, bpms_events, bpms_projection
+from governance.services import bpm, bpms_events, bpms_plan, bpms_projection
+from governance.services.bpm_steps import step_predecessors
 from governance.services.bpmn_ids import display_code
-from governance.services.bpms_compile import BINDING, message_waits, project_problems, start_due
+from governance.services.bpms_compile import BINDING, message_waits, profile, project_problems, start_due
 from governance.services.bpms_compile import _performer as performer_problem
 from governance.services.bpms_expr import (
     CYCLE,
@@ -282,13 +283,15 @@ def start(
     is_test=False,
     subject=None,
     responsibilities=None,
+    target_date=None,
 ):
     """A person (or an API client) starts the process at one of its start events without a trigger, whose
     form, when it has one, makes the variables the values of its task template's active fields, typed (a
     number field's a number, a date field's an ISO date); or an operator at a record-event start for
     ``subject``, a record of its type, to pilot it or to make up for a missed event: it starts as the event
     would, for a record as its event leaves it (``_unlike``), its refusal raised as such. ``responsibilities``
-    sets who holds the responsibilities the version declares (``_check_responsibilities``)."""
+    sets who holds the responsibilities the version declares (``_check_responsibilities``); ``target_date`` is
+    the day a list of steps should end by (``bpms_plan``)."""
     lock_graph()
     process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
     require_operator(actor, process)
@@ -316,6 +319,7 @@ def start(
         is_test=is_test,
         subject=subject,
         responsibilities=responsibilities,
+        target_date=target_date,
     )
 
 
@@ -430,6 +434,7 @@ def start_in_project(
     variables=None,
     start_key="",
     element_id=None,
+    target_date=None,
 ):
     """The project manager starts the process in ``project``: its tasks are the project's, under the delivery
     ``parent`` (required unless the project is agile), named after ``business_key`` (the reference that tells
@@ -478,6 +483,7 @@ def start_in_project(
         project_parent=parent,
         responsibilities=responsibilities,
         start_key=start_key,
+        target_date=target_date,
     )
     record_project(
         project,
@@ -508,8 +514,10 @@ def _start_at(
     project_parent=None,
     responsibilities=None,
     start_key="",
+    target_date=None,
 ):
-    """An instance waiting to leave ``element_id``, any start of the deployment; the caller holds the locks."""
+    """An instance waiting to leave ``element_id``, any start of the deployment; the caller holds the locks. A
+    list of steps (``bpms_compile.profile``) is planned: its start makes every step's task (``_plan``)."""
     variables = {} if variables is None else variables
     if not isinstance(variables, dict):
         raise ValidationError(_("Process variables must be a record of named values."))
@@ -532,6 +540,8 @@ def _start_at(
         project_parent=project_parent,
         responsibilities=responsibilities or {},
         start_key=start_key,
+        planned=_is_list_of_steps(deployment.graph),
+        target_date=target_date,
     )
     ProcessToken.objects.create(instance=instance, element_id=element_id)
     metadata = {"element": element_id, "test": is_test} | ({"project": str(project.pk)} if project else {})
@@ -544,6 +554,13 @@ def _start_at(
         **({"digest": digest} if digest else {}),
     )
     return instance
+
+
+def _is_list_of_steps(graph):
+    try:
+        return not profile(graph) and bool(step_predecessors(graph))
+    except KeyError:  # a graph compiled before the steps profile
+        return False
 
 
 @transaction.atomic
@@ -709,10 +726,9 @@ def change_responsibility(actor, instance, *, key, value):
     instance.responsibilities = {**instance.responsibilities, key: value}
     instance.save(update_fields=["responsibilities", "updated_at"])
     people = _people(BINDING + key, instance)
+    sources = [str(instance.pk), *(str(pk) for pk in instance.tokens.values_list("pk", flat=True))]
     open_tasks = Task.objects.filter(
-        source_type=SOURCE,
-        source_object_id__in=[str(pk) for pk in instance.tokens.values_list("pk", flat=True)],
-        source_snapshot__binding=key,
+        source_type=SOURCE, source_object_id__in=sources, source_snapshot__binding=key
     ).exclude(status__in=[TaskStatus.DONE, TaskStatus.CANCELLED])
     for task in open_tasks.order_by("created_at", "pk"):
         task = reassign_source_task(
@@ -722,6 +738,8 @@ def change_responsibility(actor, instance, *, key, value):
             required_role_id=people.get("required_role_id"),
             required_capability_id=people.get("required_capability_id"),
         )
+        if task.source_object_id == str(instance.pk):  # planned: told when its token arrives
+            continue
         token = instance.tokens.get(pk=task.source_object_id)
         _notify_after_commit(
             _performers(task),
@@ -1838,6 +1856,12 @@ def _finish(instance, state, actor=None, **metadata):
     instance.subscriptions.filter(active=True).update(active=False)
     record_transition(instance, actor, f"BPMS_INSTANCE_{ENDINGS[state]}", metadata=metadata)
     bpms_projection.finished(instance)
+    if instance.planned:  # the steps its tokens never reached
+        for key in Task.objects.filter(source_type=SOURCE, source_object_id=str(instance.pk)).values_list(
+            "source_key", flat=True
+        ):
+            close_source_task(source_key=key, cancelled=True)
+        bpms_plan.finished(instance)
     if instance.parent_token_id:
         _enqueue(
             f"bpms-child-done:{instance.pk}",
@@ -2081,91 +2105,133 @@ def _due(text, values, project=None, since=None):
     return day
 
 
-def _task(token, node):
-    instance, spec = token.instance, node["task"]
+class _Stop(Exception):
+    """Why a step's task can't be made now: the incident to open (kind, message, details)."""
+
+
+def _task_fields(instance, element_id, node, *, planning=False, dates=None):
+    """The SourceTaskSpec fields (all but ``source_object_id``) of the task of the step ``node``, else _Stop.
+    ``dates`` (start, due) are a planned step's: its due without a Due in. ``planning`` (every step's task at
+    a planned instance's start) dates it so and leaves out the case data, which the token's arrival sets; it
+    gives None for a step whose performer can't be resolved yet, its task then made when its token arrives,
+    which opens the incident as any step's."""
+    spec = node["task"]
     if spec is None:  # a call activity of a global task template, performed as its lane says
-        lane = _graph(token)["lanes"].get(node["lane"]) or {}
+        lane = instance.deployment.graph["lanes"].get(node["lane"]) or {}
         template = node["call"]["task_template"]
         spec = {"performer": lane["performer"], "unit": lane["unit"], "template": template}
         spec |= {"due_in": None, "presets": {}}
     if spec["unit"] and _left_the_line(spec["unit"], instance.process):  # units move after approval
-        return _incident(token, Kind.EXPRESSION, MOVED)
+        if planning:
+            return None
+        raise _Stop(Kind.EXPRESSION, MOVED, {})
     values, doc, project = _scope_values(instance), node.get("doc", ""), instance.project
     # A project instance's task works where its step says, else in the project unit.
     unit = spec["unit"] or (project and project.unit_id) or instance.unit_id
     unit = str(UUID(str(unit)))  # a model's unit id in any spelling
     # A project task starts today, not before the project; its due counts from its start.
     start = max(timezone.localdate(), project.planned_start or timezone.localdate()) if project else None
+    if planning:
+        start, due, presets = dates[0], None, {}
     try:
         people = _people(spec["performer"], instance)
-        due = _due(spec["due_in"], values, project, start) if spec["due_in"] else None
-        presets = {name: value(text, values) for name, text in spec["presets"].items()}
+        if not planning:
+            due = _due(spec["due_in"], values, project, start) if spec["due_in"] else None
+            presets = {name: value(text, values) for name, text in spec["presets"].items()}
     except ExpressionError as exc:
-        return _incident(token, Kind.EXPRESSION, str(exc))
+        if planning:
+            return None
+        raise _Stop(Kind.EXPRESSION, str(exc), {}) from exc
     person = get_user_model().objects.get(pk=people["assignee_id"]) if "assignee_id" in people else None
-    if person and (message := _cannot_carry_out(person, unit)):
+    if person and (message := _cannot_carry_out(person, unit) or _separation_problem(instance, node, person)):
+        if planning:
+            return None
         # The details, the operators' and purged with the instance's data, name the person.
-        return _incident(token, Kind.EXPRESSION, message, performer=person_label(person))
-    if person and (message := _separation_problem(instance, node, person)):
-        return _incident(token, Kind.EXPRESSION, message, performer=person_label(person))
-    placed = {}
+        raise _Stop(Kind.EXPRESSION, message, {"performer": person_label(person)})
+    if planning and person and project is not None and not _on_team(project, person.pk):
+        return None
+    placed, deadline = {}, due
+    if dates is not None and not due:  # a planned step without a Due in is due on its planned end
+        due = dates[1]
     if project is not None:
         if message := _project_task_problem(project, instance, unit, person, spec["template"]):
-            return _incident(
-                token, Kind.EXPRESSION, message, **({"performer": person_label(person)} if person else {})
-            )
+            raise _Stop(Kind.EXPRESSION, message, {"performer": person_label(person)} if person else {})
         placed = {
             "project_id": str(project.pk),
             "parent_id": str(instance.project_parent_id) if instance.project_parent_id else None,
             "start_date": start,
-            "deadline": due,
+            "deadline": deadline,
         }
-        due = due or start
+        due = max(due or start, start)
+    elif planning:
+        placed = {"start_date": start}
     try:  # placeholders show the case data the modeler chose
         description = fill(doc, values)
     except ExpressionError:  # past the size limit, filled or not: as written, and the case goes on
         description = doc
     case = instance.title
-    title = node["name"] or display_code(instance.process, token.element_id)
+    title = node["name"] or display_code(instance.process, element_id)
     title = f"{title} · {case}"[: Task._meta.get_field("title").max_length] if case else title
     if node["kind"] == "manualTask":
         prompt = gettext_lazy("Confirm when done outside the platform.")
         description = format_lazy("{}\n\n{}", prompt, description) if description else prompt
+    return {
+        "source_type": SOURCE,
+        "responsibility_key": element_id,
+        "title": format_lazy(gettext_lazy("Test · {value0}"), value0=title) if instance.is_test else title,
+        "description": description,
+        "unit_id": unit,
+        "source_url": instance_url(instance),
+        "due_date": due,
+        "template_id": spec["template"],
+        "custom_values": {}
+        if planning
+        else _prefill(spec["template"], instance) | presets,  # initial values win
+        # Who operates the process sees the task too (task adapter).
+        # ponytail: the owner is copied when the task is created, so after an ownership transfer the former
+        # owner keeps reading the open tasks created before it and the new owner reads them only if they
+        # execute processes; resolve the owner through the token's instance instead.
+        "snapshot": {
+            "process_unit": str(instance.process.unit_id),
+            "process_owner": instance.process.owner_id,
+            **({"project": str(project.pk)} if project is not None else {}),
+            **(
+                {"binding": spec["performer"].removeprefix(BINDING)}
+                if spec["performer"].startswith(BINDING)
+                else {}
+            ),
+            # A planned instance's tasks: reprojected as they change (``bpms_plan``); "planned" until the token
+            # arrives, its gate closed.
+            **({"instance": str(instance.pk)} if instance.planned else {}),
+            **({"planned": True} if planning else {}),
+        },
+        **placed,
+        **people,
+    }
+
+
+def _task(token, node):
+    instance = token.instance
+    # A planned instance's step has its task already (``_plan``): the token takes it on, dated by the plan.
+    found = dates = None
+    if instance.planned:
+        keys = [_plan_key(instance, token.element_id), _task_key(token)]
+        found = Task.objects.filter(source_key__in=keys).first()
+        # Without it (a step retried after its task was cancelled), dated as planned now.
+        dates = (found.start_date, found.due_date) if found else bpms_plan.dates(instance)[token.element_id]
     try:
-        task, _state = upsert_source_task(
-            SourceTaskSpec(
-                source_type=SOURCE,
-                source_object_id=str(token.pk),
-                responsibility_key=token.element_id,
-                title=format_lazy(gettext_lazy("Test · {value0}"), value0=title)
-                if instance.is_test
-                else title,
-                description=description,
-                unit_id=unit,
-                source_url=instance_url(instance),
-                due_date=due,
-                template_id=spec["template"],
-                custom_values=_prefill(spec["template"], instance) | presets,  # its initial values win
-                # Who operates the process sees the task too (task adapter).
-                # ponytail: the owner is copied when the task is created, so after an ownership transfer the former
-                # owner keeps reading the open tasks created before it and the new owner reads them only if they
-                # execute processes; resolve the owner through the token's instance instead.
-                snapshot={
-                    "process_unit": str(instance.process.unit_id),
-                    "process_owner": instance.process.owner_id,
-                    **({"project": str(project.pk)} if project is not None else {}),
-                    **(
-                        {"binding": spec["performer"].removeprefix(BINDING)}
-                        if spec["performer"].startswith(BINDING)
-                        else {}
-                    ),
-                },
-                **placed,
-                **people,
-            )
-        )
+        fields = _task_fields(instance, token.element_id, node, dates=dates)
+    except _Stop as stop:
+        kind, message, details = stop.args
+        return _incident(token, kind, message, **details)
+    try:
+        if found and found.source_key != _task_key(token):
+            _adopt(token, found, fields)
+        task, _state = upsert_source_task(SourceTaskSpec(source_object_id=str(token.pk), **fields))
     except ValidationError as exc:  # presets the template no longer accepts; a project's rule
-        return _incident(token, Kind.EXPRESSION if project else Kind.VARIABLES, " ".join(exc.messages))
+        kind = Kind.EXPRESSION if instance.project_id else Kind.VARIABLES
+        return _incident(token, kind, " ".join(exc.messages))
+    case = instance.title
     _wait(token, ProcessToken.Wait.TASK)
     # ponytail: sent after the commit, so a claim (``ProcessTokenAdapter.apply_assignment``) or a close
     # (``_task_closed``, ``_cancel``) that commits between the job's commit and these notices leaves them
@@ -2180,6 +2246,64 @@ def _task(token, node):
         link=reverse("management:task-detail", args=[task.pk]),
         about=token,
     )
+
+
+def _plan_key(instance, element_id):
+    """The source key of a planned step's task until its token arrives (``_task_key`` afterwards)."""
+    return f"{SOURCE}:{instance.pk}:{element_id}"
+
+
+def _plan(instance):
+    """Every step's task of a planned instance, at its start: dated by the plan, its gate closed until its token
+    arrives, without whoever can't perform it yet (the arrival tells why); what can't be made at all, the
+    incident (kind, message, details) its start token opens. Steps planned before (a retried start) stay."""
+    nodes, planned = instance.deployment.graph["nodes"], bpms_plan.dates(instance)
+    made = set(
+        Task.objects.filter(source_key__in=[_plan_key(instance, ident) for ident in planned]).values_list(
+            "source_key", flat=True
+        )
+    )
+    for ident, dates in planned.items():
+        if _plan_key(instance, ident) in made:
+            continue
+        try:
+            fields = _task_fields(instance, ident, nodes[ident], planning=True, dates=dates)
+            if fields is not None:
+                upsert_source_task(SourceTaskSpec(source_object_id=str(instance.pk), **fields))
+        except _Stop as stop:
+            kind, message, details = stop.args
+            return kind, message, {**details, "step": instance.element_name(ident)}
+        except ValidationError as exc:
+            kind = Kind.EXPRESSION if instance.project_id else Kind.VARIABLES
+            return kind, " ".join(exc.messages), {"step": instance.element_name(ident)}
+    bpms_plan.started(instance, planned)
+    return None
+
+
+def _begin(token, node):
+    """A start leaves at once; a planned instance's start plans its steps first."""
+    if token.instance.planned and token.scope_id is None and (problem := _plan(token.instance)):
+        kind, message, details = problem
+        return _incident(token, kind, message, **details)
+    _leave(token, node)
+
+
+def _adopt(token, task, fields):
+    """The planned task of its step becomes the token's, the same row, keyed by the token: with the case's
+    initial values (what was filled in meanwhile wins) and its deadline; the upsert that follows syncs the
+    rest."""
+    task = Task.objects.select_for_update().select_related("project").get(pk=task.pk)
+    template = TaskTemplate.objects.filter(pk=fields["template_id"]).first()
+    task.custom_values = clean_custom_values(
+        task.project,
+        fields["custom_values"] | task.custom_values,
+        template=template,
+        current=task.custom_values,
+        enforce_required=False,
+    )
+    task.source_object_id, task.source_key = str(token.pk), _task_key(token)
+    task.deadline = fields.get("deadline")
+    task.save(update_fields=["custom_values", "source_object_id", "source_key", "deadline", "updated_at"])
 
 
 def _separation_problem(instance, node, person):
@@ -2631,7 +2755,7 @@ def _http_done(token, payload):
 
 
 ENTER = {
-    "startEvent": _leave,
+    "startEvent": _begin,
     "boundaryEvent": _leave,
     "task": _pass,
     "userTask": _task,

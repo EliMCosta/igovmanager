@@ -73,6 +73,19 @@
   {% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("Nothing is running.") variant="compact" %}{% endif %}
 </section>
 
+{% if schedule is not None %}
+<section class="panel mb-4" aria-labelledby="schedule-heading">
+  <h2 id="schedule-heading">{% translate "Planned steps" %}</h2>
+  <p>{% translate "Projected end" %}: {{ instance.projected_end|date:"SHORT_DATE_FORMAT"|default:"—" }}{% if instance.schedule_status %} · {{ instance.get_schedule_status_display }}{% endif %}{% if instance.target_date %} · {% translate "Target date" %}: {{ instance.target_date|date:"SHORT_DATE_FORMAT" }}{% endif %}{% if instance.baseline_end %} · {% translate "Baseline end" %}: {{ instance.baseline_end|date:"SHORT_DATE_FORMAT" }}{% endif %}</p>
+  <div data-scroll-region class="ui-table-scroll"><table class="ui-table" aria-labelledby="schedule-heading">
+    <thead><tr><th>{% translate "Element" %}</th><th>{% translate "Planned start" %}</th><th>{% translate "Planned end" %}</th><th>{% translate "Status" %}</th></tr></thead>
+    <tbody>
+      {% for row in schedule %}<tr><td>{{ row.code|record_code }}{% if row.name != row.code %} · {{ row.name }}{% endif %}</td><td>{{ row.start|date:"SHORT_DATE_FORMAT" }}</td><td>{{ row.end|date:"SHORT_DATE_FORMAT" }}</td><td>{{ row.status|default:"—" }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
 <details class="panel mb-4"{% if incidents|length <= 5 %} open{% endif %}>
   <summary>{% translate "Incidents" %} ({{ incidents|length }})</summary>
   {% if can_correct %}<details class="workflow-action mb-3">
@@ -93,6 +106,7 @@
     {% if incident.hint %}<p class="text-muted">{{ incident.hint }}</p>{% endif %}
     {% if can_operate %}
     {% if incident.details.status and incident.details.response %}<p class="text-muted preline">{% translate "Response" %}: {{ incident.details.response }}</p>{% endif %}
+    {% if incident.details.step %}<p class="text-muted">{% translate "Step" %}: {{ incident.details.step }}</p>{% endif %}
     {% if incident.details.performer %}<p class="text-muted">{% translate "Performer" %}: {{ incident.details.performer }}</p>{% endif %}
     {% if incident.details.note %}<p class="text-muted">{% translate "Note" %}: {{ incident.details.note }}</p>{% endif %}
     {% endif %}

@@ -282,6 +282,23 @@ def _variables(values):
     return rows
 
 
+def _schedule(instance):
+    """The planned steps' rows: code, name, planned start and end, and its task's status."""
+    from governance.services import bpms_plan
+
+    found = bpms_plan.tasks(instance)
+    return [
+        SimpleNamespace(
+            code=display_code(instance.process, ident),
+            name=instance.element_name(ident),
+            start=start,
+            end=end,
+            status=found[ident].get_status_display() if ident in found else "",
+        )
+        for ident, (start, end) in bpms_plan.dates(instance, found).items()
+    ]
+
+
 @login_required
 def instance_detail(request: HttpRequest, pk) -> HttpResponse:
     visible = _instances(request.user)
@@ -340,6 +357,7 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
                 incident.retryable and incident.state == ProcessIncident.State.OPEN for incident in incidents
             ),
             "can_operate": can_operate,  # instance data and incident details are for the operators
+            "schedule": _schedule(instance) if instance.planned else None,
             "editor_config": {
                 "xml": instance.deployment.revision.xml,
                 "editable": False,

@@ -57,6 +57,12 @@ def token(instance, element_id):
     return instance.tokens.get(element_id=element_id)
 
 
+def planned_only(instance):
+    """No token took a task on: a list of steps keeps the task it planned for each step at its start."""
+    sources = Task.objects.filter(source_type=engine.SOURCE).values_list("source_object_id", flat=True)
+    return set(sources) == {str(instance.pk)}
+
+
 def task_at(instance, element_id):
     return Task.objects.get(
         source_type="governance.processtoken",
@@ -996,10 +1002,11 @@ def test_a_due_time_that_is_no_duration_opens_an_expression_incident(actors, pro
             ("startEvent", "SE-0191"), user_task("UT-0192", govtic__dueIn="{wait}"), ("endEvent", "EE-0193")
         ),
     )
-    incident = begin(actors[0], process, variables={"wait": wait}).incidents.get()
+    instance = begin(actors[0], process, variables={"wait": wait})
+    incident = instance.incidents.get()
     assert (incident.kind, incident.element_id) == ("EXPRESSION", "UT-0192")
     assert incident.message == message
-    assert not Task.objects.filter(source_type=engine.SOURCE).exists()
+    assert planned_only(instance)
 
 
 def test_presets_follow_the_value_rule(actors, process):
@@ -1051,10 +1058,11 @@ def test_a_preset_that_fails_opens_an_expression_incident_without_a_task(actors,
             ("endEvent", "EE-0193"),
         ),
     )
-    incident = begin(actors[0], process).incidents.get()
+    instance = begin(actors[0], process)
+    incident = instance.incidents.get()
     assert (incident.kind, incident.element_id) == ("EXPRESSION", "UT-0192")
     assert incident.message == "This expression cannot be evaluated: division by zero"
-    assert not Task.objects.filter(source_type=engine.SOURCE).exists()
+    assert planned_only(instance)
 
 
 def test_a_manager_reassigns_a_process_task(actors, process):
@@ -1194,18 +1202,19 @@ def test_the_audit_trail_keeps_a_keyed_digest_of_a_process_tasks_description_and
     trail = json.dumps([[e.before, e.after, e.metadata] for e in AuditEvent.objects.all()])
     assert "123.456.789-00" not in trail and "Fraud suspected" not in trail
 
-    # Its title names the task in the history; the description and the fields are the case's.
+    # Its title names the task in the history; the description and the fields are the case's. A list of steps
+    # plans the task at its start, without values; its token's arrival pre-fills them.
     created = events(checked).get(action="CREATE")
     assert created.after["title"] == "Check · CASE-9"
     assert (created.after["description"], created.after["custom_values"]) == (
         digest("Check 123.456.789-00"),
-        digest({"taxpayer": "123.456.789-00"}),
+        digest({}),
     )
-    updated = next(
+    updated = [
         event
-        for event in events(checked).filter(action="UPDATE")
+        for event in events(checked).filter(action="UPDATE").order_by("occurred_at", "id")
         if event.after["custom_values"] != event.before["custom_values"]
-    )
+    ][-1]
     assert (updated.before["custom_values"], updated.after["custom_values"]) == (
         digest({"taxpayer": "123.456.789-00"}),
         digest(filled),

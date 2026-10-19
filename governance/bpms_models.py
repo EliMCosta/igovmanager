@@ -12,6 +12,7 @@ from core.encryption import EncryptedTextField
 from core.models import TimeStampedUUIDModel
 from core.outbound import normalized_origin
 from core.permissions import unit_tree
+from work.flow_models import ScheduleStatus
 
 
 class ProcessDeployment(TimeStampedUUIDModel):
@@ -129,6 +130,12 @@ class ProcessInstance(TimeStampedUUIDModel):
     )
     started_at = models.DateTimeField(default=timezone.now)
     ended_at = models.DateTimeField(null=True, blank=True)
+    # A list of steps (``bpms_compile.profile``) plans every step's task at its start (``bpms_plan``).
+    planned = models.BooleanField(default=False)
+    target_date = models.DateField(null=True, blank=True)
+    baseline_end = models.DateField(null=True, blank=True)
+    projected_end = models.DateField(null=True, blank=True)
+    schedule_status = models.CharField(max_length=10, choices=ScheduleStatus.choices, blank=True)
 
     # The audit trail can never be erased, so it keeps a keyed digest of the data, never the data: a
     # business key is a reference typed by people and may identify a person.

@@ -447,6 +447,21 @@ class ProcessTokenAdapter:
     @staticmethod
     def _step(task):
         """(token, node) of the task, read once per task object: boards ask about each status of a card."""
+        if not hasattr(task, "_process_step") and task.source_snapshot.get("planned"):
+            from governance.bpms_models import ProcessInstance, ProcessToken
+
+            # A planned step's task, its token not there yet: a token yet to come stands in for it.
+            instance = (
+                ProcessInstance.objects.select_related("deployment", "process")
+                .filter(pk=task.source_object_id)
+                .first()
+            )
+            element = task.source_key.rsplit(":", 1)[-1]
+            token = ProcessToken(instance=instance, element_id=element) if instance else None
+            task._process_step = (
+                token,
+                instance.deployment.graph["nodes"].get(element, {}) if instance else {},
+            )
         if not hasattr(task, "_process_step"):
             from governance.bpms_models import ProcessToken
 
@@ -475,6 +490,20 @@ class ProcessTokenAdapter:
         )
         return ", ".join(token.instance.element_name(ident) for ident in separate if ident in done)
 
+    @staticmethod
+    def _not_yet(token) -> str:
+        """Why a planned step's task can't start: the steps before it."""
+        from governance.services.bpm_steps import step_predecessors
+
+        if token is None:
+            return gettext("This process step is not waiting for this task any more.")
+        before = step_predecessors(token.instance.deployment.graph).get(token.element_id) or []
+        if not before:
+            return gettext("This step starts when its process reaches it.")
+        return gettext("This step starts after %(steps)s.") % {
+            "steps": ", ".join(token.instance.element_name(ident) for ident in before)
+        }
+
     def transition_blocker(self, *, task, target, actor, authorized=False) -> str | None:
         """A step moves only while its process waits for this task, back to its pool only when it has one, and
         is completed by its assignee, with what the step asks for: required fields, the checklist, its
@@ -496,6 +525,8 @@ class ProcessTokenAdapter:
         # per task object across the statuses a board asks about; batch the tokens into transition_options' facts
         # if boards of many process cards get slow.
         token, node = self._step(task)
+        if task.source_snapshot.get("planned"):
+            return self._not_yet(token)
         if not (
             token
             and token.instance.state == ProcessInstance.State.RUNNING

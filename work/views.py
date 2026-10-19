@@ -568,7 +568,8 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
     live = ProcessToken.objects.filter(
         instance__project=project, instance__state="RUNNING", state__in=LIVE_STATES
     )
-    process_tokens = [str(pk) for pk in live.values_list("pk", flat=True)]
+    # And the steps they planned but haven't reached (keyed by the instance).
+    process_tokens = [str(pk) for pk in live.values_list("pk", flat=True)] + [str(i.pk) for i in running]
     return render(
         request,
         "management/project_settings.html",
@@ -1079,13 +1080,21 @@ def task_provenance(user, task):
         from governance.models import ITProcess
         from governance.services.bpmn_ids import display_code
 
-        tokens = ProcessToken.objects.select_related("instance__process")
-        if (token := tokens.filter(pk=task.source_object_id).first()) is None:
+        if task.source_snapshot.get("planned"):  # its token not there yet
+            from governance.bpms_models import ProcessInstance
+
+            instance = (
+                ProcessInstance.objects.select_related("process").filter(pk=task.source_object_id).first()
+            )
+        else:
+            tokens = ProcessToken.objects.select_related("instance__process")
+            instance = getattr(tokens.filter(pk=task.source_object_id).first(), "instance", None)
+        if instance is None:
             return None
-        process, case = token.instance.process, token.instance.title
+        process, case = instance.process, instance.title
         label = gettext("Process %(process)s · step %(step)s") % {
             "process": process.name,
-            "step": display_code(process, token.element_id),
+            "step": display_code(process, task.source_key.rsplit(":", 1)[-1]),
         }
         # The instance page answers 404 to whoever does not read the process, as a performer may not.
         readable = scope_queryset(ITProcess.objects.all(), user).filter(pk=process.pk).exists()

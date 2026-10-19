@@ -1,0 +1,161 @@
+"""Planned steps of a list-of-steps instance (``ProcessInstance.planned``): every step's task exists from the
+start, dated by the plan, and the instance's end is projected against its target date.
+
+The scheduling rule is the configurable flows' (``work.flows.plan``): finish to start, in working days of the
+project's calendar for a project instance, else the institutional one; a step lasts its planned duration (one
+day without one), a done step keeps its actual dates and an open one starts no earlier than today. Each step's
+task exists from the start unless its performer can't be resolved yet: its token's arrival makes that one.
+"""
+
+import logging
+
+from django.db import transaction
+from django.utils import timezone
+
+from governance.bpms_models import ProcessInstance
+from governance.services.bpm_steps import step_predecessors
+from work.flows import StepActual, StepDefinition, plan, schedule_status
+from work.models import TERMINAL_TASK_STATUSES, Task, TaskStatus
+from work.project_services import WorkCalendar, lock_graph
+
+logger = logging.getLogger(__name__)
+SOURCE = "governance.processtoken"
+
+
+def definitions(graph):
+    """The steps of a list-of-steps graph as the flows plan them."""
+    nodes = graph["nodes"]
+    return [
+        StepDefinition(ident, max(nodes[ident].get("duration") or 1, 1), tuple(before))
+        for ident, before in step_predecessors(graph).items()
+    ]
+
+
+def calendar(instance):
+    return WorkCalendar(instance.project) if instance.project_id else WorkCalendar.institutional()
+
+
+def first_day(instance):
+    """The day its first steps may start: its start, not before its project's."""
+    day = timezone.localdate(instance.started_at)
+    if instance.project_id and instance.project.planned_start:
+        day = max(day, instance.project.planned_start)
+    return day
+
+
+def tasks(instance):
+    """{step id: its latest task} (a retried step has a new task)."""
+    found = Task.objects.filter(source_type=SOURCE, source_snapshot__instance=str(instance.pk))
+    return {task.source_key.rsplit(":", 1)[-1]: task for task in found.order_by("created_at", "pk")}
+
+
+def _actual(task, today):
+    if task is None or task.status == TaskStatus.TODO:
+        return StepActual()
+    if task.status in TERMINAL_TASK_STATUSES:
+        closed = timezone.localdate(task.closed_at) if task.closed_at else today
+        return StepActual(min(task.start_date or closed, closed), closed)
+    return StepActual(min(task.start_date or today, today))
+
+
+def dates(instance, found=None, *, today=None):
+    """{step id: (start, end)} of the plan as of ``today``."""
+    today = today or timezone.localdate()
+    found = tasks(instance) if found is None else found
+    return plan(
+        definitions(instance.deployment.graph),
+        start=first_day(instance),
+        today=today,
+        calendar=calendar(instance),
+        actuals={ident: _actual(task, today) for ident, task in found.items()},
+    )
+
+
+def _apply_plan(task, start, due):
+    """Moves a planned task to its planned dates; True when they changed. The one place reprojection dates a
+    task."""
+    if (task.start_date, task.due_date) == (start, due):
+        return False
+    task.start_date, task.due_date = start, due
+    return True
+
+
+def _project(instance, planned):
+    instance.projected_end = max((end for _start, end in planned.values()), default=None)
+    instance.schedule_status = schedule_status(
+        instance.projected_end, instance.target_date, 0, calendar(instance)
+    )
+
+
+def started(instance, planned):
+    """The baseline and first projection of an instance whose steps were just planned (``planned``)."""
+    _project(instance, planned)
+    instance.baseline_end = instance.projected_end
+    instance.save(update_fields=["baseline_end", "projected_end", "schedule_status", "updated_at"])
+
+
+def finished(instance):
+    """A completed instance ends on its last day, against its target."""
+    if instance.state == ProcessInstance.State.COMPLETED:
+        instance.projected_end = timezone.localdate(instance.ended_at)
+        instance.schedule_status = schedule_status(
+            instance.projected_end, instance.target_date, 0, calendar(instance)
+        )
+        instance.save(update_fields=["projected_end", "schedule_status", "updated_at"])
+
+
+def reproject(instance_id, *, today=None):
+    """Re-dates the tasks of the steps a running planned instance has not reached (a reached step's task keeps
+    the dates its arrival gave: its Due in, else its planned end) and projects its end; writes only what
+    changed."""
+    today = today or timezone.localdate()
+    with transaction.atomic():
+        lock_graph()  # graph, then the instance, as the engine
+        instance = (
+            ProcessInstance.objects.select_for_update()
+            .select_related("deployment", "project")
+            .filter(pk=instance_id, planned=True, state=ProcessInstance.State.RUNNING)
+            .first()
+        )
+        if instance is None:
+            return None
+        found = tasks(instance)
+        planned = dates(instance, found, today=today)
+        changed = [
+            task
+            for ident, task in found.items()
+            if task.source_snapshot.get("planned") and ident in planned and _apply_plan(task, *planned[ident])
+        ]
+        if changed:
+            Task.objects.bulk_update(changed, ["start_date", "due_date"])
+        previous = (instance.projected_end, instance.schedule_status)
+        _project(instance, planned)
+        if (instance.projected_end, instance.schedule_status) != previous:
+            instance.save(update_fields=["projected_end", "schedule_status", "updated_at"])
+    return instance
+
+
+def schedule_reprojection(instance_id):
+    """Reprojects once the saving transaction commits; the daily job catches a failure up."""
+
+    def run():
+        try:
+            reproject(instance_id)
+        except Exception:
+            logger.exception("Process instance reprojection failed: %s", instance_id)
+
+    transaction.on_commit(run)
+
+
+def reproject_all():
+    """The daily bpms.reproject job: every running planned instance, as today moves the open steps."""
+    result = {"projected": 0, "failures": 0}
+    running = ProcessInstance.objects.filter(planned=True, state=ProcessInstance.State.RUNNING)
+    for pk in running.order_by("pk").values_list("pk", flat=True).iterator():
+        try:
+            reproject(pk)
+            result["projected"] += 1
+        except Exception:
+            logger.exception("Process instance reprojection failed: %s", pk)
+            result["failures"] += 1
+    return result

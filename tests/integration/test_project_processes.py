@@ -601,7 +601,9 @@ def test_a_board_of_process_cards_reads_a_bounded_number_of_queries_per_card(wor
         begin(w, business_key=key)
     four, more_steps = board()
     assert (steps, more_steps) == (1, 4)  # one step read per card, whatever statuses it is asked about
-    assert four - one <= 3 * 9, (one, four)  # measured: 9 a card, about 4 of them the gate's
+    # Each start adds two cards, its first step and the second it planned; measured: 9 a card, about 4 of them
+    # the gate's.
+    assert four - one <= 3 * 2 * 9, (one, four)
 
 
 def test_a_process_step_in_a_project_is_finished_or_put_on_hold_here(world):
@@ -690,7 +692,7 @@ def test_the_cancel_confirmation_lists_the_processes_it_ends(world, client):
     assert "Effects already applied by these processes are not undone." in page
     assert 'name="cancel_open_tasks"' in page
     assert "managed by another module" not in page
-    assert "Also cancel the 1 open task with this reason" in page
+    assert "Also cancel the 2 open tasks with this reason" in page  # its step and the one it planned
 
     # A process with no open task (its step's task closed by hand) is still cancelled with the project.
     Task.objects.filter(project=w.project, source_type=engine.SOURCE).update(status="DONE")
@@ -704,9 +706,8 @@ def test_a_member_bound_to_a_step_of_a_running_process_stays_on_the_team(world):
         w, responsibilities={"executor": f"user:{w.member.pk}", "reviewer": f"user:{w.operator.pk}"}
     )
     membership = ProjectMember.objects.get(project=w.project, user=w.operator)
-    with pytest.raises(
-        ValidationError, match="is set to perform a step of Case handling · Product X; change"
-    ):
+    # The step they perform is planned already: its task is theirs, before the binding is even read.
+    with pytest.raises(ValidationError, match="Reassign open tasks before removing the member."):
         work.remove_project_member(actor=w.manager, member=membership)
     engine.cancel(w.manager, instance, reason="Not needed")
     work.remove_project_member(actor=w.manager, member=membership)  # nothing binds them any more
@@ -733,6 +734,6 @@ def test_the_only_representative_of_a_process_steps_unit_stays_on_the_team(world
 def test_a_project_field_cannot_take_the_key_of_an_open_process_step(world):
     w = world
     begin(w)
-    with pytest.raises(ValidationError, match="This key is used by the process step Prepare."):
+    with pytest.raises(ValidationError, match="This key is used by the process step (Prepare|Review)"):
         TaskFieldDefinition(project=w.project, key="notes", label="Notes").full_clean()
     TaskFieldDefinition(project=w.project, key="budget", label="Budget").full_clean()
