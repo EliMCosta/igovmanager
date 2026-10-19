@@ -1109,7 +1109,6 @@ def test_contract_html_filters_recalculate_financial_totals(
 ):
     import json
     import subprocess
-
     from copy import copy
 
     from core.localization import organization_locale, organization_settings
