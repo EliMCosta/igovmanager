@@ -71667,3 +71667,6 @@ msgstr "Pausadas"
 msgctxt "process runs"
 msgid "Completed"
 msgstr "Completadas"
+
+msgid "Cancelling belongs to its process."
+msgstr "La cancelación corresponde a su proceso."

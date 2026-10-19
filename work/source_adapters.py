@@ -555,9 +555,9 @@ class ProcessTokenAdapter:
         from .custom_fields import definitions
         from .task_workflow import CHECKLIST_PENDING
 
-        if (
-            task.source_snapshot.get("planned") and target != "CANCELLED"
-        ):  # not reached: it doesn't move at all
+        if task.source_snapshot.get("planned"):  # not reached: it doesn't move at all
+            if target == "CANCELLED":  # its instance's end cancels it, not a person
+                return None if authorized else gettext("Cancelling belongs to its process.")
             return self._not_yet(self._step(task)[0])
         if target in {"WAITING", "BLOCKED", "CANCELLED"}:
             return None

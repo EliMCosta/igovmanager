@@ -20,6 +20,7 @@ from tests.support.project_processes import available, begin, pool, world
 from tests.support.project_processes import step_task as task_at
 from tests.support.project_workspace import task_for
 from work import services as work
+from work.adapters import source_transition_blocker
 from work.gantt_services import apply_gantt, editor_data
 from work.models import Project, Task
 from work.project_services import WorkCalendar, apply_schedule, save_dependency, simulate_schedule
@@ -91,6 +92,16 @@ def test_the_manager_plans_a_step_not_started_yet_on_its_page_and_the_api(world,
     client.force_login(w.member)
     response = client.patch(api, {"due_date": due.isoformat()}, content_type="application/json")
     assert response.status_code == 403
+
+
+def test_nobody_cancels_a_step_not_reached_yet(world):
+    w = world
+    review_task = planned(begin(w), "Review")
+    assert source_transition_blocker(review_task, "CANCELLED", w.owner) == "Cancelling belongs to its process."
+    with pytest.raises(ValidationError):
+        work.transition_task(actor=w.owner, task=review_task, target_status="CANCELLED", justification="No")
+    review_task.refresh_from_db()
+    assert review_task.status == "TODO"
 
 
 def test_a_started_step_keeps_its_dates_its_process_s(world):
