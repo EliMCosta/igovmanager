@@ -11,7 +11,7 @@ from .models import (
     Task,
     TaskDependency,
 )
-from .permissions import project_queryset_for_user, task_queryset_for_user
+from .permissions import is_project_manager, project_queryset_for_user, task_queryset_for_user
 from .project_services import (
     BASELINE_FIELDS,
     RESOURCE_FIELDS,
@@ -153,7 +153,14 @@ class ScheduleForm(StyledFormMixin, forms.Form):
                 status="TODO",
                 children__isnull=True,
             )
-            .filter(PLANNED_HERE)  # the project plans a process step's dates too
+            .filter(
+                # the project plans a process step's dates too: its manager does
+                Q(source_managed=False)
+                | Q(
+                    source_type=ProcessTokenAdapter.source_type,
+                    project__in=[item for item in projects if is_project_manager(actor, item)],
+                )
+            )
             .exclude(structure_type="PACKAGE")
         )
 

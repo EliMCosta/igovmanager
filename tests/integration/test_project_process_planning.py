@@ -306,6 +306,11 @@ def test_the_schedule_simulation_offers_the_steps_not_started_yet(world, client)
     assert {prepare, review_task} <= set(client.get(url).context["form"].fields["task"].queryset)
     work.transition_task(actor=w.member, task=prepare, target_status="IN_PROGRESS")
     assert prepare not in set(client.get(url).context["form"].fields["task"].queryset)
+    # The creator who no longer manages the project reschedules its tasks, not its process steps.
+    inputs = task_for(w.manager, w.project, "Gather inputs", parent=w.delivery, scheduling_mode="MANUAL")
+    Project.objects.filter(pk=w.project.pk).update(manager=w.operator)
+    offered = set(client.get(url).context["form"].fields["task"].queryset)
+    assert inputs in offered and review_task not in offered
 
 
 def test_the_planned_steps_after_a_step_the_project_dated_follow_it(

@@ -328,8 +328,12 @@ def test_only_who_manages_configurable_flows_sets_a_default_process(actors, serv
     assert form.fields["default_for_flow_type"].disabled
     assert form.is_valid(), form.errors
     assert not form.save().default_for_flow_type  # a disabled field keeps its value
-    form = edited(serving, flow_type="procurement")  # a default can't move to another kind
-    assert not form.is_valid() and "flow_type" in form.errors
+    for kind in ("procurement", ""):  # a default can't move to another kind, nor be cleared
+        form = edited(serving, flow_type=kind)
+        assert not form.is_valid()
+        assert form.errors["flow_type"] == [
+            "Whoever manages configurable flows in Settings changes what a default process runs for."
+        ]
 
 
 def test_the_api_sets_a_default_process_only_for_who_manages_configurable_flows(

@@ -584,12 +584,12 @@ def default_change_problem(user, process, changes) -> str:
     if can_set_default_process(user):
         return ""
     old_type, was = (process.flow_type, process.default_for_flow_type) if process else ("", False)
+    if was and changes.get("flow_type", old_type) != old_type:  # cleared or moved to another kind
+        return _("Whoever manages configurable flows in Settings changes what a default process runs for.")
     if bool(changes.get("default_for_flow_type", was)) != was:
         return _(
             "Whoever manages configurable flows in Settings sets the default process of a kind of record."
         )
-    if was and changes.get("flow_type", old_type) != old_type:
-        return _("Whoever manages configurable flows in Settings changes what a default process runs for.")
     return ""
 
 
