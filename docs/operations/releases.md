@@ -120,3 +120,13 @@ The findings list now uses `internal_page` and `external_page` pagination parame
 Re-register GLPI subscription callback URLs through the existing integration configuration using the new English integration prefix. The separate `/integrations/releases/...` artifact and callback endpoints were already English.
 
 Account/organization language preferences, Portuguese and Spanish translations, record UUIDs, stored enum codes, and existing user slugs are preserved. Audit entries, snapshots, and user-authored URLs preserve history. Targeted data migrations update selected internal notification/task links for later navigation moves, preserving external URLs and query/fragment components. Do not assume every historical URL has been rewritten. New links use named English routes. Rebuild assets and compile catalogs before collecting static files. Verify authentication, scoped reads/writes, downloads, health probes, and callbacks before reopening traffic.
+
+## Configurable flows become processes
+
+Flow templates move to organizational processes (a list of steps run for a record); see [configurable flows](../workflows/configurable-flows.md#migration-to-processes). Migration `work.0024` adds the template's link to its process (a nullable column). Per installation:
+
+1. **Dry run.** `python manage.py migrate_flow_templates --unit <unit code or id> --owner <username>` lists the processes it would create or reuse, the templates it can't publish and why, and who edits templates without a right to update processes in the unit. Nothing is saved and nothing is granted: fix the reasons and assign roles first.
+2. **Apply.** Run it again with `--apply`. The migrated templates become read-only; running it again only skips them.
+3. **Switch.** Set `FLOW_ENGINE` per kind, e.g. `{"contract-renewal": "bpms"}`, and recreate web and worker. New flows of that kind start on its default process.
+4. **Drain.** Flows already running finish on their templates; **Tasks → Flows** lists both. Keep the legacy engine until no flow of the kind runs.
+5. **Revert.** Set the kind back to `legacy` in `FLOW_ENGINE` and run `migrate_flow_templates --revert`: the templates are editable again and the processes stay; process runs already started finish on the process engine.

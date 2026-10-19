@@ -67,6 +67,19 @@ A flow is cancelled, together with its open tasks, in these cases:
 - the procurement is cancelled or the contract is closed;
 - the daily job finds that the record no longer accepts a flow.
 
+## Migration to processes
+
+Flows are now edited as organizational processes (a list of steps, see [processes run for a record](executable-processes.md#processes-run-for-a-record)). `manage.py migrate_flow_templates --unit <unit code or id> --owner <username>` turns each active template into one; it saves nothing without `--apply`, and running it again skips what it already migrated.
+
+- **The process.** The template's process when it is linked to one, else a new planned process in the unit, owned by `--owner`, coded from the template's name (`CONTRACT-RENEWAL`, then `-2`…) in the first active process category. Its steps keep their title, description, duration, assignee, role or capability, unit, task template, presets and predecessors; the safety margin is the process's. Each step keeps its template code as `govtic:legacyCode`, so the per-step history (median and 80th percentile) counts the finished flows and the finished processes run for the same kind together.
+- **Publication.** The owner publishes the steps through the [simplified edit](executable-processes.md#simplified-processes-steps). A template the owner can't publish that way (a critical process, an improvement under way, a step outside the unit line, no right to update processes in the unit) is reported with the reasons and left as it is. The process runs for the template's kind, and is its default when the template was (unless another process already is).
+- **The template** links to the process and becomes read-only: its page says "Migrated to process X: edit it there.", and editing or duplicating it is refused. Running flows keep their steps.
+- **Who loses editing.** The output names those who edit templates (`settings.flows.manage`) but cannot update processes in the unit. Nothing is granted: give them a role there if they should keep editing.
+- **Switching.** New flows of a kind start on the process once `FLOW_ENGINE` has `"<kind>": "bpms"` ([configuration](../reference/configuration.md)); flows already running finish on their templates.
+- **Reverting.** `--revert` makes the migrated templates editable again and names the kinds to set back to `legacy` in `FLOW_ENGINE`. The processes stay, and process runs already started finish on the process engine; applying again publishes the templates in the same processes.
+
+**Settings → Configurable flows** lists each kind of record with the engine its new flows start on and its default process, then the templates, the migrated ones marked "Migrated to" with a link to their process. A new template is offered only for kinds still on `legacy`. The institutional calendar stays here.
+
 ## Registering a new flow type
 
 A module adds a flow by registering an object that implements `work.flow_types.FlowType`. The engine, settings, tasks, projection and alerts need no change. See `governance/flow_types.py` for the two built-in types.

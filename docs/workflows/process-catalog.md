@@ -185,6 +185,8 @@ A process is **critical** when its criticality is Critical or when it manages a 
 
 A list of steps of a process that is not critical can also be published by its owner without an independent reviewer, through a simplified edit; see [simplified processes](executable-processes.md#simplified-processes-steps).
 
+Configurable flow templates become such processes with `migrate_flow_templates`; see [configurable flows](configurable-flows.md#migration-to-processes).
+
 If a process becomes critical after its TO BE approval, the cycle offers **Register the version for release**. An accepted production stage that brought a process version into force is not rolled back; a new version or a suspension remedies it. Rolling back a deployed stage that was not yet accepted leaves the version in force unchanged.
 
 An executable TO BE is run by the platform once it goes live; see [executable processes](executable-processes.md) for modeling, triggers, actions, test runs and monitoring.
