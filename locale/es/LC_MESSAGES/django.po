@@ -71689,3 +71689,7 @@ msgstr "Añadir paso"
 
 msgid "Categories and process groups have no steps."
 msgstr "Las categorías y los grupos de procesos no tienen pasos."
+
+#, python-brace-format
+msgid "Unknown step {code}."
+msgstr "Paso desconocido {code}."

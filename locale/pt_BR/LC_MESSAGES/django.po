@@ -72254,3 +72254,7 @@ msgstr "Adicionar etapa"
 
 msgid "Categories and process groups have no steps."
 msgstr "Categorias e grupos de processos não têm etapas."
+
+#, python-brace-format
+msgid "Unknown step {code}."
+msgstr "Etapa desconhecida {code}."

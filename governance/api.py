@@ -210,6 +210,7 @@ from governance.serializers import (
     ProcessInstanceSerializer,
     ProcessMessageSerializer,
     ProcessStartSerializer,
+    ProcessStepsInputSerializer,
     PublicationSerializer,
     ReferenceValueSerializer,
     ResponsibleSerializer,
@@ -715,8 +716,9 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
     queryset = ITProcess.objects.select_related("unit", "owner", "category", "parent")
     serializer_class = ITProcessSerializer
     write_roles = (CapabilityCode.PROCESSES_MANAGE,)
-    # Whoever reads the process reaches its instances; the engine decides who may start one.
-    action_permission_names = {"instances": "read", "messages": "read"}
+    # Whoever reads the process reaches its instances and steps; the engine decides who may start one, and
+    # the process's improvement who may edit its steps. The form's choices are for those who create processes.
+    action_permission_names = {"instances": "read", "messages": "read", "steps": "read", "choices": "create"}
 
     def _check_services(self, serializer):
         allowed = scope_queryset(
@@ -780,6 +782,92 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
             ProcessInstanceSerializer(listed(ProcessInstance.objects.filter(pk=instance.pk)).get()).data,
             status=status.HTTP_201_CREATED,
         )
+
+    @extend_schema(responses={200: OpenApiResponse(description="The choices of a new process's fields.")})
+    @decorators.action(detail=False, methods=["get"])
+    def choices(self, request):
+        """What a new process may take, as its form offers it to you: units (those where you create processes),
+        categories and parents ([{id, label}] each). owner is a person's user id: yours is in the MCP
+        instructions. Then POST the process to this collection and its steps to its steps action."""
+        from governance.management_views.catalog import _process_form
+
+        form = _process_form(request)
+        return response.Response(
+            {
+                name: [
+                    {"id": str(value), "label": str(label)}
+                    for value, label in form.fields[field].choices
+                    if str(value)
+                ]
+                for name, field in (("units", "unit"), ("categories", "category"), ("parents", "parent"))
+            }
+        )
+
+    @extend_schema(
+        methods=["GET"],
+        parameters=[OpenApiParameter("choices", bool, required=False)],
+        responses={200: OpenApiResponse(description="The process's steps.")},
+    )
+    @extend_schema(
+        methods=["POST"],
+        request=ProcessStepsInputSerializer,
+        responses={200: OpenApiResponse(description="The draft's steps as saved.")},
+    )
+    @decorators.action(detail=True, methods=["get", "post"])
+    def steps(self, request, pk=None):
+        """The process as a list of steps: those of its draft, else of the version in force (in_force), with
+        problems (why the model is not a list of steps: edit it in the modeler) and publish_blockers (what keeps
+        the owner from publishing the draft without review).
+
+        POST replaces the draft's steps, opening a simplified edit when there is none; the model, its BPMN
+        diagram and the step codes are generated. Publishing stays on the process page (draft.url). A step:
+        code (from GET; omit for a new step), name, performer (starter, owner, binding:<responsibility key>,
+        user:<id>, role:<id> or capability:<code>), unit (id; omit for the process unit), duration (planned
+        working days), due_days, predecessors (step numbers counted from 1 in this list, or codes; omitted:
+        the step before; []: starts with the process; several make the steps run in parallel), template (task
+        template id), decision (a choice field key of that template), separate_from (codes of saved steps
+        whose performer may not perform this one), evidence_required, description. responsibilities are
+        people named when the process starts ({name, key?, default?: role:<id> or capability:<code>}); margin
+        is the safety margin in working days; version (from GET draft.version) refuses to overwrite a newer
+        edit. GET with choices=true adds, for whoever may edit the steps, the values the editor offers you
+        (choices: performers, capability_pools as codes for capability:<code>, units, and templates with
+        their decision fields; a responsibility's default takes a role:<id> performer or a capability pool)."""
+        from governance.management_views import process_steps as editor
+        from governance.services import bpm, bpm_steps
+
+        process = self.get_object()
+        if request.method == "POST":
+            if process.classification_level in editor.GROUPING:
+                raise serializers.ValidationError(gettext("Categories and process groups have no steps."))
+            payload = ProcessStepsInputSerializer(data=request.data)
+            payload.is_valid(raise_exception=True)
+            values = payload.validated_data
+            try:
+                with transaction.atomic():  # a refused save opens no simplified edit
+                    draft = bpm.steps_draft(request.user, process)
+                    steps, responsibilities, problems, _frame = bpm_steps.steps_from_xml(draft.xml)
+                    if problems:
+                        raise DjangoValidationError(
+                            gettext("This model is not a list of steps: edit it in the modeler.")
+                        )
+                    rows, kept, errors = editor.submitted_steps(
+                        request.user, process, steps, responsibilities, values
+                    )
+                    if errors:
+                        raise serializers.ValidationError(errors)
+                    version = values.get("version")
+                    bpm.save_steps(
+                        request.user,
+                        draft,
+                        steps=rows,
+                        responsibilities=kept,
+                        version=draft.version if version is None else version,
+                        margin=values.get("margin"),
+                    )
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError(exc.messages) from exc
+        choices = request.method == "GET" and request.query_params.get("choices") in {"true", "1"}
+        return response.Response(editor.steps_payload(request.user, process, choices=choices))
 
     @extend_schema(
         request=ProcessMessageSerializer,

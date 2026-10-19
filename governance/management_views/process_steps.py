@@ -17,7 +17,7 @@ from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_http_methods
 
 from core.models import OrganizationUnit
-from core.permissions import scope_queryset
+from core.permissions import has_action_capability, scope_queryset
 from governance.bpm_models import ProcessBaselineAdoption
 from governance.models import ITProcess
 from governance.services import bpm, bpm_steps, bpms_compile, bpms_summary
@@ -305,13 +305,13 @@ def _initial(steps):
     ]
 
 
-def _rows(process, formset, current):
-    """The steps of the bound ``formset``, or None after putting errors on their rows: numbers become the
+def _rows(process, forms, current, deleted=()):
+    """The steps of the bound step ``forms``, or None after putting errors on their rows: numbers become the
     codes of their rows (a new row is ``Step_<n>`` until saved), blank follows the row before."""
     kept = [
         (index, form)
-        for index, form in enumerate(formset.forms, 1)
-        if form.cleaned_data.get("name") and form not in formset.deleted_forms
+        for index, form in enumerate(forms, 1)
+        if form.cleaned_data.get("name") and form not in deleted
     ]
     codes = {index: form.cleaned_data["code"] or f"Step_{index}" for index, form in kept}
     known = set(codes.values())
@@ -369,6 +369,138 @@ def _rows(process, formset, current):
     return steps if valid else None
 
 
+def submitted_steps(user, process, steps, responsibilities, values):
+    """(steps, responsibilities, errors) of the API's ``values`` (``ProcessStepsInputSerializer``) for a draft
+    whose model has ``steps`` and ``responsibilities``, checked by the editor's forms against what it offers.
+    errors name, row by row, the fields each form refused; the steps are None when there are any."""
+    choices = editor_choices(user, process, steps, responsibilities)
+    duties = [ResponsibilityForm(item, choices=choices) for item in values["responsibilities"]]
+    kept = [
+        {key: form.cleaned_data[key] for key in ("key", "name", "default") if form.cleaned_data.get(key)}
+        for form in duties
+        if form.is_valid()
+    ]
+    # A responsibility added in the same request may already perform its steps.
+    choices["performer"] = [
+        *choices["performer"],
+        (_("In the process"), [(f"binding:{item['key']}", item["name"]) for item in kept]),
+    ]
+    initial = {row["code"]: row for row in _initial(steps)}
+    current = {step["code"]: step for step in steps}
+    prefix = f"{process.code}."
+    count = len(values["steps"])
+    codes = {item.get("code", "").removeprefix(prefix) for item in values["steps"]} - {""}
+    forms = []
+    for number, item in enumerate(values["steps"], 1):
+        code = item.get("code", "").removeprefix(prefix)
+        before = item.get("predecessors")
+        data = {
+            **item,
+            "code": code,
+            "due_in": current.get(code, {}).get("due_in", ""),
+            # The editor's text: blank follows the row before, "-" starts with the process.
+            "predecessors": "" if before is None else ", ".join(before) or "-",
+            "separate_from": [ref.removeprefix(prefix) for ref in item.get("separate_from", ())],
+        }
+        form = StepForm(data, initial=initial.get(code, {}), choices=choices)
+        form.is_valid()  # the checks below join the form's own errors, so one answer names them all
+        if code and code not in current:
+            form.add_error("code", _("Unknown step {code}.").format(code=code))
+        for ref in (ref.removeprefix(prefix) for ref in before or ()):
+            if not (ref.isdigit() and 0 < int(ref) <= count or ref in codes):
+                message = _("Step {code} depends on unknown step {predecessor}.")
+                form.add_error("predecessors", message.format(code=number, predecessor=ref))
+                break
+        forms.append(form)
+    rows = _rows(process, forms, current) if all([form.is_valid() for form in forms]) else None
+    errors = {
+        name: [_messages(form) for form in group]
+        for name, group in (("steps", forms), ("responsibilities", duties))
+        if any(form.errors for form in group)
+    }
+    return (None if errors else rows), kept, errors
+
+
+def _messages(form):
+    return {
+        field: [error["message"] for error in rows] for field, rows in form.errors.get_json_data().items()
+    }
+
+
+def steps_payload(user, process, *, choices=False):
+    """What the API shows of the process's steps: those of its draft, else of the version in force; why they
+    are not a list of steps; and what keeps the owner from publishing the draft without review. With
+    ``choices``, also what the editor offers ``user`` (``_offered``), when they may edit the steps."""
+    draft = current_draft(user, process)
+    baseline = bpm.latest_baseline(process)
+    shown = draft or baseline
+    steps, responsibilities, problems, frame = (
+        bpm_steps.steps_from_xml(shown.xml) if shown else ([], [], [], {})
+    )
+    # Who could save the steps now: the draft's editors, else whoever may open one in the process unit.
+    editor = choices and (
+        bpm.may_edit(user, draft.cycle)
+        if draft
+        else process.classification_level not in GROUPING
+        and has_action_capability(user, bpm.CAP, "update", unit_id=str(process.unit_id))
+    )
+    return {
+        "draft": {
+            "id": str(draft.pk),
+            "version": draft.version,
+            "semver": draft.semver,
+            "url": reverse("management:process-steps", args=[process.pk]),
+        }
+        if draft
+        else None,
+        "in_force": baseline.semver if baseline else None,
+        "steps": [
+            {
+                **step,
+                "display_code": display_code(process, step["code"]),
+                "due_days": _due_days(step["due_in"]),
+            }
+            for step in steps
+        ],
+        "responsibilities": responsibilities,
+        "margin": frame.get("margin") or 0,
+        "problems": problems,
+        "publish_blockers": bpm.publish_eligibility(process.owner, draft) if draft else [],
+        **({"choices": _offered(user, process, steps, responsibilities)} if choices and editor else {}),
+    }
+
+
+def _offered(user, process, steps, responsibilities):
+    """The editor's choices as [{value, label, group?}] lists, but the hundreds of capability pools, which are
+    only their codes (capability:<code>); role and capability pools are also what a responsibility's default
+    takes. A template lists the choice fields that may record a step's decision."""
+    choices = editor_choices(user, process, steps, responsibilities)
+
+    def rows(options):
+        found = []
+        for value, label in options:
+            if isinstance(label, (list, tuple)):
+                found += [{"value": item, "label": str(text), "group": str(value)} for item, text in label]
+            elif value:
+                found.append({"value": value, "label": str(label)})
+        return found
+
+    performers = rows(choices["performer"])
+    return {
+        "performers": [row for row in performers if not row["value"].startswith("capability:")],
+        "capability_pools": [
+            row["value"].removeprefix("capability:")
+            for row in performers
+            if row["value"].startswith("capability:")
+        ],
+        "units": rows(choices["unit"]),
+        "templates": [
+            {**row, "decision_fields": sorted(choices["fields_by_template"].get(row["value"], ()))}
+            for row in rows(choices["template"])
+        ],
+    }
+
+
 # Levels that group processes and run nothing themselves: no steps.
 GROUPING = {ITProcess.ClassificationLevel.CATEGORY, ITProcess.ClassificationLevel.PROCESS_GROUP}
 
@@ -424,7 +556,7 @@ def process_steps(request, pk):
             and margin_form.is_valid()
         ):
             current = {step["code"]: step for step in steps}
-            rows = _rows(process, formset, current)
+            rows = _rows(process, formset.forms, current, formset.deleted_forms)
             if rows is not None:
                 kept = [
                     {

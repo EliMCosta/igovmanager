@@ -35,7 +35,7 @@ The server is a minimal OAuth 2.1 authorization server: protected resource metad
 | `get` | Read a collection (with filters, search and `page`) or a record. |
 | `write` | POST, PATCH or PUT a collection, record or record action. Listed only for keys with **Allow changes**. |
 
-Each tool call runs as an in-process request to the REST API with the key, so module availability, capabilities, organizational scope, validation and auditing are exactly those of the API: for example, an executable process's instance `variables` and incident `details` reach only its [operators](../workflows/executable-processes.md#who-sees-instance-data). Results over about 100 KB are truncated; narrow the query or page through it.
+Each tool call runs as an in-process request to the REST API with the key, so module availability, capabilities, organizational scope, validation and auditing are exactly those of the API: for example, an executable process's instance `variables` and incident `details` reach only its [operators](../workflows/executable-processes.md#who-sees-instance-data). Results over about 100 KB are truncated; narrow the query or page through it. The server's instructions name the key's person (name, username and user id), so a client can name them as a record's owner. With **Allow changes**, a client can draft processes from a description: it reads the choices of a new process and of its steps, creates each process and posts its steps ([Process steps](api.md#process-steps)); the model and its diagram are generated, and the owner reviews and publishes the draft on the process page.
 
 ## Security model
 

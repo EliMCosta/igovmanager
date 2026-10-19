@@ -2491,6 +2491,38 @@ class ProcessCorrectionSerializer(serializers.Serializer):
     )
 
 
+class ProcessStepInputSerializer(serializers.Serializer):
+    code = serializers.CharField(max_length=60, required=False, allow_blank=True)
+    name = serializers.CharField(max_length=200)
+    performer = serializers.CharField(max_length=120)
+    unit = serializers.CharField(max_length=60, required=False, allow_blank=True)
+    duration = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+    due_days = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+    predecessors = serializers.ListField(
+        child=serializers.CharField(max_length=80), required=False, allow_null=True, max_length=200
+    )
+    template = serializers.CharField(max_length=60, required=False, allow_blank=True)
+    decision = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    separate_from = serializers.ListField(
+        child=serializers.CharField(max_length=80), required=False, max_length=200
+    )
+    evidence_required = serializers.BooleanField(required=False, default=False)
+    description = serializers.CharField(required=False, allow_blank=True)
+
+
+class ProcessResponsibilityInputSerializer(serializers.Serializer):
+    key = serializers.RegexField(r"^[a-z][a-z0-9_]*$", max_length=80, required=False)
+    name = serializers.CharField(max_length=200)
+    default = serializers.CharField(max_length=120, required=False, allow_blank=True)
+
+
+class ProcessStepsInputSerializer(serializers.Serializer):
+    steps = ProcessStepInputSerializer(many=True, allow_empty=False, max_length=200)
+    responsibilities = ProcessResponsibilityInputSerializer(many=True, required=False, default=list)
+    margin = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+    version = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+
+
 class ProcessStartSerializer(serializers.Serializer):
     business_key = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
     variables = serializers.DictField(required=False, default=dict)
