@@ -1,5 +1,9 @@
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext_lazy
 from rest_framework import serializers
+
+from governance.bpms_models import ProcessInstance, ProcessToken
+from governance.models import ITProcess
 
 from .models import Task, TaskDependency
 from .project_services import RESOURCE_FIELDS, RESOURCE_MODELS
@@ -246,3 +250,77 @@ class SchedulePreviewErrorSerializer(serializers.Serializer):
 
 class SchedulePreviewResponseSerializer(serializers.Serializer):
     error = SchedulePreviewErrorSerializer()
+
+
+class ProjectProcessSerializer(serializers.ModelSerializer):
+    """A process instance of a project as its Processes tab lists it; ``variables`` only for whoever reads them."""
+
+    process_name = serializers.CharField(source="process.name", read_only=True)
+    process_code = serializers.CharField(source="process.code", read_only=True)
+    reference = serializers.CharField(source="business_key", read_only=True)
+    version = serializers.CharField(source="deployment.revision.semver", read_only=True)
+    in_force_version = serializers.CharField(read_only=True, allow_null=True)
+    delivery = serializers.UUIDField(source="project_parent_id", read_only=True, allow_null=True)
+    current_elements = serializers.ListField(child=serializers.CharField(), read_only=True)
+    open_tasks = serializers.SerializerMethodField()
+    incidents = serializers.SerializerMethodField()
+    variables = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ProcessInstance
+        fields = (
+            "id",
+            "process",
+            "process_name",
+            "process_code",
+            "reference",
+            "version",
+            "in_force_version",
+            "state",
+            "delivery",
+            "responsibilities",
+            "current_elements",
+            "open_tasks",
+            "incidents",
+            "started_at",
+            "started_by",
+            "ended_at",
+            "variables",
+        )
+        read_only_fields = fields
+
+    def get_open_tasks(self, instance) -> int:
+        return sum(token.wait == ProcessToken.Wait.TASK for token in instance.live_tokens)
+
+    def get_incidents(self, instance) -> list[str]:
+        """The kinds of its open incidents; their messages are for the operators."""
+        return [incident.kind for incident in instance.open_incident_rows]
+
+    def get_variables(self, instance) -> dict | None:
+        from governance.services.bpms_engine import can_read_data
+
+        return instance.variables if can_read_data(self.context["request"].user, instance) else None
+
+
+class ProjectProcessStartSerializer(serializers.Serializer):
+    process = serializers.PrimaryKeyRelatedField(queryset=ITProcess.objects.all())
+    reference = serializers.CharField(max_length=120, allow_blank=True)
+    delivery = serializers.PrimaryKeyRelatedField(
+        queryset=Task.objects.all(), required=False, allow_null=True, default=None
+    )
+    responsibilities = serializers.DictField(child=serializers.CharField(), required=False, default=dict)
+    variables = serializers.DictField(required=False, default=dict)
+    start_key = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
+
+
+class ProjectProcessResponsibilitySerializer(serializers.Serializer):
+    key = serializers.CharField()
+    value = serializers.CharField()
+
+
+class ProjectProcessCancelSerializer(serializers.Serializer):
+    reason = serializers.CharField(
+        error_messages=dict.fromkeys(
+            ("required", "null", "blank"), gettext_lazy("Please state a justification.")
+        )
+    )

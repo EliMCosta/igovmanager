@@ -1,8 +1,9 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models import Case, IntegerField, OuterRef, Prefetch, Subquery, Value, When
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import extend_schema
-from rest_framework import serializers
+from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -10,7 +11,7 @@ from rest_framework.response import Response
 from .gantt_serializers import GanttEditorSerializer, GanttResultSerializer, GanttSimulationSerializer
 from .gantt_services import apply_gantt, editor_data, simulate_gantt
 from .models import ProjectChange, Task, TaskDependency
-from .permissions import can_view_project_changes, can_view_tasks, task_queryset_for_user
+from .permissions import can_manage_project, can_view_project_changes, can_view_tasks, task_queryset_for_user
 from .project_queries import outcomes, workspace_data
 from .project_serializers import (
     RECORD_SERIALIZERS,
@@ -21,6 +22,10 @@ from .project_serializers import (
     JustificationSerializer,
     MoveCardSerializer,
     ProjectOutcomeSerializer,
+    ProjectProcessCancelSerializer,
+    ProjectProcessResponsibilitySerializer,
+    ProjectProcessSerializer,
+    ProjectProcessStartSerializer,
     ScheduleBaselineSerializer,
     SchedulePreviewResponseSerializer,
     SimulationResultSerializer,
@@ -274,6 +279,125 @@ class ProjectWorkspaceMixin:
         payload.is_valid(raise_exception=True)
         obj = run(decide_change, actor=request.user, change=change, **payload.validated_data)
         return Response(RECORD_SERIALIZERS["changes"](obj).data)
+
+    # Processes in projects ----------------------------------------------------------------------
+
+    def _process_instances(self, project):
+        """The project's instances as its Processes tab lists them: running first, then the latest."""
+        from governance.bpm_models import ProcessBaselineAdoption
+        from governance.bpms_models import ProcessIncident, ProcessInstance, listed
+
+        in_force = ProcessBaselineAdoption.objects.filter(process=OuterRef("process")).order_by(
+            "-created_at", "pk"
+        )
+        return (
+            listed(ProcessInstance.objects.filter(project=project))
+            .annotate(
+                in_force_version=Subquery(in_force.values("revision__semver")[:1]),
+                ended=Case(
+                    When(state=ProcessInstance.State.RUNNING, then=Value(0)),
+                    default=Value(1),
+                    output_field=IntegerField(),
+                ),
+            )
+            .prefetch_related(
+                Prefetch(
+                    "incidents",
+                    queryset=ProcessIncident.objects.filter(state=ProcessIncident.State.OPEN),
+                    to_attr="open_incident_rows",
+                )
+            )
+            .order_by("ended", "-started_at", "pk")
+        )
+
+    def _process_instance(self, request, instance_pk):
+        project = self.get_object()
+        require_detail(request.user, project)
+        return get_object_or_404(self._process_instances(project), pk=instance_pk)
+
+    def _process_response(self, request, instance, code=status.HTTP_200_OK):
+        instance = self._process_instances(instance.project).get(pk=instance.pk)
+        return Response(ProjectProcessSerializer(instance, context={"request": request}).data, status=code)
+
+    @extend_schema(
+        methods=["GET"],
+        operation_id="api_v1_portfolio_projects_processes_list",
+        responses=ProjectProcessSerializer(many=True),
+    )
+    @extend_schema(
+        methods=["POST"],
+        request=ProjectProcessStartSerializer,
+        responses={200: ProjectProcessSerializer, 201: ProjectProcessSerializer},
+        description="Starts a process in the project; a start_key already used returns its instance with 200.",
+    )
+    @action(detail=True, pagination_class=None, methods=["get", "post"], url_path="processes")
+    def processes(self, request, pk=None):
+        project = self.get_object()
+        require_detail(request.user, project)
+        if request.method == "GET":
+            rows = self._process_instances(project)
+            return Response(ProjectProcessSerializer(rows, many=True, context={"request": request}).data)
+        from governance.services import bpms_engine
+
+        if not can_manage_project(request.user, project, action="execute"):  # 403 before any 400
+            raise PermissionDenied(gettext("Only the project manager can start processes in this project."))
+        payload = ProjectProcessStartSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        # ponytail: two simultaneous first sends both answer 201 with the same instance; the service keeps one.
+        repeated = (
+            bool(data["start_key"]) and data["process"].instances.filter(start_key=data["start_key"]).exists()
+        )
+        instance = run(
+            bpms_engine.start_in_project,
+            actor=request.user,
+            process=data["process"],
+            project=project,
+            business_key=data["reference"],
+            parent=data["delivery"],
+            responsibilities=data["responsibilities"],
+            variables=data["variables"],
+            start_key=data["start_key"],
+        )
+        return self._process_response(
+            request, instance, status.HTTP_200_OK if repeated else status.HTTP_201_CREATED
+        )
+
+    @extend_schema(request=ProjectProcessCancelSerializer, responses=ProjectProcessSerializer)
+    @action(
+        detail=True,
+        pagination_class=None,
+        methods=["post"],
+        url_path=r"processes/(?P<instance_pk>[0-9a-f-]+)/cancel",
+    )
+    def process_cancel(self, request, pk=None, instance_pk=None):
+        from governance.services import bpms_engine
+
+        instance = self._process_instance(request, instance_pk)
+        payload = ProjectProcessCancelSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        run(
+            bpms_engine.cancel, actor=request.user, instance=instance, reason=payload.validated_data["reason"]
+        )
+        return self._process_response(request, instance)
+
+    @extend_schema(request=ProjectProcessResponsibilitySerializer, responses=ProjectProcessSerializer)
+    @action(
+        detail=True,
+        pagination_class=None,
+        methods=["post"],
+        url_path=r"processes/(?P<instance_pk>[0-9a-f-]+)/responsibilities",
+    )
+    def process_responsibility(self, request, pk=None, instance_pk=None):
+        from governance.services import bpms_engine
+
+        instance = self._process_instance(request, instance_pk)
+        payload = ProjectProcessResponsibilitySerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        run(
+            bpms_engine.change_responsibility, actor=request.user, instance=instance, **payload.validated_data
+        )
+        return self._process_response(request, instance)
 
 
 def record_endpoint(kind, *, detail=False):
