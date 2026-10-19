@@ -107,9 +107,11 @@ def plan(
     today: date,
     calendar: WorkCalendar,
     actuals: dict[str, StepActual] | None = None,
+    fixed: dict[str, tuple[date, date]] | None = None,
 ) -> dict[str, tuple[date, date]]:
-    """Start and end of every step; O(steps + dependencies)."""
-    actuals = actuals or {}
+    """Start and end of every step; O(steps + dependencies). A step not started in ``fixed`` keeps those dates
+    (someone else planned them), and the steps after it follow."""
+    actuals, fixed = actuals or {}, fixed or {}
     floor = calendar.next_working(max(start, today))
     dates: dict[str, tuple[date, date]] = {}
     for step in topological_order(steps):
@@ -121,6 +123,9 @@ def plan(
         if actual.closed_on:
             began = min(actual.started_on or actual.closed_on, actual.closed_on)
             dates[step.code] = (began, actual.closed_on)
+            continue
+        if step.code in fixed and not actual.started_on:
+            dates[step.code] = fixed[step.code]
             continue
         if actual.started_on:
             began = actual.started_on

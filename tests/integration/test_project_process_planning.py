@@ -206,3 +206,54 @@ def test_the_gantt_forecasts_the_steps_a_process_that_plans_no_tasks_has_not_rea
     bar = bars[f"forecast:{instance.pk}:{ident}"]
     assert (bar["start"], bar["end"], bar["url"]) == (start.isoformat(), end.isoformat(), "")
     assert "project-forecast" in bar["custom_class"] and "Review" in bar["name"]
+
+
+def test_a_step_is_made_to_wait_on_the_dependency_page_and_on_the_gantt(world, client):
+    w = world
+    instance = begin(w)
+    prepare, review_task = task_at(instance, "Prepare"), planned(instance, "Review")
+    inputs = task_for(w.manager, w.project, "Gather inputs", parent=w.delivery, scheduling_mode="MANUAL")
+    url = reverse("management:project-dependency-create", args=[w.project.pk])
+    client.force_login(w.manager)
+    successors = client.get(url).context["form"].fields["successor"].queryset
+    assert {prepare, review_task} <= set(successors)
+    response = client.post(
+        url, {"dependency_type": "FS", "predecessor": inputs.pk, "successor": prepare.pk, "lag": 0}
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    assert prepare.incoming_dependencies.get().predecessor == inputs
+
+    link = {"type": "dependency", "ref": "link:1", "lag": 0, "dependency_type": "FS"}
+    own = link | {"predecessor": str(prepare.pk), "successor": str(review_task.pk)}
+    assert "The process decides the order of its own steps." in " ".join(
+        review(w.manager, w.project, [own])["conflicts"]
+    )
+    result = review(
+        w.manager, w.project, [link | {"predecessor": str(inputs.pk), "successor": str(review_task.pk)}]
+    )
+    assert not result["conflicts"]
+    apply_gantt(actor=w.manager, project=w.project, token=result["token"])
+    assert review_task.incoming_dependencies.get().predecessor == inputs
+
+
+def test_the_schedule_simulation_offers_the_steps_not_started_yet(world, client):
+    w = world
+    instance = begin(w)
+    prepare, review_task = task_at(instance, "Prepare"), planned(instance, "Review")
+    url = reverse("management:project-schedule", args=[w.project.pk])
+    client.force_login(w.manager)
+    assert {prepare, review_task} <= set(client.get(url).context["form"].fields["task"].queryset)
+    work.transition_task(actor=w.member, task=prepare, target_status="IN_PROGRESS")
+    assert prepare not in set(client.get(url).context["form"].fields["task"].queryset)
+
+
+def test_the_planned_steps_after_a_step_the_project_dated_follow_it(
+    world, django_capture_on_commit_callbacks
+):
+    w = world
+    instance = begin(w)
+    prepare = task_at(instance, "Prepare")
+    start, due = later(w, prepare, 5)
+    with django_capture_on_commit_callbacks(execute=True):
+        work.update_task(actor=w.manager, task=prepare, start_date=start, due_date=due)
+    assert planned(instance, "Review").start_date == WorkCalendar(w.project).add(due, 1)

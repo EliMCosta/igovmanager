@@ -4,7 +4,7 @@ from django.apps import apps
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.utils.module_loading import import_string
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
@@ -415,6 +415,7 @@ class ProcessTokenAdapter:
     """
 
     source_type = "governance.processtoken"
+    deadline_warning = gettext_lazy("Planned after the step's deadline.")
 
     def can_view(self, *, user, task) -> bool:
         from .permissions import can_view_project_detail, user_meets_task_requirement

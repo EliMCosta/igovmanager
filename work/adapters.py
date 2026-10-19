@@ -110,6 +110,8 @@ def source_transition_blocker(task, target, actor, authorized=False) -> str | No
     return blocker(task=task, target=target, actor=actor, authorized=authorized) if blocker else None
 
 
+# ponytail: once set, a step's dates stay the project's until it ends; add a "Return dates to the process" action
+# (clear the flag, then bpms_plan.schedule_reprojection) if managers ask to hand them back.
 PROJECT_DATES = "dates_by_project"
 
 

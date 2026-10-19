@@ -70,6 +70,15 @@ def dates(instance, found=None, *, today=None):
         today=today,
         calendar=calendar(instance),
         actuals={ident: _actual(task, today) for ident, task in found.items()},
+        # The dates its project planned for a step not started yet hold, and the steps after it follow them.
+        fixed={
+            ident: (task.start_date, task.due_date)
+            for ident, task in found.items()
+            if task.status == TaskStatus.TODO
+            and task.source_snapshot.get(PROJECT_DATES)
+            and task.start_date
+            and task.due_date
+        },
     )
 
 

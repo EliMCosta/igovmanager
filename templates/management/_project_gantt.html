@@ -62,7 +62,7 @@
             class="project-status-dot"
             title="{{ row.status_label }}"
             aria-label="{{ row.status_label }}"></span>{% if row.forecast %}<span title="{% translate "Forecast of a step its process has not reached: not a task yet." %}">{{ row.title }}</span>{% else %}{% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}"
-            title="{{ row.title }}">{% if row.type == 'MILESTONE' %}◆ {% endif %}{% if row.process_step %}⚙ {% endif %}{{ row.title }}</a>{% endmodule_link %}{% endif %}</span><small>{% if row.structure_role == "DELIVERY" or row.structure_role == "WORK_PACKAGE" %}<span class="project-gantt-kind project-gantt-kind-{{ row.structure_role|lower }}"
+            title="{{ row.title }}">{% if row.type == 'MILESTONE' %}◆ {% endif %}{% if row.process_step %}<span role="img" aria-label="{% translate "Process step" %}" title="{% translate "Process step" %}">⚙</span> {% endif %}{{ row.title }}</a>{% endmodule_link %}{% endif %}</span><small>{% if row.structure_role == "DELIVERY" or row.structure_role == "WORK_PACKAGE" %}<span class="project-gantt-kind project-gantt-kind-{{ row.structure_role|lower }}"
             aria-hidden="true"
             title="{{ row.structure_label }}"></span>{% endif %}<span class="project-structure-label">{{ row.structure_label }}</span> · {% if row.overdue %}<span class="project-text-overdue">{% translate "Late ·" %} </span>{% endif %}{% if row.critical %}<span class="project-text-critical"
             title="{% translate "No float: a delay here delays the project finish." %}">{% translate "Critical path" %} · </span>{% endif %}{{ row.assignee_name }}{% if row.schedule_warnings %} · <span class="project-text-overdue"

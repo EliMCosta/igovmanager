@@ -810,10 +810,15 @@ class Task(TimeStampedUUIDModel):
         if self.start_date and self.earliest_start and self.start_date < self.earliest_start:
             warnings.append(gettext("Scheduled start precedes the earliest-start constraint."))
         if self.due_date and self.deadline and self.due_date > self.deadline:
+            from .adapters import get_adapter
+
+            # A source may name its deadline (a process step's).
+            adapter = get_adapter(self.source_type) if self.source_managed else None
             warnings.append(
-                gettext("Planned after the step's deadline.")
-                if self.source_type == "governance.processtoken"
-                else gettext("Scheduled finish exceeds the task deadline.")
+                str(
+                    getattr(adapter, "deadline_warning", "")
+                    or gettext("Scheduled finish exceeds the task deadline.")
+                )
             )
         if self.project_id and self.due_date and self.due_date > self.project.planned_end:
             warnings.append(gettext("Scheduled finish exceeds the approved project target."))

@@ -462,7 +462,7 @@
     const external = dep && !current(dep.predecessor);
     const predecessorChoices = external ? [{ id: dep.predecessor, label: dep.predecessor_title || base.dependencies.find(item => item.id === dep.id)?.predecessor_title || gettext("External predecessor") }, ...choices] : choices;
     const predecessor = field(form, gettext("Predecessor"), "predecessor", dep?.predecessor || id, predecessorChoices);
-    const successor = field(form, gettext("Successor"), "successor", dep?.successor || successorId || "", [{ id: "", label: gettext("Select") }, ...choices.filter(choice => !current(choice.id).source_managed)]);
+    const successor = field(form, gettext("Successor"), "successor", dep?.successor || successorId || "", [{ id: "", label: gettext("Select") }, ...choices.filter(choice => !current(choice.id).source_managed || current(choice.id).process_step)]);
     if (external) { predecessor.disabled = true; successor.disabled = true; }
     const dependencyType = field(form, gettext("Type of dependency"), "dependency_type", dep?.dependency_type || "FS", [{ id: "FS", label: gettext("FS · Finish → Start") }, { id: "SS", label: gettext("SS · Start → Start") }, { id: "FF", label: gettext("FF · Finish → Finish") }, { id: "SF", label: gettext("SF · Start → Finish") }]);
     const lag = field(form, gettext("Lead / lag (working days)"), "lag", dep?.lag || 0); lag.min = -3650; lag.max = 3650; lag.required = true;
@@ -648,7 +648,8 @@
     const index = connection.destinations.findIndex(item => item.id === id && item.port === port);
     if (index >= 0) { connection.destinations.splice(index, 1); connectionFeedback(); return true; }
     const task = current(id);
-    if (!task || isGroup(task) || task.source_managed || task.capabilities.dependencies === false || !task.start || !task.end) { say(gettext("Destination refused: Select a project task with permission, full dates and no external origin.")); return false; }
+    // A process step may wait for a project task; the review reports what the server refuses (its own steps, loops).
+    if (!task || isGroup(task) || (task.source_managed && !task.process_step) || task.capabilities.dependencies === false || !task.start || !task.end) { say(gettext("Destination refused: Select a project task with permission, full dates and no external origin.")); return false; }
     const candidates = [...connection.destinations, { id, port }];
     const { edges } = connectionEdges(candidates);
     const graph = new Map();

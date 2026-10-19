@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
@@ -18,6 +19,7 @@ from .project_services import (
     can_reference,
     project_is_baselined,
 )
+from .source_adapters import ProcessTokenAdapter
 
 
 class ProjectRecordForm(StyledFormMixin, forms.ModelForm):
@@ -104,7 +106,12 @@ class DependencyForm(StyledFormMixin, forms.Form):
             .exclude(structure_type="PACKAGE")
         )
         self.fields["predecessor"].queryset = available
-        self.fields["successor"].queryset = available.filter(project=project, source_managed=False)
+        # A process step may wait for a project task too (validate_dependency decides which).
+        self.fields["successor"].queryset = available.filter(project=project).filter(PLANNED_HERE)
+
+
+# Tasks the project plans: its own, and process steps (their source leaves their dates and start to the project).
+PLANNED_HERE = Q(source_managed=False) | Q(source_type=ProcessTokenAdapter.source_type)
 
 
 class ScheduleForm(StyledFormMixin, forms.Form):
@@ -144,9 +151,9 @@ class ScheduleForm(StyledFormMixin, forms.Form):
             .filter(
                 project__in=projects,
                 status="TODO",
-                source_managed=False,
                 children__isnull=True,
             )
+            .filter(PLANNED_HERE)  # the project plans a process step's dates too
             .exclude(structure_type="PACKAGE")
         )
 
