@@ -16,6 +16,7 @@ from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element
 from tests.support.bpms import run_jobs
 from tests.support.gantt_editor import review
+from tests.support.planning_helpers import save_reviewed_dependency
 from tests.support.project_processes import available, begin, pool, world
 from tests.support.project_processes import step_task as task_at
 from tests.support.project_workspace import task_for
@@ -92,6 +93,26 @@ def test_the_manager_plans_a_step_not_started_yet_on_its_page_and_the_api(world,
     client.force_login(w.member)
     response = client.patch(api, {"due_date": due.isoformat()}, content_type="application/json")
     assert response.status_code == 403
+
+
+def test_the_api_plans_a_step_whose_change_moves_a_project_task_after_its_preview(world, client):
+    w = world
+    prepare = task_at(begin(w), "Prepare")
+    report = task_for(w.manager, w.project, "Report", parent=w.delivery)
+    save_reviewed_dependency(
+        actor=w.manager, instance=None, predecessor=prepare, successor=report, lag=0, dependency_type="FS"
+    )
+    client.force_login(w.manager)
+    api = f"/api/v1/tasks/{prepare.pk}/"
+    start, due = later(w, prepare, 3)
+    body = {"start_date": start.isoformat(), "due_date": due.isoformat()}
+    response = client.patch(api, body, content_type="application/json")
+    assert response.status_code == 409, response.content
+    token = response.json()["error"]["detail"]["token"]
+    response = client.patch(api, {**body, "preview_token": token}, content_type="application/json")
+    assert response.status_code == 200, response.content
+    prepare.refresh_from_db()
+    assert (prepare.start_date, prepare.due_date) == (start, due)
 
 
 def test_nobody_cancels_a_step_not_reached_yet(world):

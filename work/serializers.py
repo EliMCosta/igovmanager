@@ -623,9 +623,8 @@ class TaskSerializer(serializers.ModelSerializer):
             attrs.pop("template", None)
             # Custom values belong to whoever carries the task out, even when its origin controls the rest; the
             # origin may leave some fields to the project (a process step's dates, update_task checks who).
-            if self.instance.source_managed and set(attrs) - {"custom_values"} - source_editable_fields(
-                self.instance
-            ):
+            unmanaged = {"custom_values", "preview_token"} | source_editable_fields(self.instance)
+            if self.instance.source_managed and set(attrs) - unmanaged:
                 raise serializers.ValidationError(
                     gettext("Fields controlled by origin cannot be changed by PATCH.")
                 )
