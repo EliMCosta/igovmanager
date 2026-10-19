@@ -202,7 +202,11 @@ def test_cancelling_every_task_cancels_the_run_and_its_renewal_mark(manager, tem
 
 def test_start_alerts_escalate_through_every_milestone(manager, template, renewal, monkeypatch):
     # Latest start: Wednesday 14 (6 days of steps and 2 of margin before Friday 23).
-    monkeypatch.setattr(get_flow_type("contract-renewal"), "recipients", lambda subject: {manager})
+    # On the class: monkeypatch would restore an instance attribute as a bound method left on the shared
+    # registered object, hiding later patches of the class.
+    monkeypatch.setattr(
+        type(get_flow_type("contract-renewal")), "recipients", lambda self, subject: {manager}
+    )
     for today in (date(2026, 9, 30), date(2026, 10, 7), date(2026, 10, 14)):
         flows.start_alerts(today=today)
     keys = Notification.objects.filter(recipient=manager).values_list("dedup_key", flat=True)
