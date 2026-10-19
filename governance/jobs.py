@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from collections import defaultdict
 from smtplib import SMTPRecipientsRefused
 from urllib.parse import urljoin
@@ -22,6 +23,8 @@ from governance.services.guiding_documents import schedule_guiding_document_aler
 from governance.services.imports import confirm_import, stage_import_batch
 from governance.services.planning import generate_plan_artifacts, schedule_planning_alerts
 from governance.services.risks import schedule_risk_reviews
+
+logger = logging.getLogger(__name__)
 
 
 @job_handler("service_management.reviews")
@@ -311,13 +314,12 @@ def bpms_date_starts(payload):
 def bpms_reproject(payload):
     if not current_availability().enabled("processes"):
         return {"skipped": "processes module disabled"}  # the next day's run catches up
-    import logging
-
     from governance.services.bpms_engine import reconcile_contexts
     from governance.services.bpms_plan import context_start_alerts, reproject_all
 
     # Instances of closed records end first, then the rest is projected and the records' starts are warned of;
-    # each part runs whatever happened to the one before.
+    # each part runs whatever happened to the one before, and the job fails (to be retried: every part is
+    # idempotent) once all ran if any of them failed.
     result = {}
     for name, part in (
         ("reconcile", reconcile_contexts),
@@ -327,8 +329,10 @@ def bpms_reproject(payload):
         try:
             result[name] = part()
         except Exception:
-            logging.getLogger(__name__).exception("Daily process job part failed: %s", name)
+            logger.exception("Daily process job part failed: %s", name)
             result[name] = {"failed": True}
+    if failed := [name for name, value in result.items() if value.get("failed")]:
+        raise RuntimeError(f"Daily process job parts failed: {', '.join(failed)}; the others ran: {result}")
     return result
 
 
