@@ -79,7 +79,12 @@ def model_context(user, process, cycles, adoption, can_edit):
     why it isn't a list of steps, and what the user may do with the draft."""
     draft = current_draft(user, process)
     shown = draft or (adoption.revision if adoption else None)
-    context = {"draft": draft, "shown": shown, "can_edit": can_edit}
+    context = {
+        "draft": draft,
+        "shown": shown,
+        "can_edit": can_edit,
+        "grouping": process.classification_level in GROUPING,
+    }
     if shown:
         context["rows"], _responsibilities, context["problems"] = step_rows(process, shown.xml)
         # A model that is not a list of steps is drawn; a reference process's page already draws its own.
@@ -364,6 +369,10 @@ def _rows(process, formset, current):
     return steps if valid else None
 
 
+# Levels that group processes and run nothing themselves: no steps.
+GROUPING = {ITProcess.ClassificationLevel.CATEGORY, ITProcess.ClassificationLevel.PROCESS_GROUP}
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def process_steps(request, pk):
@@ -375,6 +384,9 @@ def process_steps(request, pk):
     detail = reverse("management:process-detail", args=[process.pk])
     operation = request.POST.get("operation") if request.method == "POST" else None
     if operation == "open":
+        if process.classification_level in GROUPING:
+            messages.error(request, _("Categories and process groups have no steps."))
+            return redirect(detail + "#model")
         try:
             bpm.steps_draft(request.user, process)
         except ValidationError as exc:
@@ -398,7 +410,9 @@ def process_steps(request, pk):
         data = request.POST if operation == "save" else None
         # Rows for eight steps in one save without scripts (two blank ones at least); Add step adds more.
         step_formset = formset_factory(StepForm, extra=max(2, 8 - len(steps)), can_delete=True)
-        formset = step_formset(data, prefix="steps", initial=_initial(steps), form_kwargs={"choices": choices})
+        formset = step_formset(
+            data, prefix="steps", initial=_initial(steps), form_kwargs={"choices": choices}
+        )
         responsibility_formset = ResponsibilityFormSet(
             data, prefix="responsibilities", initial=responsibilities, form_kwargs={"choices": choices}
         )

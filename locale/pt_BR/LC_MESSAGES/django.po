@@ -72251,3 +72251,6 @@ msgstr "Quem gerencia os fluxos configuráveis em Configurações altera para qu
 
 msgid "Add step"
 msgstr "Adicionar etapa"
+
+msgid "Categories and process groups have no steps."
+msgstr "Categorias e grupos de processos não têm etapas."

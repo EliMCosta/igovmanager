@@ -163,6 +163,15 @@ def test_a_new_draft_offers_rows_for_eight_steps_and_adds_more(actors, process, 
     ]
 
 
+def test_categories_and_process_groups_have_no_steps(actors, process, client):
+    m.ITProcess.objects.filter(pk=process.pk).update(classification_level="PROCESS_GROUP")
+    client.force_login(actors[0])
+    assert "Edit steps" not in page(client, process)
+    response = client.post(steps_url(process), {"operation": "open"}, follow=True)
+    assert "Categories and process groups have no steps." in response.content.decode()
+    assert not m.ProcessCycle.objects.filter(process=process).exists()
+
+
 def test_the_steps_editor_saves_a_fork(actors, process, client):
     owner, _author = actors
     revision, code = draft_of(owner, process)
