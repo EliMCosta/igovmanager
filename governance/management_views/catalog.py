@@ -501,17 +501,16 @@ def process_create(request: HttpRequest) -> HttpResponse:
     form.fields["define_steps"] = forms.BooleanField(
         label=gettext_lazy("Define steps now"),
         required=False,
-        initial=form.initial.get("classification_level") not in grouping,
+        initial=True,
         help_text=gettext_lazy(
             "Opens the steps editor: who does what, in which order, and how long it takes. Not for categories "
             "and process groups."
         ),
-        widget=forms.CheckboxInput(
-            attrs={
-                "class": "ui-choice",
-                "data-off-when": "classification_level=" + ",".join(sorted(grouping)),
-            }
-        ),
+        widget=forms.CheckboxInput(attrs={"class": "ui-choice"}),
+    )
+    # Hidden and disabled, so not posted, for those levels (app.js data-hides-fields); the save checks too.
+    form.fields["classification_level"].widget.attrs["data-hides-fields"] = " ".join(
+        f"{level}:define_steps" for level in sorted(grouping)
     )
     form.layout_sections = [
         {**section, "fields": (*section["fields"], "define_steps")}
