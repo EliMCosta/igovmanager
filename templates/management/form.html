@@ -19,6 +19,13 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_catalog_version_tabs.html" %}
+{% if heading_choice %}{# a choice the form below depends on: choosing reloads it #}
+<form method="get" class="flex flex-wrap items-end gap-2 mb-4">{% scope_fields %}
+  <div><label class="ui-label" for="heading-choice">{{ heading_choice.label }}</label>
+  <select class="ui-select" id="heading-choice" name="{{ heading_choice.name }}" required>{% if not heading_choice.value %}<option value="">{% translate "Select…" %}</option>{% endif %}{% for value, label in heading_choice.choices %}<option value="{{ value }}"{% if value == heading_choice.value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <button class="ui-button ui-button-secondary" type="submit">{% translate "Choose" %}</button>
+</form>
+{% endif %}
 
 {% include "management/_risk_planning.html" with risk_planning_form=True %}
 {% include "management/_planning_gate.html" %}

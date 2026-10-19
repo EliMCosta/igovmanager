@@ -71122,3 +71122,106 @@ msgstr "Este paso empieza cuando el proceso llegue a él."
 
 msgid "Process schedule projection"
 msgstr "Proyección del cronograma de los procesos"
+#, python-format
+msgid "Pool · %(name)s"
+msgstr "Bolsa · %(name)s"
+
+msgid "Start process"
+msgstr "Iniciar proceso"
+
+msgid "Choose the process to start."
+msgstr "Elija el proceso que desea iniciar."
+
+msgid "No process is available to start in this project."
+msgstr "Ningún proceso está disponible para iniciar en este proyecto."
+
+msgid "Process started. Its tasks appear in the project shortly."
+msgstr "Proceso iniciado. Sus tareas aparecerán en el proyecto en breve."
+
+msgid "Who performs it was changed; its open tasks follow."
+msgstr "Se cambió quién lo ejecuta; sus tareas abiertas siguen el cambio."
+
+msgid ""
+"Tells this run apart from the others, such as “Product X · review 2”. Don't "
+"use personal data."
+msgstr ""
+"Distingue esta ejecución de las demás, como “Producto X · revisión 2”. No "
+"use datos personales."
+
+msgid "The process's tasks are placed under it."
+msgstr "Las tareas del proceso quedan bajo ella."
+
+msgid "Who performs the steps of this responsibility."
+msgstr "Quién ejecuta los pasos de esta responsabilidad."
+
+msgid "Only the process owner can offer its version to projects."
+msgstr "Solo el responsable del proceso puede ofrecer su versión a proyectos."
+
+msgid "The version in force is available for projects."
+msgstr "La versión vigente está disponible para proyectos."
+
+msgid "The version in force is no longer offered to projects; started runs go on."
+msgstr ""
+"La versión vigente ya no se ofrece a proyectos; las ejecuciones iniciadas "
+"continúan."
+
+msgctxt "audit action"
+msgid "Availability for projects changed"
+msgstr "Disponibilidad para proyectos cambiada"
+
+msgid "Process step"
+msgstr "Paso de proceso"
+
+msgid "Supporting GovTIC workflows (association)"
+msgstr "Flujos de GovTIC que apoyan el proceso (asociación)"
+
+msgid ""
+"Runs of the organization's processes in this project. Their steps are "
+"project tasks, marked “Process step”."
+msgstr ""
+"Ejecuciones de los procesos de la organización en este proyecto. Sus pasos "
+"son tareas del proyecto, marcadas como “Paso de proceso”."
+
+#, python-format
+msgid "in force: %(version)s"
+msgstr "vigente: %(version)s"
+
+msgid "Change who performs"
+msgstr "Cambiar quién ejecuta"
+
+msgid "Give the open tasks of this responsibility to the chosen person or pool?"
+msgstr ""
+"¿Pasar las tareas abiertas de esta responsabilidad a la persona o bolsa "
+"elegida?"
+
+msgid "Cancel this process run and its open tasks?"
+msgstr "¿Cancelar esta ejecución del proceso y sus tareas abiertas?"
+
+msgid "No process was started in this project."
+msgstr "No se inició ningún proceso en este proyecto."
+
+msgid "Project processes"
+msgstr "Procesos del proyecto"
+
+#, python-format
+msgid "Must be someone other than who performed %(steps)s."
+msgstr "Debe ser una persona distinta de quien ejecutó %(steps)s."
+
+msgid "This version can't run in projects:"
+msgstr "Esta versión no puede ejecutarse en proyectos:"
+
+msgid "Make available for projects"
+msgstr "Poner a disposición de proyectos"
+
+msgid "Stop offering to projects"
+msgstr "Dejar de ofrecer a proyectos"
+
+msgid ""
+"The project team will see this process's tasks, with their filled "
+"description and fields."
+msgstr ""
+"El equipo del proyecto verá las tareas de este proceso, con la descripción y "
+"los campos completados."
+
+msgid "Pending tasks"
+msgstr "Tareas pendientes"

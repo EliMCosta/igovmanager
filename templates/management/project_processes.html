@@ -1,0 +1,76 @@
+{% extends "management/base.html" %}
+{% load i18n govtic %}
+{% block title %}{{ project.code }} · {% translate "Processes" %}{% endblock %}
+{% block content %}
+<div class="workspace-compact-header">
+{% include "management/_project_heading.html" %}
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_project_schedule_summary.html" %}
+{% include "management/_project_tabs.html" %}
+</div>
+<section class="panel mb-4" aria-labelledby="project-processes-heading">
+  <div class="panel-heading">
+    <h2 id="project-processes-heading">{% translate "Processes" %}</h2>
+    {% if can_start %}{% module_link "management:project-process-start" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:project-process-start' project.pk %}{% endscope_link %}">{% translate "Start process" %}</a>{% endmodule_link %}{% endif %}
+  </div>
+  <p class="text-sm text-muted">{% translate "Runs of the organization's processes in this project. Their steps are project tasks, marked “Process step”." %}</p>
+  {% if instances %}
+  <div data-scroll-region class="ui-table-scroll operational-table">
+    <table class="ui-table align-middle" aria-labelledby="project-processes-heading">
+      <thead>
+        <tr>
+          <th scope="col">{% translate "Process" %}</th>
+          <th scope="col">{% translate "Reference" %}</th>
+          <th scope="col">{% translate "Version" %}</th>
+          <th scope="col">{% translate "Current activity" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Pending tasks" %}</th>
+          <th scope="col">{% translate "Incidents" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
+          <th scope="col">{% translate "Actions" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for instance in instances %}
+        <tr>
+          <td data-label="{% translate 'Process' %}">{% module_link "management:process-instance-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:process-instance-detail' instance.pk %}{% endscope_link %}">{{ instance.process.code|record_code }} · {{ instance.process.name }}</a>{% endmodule_link %}</td>
+          <td data-label="{% translate 'Reference' %}">{{ instance.business_key|default:"—" }}</td>
+          <td data-label="{% translate 'Version' %}">{{ instance.deployment.revision.semver|record_code }}{% if instance.in_force %} · {% blocktranslate with version=instance.in_force %}in force: {{ version }}{% endblocktranslate %}{% endif %}</td>
+          <td data-label="{% translate 'Current activity' %}">{{ instance.current_elements|join:", "|default:"—" }}</td>
+          <td class="ui-cell-numeric" data-label="{% translate 'Pending tasks' %}">{{ instance.open_tasks }}</td>
+          <td data-label="{% translate 'Incidents' %}">{% for kind in instance.incident_kinds %}<span class="ui-badge ui-tone-danger">{{ kind }}</span> {% empty %}—{% endfor %}</td>
+          <td data-label="{% translate 'Status' %}">{% include "management/_process_instance_state.html" %}</td>
+          <td data-label="{% translate 'Actions' %}">{% if instance.can_act %}<div class="flex flex-wrap gap-2">
+            {% if instance.responsibility_fields %}<details class="workflow-action">
+              <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Change who performs" %}</summary>
+              <div class="workflow-popover">
+                {% for item in instance.responsibility_fields %}
+                <form method="post" action="{% scope_link %}{% url 'management:project-process-responsibility' project.pk instance.pk %}{% endscope_link %}" class="mb-2">{% csrf_token %}
+                  <input type="hidden" name="key" value="{{ item.key }}">
+                  <label class="ui-label" for="holder-{{ instance.pk }}-{{ item.key }}">{{ item.name }}</label>
+                  <select class="ui-select mb-2" id="holder-{{ instance.pk }}-{{ item.key }}" name="value" required>{% for value, label in item.choices %}<option value="{{ value }}"{% if value == item.current %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+                  <button class="ui-button ui-button-small ui-button-primary" type="submit" data-confirm="{% translate "Give the open tasks of this responsibility to the chosen person or pool?" %}">{% translate "Change" %}</button>
+                </form>
+                {% endfor %}
+              </div>
+            </details>{% endif %}
+            <details class="workflow-action">
+              <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Cancel" %}</summary>
+              <form method="post" action="{% scope_link %}{% url 'management:project-process-cancel' project.pk instance.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
+                <label class="ui-label" for="cancel-reason-{{ instance.pk }}">{% translate "Reason" %}</label>
+                <textarea class="ui-input" id="cancel-reason-{{ instance.pk }}" name="reason" rows="3" required></textarea>
+                <p class="text-muted">{% translate "Don't write case or personal data here: it is kept in the audit trail." %}</p>
+                <p class="text-muted">{% translate "Cancelling ends the instance and its open tasks." %}</p>
+                <button class="ui-button ui-button-danger" type="submit" data-confirm="{% translate "Cancel this process run and its open tasks?" %}">{% translate "Cancel instance" %}</button>
+              </form>
+            </details>
+          </div>{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No process was started in this project.") variant="compact" %}{% endif %}
+</section>
+{% endblock %}
+
+{% block local_navigation %}{% endblock %}

@@ -15,7 +15,7 @@ from tests.support.bpmn import chain, definitions, element
 from tests.support.bpms import adopt, run_jobs
 from tests.support.planning_helpers import plan_execution
 from work import services as work
-from work.models import ProjectMember, TaskFieldDefinition, TaskPoolPolicy, TaskTemplate
+from work.models import ProjectMember, Task, TaskFieldDefinition, TaskPoolPolicy, TaskTemplate
 
 
 def pool():
@@ -144,3 +144,10 @@ def begin(w, **options):
     run_jobs()
     instance.refresh_from_db()
     return instance
+
+
+def step_task(instance, name):
+    """The latest task of the step ``name`` of ``instance``."""
+    ident = next(key for key, node in instance.deployment.graph["nodes"].items() if node["name"] == name)
+    tokens = instance.tokens.filter(element_id=ident).values_list("pk", flat=True)
+    return Task.objects.filter(source_object_id__in=[str(pk) for pk in tokens]).latest("created_at")

@@ -717,7 +717,7 @@ def change_responsibility(actor, instance, *, key, value):
     _require_operator_or_manager(actor, instance)
     if instance.state != RUNNING:
         raise ValidationError(_("Only a running instance can change who performs its steps."))
-    if key not in _declared(instance.deployment.graph):
+    if key not in declared_responsibilities(instance.deployment.graph):
         raise ValidationError(_("The process declares no responsibility “%(key)s”.") % {"key": key})
     value = _check_holder(instance.deployment, key, str(value or "").strip(), instance.project)
     previous = instance.responsibilities.get(key, "")
@@ -1997,14 +1997,14 @@ def _people(performer, instance):
     return {"required_capability_id": reference}
 
 
-def _declared(graph):
+def declared_responsibilities(graph):
     """{key: responsibility} a version declares; a version compiled before responsibilities declares none."""
     return {item["key"]: item for item in graph.get("responsibilities", [])}
 
 
 def _held(key, instance):
     """Who holds the responsibility ``key`` of ``instance``: whoever was set for it, else its default pool."""
-    declared = _declared(instance.deployment.graph).get(key) or {}
+    declared = declared_responsibilities(instance.deployment.graph).get(key) or {}
     if held := instance.responsibilities.get(key) or declared.get("default"):
         return held
     raise ExpressionError(
@@ -2034,7 +2034,7 @@ def _check_holder(deployment, key, value, project=None):
     """``value`` checked as the holder of the responsibility ``key``: a pool (``role:<id>``,
     ``capability:<code>``) or a person (``user:<id>``) who carries out its tasks, of the project team in a
     project, else an active person of the process units. Nothing is granted."""
-    name = _declared(deployment.graph)[key]["name"]
+    name = declared_responsibilities(deployment.graph)[key]["name"]
     kind, _sep, reference = value.partition(":")
     if kind not in {"user", "role", "capability"} or (kind == "user" and not reference.isdigit()):
         raise ValidationError(_("Choose a person or a pool for “%(name)s”.") % {"name": name})
@@ -2067,7 +2067,7 @@ def _check_responsibilities(given, deployment, project=None):
     given = {} if given is None else given
     if not isinstance(given, dict):
         raise ValidationError(_("Responsibilities must be a record of named values."))
-    declared, cleaned = _declared(deployment.graph), {}
+    declared, cleaned = declared_responsibilities(deployment.graph), {}
     for key, holder in given.items():
         if key not in declared:
             raise ValidationError(_("The process declares no responsibility “%(key)s”.") % {"key": key})
