@@ -32431,6 +32431,25 @@
           "type": "endEvent",
           "actor": "Authorized process analyst",
           "name": "Cycle cancelled"
+        },
+        {
+          "id": "light_start",
+          "type": "startEvent",
+          "actor": "Authorized process analyst",
+          "name": "Simplified edit of a list of steps",
+          "event_kind": "conditional"
+        },
+        {
+          "id": "publish",
+          "type": "userTask",
+          "actor": "Process owner",
+          "name": "Publish simplified steps"
+        },
+        {
+          "id": "published",
+          "type": "endEvent",
+          "actor": "Process owner",
+          "name": "Simplified steps in force"
         }
       ],
       "flows": [
@@ -32608,6 +32627,16 @@
           "source": "join_cancel",
           "target": "cancel",
           "label": ""
+        },
+        {
+          "source": "light_start",
+          "target": "publish",
+          "label": ""
+        },
+        {
+          "source": "publish",
+          "target": "published",
+          "label": ""
         }
       ],
       "sources": [
@@ -32616,11 +32645,15 @@
         "governance/services/bpm.py#decline_referral",
         "governance/services/bpm.py#fulfil_referral",
         "governance/services/bpm.py#model_decision",
+        "governance/services/bpm.py#publish",
         "governance/services/bpm.py#readiness",
         "governance/services/bpm.py#record_owner_change",
         "governance/services/bpm.py#refer",
+        "governance/services/bpm.py#request_publication",
         "governance/services/bpm.py#save_revision",
+        "governance/services/bpm.py#save_steps",
         "governance/services/bpm.py#start",
+        "governance/services/bpm.py#steps_draft",
         "governance/services/bpm.py#transition",
         "governance/services/bpm.py#update_analysis",
         "governance/services/bpm.py#waive_referral",
@@ -32640,7 +32673,8 @@
         "Diagram drawing does not execute a workflow. Required deliveries retain authority in their source modules.",
         "A pending referral becomes a task for the destination manager the requester chose, who creates, links or declines it on the referral page without managing the cycle.",
         "Model approval excludes every co-author, meaning anyone who saved the model or linked context. Adoption is owner-only; effectiveness verification excludes both owner and cycle creator and closes the cycle for every recorded outcome.",
-        "A follow-up started from a still-open cycle cancels that cycle, so the process keeps one open cycle."
+        "A follow-up started from a still-open cycle cancels that cycle, so the process keeps one open cycle.",
+        "A list of steps of a process that is not critical can be published by its owner without an independent reviewer through a simplified edit, which closes on publication; an abandoned simplified edit is cancelled before a full improvement starts."
       ],
       "measures": [
         {
@@ -33694,6 +33728,97 @@
       "trigger": "Ready to start linked follow-up: Effectiveness result and current baseline.",
       "prerequisites": "Origin cycle CLOSED, CANCELLED, or IMPLEMENT with a changed baseline, and no other open cycle; process management authority in every participating unit.",
       "completion_evidence": "Linked follow-up cycle. Verify the resulting source record and its recorded evidence.",
+      "destinations": [
+        {
+          "route": "management:process-list",
+          "label": "Processes and improvement",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "process-improvement-publish",
+      "code": "GOVTIC-6.2.1.12",
+      "name": "Publish simplified steps",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "process-improvement",
+      "operational_category": "MANAGEMENT",
+      "description": "Anyone who updates processes edits a list of steps in a simplified edit, a cycle that starts in design without analysis or referrals, and may ask the owner to publish it. The owner of a process that is not critical publishes it without an independent reviewer: the version is approved, deployed and adopted, a standard change records it, and the simplified edit closes.",
+      "purpose": "Publish simplified steps",
+      "inputs": "List of steps of a process that is not critical",
+      "outputs": "Simplified steps in force",
+      "actor": "Process owner",
+      "element_id": "Activity_publish",
+      "sources": [
+        "governance/services/bpm.py#publish",
+        "governance/services/bpm.py#request_publication",
+        "governance/services/bpm.py#save_steps",
+        "governance/services/bpm.py#steps_draft"
+      ],
+      "trigger": "Steps ready to publish.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Process owner",
+          "name": "List of steps of a process that is not critical",
+          "documentation": "Steps ready to publish."
+        },
+        {
+          "id": "process-improvement-publish-1",
+          "task_key": "process-improvement-publish-1"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Process owner",
+          "name": "Simplified steps in force",
+          "documentation": "Simplified steps in force"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "process-improvement-publish-1",
+          "label": ""
+        },
+        {
+          "source": "process-improvement-publish-1",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "process-improvement-publish-1",
+      "code": "GOVTIC-6.2.1.12.1",
+      "name": "Publish simplified steps",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "process-improvement-publish",
+      "operational_category": "MANAGEMENT",
+      "description": "Anyone who updates processes edits a list of steps in a simplified edit, a cycle that starts in design without analysis or referrals, and may ask the owner to publish it. The owner of a process that is not critical publishes it without an independent reviewer: the version is approved, deployed and adopted, a standard change records it, and the simplified edit closes.",
+      "purpose": "Publish simplified steps",
+      "inputs": "List of steps of a process that is not critical",
+      "outputs": "Simplified steps in force",
+      "actor": "Process owner",
+      "element_id": "Activity_process_improvement_publish_1",
+      "sources": [
+        "governance/services/bpm.py#publish",
+        "governance/services/bpm.py#request_publication",
+        "governance/services/bpm.py#save_steps",
+        "governance/services/bpm.py#steps_draft"
+      ],
+      "instructions": "Anyone who updates processes edits a list of steps in a simplified edit, a cycle that starts in design without analysis or referrals, and may ask the owner to publish it. The owner of a process that is not critical publishes it without an independent reviewer: the version is approved, deployed and adopted, a standard change records it, and the simplified edit closes.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Steps ready to publish.",
+      "prerequisites": "A draft TO BE in design that is a list of steps and compiles; the process is not critical; the publisher is its owner with execution authority.",
+      "completion_evidence": "Version approved by the owner, deployment, adoption and implemented standard change recorded.",
       "destinations": [
         {
           "route": "management:process-list",
@@ -52698,7 +52823,7 @@
     "CATEGORY": 7,
     "PROCESS_GROUP": 19,
     "PROCESS": 54,
-    "ACTIVITY": 364,
-    "TASK": 469
+    "ACTIVITY": 365,
+    "TASK": 470
   }
 }

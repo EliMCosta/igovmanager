@@ -71264,3 +71264,39 @@ msgstr "Las etapas de {process} están listas para publicarse"
 
 msgid "An improvement is under way: finish it first."
 msgstr "Hay una mejora en curso: termínela primero."
+
+msgctxt "process reference"
+msgid "A draft TO BE in design that is a list of steps and compiles; the process is not critical; the publisher is its owner with execution authority."
+msgstr "Un borrador TO BE en diseño que es una lista de etapas y compila; el proceso no es crítico; quien publica es su responsable, con autoridad de ejecución."
+
+msgctxt "process reference"
+msgid "A list of steps of a process that is not critical can be published by its owner without an independent reviewer through a simplified edit, which closes on publication; an abandoned simplified edit is cancelled before a full improvement starts."
+msgstr "Una lista de etapas de un proceso no crítico puede ser publicada por su responsable sin revisor independiente mediante una edición simplificada, que se cierra al publicarse; una edición simplificada abandonada se cancela antes de iniciar una mejora completa."
+
+msgctxt "process reference"
+msgid "Anyone who updates processes edits a list of steps in a simplified edit, a cycle that starts in design without analysis or referrals, and may ask the owner to publish it. The owner of a process that is not critical publishes it without an independent reviewer: the version is approved, deployed and adopted, a standard change records it, and the simplified edit closes."
+msgstr "Quien actualiza procesos edita una lista de etapas en una edición simplificada, un ciclo que comienza en el diseño sin análisis ni derivaciones, y puede pedir al responsable que la publique. El responsable de un proceso no crítico la publica sin revisor independiente: la versión se aprueba, se despliega y se adopta, un cambio estándar la registra y la edición simplificada se cierra."
+
+msgctxt "process reference"
+msgid "List of steps of a process that is not critical"
+msgstr "Lista de etapas de un proceso no crítico"
+
+msgctxt "process reference"
+msgid "Publish simplified steps"
+msgstr "Publicar etapas simplificadas"
+
+msgctxt "process reference"
+msgid "Simplified edit of a list of steps"
+msgstr "Edición simplificada de una lista de etapas"
+
+msgctxt "process reference"
+msgid "Simplified steps in force"
+msgstr "Etapas simplificadas vigentes"
+
+msgctxt "process reference"
+msgid "Steps ready to publish."
+msgstr "Etapas listas para publicarse."
+
+msgctxt "process reference"
+msgid "Version approved by the owner, deployment, adoption and implemented standard change recorded."
+msgstr "Versión aprobada por el responsable, despliegue, adopción y cambio estándar implementado registrados."

@@ -130,7 +130,7 @@ def test_owner_publishes_a_planned_process_into_force(actors, process, django_ca
     revision = saved(owner, revision, step("", "Receive"), step("", "Decide", "Step_1"))
 
     with django_capture_on_commit_callbacks(execute=True):
-        revision = bpm.publish(owner, revision, note="Agreed with the team")
+        revision = bpm.publish(owner, revision, version=revision.version, note="Agreed with the team")
 
     cycle = m.ProcessCycle.objects.get(pk=revision.cycle_id)
     process.refresh_from_db()
@@ -157,7 +157,7 @@ def test_publish_refuses_whoever_is_not_eligible(actors, process):
     owner, author = actors
     revision = saved(owner, bpm.steps_draft(owner, process), step("", "Receive"))
     with pytest.raises((ValidationError, PermissionDenied)):
-        bpm.publish(author, revision)
+        bpm.publish(author, revision, version=revision.version)
     revision.refresh_from_db()
     assert revision.state == "DRAFT"
 
@@ -177,20 +177,22 @@ def test_author_asks_the_owner_to_publish(actors, process, django_capture_on_com
         bpm.request_publication(owner, revision)  # the owner publishes it
 
     with django_capture_on_commit_callbacks(execute=True):
-        bpm.publish(owner, revision)
+        bpm.publish(owner, revision, version=revision.version)
     task.refresh_from_db()
     assert task.status == TaskStatus.DONE
 
 
 def test_a_later_publication_deploys_again_without_project_use(actors, process):
     owner, _author = actors
-    first = bpm.publish(owner, saved(owner, bpm.steps_draft(owner, process), step("", "Receive")))
+    first = saved(owner, bpm.steps_draft(owner, process), step("", "Receive"))
+    first = bpm.publish(owner, first, version=first.version)
     m.ProcessDeployment.objects.filter(revision=first).update(project_use=True)
 
     draft = bpm.steps_draft(owner, process)
     assert (draft.cycle.light, draft.cycle.baseline, draft.parent) == (True, first, first)
     code = bpm_steps.steps_from_xml(draft.xml)[0][0]["code"]
-    second = bpm.publish(owner, saved(owner, draft, step(code, "Receive"), step("", "Decide", code)))
+    second = saved(owner, draft, step(code, "Receive"), step("", "Decide", code))
+    second = bpm.publish(owner, second, version=second.version)
 
     assert second.deployment.is_live and not first.deployment.is_live
     assert second.deployment.project_use is False
@@ -205,4 +207,16 @@ def test_a_simplified_edit_goes_through_review_without_analysis_or_referrals(act
     cycle = m.ProcessCycle.objects.get(pk=revision.cycle_id)
     assert cycle.state == "IMPLEMENT"
     cycle = bpm.transition(owner, cycle, "adopt", evidence="Team trained", version=cycle.version)
-    assert cycle.state == "MEASURE" and bpm.latest_baseline(process) == revision
+    # Nothing to measure: the simplified edit closes after its adoption too.
+    assert cycle.state == "CLOSED" and bpm.latest_baseline(process) == revision
+
+
+def test_publish_refuses_a_model_saved_since_it_was_read(actors, process):
+    owner, author = actors
+    revision = saved(owner, bpm.steps_draft(owner, process), step("", "Receive"))
+    read = revision.version
+    saved(author, revision, step("", "Receive"), step("", "Decide", "Step_1"))
+
+    with pytest.raises(ValidationError, match="Reload the model before this decision."):
+        bpm.publish(owner, revision, version=read)
+    assert m.ProcessModelRevision.objects.get(pk=revision.pk).state == "DRAFT"

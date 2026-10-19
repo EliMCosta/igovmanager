@@ -1602,7 +1602,8 @@ def transition(actor, cycle, operation, *, evidence, version, measurement=None, 
         for row in cycle.deliveries.all():
             if row.target:
                 validate_target(actor, cycle, row.target)
-        adopt_selected(cycle, actor, evidence)
+        # A simplified edit has nothing to measure unless it was given an indicator.
+        adopt_selected(cycle, actor, evidence, measure=not cycle.light or bool(cycle.indicator_id))
         record_owner_change(
             cycle.process,
             actor,
@@ -1735,7 +1736,7 @@ def steps_draft(actor, process):
                 code="improvement_open",
                 params={"url": reverse("management:bpm-cycle", args=[cycle.pk])},
             )
-        draft = cycle.revisions.filter(purpose="TO_BE", state="DRAFT").first()
+        draft = cycle.revisions.filter(purpose="TO_BE", state="DRAFT").order_by("-created_at").first()
         return draft or create_revision(actor, cycle, "TO_BE")
     if process.lifecycle in {m.Lifecycle.RETIRING, m.Lifecycle.RETIRED}:
         raise ValidationError(_("A process being retired takes no new improvement cycles."))
@@ -1816,7 +1817,7 @@ def publish_eligibility(actor, revision) -> list[str]:
 
 
 @transaction.atomic
-def publish(actor, revision, *, note=""):
+def publish(actor, revision, *, version, note=""):
     """The owner puts a list of steps of a non-critical process in force without an independent reviewer: the
     revision is approved by them, deployed and adopted, a standard change records it, and a simplified edit
     closes (an improvement in design measures its results, as after an adoption)."""
@@ -1825,6 +1826,8 @@ def publish(actor, revision, *, note=""):
     cycle = locked(actor, revision.cycle, "execute")
     revision = ProcessModelRevision.objects.select_for_update().get(pk=revision.pk)
     process = m.ITProcess.objects.select_for_update().get(pk=cycle.process_id)
+    if revision.version != version:
+        raise ValidationError(_("Reload the model before this decision."))
     if reasons := publish_eligibility(actor, revision):
         raise ValidationError(reasons)
     evidence = "\n".join(
