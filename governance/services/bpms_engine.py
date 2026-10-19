@@ -2717,7 +2717,7 @@ def _adopt(token, task, fields):
     """The planned task of its step becomes the token's, the same row, keyed by the token: with the case's
     initial values (what was filled in meanwhile wins) and its deadline; the upsert that follows syncs the
     rest."""
-    task = Task.objects.select_for_update().select_related("project").get(pk=task.pk)
+    task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
     template = TaskTemplate.objects.filter(pk=fields["template_id"]).first()
     task.custom_values = clean_custom_values(
         task.project,
