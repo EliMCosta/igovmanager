@@ -1007,6 +1007,24 @@
   });
 })();
 
+// <button data-formset-add="prefix"> adds a row to that formset: a copy of its <template data-formset-empty>
+// (the empty form, __prefix__ the next index, __number__ its row number) before the button.
+document.querySelectorAll("[data-formset-add]").forEach((button) => { button.hidden = false; });
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-formset-add]");
+  const prefix = button?.dataset.formsetAdd;
+  const total = prefix && button.form?.querySelector(`[name="${prefix}-TOTAL_FORMS"]`);
+  const template = total && button.form.querySelector(`template[data-formset-empty="${prefix}"]`);
+  if (!template) return;
+  const index = Number(total.value);
+  const rows = document.createElement("div");
+  rows.innerHTML = template.innerHTML.replaceAll("__prefix__", index).replaceAll("__number__", index + 1);
+  const added = [...rows.children];
+  button.before(...added);
+  total.value = index + 1;
+  added[0]?.querySelector("input:not([type=hidden]), select, textarea")?.focus();
+});
+
 // Filter a native select without changing its submitted value(s).
 document.querySelectorAll("select[data-searchable]").forEach(select => {
   const search = select.closest("[data-field-name]")?.querySelector("[data-searchable-search]");

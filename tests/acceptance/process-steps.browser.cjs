@@ -57,6 +57,12 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await page.locator('#id_steps-2-performer').selectOption('owner');
     await page.locator('#id_steps-2-predecessors').fill('1');
     await page.locator('#id_steps-2-due_days').fill('3');
+    // Rows for eight steps; Add step adds a ninth, left empty (ignored).
+    await expect(page.locator('#id_steps-7-name')).toBeVisible();
+    await page.getByRole('button', { name: 'Add step' }).click();
+    await expect(page.locator('#id_steps-8-name')).toBeVisible();
+    await expect(page.locator('[name="steps-TOTAL_FORMS"]')).toHaveValue('9');
+    await expect(page.locator('#steps-8-legend')).toContainText('Step 9');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.locator('.ui-alert-success, [data-message]').first()).toContainText('Steps saved.');
     await expect(page.locator('#id_steps-2-predecessors')).toHaveValue('1');

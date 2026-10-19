@@ -146,6 +146,23 @@ def test_a_new_process_opens_its_steps_editor(actors, process, client):
     assert "steps-TOTAL_FORMS" in body and "Equipment loan" in body
 
 
+def test_a_new_draft_offers_rows_for_eight_steps_and_adds_more(actors, process, client):
+    owner, _author = actors
+    revision, code = draft_of(owner, process)
+    client.force_login(owner)
+    body = client.get(steps_url(process)).content.decode()
+    assert 'name="steps-TOTAL_FORMS" value="8"' in body
+    assert 'data-formset-empty="steps"' in body and 'name="steps-__prefix__-name"' in body
+    assert 'data-formset-add="steps"' in body and "Add step" in body
+    rows = [{"code": code, "name": "Step 1", "performer": "owner", "predecessors": "-", "duration": "1"}]
+    rows += [{"name": f"Step {n}", "performer": "owner", "duration": "1"} for n in range(2, 9)]
+    assert post_steps(client, process, revision, rows).status_code == 302
+    revision.refresh_from_db()
+    assert [step["name"] for step in bpm_steps.steps_from_xml(revision.xml)[0]] == [
+        f"Step {n}" for n in range(1, 9)
+    ]
+
+
 def test_the_steps_editor_saves_a_fork(actors, process, client):
     owner, _author = actors
     revision, code = draft_of(owner, process)

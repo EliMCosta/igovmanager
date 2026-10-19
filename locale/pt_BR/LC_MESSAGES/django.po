@@ -71992,8 +71992,8 @@ msgstr "Salvar aqui reorganiza o diagrama."
 msgid "The model was last drawn in the modeler; its steps and codes are kept."
 msgstr "O modelo foi desenhado por último no modelador; suas etapas e códigos são mantidos."
 
-msgid "Steps are numbered in the order of the rows. A step that depends on several steps waits for all of them; several steps that depend on the same step run side by side. Empty extra rows are ignored; save to get more rows."
-msgstr "As etapas são numeradas na ordem das linhas. Uma etapa que depende de várias etapas espera por todas elas; várias etapas que dependem da mesma etapa correm lado a lado. Linhas extras vazias são ignoradas; salve para obter mais linhas."
+msgid "Steps are numbered in the order of the rows. A step that depends on several steps waits for all of them; several steps that depend on the same step run side by side. Empty rows are ignored; Add step adds a row."
+msgstr "As etapas são numeradas na ordem das linhas. Uma etapa que depende de várias etapas espera por todas elas; várias etapas que dependem da mesma etapa correm lado a lado. Linhas vazias são ignoradas; Adicionar etapa acrescenta uma linha."
 
 #, python-format
 msgid "Step %(number)s"
@@ -72248,3 +72248,6 @@ msgstr "Quem gerencia os fluxos configuráveis em Configurações define o proce
 
 msgid "Whoever manages configurable flows in Settings changes what a default process runs for."
 msgstr "Quem gerencia os fluxos configuráveis em Configurações altera para que um processo padrão é executado."
+
+msgid "Add step"
+msgstr "Adicionar etapa"

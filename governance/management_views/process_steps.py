@@ -183,7 +183,6 @@ class MarginForm(StyledFormMixin, forms.Form):
         self._style_fields()
 
 
-StepFormSet = formset_factory(StepForm, extra=2, can_delete=True)
 ResponsibilityFormSet = formset_factory(ResponsibilityForm, extra=1, can_delete=True)
 
 
@@ -397,7 +396,9 @@ def process_steps(request, pk):
     if editable:
         choices = editor_choices(request.user, process, steps, responsibilities)
         data = request.POST if operation == "save" else None
-        formset = StepFormSet(data, prefix="steps", initial=_initial(steps), form_kwargs={"choices": choices})
+        # Rows for eight steps in one save without scripts (two blank ones at least); Add step adds more.
+        step_formset = formset_factory(StepForm, extra=max(2, 8 - len(steps)), can_delete=True)
+        formset = step_formset(data, prefix="steps", initial=_initial(steps), form_kwargs={"choices": choices})
         responsibility_formset = ResponsibilityFormSet(
             data, prefix="responsibilities", initial=responsibilities, form_kwargs={"choices": choices}
         )
