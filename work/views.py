@@ -563,11 +563,12 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
         general, *others = form.layout_sections
         form.layout_sections = ({**general, "include": "management/_schedule_preview.html"}, *others)
     running = list(running_processes(project))
-    process_tokens = [
-        str(pk)
-        for pk in project.process_instances.filter(state="RUNNING").values_list("tokens", flat=True)
-        if pk
-    ]
+    from governance.bpms_models import LIVE_STATES, ProcessToken
+
+    live = ProcessToken.objects.filter(
+        instance__project=project, instance__state="RUNNING", state__in=LIVE_STATES
+    )
+    process_tokens = [str(pk) for pk in live.values_list("pk", flat=True)]
     return render(
         request,
         "management/project_settings.html",

@@ -71064,3 +71064,6 @@ msgstr "Estos procesos en ejecución se cancelarán con el proyecto: %(processes
 
 msgid "Effects already applied by these processes are not undone."
 msgstr "Los efectos ya aplicados por estos procesos no se deshacen."
+
+msgid "Also cancel these processes with this reason"
+msgstr "Cancelar también estos procesos con este motivo"

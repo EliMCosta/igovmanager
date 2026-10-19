@@ -791,6 +791,12 @@ def test_the_cancel_confirmation_lists_the_processes_it_ends(world, client):
     assert "Effects already applied by these processes are not undone." in page
     assert 'name="cancel_open_tasks"' in page
     assert "managed by another module" not in page
+    assert "Also cancel the 1 open task with this reason" in page
+
+    # A process with no open task (its step's task closed by hand) is still cancelled with the project.
+    Task.objects.filter(project=w.project, source_type=engine.SOURCE).update(status="DONE")
+    page = client.get(reverse("management:project-edit", args=[w.project.pk])).content.decode()
+    assert "Also cancel these processes with this reason" in page
 
 
 def test_a_member_bound_to_a_step_of_a_running_process_stays_on_the_team(world):
