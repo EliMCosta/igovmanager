@@ -122,6 +122,8 @@ A user task, a manual task and a call of a task template create a platform task 
 
 A version runs in a project only when the process owner marks it **Available for projects**; a later version starts without the mark. A project instance's work is the project's tasks, so the version must have a start by a person (a none start event) and no call activity and no **Create task** or **Update record** action; each of those is listed by element, such as `Pay (CA-0002): A call activity can't run in a project.`
 
+In a project, a process task follows the project's task workflow: it is finished here, can wait or be blocked, and goes back to its pool from in progress; cancelling or reopening it belongs to its instance. A new process task may land under a delivery whose tasks were all done, which then reopens.
+
 ## Triggers
 
 | Start | How it starts |

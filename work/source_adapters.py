@@ -368,6 +368,16 @@ class FlowStepAdapter:
         # The run froze the template's responsibility; local reassignment is allowed.
         return None
 
+    def transition_blocker(self, *, task, target, actor) -> str | None:
+        """A flow step starts or finishes only after the steps it depends on are closed."""
+        from .flows import pending_flow_steps
+
+        if target in {"IN_PROGRESS", "DONE"} and (
+            pending := list(pending_flow_steps(task).values_list("title", flat=True))
+        ):
+            return gettext("Finish the previous flow steps first: {steps}.").format(steps=", ".join(pending))
+        return None
+
 
 register_adapter(FlowStepAdapter())
 

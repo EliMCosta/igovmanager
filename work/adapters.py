@@ -34,6 +34,10 @@ class SourceTaskSpec:
     # Applied when the task is created only: afterwards its custom values belong to whoever carries it out.
     template_id: str | None = None
     custom_values: dict = field(default_factory=dict)
+    # Also applied when the task is created only: the project's planning owns them afterwards.
+    project_id: str | None = None
+    parent_id: str | None = None
+    deadline: date | None = None
 
     @property
     def source_key(self) -> str:
@@ -52,6 +56,9 @@ class SourceAdapter(Protocol):
     def can_view(self, *, user, task) -> bool: ...
 
     def apply_assignment(self, *, task, assignee, actor, reason="") -> None: ...
+
+    # Optional: why the source refuses a status change a person asks for (None: no objection).
+    def transition_blocker(self, *, task, target, actor) -> str | None: ...
 
 
 _REGISTRY: dict[str, SourceAdapter] = {}
@@ -90,6 +97,16 @@ def completion_note_required(task) -> bool:
 def require_completion_note(task, justification: str) -> None:
     if completion_note_required(task) and not justification.strip():
         raise ValidationError(gettext("Describe what was done to finish this action."))
+
+
+def source_transition_blocker(task, target, actor) -> str | None:
+    """Why the task's source refuses moving it to ``target`` (a status code), or None.
+
+    Asked for the moves people make (page, bulk, API, board, Gantt, pool return), never for the source's own
+    sync. Decide from ``target``: outside projects the task may already carry it in memory."""
+    adapter = get_adapter(task.source_type) if task.source_managed else None
+    blocker = getattr(adapter, "transition_blocker", None)
+    return blocker(task=task, target=target, actor=actor) if blocker else None
 
 
 def source_can_view(*, user, task) -> bool:

@@ -30,7 +30,12 @@ from core.models import (
 from core.permissions import action_capability_candidates, authorized_queryset, has_action_capability
 from work.models import SchedulingMode, TaskKind, TaskStructure, WorkPriority
 
-from .adapters import SourceTaskSpec, apply_source_assignment, require_completion_note
+from .adapters import (
+    SourceTaskSpec,
+    apply_source_assignment,
+    require_completion_note,
+    source_transition_blocker,
+)
 from .models import (
     PROJECT_TRANSITIONS,
     TERMINAL_PROJECT_STATUSES,
@@ -1227,6 +1232,10 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
             task._gantt_execution_start = execution_start(task)
             task._gantt_execution_unstarted = execution_not_started(task)
     else:
+        if task.status != TaskStatus.TODO and (
+            blocker := source_transition_blocker(task, TaskStatus.TODO, actor)
+        ):
+            raise ValidationError(blocker)
         guard_execution_reset(task)
     previous = task.assignee
     task.assignee = None
@@ -1511,10 +1520,8 @@ def prepare_task_transition(
             else cycle_start
             or (timezone.localdate() if cycle_unstarted and action in {"start", "done"} else None)
         )
-    if task.status in {TaskStatus.IN_PROGRESS, TaskStatus.DONE}:
-        from .flows import require_flow_order
-
-        require_flow_order(task)
+    if blocker := source_transition_blocker(task, task.status, actor):
+        raise ValidationError(blocker)
     task.updated_by = actor
     if dependencies is None:
         task.full_clean()
@@ -2013,7 +2020,15 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
     task = Task.objects.select_for_update().filter(source_key=spec.source_key).first()
     defaults = _source_defaults(spec)
     if task is None:
-        task = Task(source_key=spec.source_key, created_by=actor, updated_by=actor, **defaults)
+        task = Task(
+            source_key=spec.source_key,
+            created_by=actor,
+            updated_by=actor,
+            project_id=spec.project_id,
+            parent_id=spec.parent_id,
+            deadline=spec.deadline,
+            **defaults,
+        )
         if spec.template_id:
             from .custom_fields import clean_custom_values
             from .models import TaskTemplate

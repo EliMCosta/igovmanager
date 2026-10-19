@@ -106,9 +106,17 @@ def validate_structure(task, *, dependencies=None):
             backlog_package = current.structure_type == TaskStructure.PACKAGE and hasattr(
                 current, "backlog_entry"
             )
+            # A new process task may land under a delivery its rollup finished: the rollup reopens it.
+            process_task = (
+                task._state.adding
+                and task.source_type == "governance.processtoken"
+                and current.status == TaskStatus.DONE
+                and is_group(current)
+            )
             if (
                 current.is_terminal
                 and not backlog_package
+                and not process_task
                 and (
                     task._state.adding
                     or Task.objects.filter(pk=task.pk).exclude(parent_id=task.parent_id).exists()

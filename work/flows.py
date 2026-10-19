@@ -313,14 +313,6 @@ def completed_run_next(run: FlowRun, user) -> dict | None:
     }
 
 
-def require_flow_order(task: Task) -> None:
-    """A flow step starts or finishes only after the steps it depends on are closed."""
-    if pending := list(pending_flow_steps(task).values_list("title", flat=True)):
-        raise ValidationError(
-            gettext("Finish the previous flow steps first: {steps}.").format(steps=", ".join(pending))
-        )
-
-
 def default_template(flow_type: str) -> FlowTemplate | None:
     return FlowTemplate.objects.filter(flow_type=flow_type, is_default=True, active=True).first()
 

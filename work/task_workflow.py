@@ -150,7 +150,19 @@ def evaluate_project_transition(
     elif target != "TODO":
         checked("execute", lambda: _require_task_executor(actor, task))
     if task.source_managed and (task.is_terminal or target in TERMINAL or target == "TODO"):
-        raise ValidationError(gettext("Change this task in the source module."))
+        # A process task is finished here and goes back to its pool from in progress; the engine settles
+        # cancelling and reopening.
+        process_move = (
+            task.source_type == "governance.processtoken"
+            and not task.is_terminal
+            and (target == "DONE" or (target == "TODO" and task.status == "IN_PROGRESS"))
+        )
+        if not process_move:
+            raise ValidationError(gettext("Change this task in the source module."))
+    from .adapters import source_transition_blocker
+
+    if blocker := source_transition_blocker(task, target, actor):
+        raise ValidationError(blocker)
     if target not in TERMINAL and task.project.status in {ProjectStatus.COMPLETED, ProjectStatus.CANCELLED}:
         raise ValidationError(gettext("Unable to reopen closed project task."))
     mode = policy["transitions"][task.status][target]

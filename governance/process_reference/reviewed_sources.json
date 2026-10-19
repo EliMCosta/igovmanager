@@ -789,10 +789,10 @@
     "work/services.py#create_task": "b4e00838038aa5e21fcc4070558c409fd2f5f7998adf8c866f4691fe435b2b6b",
     "work/services.py#emit_deadline_alerts": "27f8f4f651c476cbf4dfd238b5e47d2ad1b1b4ef01ab6948f03624e8b66449d9",
     "work/services.py#log_time": "7f3a32ec18ecc480f3be91a8e611b0bcd3582e566e2f0fc7aec5e6b512ea54e7",
-    "work/services.py#prepare_task_transition": "c61ec385f22f78f962214651593a74bbeb1358d7a8a3dfa1a396c3278213f46b",
-    "work/services.py#return_task_to_pool": "317c839d32b22c9cda11f2ba20c5840ee92a61a20668ab7f9c846f206d629a98",
+    "work/services.py#prepare_task_transition": "acfbde10704740900e5db21dd8fe0bcd1459eb8f9dd8ce729b8526dedfadcfaa",
+    "work/services.py#return_task_to_pool": "79363232037bc564f27fab396b9c9daab3a4d50582f49c7c195051f9e1c707aa",
     "work/services.py#toggle_checklist_item": "4d4da54e726dd3b0e83308ff01a6c68b279fb5058a3ce377b7f8fad15e9c3f61",
     "work/services.py#transition_task": "170fbe6071489f041c994ce8a893aa68b8b5aed42ccd856540a6c37644591429",
-    "work/task_workflow.py#evaluate_project_transition": "21fc6e30169f55491c1855fda191bc8fcf7753da0e5c69a70b5beeaba471ea24"
+    "work/task_workflow.py#evaluate_project_transition": "6bbe69482dc27f2071b8853bb477ea6cacbae9adf8ec320a3f898eac1901f957"
   }
 }
