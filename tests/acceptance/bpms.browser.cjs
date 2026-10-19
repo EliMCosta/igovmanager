@@ -70,12 +70,14 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await decision.selectOption({ label: 'Approved' });
       await execution.locator('[data-entry-id="govtic-evidence"] input').check();
       // The other user and manual tasks, by name and code; the test checks the saved model.
-      const archive = page.locator('[data-bpm-properties] [data-group-id="group-govtic-separation"]').getByLabel('Archive request (MT-0972)');
-      await archive.check();
-      await archive.uncheck();
-      await expect(archive).not.toBeChecked();
-      await archive.check();
-      await expect(archive).toBeChecked();
+      // The panel re-renders on each change: a fresh locator, and the new state awaited, before the next click.
+      const archive = () => page.locator('[data-bpm-properties] [data-group-id="group-govtic-separation"]').getByLabel('Archive request (MT-0972)');
+      await archive().click();
+      await expect(archive()).toBeChecked();
+      await archive().click();
+      await expect(archive()).not.toBeChecked();
+      await archive().click();
+      await expect(archive()).toBeChecked();
       // A task named by a responsibility follows it when it is renamed.
       const manual = page.locator('[data-bpm-canvas] [data-element-id="MT-0972"]');
       await select(manual, 'Manual Task');
