@@ -40886,6 +40886,7 @@
       "sources": [
         "governance/flow_types.py#ProcurementFlow",
         "governance/planning_value_models.py#PlanningProcurement",
+        "governance/services/bpms_engine.py#start_in_context",
         "governance/services/planning_assurance.py#procurement_issues",
         "governance/services/planning_assurance.py#require_procurement",
         "governance/services/planning_assurance.py#save_allocation",
@@ -41359,7 +41360,7 @@
       "level_label": "Activity",
       "parent": "procurement-flow",
       "operational_category": "MANAGEMENT",
-      "description": "Select an active matching template and target date, by default the term end of the contract the demand renews. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and copies every saved step into a real task with frozen predecessor codes and baseline dates.",
+      "description": "Select an active matching template and target date, by default the term end of the contract the demand renews; when procurements run on processes, the kind's default process starts instead, for a procurement of its unit line. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.",
       "purpose": "Start the configured flow",
       "inputs": "Eligible subject and active matching template",
       "outputs": "Running flow and frozen task steps",
@@ -41399,6 +41400,7 @@
       ],
       "sources": [
         "governance/flow_types.py#ProcurementFlow",
+        "governance/services/bpms_engine.py#start_in_context",
         "work/flows.py#start_run"
       ]
     },
@@ -41410,10 +41412,10 @@
       "level_label": "Task",
       "parent": "procurement-flow-start",
       "operational_category": "MANAGEMENT",
-      "description": "Select an active matching template and target date, by default the term end of the contract the demand renews. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and copies every saved step into a real task with frozen predecessor codes and baseline dates.",
+      "description": "Select an active matching template and target date, by default the term end of the contract the demand renews; when procurements run on processes, the kind's default process starts instead, for a procurement of its unit line. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.",
       "purpose": "Start the configured flow",
       "actor": "Procurement manager",
-      "instructions": "Select an active matching template and target date, by default the term end of the contract the demand renews. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and copies every saved step into a real task with frozen predecessor codes and baseline dates.",
+      "instructions": "Select an active matching template and target date, by default the term end of the contract the demand renews; when procurements run on processes, the kind's default process starts instead, for a procurement of its unit line. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Configured flow requested for a procurement.",
@@ -41437,7 +41439,8 @@
       ],
       "sources": [
         "work/flows.py#start_run",
-        "governance/flow_types.py#ProcurementFlow"
+        "governance/flow_types.py#ProcurementFlow",
+        "governance/services/bpms_engine.py#start_in_context"
       ],
       "element_id": "Activity_procurement_flow_start_start",
       "rules": [
@@ -42399,6 +42402,8 @@
         "governance/management_views/contracts.py#contract_renewal_request",
         "governance/management_views/contracts.py#instrument_create",
         "governance/models/contracts.py#Contract",
+        "governance/services/bpms_engine.py#start_in_context",
+        "governance/services/bpms_plan.py#context_start_alerts",
         "governance/services/contracts.py#close_contract",
         "governance/services/contracts.py#contract_next_action",
         "governance/services/contracts.py#contract_renewal_state",
@@ -42817,7 +42822,7 @@
       "level_label": "Activity",
       "parent": "contract-renewal",
       "operational_category": "MANAGEMENT",
-      "description": "Select an active matching template and target date, by default the term end. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and copies every saved step into a real task with frozen predecessor codes and baseline dates.",
+      "description": "Select an active matching template and target date, by default the term end; when contract renewals run on processes, the kind's default process starts instead, for a contract of its unit line. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.",
       "purpose": "Start the configured flow",
       "inputs": "Eligible subject and active matching template",
       "outputs": "Running flow and frozen task steps",
@@ -42857,6 +42862,7 @@
       ],
       "sources": [
         "governance/flow_types.py#ContractRenewalFlow",
+        "governance/services/bpms_engine.py#start_in_context",
         "work/flows.py#start_run"
       ]
     },
@@ -42868,10 +42874,10 @@
       "level_label": "Task",
       "parent": "contract-renewal-start",
       "operational_category": "MANAGEMENT",
-      "description": "Select an active matching template and target date, by default the term end. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and copies every saved step into a real task with frozen predecessor codes and baseline dates.",
+      "description": "Select an active matching template and target date, by default the term end; when contract renewals run on processes, the kind's default process starts instead, for a contract of its unit line. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.",
       "purpose": "Start the configured flow",
       "actor": "Contract manager",
-      "instructions": "Select an active matching template and target date, by default the term end. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and copies every saved step into a real task with frozen predecessor codes and baseline dates.",
+      "instructions": "Select an active matching template and target date, by default the term end; when contract renewals run on processes, the kind's default process starts instead, for a contract of its unit line. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Renew decision recorded inside the renewal window.",
@@ -42893,7 +42899,8 @@
       ],
       "sources": [
         "work/flows.py#start_run",
-        "governance/flow_types.py#ContractRenewalFlow"
+        "governance/flow_types.py#ContractRenewalFlow",
+        "governance/services/bpms_engine.py#start_in_context"
       ],
       "element_id": "Activity_contract_renewal_start_start",
       "rules": [
@@ -43176,7 +43183,7 @@
       "level_label": "Activity",
       "parent": "contract-renewal",
       "operational_category": "MANAGEMENT",
-      "description": "Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin, warn the designated people as the latest viable start approaches or passes.",
+      "description": "Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes.",
       "purpose": "Monitor renewal deadlines",
       "inputs": "Term, renewal decision and configured template duration",
       "outputs": "Deduplicated renewal alerts",
@@ -43251,6 +43258,7 @@
       "sources": [
         "governance/flow_types.py#ContractRenewalFlow",
         "governance/jobs.py#renewal_alerts",
+        "governance/services/bpms_plan.py#context_start_alerts",
         "governance/services/contracts.py#schedule_renewal_alerts",
         "work/flows.py#start_alerts",
         "work/jobs.py#flow_projections"
@@ -43300,10 +43308,10 @@
       "level_label": "Task",
       "parent": "contract-renewal-alerts",
       "operational_category": "MANAGEMENT",
-      "description": "In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin, warn the designated people as the latest viable start approaches or passes.",
+      "description": "In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes.",
       "purpose": "Monitor renewal deadlines",
       "actor": "Worker",
-      "instructions": "In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin, warn the designated people as the latest viable start approaches or passes.",
+      "instructions": "In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Daily schedule.",
@@ -43326,7 +43334,8 @@
       "sources": [
         "work/flows.py#start_alerts",
         "governance/flow_types.py#ContractRenewalFlow",
-        "work/jobs.py#flow_projections"
+        "work/jobs.py#flow_projections",
+        "governance/services/bpms_plan.py#context_start_alerts"
       ],
       "element_id": "Activity_contract_renewal_alerts_latest",
       "rules": [

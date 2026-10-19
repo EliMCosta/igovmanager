@@ -195,6 +195,8 @@
     "governance/management_views/contracts.py#contract_renewal_request": "1df15ec40c2d236b8f712f4c3e5987bf1d8d1af9e6eec814e474cab53179cf23",
     "governance/management_views/contracts.py#instrument_create": "25568df5bf4ebc765de0b46bff13b79e8766e9403146b39a660c549900a35fe5",
     "governance/models/contracts.py#Contract": "658c70278b2674082b8e2510e0efdd4c5c6c952c88b612a9ddfbc95c964fa9b8",
+    "governance/services/bpms_engine.py#start_in_context": "d8825ffbf3f99b09d915f06493bf204ce7ab55f20897f517842bb41365d6c2dd",
+    "governance/services/bpms_plan.py#context_start_alerts": "8677f46cfef4dc1915141e9504ed3e34a1eb29c42f84e2d84ccccdd31642a091",
     "governance/services/contracts.py#close_contract": "889a19d8a1fe8c13822dc2653c385cdcbabaa9d971d9cfde276917216e3882b7",
     "governance/services/contracts.py#contract_next_action": "61e8826b3d40ff30b6c2a6d0e8255546c4f8deac01fda250badbfa36010bf1e8",
     "governance/services/contracts.py#contract_renewal_state": "3bceb52dbce08c7407f328e30bfde3320fdd113656ff3c9b4571970e77e8c105",
@@ -521,6 +523,7 @@
   "procurement-flow": {
     "governance/flow_types.py#ProcurementFlow": "bea0c3d2ab11264545e116ae2a0981c80e80c5419bc6e52cc8f4530c3772c9fb",
     "governance/planning_value_models.py#PlanningProcurement": "864d3e72ba30b875d4707f321deab719025306cd2faf643bae1df7e7c6e5b350",
+    "governance/services/bpms_engine.py#start_in_context": "d8825ffbf3f99b09d915f06493bf204ce7ab55f20897f517842bb41365d6c2dd",
     "governance/services/planning_assurance.py#procurement_issues": "4d4de992b82fcda3f8309c474638ffeb1bae3da3c1c86d820891e92de8cef489",
     "governance/services/planning_assurance.py#require_procurement": "7240daff3ce73e68a8a58281db068c53b5e6c18c47cf29ae4bd933934fe4cb4d",
     "governance/services/planning_assurance.py#save_allocation": "304447ca33e3fca49561077394261293749037e8ebfcac39395487eccffb49ab",

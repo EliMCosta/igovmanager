@@ -81,7 +81,7 @@
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_start" name="Start the configured flow" calledElement="Process_contract-renewal-start">
-      <bpmn:documentation>Select an active matching template and target date, by default the term end. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and copies every saved step into a real task with frozen predecessor codes and baseline dates.</bpmn:documentation>
+      <bpmn:documentation>Select an active matching template and target date, by default the term end; when contract renewals run on processes, the kind's default process starts instead, for a contract of its unit line. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.</bpmn:documentation>
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:callActivity>
@@ -146,7 +146,7 @@
       </bpmn:timerEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_alerts" name="Monitor renewal deadlines" calledElement="Process_contract-renewal-alerts">
-      <bpmn:documentation>Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin, warn the designated people as the latest viable start approaches or passes.</bpmn:documentation>
+      <bpmn:documentation>Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes.</bpmn:documentation>
       <bpmn:incoming>Flow_20</bpmn:incoming>
       <bpmn:outgoing>Flow_21</bpmn:outgoing>
     </bpmn:callActivity>
@@ -232,7 +232,7 @@
     <bpmn:participant id="contract-renewal-start__Pool" name="Start the configured flow" processRef="Process_contract-renewal-start" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-start" isExecutable="false">
-    <bpmn:documentation>Select an active matching template and target date, by default the term end. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and copies every saved step into a real task with frozen predecessor codes and baseline dates.</bpmn:documentation>
+    <bpmn:documentation>Select an active matching template and target date, by default the term end; when contract renewals run on processes, the kind's default process starts instead, for a contract of its unit line. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.</bpmn:documentation>
     <bpmn:laneSet id="contract-renewal-start__LaneSet">
       <bpmn:lane id="contract-renewal-start__Lane_0" name="Contract manager">
         <bpmn:flowNodeRef>contract-renewal-start__Event_begin</bpmn:flowNodeRef>
@@ -245,7 +245,7 @@
       <bpmn:outgoing>contract-renewal-start__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="contract-renewal-start__Activity_contract_renewal_start_start" name="Start a saved template">
-      <bpmn:documentation>Select an active matching template and target date, by default the term end. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and copies every saved step into a real task with frozen predecessor codes and baseline dates.</bpmn:documentation>
+      <bpmn:documentation>Select an active matching template and target date, by default the term end; when contract renewals run on processes, the kind's default process starts instead, for a contract of its unit line. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection.</bpmn:documentation>
       <bpmn:incoming>contract-renewal-start__Flow_1</bpmn:incoming>
       <bpmn:outgoing>contract-renewal-start__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -344,7 +344,7 @@
     <bpmn:participant id="contract-renewal-alerts__Pool" name="Monitor renewal deadlines" processRef="Process_contract-renewal-alerts" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-alerts" isExecutable="false">
-    <bpmn:documentation>Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin, warn the designated people as the latest viable start approaches or passes.</bpmn:documentation>
+    <bpmn:documentation>Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes.</bpmn:documentation>
     <bpmn:laneSet id="contract-renewal-alerts__LaneSet">
       <bpmn:lane id="contract-renewal-alerts__Lane_0" name="Worker">
         <bpmn:flowNodeRef>contract-renewal-alerts__Event_start</bpmn:flowNodeRef>
@@ -365,7 +365,7 @@
       <bpmn:outgoing>contract-renewal-alerts__Flow_3</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:serviceTask id="contract-renewal-alerts__Activity_contract_renewal_alerts_latest" name="Issue latest flow start alerts">
-      <bpmn:documentation>In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin, warn the designated people as the latest viable start approaches or passes.</bpmn:documentation>
+      <bpmn:documentation>In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes.</bpmn:documentation>
       <bpmn:incoming>contract-renewal-alerts__Flow_4</bpmn:incoming>
       <bpmn:outgoing>contract-renewal-alerts__Flow_5</bpmn:outgoing>
     </bpmn:serviceTask>

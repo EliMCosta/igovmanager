@@ -63510,8 +63510,8 @@ msgid "The authorization limits the procurement to the approved scope; a catalog
 msgstr "La autorización limita la contratación al alcance aprobado; un catálogo que ya atiende la necesidad bloquea una contratación duplicada."
 
 msgctxt "process reference"
-msgid "Select an active matching template and target date, by default the term end of the contract the demand renews. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and copies every saved step into a real task with frozen predecessor codes and baseline dates."
-msgstr "Seleccione una plantilla activa compatible y la fecha objetivo, por defecto el fin de la vigencia del contrato que la demanda renueva. GovTIC bloquea la contratación, rechaza una contratación cancelada o un segundo flujo en curso y copia cada paso guardado a una tarea real con códigos predecesores y fechas de línea base congelados."
+msgid "Select an active matching template and target date, by default the term end of the contract the demand renews; when procurements run on processes, the kind's default process starts instead, for a procurement of its unit line. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection."
+msgstr "Seleccione una plantilla activa compatible y la fecha objetivo, por defecto el fin de la vigencia del contrato que la demanda renueva; cuando las contrataciones se ejecutan en procesos, se inicia en su lugar el proceso predeterminado del tipo, para una contratación de su línea de unidades. GovTIC bloquea la contratación, rechaza una contratación cancelada o un segundo flujo en curso y convierte cada paso en una tarea real: los de una plantilla con códigos predecesores y fechas de línea base congelados, los de un proceso fechados por su proyección."
 
 msgctxt "process reference"
 msgid "Configured flow requested for a procurement."
@@ -63894,8 +63894,8 @@ msgid "Approved recent evaluation available for the decision."
 msgstr "Evaluación reciente aprobada disponible para la decisión."
 
 msgctxt "process reference"
-msgid "Select an active matching template and target date, by default the term end. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and copies every saved step into a real task with frozen predecessor codes and baseline dates."
-msgstr "Seleccione una plantilla activa compatible y la fecha objetivo, por defecto el fin de la vigencia. GovTIC rechaza un segundo flujo en curso, marca el contrato como en renovación al fijar su fecha de inicio de la renovación y copia cada paso guardado a una tarea real con códigos predecesores y fechas de línea base congelados."
+msgid "Select an active matching template and target date, by default the term end; when contract renewals run on processes, the kind's default process starts instead, for a contract of its unit line. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task: a template's with frozen predecessor codes and baseline dates, a process's dated by its projection."
+msgstr "Seleccione una plantilla activa compatible y la fecha objetivo, por defecto el fin de la vigencia; cuando las renovaciones de contrato se ejecutan en procesos, se inicia en su lugar el proceso predeterminado del tipo, para un contrato de su línea de unidades. GovTIC rechaza un segundo flujo en curso, marca el contrato como en renovación al fijar su fecha de inicio de la renovación y convierte cada paso en una tarea real: los de una plantilla con códigos predecesores y fechas de línea base congelados, los de un proceso fechados por su proyección."
 
 msgctxt "process reference"
 msgid "Renew decision recorded inside the renewal window."
@@ -63922,8 +63922,8 @@ msgid "Running flow and cancellation reason; contract update permission in the c
 msgstr "Flujo en curso y motivo de la cancelación; permiso de actualización de contratos en la unidad del contrato."
 
 msgctxt "process reference"
-msgid "Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin, warn the designated people as the latest viable start approaches or passes."
-msgstr "Cada día, para los contratos activos con vigencia fechada, salvo los decididos a no renovar sin nueva contratación cuya vigencia aún no terminó, notifique al gestor, al fiscal y al fiscal suplente vigentes cuando la vigencia pasa por cada día de alerta configurado y después de que termina. En el trabajo diario de flujos, para los contratos activos sin decisión o decididos a renovar, sin inicio de renovación y cuya vigencia termina dentro de la duración y el margen de la plantilla predeterminada, avise a las personas designadas cuando el último inicio viable se acerca o pasa."
+msgid "Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes."
+msgstr "Cada día, para los contratos activos con vigencia fechada, salvo los decididos a no renovar sin nueva contratación cuya vigencia aún no terminó, notifique al gestor, al fiscal y al fiscal suplente vigentes cuando la vigencia pasa por cada día de alerta configurado y después de que termina. En el trabajo diario de flujos, para los contratos activos sin decisión o decididos a renovar, sin inicio de renovación y cuya vigencia termina dentro de la duración y el margen de la plantilla predeterminada (cuando las renovaciones de contrato se ejecutan en procesos, en la proyección diaria del cronograma de procesos, dentro del camino más largo de pasos y el margen de seguridad del proceso predeterminado), avise a las personas designadas cuando el último inicio viable se acerca o pasa."
 
 msgctxt "process reference"
 msgid "Daily job?"
@@ -63970,8 +63970,8 @@ msgid "Alerts never record a decision or start a flow."
 msgstr "Las alertas nunca registran una decisión ni inician un flujo."
 
 msgctxt "process reference"
-msgid "In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin, warn the designated people as the latest viable start approaches or passes."
-msgstr "En el trabajo diario de flujos, para los contratos activos sin decisión o decididos a renovar, sin inicio de renovación y cuya vigencia termina dentro de la duración y el margen de la plantilla predeterminada, avise a las personas designadas cuando el último inicio viable se acerca o pasa."
+msgid "In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin (when contract renewals run on processes, in the daily process schedule projection, within the default process's longest path of steps and safety margin), warn the designated people as the latest viable start approaches or passes."
+msgstr "En el trabajo diario de flujos, para los contratos activos sin decisión o decididos a renovar, sin inicio de renovación y cuya vigencia termina dentro de la duración y el margen de la plantilla predeterminada (cuando las renovaciones de contrato se ejecutan en procesos, en la proyección diaria del cronograma de procesos, dentro del camino más largo de pasos y el margen de seguridad del proceso predeterminado), avise a las personas designadas cuando el último inicio viable se acerca o pasa."
 
 msgctxt "process reference"
 msgid "Default renewal template and contract terms"
