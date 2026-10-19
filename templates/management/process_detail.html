@@ -19,7 +19,7 @@
   </div>
 </header>
 <nav class="flex flex-wrap gap-4 mb-4" aria-label="{% translate "Process sections" %}">
-  <a href="#overview">{% translate "Overview" %}</a><a href="#hierarchy">{% translate "Hierarchy" %}</a><a href="#alignment">{% translate "Alignment" %}</a><a href="#supporting-workflows">{% translate "Supporting GovTIC workflows (association)" %}</a>{% if reference_document %}<a href="#reference-documentation">{% translate "Workflow documentation" %}</a>{% endif %}<a href="#monitoring">{% translate "Continuous monitoring" %}</a><a href="#execution">{% translate "Execution" %}</a><a href="#improvement">{% translate "Improvement" %}</a><a href="#relationships">{% translate "Relationships" %}</a>
+  <a href="#overview">{% translate "Overview" %}</a><a href="#model">{% translate "Model" %}</a><a href="#versions">{% translate "Versions" %}</a><a href="#execution">{% translate "Execution" %}</a><a href="#monitoring">{% translate "Continuous monitoring" %}</a><a href="#improvement">{% translate "Improvement" %}</a><a href="#hierarchy">{% translate "Hierarchy" %}</a><a href="#alignment">{% translate "Alignment" %}</a><a href="#supporting-workflows">{% translate "Supporting GovTIC workflows (association)" %}</a>{% if reference_document %}<a href="#reference-documentation">{% translate "Workflow documentation" %}</a>{% endif %}<a href="#relationships">{% translate "Relationships" %}</a>
 </nav>
 {% if not can_edit %}
 <p class="text-muted mb-4">{% translate "Read-only access. Process changes require permission in the responsible unit; ownership alone does not grant access." %}</p>
@@ -38,14 +38,6 @@
     </div>
     <div><dt>{% translate "Criticality" %}</dt><dd>{{ process.get_criticality_display }}</dd></div>
     <div><dt>{% translate "Lifecycle" %}</dt><dd>{{ process.get_lifecycle_display }}</dd></div>
-    <div>
-      <dt>{% translate "Version in force" %}</dt>
-      <dd>{% if adoption %}{% with version=adoption.revision.release_version %}{% if version %}{% module_link "management:release-record" %}<a href="{% scope_link %}{% url 'management:release-record' 'versions' version.pk %}{% endscope_link %}" title="{{ adoption.evidence }}">{{ adoption.revision.semver|record_code }}</a>{% endmodule_link %}{% else %}<span title="{{ adoption.evidence }}">{{ adoption.revision.semver|record_code }}</span>{% endif %}{% endwith %} · {{ adoption.created_at|date:"SHORT_DATE_FORMAT" }} · {{ adoption.accepted_by.get_full_name|default:adoption.accepted_by.username }}{% else %}—{% endif %}</dd>
-    </div>
-    <div>
-      <dt>{% translate "Goes live through" %}</dt>
-      <dd>{% if critical %}{% translate "Normal change and release" %}{% else %}{% translate "Owner adoption" %}{% endif %}</dd>
-    </div>
     <div>
       <dt>{% translate "Last revision" %}</dt>
       <dd>{{ process.last_review|date:"SHORT_DATE_FORMAT"|default:"—" }}</dd>
@@ -83,6 +75,17 @@
     </section>
   </div>
 </div>
+{% include "management/_process_model.html" %}
+{% include "management/_process_versions.html" %}
+{% include "management/_process_execution.html" %}
+{% include "management/_process_monitoring.html" %}
+<section id="improvement" class="panel mb-4">
+  <div class="panel-heading">
+    <h2>{% translate "Improvement" %}</h2>
+    {% if can_create %}{% module_link "management:bpm-start" hide %}{% if open_cycle %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-cycle' open_cycle.pk %}{% endscope_link %}">{% translate "Continue current improvement" %}</a>{% else %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-start' process.pk %}{% endscope_link %}">{% translate "Start improvement" %}</a>{% endif %}{% endmodule_link %}{% endif %}
+  </div>
+  {% include "management/_process_improvement_summary.html" %}
+</section>
 <section id="hierarchy" class="panel mb-4">
   <h2>{% translate "Process classification hierarchy" %}</h2>
   <dl class="detail-grid">
@@ -123,15 +126,6 @@
   </ul>
 </section>
 {% if reference_document %}{% include "management/_process_reference_document.html" %}{% else %}{% include "management/_process_reference_templates.html" %}{% endif %}
-{% include "management/_process_monitoring.html" %}
-{% include "management/_process_execution.html" %}
-<section id="improvement" class="panel mb-4">
-  <div class="panel-heading">
-    <h2>{% translate "Improvement" %}</h2>
-    {% if can_create %}{% module_link "management:bpm-start" hide %}{% if open_cycle %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-cycle' open_cycle.pk %}{% endscope_link %}">{% translate "Continue current improvement" %}</a>{% else %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-start' process.pk %}{% endscope_link %}">{% translate "Start improvement" %}</a>{% endif %}{% endmodule_link %}{% endif %}
-  </div>
-  {% include "management/_process_improvement_summary.html" %}
-</section>
 <section id="relationships" aria-labelledby="relationships-heading">
   <h2 id="relationships-heading" class="mb-4">{% translate "Relationships" %}</h2>
 <div class="grid grid-cols-12 gap-4 mb-4">
@@ -204,4 +198,4 @@
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}
-{% block scripts %}{% if reference_document.xml %}<script src="{% static 'vendor/bpm-editor.js' %}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if reference_document.xml or steps_model.viewer %}<script src="{% static 'vendor/bpm-editor.js' %}" defer></script>{% endif %}{% endblock %}

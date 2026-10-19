@@ -10,6 +10,10 @@
       <dt>{% translate "Deployment in force" %}</dt>
       <dd>{% if bpms.live %}{% module_link "management:bpm-model" %}<a href="{% scope_link %}{% url 'management:bpm-model' bpms.live.revision_id %}{% endscope_link %}">{{ bpms.live.revision.semver|record_code }}</a>{% endmodule_link %}{% else %}—{% endif %}</dd>
     </div>
+    {% if bpms.live or bpms.pilot %}<div>
+      <dt>{% translate "Running instances" %}</dt>
+      <dd>{% module_link "management:process-instance-list" %}<a href="{% scope_link %}{% url 'management:process-instance-list' %}?process={{ process.pk }}{% endscope_link %}">{{ bpms.running }}</a>{% endmodule_link %}</dd>
+    </div>{% endif %}
     {% if bpms.project_use %}<div>
       <dt>{% translate "Available for projects" %}</dt>
       <dd>{{ bpms.live.project_use|yesno:_("Yes,No") }}

@@ -1,0 +1,70 @@
+{% extends "management/base.html" %}
+{% load i18n static govtic %}
+{% block title %}{% translate "Steps" %} · {{ process.name }}{% endblock %}
+{% block content %}
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ process.code|record_code }} · {% if draft.cycle.light %}{% translate "Simplified edit" %}{% else %}{% translate "Improvement" %}{% endif %} · {{ draft.semver|record_code }}</span>
+    <h1>{% blocktranslate with name=process.name %}Steps of {{ name }}{% endblocktranslate %}</h1>
+    <p class="page-header-description">{% translate "Each step becomes a task when the process runs. Durations are working days of the institutional calendar." %}</p>
+  </div>
+  <div class="page-header-actions">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-detail' process.pk %}#versions{% endscope_link %}">{% translate "Back to process" %}</a>
+    {% module_link "management:bpm-model" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-model' draft.pk %}{% endscope_link %}">{% translate "Open in modeler" %}</a>{% endmodule_link %}
+  </div>
+</header>
+{% if problems %}
+<section class="panel mb-4" aria-labelledby="not-steps-title">
+  <h2 id="not-steps-title">{% translate "This model is not a list of steps, so it is edited in the modeler:" %}</h2>
+  <ul>{% for problem in problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if formset %}
+<form method="post" class="panel mb-4" novalidate data-track-unsaved>{% csrf_token %}
+  <input type="hidden" name="operation" value="save"><input type="hidden" name="version" value="{{ draft.version }}">
+  {% if error %}<div data-error-message class="ui-alert ui-alert-danger mb-4" role="alert">{{ error }}</div>{% endif %}
+  {% if rearranged %}<p class="ui-alert ui-alert-warning mb-4">{% translate "Saving here rearranges the diagram." %} {% translate "The model was last drawn in the modeler; its steps and codes are kept." %}</p>{% endif %}
+  <h2 class="text-base">{% translate "Steps" %}</h2>
+  <p class="text-sm text-muted">{% translate "Steps are numbered in the order of the rows. A step that depends on several steps waits for all of them; several steps that depend on the same step run side by side. Empty extra rows are ignored; save to get more rows." %}</p>
+  {{ formset.management_form }}{% if formset.non_form_errors %}
+  <div data-error-message class="ui-alert ui-alert-danger" role="alert">{{ formset.non_form_errors }}</div>
+  {% endif %}
+  {% for row in formset %}
+  <section class="border rounded p-4 mb-4" aria-labelledby="{{ row.prefix }}-legend">
+    <h3 class="text-sm" id="{{ row.prefix }}-legend">{% blocktranslate with number=forloop.counter %}Step {{ number }}{% endblocktranslate %}{% if row.initial.code %} · {{ row.initial.name }} <span class="text-muted">{{ process.code }}.{{ row.initial.code }}</span>{% elif not row.initial %} · {% translate "New step" %}{% endif %}</h3>
+    {% include "management/_form_fields.html" with form=row %}
+  </section>
+  {% endfor %}
+  <hr>
+  <h2 class="text-base">{% translate "Responsibilities" %}</h2>
+  <p class="text-sm text-muted">{% translate "People chosen by whoever starts the process, from a default pool. After saving, a step can name one as its performer." %}</p>
+  {{ responsibility_formset.management_form }}
+  {% for row in responsibility_formset %}
+  <section class="border rounded p-4 mb-4" aria-labelledby="{{ row.prefix }}-legend">
+    <h3 class="text-sm" id="{{ row.prefix }}-legend">{% if row.initial.name %}{{ row.initial.name }}{% else %}{% translate "New responsibility" %}{% endif %}</h3>
+    {% include "management/_form_fields.html" with form=row %}
+  </section>
+  {% endfor %}
+  <div class="form-actions-sticky">
+    <button class="ui-button ui-button-primary">{% translate "Save" %}</button><span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
+  </div>
+</form>
+{% else %}
+<section class="panel mb-4" aria-labelledby="steps-title">
+  <h2 id="steps-title">{% translate "Steps" %}</h2>
+  {% include "management/_process_steps_table.html" with labelled_by="steps-title" %}
+</section>
+{% endif %}
+{% if compile_problems %}
+<section class="panel mb-4" aria-labelledby="steps-problems-title">
+  <h2 id="steps-problems-title">{% translate "Problems in the saved model" %}</h2>
+  <ul>{% for problem in compile_problems %}<li>{{ problem.text }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+<section class="panel mb-4" aria-labelledby="preview-title">
+  <h2 id="preview-title">{% translate "Diagram of the saved steps" %}</h2>
+  {% include "management/_process_model_viewer.html" with viewer=editor_config %}
+</section>
+{% endblock %}
+{% block local_navigation %}{% endblock %}
+{% block scripts %}<script src="{% static 'vendor/bpm-editor.js' %}" defer></script>{% endblock %}

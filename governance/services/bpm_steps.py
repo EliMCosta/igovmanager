@@ -369,3 +369,16 @@ def _diagram(root, process_id, kinds, flow_order, flows):
         edge = ET.SubElement(plane, "bpmndi:BPMNEdge", {"id": f"{ident}_di", "bpmnElement": ident})
         for x, y in points:
             ET.SubElement(edge, "di:waypoint", {"x": str(x), "y": str(y)})
+
+
+def rearranged(xml):
+    """Whether saving the steps of ``xml`` as they are would move its shapes: a diagram drawn in the modeler.
+    False for a model that is not a list of steps (the steps editor does not save it)."""
+    steps, responsibilities, problems, frame = steps_from_xml(xml)
+    if problems:
+        return False
+    process = fromstring(xml, forbid_dtd=True).find(f"{{{BPMN}}}process")
+    again = xml_from_steps(
+        steps, responsibilities, process_code=process.get("id", ""), name=process.get("name", ""), frame=frame
+    )
+    return _places(again) != _places(xml)

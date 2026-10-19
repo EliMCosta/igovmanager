@@ -155,7 +155,8 @@ if (root) {
         if (source) source.value = data.xml;
       } else if (source && !dirty) source.value = xml;
       modeler.get('linting').update();
-      announce(dirty ? root.dataset.unsaved : root.dataset.saved);
+      // A notice of the server's, such as a model no longer edited as steps, follows the saved message.
+      announce(dirty ? root.dataset.unsaved : [root.dataset.saved, data.notice].filter(Boolean).join(' '));
       return !dirty;
     } catch (error) { announce(`${root.dataset.failed} ${error.message}`, true); return false; }
     finally { busy = false; saveButton.disabled = !dirty; }

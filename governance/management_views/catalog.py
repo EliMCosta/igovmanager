@@ -3,9 +3,11 @@ from __future__ import annotations
 from collections import defaultdict
 from uuid import UUID
 
+from django import forms
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import (
     Prefetch,
@@ -494,10 +496,28 @@ def process_create(request: HttpRequest) -> HttpResponse:
         form.initial.update(parent=parent.pk, unit=parent.unit_id)
         if parent.classification_level:
             form.initial["classification_level"] = levels[levels.index(parent.classification_level) + 1]
+    form.fields["define_steps"] = forms.BooleanField(
+        label=gettext_lazy("Define steps now"),
+        required=False,
+        initial=True,
+        help_text=gettext_lazy(
+            "Opens the steps editor: who does what, in which order, and how long it takes."
+        ),
+        widget=forms.CheckboxInput(attrs={"class": "ui-choice"}),
+    )
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             process = form.save()
         messages.success(request, gettext("Process created."))
+        if form.cleaned_data["define_steps"]:
+            from governance.services import bpm
+
+            try:
+                bpm.steps_draft(request.user, process)
+            except (ValidationError, PermissionDenied) as exc:
+                messages.error(request, " ".join(getattr(exc, "messages", None) or [str(exc)]))
+            else:
+                return redirect("management:process-steps", pk=process.pk)
         return redirect("management:process-detail", pk=process.pk)
     return render(
         request,
@@ -589,11 +609,21 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
         }
         for row in workflow_documents(process)
     ]
+    from governance.management_views.process_steps import model_context
+
+    adoption = (
+        ProcessBaselineAdoption.objects.filter(process=process)
+        .select_related("revision", "accepted_by")
+        .first()
+        if baseline
+        else None
+    )
     return render(
         request,
         "management/process_detail.html",
         {
             **process_monitoring.workspace(request.user, process),
+            **model_context(request.user, process, cycles, adoption, can_edit),
             **execution_context(request.user, process),
             **(
                 document_context(process.reference_snapshot, request, process)
@@ -628,11 +658,7 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
             and process.classification_level != ITProcess.ClassificationLevel.TASK,
             "can_edit": can_edit,
             "critical": critical,
-            "adoption": ProcessBaselineAdoption.objects.filter(process=process)
-            .select_related("revision", "accepted_by")
-            .first()
-            if baseline
-            else None,
+            "adoption": adoption,
             "lifecycle_targets": lifecycle_targets if can_edit else [],
             "lifecycle_url": reverse("management:process-lifecycle", args=[process.pk]),
             "ask_retirement_change": critical and process.lifecycle == Lifecycle.RETIRING,

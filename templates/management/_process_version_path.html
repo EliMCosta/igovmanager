@@ -1,0 +1,1 @@
+{% load i18n %}{% if revision.approved_by_id == revision.submitted_by_id %}{% translate "Published by the owner" %}{% else %}{% translate "Independent review" %}{% endif %}

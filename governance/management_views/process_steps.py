@@ -1,0 +1,417 @@
+"""A simplified process managed from its page: its model as a list of steps, its versions and their
+publication by the owner (``bpm.steps_draft``, ``save_steps``, ``publish``, ``request_publication``)."""
+
+import re
+
+from django import forms
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.forms import formset_factory
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.text import slugify
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+from django.views.decorators.http import require_http_methods
+
+from core.permissions import scope_queryset
+from governance.bpm_models import ProcessBaselineAdoption
+from governance.models import ITProcess
+from governance.services import bpm, bpm_steps, bpms_compile, bpms_summary
+from governance.services.bpmn_ids import display_code
+from work.forms import StyledFormMixin
+
+# Step numbers (their row) or codes; blank: the row before; "-": right after the start (flows' convention).
+PREDECESSORS_HELP = gettext_lazy(
+    'Step numbers or codes separated by commas. Blank: previous step. "-": starts with the process.'
+)
+
+
+def current_draft(user, process):
+    """The draft TO BE ``bpm.steps_draft`` would edit, if there is one already: that of the open improvement
+    or simplified edit, while it is in analysis or design."""
+    cycle = bpm.visible(user).filter(process=process).exclude(state__in=bpm.TERMINAL).first()
+    if cycle is None or cycle.state not in {"ANALYZE", "DESIGN"}:
+        return None
+    return cycle.revisions.filter(purpose="TO_BE", state="DRAFT").order_by("-created_at").first()
+
+
+def step_rows(process, xml):
+    """(rows, responsibilities, problems) of a model as the steps table reads it: who performs each step, its
+    unit and duration in words, the steps it follows and its rules; the problems say why it is not a list of
+    steps."""
+    steps, responsibilities, problems, _frame = bpm_steps.steps_from_xml(xml)
+    graph = bpms_compile.compiled(xml, unit=None)[0] if steps else None
+    names = bpms_summary.record_names(graph) if graph else {}
+    by_code = {step["code"]: (number, step["name"]) for number, step in enumerate(steps, 1)}
+    rows = []
+    for number, step in enumerate(steps, 1):
+        decision = step["decision"]
+        rows.append(
+            {
+                "number": number,
+                "ident": step["code"],
+                "code": display_code(process, step["code"]),
+                "name": step["name"],
+                "performer": _("Who starts")
+                if step["performer"] == "starter"  # as the editor offers it
+                else bpms_summary.performer_text(step["performer"], names) or "—",
+                "unit": names["unit"].get(step["unit"], step["unit"]) if step["unit"] else _("Process unit"),
+                "duration": bpms_summary.WORKING_DAYS % {"count": step["duration"]}
+                if step["duration"] is not None
+                else "—",
+                "after": [by_code.get(code, (code, code)) for code in step["predecessors"]],
+                "decision": names["field"].get((step["template"], decision), decision) if decision else "",
+                "evidence": step["evidence_required"],
+                "separate_from": [by_code.get(code, (code, code))[1] for code in step["separate_from"]],
+            }
+        )
+    return rows, responsibilities, problems
+
+
+def model_context(user, process, cycles, adoption, can_edit):
+    """The process page's #model and #versions sections: the draft (else the version in force) as steps or
+    why it isn't a list of steps, and what the user may do with the draft."""
+    draft = current_draft(user, process)
+    shown = draft or (adoption.revision if adoption else None)
+    context = {"draft": draft, "shown": shown, "can_edit": can_edit}
+    if shown:
+        context["rows"], _responsibilities, context["problems"] = step_rows(process, shown.xml)
+        # A model that is not a list of steps is drawn; a reference process's page already draws its own.
+        if context["problems"] and not process.reference_key:
+            context["viewer"] = {"xml": shown.xml, "editable": False}
+    if draft:
+        cycle = draft.cycle
+        context["author"] = bpm._may(user, cycle, "update")
+        context["owner"] = user.pk == process.owner_id
+        if context["author"] or context["owner"]:
+            context["reasons"] = bpm.publish_eligibility(user, draft)
+    adoptions = ProcessBaselineAdoption.objects.filter(process=process, revision__cycle__in=cycles)
+    context["history"] = adoptions.select_related("revision", "accepted_by")
+    return {"steps_model": context}
+
+
+class StepForm(StyledFormMixin, forms.Form):
+    code = forms.CharField(required=False, widget=forms.HiddenInput)
+    due_in = forms.CharField(required=False, widget=forms.HiddenInput)  # as the model writes it
+    name = forms.CharField(label=gettext_lazy("Step"), max_length=200)
+    performer = forms.ChoiceField(label=gettext_lazy("Performer"))
+    unit = forms.ChoiceField(label=gettext_lazy("Unit"), required=False)
+    duration = forms.IntegerField(
+        label=gettext_lazy("Planned duration (working days)"), min_value=0, required=False
+    )
+    due_days = forms.IntegerField(
+        label=gettext_lazy("Due in (working days)"),
+        min_value=0,
+        required=False,
+        help_text=gettext_lazy("The deadline of the step's task. Optional."),
+    )
+    predecessors = forms.CharField(
+        label=gettext_lazy("Depends on"), required=False, max_length=400, help_text=PREDECESSORS_HELP
+    )
+    template = forms.ChoiceField(label=gettext_lazy("Task template"), required=False)
+    decision = forms.ChoiceField(label=gettext_lazy("Decision field"), required=False)
+    separate_from = forms.MultipleChoiceField(
+        label=gettext_lazy("Someone other than who performed"), required=False
+    )
+    evidence_required = forms.BooleanField(label=gettext_lazy("Evidence required"), required=False)
+    description = forms.CharField(
+        label=gettext_lazy("Description"), required=False, widget=forms.Textarea(attrs={"rows": 2})
+    )
+
+    def __init__(self, *args, choices, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("performer", "unit", "template", "decision"):
+            self.fields[name].choices = choices[name]
+        code = self.initial.get("code")
+        self.fields["separate_from"].choices = [row for row in choices["steps"] if row[0] != code]
+        self.fields["separate_from"].widget.attrs["size"] = 3
+        self.fields_by_template = choices["fields_by_template"]
+        self._style_fields()
+
+    def clean(self):
+        cleaned = super().clean()
+        template, decision = cleaned.get("template"), cleaned.get("decision")
+        if decision and decision not in self.fields_by_template.get(template, ()):
+            self.add_error("decision", _("Choose a choice field of the step's task template."))
+        return cleaned
+
+
+class ResponsibilityForm(StyledFormMixin, forms.Form):
+    key = forms.CharField(required=False, widget=forms.HiddenInput)
+    name = forms.CharField(label=gettext_lazy("Responsibility"), max_length=200)
+    default = forms.ChoiceField(label=gettext_lazy("Default pool"), required=False)
+
+    def __init__(self, *args, choices, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["default"].choices = choices["pools"]
+        self._style_fields()
+
+    def clean(self):
+        cleaned = super().clean()
+        if not cleaned.get("key") and cleaned.get("name"):  # from the name, once: performers name the key
+            key = re.sub(r"[^a-z0-9]+", "_", slugify(cleaned["name"])).strip("_")
+            cleaned["key"] = key if key[:1].isalpha() else f"r_{key}"
+        return cleaned
+
+
+StepFormSet = formset_factory(StepForm, extra=2, can_delete=True)
+ResponsibilityFormSet = formset_factory(ResponsibilityForm, extra=1, can_delete=True)
+
+
+def editor_choices(user, process, steps, responsibilities):
+    """The choices of the editor's selects, from what the modeler's Execution properties offer."""
+    from governance.bpm_views import execution_choices
+
+    offered = execution_choices(user, process)
+    templates = offered["templates"]
+    fields = offered["fields"]
+    choice_fields = {
+        template: [(key, label) for key, label, kind, _options in rows if kind == "CHOICE"]
+        for template, rows in fields.items()
+    }
+    names = dict(templates)
+    performers = [
+        ("", _("Select…")),
+        (
+            _("In the process"),
+            [("starter", _("Who starts")), ("owner", _("Process owner"))]
+            + [
+                (f"binding:{item['key']}", _("Set when starting · {name}").format(name=item["name"]))
+                for item in responsibilities
+            ],
+        ),
+        (_("People"), [(f"user:{pk}", label) for pk, label in offered["users"]]),
+        (_("Role pools"), [(f"role:{pk}", label) for pk, label in offered["task_roles"]]),
+        (_("Capability pools"), [(f"capability:{code}", label) for code, label in offered["capabilities"]]),
+    ]
+    known = {value for _group, rows in performers[1:] for value, _label in rows}
+    # A performer the model names that is not offered (an expression, someone who left) stays as it is.
+    kept = sorted(
+        {step["performer"] for step in steps if step["performer"] and step["performer"] not in known}
+    )
+    if kept:
+        performers.append((_("Current"), [(value, value) for value in kept]))
+    pools = [("", _("None"))] + [
+        (f"role:{pk}", f"{_('Role')} · {label}") for pk, label in offered["task_roles"]
+    ]
+    pools += [
+        (f"capability:{code}", f"{_('Capability')} · {label}") for code, label in offered["capabilities"]
+    ]
+    return {
+        "performer": performers,
+        "unit": [("", _("Process unit")), *map(tuple, offered["units"])],
+        "template": [("", _("None")), *map(tuple, templates)],
+        "decision": [("", _("None"))]
+        + [(names.get(template, template), rows) for template, rows in choice_fields.items() if rows],
+        "fields_by_template": {
+            template: {key for key, _label in rows} for template, rows in choice_fields.items()
+        },
+        "steps": [(step["code"], f"{number}. {step['name']}") for number, step in enumerate(steps, 1)],
+        "pools": pools,
+    }
+
+
+def _due_days(due_in):
+    """A due time the editor shows in working days (P3D, P2W), else None."""
+    match = re.fullmatch(r"P(\d+)([DW])", due_in or "")
+    return int(match[1]) * (5 if match[2] == "W" else 1) if match else None
+
+
+def _initial(steps):
+    number = {step["code"]: index for index, step in enumerate(steps, 1)}
+    return [
+        {
+            **{
+                key: step[key]
+                for key in ("code", "name", "performer", "unit", "duration", "due_in", "template")
+            },
+            **{key: step[key] for key in ("decision", "separate_from", "evidence_required", "description")},
+            "due_days": _due_days(step["due_in"]),
+            "predecessors": ", ".join(str(number.get(code, code)) for code in step["predecessors"]) or "-",
+        }
+        for step in steps
+    ]
+
+
+def _rows(process, formset, current):
+    """The steps of the bound ``formset``, or None after putting errors on their rows: numbers become the
+    codes of their rows (a new row is ``Step_<n>`` until saved), blank follows the row before."""
+    kept = [
+        (index, form)
+        for index, form in enumerate(formset.forms, 1)
+        if form.cleaned_data.get("name") and form not in formset.deleted_forms
+    ]
+    codes = {index: form.cleaned_data["code"] or f"Step_{index}" for index, form in kept}
+    known = set(codes.values())
+    prefix = f"{process.code}."
+    steps, previous, valid = [], None, True
+    for index, form in kept:
+        data, code = form.cleaned_data, codes[index]
+        text = data["predecessors"].strip()
+        predecessors = []
+        if text == "-":
+            pass
+        elif not text:
+            predecessors = [previous] if previous else []
+        else:
+            for token in (part.strip() for part in text.split(",")):
+                if not token:
+                    continue
+                found = codes.get(int(token)) if token.isdigit() else token.removeprefix(prefix)
+                if found not in known:
+                    form.add_error(
+                        "predecessors",
+                        _("Step {code} depends on unknown step {predecessor}.").format(
+                            code=index, predecessor=token
+                        ),
+                    )
+                    valid = False
+                    break
+                predecessors.append(found)
+        due_days, due_in = data["due_days"], data["due_in"]
+        old = current.get(data["code"], {})
+        steps.append(
+            {
+                "code": code,
+                "name": data["name"],
+                "performer": data["performer"],
+                "unit": data["unit"],
+                "duration": data["duration"],
+                # A due time in months (written in the modeler) stays unless days are typed.
+                "due_in": f"P{due_days}D"
+                if due_days is not None
+                else (due_in if _due_days(due_in) is None else ""),
+                "template": data["template"],
+                # Presets and the manual kind are set in the modeler; a new template drops the presets.
+                "presets": old.get("presets", {}) if old.get("template") == data["template"] else {},
+                "predecessors": predecessors,
+                "description": data["description"],
+                "decision": data["decision"],
+                "separate_from": data["separate_from"],
+                "evidence_required": data["evidence_required"],
+                "manual": old.get("manual", False),
+            }
+        )
+        previous = code
+    return steps if valid else None
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def process_steps(request, pk):
+    """The steps editor of the process's draft; its POST operations: open (the draft, created when there is
+    none), save, publish (the owner), request (ask the owner to publish) and discard (a simplified edit)."""
+    process = get_object_or_404(
+        scope_queryset(ITProcess.objects.select_related("unit", "owner"), request.user), pk=pk
+    )
+    detail = reverse("management:process-detail", args=[process.pk])
+    operation = request.POST.get("operation") if request.method == "POST" else None
+    if operation == "open":
+        try:
+            bpm.steps_draft(request.user, process)
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+            return redirect(detail + "#model")
+        return redirect("management:process-steps", pk=process.pk)
+    draft = current_draft(request.user, process)
+    if draft is None:
+        messages.info(request, _("Choose Edit steps to start editing the steps of this process."))
+        return redirect(detail + "#model")
+    if operation in {"publish", "request", "discard"}:
+        return _decide(request, process, draft, operation, detail)
+    steps, responsibilities, problems, _frame = bpm_steps.steps_from_xml(draft.xml)
+    editable = not problems and bpm._may(request.user, draft.cycle, "update")
+    if operation == "save" and not editable and not problems:
+        raise PermissionDenied(_("You cannot perform this process action in the participating units."))
+    formset = responsibility_formset = None
+    error = None
+    if editable:
+        choices = editor_choices(request.user, process, steps, responsibilities)
+        data = request.POST if operation == "save" else None
+        formset = StepFormSet(data, prefix="steps", initial=_initial(steps), form_kwargs={"choices": choices})
+        responsibility_formset = ResponsibilityFormSet(
+            data, prefix="responsibilities", initial=responsibilities, form_kwargs={"choices": choices}
+        )
+        if operation == "save" and formset.is_valid() and responsibility_formset.is_valid():
+            current = {step["code"]: step for step in steps}
+            rows = _rows(process, formset, current)
+            if rows is not None:
+                kept = [
+                    {
+                        key: form.cleaned_data[key]
+                        for key in ("key", "name", "default")
+                        if form.cleaned_data.get(key)
+                    }
+                    for form in responsibility_formset.forms
+                    if form.cleaned_data.get("name") and form not in responsibility_formset.deleted_forms
+                ]
+                try:
+                    version = int(request.POST.get("version", ""))
+                    bpm.save_steps(request.user, draft, steps=rows, responsibilities=kept, version=version)
+                except ValueError:
+                    error = _("Invalid model request.")
+                except ValidationError as exc:
+                    error = " ".join(exc.messages)
+                else:
+                    messages.success(request, _("Steps saved."))
+                    return redirect("management:process-steps", pk=process.pk)
+    from governance.bpm_views import model_problems
+
+    rows, _responsibilities, _problems = step_rows(process, draft.xml)
+    return render(
+        request,
+        "management/process_steps.html",
+        {
+            "process": process,
+            "draft": draft,
+            "rows": rows,
+            "problems": problems,
+            "formset": formset,
+            "responsibility_formset": responsibility_formset,
+            "error": error,
+            "compile_problems": [] if problems else (model_problems(draft) or []),
+            "rearranged": editable and bpm_steps.rearranged(draft.xml),
+            "editor_config": {"xml": draft.xml, "editable": False},
+        },
+    )
+
+
+def _decide(request, process, draft, operation, detail):
+    previous = None
+    try:
+        if operation == "publish":
+            from governance.services import bpms_engine
+
+            previous = bpms_engine.live_deployment(process)
+            note = request.POST.get("note", "")
+            revision = bpm.publish(
+                request.user, draft, version=int(request.POST.get("version", "0")), note=note
+            )
+            messages.success(request, _("Version %(version)s is in force.") % {"version": revision.semver})
+            if previous and previous.project_use:
+                messages.info(
+                    request,
+                    _("The new version is not offered to projects yet: make it available under Execution."),
+                )
+        elif operation == "request":
+            bpm.request_publication(request.user, draft)
+            messages.success(request, _("The process owner was asked to publish the steps."))
+        else:
+            cycle = draft.cycle
+            if not cycle.light:
+                raise ValidationError(_("Only a simplified edit is discarded here."))
+            bpm.transition(
+                request.user,
+                cycle,
+                "cancel",
+                evidence=_("Simplified edit discarded."),
+                version=int(request.POST.get("version", "0")),
+            )
+            messages.success(request, _("Simplified edit discarded."))
+    except (ValidationError, PermissionDenied) as exc:
+        messages.error(request, " ".join(getattr(exc, "messages", None) or [str(exc)]))
+    except ValueError:
+        messages.error(request, _("Invalid model request."))
+    return redirect(detail + "#versions")

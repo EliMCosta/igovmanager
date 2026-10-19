@@ -71300,3 +71300,161 @@ msgstr "Etapas listas para publicarse."
 msgctxt "process reference"
 msgid "Version approved by the owner, deployment, adoption and implemented standard change recorded."
 msgstr "Versión aprobada por el responsable, despliegue, adopción y cambio estándar implementado registrados."
+
+msgid "Step numbers or codes separated by commas. Blank: previous step. \"-\": starts with the process."
+msgstr "Números o códigos de pasos separados por comas. En blanco: paso anterior. \"-\": empieza con el proceso."
+
+msgid "Due in (working days)"
+msgstr "Plazo (días hábiles)"
+
+msgid "The deadline of the step's task. Optional."
+msgstr "El plazo de la tarea del paso. Opcional."
+
+msgid "Someone other than who performed"
+msgstr "Alguien distinto de quien realizó"
+
+msgid "Choose a choice field of the step's task template."
+msgstr "Elija un campo de selección de la plantilla de tarea del paso."
+
+msgid "Default pool"
+msgstr "Bolsa predeterminada"
+
+msgid "In the process"
+msgstr "En el proceso"
+
+msgid "Who starts"
+msgstr "Quien inicia"
+
+msgid "Role pools"
+msgstr "Bolsas por rol"
+
+msgid "Capability pools"
+msgstr "Bolsas por capacidad"
+
+msgid "Choose Edit steps to start editing the steps of this process."
+msgstr "Elija Editar pasos para empezar a editar los pasos de este proceso."
+
+msgid "Steps saved."
+msgstr "Pasos guardados."
+
+#, python-format
+msgid "Version %(version)s is in force."
+msgstr "La versión %(version)s está vigente."
+
+msgid "The new version is not offered to projects yet: make it available under Execution."
+msgstr "La nueva versión aún no se ofrece a proyectos: póngala a disposición en Ejecución."
+
+msgid "The process owner was asked to publish the steps."
+msgstr "Se pidió al responsable del proceso que publique los pasos."
+
+msgid "Only a simplified edit is discarded here."
+msgstr "Aquí solo se descarta una edición simplificada."
+
+msgid "Simplified edit discarded."
+msgstr "Edición simplificada descartada."
+
+msgid "Define steps now"
+msgstr "Definir pasos ahora"
+
+msgid "Opens the steps editor: who does what, in which order, and how long it takes."
+msgstr "Abre el editor de pasos: quién hace qué, en qué orden y en cuánto tiempo."
+
+msgid "The model is no longer a list of steps: from now on it is edited here."
+msgstr "El modelo ya no es una lista de pasos: a partir de ahora se edita aquí."
+
+msgid "Rules"
+msgstr "Reglas"
+
+msgid "Model"
+msgstr "Modelo"
+
+msgid "Edit steps"
+msgstr "Editar pasos"
+
+msgid "Open in modeler"
+msgstr "Abrir en el modelador"
+
+#, python-format
+msgid "Draft %(version)s, not in force yet."
+msgstr "Borrador %(version)s, aún no vigente."
+
+#, python-format
+msgid "Version %(version)s, in force."
+msgstr "Versión %(version)s, vigente."
+
+msgid "This model is not a list of steps, so it is edited in the modeler:"
+msgstr "Este modelo no es una lista de pasos, por eso se edita en el modelador:"
+
+msgid "No model yet."
+msgstr "Aún no hay modelo."
+
+msgid "Choose Edit steps to say who does what, in which order."
+msgstr "Elija Editar pasos para decir quién hace qué, en qué orden."
+
+msgid "Note (optional)"
+msgstr "Nota (opcional)"
+
+msgid "Publishing puts this version in force at once, without an independent reviewer, and records a standard change."
+msgstr "Publicar pone esta versión en vigor de inmediato, sin revisor independiente, y registra un cambio estándar."
+
+msgid "This version can't be published by the owner without review:"
+msgstr "Esta versión no puede ser publicada por el responsable sin revisión:"
+
+msgid "Ask the owner to publish"
+msgstr "Pedir al responsable que publique"
+
+msgid "The draft is dropped and the version in force stays. A full improvement can start afterwards."
+msgstr "El borrador se descarta y la versión vigente se mantiene. Después puede empezar una mejora completa."
+
+msgid "Discard simplified edit"
+msgstr "Descartar edición simplificada"
+
+msgid "Adopted by"
+msgstr "Adoptada por"
+
+msgid "No version in force yet."
+msgstr "Aún no hay versión vigente."
+
+msgid "Published by the owner"
+msgstr "Publicada por el responsable"
+
+msgid "Independent review"
+msgstr "Revisión independiente"
+
+msgid "Running instances"
+msgstr "Instancias en ejecución"
+
+#, python-format
+msgid "Steps of %(name)s"
+msgstr "Pasos de %(name)s"
+
+msgid "Each step becomes a task when the process runs. Durations are working days of the institutional calendar."
+msgstr "Cada paso se convierte en una tarea cuando el proceso se ejecuta. Las duraciones son días hábiles del calendario institucional."
+
+msgid "Saving here rearranges the diagram."
+msgstr "Guardar aquí reorganiza el diagrama."
+
+msgid "The model was last drawn in the modeler; its steps and codes are kept."
+msgstr "El modelo se dibujó por última vez en el modelador; sus pasos y códigos se conservan."
+
+msgid "Steps are numbered in the order of the rows. A step that depends on several steps waits for all of them; several steps that depend on the same step run side by side. Empty extra rows are ignored; save to get more rows."
+msgstr "Los pasos se numeran en el orden de las filas. Un paso que depende de varios pasos espera a todos; varios pasos que dependen del mismo paso avanzan en paralelo. Las filas adicionales vacías se ignoran; guarde para obtener más filas."
+
+#, python-format
+msgid "Step %(number)s"
+msgstr "Paso %(number)s"
+
+msgid "Responsibilities"
+msgstr "Responsabilidades"
+
+msgid "People chosen by whoever starts the process, from a default pool. After saving, a step can name one as its performer."
+msgstr "Personas elegidas por quien inicia el proceso, desde una bolsa predeterminada. Después de guardar, un paso puede indicarla como ejecutor."
+
+msgid "New responsibility"
+msgstr "Nueva responsabilidad"
+
+msgid "Diagram of the saved steps"
+msgstr "Diagrama de los pasos guardados"
+
+msgid "This process can also be edited as steps."
+msgstr "Este proceso también se puede editar como pasos."

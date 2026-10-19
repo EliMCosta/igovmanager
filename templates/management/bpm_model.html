@@ -20,6 +20,7 @@
 <p class="mb-4">
   {% if revision.purpose == 'AS_IS' %}{% translate "AS IS documents how the process works today." %}{% else %}{% translate "TO BE describes the proposed future process. Approval authorizes implementation; adoption follows delivery." %}{% endif %}
 </p>
+{% if steps_url %}<p class="ui-alert ui-alert-info mb-4">{% translate "This process can also be edited as steps." %} <a href="{% scope_link %}{{ steps_url }}{% endscope_link %}">{% translate "Edit steps" %}</a></p>{% endif %}
 {% if revision.evidence %}
 <section class="panel mb-4">
   <h2>{% translate "Latest review decision" %}</h2>

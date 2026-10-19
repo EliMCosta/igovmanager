@@ -125,7 +125,7 @@ def _kind(node):
     return f"{text} · {_(ACTIONS[action])}" if action in ACTIONS else text
 
 
-def _names(graph):
+def record_names(graph):
     """{kind: {id: name}} of the records the graph names: one query for each kind it names."""
     performers, units, templates, fielded, processes, connectors = set(), set(), set(), set(), set(), set()
     for lane in graph["lanes"].values():
@@ -187,7 +187,7 @@ def describe(graph, *, unit):
     Rows follow the flow (``_flow_order``); records are named, not given by id; a value is shown as the model
     writes it and never as an instance has it, and what an HTTP call, a send or a call passes, or a set
     writes, only by its names."""
-    names = _names(graph)
+    names = record_names(graph)
     return [
         {
             "code": ident,
@@ -229,7 +229,7 @@ def _flow_order(graph):
     return [*order, *(ident for ident in by_code if ident not in order)]
 
 
-def _performer(value, names, lane=None):
+def performer_text(value, names, lane=None):
     """Who acts, in the panel's words: "Starter", "Role · Analysts", a person's name; the lane's, said so."""
     kind, _sep, reference = (value or "").partition(":")
     if value in {"starter", "owner"}:
@@ -288,7 +288,7 @@ def _settings(graph, ident, names, unit):
     elif call.get("task_template"):
         add(_("Calls"), _("Task template · {name}").format(name=template_name(call["task_template"])))
     if kind in {"userTask", "manualTask"} or call.get("task_template"):  # a template's task: as its lane says
-        add(_("Performer"), _performer(task.get("performer", (lane or {}).get("performer")), names, lane))
+        add(_("Performer"), performer_text(task.get("performer", (lane or {}).get("performer")), names, lane))
         add(_("Unit"), unit_name(task.get("unit", (lane or {}).get("unit"))))
     add(_("Task template"), template_name(task.get("template")))
     add(_("Due in"), duration_text(task.get("due_in"), working=True))
@@ -313,11 +313,11 @@ def _settings(graph, ident, names, unit):
         if kind not in {"startEvent", "sendTask", "intermediateThrowEvent"}:  # a wait matches its key
             add(_("Correlation"), event["correlation"])
     if action.get("type") == "notify":
-        add(_("Recipient"), _performer(params.get("to"), names))
+        add(_("Recipient"), performer_text(params.get("to"), names))
         add(_("Title"), params.get("title"))
     if action.get("type") == "createTask":
         add(_("Title"), params.get("title"))
-        add(_("Performer"), _performer(params.get("to"), names))
+        add(_("Performer"), performer_text(params.get("to"), names))
         add(_("Task template"), template_name(params.get("template")))
         add(_("Unit"), unit_name(params.get("unit")))
         add(_("Due in"), duration_text(params.get("due_in"), working=True))

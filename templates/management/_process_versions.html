@@ -1,0 +1,57 @@
+{% load i18n govtic %}
+<section id="versions" class="panel mb-4" aria-labelledby="versions-title">
+  <h2 id="versions-title">{% translate "Versions" %}</h2>
+  <dl class="detail-grid">
+    <div>
+      <dt>{% translate "Version in force" %}</dt>
+      <dd>{% if adoption %}{% with version=adoption.revision.release_version %}{% if version %}{% module_link "management:release-record" %}<a href="{% scope_link %}{% url 'management:release-record' 'versions' version.pk %}{% endscope_link %}" title="{{ adoption.evidence }}">{{ adoption.revision.semver|record_code }}</a>{% endmodule_link %}{% else %}<span title="{{ adoption.evidence }}">{{ adoption.revision.semver|record_code }}</span>{% endif %}{% endwith %} · {{ adoption.created_at|date:"SHORT_DATE_FORMAT" }} · {{ adoption.accepted_by.get_full_name|default:adoption.accepted_by.username }} · {% include "management/_process_version_path.html" with revision=adoption.revision %}{% else %}—{% endif %}</dd>
+    </div>
+    <div>
+      <dt>{% translate "Goes live through" %}</dt>
+      <dd>{% if critical %}{% translate "Normal change and release" %}{% else %}{% translate "Owner adoption" %}{% endif %}</dd>
+    </div>
+    <div>
+      <dt>{% translate "Draft" %}</dt>
+      <dd>{% with draft=steps_model.draft %}{% if draft %}{% module_link "management:bpm-model" %}<a href="{% scope_link %}{% url 'management:bpm-model' draft.pk %}{% endscope_link %}">{{ draft.semver|record_code }}</a>{% endmodule_link %} · {% if draft.cycle.light %}{% translate "Simplified edit" %}{% else %}{% module_link "management:bpm-cycle" %}<a href="{% scope_link %}{% url 'management:bpm-cycle' draft.cycle_id %}{% endscope_link %}">{% translate "Improvement" %}</a>{% endmodule_link %}{% endif %} · {{ draft.edited_by|person_label }}{% else %}—{% endif %}{% endwith %}</dd>
+    </div>
+  </dl>
+  {% with draft=steps_model.draft %}{% if draft and steps_model.author or draft and steps_model.owner %}
+  <div class="mt-4">
+    {% if steps_model.owner and not steps_model.reasons %}
+    <form method="post" action="{% scope_link %}{% url 'management:process-steps' process.pk %}{% endscope_link %}" class="grid gap-2 max-w-md">{% csrf_token %}
+      <input type="hidden" name="operation" value="publish"><input type="hidden" name="version" value="{{ draft.version }}">
+      <label class="ui-label" for="publish-note">{% translate "Note (optional)" %}</label>
+      <textarea class="ui-input" id="publish-note" name="note" rows="2"></textarea>
+      <p class="ui-hint" id="publish-hint">{% translate "Publishing puts this version in force at once, without an independent reviewer, and records a standard change." %}</p>
+      <div><button class="ui-button ui-button-primary" aria-describedby="publish-hint">{% translate "Publish" %}</button></div>
+    </form>
+    {% else %}
+    {% if steps_model.reasons %}<p id="publish-reasons">{% translate "This version can't be published by the owner without review:" %}</p>
+    <ul>{% for reason in steps_model.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% endif %}
+    <div class="flex flex-wrap gap-2 mt-2">
+      {% if steps_model.owner %}{% module_link "management:bpm-model" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-model' draft.pk %}{% endscope_link %}">{% translate "Submit for review" %}</a>{% endmodule_link %}
+      {% elif draft.cycle.state == "DESIGN" %}<form method="post" action="{% scope_link %}{% url 'management:process-steps' process.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="operation" value="request"><button class="ui-button ui-button-primary">{% translate "Ask the owner to publish" %}</button></form>{% endif %}
+    </div>
+    {% endif %}
+    {% if steps_model.author and draft.cycle.light %}
+    <form method="post" action="{% scope_link %}{% url 'management:process-steps' process.pk %}{% endscope_link %}" class="mt-2">{% csrf_token %}
+      <input type="hidden" name="operation" value="discard"><input type="hidden" name="version" value="{{ draft.cycle.version }}">
+      {% translate "The draft is dropped and the version in force stays. A full improvement can start afterwards." as discard_warning %}
+      <button class="ui-button ui-button-secondary" data-confirm="{{ discard_warning }}">{% translate "Discard simplified edit" %}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}{% endwith %}
+  <h3 class="mt-4" id="versions-history">{% translate "History" %}</h3>
+  {% if steps_model.history %}
+  <div data-scroll-region class="ui-table-scroll operational-table"><table class="ui-table" aria-labelledby="versions-history">
+    <thead><tr><th scope="col">{% translate "Version" %}</th><th scope="col">{% translate "In force since" %}</th><th scope="col">{% translate "Adopted by" %}</th><th scope="col">{% translate "Path" %}</th></tr></thead>
+    <tbody>{% for item in steps_model.history %}<tr>
+      <td data-label="{% translate 'Version' %}">{% module_link "management:bpm-model" %}<a class="record-link" href="{% scope_link %}{% url 'management:bpm-model' item.revision_id %}{% endscope_link %}">{{ item.revision.semver|record_code }}</a>{% endmodule_link %}</td>
+      <td data-label="{% translate 'In force since' %}">{{ item.created_at|date:"SHORT_DATE_FORMAT" }}</td>
+      <td data-label="{% translate 'Adopted by' %}">{{ item.accepted_by|person_label }}</td>
+      <td data-label="{% translate 'Path' %}">{% include "management/_process_version_path.html" with revision=item.revision %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p>{% translate "No version in force yet." %}</p>{% endif %}
+</section>

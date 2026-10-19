@@ -1,0 +1,22 @@
+{% load i18n govtic %}
+<section id="model" class="panel mb-4" aria-labelledby="model-title">
+  <div class="panel-heading">
+    <h2 id="model-title">{% translate "Model" %}</h2>
+    {% if steps_model.can_edit %}<div class="flex flex-wrap gap-2">
+      {% if not steps_model.problems %}{% module_link "management:process-steps" hide %}<form method="post" action="{% scope_link %}{% url 'management:process-steps' process.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="operation" value="open"><button class="ui-button ui-button-primary">{% translate "Edit steps" %}</button></form>{% endmodule_link %}{% endif %}
+      {% with revision=steps_model.draft|default:steps_model.shown %}{% if revision %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-model' revision.pk %}{% endscope_link %}">{% translate "Open in modeler" %}</a>{% endif %}{% endwith %}
+    </div>{% endif %}
+  </div>
+  {% if steps_model.shown %}
+  <p class="text-muted mb-4">{% if steps_model.draft %}{% blocktranslate with version=steps_model.draft.semver|record_code %}Draft {{ version }}, not in force yet.{% endblocktranslate %}{% else %}{% blocktranslate with version=steps_model.shown.semver|record_code %}Version {{ version }}, in force.{% endblocktranslate %}{% endif %}</p>
+  {% if steps_model.problems %}
+  <p id="model-not-steps">{% translate "This model is not a list of steps, so it is edited in the modeler:" %}</p>
+  <ul class="mb-4">{% for problem in steps_model.problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+  {% if steps_model.viewer %}{% include "management/_process_model_viewer.html" with viewer=steps_model.viewer %}{% endif %}
+  {% else %}
+  {% include "management/_process_steps_table.html" with rows=steps_model.rows labelled_by="model-title" %}
+  {% endif %}
+  {% else %}
+  <p>{% translate "No model yet." %}{% if steps_model.can_edit %} {% translate "Choose Edit steps to say who does what, in which order." %}{% endif %}</p>
+  {% endif %}
+</section>

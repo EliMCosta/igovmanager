@@ -29,6 +29,7 @@ from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
 from governance.services import (
     bpm,
+    bpm_steps,
     bpmn_ids,
     bpms_compile,
     bpms_engine,
@@ -1700,6 +1701,10 @@ def model(request, pk):
             "element_links": element_links,
             "problems": problems,
             "run_summary": run_summary,
+            # A draft that is a list of steps can also be edited on the process's steps page.
+            "steps_url": reverse("management:process-steps", args=[cycle.process_id])
+            if editable and revision.purpose == "TO_BE" and not bpm_steps.steps_from_xml(revision.xml)[2]
+            else "",
             "editor_config": {
                 "xml": revision.xml,
                 "version": revision.version,
@@ -1778,6 +1783,7 @@ def model_data(request, pk):
         data = json.loads(request.body)
         if not isinstance(data, dict) or not isinstance(data.get("version"), int):
             raise ValueError
+        steps = revision.purpose == "TO_BE" and not bpm_steps.steps_from_xml(revision.xml)[2]
         revision = bpm.save_revision(request.user, revision, xml=data.get("xml"), version=data["version"])
     except (ValueError, UnicodeError):
         return JsonResponse({"error": _("Invalid model request.")}, status=400)
@@ -1789,6 +1795,8 @@ def model_data(request, pk):
         "digest": revision.digest,
         "problems": model_problems(revision),  # the draft is saved with them
     }
+    if steps and bpm_steps.steps_from_xml(revision.xml)[2]:  # saved all the same
+        result["notice"] = _("The model is no longer a list of steps: from now on it is edited here.")
     if revision.xml != data["xml"]:
         result["xml"] = revision.xml  # the server coded new or retyped elements: the editor reloads it
     return JsonResponse(result)

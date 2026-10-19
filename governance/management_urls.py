@@ -32,6 +32,7 @@ from governance.management_views import (
     portfolio,
     process_execution,
     process_instances,
+    process_steps,
     project_processes,
     publications,
     risks,
@@ -1527,6 +1528,13 @@ urlpatterns = [
         name="process-project-use",
         item="processes",
         label=gettext_lazy("Available for projects"),
+    ),
+    nav_path(
+        "portfolio/processes/<uuid:pk>/steps/",
+        process_steps.process_steps,
+        name="process-steps",
+        item="processes",
+        label=gettext_lazy("Steps"),
     ),
     nav_path(
         "portfolio/processes/<uuid:pk>/instances/start/",

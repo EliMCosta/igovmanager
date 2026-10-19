@@ -207,6 +207,7 @@ def execution_context(user, process):
             "test_only": blocker if allow_test else "",
             "allow_test": allow_test,
             "instances": listed(instances)[:10],
+            "running": instances.filter(state=ProcessInstance.State.RUNNING).count(),
             # What the version the section is about will do, as its model page says.
             "summary": bpms_summary.describe(deployment.graph, unit=process.unit) if deployment else None,
             # The owner offers the version in force to projects, once it can run in one.

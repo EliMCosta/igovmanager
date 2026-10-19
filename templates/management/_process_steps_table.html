@@ -1,0 +1,29 @@
+{% load i18n govtic %}
+<div data-scroll-region class="ui-table-scroll operational-table">
+  <table class="ui-table" aria-labelledby="{{ labelled_by }}">
+    <thead>
+      <tr>
+        <th scope="col">{% translate "Order" %}</th>
+        <th scope="col">{% translate "Step" %}</th>
+        <th scope="col">{% translate "Performer" %}</th>
+        <th scope="col">{% translate "Unit" %}</th>
+        <th scope="col">{% translate "Planned duration" %}</th>
+        <th scope="col">{% translate "After" %}</th>
+        <th scope="col">{% translate "Rules" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr id="step-{{ row.ident }}" tabindex="-1">
+        <td data-label="{% translate 'Order' %}">{{ row.number }}</td>
+        <td data-label="{% translate 'Step' %}"><strong>{{ row.name }}</strong> <span class="block text-sm">{{ row.code|record_code }}</span></td>
+        <td data-label="{% translate 'Performer' %}">{{ row.performer }}</td>
+        <td data-label="{% translate 'Unit' %}">{{ row.unit }}</td>
+        <td data-label="{% translate 'Planned duration' %}">{{ row.duration }}</td>
+        <td data-label="{% translate 'After' %}">{% for number, name in row.after %}{{ number }}. {{ name }}{% if not forloop.last %}; {% endif %}{% empty %}{% translate "Start" %}{% endfor %}</td>
+        <td data-label="{% translate 'Rules' %}"><div class="flex flex-wrap gap-1">{% if row.decision %}<span class="ui-badge ui-tone-info">{% translate "Decision" %} · {{ row.decision }}</span>{% endif %}{% if row.evidence %}<span class="ui-badge ui-tone-secondary">{% translate "Evidence required" %}</span>{% endif %}{% if row.separate_from %}<span class="ui-badge ui-tone-warning">{% blocktranslate with tasks=row.separate_from|join:", " %}Must be someone other than who performed {{ tasks }}{% endblocktranslate %}</span>{% endif %}{% if not row.decision and not row.evidence and not row.separate_from %}—{% endif %}</div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
