@@ -157,3 +157,10 @@ def test_the_incidents_link_lists_what_the_panel_counts_for_a_kind_of_record(wor
     scope = panel(client, w, context=RENEWAL).context["engine_scope"]
     assert scope["incidents"] == 1 and f"context={RENEWAL}" in scope["incidents_url"]
     assert [row.pk for row in client.get(scope["incidents_url"]).context["page"]] == [held.pk]
+
+
+@pytest.mark.postgres
+def test_the_panel_filters_by_project_and_by_kind_of_record_on_postgresql(world, client):
+    """The PostgreSQL branch of ``_runs_of`` and ``_executions_of``: the instance id cast to text."""
+    assert connection.vendor == "postgresql"
+    test_the_panel_of_an_executable_process_filters_by_project_and_by_what_it_runs_for(world, client)

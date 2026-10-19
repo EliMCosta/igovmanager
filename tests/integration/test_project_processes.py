@@ -892,3 +892,100 @@ def test_a_step_reached_again_says_which_time_it_is():
         assert engine._nth_time(2) == "(2ª vez)"
     with translation.override("es"):
         assert engine._nth_time(3) == "(3.ª vez)"
+
+
+def _together(*calls):
+    """``calls`` run at once on their own database connections; what each returned or raised."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from django.db import close_old_connections
+
+    barrier = Barrier(len(calls))
+
+    def run(call):
+        close_old_connections()
+        try:
+            barrier.wait(timeout=10)
+            try:
+                return call()
+            except (ValidationError, PermissionDenied) as exc:
+                return exc
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=len(calls)) as pool:
+        return list(pool.map(run, calls))
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_two_starts_with_the_same_start_key_at_once_make_one_instance(world):
+    w = world
+
+    def start():
+        return engine.start_in_project(
+            w.manager,
+            w.process,
+            w.project,
+            business_key="Product X",
+            parent=w.delivery,
+            responsibilities={"executor": f"user:{w.member.pk}"},
+            start_key="form-1",
+        ).pk
+
+    first, second = _together(start, start)
+    assert first == second
+    assert w.process.instances.filter(start_key="form-1").count() == 1
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_cancelling_the_project_while_a_step_signals_its_process_does_not_deadlock(world):
+    """The project cancel (graph → project → instances) and the step's signal job (graph → instance) take
+    the graph lock first, so they queue instead of deadlocking."""
+    w = world
+    instance = begin(w)
+    prepare = task_at(instance, "Prepare")
+    work.transition_task(actor=w.member, task=prepare, target_status="IN_PROGRESS")
+
+    def cancel():
+        return work.transition_project(
+            actor=w.manager,
+            project=type(w.project).objects.get(pk=w.project.pk),
+            target_status="CANCELLED",
+            justification="Dropped",
+            cancel_open_tasks=True,
+        )
+
+    def complete():
+        work.transition_task(actor=w.member, task=Task.objects.get(pk=prepare.pk), target_status="DONE")
+        run_jobs()
+
+    _together(cancel, complete)  # a deadlock (OperationalError) would raise here
+    run_jobs()
+    instance.refresh_from_db()
+    assert instance.state == "TERMINATED"
+    assert (
+        not Task.objects.filter(project=w.project, source_type=engine.SOURCE)
+        .exclude(status__in=["DONE", "CANCELLED"])
+        .exists()
+    )
+
+
+@pytest.mark.postgres
+def test_cancelling_the_project_locks_the_graph_before_its_instances(world):
+    from tests.support.lock_order import GRAPH_LOCK, advisory, requested_in_order, row_lock
+
+    w = world
+    begin(w)
+    with requested_in_order(
+        advisory(GRAPH_LOCK), row_lock("governance_processinstance"), "instance row locked before the graph"
+    ):
+        work.transition_project(
+            actor=w.manager,
+            project=w.project,
+            target_status="CANCELLED",
+            justification="Dropped",
+            cancel_open_tasks=True,
+        )
