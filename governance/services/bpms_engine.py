@@ -22,7 +22,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.db import OperationalError, models, transaction
-from django.db.models import F, OuterRef, Q, Subquery
+from django.db.models import Exists, F, OuterRef, Q, Subquery
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -62,7 +62,8 @@ from governance.bpms_models import (
 from governance.release_models import ReleaseStage
 from governance.services import bpm, bpms_events, bpms_projection
 from governance.services.bpmn_ids import display_code
-from governance.services.bpms_compile import message_waits, start_due
+from governance.services.bpms_compile import BINDING, message_waits, project_problems, start_due
+from governance.services.bpms_compile import _performer as performer_problem
 from governance.services.bpms_expr import (
     CYCLE,
     DURATION,
@@ -78,8 +79,9 @@ from governance.services.bpms_expr import (
 from work.adapters import SourceTaskSpec
 from work.custom_fields import _value as _field_value
 from work.custom_fields import clean_custom_values, definitions
-from work.models import Task, TaskOrigin, TaskTemplate
+from work.models import Project, ProjectStatus, Task, TaskOrigin, TaskStatus, TaskStructure, TaskTemplate
 from work.permissions import (
+    can_manage_project,
     can_view_task,
     eligible_users,
     pool_eligible_user_ids,
@@ -87,7 +89,14 @@ from work.permissions import (
     task_pool_policy,
 )
 from work.project_services import WorkCalendar, lock_graph
-from work.services import close_source_task, create_task, transition_task, upsert_source_task
+from work.project_services import record as record_project
+from work.services import (
+    close_source_task,
+    create_task,
+    reassign_source_task,
+    transition_task,
+    upsert_source_task,
+)
 from work.task_workflow import ACTIONS as TASK_ACTIONS
 
 logger = logging.getLogger(__name__)
@@ -263,18 +272,30 @@ def check_input(values):
 
 
 @transaction.atomic
-def start(actor, process, *, element_id=None, variables=None, business_key="", is_test=False, subject=None):
+def start(
+    actor,
+    process,
+    *,
+    element_id=None,
+    variables=None,
+    business_key="",
+    is_test=False,
+    subject=None,
+    responsibilities=None,
+):
     """A person (or an API client) starts the process at one of its start events without a trigger, whose
     form, when it has one, makes the variables the values of its task template's active fields, typed (a
     number field's a number, a date field's an ISO date); or an operator at a record-event start for
     ``subject``, a record of its type, to pilot it or to make up for a missed event: it starts as the event
-    would, for a record as its event leaves it (``_unlike``), its refusal raised as such."""
+    would, for a record as its event leaves it (``_unlike``), its refusal raised as such. ``responsibilities``
+    sets who holds the responsibilities the version declares (``_check_responsibilities``)."""
     lock_graph()
     process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
     require_operator(actor, process)
     deployment, blocker = _deployment(process, is_test)
     if blocker:
         raise ValidationError(blocker)
+    responsibilities = _check_responsibilities(responsibilities, deployment)
     events = deployment.triggers.filter(kind=Starts.EVENT, element_id=element_id)
     trigger = subject is not None and events.filter(object_type=subject._meta.label_lower).first()
     if trigger:
@@ -285,19 +306,7 @@ def start(actor, process, *, element_id=None, variables=None, business_key="", i
     elif subject is not None:  # the version that starts (a pilot) may start otherwise at this event
         raise ValidationError(_("This start event does not start the process for records of this type."))
     else:
-        manual = person_starts(deployment)
-        if element_id is None and len(manual) == 1:
-            element_id = manual[0]
-        if element_id not in manual:  # an event start without its record too
-            raise ValidationError(_("Choose one of the start events that a person starts."))
-        if form := deployment.graph["nodes"][element_id].get("form"):
-            # Its fields are the variables, typed: another key or an empty required field is refused.
-            if not isinstance(variables or {}, dict):
-                raise ValidationError(_("Process variables must be a record of named values."))
-            template = TaskTemplate.objects.filter(pk=form).first()
-            variables = clean_custom_values(None, variables, template=template)
-        if variables is not None:  # once typed: the page gives dates and decimals, which are no JSON
-            check_input(variables)
+        element_id, variables = _manual_start(deployment, element_id, variables)
     return _start_at(
         deployment,
         element_id,
@@ -306,7 +315,178 @@ def start(actor, process, *, element_id=None, variables=None, business_key="", i
         business_key=business_key,
         is_test=is_test,
         subject=subject,
+        responsibilities=responsibilities,
     )
+
+
+def _manual_start(deployment, element_id, variables):
+    """(element_id, variables) of a start by a person: one of the starts without a trigger (the only one when
+    none is named), whose form, when it has one, types the variables."""
+    manual = person_starts(deployment)
+    if element_id is None and len(manual) == 1:
+        element_id = manual[0]
+    if element_id not in manual:  # an event start without its record too
+        raise ValidationError(_("Choose one of the start events that a person starts."))
+    if form := deployment.graph["nodes"][element_id].get("form"):
+        # Its fields are the variables, typed: another key or an empty required field is refused.
+        if not isinstance(variables or {}, dict):
+            raise ValidationError(_("Process variables must be a record of named values."))
+        template = TaskTemplate.objects.filter(pk=form).first()
+        variables = clean_custom_values(None, variables, template=template)
+    if variables is not None:  # once typed: the page gives dates and decimals, which are no JSON
+        check_input(variables)
+    return element_id, variables
+
+
+# Processes in projects ------------------------------------------------------------------------
+
+OPEN_PROJECT = (ProjectStatus.PLANNED, ProjectStatus.ACTIVE)
+
+
+def _project_deployment(process, project):
+    """(deployment, "") a start of ``process`` in ``project`` uses, or (None, why it cannot start there)."""
+    if process.lifecycle != m.Lifecycle.ACTIVE:
+        return None, _("Only an active process starts in a project.")
+    deployment = live_deployment(process)
+    if deployment is None or not deployment.project_use:
+        return None, _("The version in force of this process isn't available for projects.")
+    if problems := project_problems(deployment.graph):
+        return None, " ".join(problems)
+    if not _sees(process, project.unit_id, line=True):
+        return None, _("This process doesn't serve the unit of this project.")
+    if project.status not in OPEN_PROJECT:
+        return None, _("Processes start only in planned or active projects.")
+    return deployment, ""
+
+
+def can_start_in_project(user, process, project) -> str:
+    """Why ``user`` can't start ``process`` in ``project``, or "": its manager starts the processes whose version
+    in force is available for projects, when the project unit is in the process unit line."""
+    if not can_manage_project(user, project, action="execute"):
+        return _("Only the project manager can start processes in this project.")
+    return _project_deployment(process, project)[1]
+
+
+def project_processes(user, project):
+    """The processes ``user`` may start in ``project`` (``can_start_in_project``), as one query; the version
+    toggle refuses one with ``project_problems``, which ``start_in_project`` checks again."""
+    if project.status not in OPEN_PROJECT or not can_manage_project(user, project, action="execute"):
+        return m.ITProcess.objects.none()
+    available = m.ProcessDeployment.objects.filter(
+        process=OuterRef("pk"), revision=_in_force(OuterRef("process")), project_use=True
+    )
+    if project.unit_id:
+        line = Q(unit_id__in=unit_line(project.unit_id))  # whose line holds the project unit, both ways
+    else:
+        line = Q(unit_id__in=[unit for unit, parent in unit_tree().parent.items() if not parent])
+    return m.ITProcess.objects.filter(line, Exists(available), lifecycle=m.Lifecycle.ACTIVE)
+
+
+def _fixed_people(graph, process, actor):
+    """{person: [task names]} of the tasks of ``graph`` a fixed performer (starter, owner, user) does."""
+    people = {}
+    for ident, node in graph["nodes"].items():
+        performer = (node.get("task") or {}).get("performer") or ""
+        if performer in {"starter", "owner"}:
+            starter = performer == "starter" and not ServiceAccount.objects.filter(user=actor).exists()
+            person = actor.pk if starter else process.owner_id
+        elif performer.startswith("user:") and performer[5:].isdigit():
+            person = int(performer[5:])
+        else:
+            continue
+        people.setdefault(person, []).append(node["name"] or display_code(process, ident))
+    return people
+
+
+def _team_problem(graph, process, project, actor):
+    """Why the team of ``project`` can't carry out ``graph``'s tasks of fixed performer or unit, or "": they
+    must be on it, and the units in it."""
+    for person, _names in _fixed_people(graph, process, actor).items():
+        if not _on_team(project, person):
+            user = get_user_model().objects.get(pk=person)
+            return _("Add %(person)s to the project team before starting this process.") % {
+                "person": person_label(user)
+            }
+    team = _team_units(project)
+    for node in graph["nodes"].values():
+        unit = (node.get("task") or {}).get("unit")
+        if unit and str(UUID(str(unit))) not in team:
+            return _(
+                "A step of this process is carried out in %(unit)s: add a member of that unit to the project "
+                "team before starting it."
+            ) % {"unit": OrganizationUnit.objects.get(pk=unit)}
+    return ""
+
+
+@transaction.atomic
+def start_in_project(
+    actor,
+    process,
+    project,
+    *,
+    business_key,
+    parent=None,
+    responsibilities=None,
+    variables=None,
+    start_key="",
+    element_id=None,
+):
+    """The project manager starts the process in ``project``: its tasks are the project's, under the delivery
+    ``parent`` (required unless the project is agile), named after ``business_key`` (the reference that tells
+    runs apart). The manager need not operate the process. A repeated ``start_key`` returns its instance."""
+    lock_graph()
+    process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
+    project = Project.objects.select_for_update().get(pk=project.pk)
+    if not can_manage_project(actor, project, action="execute"):
+        raise PermissionDenied(_("Only the project manager can start processes in this project."))
+    start_key = str(start_key or "").strip()
+    if len(start_key) > ProcessInstance._meta.get_field("start_key").max_length:
+        raise ValidationError(_("This start key is too long."))
+    if start_key and (found := process.instances.filter(project=project, start_key=start_key).first()):
+        return found  # a form sent twice
+    deployment, blocker = _project_deployment(process, project)
+    if blocker:
+        raise ValidationError(blocker)
+    business_key = str(business_key or "").strip()
+    if not business_key:
+        raise ValidationError(_("Give the reference that tells this run apart."))
+    if len(business_key) > ProcessInstance._meta.get_field("business_key").max_length:
+        raise ValidationError(_("The reference has at most 120 characters."))
+    if parent is not None:
+        parent = (
+            project.tasks.filter(pk=parent.pk, structure_type=TaskStructure.PACKAGE)
+            .exclude(status=TaskStatus.CANCELLED)
+            .first()
+        )
+        if parent is None:
+            raise ValidationError(_("Choose an open delivery of this project."))
+    elif not project.is_agile:
+        raise ValidationError(_("Choose the project delivery the process works under."))
+    element_id, variables = _manual_start(deployment, element_id, variables)
+    responsibilities = _check_responsibilities(responsibilities, deployment, project)
+    if problem := _team_problem(deployment.graph, process, project, actor):
+        raise ValidationError(problem)
+    instance = _start_at(
+        deployment,
+        element_id,
+        actor=actor,
+        variables=variables,
+        business_key=business_key,
+        project=project,
+        project_parent=parent,
+        responsibilities=responsibilities,
+        start_key=start_key,
+    )
+    record_project(
+        project,
+        actor,
+        "PROCESS_STARTED",
+        format_lazy(
+            gettext_lazy("Process {value0} started: {value1}"), value0=process.name, value1=business_key
+        ),
+        metadata={"instance": str(instance.pk), "process": str(process.pk)},
+    )
+    return instance
 
 
 def _start_at(
@@ -322,6 +502,10 @@ def _start_at(
     parent_token=None,
     digest=None,
     hops=0,
+    project=None,
+    project_parent=None,
+    responsibilities=None,
+    start_key="",
 ):
     """An instance waiting to leave ``element_id``, any start of the deployment; the caller holds the locks."""
     variables = {} if variables is None else variables
@@ -342,11 +526,14 @@ def _start_at(
         parent=parent_token and parent_token.instance,
         parent_token=parent_token,
         hops=hops,
+        project=project,
+        project_parent=project_parent,
+        responsibilities=responsibilities or {},
+        start_key=start_key,
     )
     ProcessToken.objects.create(instance=instance, element_id=element_id)
-    record_transition(
-        instance, actor, "BPMS_INSTANCE_STARTED", metadata={"element": element_id, "test": is_test}
-    )
+    metadata = {"element": element_id, "test": is_test} | ({"project": str(project.pk)} if project else {})
+    record_transition(instance, actor, "BPMS_INSTANCE_STARTED", metadata=metadata)
     bpms_projection.started(instance)
     _enqueue(
         key or f"bpms-start:{instance.pk}",
@@ -449,14 +636,101 @@ def _locked(instance):
     return ProcessInstance.objects.select_for_update().get(pk=instance.pk)
 
 
+def _manages_project_of(user, instance):
+    return bool(instance.project_id) and can_manage_project(user, instance.project, action="execute")
+
+
+def can_read_data(user, instance) -> bool:
+    """Who reads an instance's variables: its operators and, for a project instance, the project manager."""
+    return can_start_manually(user, instance.process) or _manages_project_of(user, instance)
+
+
+def _require_operator_or_manager(user, instance):
+    if not instance.project_id:
+        require_operator(user, instance.process)
+    elif not (can_start_manually(user, instance.process) or _manages_project_of(user, instance)):
+        raise PermissionDenied(_("Only the process operators or the project manager can do this."))
+
+
+def _locked_with_project(instance):
+    """``instance`` locked as the engine locks it, its project's row first (graph → project → instance)."""
+    lock_graph()
+    project_id = ProcessInstance.objects.values_list("project_id", flat=True).get(pk=instance.pk)
+    if project_id:
+        Project.objects.select_for_update().filter(pk=project_id).first()
+    return ProcessInstance.objects.select_for_update().get(pk=instance.pk)
+
+
 @transaction.atomic
 def cancel(actor, instance, *, reason):
-    """Terminates a running instance with its tokens, their tasks and the instances they called."""
-    instance = _locked(instance)
-    require_operator(actor, instance.process)
+    """Terminates a running instance with its tokens, their tasks and the instances they called; its operators
+    or, for a project instance, the project manager."""
+    instance = _locked_with_project(instance)
+    _require_operator_or_manager(actor, instance)
     if instance.state != RUNNING:
         raise ValidationError(_("Only a running instance can be cancelled."))
     _terminate(instance, actor, reason=reason)
+    return instance
+
+
+@transaction.atomic
+def terminate_for_project(project, actor, *, reason):
+    """Terminates the running instances of ``project``, which is being cancelled, with all their open tasks; the
+    caller holds the project row in a transaction. Their pending jobs find them ended and do nothing."""
+    lock_graph()
+    ended = []
+    running = ProcessInstance.objects.select_for_update().filter(project=project, state=RUNNING)
+    for instance in running.order_by("pk"):
+        _terminate(instance, actor, reason=reason)
+        ended.append(instance)
+    return ended
+
+
+@transaction.atomic
+def change_responsibility(actor, instance, *, key, value):
+    """Sets who holds the responsibility ``key`` of a running instance, checked as at its start, and hands them
+    its open tasks; its operators or, for a project instance, the project manager."""
+    instance = _locked_with_project(instance)
+    _require_operator_or_manager(actor, instance)
+    if instance.state != RUNNING:
+        raise ValidationError(_("Only a running instance can change who performs its steps."))
+    if key not in _declared(instance.deployment.graph):
+        raise ValidationError(_("The process declares no responsibility “%(key)s”.") % {"key": key})
+    value = _check_holder(instance.deployment, key, str(value or "").strip(), instance.project)
+    previous = instance.responsibilities.get(key, "")
+    instance.responsibilities = {**instance.responsibilities, key: value}
+    instance.save(update_fields=["responsibilities", "updated_at"])
+    people = _people(BINDING + key, instance)
+    open_tasks = Task.objects.filter(
+        source_type=SOURCE,
+        source_object_id__in=[str(pk) for pk in instance.tokens.values_list("pk", flat=True)],
+        source_snapshot__binding=key,
+    ).exclude(status__in=[TaskStatus.DONE, TaskStatus.CANCELLED])
+    for task in open_tasks.order_by("created_at", "pk"):
+        task = reassign_source_task(
+            task=task,
+            actor=actor,
+            assignee_id=people.get("assignee_id"),
+            required_role_id=people.get("required_role_id"),
+            required_capability_id=people.get("required_capability_id"),
+        )
+        token = instance.tokens.get(pk=task.source_object_id)
+        _notify_after_commit(
+            _performers(task),
+            f"bpms-task:{token.pk}:",
+            title=format_lazy(gettext_lazy("Process task: {value0}"), value0=task.title_text),
+            message=f"{instance.process.name} · {instance.title}"
+            if instance.title
+            else instance.process.name,
+            link=reverse("management:task-detail", args=[task.pk]),
+            about=token,
+        )
+    record_transition(
+        instance,
+        actor,
+        "BPMS_RESPONSIBILITY_CHANGED",
+        metadata={"responsibility": key, "from": previous, "to": value},
+    )
     return instance
 
 
@@ -1528,7 +1802,8 @@ def _cancel(tokens):
     terminated by their own jobs (no instance locks another)."""
     tokens = list(tokens)
     for token in tokens:
-        had_task = token.wait == ProcessToken.Wait.TASK
+        # An incident may hold a token whose task is still open (it failed after the task was created).
+        had_task = token.wait in (ProcessToken.Wait.TASK, ProcessToken.Wait.INCIDENT)
         _close(token, CANCELLED)
         if had_task and close_source_task(source_key=_task_key(token), cancelled=True):
             # Its notices wait for the commit when this job created the task: they settle after them. A
@@ -1608,14 +1883,25 @@ def _open(instance, token, kind, message, **details):
     # ponytail: 11 queries and about 2.6 ms per recipient on PostgreSQL (550 and 130 ms for the 50 at most),
     # after the commit and outside the graph lock but on the worker before its next job, and an incident storm
     # multiplies them; fan the notices out in a job of their own if that ever shows.
+    operators = _operators(instance)
     _notify_after_commit(
-        _operators(instance),
+        operators,
         f"bpms-incident:{incident.pk}:",
         title=title,
         message=message,
         link=instance_url(instance),
         severity=NotificationSeverity.WARNING,
     )
+    manager = instance.project.manager if instance.project_id else None
+    if manager and manager.is_active and manager not in operators:  # told it stopped, not why: no case data
+        _notify_after_commit(
+            [manager],
+            f"bpms-incident:{incident.pk}:",
+            title=title,
+            message=gettext_lazy("A process in your project stopped and its operators were told."),
+            link=instance_url(instance),
+            severity=NotificationSeverity.WARNING,
+        )
     return incident
 
 
@@ -1661,6 +1947,11 @@ def _people(performer, instance):
         return {"assignee_id": instance.process.owner_id}
     if performer == "owner":
         return {"assignee_id": instance.process.owner_id}
+    if performer.startswith(
+        BINDING
+    ):  # its holder was checked when set: a team member may be outside the line
+        held = _held(performer.removeprefix(BINDING), instance)
+        return {"assignee_id": int(held[5:])} if held.startswith("user:") else _people(held, instance)
     if performer.startswith("="):
         return {"assignee_id": _user(evaluate(performer[1:], _scope_values(instance)), instance)}
     kind, _sep, reference = performer.partition(":")
@@ -1674,13 +1965,97 @@ def _people(performer, instance):
     return {"required_capability_id": reference}
 
 
-def _due(text, values):
-    """Months count calendar months, days (and weeks) working days after them; hours move the day past
-    midnight; a day found by months or hours moves onto a working day."""
+def _declared(graph):
+    """{key: responsibility} a version declares; a version compiled before responsibilities declares none."""
+    return {item["key"]: item for item in graph.get("responsibilities", [])}
+
+
+def _held(key, instance):
+    """Who holds the responsibility ``key`` of ``instance``: whoever was set for it, else its default pool."""
+    declared = _declared(instance.deployment.graph).get(key) or {}
+    if held := instance.responsibilities.get(key) or declared.get("default"):
+        return held
+    raise ExpressionError(
+        _("No one was set for %(name)s: set who performs it, then Retry.")
+        % {"name": declared.get("name", key)}
+    )
+
+
+def _bound_units(graph, key, default_unit):
+    """The units of the tasks the responsibility ``key`` performs (pks)."""
+    return {
+        str(UUID(str(node["task"]["unit"] or default_unit)))
+        for node in graph["nodes"].values()
+        if (node.get("task") or {}).get("performer") == BINDING + key
+    }
+
+
+def _on_team(project, user_id):
+    return user_id == project.manager_id or project.memberships.filter(user_id=user_id).exists()
+
+
+def _team_units(project):
+    return {str(project.unit_id), *(str(pk) for pk in project.memberships.values_list("unit_id", flat=True))}
+
+
+def _check_holder(deployment, key, value, project=None):
+    """``value`` checked as the holder of the responsibility ``key``: a pool (``role:<id>``,
+    ``capability:<code>``) or a person (``user:<id>``) who carries out its tasks, of the project team in a
+    project, else an active person of the process units. Nothing is granted."""
+    name = _declared(deployment.graph)[key]["name"]
+    kind, _sep, reference = value.partition(":")
+    if kind not in {"user", "role", "capability"} or (kind == "user" and not reference.isdigit()):
+        raise ValidationError(_("Choose a person or a pool for “%(name)s”.") % {"name": name})
+    if problem := performer_problem(value):
+        raise ValidationError(problem)
+    if kind != "user":
+        return value
+    person = get_user_model().objects.get(pk=reference)
+    process = deployment.process
+    if project is not None:
+        if not _on_team(project, person.pk):
+            raise ValidationError(_("Choose someone of the project team for “%(name)s”.") % {"name": name})
+    elif ServiceAccount.objects.filter(user=person).exists() or not (
+        eligible_users(unit_line(process.unit_id)).filter(pk=person.pk).exists()
+    ):
+        raise ValidationError(_("This user isn't an active person of this process's units."))
+    default_unit = (project.unit_id if project is not None else None) or process.unit_id
+    for unit in sorted(_bound_units(deployment.graph, key, default_unit)):
+        if not has_action_capability(person, CapabilityCode.TASKS_MANAGE, "execute", unit_id=unit):
+            raise ValidationError(
+                _("%(person)s can't carry out tasks in %(unit)s.")
+                % {"person": person_label(person), "unit": OrganizationUnit.objects.get(pk=unit)}
+            )
+    return value
+
+
+def _check_responsibilities(given, deployment, project=None):
+    """``given`` ({key: holder}) checked against what ``deployment`` declares: every responsibility without a
+    default pool is set, each holder as ``_check_holder`` says."""
+    given = {} if given is None else given
+    if not isinstance(given, dict):
+        raise ValidationError(_("Responsibilities must be a record of named values."))
+    declared, cleaned = _declared(deployment.graph), {}
+    for key, holder in given.items():
+        if key not in declared:
+            raise ValidationError(_("The process declares no responsibility “%(key)s”.") % {"key": key})
+        if holder := str(holder or "").strip():
+            cleaned[key] = _check_holder(deployment, key, holder, project)
+    for key, item in declared.items():
+        if key not in cleaned and not item.get("default"):
+            raise ValidationError(_("Choose who performs “%(name)s”.") % {"name": item["name"]})
+    return cleaned
+
+
+def _due(text, values, project=None):
+    """Months count calendar months, days (and weeks) working days after them, of the project's calendar for a
+    project instance, else the institutional one; hours move the day past midnight; a day found by months or
+    hours moves onto a working day."""
     text = as_text(value(text.strip(), values))
     now = timezone.now()
     next_time("duration", text, now)  # validates the duration
-    calendar, today = WorkCalendar.institutional(), timezone.localdate(now)
+    calendar = WorkCalendar(project) if project is not None else WorkCalendar.institutional()
+    today = timezone.localdate(now)
     # Floats, as ``bpms_expr`` reads a duration: the validation above bounded them to 100 years, and int() of
     # the digits would refuse more than 4,300 of them (leading zeros included).
     parts = {key: float(n) for key, n in DURATION.match(text.strip()).groupdict().items() if n}
@@ -1704,11 +2079,13 @@ def _task(token, node):
         spec |= {"due_in": None, "presets": {}}
     if spec["unit"] and _left_the_line(spec["unit"], instance.process):  # units move after approval
         return _incident(token, Kind.EXPRESSION, MOVED)
-    values, doc = _scope_values(instance), node.get("doc", "")
-    unit = str(UUID(str(spec["unit"] or instance.unit_id)))  # a model's unit id in any spelling
+    values, doc, project = _scope_values(instance), node.get("doc", ""), instance.project
+    # A project instance's task works where its step says, else in the project unit.
+    unit = spec["unit"] or (project and project.unit_id) or instance.unit_id
+    unit = str(UUID(str(unit)))  # a model's unit id in any spelling
     try:
         people = _people(spec["performer"], instance)
-        due = _due(spec["due_in"], values) if spec["due_in"] else None
+        due = _due(spec["due_in"], values, project) if spec["due_in"] else None
         presets = {name: value(text, values) for name, text in spec["presets"].items()}
     except ExpressionError as exc:
         return _incident(token, Kind.EXPRESSION, str(exc))
@@ -1716,6 +2093,22 @@ def _task(token, node):
     if person and (message := _cannot_carry_out(person, unit)):
         # The details, the operators' and purged with the instance's data, name the person.
         return _incident(token, Kind.EXPRESSION, message, performer=person_label(person))
+    if person and (message := _separation_problem(instance, node, person)):
+        return _incident(token, Kind.EXPRESSION, message, performer=person_label(person))
+    placed = {}
+    if project is not None:
+        if message := _project_task_problem(project, instance, unit, person, spec["template"]):
+            return _incident(
+                token, Kind.EXPRESSION, message, **({"performer": person_label(person)} if person else {})
+            )
+        start = max(timezone.localdate(), project.planned_start or timezone.localdate())
+        placed = {
+            "project_id": str(project.pk),
+            "parent_id": str(instance.project_parent_id) if instance.project_parent_id else None,
+            "start_date": start,
+            "deadline": due,
+        }
+        due = max(due or start, start)
     try:  # placeholders show the case data the modeler chose
         description = fill(doc, values)
     except ExpressionError:  # past the size limit, filled or not: as written, and the case goes on
@@ -1748,12 +2141,19 @@ def _task(token, node):
                 snapshot={
                     "process_unit": str(instance.process.unit_id),
                     "process_owner": instance.process.owner_id,
+                    **({"project": str(project.pk)} if project is not None else {}),
+                    **(
+                        {"binding": spec["performer"].removeprefix(BINDING)}
+                        if spec["performer"].startswith(BINDING)
+                        else {}
+                    ),
                 },
+                **placed,
                 **people,
             )
         )
-    except ValidationError as exc:  # presets the template no longer accepts
-        return _incident(token, Kind.VARIABLES, " ".join(exc.messages))
+    except ValidationError as exc:  # presets the template no longer accepts; a project's rule
+        return _incident(token, Kind.EXPRESSION if project else Kind.VARIABLES, " ".join(exc.messages))
     _wait(token, ProcessToken.Wait.TASK)
     # ponytail: sent after the commit, so a claim (``ProcessTokenAdapter.apply_assignment``) or a close
     # (``_task_closed``, ``_cancel``) that commits between the job's commit and these notices leaves them
@@ -1768,6 +2168,38 @@ def _task(token, node):
         link=reverse("management:task-detail", args=[task.pk]),
         about=token,
     )
+
+
+def _separation_problem(instance, node, person):
+    """Why ``person`` may not perform ``node``: they performed a step it must be separate from; or ""."""
+    separate = node.get("separate_from") or []
+    done = instance.tokens.filter(element_id__in=separate, performed_by=person).values_list(
+        "element_id", flat=True
+    )
+    if found := sorted(set(done), key=separate.index):
+        return _(
+            "This step must be performed by someone other than who performed %(element)s: set another person, "
+            "then Retry."
+        ) % {"element": ", ".join(instance.element_name(ident) for ident in found)}
+    return ""
+
+
+def _project_task_problem(project, instance, unit, person, template):
+    """Why a task of a project instance can't land in ``project`` now (its team or delivery changed since the
+    start), or "": each with what to do before Retry."""
+    if person and not _on_team(project, person.pk):
+        return _("The person this task goes to isn't on the project team: add them to it, then Retry.")
+    if unit not in _team_units(project):
+        return _(
+            "The unit of this task, %(unit)s, isn't represented on the project team: add a member of it, then Retry."
+        ) % {"unit": OrganizationUnit.objects.get(pk=unit)}
+    if instance.project_parent_id and instance.project_parent.status == TaskStatus.CANCELLED:
+        return _("The project delivery this process works under was cancelled: reopen it, then Retry.")
+    try:
+        definitions(project, TaskTemplate.objects.filter(pk=template).first())
+    except ValidationError as exc:
+        return _("%(problem)s Rename the project's field, then Retry.") % {"problem": exc.messages[0]}
+    return ""
 
 
 def _cannot_carry_out(person, unit):
@@ -1834,8 +2266,19 @@ def _task_closed(token):
             Kind.TASK_CANCELLED,
             _("The task was cancelled: retry to open it again, or resolve the incident to end this path."),
         )
-    try:  # a template field named like a reserved variable (added or kept since approval) writes nothing
-        _merge(token.instance, {k: v for k, v in task.custom_values.items() if k not in RESERVED_VARIABLES})
+    # Who moved it to done, and the decision its decision field records: kept when the variables are purged.
+    decision = _graph(token)["nodes"][token.element_id].get("decision")
+    found = task.custom_values.get(decision) if decision else None
+    token.performed_by_id, token.outcome = task.updated_by_id, "" if found is None else str(found)[:120]
+    token.save(update_fields=["performed_by", "outcome", "updated_at"])
+    # Its template's fields only, not the project's; one named like a reserved variable (added or kept since
+    # approval) writes nothing.
+    keys = set(task.template.task_fields.values_list("key", flat=True)) if task.template_id else set()
+    try:
+        _merge(
+            token.instance,
+            {k: v for k, v in task.custom_values.items() if k in keys and k not in RESERVED_VARIABLES},
+        )
     except ValidationError as exc:
         return _incident(token, Kind.VARIABLES, exc.messages[0])
     _leave(token)

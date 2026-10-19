@@ -70921,3 +70921,98 @@ msgstr "Responsabilidad {number}"
 
 msgid "Key · {name}"
 msgstr "Clave · {name}"
+
+#, python-format
+msgid "Add %(person)s to the project team before starting this process."
+msgstr "Agregue a %(person)s al equipo del proyecto antes de iniciar este proceso."
+
+#, python-format
+msgid "A step of this process is carried out in %(unit)s: add a member of that unit to the project team before starting it."
+msgstr "Una etapa de este proceso se ejecuta en %(unit)s: agregue un miembro de esa unidad al equipo del proyecto antes de iniciarlo."
+
+msgid "Choose an open delivery of this project."
+msgstr "Elija una entrega abierta de este proyecto."
+
+#, python-format
+msgid "Choose a person or a pool for “%(name)s”."
+msgstr "Elija una persona o una bolsa para “%(name)s”."
+
+#, python-format
+msgid "Choose someone of the project team for “%(name)s”."
+msgstr "Elija a alguien del equipo del proyecto para “%(name)s”."
+
+msgid "Choose the project delivery the process works under."
+msgstr "Elija la entrega del proyecto en la que trabaja el proceso."
+
+#, python-format
+msgid "Choose who performs “%(name)s”."
+msgstr "Elija quién ejecuta “%(name)s”."
+
+msgid "A process in your project stopped and its operators were told."
+msgstr "Un proceso de su proyecto se detuvo y se avisó a sus operadores."
+
+msgid "Process {value0} started: {value1}"
+msgstr "Proceso {value0} iniciado: {value1}"
+
+msgid "Give the reference that tells this run apart."
+msgstr "Indique la referencia que distingue esta ejecución."
+
+#, python-format
+msgid "No one was set for %(name)s: set who performs it, then Retry."
+msgstr "No se definió a nadie para %(name)s: defina quién lo ejecuta y use Reintentar."
+
+msgid "Only an active process starts in a project."
+msgstr "Solo un proceso activo se inicia en un proyecto."
+
+msgid "Only a running instance can change who performs its steps."
+msgstr "Solo una instancia en ejecución puede cambiar quién ejecuta sus etapas."
+
+msgid "Only the process operators or the project manager can do this."
+msgstr "Solo los operadores del proceso o el gerente del proyecto pueden hacer esto."
+
+msgid "Only the project manager can start processes in this project."
+msgstr "Solo el gerente del proyecto puede iniciar procesos en este proyecto."
+
+#, python-format
+msgid "%(person)s can't carry out tasks in %(unit)s."
+msgstr "%(person)s no puede ejecutar tareas en %(unit)s."
+
+#, python-format
+msgid "%(problem)s Rename the project's field, then Retry."
+msgstr "%(problem)s Cambie el nombre del campo del proyecto y use Reintentar."
+
+msgid "Processes start only in planned or active projects."
+msgstr "Los procesos solo se inician en proyectos planificados o activos."
+
+msgid "Responsibilities must be a record of named values."
+msgstr "Las responsabilidades deben ser un registro de valores con nombre."
+
+msgid "The person this task goes to isn't on the project team: add them to it, then Retry."
+msgstr "La persona a quien va esta tarea no está en el equipo del proyecto: agréguela y use Reintentar."
+
+msgid "The project delivery this process works under was cancelled: reopen it, then Retry."
+msgstr "La entrega del proyecto en la que trabaja este proceso fue cancelada: reábrala y use Reintentar."
+
+msgid "The reference has at most 120 characters."
+msgstr "La referencia tiene como máximo 120 caracteres."
+
+#, python-format
+msgid "The unit of this task, %(unit)s, isn't represented on the project team: add a member of it, then Retry."
+msgstr "La unidad de esta tarea, %(unit)s, no está representada en el equipo del proyecto: agregue un miembro de ella y use Reintentar."
+
+msgid "This process doesn't serve the unit of this project."
+msgstr "Este proceso no atiende a la unidad de este proyecto."
+
+msgid "This start key is too long."
+msgstr "Esta clave de inicio es demasiado larga."
+
+#, python-format
+msgid "This step must be performed by someone other than who performed %(element)s: set another person, then Retry."
+msgstr "Esta etapa debe ejecutarla alguien distinto de quien ejecutó %(element)s: defina otra persona y use Reintentar."
+
+msgid "The version in force of this process isn't available for projects."
+msgstr "La versión vigente de este proceso no está disponible para proyectos."
+
+msgctxt "audit action"
+msgid "Responsibility changed"
+msgstr "Responsabilidad cambiada"

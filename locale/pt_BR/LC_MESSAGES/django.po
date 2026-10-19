@@ -71487,3 +71487,98 @@ msgstr "Responsabilidade {number}"
 
 msgid "Key · {name}"
 msgstr "Chave · {name}"
+
+#, python-format
+msgid "Add %(person)s to the project team before starting this process."
+msgstr "Adicione %(person)s à equipe do projeto antes de iniciar este processo."
+
+#, python-format
+msgid "A step of this process is carried out in %(unit)s: add a member of that unit to the project team before starting it."
+msgstr "Uma etapa deste processo é executada em %(unit)s: adicione um membro dessa unidade à equipe do projeto antes de iniciá-lo."
+
+msgid "Choose an open delivery of this project."
+msgstr "Escolha uma entrega aberta deste projeto."
+
+#, python-format
+msgid "Choose a person or a pool for “%(name)s”."
+msgstr "Escolha uma pessoa ou uma fila para “%(name)s”."
+
+#, python-format
+msgid "Choose someone of the project team for “%(name)s”."
+msgstr "Escolha alguém da equipe do projeto para “%(name)s”."
+
+msgid "Choose the project delivery the process works under."
+msgstr "Escolha a entrega do projeto em que o processo trabalha."
+
+#, python-format
+msgid "Choose who performs “%(name)s”."
+msgstr "Escolha quem executa “%(name)s”."
+
+msgid "A process in your project stopped and its operators were told."
+msgstr "Um processo do seu projeto parou e os operadores dele foram avisados."
+
+msgid "Process {value0} started: {value1}"
+msgstr "Processo {value0} iniciado: {value1}"
+
+msgid "Give the reference that tells this run apart."
+msgstr "Informe a referência que distingue esta execução."
+
+#, python-format
+msgid "No one was set for %(name)s: set who performs it, then Retry."
+msgstr "Ninguém foi definido para %(name)s: defina quem executa e use Repetir."
+
+msgid "Only an active process starts in a project."
+msgstr "Só um processo ativo é iniciado em um projeto."
+
+msgid "Only a running instance can change who performs its steps."
+msgstr "Só uma instância em execução pode mudar quem executa suas etapas."
+
+msgid "Only the process operators or the project manager can do this."
+msgstr "Só os operadores do processo ou o gerente do projeto podem fazer isso."
+
+msgid "Only the project manager can start processes in this project."
+msgstr "Só o gerente do projeto pode iniciar processos neste projeto."
+
+#, python-format
+msgid "%(person)s can't carry out tasks in %(unit)s."
+msgstr "%(person)s não pode executar tarefas em %(unit)s."
+
+#, python-format
+msgid "%(problem)s Rename the project's field, then Retry."
+msgstr "%(problem)s Renomeie o campo do projeto e use Repetir."
+
+msgid "Processes start only in planned or active projects."
+msgstr "Processos só são iniciados em projetos planejados ou ativos."
+
+msgid "Responsibilities must be a record of named values."
+msgstr "As responsabilidades devem ser um registro de valores nomeados."
+
+msgid "The person this task goes to isn't on the project team: add them to it, then Retry."
+msgstr "A pessoa a quem esta tarefa se destina não está na equipe do projeto: adicione-a e use Repetir."
+
+msgid "The project delivery this process works under was cancelled: reopen it, then Retry."
+msgstr "A entrega do projeto em que este processo trabalha foi cancelada: reabra-a e use Repetir."
+
+msgid "The reference has at most 120 characters."
+msgstr "A referência tem no máximo 120 caracteres."
+
+#, python-format
+msgid "The unit of this task, %(unit)s, isn't represented on the project team: add a member of it, then Retry."
+msgstr "A unidade desta tarefa, %(unit)s, não está representada na equipe do projeto: adicione um membro dela e use Repetir."
+
+msgid "This process doesn't serve the unit of this project."
+msgstr "Este processo não atende a unidade deste projeto."
+
+msgid "This start key is too long."
+msgstr "Esta chave de início é longa demais."
+
+#, python-format
+msgid "This step must be performed by someone other than who performed %(element)s: set another person, then Retry."
+msgstr "Esta etapa deve ser executada por alguém diferente de quem executou %(element)s: defina outra pessoa e use Repetir."
+
+msgid "The version in force of this process isn't available for projects."
+msgstr "A versão em vigor deste processo não está disponível para projetos."
+
+msgctxt "audit action"
+msgid "Responsibility changed"
+msgstr "Responsabilidade alterada"
