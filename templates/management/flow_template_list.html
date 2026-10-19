@@ -4,13 +4,32 @@
 <header class="page-header">
   <div class="page-header-main">
     <h1>{% translate "Configurable flows" %}</h1>
-    <p>{% translate "Templates of steps, durations and responsibilities. Starting a flow creates every step as a task and projects its end." %}</p>
+    <p>{% translate "Flows are now edited as processes." %} {% translate "Each kind of record starts its flows on its default process; the templates below serve the kinds still on flow templates, and migrated ones are read-only." %}</p>
   </div>
   <div class="page-header-actions">
     {% if can_manage %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:flow-calendar' %}{% endscope_link %}">{% translate "Institutional calendar" %} ({{ holidays }})</a>{% if has_types %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:flow-template-create' %}{% endscope_link %}">{% translate "New template" %}</a>{% endif %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+<section class="panel">
+  <div data-scroll-region class="ui-table-scroll">
+    <table class="ui-table">
+      <thead>
+        <tr>
+          <th>{% translate "Flow type" %}</th>
+          <th>{% translate "New flows start on" %}</th>
+          <th>{% translate "Default process" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+{% for kind in kinds %}
+<tr>
+  <td>{{ kind.label }}</td>
+  <td>{% if kind.legacy %}{% translate "Flow template" %}{% else %}{% translate "Process" %}{% endif %}</td>
+  <td>{% if kind.process %}<a class="record-link" href="{% scope_link %}{% url 'management:process-detail' kind.process.pk %}{% endscope_link %}">{{ kind.process }}</a>{% else %}—{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody></table></div></section>
 {% include "management/_list_filters.html" %}
 <section class="panel">
   <div data-scroll-region class="ui-table-scroll">
@@ -36,7 +55,8 @@
   <td class="text-end">{{ row.days }}</td>
   <td class="text-end">{{ row.template.safety_margin_days }}</td>
   <td>
-    {% if row.template.is_default %}<span class="ui-badge ui-tone-info">{% translate "Default" %}</span> {% endif %}{% if row.template.active %}<span class="ui-badge ui-tone-success">{% translate "Active" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}
+    {% if row.template.is_default %}<span class="ui-badge ui-tone-info">{% translate "Default" %}</span> {% endif %}{% if row.template.active %}<span class="ui-badge ui-tone-success">{% translate "Active" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}{% if row.template.migrated_to %}
+    <div class="text-sm text-muted">{% translate "Migrated to" %} <a href="{% scope_link %}{% url 'management:process-detail' row.template.migrated_to_id %}{% endscope_link %}">{{ row.template.migrated_to }}</a></div>{% endif %}
   </td>
 </tr>
 {% empty %}

@@ -33,7 +33,7 @@ from core.permissions import authorized_queryset, has_action_capability
 
 from .adapters import SourceTaskSpec
 from .flow_models import FlowRun, FlowRunState, FlowRunStep, FlowTemplate, ScheduleStatus
-from .flow_types import flow_types, get_flow_type
+from .flow_types import flow_type_choices, flow_types, get_flow_type
 from .models import TERMINAL_TASK_STATUSES, Task, TaskStatus
 from .project_services import WorkCalendar, lock_graph
 
@@ -190,9 +190,16 @@ def run_definitions(steps) -> list[StepDefinition]:
 # --- templates ---------------------------------------------------------------------------------
 
 
+def frozen_message(template: FlowTemplate) -> str:
+    return gettext("Migrated to process {process}: edit it there.").format(process=template.migrated_to)
+
+
 @transaction.atomic
 def save_template(template: FlowTemplate, rows: list[dict], *, deleted=()) -> FlowTemplate:
-    """Persist a template and its steps; ``rows`` carry ``instance`` and raw ``predecessors``."""
+    """Persist a template and its steps; ``rows`` carry ``instance`` and raw ``predecessors``. A template migrated
+    to a process (``migrate_flow_templates``) is read-only."""
+    if template.migrated_to_id:
+        raise ValidationError(frozen_message(template))
     if template.is_default:
         FlowTemplate.objects.filter(flow_type=template.flow_type, is_default=True).exclude(
             pk=template.pk
@@ -354,7 +361,11 @@ def default_template(flow_type: str) -> FlowTemplate | None:
 
 
 def step_statistics(template: FlowTemplate, *, limit: int = 2000) -> dict[str, dict]:
-    """Median and 80th percentile of the actual working days of each step code in finished runs."""
+    """Median and 80th percentile of the actual working days of each step code in finished runs: the flows'
+    steps and the tasks of finished processes run for the same kind of record whose step was migrated from that
+    code (``govtic:legacyCode``)."""
+    from governance.bpms_models import ProcessDeployment, ProcessInstance, ProcessToken
+
     calendar = WorkCalendar.institutional()
     rows = (
         FlowRunStep.objects.filter(
@@ -370,6 +381,22 @@ def step_statistics(template: FlowTemplate, *, limit: int = 2000) -> dict[str, d
         closed = timezone.localdate(closed_at)
         begin = min(started or baseline, closed)
         samples.setdefault(code, []).append(max(calendar.duration(begin, closed), 1))
+    tokens = list(
+        ProcessToken.objects.filter(
+            instance__context=template.flow_type,
+            instance__state=ProcessInstance.State.COMPLETED,
+            state=ProcessToken.State.DONE,
+            left_at__isnull=False,
+        )
+        .order_by("-left_at")
+        .values_list("element_id", "instance__deployment_id", "entered_at", "left_at")[:limit]
+    )
+    graphs = ProcessDeployment.objects.only("graph").in_bulk({row[1] for row in tokens})
+    for element, deployment, entered_at, left_at in tokens:
+        code = graphs[deployment].graph["nodes"].get(element, {}).get("legacy_code")
+        if code:
+            begin, closed = timezone.localdate(entered_at), timezone.localdate(left_at)
+            samples.setdefault(code, []).append(max(calendar.duration(min(begin, closed), closed), 1))
     result = {}
     for code, values in samples.items():
         values.sort()
@@ -397,6 +424,12 @@ def engine(flow_type_code: str) -> str:
     """The engine new flows of this kind of record start on (``settings.FLOW_ENGINE``); a kind not listed is
     legacy. What already runs on the other engine keeps running there until it ends."""
     return BPMS if settings.FLOW_ENGINE.get(flow_type_code) == BPMS else LEGACY
+
+
+def legacy_types() -> list[tuple[str, str]]:
+    """(code, label) of the kinds of record whose new flows still start from a template: the only ones new
+    templates are for."""
+    return [(code, label) for code, label in flow_type_choices() if engine(code) == LEGACY]
 
 
 @dataclass

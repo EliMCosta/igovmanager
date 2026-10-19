@@ -10,6 +10,7 @@ from governance.forms import StyledModelForm
 
 from .flow_models import CalendarDay, FlowTemplate, FlowTemplateStep
 from .flow_types import flow_type_choices
+from .flows import legacy_types
 
 
 class FlowTemplateForm(StyledModelForm):
@@ -24,7 +25,9 @@ class FlowTemplateForm(StyledModelForm):
             choices=flow_type_choices(),
             widget=forms.Select(attrs={"class": "ui-select"}),
         )
-        if not self.instance._state.adding and self.instance.runs.exists():
+        if self.instance._state.adding:  # a kind whose new flows start on a process takes no new template
+            self.fields["flow_type"].choices = legacy_types()
+        elif self.instance.runs.exists():
             self.fields["flow_type"].disabled = True
         # Ticking "default" demotes the current one: say which, before it happens.
         defaults = dict(FlowTemplate.objects.filter(is_default=True).values_list("flow_type", "name"))

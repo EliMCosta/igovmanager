@@ -37,6 +37,20 @@ def can_manage_templates(actor):
 # --- settings ----------------------------------------------------------------------------------
 
 
+def _kinds():
+    """Each kind of record with the engine its new flows start on and its default process."""
+    from governance.models import ITProcess
+
+    defaults = {
+        process.flow_type: process
+        for process in ITProcess.objects.filter(default_for_flow_type=True).exclude(flow_type="")
+    }
+    return [
+        {"label": item.label, "process": defaults.get(code), "legacy": flows.engine(code) == flows.LEGACY}
+        for code, item in sorted(flow_types().items())
+    ]
+
+
 @settings_read
 def flow_template_list(request):
     templates = FlowTemplate.objects.prefetch_related("steps__predecessors").order_by("flow_type", "name")
@@ -47,6 +61,7 @@ def flow_template_list(request):
         templates = templates.filter(active=selected["active"] == "1")
     type_choices = [(code, item.label) for code, item in sorted(flow_types().items())]
     active_choices = [("1", _("Active")), ("0", _("Inactive"))]
+    templates = templates.select_related("migrated_to")
     rows = []
     for template in templates:
         definitions = flows.template_definitions(template)
@@ -59,7 +74,8 @@ def flow_template_list(request):
         {
             "rows": rows,
             "can_manage": can_manage_templates(request.user),
-            "has_types": bool(flow_types()),
+            "has_types": bool(flows.legacy_types()),
+            "kinds": _kinds(),
             "holidays": CalendarDay.objects.count(),
             **list_filter_context(
                 clear_url=reverse("management:flow-template-list"),
@@ -118,7 +134,8 @@ def flow_template_detail(request, pk):
         "management/flow_template_detail.html",
         {
             "template": template,
-            "can_manage": can_manage_templates(request.user),
+            "can_manage": can_manage_templates(request.user) and not template.migrated_to_id,
+            "frozen": flows.frozen_message(template) if template.migrated_to_id else "",
             "reference_url": reference_url,
             "template_graph": graph,
             "editor_config": {"graph": graph, "editable": False},
@@ -142,6 +159,9 @@ def flow_template_detail(request, pk):
 @settings_required
 def flow_template_edit(request, pk=None):
     template = get_object_or_404(FlowTemplate, pk=pk) if pk else FlowTemplate()
+    if template.migrated_to_id:
+        messages.info(request, flows.frozen_message(template))
+        return redirect("management:flow-template-detail", pk=template.pk)
     form = FlowTemplateForm(request.POST or None, instance=template)
     formset = StepFormSet(request.POST or None, instance=template, prefix="steps")
     if request.method == "POST" and form.is_valid() and formset.is_valid():
@@ -199,7 +219,11 @@ def flow_template_edit(request, pk=None):
 @settings_required
 @require_POST
 def flow_template_duplicate(request, pk):
-    copy = flows.duplicate_template(get_object_or_404(FlowTemplate, pk=pk))
+    template = get_object_or_404(FlowTemplate, pk=pk)
+    if template.migrated_to_id:
+        messages.info(request, flows.frozen_message(template))
+        return redirect("management:flow-template-detail", pk=template.pk)
+    copy = flows.duplicate_template(template)
     messages.success(request, _("Template duplicated as inactive; review it before activating."))
     return redirect("management:flow-template-edit", pk=copy.pk)
 

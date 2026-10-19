@@ -48,6 +48,16 @@ class FlowTemplate(TimeStampedUUIDModel):
         related_name="flow_templates",
         verbose_name=gettext_lazy("Process"),
     )
+    # Set by ``migrate_flow_templates``: the template is read-only and its steps are edited in this process.
+    migrated_to = models.ForeignKey(
+        "governance.ITProcess",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="migrated_flow_templates",
+        verbose_name=gettext_lazy("Migrated to"),
+    )
 
     class Meta:
         verbose_name = gettext_lazy("Flow template")

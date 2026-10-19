@@ -26813,12 +26813,8 @@ msgstr ""
 msgid "New step"
 msgstr "Nuevo paso"
 
-msgid ""
-"Templates of steps, durations and responsibilities. Starting a flow creates "
-"every step as a task and projects its end."
-msgstr ""
-"Plantillas de pasos, duraciones y responsabilidades. Iniciar un flujo crea "
-"cada paso como tarea y proyecta su fin."
+msgid "Each kind of record starts its flows on its default process; the templates below serve the kinds still on flow templates, and migrated ones are read-only."
+msgstr "Cada tipo de registro inicia sus flujos con su proceso predeterminado; las plantillas de abajo sirven a los tipos que aún usan plantillas de flujo, y las migradas son de solo lectura."
 
 msgid "New template"
 msgstr "Nueva plantilla"
@@ -71630,3 +71626,22 @@ msgstr "Este proceso solo se inicia con eventos del proyecto, no por una persona
 
 msgid "The delivery was closed with its project."
 msgstr "La entrega se cerró con su proyecto."
+
+msgid "Migrated to"
+msgstr "Migrado a"
+
+msgid "Migrated to process {process}: edit it there."
+msgstr "Migrado al proceso {process}: edítelo allí."
+
+#, python-format
+msgid "Steps of the flow template “%(name)s”, migrated from Settings → Configurable flows."
+msgstr "Pasos de la plantilla de flujo “%(name)s”, migrados desde Configuración → Flujos configurables."
+
+msgid "Flows are now edited as processes."
+msgstr "Los flujos ahora se editan como procesos."
+
+msgid "New flows start on"
+msgstr "Los nuevos flujos inician con"
+
+msgid "Default process"
+msgstr "Proceso predeterminado"

@@ -13,6 +13,7 @@
 </header>
 <p>
   {% if template.is_default %}<span class="ui-badge ui-tone-info">{% translate "Default" %}</span> {% endif %}{% if template.active %}<span class="ui-badge ui-tone-success">{% translate "Active" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %} {% blocktranslate count count=runs %}{{ count }} running flow keeps the steps it started with.{% plural %}{{ count }} running flows keep the steps they started with.{% endblocktranslate %}</p>
+{% if frozen %}<p><a href="{% url 'management:process-detail' template.migrated_to_id %}">{{ frozen }}</a></p>{% endif %}
 {% if template.description %}<p>{{ template.description|linebreaksbr }}</p>{% endif %}
 {% if reference_url %}
 <p>
