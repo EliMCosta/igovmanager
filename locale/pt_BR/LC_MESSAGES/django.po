@@ -72235,3 +72235,16 @@ msgstr "Concluídas"
 
 msgid "Cancelling belongs to its process."
 msgstr "O cancelamento cabe ao seu processo."
+
+msgid "This process doesn't serve records without a unit."
+msgstr "Este processo não atende registros sem unidade."
+
+#, python-format
+msgid "This process doesn't serve records of %(unit)s."
+msgstr "Este processo não atende registros de %(unit)s."
+
+msgid "Whoever manages configurable flows in Settings sets the default process of a kind of record."
+msgstr "Quem gerencia os fluxos configuráveis em Configurações define o processo padrão de um tipo de registro."
+
+msgid "Whoever manages configurable flows in Settings changes what a default process runs for."
+msgstr "Quem gerencia os fluxos configuráveis em Configurações altera para que um processo padrão é executado."

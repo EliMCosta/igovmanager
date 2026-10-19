@@ -595,6 +595,13 @@ def start_in_context(actor, process, flow_type_code, subject, *, target_date=Non
         raise ValidationError(_("This record no longer accepts a flow."))
     if blocker := getattr(flow_type, "start_blocker", lambda _subject: "")(subject):
         raise ValidationError(blocker)
+    # As in projects: the record's unit is in the process unit line.
+    if not _sees(process, unit := flow_type.unit_id(subject), line=True):
+        if not unit:
+            raise ValidationError(_("This process doesn't serve records without a unit."))
+        raise ValidationError(
+            _("This process doesn't serve records of %(unit)s.") % {"unit": OrganizationUnit.objects.get(pk=unit)}
+        )
     running = ProcessInstance.objects.filter(
         context=flow_type.code, subject_id=str(subject.pk), state__in=OPEN_STATES
     )

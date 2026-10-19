@@ -1059,9 +1059,11 @@ class ITProcessForm(StyledModelForm):
         *args,
         services_queryset=None,
         processes_queryset=None,
+        can_set_default=True,
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
+        self._can_set_default = can_set_default
         from governance import process_reference
         from governance.process_links import workflow_entries
 
@@ -1125,11 +1127,27 @@ class ITProcessForm(StyledModelForm):
                 "follows it as it follows a configurable flow."
             ),
         )
+        if not self._can_set_default:  # which process a kind of record runs is the configurable flows' setting
+            self.fields["default_for_flow_type"].disabled = True
+            self.fields["default_for_flow_type"].help_text = gettext_lazy(
+                "Whoever manages configurable flows in Settings sets the default process of a kind of record."
+            )
 
     def clean(self):
         cleaned = super().clean()
         if "flow_type" in self.fields and not cleaned.get("flow_type"):
             cleaned["default_for_flow_type"] = False  # a default of no kind of record means nothing
+        if (
+            not self._can_set_default
+            and self.instance.default_for_flow_type
+            and cleaned.get("flow_type") != self.instance.flow_type
+        ):
+            self.add_error(
+                "flow_type",
+                gettext_lazy(
+                    "Whoever manages configurable flows in Settings changes what a default process runs for."
+                ),
+            )
         return cleaned
 
     def save(self, commit=True):

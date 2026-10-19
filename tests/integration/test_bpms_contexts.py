@@ -311,6 +311,36 @@ def test_runs_for_is_offered_for_a_list_of_steps_and_one_process_is_the_default(
     assert 'name="flow_type"' in edit and 'name="default_for_flow_type"' in edit
 
 
+def test_only_who_manages_configurable_flows_sets_a_default_process(actors, serving):
+    from governance.forms import ITProcessForm
+    from tests.support.bpm import another
+
+    def edited(process, **changes):
+        form = ITProcessForm(instance=process, can_set_default=False)
+        data = {name: form[name].value() for name in form.fields if form[name].value() is not None}
+        return ITProcessForm({**data, **changes}, instance=process, can_set_default=False)
+
+    other = another(serving, "BPM-2")
+    adopt(actors, other, xml_from_steps(STEPS, [], process_code="BPM-2", name="Buying"))
+    other.flow_type = "procurement"
+    other.save(update_fields=["flow_type"])
+    form = edited(other, default_for_flow_type="on")
+    assert form.fields["default_for_flow_type"].disabled
+    assert form.is_valid(), form.errors
+    assert not form.save().default_for_flow_type  # a disabled field keeps its value
+    form = edited(serving, flow_type="procurement")  # a default can't move to another kind
+    assert not form.is_valid() and "flow_type" in form.errors
+
+
+def test_a_process_serves_only_records_of_its_unit_line(serving, manager, renewal, actors):
+    sibling = OrganizationUnit.objects.create(code="TIC-SIB", name="Sibling")
+    type(serving).objects.filter(pk=serving.pk).update(unit=sibling)
+    serving.refresh_from_db()
+    with pytest.raises(ValidationError, match="serve records of TIC-APP — Applications"):
+        engine.start_in_context(manager, serving, RENEWAL, renewal)
+    assert not ProcessInstance.objects.exists()
+
+
 def test_one_failing_record_neither_stops_the_others_nor_the_daily_job(
     serving, manager, renewal, area, monkeypatch
 ):
