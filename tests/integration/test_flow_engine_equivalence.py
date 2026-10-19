@@ -7,7 +7,9 @@ from datetime import date, datetime, timedelta
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -393,3 +395,49 @@ def test_on_the_switch_over_day_the_later_run_is_the_latest(setup_renewal, clock
             start(setup_renewal)
         flows.cancel_for_subject(RENEWAL, renewal.pk, actor=operator, reason="Switching")
         assert flows.latest_run(RENEWAL, renewal.pk).engine == engine
+
+
+def test_switching_engine_changes_nobody_s_flows_list(setup_renewal, client, user_factory, unit):
+    """Who sees a record's flow in the Flows list: its starter, or who operates the kind in the run's unit, of
+    the record's readers, on either engine."""
+    _kind, renewal, operator = setup_renewal
+    people = [operator] + [
+        user_factory(role=role, unit=unit)
+        for role in (Role.CONTRACT_MANAGER, Role.CONTRACT_INSPECTOR, Role.VIEWER)
+    ]
+    listing = reverse("management:flow-run-list")
+    seen = {}
+    for engine in (flows.LEGACY, flows.BPMS):
+        with override_settings(FLOW_ENGINE={RENEWAL: engine}):
+            view = start(setup_renewal)
+        seen[engine] = []
+        for person in people:
+            client.force_login(person)
+            seen[engine].append(view.subject_label in client.get(listing).content.decode())
+        flows.cancel_for_subject(RENEWAL, renewal.pk, actor=operator, reason="Switching")
+    assert seen[flows.LEGACY] == seen[flows.BPMS]
+    assert seen[flows.BPMS][:2] == [True, True]
+
+
+def test_the_flows_list_reads_process_runs_records_in_one_query_per_kind(setup_renewal, client, unit):
+    _kind, renewal, operator = setup_renewal
+    listing = reverse("management:flow-run-list")
+    client.force_login(operator)
+    counts = []
+    for number in ("11", "12"):
+        with override_settings(FLOW_ENGINE={RENEWAL: "bpms"}):
+            start(setup_renewal)
+        with CaptureQueriesContext(connection) as queries:
+            client.get(listing)
+        counts.append(len(queries))
+        other = Contract.objects.create(
+            number=number,
+            year=2026,
+            object="Support",
+            supplier=renewal.supplier,
+            unit=unit,
+            current_end_date=TARGET,
+            renewal_decision="RENEW",
+        )
+        setup_renewal = (RENEWAL, other, operator)
+    assert counts[0] == counts[1]  # a second listed process run costs no query of its own

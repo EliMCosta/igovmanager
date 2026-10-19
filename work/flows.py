@@ -1152,11 +1152,21 @@ def subject_visible_runs(user):
 
 
 def visible_instances(user):
-    """Process instances run for a record the user may read: a flow of either engine is followed by the
-    record's readers (as its tasks are, ``ProcessTokenAdapter``)."""
+    """Process instances run for a record the Flows list shows the user, scoped as ``visible_runs``: those the
+    user started or whose unit the user reads with the kind's operate capability, of records the user may read
+    (switching a kind's engine changes no row's readers)."""
     from governance.bpms_models import ProcessInstance
 
-    return _visible_subjects(user, ProcessInstance.objects.exclude(context=""), "context")
+    condition = Q(started_by=user)
+    for code, flow_type in flow_types().items():
+        scoped = authorized_queryset(
+            ProcessInstance.objects.filter(context=code),
+            user,
+            field="unit_id",
+            capability=flow_type.operate_capability,
+        )
+        condition |= Q(pk__in=scoped.values("pk"))
+    return _visible_subjects(user, ProcessInstance.objects.exclude(context=""), "context").filter(condition)
 
 
 # A flow state filter in terms of process instance states.
@@ -1173,7 +1183,8 @@ def listed(runs, instances):
     keys = ("projected_end", "pk")
     legacy = runs.order_by().values_list(*keys).annotate(engine=Value(LEGACY, output_field=CharField()))
     bpms = instances.order_by().values_list(*keys).annotate(engine=Value(BPMS, output_field=CharField()))
-    return legacy.union(bpms, all=True).order_by("projected_end", "pk")
+    # Without a projection yet, last on both databases (PostgreSQL would put nulls first descending only).
+    return legacy.union(bpms, all=True).order_by(F("projected_end").asc(nulls_last=True), "pk")
 
 
 def views(rows) -> list[RunView]:
@@ -1181,10 +1192,23 @@ def views(rows) -> list[RunView]:
     from governance.bpms_models import ProcessInstance
 
     wanted = {engine: [pk for _end, pk, kind in rows if kind == engine] for engine in (LEGACY, BPMS)}
-    found = {
-        **FlowRun.objects.select_related("template", "unit").in_bulk(wanted[LEGACY]),
-        **ProcessInstance.objects.select_related("process", "deployment", "unit").in_bulk(wanted[BPMS]),
-    }
+    instances = ProcessInstance.objects.select_related("process", "deployment", "unit").in_bulk(wanted[BPMS])
+    by_kind = {}
+    for instance in instances.values():
+        by_kind.setdefault(instance.context, []).append(instance)
+    for code, items in by_kind.items():  # their records, one query per kind (``RunView.url``)
+        flow_type = get_flow_type(code)
+        subjects = (
+            {
+                str(pk): subject
+                for pk, subject in flow_type.model.objects.in_bulk([i.subject_id for i in items]).items()
+            }
+            if flow_type
+            else {}
+        )
+        for instance in items:
+            instance._context_subject = subjects.get(instance.subject_id)
+    found = {**FlowRun.objects.select_related("template", "unit").in_bulk(wanted[LEGACY]), **instances}
     return [RunView(found[pk]) for _end, pk, _kind in rows if pk in found]
 
 
