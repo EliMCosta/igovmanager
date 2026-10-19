@@ -360,6 +360,59 @@ def test_a_responsibility_takes_its_default_its_holder_or_opens_an_incident(worl
         engine.start(w.owner, w.process)
 
 
+COMPLETION_REFUSALS = {
+    # who tries, on which step, refused with what; then what lets the step's assignee complete it
+    "someone else than the assignee": (
+        "manager",
+        "Prepare",
+        "Only the person this step is assigned to can complete it.",
+        lambda w, task: Task.objects.filter(pk=task.pk).update(custom_values={"notes": "Ready"}) and "member",
+    ),
+    "a required field left empty": (
+        "member",
+        "Prepare",
+        "Fill in the required fields before completing: Notes.",
+        lambda w, task: Task.objects.filter(pk=task.pk).update(custom_values={"notes": "Ready"}) and "member",
+    ),
+    "no decision": (
+        "operator",
+        "Review",
+        "Choose Verdict before completing this step.",
+        lambda w, task: Task.objects.filter(pk=task.pk).update(
+            custom_values={"notes": "Ready", "verdict": "Adjust"}
+        )
+        and "operator",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", COMPLETION_REFUSALS)
+def test_completing_a_step_is_refused_on_the_page_and_the_board_until_it_is_ready(world, case):
+    w = world
+    who, step, message, fix = COMPLETION_REFUSALS[case]
+    TaskFieldDefinition.objects.filter(template=w.template, key="notes").update(required=True)
+    instance = begin(
+        w, responsibilities={"executor": f"user:{w.member.pk}", "reviewer": f"user:{w.operator.pk}"}
+    )
+    if step == "Review":
+        finish(w.member, task_at(instance, "Prepare"), notes="Ready")
+    task = task_at(instance, step)
+    refused(getattr(w, who), task, "DONE", message)  # transition_task, move_card and the board's options
+    finish(getattr(w, fix(w, task)), Task.objects.get(pk=task.pk))
+    assert Task.objects.get(pk=task.pk).status == "DONE"
+    if step == "Review":
+        assert instance.tokens.get(element_id=step_id(instance, "Review")).outcome == "Adjust"
+
+
+def test_the_engine_moving_a_step_as_its_process_is_not_held_to_its_assignee(world):
+    w = world
+    task = task_at(begin(w), "Prepare")
+    moved = work.transition_task(
+        actor=w.owner, task=task, action="done", justification="Closed by the process.", authorized=True
+    )
+    assert (moved.status, moved.assignee) == ("DONE", w.member)
+
+
 def test_whoever_performed_a_step_to_keep_apart_is_refused_by_an_incident(world):
     w = world
     same = f"user:{w.member.pk}"
@@ -554,25 +607,14 @@ def test_a_step_no_longer_waiting_for_its_task_is_neither_started_nor_finished(w
     )
 
 
-def test_required_fields_and_the_checklist_block_a_step_even_when_the_project_only_warns(world):
+def test_the_checklist_blocks_a_step_even_when_the_project_only_warns(world):
     w = world
     assert not w.project.task_workflow["require_checklist"]  # the project's policy only warns
-    TaskFieldDefinition.objects.filter(template=w.template, key="notes").update(required=True)
     task = task_at(begin(w), "Prepare")
-    refused(w.member, task, "DONE", "Fill in the required fields before completing: Notes.")
-    Task.objects.filter(pk=task.pk).update(custom_values={"notes": "Ready"})
     item = TaskChecklistItem.objects.create(task=task, title="Check the inputs")
     refused(w.member, task, "DONE", "Complete all items in the checklist.")
     TaskChecklistItem.objects.filter(pk=item.pk).update(completed_at=timezone.now(), completed_by=w.member)
     assert work.transition_task(actor=w.member, task=task, target_status="DONE").status == "DONE"
-
-
-def test_only_the_assignee_completes_a_step_not_the_project_manager(world):
-    w = world
-    task = task_at(begin(w), "Prepare")
-    refused(w.manager, task, "DONE", "Only the person this step is assigned to can complete it.")
-    finish(w.member, task)
-    assert Task.objects.get(pk=task.pk).status == "DONE"
 
 
 def test_whoever_performed_a_step_to_keep_apart_neither_takes_on_is_given_nor_completes_it(
@@ -657,18 +699,6 @@ def test_a_step_asking_for_evidence_finishes_with_the_file_sent_with_it(world, a
     assert task.status == "DONE" and task.attachments.exists()
 
 
-def test_a_decision_step_needs_its_decision(world, user_factory):
-    w = world
-    instance = begin(
-        w, responsibilities={"executor": f"user:{w.member.pk}", "reviewer": f"user:{w.operator.pk}"}
-    )
-    finish(w.member, task_at(instance, "Prepare"))
-    review = task_at(instance, "Review")
-    refused(w.operator, review, "DONE", "Choose Verdict before completing this step.")
-    finish(w.operator, review, verdict="Adjust")
-    assert instance.tokens.get(element_id=step_id(instance, "Review")).outcome == "Adjust"
-
-
 def test_the_project_team_sees_the_process_tasks_but_a_process_reader_off_the_team_does_not(
     world, user_factory
 ):
@@ -702,7 +732,7 @@ def test_a_board_of_process_cards_reads_a_bounded_number_of_queries_per_card(wor
         begin(w, business_key=key)
     four, more_steps = board()
     assert (steps, more_steps) == (1, 4)  # one step read per card, whatever statuses it is asked about
-    assert four - one <= 3 * 10, (one, four)
+    assert four - one <= 3 * 9, (one, four)  # measured: 9 a card, about 4 of them the gate's
 
 
 def test_a_process_step_in_a_project_is_finished_or_put_on_hold_here(world):

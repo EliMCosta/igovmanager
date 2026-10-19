@@ -57,8 +57,9 @@ class SourceAdapter(Protocol):
 
     def apply_assignment(self, *, task, assignee, actor, reason="") -> None: ...
 
-    # Optional: why the source refuses a status change a person asks for (None: no objection).
-    def transition_blocker(self, *, task, target, actor) -> str | None: ...
+    # Optional: why the source refuses a status change a person asks for (None: no objection). ``authorized``:
+    # a process moves the task as itself (``prepare_task_transition``), so the actor's own checks give way.
+    def transition_blocker(self, *, task, target, actor, authorized=False) -> str | None: ...
 
 
 _REGISTRY: dict[str, SourceAdapter] = {}
@@ -99,14 +100,14 @@ def require_completion_note(task, justification: str) -> None:
         raise ValidationError(gettext("Describe what was done to finish this action."))
 
 
-def source_transition_blocker(task, target, actor) -> str | None:
+def source_transition_blocker(task, target, actor, authorized=False) -> str | None:
     """Why the task's source refuses moving it to ``target`` (a status code), or None.
 
     Asked for the moves people make (page, bulk, API, board, Gantt, pool return), never for the source's own
     sync. Decide from ``target``: outside projects the task may already carry it in memory."""
     adapter = get_adapter(task.source_type) if task.source_managed else None
     blocker = getattr(adapter, "transition_blocker", None)
-    return blocker(task=task, target=target, actor=actor) if blocker else None
+    return blocker(task=task, target=target, actor=actor, authorized=authorized) if blocker else None
 
 
 def source_can_view(*, user, task) -> bool:

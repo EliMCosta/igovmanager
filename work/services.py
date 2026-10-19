@@ -1553,7 +1553,7 @@ def prepare_task_transition(
             else cycle_start
             or (timezone.localdate() if cycle_unstarted and action in {"start", "done"} else None)
         )
-    if blocker := source_transition_blocker(task, task.status, actor):
+    if blocker := source_transition_blocker(task, task.status, actor, authorized):
         raise ValidationError(blocker)
     task.updated_by = actor
     if dependencies is None:
