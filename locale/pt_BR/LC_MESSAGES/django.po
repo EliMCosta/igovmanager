@@ -71470,14 +71470,20 @@ msgstr "Definido ao iniciar · {name}"
 msgid "Lowercase letters, digits and underscores, starting with a letter."
 msgstr "Letras minúsculas, dígitos e sublinhados, começando por uma letra."
 
-msgid "Default pool"
-msgstr "Fila padrão"
+msgid "Default pool · {name}"
+msgstr "Fila padrão · {name}"
 
-msgid "Remove responsibility"
-msgstr "Remover responsabilidade"
+msgid "Remove responsibility · {name}"
+msgstr "Remover responsabilidade · {name}"
 
 msgid "Evidence required"
 msgstr "Evidência obrigatória"
 
 msgid "Must be someone other than who performed"
 msgstr "Deve ser alguém diferente de quem executou"
+
+msgid "Responsibility {number}"
+msgstr "Responsabilidade {number}"
+
+msgid "Key · {name}"
+msgstr "Chave · {name}"

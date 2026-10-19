@@ -30,8 +30,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
   // the element at once, but bpmn-js-properties-panel follows its changes from a Preact effect, which runs after
   // the next frame: a change made before reaches the model while the panel stays stale. So this waits until the
   // panel shows the element's type, then for two frames.
-  const select = async (target, type) => {
-    await target.click();
+  const select = async (target, type, options) => {
+    await target.click(options);
     await expect(page.locator('[data-bpm-properties] .bio-properties-panel-header-type')).toHaveText(type);
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   };
@@ -59,10 +59,36 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(page.locator('[data-bpm-properties] [data-group-id]').first()).toHaveAttribute('data-group-id', 'group-govtic-execution');
       await expect(execution.locator('[data-entry-id="govtic-performer"] select')).toHaveValue('user');
       await expect(execution.locator('[data-entry-id="govtic-performer"] option[value="binding:executor"]')).toHaveText('Set when starting · Executor');
-      // The decision is one of the template's choice fields; evidence is a checkbox; no other task to separate from.
-      await execution.locator('[data-entry-id="govtic-decision"] select').selectOption({ label: 'Approved' });
+      // The decision is one of the template's choice fields, which another template clears; evidence is a checkbox.
+      const decision = execution.locator('[data-entry-id="govtic-decision"] select');
+      const taskTemplate = execution.locator('[data-entry-id="govtic-template"] select');
+      await decision.selectOption({ label: 'Approved' });
+      await taskTemplate.selectOption(data.form);
+      await expect(decision).toHaveValue('');
+      await expect(decision.locator('option', { hasText: 'Approved' })).toHaveCount(0);
+      await taskTemplate.selectOption(data.template);
+      await decision.selectOption({ label: 'Approved' });
       await execution.locator('[data-entry-id="govtic-evidence"] input').check();
-      await expect(page.locator('[data-bpm-properties] [data-group-id="group-govtic-separation"]')).toHaveCount(0);
+      // The other user and manual tasks, by name and code; the test checks the saved model.
+      const archive = page.locator('[data-bpm-properties] [data-group-id="group-govtic-separation"]').getByLabel('Archive request (MT-0972)');
+      await archive.check();
+      await archive.uncheck();
+      await expect(archive).not.toBeChecked();
+      await archive.check();
+      await expect(archive).toBeChecked();
+      // A task named by a responsibility follows it when it is renamed.
+      const manual = page.locator('[data-bpm-canvas] [data-element-id="MT-0972"]');
+      await select(manual, 'Manual Task');
+      await execution.locator('[data-entry-id="govtic-performer"] select').selectOption({ label: 'Set when starting · Executor' });
+      const canvas = await page.locator('[data-bpm-canvas]').boundingBox();
+      // An empty spot of the canvas selects the process.
+      await select(page.locator('[data-bpm-canvas]'), 'Process', { position: { x: canvas.width - 60, y: canvas.height - 60 } });
+      await starting.locator('[data-entry-id="govtic-responsibility-0-name"] input').fill('Reviewer');
+      await expect(starting.locator('[data-entry-id="govtic-responsibility-0-key"] input')).toHaveValue('reviewer');
+      await expect(starting.getByRole('button', { name: 'Remove responsibility · Reviewer' })).toBeVisible();
+      await select(manual, 'Manual Task');
+      await expect(execution.locator('[data-entry-id="govtic-performer"] select')).toHaveValue('binding:reviewer');
+      await select(page.locator('[data-bpm-canvas] [data-element-id="UT-0962"]'), 'User Task');
       // The performer is a person chosen from a list, not an id.
       await expect(execution.locator('[data-entry-id="govtic-performer-user"] select')).toHaveValue(String(data.owner));
       // The task template's fields take their initial values; the test checks the saved model.

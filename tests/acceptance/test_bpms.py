@@ -36,18 +36,23 @@ FLOWS = {
 }
 
 
-def waypoints(source, target):
+def waypoints(bounds, source, target):
     """From the source's right side to the target's left side, or down then right to a lower target."""
-    sx, sy, sw, sh = SHAPES[source]
-    tx, ty, tw, th = SHAPES[target]
+    sx, sy, sw, sh = bounds[source]
+    tx, ty, tw, th = bounds[target]
     if ty > sy + sh:
         return [(sx + sw // 2, sy + sh), (sx + sw // 2, ty + th // 2), (tx, ty + th // 2)]
     return [(sx + sw, sy + sh // 2), (tx, ty + th // 2)]
 
 
-def model(owner, template, form):
+def model(owner, template, form, archive=False):
     """none start (with the form) → user task (the owner, with the template) → exclusive: approved → set → end;
-    else end."""
+    else end, or with ``archive`` a manual task for the starter then end."""
+    bounds, flows, extra = SHAPES, FLOWS, ""
+    if archive:
+        bounds = {**SHAPES, "MT-0972": (400, 240, 100, 80), "EE-0966": (550, 262, 36, 36)}
+        flows = {**FLOWS, "SF-0971": ("GX-0963", "MT-0972", None), "SF-0973": ("MT-0972", "EE-0966", None)}
+        extra = element("manualTask", "MT-0972", name="Archive request", govtic__performer="starter")
     body = (
         element("startEvent", "SE-0961", govtic__template=str(form.pk))
         + element(
@@ -67,18 +72,19 @@ def model(owner, template, form):
         )
         + element("endEvent", "EE-0965")
         + element("endEvent", "EE-0966")
-        + "".join(flow(ident, *ends) for ident, ends in FLOWS.items())
+        + extra
+        + "".join(flow(ident, *ends) for ident, ends in flows.items())
     )
     shapes = "".join(
         f'<bpmndi:BPMNShape id="{ident}_di" bpmnElement="{ident}">'
         f'<dc:Bounds x="{x}" y="{y}" width="{w}" height="{h}" /></bpmndi:BPMNShape>'
-        for ident, (x, y, w, h) in SHAPES.items()
+        for ident, (x, y, w, h) in bounds.items()
     )
     edges = "".join(
         f'<bpmndi:BPMNEdge id="{ident}_di" bpmnElement="{ident}">'
-        + "".join(f'<di:waypoint x="{x}" y="{y}" />' for x, y in waypoints(source, target))
+        + "".join(f'<di:waypoint x="{x}" y="{y}" />' for x, y in waypoints(bounds, source, target))
         + "</bpmndi:BPMNEdge>"
-        for ident, (source, target, _condition) in FLOWS.items()
+        for ident, (source, target, _condition) in flows.items()
     )
     diagram = (
         '<bpmndi:BPMNDiagram id="BPMNDiagram_1"><bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="P-0001">'
@@ -131,7 +137,8 @@ def test_bpms_browser(actors, process, client, live_server):
     cycle = start(owner, drafted)
     approve(owner, reviewer, cycle.revisions.get(purpose="AS_IS"))
     to_be = cycle.revisions.get(purpose="TO_BE")
-    to_be = bpm.save_revision(owner, to_be, xml=xml, version=to_be.version)
+    # Its other path ends with a manual task that the user task can be separated from.
+    to_be = bpm.save_revision(owner, to_be, xml=model(owner, template, form, archive=True), version=to_be.version)
 
     client.force_login(owner)
     artifacts = Path("/tmp/govtic-bpms-browser")
@@ -165,8 +172,11 @@ def test_bpms_browser(actors, process, client, live_server):
         str(template.pk),
     )
     assert nodes["SE-0961"]["form"] is None
-    assert graph["responsibilities"] == [{"key": "executor", "name": "Executor", "default": None}]
+    # The responsibility renamed after a task named it: the task's performer followed its new key.
+    assert graph["responsibilities"] == [{"key": "reviewer", "name": "Reviewer", "default": None}]
+    assert nodes["MT-0972"]["task"]["performer"] == "binding:reviewer"
     assert (nodes["UT-0962"]["decision"], nodes["UT-0962"]["evidence_required"]) == ("approved", True)
+    assert nodes["UT-0962"]["separate_from"] == ["MT-0972"]
     instance = m.ProcessInstance.objects.get(process=process)
     # The start form's number field, typed.
     assert (instance.business_key, instance.is_test, instance.variables) == ("ACC-1", False, {"amount": 1200})

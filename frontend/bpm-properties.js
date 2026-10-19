@@ -43,6 +43,10 @@ const MOMENTS = { created: 'Created', received: 'Received' };
 const slug = text => (text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/[^a-z0-9]+/g, '_').replace(/^[^a-z]+|_+$/g, '');
 const RESPONSIBILITY = 'govtic:Responsibility';
+// Every flow element and lane inside a process or subprocess, at any depth.
+const descendants = container => [...(container?.flowElements || []), ...(container?.laneSets || []).flatMap(function lanes(set) {
+  return (set.lanes || []).flatMap(lane => [lane, ...(lane.childLaneSet ? lanes(lane.childLaneSet) : [])]);
+})].flatMap(item => [item, ...(is(item, 'bpmn:Lane') ? [] : descendants(item))]);
 
 // A duration as a number and a unit, written as ISO 8601 (PT30M, PT4H, P3D, P2W, P6M); another value
 // (an =expression, a {name}, a combined duration such as P1DT4H) is always shown as text: "Other value".
@@ -96,14 +100,16 @@ ExecutionProperties.prototype.getGroups = function (element) {
     const attr = name => ({ getValue: () => bo.get(`govtic:${name}`) || '',
       setValue: value => update(bo, { [`govtic:${name}`]: value || undefined }) });
     const extensions = (type, target = bo) => (target?.extensionElements?.values || []).filter(item => is(item, type));
-    // Replaces the `target`'s `type` extensions with `pairs` ([{ name, value }]), with `also` in the same command.
-    const writeExtensions = (type, pairs, also = {}, target = bo) => {
+    // The `target`'s extensions with its `type` ones replaced by `pairs` ([{ name, value }]); writeExtensions
+    // writes them on the element, with `also` in the same command.
+    const replaced = (type, pairs, target = bo) => {
       const values = [...(target.extensionElements?.values || []).filter(item => !is(item, type)),
         ...pairs.map(pair => bpmnFactory.create(type, pair))];
       const container = values.length ? bpmnFactory.create('bpmn:ExtensionElements', { values }) : undefined;
       if (container) { container.$parent = target; values.forEach(item => { item.$parent = container; }); }
-      update(target, { ...also, extensionElements: container });
+      return container;
     };
+    const writeExtensions = (type, pairs, also = {}) => update(bo, { ...also, extensionElements: replaced(type, pairs) });
     // The people chosen when the process starts: a task's or a lane's performer may name one.
     const responsibilities = extensions(RESPONSIBILITY, process);
     // One govtic:Param (or govtic:Preset) by name; an empty value removes it.
@@ -182,12 +188,8 @@ ExecutionProperties.prototype.getGroups = function (element) {
         add('evidence', 'Evidence required', { component: CheckboxEntry, getValue: () => !!bo.get('govtic:evidenceRequired'),
           setValue: value => update(bo, { 'govtic:evidenceRequired': value || undefined }) });
         // The other user and manual tasks of the process, and any element the value still names.
-        const others = [];
-        const walk = container => (container?.flowElements || []).forEach(item => {
-          if (item !== bo && isAny(item, ['bpmn:UserTask', 'bpmn:ManualTask'])) others.push([item.id, item.name ? `${item.name} (${item.id})` : item.id]);
-          walk(item);
-        });
-        walk(process);
+        const others = descendants(process).filter(item => item !== bo && isAny(item, ['bpmn:UserTask', 'bpmn:ManualTask']))
+          .map(item => [item.id, item.name ? `${item.name} (${item.id})` : item.id]);
         const separate = () => (bo.get('govtic:separateFrom') || '').split(',').map(id => id.trim()).filter(Boolean);
         for (const id of separate()) if (!others.some(([other]) => other === id)) others.push([id, id]);
         const start = entries.length;
@@ -398,20 +400,32 @@ ExecutionProperties.prototype.getGroups = function (element) {
       // Each responsibility: a name, its key (from the name until edited) and an optional default pool.
       const start = entries.length;
       const own = item => Object.fromEntries(['key', 'name', 'default'].map(name => [name, item.get(name)]).filter(([, value]) => value));
-      const write = list => writeExtensions(RESPONSIBILITY, list, {}, process);
+      // One undoable command: the changes, and the task and lane performers set to the responsibility `key`
+      // following it to `next` (none when it is removed), so no performer names a key the process lost.
+      const change = (target, properties) => ({ cmd: 'element.updateModdleProperties', context: { element, moddleElement: target, properties } });
+      const run = (changes, key, next) => commandStack.execute('properties-panel.multi-command-executor', [...changes,
+        ...(key && key !== next ? descendants(process).filter(item => item.get('govtic:performer') === `binding:${key}`)
+          .map(item => change(item, { 'govtic:performer': next ? `binding:${next}` : undefined })) : [])]);
+      const write = (list, key) => run([change(process, { extensionElements: replaced(RESPONSIBILITY, list, process) })], key);
+      // A key cleared while being retyped leaves the performers as they are; approval names any that lost theirs.
+      const rekey = (item, properties) => run([change(item, properties)], item.key, properties.key || item.key);
       const pools = options([
         ...(choices.task_roles || []).map(([id, name]) => [`role:${id}`, `${t('Role')} · ${name}`]),
         ...(choices.capabilities || []).map(([code, name]) => [`capability:${code}`, `${t('Capability')} · ${name}`])], 'None');
       entries.push({ id: 'govtic-responsibilities-help', component: Note, label: t('People chosen by whoever starts the process, e.g. Executor, Reviewer.') });
       responsibilities.forEach((item, index) => {
         const id = `responsibility-${index}`;
-        add(`${id}-name`, 'Name', { getValue: () => item.name || '', setValue: name => update(item, { name: name || undefined,
-          ...((!item.key || item.key === slug(item.name)) && { key: slug(name) || undefined }) }) });
-        add(`${id}-key`, 'Key', { getValue: () => item.key || '', setValue: key => update(item, { key: key || undefined }),
+        // Each item's entries name it, so that its fields and button can be told apart.
+        const words = { name: item.name || item.key || index + 1 };
+        add(`${id}-name`, '', { label: t('Responsibility {number}', { number: index + 1 }), getValue: () => item.name || '',
+          setValue: name => rekey(item, { name: name || undefined,
+            ...((!item.key || item.key === slug(item.name)) && slug(name) && { key: slug(name) }) }) });
+        add(`${id}-key`, '', { label: t('Key · {name}', words), getValue: () => item.key || '', setValue: key => rekey(item, { key: key || undefined }),
           description: 'Lowercase letters, digits and underscores, starting with a letter.' });
-        add(`${id}-default`, 'Default pool', { getValue: () => item.default || '', setValue: pool => update(item, { default: pool || undefined }), options: pools });
-        entries.push({ id: `govtic-${id}-remove`, component: Action, label: t('Remove responsibility'),
-          onClick: () => write(responsibilities.filter(other => other !== item).map(own)) });
+        add(`${id}-default`, '', { label: t('Default pool · {name}', words), getValue: () => item.default || '',
+          setValue: pool => update(item, { default: pool || undefined }), options: pools });
+        entries.push({ id: `govtic-${id}-remove`, component: Action, label: t('Remove responsibility · {name}', words),
+          onClick: () => write(responsibilities.filter(other => other !== item).map(own), item.key) });
       });
       entries.push({ id: 'govtic-responsibility-add', component: Action, label: t('Add responsibility'),
         onClick: () => write([...responsibilities.map(own), {}]) });
