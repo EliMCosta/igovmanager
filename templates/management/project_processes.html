@@ -15,6 +15,14 @@
   </div>
   <p class="text-sm text-muted">{% translate "Runs of the organization's processes in this project. Their steps are project tasks, marked “Process step”." %}</p>
   {% if instances %}
+  <dl class="grid grid-cols-2 md:grid-cols-6 gap-4 mb-4" aria-label="{% translate "Summary" %}">
+    <div><dt>{% translate "Running" %}</dt><dd class="text-2xl">{{ summary.running }}</dd></div>
+    <div><dt>{% translate "Paused" context "process runs" %}</dt><dd class="text-2xl">{{ summary.paused }}</dd></div>
+    <div><dt>{% translate "Completed" context "process runs" %}</dt><dd class="text-2xl">{{ summary.completed }}</dd></div>
+    <div><dt>{% translate "Late steps" %}</dt><dd class="text-2xl">{{ summary.late_steps }}</dd></div>
+    <div><dt>{% translate "Open incidents" %}</dt><dd class="text-2xl">{{ summary.incidents }}</dd></div>
+    <div><dt>{% translate "Latest projected end" %}</dt><dd class="text-2xl">{{ summary.projected_end|date:"SHORT_DATE_FORMAT"|default:"—" }}</dd></div>
+  </dl>
   <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table align-middle" aria-labelledby="project-processes-heading">
       <thead>
@@ -25,6 +33,7 @@
           <th scope="col">{% translate "Current activity" %}</th>
           <th scope="col" class="ui-cell-numeric">{% translate "Pending tasks" %}</th>
           <th scope="col">{% translate "Incidents" %}</th>
+          <th scope="col">{% translate "Projected end" %}</th>
           <th scope="col">{% translate "Status" %}</th>
           <th scope="col">{% translate "Actions" %}</th>
         </tr>
@@ -38,6 +47,7 @@
           <td data-label="{% translate 'Current activity' %}">{{ instance.current_elements|join:", "|default:"—" }}</td>
           <td class="ui-cell-numeric" data-label="{% translate 'Pending tasks' %}">{{ instance.open_tasks }}</td>
           <td data-label="{% translate 'Incidents' %}">{% for kind in instance.incident_kinds %}<span class="ui-badge ui-tone-danger">{{ kind }}</span> {% empty %}—{% endfor %}</td>
+          <td data-label="{% translate 'Projected end' %}">{% if instance.state == "RUNNING" or instance.state == "SUSPENDED" %}{{ instance.projected_end|date:"SHORT_DATE_FORMAT"|default:"—" }}{% if instance.state == "RUNNING" and instance.schedule_status %} <span class="ui-badge ui-tone-{% if instance.schedule_status == 'LATE' %}danger{% elif instance.schedule_status == 'AT_RISK' %}warning{% else %}success{% endif %}">{{ instance.get_schedule_status_display }}</span>{% endif %}{% else %}—{% endif %}</td>
           <td data-label="{% translate 'Status' %}">{% include "management/_process_instance_state.html" %}</td>
           <td data-label="{% translate 'Actions' %}">{% if instance.can_act %}<div class="flex flex-wrap gap-2">
             {% if instance.responsibility_fields %}<details class="workflow-action">

@@ -30,7 +30,7 @@
     <div>
       <dt>{% translate "In progress now" %}</dt>
       <dd class="text-2xl">
-        <a href="{% scope_link %}{% url 'management:process-execution-list' key %}?state=RUNNING{% endscope_link %}">{{ summary.running }}</a>
+        <a href="{% scope_link %}{% url 'management:process-execution-list' key %}?state=RUNNING{{ engine_scope.query }}{% endscope_link %}">{{ summary.running }}</a>
       </dd>
       {% if summary.running_partial %}
       <dd class="text-muted text-sm">{% blocktranslate count counter=summary.running_partial %}{{ counter }} with partial history{% plural %}{{ counter }} with partial history{% endblocktranslate %}</dd>
@@ -51,7 +51,7 @@
     <div>
       <dt>{% translate "Past a target now" %}</dt>
       <dd class="text-2xl">
-        {% if summary.overdue %}<a href="{% scope_link %}{% url 'management:process-execution-list' key %}?attention=overdue{% endscope_link %}">{{ summary.overdue }}</a>{% else %}0{% endif %}
+        {% if summary.overdue %}<a href="{% scope_link %}{% url 'management:process-execution-list' key %}?attention=overdue{{ engine_scope.query }}{% endscope_link %}">{{ summary.overdue }}</a>{% else %}0{% endif %}
       </dd>
       <dd class="text-muted text-sm"><a href="#targets">{% translate "Targets" %}</a></dd>
     </div>
@@ -67,6 +67,17 @@
     </div>
   </dl>
 </section>
+
+{% if engine_scope %}
+<section class="panel mb-4" aria-labelledby="schedule-heading">
+  <div class="panel-heading"><h2 id="schedule-heading">{% translate "Schedule of open runs" %}</h2></div>
+  <dl class="grid grid-cols-2 md:grid-cols-5 gap-4">
+    {% for label, count in engine_scope.schedule_rows %}<div><dt>{{ label }}</dt><dd class="text-2xl">{{ count }}</dd></div>{% endfor %}
+    <div><dt>{% translate "Paused" context "process runs" %}</dt><dd class="text-2xl">{{ engine_scope.paused }}</dd><dd class="text-muted text-sm">{% translate "Never late while paused." %}</dd></div>
+    <div><dt>{% translate "Open incidents" %}</dt><dd class="text-2xl">{% if engine_scope.incidents %}<a href="{% scope_link %}{{ engine_scope.incidents_url }}{% endscope_link %}">{{ engine_scope.incidents }}</a>{% else %}0{% endif %}</dd></div>
+  </dl>
+</section>
+{% endif %}
 
 <section class="panel mb-4" aria-labelledby="measures-heading">
   <div class="panel-heading">
@@ -92,7 +103,7 @@
           {% if measure.value is None %}<span title="{% translate 'No data in the period; this is not zero.' %}">—</span>{% elif code == "REWORK_RATE" or code == "DEADLINE_COMPLIANCE" %}{{ measure.value|floatformat:0 }}%{% elif code == "CYCLE_MEDIAN" or code == "CYCLE_P90" %}{{ measure.value|floatformat:1 }}{% else %}{{ measure.value }}{% endif %}
         </td>
         <td class="ui-cell-numeric">
-          {% if measure.denominator %}<a href="{% scope_link %}{% url 'management:process-execution-list' key %}?measure={{ code }}&amp;start={{ start|date:'Y-m-d' }}&amp;end={{ end|date:'Y-m-d' }}{% endscope_link %}" aria-label="{% blocktranslate with name=measure.label %}Executions behind {{ name }}{% endblocktranslate %}">{{ measure.denominator }}</a>{% else %}0{% endif %}
+          {% if measure.denominator %}<a href="{% scope_link %}{% url 'management:process-execution-list' key %}?measure={{ code }}&amp;start={{ start|date:'Y-m-d' }}&amp;end={{ end|date:'Y-m-d' }}{{ engine_scope.query }}{% endscope_link %}" aria-label="{% blocktranslate with name=measure.label %}Executions behind {{ name }}{% endblocktranslate %}">{{ measure.denominator }}</a>{% else %}0{% endif %}
         </td>
         <td class="ui-cell-numeric">{{ measure.excluded }}</td>
         <td class="text-sm">{{ measure.formula }}</td>
@@ -136,6 +147,7 @@
           <th class="ui-cell-numeric">{% translate "Oldest waiting (days)" %}</th>
           <th class="ui-cell-numeric">{% translate "Stays finished in the period" %}</th>
           <th class="ui-cell-numeric">{% translate "Median stay (days)" %}</th>
+          {% if engine_scope %}<th class="ui-cell-numeric">{% translate "80th percentile (days)" %}</th>{% endif %}
           <th class="ui-cell-numeric">{% translate "90th percentile (days)" %}</th>
           <th class="ui-cell-numeric">{% translate "Target (days)" %}</th>
           <th class="ui-cell-numeric">{% translate "Past the target now" %}</th>
@@ -147,7 +159,7 @@
         <tr>
           <td>{{ row.name }}</td>
           <td class="ui-cell-numeric">
-            {% if row.queue %}<a href="{% scope_link %}{% url 'management:process-execution-list' key %}?activity={{ row.activity }}{% endscope_link %}">{{ row.queue }}</a>{% else %}0{% endif %}
+            {% if row.queue %}<a href="{% scope_link %}{% url 'management:process-execution-list' key %}?activity={{ row.activity }}{{ engine_scope.query }}{% endscope_link %}">{{ row.queue }}</a>{% else %}0{% endif %}
           </td>
           <td class="ui-cell-numeric">
             {% if row.oldest is None %}—{% else %}{{ row.oldest|floatformat:1 }}{% endif %}
@@ -156,6 +168,7 @@
           <td class="ui-cell-numeric">
             {% if row.median is None %}—{% else %}{{ row.median|floatformat:1 }}{% endif %}
           </td>
+          {% if engine_scope %}<td class="ui-cell-numeric">{% if row.p80 is None %}—{% else %}{{ row.p80|floatformat:1 }}{% endif %}</td>{% endif %}
           <td class="ui-cell-numeric">
             {% if row.p90 is None %}—{% else %}{{ row.p90|floatformat:1 }}{% endif %}
           </td>
@@ -295,7 +308,7 @@
     <aside class="bpm-side" aria-labelledby="waiting-heading" id="waiting-activities">
       <h3 id="waiting-heading">{% translate "Waiting now" %}</h3>
       <ul>
-        {% for row in waiting %}<li><a href="{% scope_link %}{% url 'management:process-execution-list' key %}?activity={{ row.activity }}{% endscope_link %}">{{ row.name }}</a>: {{ row.queue }}</li>{% empty %}<li class="text-sm text-muted">{% translate "No execution is waiting in an activity." %}</li>{% endfor %}
+        {% for row in waiting %}<li><a href="{% scope_link %}{% url 'management:process-execution-list' key %}?activity={{ row.activity }}{{ engine_scope.query }}{% endscope_link %}">{{ row.name }}</a>: {{ row.queue }}</li>{% empty %}<li class="text-sm text-muted">{% translate "No execution is waiting in an activity." %}</li>{% endfor %}
       </ul>
     </aside>
   </div>

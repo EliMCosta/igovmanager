@@ -71645,3 +71645,25 @@ msgstr "Los nuevos flujos inician con"
 
 msgid "Default process"
 msgstr "Proceso predeterminado"
+msgid "Schedule of open runs"
+msgstr "Plazo de las ejecuciones abiertas"
+
+msgid "Never late while paused."
+msgstr "Nunca se atrasa mientras está pausada."
+
+msgid "80th percentile (days)"
+msgstr "Percentil 80 (días)"
+
+msgid "Late steps"
+msgstr "Pasos atrasados"
+
+msgid "Latest projected end"
+msgstr "Último fin proyectado"
+
+msgctxt "process runs"
+msgid "Paused"
+msgstr "Pausadas"
+
+msgctxt "process runs"
+msgid "Completed"
+msgstr "Completadas"
