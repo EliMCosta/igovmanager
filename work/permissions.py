@@ -553,7 +553,9 @@ def task_queryset_for_user(
     if readable is CapabilityGrants.NONE:
         return queryset.none()
     manageable = grants.scope_q(CapabilityCode.TASKS_MANAGE, "update")
-    source_visible, source_undecided = source_visibility_q(user, grants)
+    # The adapters read the same grants for each kind of record (flows and processes run for records): once.
+    with read_capability_snapshot(user):
+        source_visible, source_undecided = source_visibility_q(user, grants)
     source_ok = Q(source_managed=False) | (Q(source_managed=True) & source_visible)
     undecided = Q(source_managed=True) & source_undecided
     if claimable_only:

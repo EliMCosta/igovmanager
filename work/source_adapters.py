@@ -419,17 +419,10 @@ def _context_reader_q(user):
     from django.db.models.functions import Cast, Replace
     from django.db.models.lookups import In
 
-    from governance.models import ITProcess
-
-    from .flow_types import get_flow_type
+    from .flow_types import flow_types
 
     condition = Q(pk__in=[])
-    # Only the kinds some process runs for: reading the records a user sees costs queries per kind.
-    for code in (
-        ITProcess.objects.exclude(flow_type="").order_by().values_list("flow_type", flat=True).distinct()
-    ):
-        if (flow_type := get_flow_type(code)) is None:
-            continue
+    for code, flow_type in flow_types().items():
         # uuid::varchar has dashes on PostgreSQL, SQLite stores the hex digits: compare without them.
         subjects = flow_type.visible_subjects(user).annotate(
             _subject=Replace(Cast("pk", CharField()), Value("-"), Value(""))

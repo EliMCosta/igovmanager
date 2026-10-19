@@ -522,6 +522,12 @@ def context_subject(instance):
     return instance._context_subject
 
 
+def operates_context(user, instance) -> bool:
+    """Whether ``user`` operates the flows of the record an instance runs for (and so may cancel it)."""
+    subject = context_subject(instance)
+    return subject is not None and flows.can_operate(user, context_type(instance), subject)
+
+
 def default_process(flow_type_code):
     """The process that runs for records of ``flow_type_code`` by default (``ITProcess.default_for_flow_type``),
     while its version in force is a list of steps; else None."""
@@ -584,23 +590,30 @@ def start_in_context(actor, process, flow_type_code, subject, *, target_date=Non
     return instance
 
 
-@transaction.atomic
 def reconcile_contexts():
     """The daily job terminates the open instances whose record is gone or no longer accepts a flow
-    (``is_open``), as the configurable flows' job cancels their runs."""
-    lock_graph()
-    terminated = 0
-    open_instances = (
-        ProcessInstance.objects.select_for_update().filter(state__in=OPEN_STATES).exclude(context="")
-    )
-    # ponytail: one record query per open instance, all in one transaction under the graph lock; batch the records
-    # per kind (as ``work.flows._reconcile``) if records run thousands of open processes.
-    for instance in open_instances.order_by("pk"):
-        flow_type, subject = context_type(instance), context_subject(instance)
-        if flow_type is not None and (subject is None or not flow_type.is_open(subject)):
-            _terminate(instance, None, reason=_("The record was closed."))
-            terminated += 1
-    return {"terminated": terminated}
+    (``is_open``), as the configurable flows' job cancels their runs: each in its own transaction, a failure
+    logged and counted without stopping the others."""
+    result = {"terminated": 0, "failures": 0}
+    pending = ProcessInstance.objects.filter(state__in=OPEN_STATES).exclude(context="")
+    for pk in list(pending.order_by("pk").values_list("pk", flat=True)):
+        try:
+            with transaction.atomic():
+                lock_graph()
+                instance = (
+                    ProcessInstance.objects.select_for_update().filter(pk=pk, state__in=OPEN_STATES).first()
+                )
+                flow_type = instance and context_type(instance)
+                if flow_type is None:
+                    continue
+                subject = context_subject(instance)
+                if subject is None or not flow_type.is_open(subject):
+                    _terminate(instance, None, reason=_("The record was closed."))
+                    result["terminated"] += 1
+        except Exception:
+            logger.exception("Process instance reconciliation failed: %s", pk)
+            result["failures"] += 1
+    return result
 
 
 def _start_at(
@@ -795,8 +808,7 @@ def cancel(actor, instance, *, reason):
     """Terminates a running instance with its tokens, their tasks and the instances they called; its operators,
     for a project instance the project manager, and for one run for a record who operates its flows."""
     instance = _locked_with_project(instance)
-    flow_type, subject = context_type(instance), context_subject(instance)
-    if not (subject is not None and flows.can_operate(actor, flow_type, subject)):  # as a flow is cancelled
+    if not operates_context(actor, instance):  # as a flow is cancelled
         _require_operator_or_manager(actor, instance)
     if not str(reason or "").strip():
         raise ValidationError(_("Please state a justification."))

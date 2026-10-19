@@ -168,9 +168,9 @@ def test_the_daily_job_terminates_the_instance_of_a_closed_record(serving, manag
     from core.models import AuditEvent
 
     instance = started(manager, serving, renewal)
-    assert engine.reconcile_contexts() == {"terminated": 0}
+    assert engine.reconcile_contexts() == {"terminated": 0, "failures": 0}
     Contract.objects.filter(pk=renewal.pk).update(renewal_decision="WILL_NOT_RENEW")
-    assert engine.reconcile_contexts() == {"terminated": 1}
+    assert engine.reconcile_contexts() == {"terminated": 1, "failures": 0}
     run_jobs()
     instance.refresh_from_db()
     renewal.refresh_from_db()
@@ -190,10 +190,14 @@ def test_the_records_readers_see_its_steps_and_the_starter_reassigns_them(
     outsider = user_factory(role=Role.VIEWER, unit=other_unit)
     adapter = get_adapter("governance.processtoken")
     rows = Task.objects.filter(pk__in=[task.pk for task in tasks(instance).values()])
-    for user, sees in ((reader, True), (outsider, False), (manager, True)):
-        visible, _undecided = adapter.visibility_q(user=user, grants=CapabilityGrants(user))
-        assert {adapter.can_view(user=user, task=task) for task in rows} == {sees}, user
-        assert set(rows.filter(visible)) == (set(rows) if sees else set()), user
+    for cleared in (False, True):  # the record keeps its readers once the process runs for nothing any more
+        if cleared:
+            serving.flow_type, serving.default_for_flow_type = "", False
+            serving.save(update_fields=["flow_type", "default_for_flow_type"])
+        for user, sees in ((reader, True), (outsider, False), (manager, True)):
+            visible, _undecided = adapter.visibility_q(user=user, grants=CapabilityGrants(user))
+            assert {adapter.can_view(user=user, task=task) for task in rows} == {sees}, user
+            assert set(rows.filter(visible)) == (set(rows) if sees else set()), user
 
     colleague = user_factory(role=Role.CONTRACT_MANAGER, unit=area)
     task = tasks(instance)["Report"]
@@ -303,3 +307,51 @@ def test_runs_for_is_offered_for_a_list_of_steps_and_one_process_is_the_default(
     assert engine.default_process(RENEWAL) == serving
     edit = client.get(reverse("management:process-edit", args=[serving.pk])).content.decode()
     assert 'name="flow_type"' in edit and 'name="default_for_flow_type"' in edit
+
+
+def test_one_failing_record_neither_stops_the_others_nor_the_daily_job(
+    serving, manager, renewal, area, monkeypatch
+):
+    from governance.flow_types import ContractRenewalFlow
+    from governance.jobs import bpms_reproject
+
+    other = Contract.objects.create(
+        number="11",
+        year=2026,
+        object="Hosting",
+        supplier=renewal.supplier,
+        unit=area,
+        current_end_date=renewal.current_end_date,
+        renewal_decision="RENEW",
+    )
+    first, second = started(manager, serving, renewal), started(manager, serving, other)
+    Contract.objects.filter(pk=other.pk).update(renewal_decision="WILL_NOT_RENEW")
+    real = ContractRenewalFlow.is_open
+
+    def is_open(self, subject):
+        if subject.pk == renewal.pk:
+            raise RuntimeError("Broken record")
+        return real(self, subject)
+
+    monkeypatch.setattr(ContractRenewalFlow, "is_open", is_open)
+    assert engine.reconcile_contexts() == {"terminated": 1, "failures": 1}
+    second.refresh_from_db()
+    first.refresh_from_db()
+    assert (first.state, second.state) == ("RUNNING", "TERMINATED")
+
+    monkeypatch.setattr(engine, "reconcile_contexts", lambda: 1 / 0)
+    result = bpms_reproject({})
+    assert result["reconcile"] == {"failed": True}
+    assert result["reproject"] == {"projected": 1, "failures": 0} and "created" in result["start_alerts"]
+
+
+def test_the_records_flow_operators_are_offered_cancel_on_the_instance_page(
+    serving, manager, renewal, unit, client
+):
+    from core.models import RoleAssignment
+
+    instance = started(manager, serving, renewal)
+    RoleAssignment.objects.create(user=manager, role_id=Role.VIEWER, unit=unit)  # reads the process
+    client.force_login(manager)
+    body = client.get(reverse("management:process-instance-detail", args=[instance.pk])).content.decode()
+    assert "Cancel instance" in body

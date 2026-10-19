@@ -400,7 +400,8 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
             "reads_process": reads_process,
             "waits": waits,
             "incidents": incidents,
-            "can_cancel": (can_operate or manages_project) and instance.state in OPEN_STATES,
+            "can_cancel": (can_operate or manages_project or engine.operates_context(request.user, instance))
+            and instance.state in OPEN_STATES,
             # Its operators pause and resume it; a paused project's instance resumes with the project.
             "can_suspend": can_operate and instance.state == ProcessInstance.State.RUNNING,
             "can_resume": can_operate
