@@ -64,7 +64,8 @@ def steps_from_xml(xml):
 def _frame(graph):
     """{role: id} of the start ("start"), the end ("end"), the gateways that split from or join into a step,
     the start or the end ("split:<code>", "join:<code>", "join:end") and the flows between those and the steps
-    ("flow:<role>><role>"); the first of a role counts."""
+    ("flow:<role>><role>"), and the names of the start and the end ("name:start", "name:end"); the first of a
+    role counts."""
     nodes, flows = graph["nodes"], graph["flows"]
     roles = {}
     for ident, node in nodes.items():
@@ -85,6 +86,8 @@ def _frame(graph):
     for ident, role in roles.items():
         if role != ident:  # a step keeps its code anyway
             frame.setdefault(role, ident)
+        if role in {"start", "end"}:  # and their names ("name:start", "name:end")
+            frame.setdefault(f"name:{role}", nodes[ident]["name"])
     for ident, flow in flows.items():
         if flow["src"] in roles and flow["dst"] in roles:
             frame.setdefault(f"flow:{roles[flow['src']]}>{roles[flow['dst']]}", ident)
@@ -156,7 +159,13 @@ def xml_from_steps(steps, responsibilities, *, process_code, name, frame=None):
     ValidationError names a repeated code, an unknown predecessor, a step after itself or a loop."""
     from work.flows import StepDefinition, topological_order  # the planning of configurable flows
 
-    idents = [step.get("code") or f"Step_{index}" for index, step in enumerate(steps, 1)]
+    used, idents = {step.get("code") for step in steps} | {START, END}, []
+    for index, step in enumerate(steps, 1):
+        ident = step.get("code")
+        while not ident or (not step.get("code") and ident in used):  # a new step: the next free Step_<n>
+            ident, index = f"Step_{index}", index + 1
+        used.add(ident)
+        idents.append(ident)
     by_id = dict(zip(idents, steps, strict=True))  # a repeated code is refused just below
     before = {ident: list(dict.fromkeys(by_id[ident].get("predecessors") or ())) for ident in idents}
     flowing = [
@@ -276,10 +285,10 @@ def xml_from_steps(steps, responsibilities, *, process_code, name, frame=None):
         step = by_id.get(ident)
         if kind in STEPS:
             attributes |= {"name": step.get("name") or ""} | _attributes(step)
-        elif kind == "startEvent":
-            attributes["name"] = _("Start")
+        elif kind == "startEvent":  # the name it has, else a default one
+            attributes["name"] = frame["name:start"] if "name:start" in frame else _("Start")
         elif kind == "endEvent":
-            attributes["name"] = _("End")
+            attributes["name"] = frame["name:end"] if "name:end" in frame else _("End")
         element = elements[ident] = ET.SubElement(process, kind, attributes)
         if kind in STEPS:
             if step.get("description"):

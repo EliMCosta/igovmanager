@@ -2125,7 +2125,10 @@ def test_a_list_of_steps_is_in_the_steps_profile():
                 + flow("SF-1", "SE-0001", "EE-0099")
                 + flow("SF-2", "SE-0002", "EE-0099")
             ),
-            ["A list of steps has exactly one start event and one end event."],
+            [
+                "A list of steps has exactly one start event and one end event.",
+                "EE-0099 is reached by several flows without a gateway.",
+            ],
         ),
         (
             definitions(
@@ -2150,7 +2153,11 @@ def test_a_list_of_steps_is_in_the_steps_profile():
                 + flow("SF-3", "UT-0002", "EE-0099", "amount &gt; 1")
                 + flow("SF-4", "UT-0003", "EE-0099")
             ),
-            ["Uses a condition on SF-3."],
+            [
+                "UT-0002 leads to several flows without a gateway.",
+                "EE-0099 is reached by several flows without a gateway.",
+                "Uses a condition on SF-3.",
+            ],
         ),
         (
             definitions(
@@ -2180,7 +2187,7 @@ def test_a_list_of_steps_is_in_the_steps_profile():
                 + flow("SF-8", "UT-0006", "GP-0007")
                 + flow("SF-9", "GP-0007", "EE-0099")
             ),
-            ["GP-0004 both joins and splits the flow."],
+            ["SE-0001 leads to several flows without a gateway.", "GP-0004 both joins and splits the flow."],
         ),
         (
             definitions(
@@ -2196,6 +2203,57 @@ def test_a_list_of_steps_is_in_the_steps_profile():
                 + flow("SF-5", "GP-0004", "EE-0099")
             ),
             ["The flow loops back to GP-0002."],
+        ),
+        (  # a plain merge: written back as steps, it would wait for both
+            definitions(
+                element("startEvent", "SE-0001")
+                + element("parallelGateway", "GP-0002")
+                + element("userTask", "UT-0003", **STEP)
+                + element("userTask", "UT-0004", **STEP)
+                + element("userTask", "UT-0005", name="Merge", **STEP)
+                + element("endEvent", "EE-0099")
+                + flow("SF-1", "SE-0001", "GP-0002")
+                + flow("SF-2", "GP-0002", "UT-0003")
+                + flow("SF-3", "GP-0002", "UT-0004")
+                + flow("SF-4", "UT-0003", "UT-0005")
+                + flow("SF-5", "UT-0004", "UT-0005")
+                + flow("SF-6", "UT-0005", "EE-0099")
+            ),
+            ["Merge (UT-0005) is reached by several flows without a gateway."],
+        ),
+        (  # a plain split, and the plain merge into the end
+            definitions(
+                element("startEvent", "SE-0001")
+                + element("userTask", "UT-0002", **STEP)
+                + element("userTask", "UT-0003", **STEP)
+                + element("userTask", "UT-0004", **STEP)
+                + element("endEvent", "EE-0099")
+                + flow("SF-1", "SE-0001", "UT-0002")
+                + flow("SF-2", "UT-0002", "UT-0003")
+                + flow("SF-3", "UT-0002", "UT-0004")
+                + flow("SF-4", "UT-0003", "EE-0099")
+                + flow("SF-5", "UT-0004", "EE-0099")
+            ),
+            [
+                "UT-0002 leads to several flows without a gateway.",
+                "EE-0099 is reached by several flows without a gateway.",
+            ],
+        ),
+        (  # only the top level counts its start and end events
+            definitions(
+                element("startEvent", "SE-0001")
+                + element(
+                    "subProcess",
+                    "SP-0002",
+                    element("startEvent", "SE-0011")
+                    + element("endEvent", "EE-0012")
+                    + flow("SF-9", "SE-0011", "EE-0012"),
+                )
+                + element("endEvent", "EE-0099")
+                + flow("SF-1", "SE-0001", "SP-0002")
+                + flow("SF-2", "SP-0002", "EE-0099")
+            ),
+            ["Uses Subprocess SP-0002."],
         ),
     ],
 )

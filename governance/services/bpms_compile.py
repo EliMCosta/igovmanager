@@ -561,13 +561,12 @@ STEP_KINDS = {"startEvent", "endEvent", "userTask", "manualTask", "parallelGatew
 def profile(graph):
     """Why the compiled ``graph`` is not a list of steps, one text per element; empty when it is (the steps
     profile): one start without a trigger or form, user and manual tasks, parallel gateways that either split
-    or join, one end without a trigger, no conditions, no lanes and no loops."""
+    or join (no merge or split without one), one end without a trigger, no conditions, no lanes and no loops."""
     from governance.services.bpms_summary import kind_text  # the summary imports this module
 
     nodes, texts = graph["nodes"], []
-    if [node["kind"] for node in nodes.values()].count("startEvent") != 1 or [
-        node["kind"] for node in nodes.values()
-    ].count("endEvent") != 1:
+    top = [node["kind"] for node in nodes.values() if node["scope"] is None]
+    if top.count("startEvent") != 1 or top.count("endEvent") != 1:
         texts.append(_("A list of steps has exactly one start event and one end event."))
     for ident, node in nodes.items():
         label, kind = element_label(ident, node["name"]), node["kind"]
@@ -577,10 +576,16 @@ def profile(graph):
         if kind not in STEP_KINDS or event:
             kind = kind_text(f"{event.capitalize()}{kind[0].upper()}{kind[1:]}")
             texts.append(_("Uses %(kind)s %(element)s.") % {"kind": kind, "element": label})
-        elif node["form"]:
+            continue
+        if node["form"]:
             texts.append(_("Uses a start form on %(element)s.") % {"element": label})
-        elif kind == "parallelGateway" and len(node["in"]) > 1 and len(node["out"]) > 1:
+        if kind == "parallelGateway" and len(node["in"]) > 1 and len(node["out"]) > 1:
             texts.append(_("%(element)s both joins and splits the flow.") % {"element": label})
+        # Only gateways merge or split: steps written back put a gateway there, which a plain merge is not.
+        if kind != "parallelGateway" and len(node["in"]) > 1:
+            texts.append(_("%(element)s is reached by several flows without a gateway.") % {"element": label})
+        if kind != "parallelGateway" and len(node["out"]) > 1:
+            texts.append(_("%(element)s leads to several flows without a gateway.") % {"element": label})
     for ident, lane in graph["lanes"].items():
         texts.append(
             _("Uses %(kind)s %(element)s.")

@@ -71098,3 +71098,11 @@ msgstr "Usa una condición en %(element)s."
 #, python-format
 msgid "The flow loops back to %(element)s."
 msgstr "El flujo vuelve a %(element)s."
+
+#, python-format
+msgid "%(element)s is reached by several flows without a gateway."
+msgstr "%(element)s es alcanzado por varios flujos sin una compuerta."
+
+#, python-format
+msgid "%(element)s leads to several flows without a gateway."
+msgstr "%(element)s lleva a varios flujos sin una compuerta."

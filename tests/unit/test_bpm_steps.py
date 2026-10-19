@@ -306,6 +306,8 @@ def test_frame_names_the_gateways_by_the_steps_they_split_from_or_join_into():
         "end",
         "split:UT-0002",
         "join:UT-0005",
+        "name:start",
+        "name:end",
     }
 
 
@@ -331,3 +333,16 @@ def test_frame_ids_that_clash_with_temporary_ones_are_not_given_twice():
     )
     ids = [e.get("id") for e in fromstring(second).iter() if e.get("id")]
     assert len(ids) == len(set(ids))
+
+
+def test_start_and_end_keep_their_names_and_new_ones_get_a_default():
+    renamed = generate(LINEAR).replace('name="Start"', 'name="Requested"').replace('name="End"', 'name=""')
+    names = {n["kind"]: n["name"] for n in compile_model(again(renamed), unit=None)["nodes"].values()}
+    assert (names["startEvent"], names["endEvent"]) == ("Requested", "")
+    names = {n["kind"]: n["name"] for n in compile_model(generate(LINEAR), unit=None)["nodes"].values()}
+    assert (names["startEvent"], names["endEvent"]) == ("Start", "End")
+
+
+def test_a_new_step_skips_the_temporary_ids_already_in_use():
+    xml = generate([step("Step_2"), step(""), step("", ["Step_2"])])
+    assert [s["code"] for s in read(xml)[0]] == ["Step_2", "Step_3", "Step_4"]
