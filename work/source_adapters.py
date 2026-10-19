@@ -451,6 +451,8 @@ class ProcessTokenAdapter:
             from governance.bpms_models import ProcessInstance, ProcessToken
 
             # A planned step's task, its token not there yet: a token yet to come stands in for it.
+            # ponytail: one instance query per planned card, cached per task object only; share it per instance id
+            # across a board's cards (with the token batch P1-T5 notes) if boards of planned steps get slow.
             instance = (
                 ProcessInstance.objects.select_related("deployment", "process")
                 .filter(pk=task.source_object_id)
@@ -493,9 +495,14 @@ class ProcessTokenAdapter:
     @staticmethod
     def _not_yet(token) -> str:
         """Why a planned step's task can't start: the steps before it."""
+        from governance.bpms_models import LIVE_STATES
         from governance.services.bpm_steps import step_predecessors
 
-        if token is None:
+        # Its token got there but couldn't take it on (an incident): it waits for the incident, not for a step.
+        if (
+            token is None
+            or token.instance.tokens.filter(element_id=token.element_id, state__in=LIVE_STATES).exists()
+        ):
             return gettext("This process step is not waiting for this task any more.")
         before = step_predecessors(token.instance.deployment.graph).get(token.element_id) or []
         if not before:
@@ -513,6 +520,10 @@ class ProcessTokenAdapter:
         from .custom_fields import definitions
         from .task_workflow import CHECKLIST_PENDING
 
+        if (
+            task.source_snapshot.get("planned") and target != "CANCELLED"
+        ):  # not reached: it doesn't move at all
+            return self._not_yet(self._step(task)[0])
         if target in {"WAITING", "BLOCKED", "CANCELLED"}:
             return None
         if target == "TODO":  # back to its pool, which a step its process gives to someone has not
@@ -525,8 +536,6 @@ class ProcessTokenAdapter:
         # per task object across the statuses a board asks about; batch the tokens into transition_options' facts
         # if boards of many process cards get slow.
         token, node = self._step(task)
-        if task.source_snapshot.get("planned"):
-            return self._not_yet(token)
         if not (
             token
             and token.instance.state == ProcessInstance.State.RUNNING

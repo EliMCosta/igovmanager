@@ -112,6 +112,10 @@ def test_a_step_is_refused_until_its_token_arrives_then_takes_on_the_same_task(a
         work.transition_task(actor=owner, task=before["Price"], target_status="IN_PROGRESS")
     with pytest.raises(ValidationError, match="This step starts after Price, Check."):
         work.transition_task(actor=owner, task=before["Sign"], target_status="DONE")
+    with pytest.raises(ValidationError, match="This step starts after Draft."):  # nor waits or is blocked
+        work.transition_task(
+            actor=owner, task=before["Check"], target_status="BLOCKED", justification="Input"
+        )
 
     work.transition_task(actor=owner, task=before["Draft"], target_status="DONE")
     run_jobs()
@@ -216,8 +220,25 @@ def test_a_step_whose_performer_is_not_known_at_the_start_gets_its_task_when_rea
     owner = actors[0]
     instance = started(owner, process)
     assert list(tasks(instance)) == ["Draft"]  # no one to give Sign to yet
+    # Reached, without a Due in or a planned duration: no due date outside projects, as any process task.
+    assert tasks(instance)["Draft"].due_date is None
     work.transition_task(actor=owner, task=tasks(instance)["Draft"], target_status="DONE")
     run_jobs()
     incident = instance.incidents.get()
     assert (instance.element_name(incident.element_id), incident.kind) == ("Sign", "EXPRESSION")
     assert list(tasks(instance)) == ["Draft"]
+
+
+def test_a_planned_task_whose_step_waits_in_an_incident_is_not_waited_for(actors, process):
+    steps = [
+        step("Step_1") | {"name": "Draft", "due_in": "{wait}"},
+        step("Step_2", ["Step_1"]) | {"name": "Sign"},
+    ]
+    adopt(actors, process, xml_from_steps(steps, [], process_code="P-0001", name="Purchase"))
+    owner = actors[0]
+    instance = started(owner, process, variables={"wait": "next week"})
+    assert instance.incidents.get().kind == "EXPRESSION"  # its Due in is no duration: read on arrival only
+    draft = tasks(instance)["Draft"]
+    assert draft.source_snapshot["planned"]  # never taken on
+    with pytest.raises(ValidationError, match="This process step is not waiting for this task any more."):
+        work.transition_task(actor=owner, task=draft, target_status="IN_PROGRESS")

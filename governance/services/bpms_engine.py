@@ -2151,7 +2151,9 @@ def _task_fields(instance, element_id, node, *, planning=False, dates=None):
     if planning and person and project is not None and not _on_team(project, person.pk):
         return None
     placed, deadline = {}, due
-    if dates is not None and not due:  # a planned step without a Due in is due on its planned end
+    # A planned step without a Due in is due on its planned end: once reached, only with a planned duration
+    # (the one-day default only projects); a project's task then falls due on its start, as any.
+    if dates is not None and not due and (planning or node.get("duration")):
         due = dates[1]
     if project is not None:
         if message := _project_task_problem(project, instance, unit, person, spec["template"]):
@@ -2225,9 +2227,10 @@ def _task(token, node):
         kind, message, details = stop.args
         return _incident(token, kind, message, **details)
     try:
-        if found and found.source_key != _task_key(token):
-            _adopt(token, found, fields)
-        task, _state = upsert_source_task(SourceTaskSpec(source_object_id=str(token.pk), **fields))
+        with transaction.atomic():  # a refused upsert leaves the planned task as it was
+            if found and found.source_key != _task_key(token):
+                _adopt(token, found, fields)
+            task, _state = upsert_source_task(SourceTaskSpec(source_object_id=str(token.pk), **fields))
     except ValidationError as exc:  # presets the template no longer accepts; a project's rule
         kind = Kind.EXPRESSION if instance.project_id else Kind.VARIABLES
         return _incident(token, kind, " ".join(exc.messages))
