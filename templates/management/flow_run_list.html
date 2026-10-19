@@ -36,9 +36,9 @@
 {% for run in page_obj %}
 <tr>
   <td>
-    <a class="record-link" href="{% scope_link %}{% url 'management:flow-run-detail' run.pk %}{% endscope_link %}">{{ run.subject_label }}</a>
+    <a class="record-link" href="{% scope_link %}{{ run.url }}{% endscope_link %}">{{ run.subject_label }}</a>
   </td>
-  <td>{{ run.template }}</td>
+  <td>{{ run.label }}</td>
   <td>{{ run.unit|default:"—" }}</td>
   <td>{{ run.target_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</td>
   <td>{{ run.completed_on|default:run.projected_end|date:"SHORT_DATE_FORMAT" }}</td>

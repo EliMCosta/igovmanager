@@ -12,6 +12,6 @@
   </div>
 </header>
 <form method="post" class="panel">{% csrf_token %}{% if process %}<p>{% translate "Process" %}: <strong>{{ process.name }}</strong></p>{% endif %}{% include "management/_form_fields.html" with form=form %}
-<p class="text-sm text-muted">{% translate "Every step of the template becomes a task now, with planned dates; later steps are rescheduled as earlier ones finish." %}</p>
+<p class="text-sm text-muted">{% if process %}{% translate "Every step of the process becomes a task now, with planned dates; later steps are rescheduled as earlier ones finish." %}{% else %}{% translate "Every step of the template becomes a task now, with planned dates; later steps are rescheduled as earlier ones finish." %}{% endif %}</p>
 <button class="ui-button ui-button-primary">{% translate "Start flow" %}</button></form>
 {% endblock %}

@@ -620,7 +620,12 @@ def reconcile_contexts():
 def end_for_record(instance, *, actor=None, reason=""):
     """Terminates an instance run for a record because the record's own service ended its flow (the record was
     closed or cancelled), as ``work.flows.cancel_for_subject`` cancels a flow: no permission check of its own.
-    False when it had already ended."""
+    False when it had already ended.
+
+    ponytail: the caller already holds the record's row (``close_contract``), so the graph lock comes after it,
+    while ``start_in_context`` takes the graph, then the record: a close racing a start of the same record can
+    deadlock on PostgreSQL (one side fails and retries). Legacy ``cancel_run`` has the same order through
+    ``close_source_task``; take ``lock_graph()`` first in the records' close/cancel services if that shows."""
     lock_graph()
     instance = (
         ProcessInstance.objects.select_for_update().filter(pk=instance.pk, state__in=OPEN_STATES).first()

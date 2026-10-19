@@ -72131,3 +72131,6 @@ msgstr "Só um processo cuja versão vigente é uma lista de etapas é executado
 
 msgid "No process runs for this kind of record by default, so its flow cannot be started yet."
 msgstr "Nenhum processo é executado por padrão para este tipo de registro, então seu fluxo ainda não pode ser iniciado."
+
+msgid "Every step of the process becomes a task now, with planned dates; later steps are rescheduled as earlier ones finish."
+msgstr "Cada etapa do processo vira uma tarefa agora, com datas planejadas; as etapas seguintes são reprogramadas conforme as anteriores terminam."

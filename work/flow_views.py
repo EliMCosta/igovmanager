@@ -401,7 +401,8 @@ def flow_cancel(request, flow_type, subject_id):
 
 @login_required
 def flow_run_list(request):
-    runs = flows.visible_runs(request.user).select_related("template", "unit").order_by("projected_end", "pk")
+    runs = flows.visible_runs(request.user)
+    instances = flows.visible_instances(request.user)  # processes run for a record are flows too
     selected = {
         "flow_type": request.GET.get("flow_type", ""),
         "state": request.GET.get("state", FlowRunState.RUNNING),
@@ -409,11 +410,15 @@ def flow_run_list(request):
     }
     if selected["flow_type"] in flow_types():
         runs = runs.filter(flow_type=selected["flow_type"])
+        instances = instances.filter(context=selected["flow_type"])
     if selected["state"] in FlowRunState.values:
         runs = runs.filter(state=selected["state"])
+        instances = instances.filter(state__in=flows.INSTANCE_STATES[selected["state"]])
     if selected["schedule"] in ScheduleStatus.values:
         runs = runs.filter(schedule_status=selected["schedule"])
-    page = Paginator(runs, PAGE_SIZE).get_page(request.GET.get("page"))
+        instances = instances.filter(schedule_status=selected["schedule"])
+    page = Paginator(flows.listed(runs, instances), PAGE_SIZE).get_page(request.GET.get("page"))
+    page.object_list = flows.views(list(page.object_list))
     types = [(code, item.label) for code, item in sorted(flow_types().items())]
     return render(
         request,

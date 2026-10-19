@@ -433,6 +433,7 @@ class RunView:
             self.engine, self.flow_type_code, self.state = LEGACY, source.flow_type, source.state
             self.subject_label, self.started_on = source.subject_label, source.started_on
             self.safety_margin_days = source.safety_margin_days
+            self.completed_on = source.completed_on
         else:
             self.engine, self.flow_type_code = BPMS, source.context
             self.state = _INSTANCE_STATES.get(source.state, source.state)
@@ -440,6 +441,12 @@ class RunView:
                 self.state = FlowRunState.CANCELLED
             self.subject_label, self.started_on = source.business_key, source.started_on
             self.safety_margin_days = source.deployment.graph.get("margin") or 0
+            self.completed_on = None  # its projected end is its end once completed
+
+    @property
+    def unit(self):
+        """Where it runs: a flow's record unit, an instance's unit."""
+        return self.source.unit
 
     @property
     def flow(self):
@@ -517,18 +524,21 @@ def running_run(flow_type_code: str, subject_id) -> RunView | None:
 
 
 def latest_run(flow_type_code: str, subject_id) -> RunView | None:
-    """The running flow of a record, else its latest one, of either engine."""
-    if running := running_run(flow_type_code, subject_id):
-        return running
-    run = (
-        FlowRun.objects.filter(flow_type=flow_type_code, subject_id=str(subject_id))
-        .select_related("template")
-        # Same-day runs: the latest created wins, so a completed run outranks the cancelled one before it.
-        .order_by("-started_on", "-created_at")
-        .first()
+    """The running flow of a record, else its latest one, of either engine (on the day a kind switches engine,
+    the later started wins)."""
+    from governance.bpms_models import OPEN_STATES
+
+    runs = FlowRun.objects.filter(flow_type=flow_type_code, subject_id=str(subject_id)).select_related(
+        "template"
     )
+    if running := runs.filter(state=FlowRunState.RUNNING).first():
+        return RunView(running)
     instance = _instances(flow_type_code, subject_id).order_by("-started_at", "-pk").first()
-    if instance is not None and (run is None or instance.started_on >= run.started_on):
+    if instance is not None and instance.state in OPEN_STATES:
+        return RunView(instance)  # one open flow per record: the latest instance is the open one
+    # Same-day runs: the latest created wins, so a completed run outranks the cancelled one before it.
+    run = runs.order_by("-started_on", "-created_at").first()
+    if instance is not None and (run is None or instance.started_at > run.created_at):
         return RunView(instance)
     return RunView(run) if run else None
 
@@ -1119,8 +1129,9 @@ def overdue_starts(user, *, today=None, limit=50) -> list[dict]:
     return rows
 
 
-def subject_visible_runs(user):
-    """Runs whose subject the user may read (the flow type's ``visible_subjects``)."""
+def _visible_subjects(user, queryset, kind_field):
+    """``queryset`` (flow runs or process instances, by ``subject_id``) narrowed to the records the user may
+    read (each kind's ``visible_subjects``)."""
     postgres = connection.vendor == "postgresql"
     condition = Q(pk__in=[])
     for code, flow_type in flow_types().items():
@@ -1129,11 +1140,52 @@ def subject_visible_runs(user):
             match = Q(subject_id__in=subjects.annotate(_subject=Cast("pk", CharField())).values("_subject"))
         else:  # SQLite stores UUIDs as their hex digits, without dashes
             match = Q(_subject_hex__in=subjects.values("pk"))
-        condition |= Q(flow_type=code) & match
-    runs = FlowRun.objects.all()
+        condition |= Q(**{kind_field: code}) & match
     if not postgres:
-        runs = runs.annotate(_subject_hex=Replace("subject_id", Value("-"), Value("")))
-    return runs.filter(condition)
+        queryset = queryset.annotate(_subject_hex=Replace("subject_id", Value("-"), Value("")))
+    return queryset.filter(condition)
+
+
+def subject_visible_runs(user):
+    """Runs whose subject the user may read (the flow type's ``visible_subjects``)."""
+    return _visible_subjects(user, FlowRun.objects.all(), "flow_type")
+
+
+def visible_instances(user):
+    """Process instances run for a record the user may read: a flow of either engine is followed by the
+    record's readers (as its tasks are, ``ProcessTokenAdapter``)."""
+    from governance.bpms_models import ProcessInstance
+
+    return _visible_subjects(user, ProcessInstance.objects.exclude(context=""), "context")
+
+
+# A flow state filter in terms of process instance states.
+INSTANCE_STATES = {
+    FlowRunState.RUNNING: ("RUNNING", "SUSPENDED"),
+    FlowRunState.COMPLETED: ("COMPLETED",),
+    FlowRunState.CANCELLED: ("TERMINATED", "FAILED"),
+}
+
+
+def listed(runs, instances):
+    """Flow runs and process instances run for a record, as one list ordered by projected end: a lazy union
+    of their keys, a page of which ``views`` turns into ``RunView``."""
+    keys = ("projected_end", "pk")
+    legacy = runs.order_by().values_list(*keys).annotate(engine=Value(LEGACY, output_field=CharField()))
+    bpms = instances.order_by().values_list(*keys).annotate(engine=Value(BPMS, output_field=CharField()))
+    return legacy.union(bpms, all=True).order_by("projected_end", "pk")
+
+
+def views(rows) -> list[RunView]:
+    """The ``RunView`` of each (projected end, pk, engine) row of ``listed``, in order."""
+    from governance.bpms_models import ProcessInstance
+
+    wanted = {engine: [pk for _end, pk, kind in rows if kind == engine] for engine in (LEGACY, BPMS)}
+    found = {
+        **FlowRun.objects.select_related("template", "unit").in_bulk(wanted[LEGACY]),
+        **ProcessInstance.objects.select_related("process", "deployment", "unit").in_bulk(wanted[BPMS]),
+    }
+    return [RunView(found[pk]) for _end, pk, _kind in rows if pk in found]
 
 
 def visible_runs(user):

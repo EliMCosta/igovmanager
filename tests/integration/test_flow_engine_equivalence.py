@@ -12,7 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.localization import localized_date
-from core.models import Notification, Role, RoleAssignment
+from core.models import Notification, OrganizationUnit, Role, RoleAssignment
 from core.permissions import scope_queryset
 from governance.bpms_models import ProcessInstance
 from governance.models import Contract, ITProcess, PlanningDemand, PlanningProcurement
@@ -361,3 +361,35 @@ def test_the_process_engine_needs_a_default_process(operator, renewal, clock):
         pytest.raises(ValidationError, match="No process runs for this kind of record by default"),
     ):
         flows.start_run(actor=operator, flow_type_code=RENEWAL, subject=renewal)
+
+
+def test_the_flows_list_shows_process_runs_to_the_records_readers(setup_renewal, client, user_factory, unit):
+    _kind, renewal, operator = setup_renewal
+    with override_settings(FLOW_ENGINE={RENEWAL: "bpms"}):
+        view = start(setup_renewal)
+    listing = reverse("management:flow-run-list")
+    client.force_login(operator)
+
+    def shown(**filters):
+        return view.url in client.get(listing, filters).content.decode()
+
+    assert shown() and shown(flow_type=RENEWAL, schedule="ON_TRACK", state="RUNNING") and shown(state="")
+    assert not shown(state="COMPLETED") and not shown(schedule="LATE") and not shown(flow_type=PROCUREMENT)
+    assert f"<td>{view.label}</td>" in client.get(listing).content.decode()  # the process, as a template
+    client.force_login(
+        user_factory(role=Role.CONTRACT_MANAGER, unit=OrganizationUnit.objects.create(code="X", name="X"))
+    )
+    assert not shown(state="")  # who can't read the record doesn't see its flow
+    flows.cancel_for_subject(RENEWAL, renewal.pk, actor=operator, reason="Not needed")
+    client.force_login(operator)
+    assert shown(state="CANCELLED") and not shown()
+
+
+def test_on_the_switch_over_day_the_later_run_is_the_latest(setup_renewal, clock):
+    _kind, renewal, operator = setup_renewal
+    for engine in (flows.LEGACY, flows.BPMS, flows.LEGACY):
+        clock.now += timedelta(minutes=5)  # the same day, later
+        with override_settings(FLOW_ENGINE={RENEWAL: engine}):
+            start(setup_renewal)
+        flows.cancel_for_subject(RENEWAL, renewal.pk, actor=operator, reason="Switching")
+        assert flows.latest_run(RENEWAL, renewal.pk).engine == engine
