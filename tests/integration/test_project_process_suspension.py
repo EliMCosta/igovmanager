@@ -256,6 +256,8 @@ def test_a_created_task_lands_in_the_project_under_the_delivery(world, actors):
         w.member,
         w.unit.pk,
     )
+    created = AuditEvent.objects.get(object_id=str(task.pk), action="WORKFLOW_BPMS_TASK_CREATED")
+    assert created.metadata == {"by_process": True, "instance": str(instance.pk)}
 
 
 def test_a_created_task_for_someone_off_the_team_stops_the_process(world, actors):

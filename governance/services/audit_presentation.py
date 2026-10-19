@@ -74,6 +74,7 @@ ACTION_LABELS = {
     "WORKFLOW_BPMS_RESPONSIBILITY_CHANGED": pgettext_lazy("audit action", "Responsibility changed"),
     "WORKFLOW_BPMS_INSTANCE_SUSPENDED": pgettext_lazy("audit action", "Suspended"),
     "WORKFLOW_BPMS_INSTANCE_RESUMED": pgettext_lazy("audit action", "Resumed"),
+    "WORKFLOW_BPMS_TASK_CREATED": pgettext_lazy("audit action", "Created by a process"),
     "WORKFLOW_BPMS_PROJECT_USE_CHANGED": pgettext_lazy("audit action", "Availability for projects changed"),
     "WORKFLOW_BPMS_CONNECTOR_SECRET_CHANGED": pgettext_lazy("audit action", "Connector secret changed"),
 }

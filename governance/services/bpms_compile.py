@@ -540,12 +540,18 @@ def compiled(xml, *, unit, owner=None, process_id=None):
 
 
 def project_problems(graph):
-    """Why the compiled ``graph`` can't run in a project; empty when it can: a person (the project manager)
-    starts it. Its called processes and the tasks it creates stay in the project (``bpms_engine``), and it
-    updates only the task it is about."""
-    if any(graph["nodes"][ident]["event"] is None for ident in graph["starts"]):
-        return []
-    return [_("The process can run in a project only with a start by a person.")]
+    """Why the compiled ``graph`` can't run in a project, one text per element; empty when it can: a person (the
+    project manager) starts it, and it updates no record. Its called processes and the tasks it creates stay in
+    the project (``bpms_engine``)."""
+    texts = [
+        f"{element_label(ident, node['name'])}: "
+        + _("Update record needs a record the instance is about; a project instance has none.")
+        for ident, node in graph["nodes"].items()
+        if (node["action"] or {}).get("type") == "updateRecord"
+    ]
+    if not any(graph["nodes"][ident]["event"] is None for ident in graph["starts"]):
+        texts.append(_("The process can run in a project only with a start by a person."))
+    return texts
 
 
 STEP_KINDS = {"startEvent", "endEvent", "userTask", "manualTask", "parallelGateway"}

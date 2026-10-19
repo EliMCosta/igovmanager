@@ -776,10 +776,16 @@ def _resume(instance, actor, **metadata):
     instance.state, instance.paused_with_project, instance.deferred = RUNNING, False, []
     instance.save(update_fields=["state", "paused_with_project", "deferred", "updated_at"])
     record_transition(instance, actor, "BPMS_INSTANCE_RESUMED", metadata=metadata)
-    # No keys: each signal was deduplicated when it first came; the jobs run in this order.
+    # No keys: each signal was deduplicated when it first came.
+    # ponytail: the jobs are queued in this order, which one worker keeps; several workers may run two of them
+    # at once and the graph lock then picks the order (a closed task against a timer, say), as for any jobs
+    # racing while running; chain them (each queuing the next) if that ever matters.
     _enqueue(None, kind="resume", instance=str(instance.pk))
     for payload in deferred:
-        _enqueue(None, **payload)
+        if payload.get("kind") == "call":  # an HTTP call it had not sent
+            BackgroundJob.enqueue(HTTP_JOB, {"token": payload["token"], "attempt": payload["attempt"]})
+        else:
+            _enqueue(None, **payload)
     if instance.planned:
         bpms_plan.schedule_reprojection(instance.pk)
 
@@ -1259,8 +1265,7 @@ def _signal(payload):
         list(m.ITProcess.objects.select_for_update().filter(pk__in=called).order_by("pk").values_list("pk"))
     outcome = {}
     if instance.state == SUSPENDED and kind in DEFERRED:  # kept for the resume, in the order it came
-        instance.deferred = [*instance.deferred, payload]
-        instance.save(update_fields=["deferred", "updated_at"])
+        _defer(instance, payload)
         return {"state": SUSPENDED, "deferred": True}
     if instance.state == RUNNING and kind in {"task", "child", "http", "resolve"}:
         _guarded(instance, payload["token"], _apply, instance, kind, payload)
@@ -1275,6 +1280,13 @@ def _signal(payload):
     _run(instance)
     state = ProcessInstance.objects.values_list("state", flat=True).get(pk=instance.pk)
     return {"state": state, **outcome}
+
+
+def _defer(instance, payload):
+    # ponytail: unbounded: one entry per signal while suspended (a timer or call answer each, a message per
+    # send), only many messages to one waiting element make it big; cap it with an incident if that shows.
+    instance.deferred = [*instance.deferred, payload]
+    instance.save(update_fields=["deferred", "updated_at"])
 
 
 def _apply(instance, kind, payload):
@@ -2612,7 +2624,9 @@ def _notice_link(user, instance, task):
 
 
 def _create_task(token, params):
-    """A task of the process owner's making, as a module creates one; a test run creates none."""
+    """A task of the process owner's making, as a module creates one; a test run creates none. In a project
+    instance it is the project's, under its delivery, created as the project manager's (who started the process
+    there); the audit trail records that the process created it."""
     instance = token.instance
     values = _scope_values(instance)
     title = _text(params, "title", values)
@@ -2656,6 +2670,10 @@ def _create_task(token, params):
         else None,
         origin=TaskOrigin.MODULE,
         enforce_required=False,  # generated work: its executor fills the template's required fields
+    )
+    # Whoever create_task names as its creator, the process made it.
+    record_transition(
+        task, None, "BPMS_TASK_CREATED", metadata={"by_process": True, "instance": str(instance.pk)}
     )
     return str(task.pk)
 
@@ -2735,6 +2753,14 @@ def http_call(payload):
     )
     if token.state != WAITING or token.wait != ProcessToken.Wait.HTTP:
         return {"skipped": True}
+    # A suspended instance sends nothing: the call goes at its resume.
+    # ponytail: an instance suspended between this check and the send still sends it (its answer then waits
+    # for the resume); hold the instance row through the send if that window ever matters.
+    with transaction.atomic():
+        instance = ProcessInstance.objects.select_for_update().get(pk=token.instance_id)
+        if instance.state == SUSPENDED:
+            _defer(instance, {"kind": "call", "token": str(token.pk), "attempt": payload["attempt"]})
+            return {"deferred": True}
     attempt = payload["attempt"]
     marker = f"sending:{attempt}"
     if token.note == marker:  # a crash or an expired lease ran this job again: maybe sent already

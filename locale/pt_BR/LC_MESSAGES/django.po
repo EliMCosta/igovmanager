@@ -72094,3 +72094,10 @@ msgstr "(%(times)sª vez)"
 #, python-format
 msgid "(%(times)sth time)"
 msgstr "(%(times)sª vez)"
+
+msgid "Update record needs a record the instance is about; a project instance has none."
+msgstr "Atualizar registro precisa de um registro de que a instância trate; uma instância de projeto não tem nenhum."
+
+msgctxt "audit action"
+msgid "Created by a process"
+msgstr "Criada por um processo"

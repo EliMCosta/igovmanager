@@ -2010,8 +2010,11 @@ def test_project_problems_name_what_cannot_run_in_a_project():
 
     assert project_problems(compile_model(simple(), unit=None)) == []
     graph = compile_model(started_by(TASK_START, service("updateRecord", action="done")), unit=None)
-    # Calls, created tasks and record updates stay in the project: only a start by a person is needed.
-    assert project_problems(graph) == ["The process can run in a project only with a start by a person."]
+    # Calls and created tasks stay in the project; a record update needs a record a project instance lacks.
+    assert project_problems(graph) == [
+        "ST-0020: Update record needs a record the instance is about; a project instance has none.",
+        "The process can run in a project only with a start by a person.",
+    ]
     create = simple(
         element(
             "serviceTask",

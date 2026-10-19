@@ -1131,3 +1131,23 @@ def test_the_modeler_offers_people_template_fields_waited_messages_and_operable_
     with CaptureQueriesContext(connection) as more:
         assert len(execution_choices(actors[0], process)["processes"]) == 6
     assert len(more.captured_queries) == len(few.captured_queries)
+
+
+def test_a_suspended_instance_sends_its_call_only_once_resumed(actors, process, connector):
+    owner = actors[0]
+    deploy(actors, process, http(govtic__result="answer"))
+    instance = engine.start(owner, process, business_key="K1", variables={"amount": 3})
+    start = BackgroundJob.objects.get(job_type="bpms.signal", status="PENDING")
+    engine.signal(start.payload)  # the step is entered and its call queued
+    BackgroundJob.objects.filter(pk=start.pk).update(status="SUCCEEDED")
+    engine.suspend(owner, instance, reason="Hold")
+    resolver, transport = network()
+    with resolver, transport as sent:
+        run_jobs()
+    instance.refresh_from_db()
+    assert not sent.called and instance.state == "SUSPENDED"
+    assert [entry["kind"] for entry in instance.deferred] == ["call"]
+    engine.resume(owner, instance, reason="Go on")
+    run_with(httpx.Response(201, json={"id": 7}))
+    instance.refresh_from_db()
+    assert instance.state == "COMPLETED" and instance.variables["answer"] == {"id": 7}
