@@ -39,6 +39,10 @@ const moment = trigger => {
   return [field ? `${kind}:${field}` : kind, value.join(':')];
 };
 const MOMENTS = { created: 'Created', received: 'Received' };
+// A responsibility's key from its name: lowercase letters, digits and underscores, starting with a letter.
+const slug = text => (text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '_').replace(/^[^a-z]+|_+$/g, '');
+const RESPONSIBILITY = 'govtic:Responsibility';
 
 // A duration as a number and a unit, written as ISO 8601 (PT30M, PT4H, P3D, P2W, P6M); another value
 // (an =expression, a {name}, a combined duration such as P1DT4H) is always shown as text: "Other value".
@@ -91,15 +95,17 @@ ExecutionProperties.prototype.getGroups = function (element) {
     // Bindings: how an entry reads and writes its value.
     const attr = name => ({ getValue: () => bo.get(`govtic:${name}`) || '',
       setValue: value => update(bo, { [`govtic:${name}`]: value || undefined }) });
-    const extensions = type => (bo.extensionElements?.values || []).filter(item => is(item, type));
-    // Replaces the element's `type` extensions with `pairs` ([{ name, value }]), with `also` in the same command.
-    const writeExtensions = (type, pairs, also = {}) => {
-      const values = [...(bo.extensionElements?.values || []).filter(item => !is(item, type)),
+    const extensions = (type, target = bo) => (target?.extensionElements?.values || []).filter(item => is(item, type));
+    // Replaces the `target`'s `type` extensions with `pairs` ([{ name, value }]), with `also` in the same command.
+    const writeExtensions = (type, pairs, also = {}, target = bo) => {
+      const values = [...(target.extensionElements?.values || []).filter(item => !is(item, type)),
         ...pairs.map(pair => bpmnFactory.create(type, pair))];
       const container = values.length ? bpmnFactory.create('bpmn:ExtensionElements', { values }) : undefined;
-      if (container) { container.$parent = bo; values.forEach(item => { item.$parent = container; }); }
-      modeling.updateProperties(element, { ...also, extensionElements: container });
+      if (container) { container.$parent = target; values.forEach(item => { item.$parent = container; }); }
+      update(target, { ...also, extensionElements: container });
     };
+    // The people chosen when the process starts: a task's or a lane's performer may name one.
+    const responsibilities = extensions(RESPONSIBILITY, process);
     // One govtic:Param (or govtic:Preset) by name; an empty value removes it.
     const param = (name, type = 'govtic:Param') => ({
       getValue: () => extensions(type).find(item => item.name === name)?.value || '',
@@ -134,12 +140,14 @@ ExecutionProperties.prototype.getGroups = function (element) {
     };
     // Who acts (a lane, a task, the `to` of notify and createTask): a kind, then the person, role,
     // capability or expression. A task's role is one whose holders carry out tasks; a notice's, any role.
-    const performer = (id, label, binding, empty, roles = 'task_roles') => {
+    // A task's or a lane's may also name a responsibility (`bound`), which is its own kind.
+    const performer = (id, label, binding, empty, roles = 'task_roles', bound = []) => {
       const value = binding.getValue();
-      const kind = !value ? '' : value.startsWith('=') ? 'expression' : ['starter', 'owner'].includes(value) ? value : value.split(':')[0];
+      const kind = !value ? '' : value.startsWith('=') ? 'expression' : ['starter', 'owner'].includes(value) || value.startsWith('binding:') ? value : value.split(':')[0];
       add(id, label, { getValue: () => kind, setValue: chosen => binding.setValue(PREFIX[chosen] ?? chosen), options: [
         { value: '', label: t(empty) }, ...[['starter', 'Starter'], ['owner', 'Process owner'], ['user', 'User'], ['role', 'Role'],
-          ['capability', 'Capability'], ['expression', 'Expression (advanced)']].map(([option, text]) => ({ value: option, label: t(text) }))] });
+          ['capability', 'Capability'], ['expression', 'Expression (advanced)']].map(([option, text]) => ({ value: option, label: t(text) })),
+        ...bound.filter(item => item.key).map(item => ({ value: `binding:${item.key}`, label: t('Set when starting · {name}', { name: item.name || item.key }) }))] });
       const prefix = PREFIX[kind];
       if (!prefix) return;
       const part = { getValue: () => binding.getValue().slice(prefix.length), setValue: text => binding.setValue(prefix + (text || '')) };
@@ -152,21 +160,46 @@ ExecutionProperties.prototype.getGroups = function (element) {
       add('executable', 'Run on the platform', { component: CheckboxEntry, description: 'The platform runs this process once the model is approved.',
         getValue: () => !!process.isExecutable, setValue: value => update(process, { isExecutable: value }) });
     }
-    let presets = [];
+    let presets = [], separation = [];
     if (executable) {
       if (isAny(element, ['bpmn:UserTask', 'bpmn:ManualTask', 'bpmn:Lane'])) {
-        performer('performer', 'Performer', attr('performer'), is(element, 'bpmn:Lane') ? 'None' : 'Inherit from lane');
+        performer('performer', 'Performer', attr('performer'), is(element, 'bpmn:Lane') ? 'None' : 'Inherit from lane', 'task_roles', responsibilities);
         add('unit', 'Unit', { ...attr('unit'), options: options(choices.units, 'Process unit') });
       }
       if (is(element, 'bpmn:UserTask')) {
         // The initial values fill the template's fields: another template clears them.
         add('template', 'Task template', { ...attr('template'), options: options(choices.templates, 'None'),
-          setValue: value => writeExtensions('govtic:Preset', [], { 'govtic:template': value || undefined }) });
+          setValue: value => writeExtensions('govtic:Preset', [], { 'govtic:template': value || undefined, 'govtic:decision': undefined }) });
       }
-      if (isAny(element, ['bpmn:UserTask', 'bpmn:ManualTask'])) add('due', 'Due in', { ...attr('dueIn'), ...due });
+      const fields = choices.fields?.[bo.get('govtic:template')] || [];
+      if (isAny(element, ['bpmn:UserTask', 'bpmn:ManualTask'])) {
+        add('due', 'Due in', { ...attr('dueIn'), ...due });
+        // The choice field whose value is the step's outcome; one left by a manual task's copy is shown to clear.
+        if (is(element, 'bpmn:UserTask') || bo.get('govtic:decision')) {
+          add('decision', 'Decision field', { ...attr('decision'),
+            options: options(fields.filter(([, , type]) => type === 'CHOICE').map(([key, label]) => [key, label]), 'None') });
+        }
+        add('evidence', 'Evidence required', { component: CheckboxEntry, getValue: () => !!bo.get('govtic:evidenceRequired'),
+          setValue: value => update(bo, { 'govtic:evidenceRequired': value || undefined }) });
+        // The other user and manual tasks of the process, and any element the value still names.
+        const others = [];
+        const walk = container => (container?.flowElements || []).forEach(item => {
+          if (item !== bo && isAny(item, ['bpmn:UserTask', 'bpmn:ManualTask'])) others.push([item.id, item.name ? `${item.name} (${item.id})` : item.id]);
+          walk(item);
+        });
+        walk(process);
+        const separate = () => (bo.get('govtic:separateFrom') || '').split(',').map(id => id.trim()).filter(Boolean);
+        for (const id of separate()) if (!others.some(([other]) => other === id)) others.push([id, id]);
+        const start = entries.length;
+        for (const [id, label] of others) {
+          // The elements' own names, not translated.
+          add(`separate-${id}`, '', { component: CheckboxEntry, label, getValue: () => separate().includes(id),
+            setValue: on => update(bo, { 'govtic:separateFrom': [...separate().filter(other => other !== id), ...(on ? [id] : [])].join(',') || undefined }) });
+        }
+        separation = entries.splice(start);
+      }
       if (is(element, 'bpmn:UserTask')) {
         const start = entries.length;
-        const fields = choices.fields?.[bo.get('govtic:template')] || [];
         for (const [key, label, type, values] of fields) {
           // The template's own field labels, not translated.
           add(`preset-${key}`, '', { ...param(key, 'govtic:Preset'), label, ...(type === 'CHOICE'
@@ -360,7 +393,33 @@ ExecutionProperties.prototype.getGroups = function (element) {
         groups = groups.filter(group => group.id !== 'timer');
       }
     }
+    let starting = [];
+    if (executable && isAny(element, ['bpmn:Process', 'bpmn:Participant'])) {
+      // Each responsibility: a name, its key (from the name until edited) and an optional default pool.
+      const start = entries.length;
+      const own = item => Object.fromEntries(['key', 'name', 'default'].map(name => [name, item.get(name)]).filter(([, value]) => value));
+      const write = list => writeExtensions(RESPONSIBILITY, list, {}, process);
+      const pools = options([
+        ...(choices.task_roles || []).map(([id, name]) => [`role:${id}`, `${t('Role')} · ${name}`]),
+        ...(choices.capabilities || []).map(([code, name]) => [`capability:${code}`, `${t('Capability')} · ${name}`])], 'None');
+      entries.push({ id: 'govtic-responsibilities-help', component: Note, label: t('People chosen by whoever starts the process, e.g. Executor, Reviewer.') });
+      responsibilities.forEach((item, index) => {
+        const id = `responsibility-${index}`;
+        add(`${id}-name`, 'Name', { getValue: () => item.name || '', setValue: name => update(item, { name: name || undefined,
+          ...((!item.key || item.key === slug(item.name)) && { key: slug(name) || undefined }) }) });
+        add(`${id}-key`, 'Key', { getValue: () => item.key || '', setValue: key => update(item, { key: key || undefined }),
+          description: 'Lowercase letters, digits and underscores, starting with a letter.' });
+        add(`${id}-default`, 'Default pool', { getValue: () => item.default || '', setValue: pool => update(item, { default: pool || undefined }), options: pools });
+        entries.push({ id: `govtic-${id}-remove`, component: Action, label: t('Remove responsibility'),
+          onClick: () => write(responsibilities.filter(other => other !== item).map(own)) });
+      });
+      entries.push({ id: 'govtic-responsibility-add', component: Action, label: t('Add responsibility'),
+        onClick: () => write([...responsibilities.map(own), {}]) });
+      starting = entries.splice(start);
+    }
     const group = (id, label, items) => items.length && { id, label: t(label), component: Group, entries: items, shouldOpen: true };
-    return [group('govtic-execution', 'Execution', entries), group('govtic-presets', 'Initial values', presets), ...groups].filter(Boolean);
+    return [group('govtic-execution', 'Execution', entries), group('govtic-starting', 'Set when starting', starting),
+      group('govtic-separation', 'Must be someone other than who performed', separation),
+      group('govtic-presets', 'Initial values', presets), ...groups].filter(Boolean);
   };
 };

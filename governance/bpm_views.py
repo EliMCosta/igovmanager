@@ -189,6 +189,17 @@ EDITOR_TEXTS = (
     gettext_noop(
         "Optional: when the repetitions start, such as 2026-11-01 or 2026-11-01T09:00:00Z (with a time zone)."
     ),
+    gettext_noop("Set when starting"),
+    gettext_noop("People chosen by whoever starts the process, e.g. Executor, Reviewer."),
+    gettext_noop("Set when starting · {name}"),
+    gettext_noop("Key"),
+    gettext_noop("Lowercase letters, digits and underscores, starting with a letter."),
+    gettext_noop("Default pool"),
+    gettext_noop("Add responsibility"),
+    gettext_noop("Remove responsibility"),
+    gettext_noop("Decision field"),
+    gettext_noop("Evidence required"),
+    gettext_noop("Must be someone other than who performed"),
     # The library's own texts, as its translate service receives them.
     # The palette and the context pad.
     gettext_noop("Activate hand tool"),

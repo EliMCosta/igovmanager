@@ -46,12 +46,23 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       const execution = page.locator('[data-bpm-properties] [data-group-id="group-govtic-execution"]');
       await expect(execution.locator('[data-entry-id="govtic-executable"] input')).toBeChecked();
       await expect(page.locator('[data-bpm-properties] [data-entry-id="isExecutable"]')).toHaveCount(0);
+      // The process's responsibilities: the key follows the name; the test checks the saved model.
+      const starting = page.locator('[data-bpm-properties] [data-group-id="group-govtic-starting"]');
+      await expect(starting).toContainText('People chosen by whoever starts the process');
+      await starting.getByRole('button', { name: 'Add responsibility' }).click();
+      await starting.locator('[data-entry-id="govtic-responsibility-0-name"] input').fill('Executor');
+      await expect(starting.locator('[data-entry-id="govtic-responsibility-0-key"] input')).toHaveValue('executor');
       await select(page.locator('[data-bpm-canvas] [data-element-id="UT-0962"]'), 'User Task');
       // The code is shown read-only; the panel has no id field.
       await expect(page.locator('[data-bpm-element-code]')).toHaveText('Selected element: BPD.UT-0962');
       await expect(page.locator('[data-bpm-properties] [data-entry-id="id"]')).toHaveCount(0);
       await expect(page.locator('[data-bpm-properties] [data-group-id]').first()).toHaveAttribute('data-group-id', 'group-govtic-execution');
       await expect(execution.locator('[data-entry-id="govtic-performer"] select')).toHaveValue('user');
+      await expect(execution.locator('[data-entry-id="govtic-performer"] option[value="binding:executor"]')).toHaveText('Set when starting · Executor');
+      // The decision is one of the template's choice fields; evidence is a checkbox; no other task to separate from.
+      await execution.locator('[data-entry-id="govtic-decision"] select').selectOption({ label: 'Approved' });
+      await execution.locator('[data-entry-id="govtic-evidence"] input').check();
+      await expect(page.locator('[data-bpm-properties] [data-group-id="group-govtic-separation"]')).toHaveCount(0);
       // The performer is a person chosen from a list, not an id.
       await expect(execution.locator('[data-entry-id="govtic-performer-user"] select')).toHaveValue(String(data.owner));
       // The task template's fields take their initial values; the test checks the saved model.

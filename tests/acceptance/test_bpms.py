@@ -154,7 +154,8 @@ def test_bpms_browser(actors, process, client, live_server):
     # The model saved from the panel compiles, with the template field's initial value and its start on the
     # creation of a task of the template, whose record type cleared the start form.
     to_be.refresh_from_db()
-    nodes = compile_model(to_be.xml, unit=drafted.unit)["nodes"]
+    graph = compile_model(to_be.xml, unit=drafted.unit)
+    nodes = graph["nodes"]
     task, event = nodes["UT-0962"]["task"], nodes["SE-0961"]["event"]
     assert (task["performer"], task["presets"]) == (f"user:{owner.pk}", {"approved": "yes"})
     assert (event["type"], event["object_type"], event["trigger"], event["filter"]) == (
@@ -164,6 +165,8 @@ def test_bpms_browser(actors, process, client, live_server):
         str(template.pk),
     )
     assert nodes["SE-0961"]["form"] is None
+    assert graph["responsibilities"] == [{"key": "executor", "name": "Executor", "default": None}]
+    assert (nodes["UT-0962"]["decision"], nodes["UT-0962"]["evidence_required"]) == ("approved", True)
     instance = m.ProcessInstance.objects.get(process=process)
     # The start form's number field, typed.
     assert (instance.business_key, instance.is_test, instance.variables) == ("ACC-1", False, {"amount": 1200})

@@ -70891,3 +70891,27 @@ msgstr "Debe ser alguien distinto de quien ejecutó %(tasks)s"
 
 msgid "Decision field"
 msgstr "Campo de decisión"
+
+msgid "Set when starting"
+msgstr "Definido al iniciar"
+
+msgid "People chosen by whoever starts the process, e.g. Executor, Reviewer."
+msgstr "Personas elegidas por quien inicia el proceso, por ejemplo Ejecutor, Revisor."
+
+msgid "Set when starting · {name}"
+msgstr "Definido al iniciar · {name}"
+
+msgid "Lowercase letters, digits and underscores, starting with a letter."
+msgstr "Letras minúsculas, dígitos y guiones bajos, empezando por una letra."
+
+msgid "Default pool"
+msgstr "Bolsa predeterminada"
+
+msgid "Remove responsibility"
+msgstr "Quitar responsabilidad"
+
+msgid "Evidence required"
+msgstr "Evidencia obligatoria"
+
+msgid "Must be someone other than who performed"
+msgstr "Debe ser alguien distinto de quien ejecutó"
