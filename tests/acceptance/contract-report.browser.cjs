@@ -16,7 +16,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     const unit = page.locator('[data-filter="unit"]');
     const search = page.locator('[data-filter="q"]');
     const clear = page.locator('[data-clear]');
-    const all = {value: 1500, adjustments: 50, committed: 600, settled: 400, paid: 5200};
+    const all = {value: 1500, adjustments: 50, committed: 600, settled: 5400, paid: 5200};
     const zeros = {value: 0, adjustments: 0, committed: 0, settled: 0, paid: 0};
 
     async function check(count, totals, percentage) {
@@ -37,7 +37,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await unit.selectOption('TIC');
     await check(2, {...all, value: 1000}, 200 * 100 / 1050);
     await search.fill('UNDATED');
-    await check(1, {...zeros, paid: 5000}, null);
+    await check(1, {...zeros, settled: 5000, paid: 5000}, null);
     await search.fill('no matching contract');
     await check(0, zeros, null);
     await clear.click();
@@ -48,6 +48,18 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await check(1, {...zeros, value: 500}, 0);
     await clear.click();
     await check(3, all, 200 * 100 / 1550);
+
+    // On a phone the page keeps its width: cards stack and wide tables scroll inside a focusable region.
+    await page.setViewportSize({width: 390, height: 844});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+    for (const card of await page.locator('.card').all()) {
+      expect(await card.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    }
+    const register = page.locator('.table-scroll[aria-labelledby="register-title"]');
+    await expect(register).toHaveAttribute('tabindex', '0');
+    await register.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => register.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

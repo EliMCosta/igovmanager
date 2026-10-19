@@ -72258,3 +72258,6 @@ msgstr "Categorias e grupos de processos não têm etapas."
 #, python-brace-format
 msgid "Unknown step {code}."
 msgstr "Etapa desconhecida {code}."
+
+msgid "The figures cover open contracts; closed ones are listed at the end."
+msgstr "Os números abrangem os contratos não encerrados; os encerrados são listados ao final."

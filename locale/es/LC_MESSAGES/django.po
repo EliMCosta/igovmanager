@@ -71693,3 +71693,6 @@ msgstr "Las categorías y los grupos de procesos no tienen pasos."
 #, python-brace-format
 msgid "Unknown step {code}."
 msgstr "Paso desconocido {code}."
+
+msgid "The figures cover open contracts; closed ones are listed at the end."
+msgstr "Las cifras abarcan los contratos no cerrados; los cerrados se listan al final."

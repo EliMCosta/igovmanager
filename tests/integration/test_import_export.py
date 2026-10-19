@@ -1110,18 +1110,25 @@ def test_contract_html_filters_recalculate_financial_totals(
     import json
     import subprocess
 
-    from core.localization import organization_locale
+    from copy import copy
+
+    from core.localization import organization_locale, organization_settings
     from governance.models import FinancialEntry
 
+    # The browser script formats totals in reais.
+    profile = copy(organization_settings())
+    profile.currency = "BRL"
+    profile.save()
     # Its payments contribute to the total, but have no base for the paid percentage.
-    FinancialEntry.objects.create(
-        contract=Contract.objects.get(number="UNDATED"),
-        entry_type="PAYMENT",
-        amount=5000,
-        reference="UNVALUED",
-        occurred_on=timezone.localdate(),
-        fiscal_year=timezone.localdate().year,
-    )
+    for entry_type in ("SETTLEMENT", "PAYMENT"):
+        FinancialEntry.objects.create(
+            contract=Contract.objects.get(number="UNDATED"),
+            entry_type=entry_type,
+            amount=5000,
+            reference="UNVALUED",
+            occurred_on=timezone.localdate(),
+            fiscal_year=timezone.localdate().year,
+        )
     with organization_locale(language=language):
         export = ExportRequest.objects.create(
             requested_by=user_factory(role=Role.CONTRACT_MANAGER),

@@ -61,6 +61,13 @@ section { scroll-margin-top:calc(var(--topbar, 0px) + 8px); }
 th[data-sort] { cursor:pointer; user-select:none; } th[data-sort]::after { content:" ↕"; opacity:.6; } th[aria-sort="ascending"]::after { content:" ↑"; opacity:1; } th[aria-sort="descending"]::after { content:" ↓"; opacity:1; }
 #tip { position:fixed; pointer-events:none; background:#172b4d; color:#fff; padding:4px 8px; border-radius:4px; font-size:12px; z-index:10; max-width:320px; }
 @media (max-width: 1100px) { .charts, .kpis { grid-template-columns:repeat(2, 1fr); } }
+.table-scroll { overflow-x:auto; }
+@media (max-width: 600px) {
+  .charts, .kpis { grid-template-columns:1fr; }
+  .pie-body { grid-template-columns:1fr; justify-items:center; }
+  .topbar { position:static; } section { scroll-margin-top:8px; }
+  .report-header, nav.toc, .filters { padding-left:12px; padding-right:12px; } main { padding:12px 12px 32px; }
+}
 @media print { .topbar { position:static; box-shadow:none; } nav.toc, .filters, #tip { display:none !important; } body { background:#fff; } section { break-inside:auto; } }
 {% else %}
 @page { size: A4 landscape; margin: 9mm 10mm 12mm; @bottom-left { content: string(scope); font: 8pt sans-serif; color:#6b6a65; } @bottom-right { content: "{% translate 'Page' %} " counter(page) " {% translate 'of' %} " counter(pages); font: 8pt sans-serif; color:#6b6a65; } }
@@ -100,6 +107,7 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
 <main>
 <section id="overview">
   <h2>{% translate "Overview" %}</h2>
+  <p class="lead">{% translate "The figures cover open contracts; closed ones are listed at the end." %}</p>
   <div class="kpis">
     {% for kpi in report.kpis %}
     <div class="kpi{% if kpi.tone %} tone-{{ kpi.tone }}{% endif %}">
@@ -116,9 +124,10 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
 </section>
 
 <section id="attention">
-  <h2>{% translate "Contracts requiring action" %} (<span data-count>{{ report.attention|length }}</span>)</h2>
+  <h2 id="attention-title">{% translate "Contracts requiring action" %} (<span data-count>{{ report.attention|length }}</span>)</h2>
   <p class="lead">{% translate "Renewal decision due or overdue, expired without closing, or without an end date." %}</p>
   {% if report.attention %}
+  <div class="table-scroll" role="region" tabindex="0" aria-labelledby="attention-title">
   <table class="data">
     <thead>
       <tr>
@@ -151,14 +160,16 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
       {% endfor %}
     </tbody>
     </table>
+  </div>
   {% else %}
   <p class="empty">{% translate "No contract requires action." %}</p>
   {% endif %}
 </section>
 
 <section id="expiring">
-  <h2>{% translate "Ending in the next 12 months" %} (<span data-count>{{ report.expiring|length }}</span>)</h2>
+  <h2 id="expiring-title">{% translate "Ending in the next 12 months" %} (<span data-count>{{ report.expiring|length }}</span>)</h2>
   {% if report.expiring %}
+  <div class="table-scroll" role="region" tabindex="0" aria-labelledby="expiring-title">
   <table class="data">
     <thead>
       <tr>
@@ -187,14 +198,16 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
       {% endfor %}
     </tbody>
     </table>
+  </div>
   {% else %}
   <p class="empty">{% translate "No open contract ends in the next 12 months." %}</p>
   {% endif %}
 </section>
 
 <section id="finance">
-  <h2>{% translate "Financial execution" %}{% if report.has_finance %} (<span data-count>{{ report.rows|length }}</span>){% endif %}</h2>
+  <h2 id="finance-title">{% translate "Financial execution" %}{% if report.has_finance %} (<span data-count>{{ report.rows|length }}</span>){% endif %}</h2>
   {% if report.has_finance %}
+  <div class="table-scroll" role="region" tabindex="0" aria-labelledby="finance-title">
   <table class="data">
     <thead>
       <tr>
@@ -236,7 +249,9 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
       </tr>
     </tfoot>
     </table>
-  <h3 style="margin:10px 0 4px">{% translate "Financial movements by month (last 12 months, net of reversals)" %}</h3>
+  </div>
+  <h3 id="finance-months-title" style="margin:10px 0 4px">{% translate "Financial movements by month (last 12 months, net of reversals)" %}</h3>
+  <div class="table-scroll" role="region" tabindex="0" aria-labelledby="finance-months-title">
   <table class="data">
     <thead>
       <tr>
@@ -257,6 +272,7 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
       {% endfor %}
     </tbody>
     </table>
+  </div>
   {% else %}
   <p class="empty">{% translate "No financial entries recorded for these contracts." %}</p>
   {% endif %}
@@ -265,7 +281,8 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
 <section id="groups">
   <h2>{% translate "By unit and supplier" %}</h2>
   {% for table in report.group_tables %}
-  <h3 style="margin:8px 0 4px">{{ table.title }}</h3>
+  <h3 id="groups-title-{{ forloop.counter }}" style="margin:8px 0 4px">{{ table.title }}</h3>
+  <div class="table-scroll" role="region" tabindex="0" aria-labelledby="groups-title-{{ forloop.counter }}">
   <table class="data">
     <thead>
       <tr>
@@ -299,12 +316,14 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
       {% endfor %}
     </tbody>
     </table>
+  </div>
   {% endfor %}
 </section>
 
 <section id="pending">
-  <h2>{% translate "Record pending items" %} (<span data-count>{{ report.pending|length }}</span>)</h2>
+  <h2 id="pending-title">{% translate "Record pending items" %} (<span data-count>{{ report.pending|length }}</span>)</h2>
   {% if report.pending %}
+  <div class="table-scroll" role="region" tabindex="0" aria-labelledby="pending-title">
   <table class="data">
     <thead>
       <tr>
@@ -327,13 +346,15 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
       {% endfor %}
     </tbody>
     </table>
+  </div>
   {% else %}
   <p class="empty">{% translate "No pending items in the records." %}</p>
   {% endif %}
 </section>
 
 <section id="register">
-  <h2>{% translate "Contract register" %} (<span data-count>{{ report.rows|length }}</span>)</h2>
+  <h2 id="register-title">{% translate "Contract register" %} (<span data-count>{{ report.rows|length }}</span>)</h2>
+  <div class="table-scroll" role="region" tabindex="0" aria-labelledby="register-title">
   <table class="data">
     <thead>
       <tr>
@@ -375,12 +396,14 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
       {% endfor %}
     </tbody>
     </table>
+  </div>
 </section>
 
 <section id="closed">
-  <h2>{% blocktranslate with days=report.recently_closed_days %}Closed in the last {{ days }} days{% endblocktranslate %} ({{ report.recently_closed|length }})</h2>
+  <h2 id="closed-title">{% blocktranslate with days=report.recently_closed_days %}Closed in the last {{ days }} days{% endblocktranslate %} ({{ report.recently_closed|length }})</h2>
   <p class="lead">{% translate "Closed contracts are not part of the figures above." %}</p>
   {% if report.recently_closed %}
+  <div class="table-scroll" role="region" tabindex="0" aria-labelledby="closed-title">
   <table class="data">
     <thead>
       <tr>
@@ -409,6 +432,7 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
       {% endfor %}
     </tbody>
     </table>
+  </div>
   {% else %}
   <p class="empty">{% blocktranslate with days=report.recently_closed_days %}No contract closed in the last {{ days }} days.{% endblocktranslate %}</p>
   {% endif %}
