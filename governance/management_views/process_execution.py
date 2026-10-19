@@ -1,7 +1,10 @@
 """Execution monitoring pages under Portfolio › Processes."""
 
+from collections import Counter
 from datetime import date, timedelta
 from functools import wraps
+from urllib.parse import urlencode
+from uuid import UUID
 
 from django import forms
 from django.contrib import messages
@@ -22,6 +25,7 @@ from core.models import CapabilityCode
 from core.navigation import can_read_navigation
 from core.permissions import authorized_queryset, has_action_capability
 from governance import process_reference as reference
+from governance.bpms_models import OPEN_STATES, ProcessInstance
 from governance.management_views.common import _page
 from governance.models import (
     ExecutionCoverage,
@@ -40,6 +44,9 @@ from governance.models import (
 from governance.process_links import documentation_allowed, linked_process_ids
 from governance.services import bpm, bpms_projection
 from governance.services import process_execution as monitoring
+from work.flow_models import ScheduleStatus
+from work.flow_types import get_flow_type
+from work.permissions import project_queryset_for_user
 
 DEFAULT_DAYS = 90
 INDICATOR_ROLES = (CapabilityCode.INDICATORS_MANAGE, CapabilityCode.INDICATORS_REVIEW)
@@ -131,6 +138,58 @@ def _health(figures) -> str:
     if figures["overdue"] or figures["divergent"] or figures.get("open_incidents"):  # the last: executable
         return "attention"
     return "ok" if figures["observed_since"] else "quiet"
+
+
+def _engine_scope(request, key, queryset):
+    """An executable process's executions by project and by the kind of record its runs are for: the filters
+    offered (only the projects the user sees), the executions they keep, and the schedule and open incidents of
+    the runs they keep. ``queryset`` is already in the user's scope, so are the runs."""
+    # ponytail: loads the ids of the observed runs in scope; a stored instance key on executions if it grows.
+    instances = ProcessInstance.objects.filter(
+        pk__in=[UUID(pk) for pk in queryset.values_list("subject_id", flat=True)]
+    )
+    projects = [
+        (str(project.pk), f"{project.code} · {project.title}")
+        for project in project_queryset_for_user(request.user, detail=True)
+        .filter(pk__in=instances.values("project_id"))
+        .order_by("code")
+    ]
+    contexts = [
+        (code, str(flow_type.label) if (flow_type := get_flow_type(code)) else code)
+        for code in sorted(set(instances.exclude(context="").values_list("context", flat=True)))
+    ]
+    values = {}
+    if (project := request.GET.get("project", "")) in dict(projects):
+        instances, values["project"] = instances.filter(project_id=project), project
+    if (context := request.GET.get("context", "")) in dict(contexts):
+        instances, values["context"] = instances.filter(context=context), context
+    if values:
+        queryset = queryset.filter(subject_id__in=[str(pk) for pk in instances.values_list("pk", flat=True)])
+    open_runs = instances.filter(state__in=OPEN_STATES)
+    schedule = Counter(
+        open_runs.filter(state=ProcessInstance.State.RUNNING).values_list("schedule_status", flat=True)
+    )
+    incidents_url = (
+        reverse("management:process-instance-list")
+        + "?"
+        + urlencode(
+            {"process": key.removeprefix(monitoring.EXECUTABLE), "incident": "open", "test": "real"}
+            | ({"project": values["project"]} if "project" in values else {})
+        )
+    )
+    return queryset, {
+        "projects": projects,
+        "contexts": contexts,
+        "values": values,
+        "query": f"&{urlencode(values)}" if values else "",  # appended to the links to the executions
+        # A suspended run is paused, never late: its schedule is not counted while it waits.
+        "schedule_rows": [(label, schedule[status]) for status, label in ScheduleStatus.choices],
+        "paused": open_runs.filter(state=ProcessInstance.State.SUSPENDED).count(),
+        "incidents": ProcessIncident.objects.filter(
+            instance__in=instances, state=ProcessIncident.State.OPEN
+        ).count(),
+        "incidents_url": incidents_url,
+    }
 
 
 @monitoring_read_required
@@ -386,6 +445,9 @@ def process(request: HttpRequest, key: str) -> HttpResponse:
         return _volume_page(request, key, entry)
     start, end, form = _period(request)
     queryset = monitoring.executions(request.user, key)
+    engine_scope = None
+    if key.startswith(monitoring.EXECUTABLE):
+        queryset, engine_scope = _engine_scope(request, key, queryset)
     targets = monitoring.targets(key)
     summary = monitoring.summary(queryset, start, end, targets=targets)
     stays = monitoring.stays(queryset, start, end, targets=targets)
@@ -430,6 +492,7 @@ def process(request: HttpRequest, key: str) -> HttpResponse:
             "entry": entry,
             "key": key,
             "summary": summary,
+            "engine_scope": engine_scope,
             "stays": stays,
             # Beside the diagram, as text: its badges are not readable by everyone (R3-PROC-10).
             "waiting": [row for row in stays if row["queue"]],
@@ -464,6 +527,9 @@ def execution_list(request: HttpRequest, key: str) -> HttpResponse:
     if monitoring.counted_by_volume(key):
         raise Http404  # no cases to list
     queryset = monitoring.executions(request.user, key).select_related("unit")
+    engine_scope = None
+    if key.startswith(monitoring.EXECUTABLE):
+        queryset, engine_scope = _engine_scope(request, key, queryset)
     names = _activity_names(found)
     # Only activities some event enters can hold a queue; gateways and events never do.
     targets = set(found["activities"])
@@ -532,6 +598,14 @@ def execution_list(request: HttpRequest, key: str) -> HttpResponse:
             [("FULL", gettext("Complete history")), ("PARTIAL", gettext("Partial history"))],
         ),
     ]
+    if engine_scope:
+        values = engine_scope["values"]
+        controls += [
+            choice_filter("project", gettext("Project"), values.get("project", ""), engine_scope["projects"]),
+            choice_filter(
+                "context", gettext("Runs for"), values.get("context", ""), engine_scope["contexts"]
+            ),
+        ]
     return render(
         request,
         "management/process_execution_list.html",

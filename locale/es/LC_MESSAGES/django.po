@@ -71630,3 +71630,26 @@ msgstr "Este proceso solo se inicia con eventos del proyecto, no por una persona
 
 msgid "The delivery was closed with its project."
 msgstr "La entrega se cerró con su proyecto."
+
+msgid "Schedule of open runs"
+msgstr "Plazo de las ejecuciones abiertas"
+
+msgid "Never late while paused."
+msgstr "Nunca se atrasa mientras está pausada."
+
+msgid "80th percentile (days)"
+msgstr "Percentil 80 (días)"
+
+msgid "Late steps"
+msgstr "Pasos atrasados"
+
+msgid "Latest projected end"
+msgstr "Último fin proyectado"
+
+msgctxt "process runs"
+msgid "Paused"
+msgstr "Pausadas"
+
+msgctxt "process runs"
+msgid "Completed"
+msgstr "Completadas"

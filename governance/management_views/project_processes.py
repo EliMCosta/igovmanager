@@ -12,12 +12,13 @@ from django.db.models import Case, IntegerField, Value, When
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.forms import person_label
 from core.models import AccessRole, Capability
-from governance.bpms_models import OPEN_STATES, ProcessIncident, ProcessToken, listed
+from governance.bpms_models import OPEN_STATES, ProcessIncident, ProcessInstance, ProcessToken, listed
 from governance.forms import FieldlessErrorsMixin
 from governance.services import bpms_engine as engine
 from work.forms import add_custom_value_fields, pop_custom_values
@@ -71,11 +72,16 @@ def project_process_list(request: HttpRequest, pk) -> HttpResponse:
     open_tokens = Task.objects.filter(project=project, source_type=engine.SOURCE).exclude(
         status__in=[TaskStatus.DONE, TaskStatus.CANCELLED]
     )
-    open_tasks = Counter(
-        ProcessToken.objects.filter(
-            pk__in=list(open_tokens.values_list("source_object_id", flat=True))
-        ).values_list("instance_id", flat=True)
-    )
+    steps = list(open_tokens.values_list("source_object_id", "due_date"))
+    token_runs = {
+        str(pk): instance_id
+        for pk, instance_id in ProcessToken.objects.filter(pk__in=[pk for pk, _due in steps]).values_list(
+            "pk", "instance_id"
+        )
+    }
+    today = timezone.localdate()
+    open_tasks = Counter(token_runs[pk] for pk, _due in steps if pk in token_runs)
+    late_steps = Counter(token_runs[pk] for pk, due in steps if pk in token_runs and due and due < today)
     incidents = defaultdict(list)
     for instance_id, kind in ProcessIncident.objects.filter(
         instance__in=running, state=ProcessIncident.State.OPEN
@@ -116,6 +122,18 @@ def project_process_list(request: HttpRequest, pk) -> HttpResponse:
                 for key, item in declared.items()
             ]
     startable = engine.project_processes(request.user, project).exists()
+    states = Counter(instance.state for instance in instances)
+    summary = {
+        "running": states[ProcessInstance.State.RUNNING],
+        "paused": states[ProcessInstance.State.SUSPENDED],
+        "completed": states[ProcessInstance.State.COMPLETED],
+        # A paused run's steps wait: they are not late while it is suspended.
+        "late_steps": sum(
+            late_steps[instance.pk] for instance in running if instance.state == ProcessInstance.State.RUNNING
+        ),
+        "incidents": sum(instance.open_incidents for instance in running),
+        "projected_end": max((row.projected_end for row in running if row.projected_end), default=None),
+    }
     return render(
         request,
         "management/project_processes.html",
@@ -123,6 +141,7 @@ def project_process_list(request: HttpRequest, pk) -> HttpResponse:
             "project": project,
             "tab": "processes",
             "instances": instances,
+            "summary": summary,
             "can_start": startable,
             "can_manage": can_manage_project(request.user, project),
         },

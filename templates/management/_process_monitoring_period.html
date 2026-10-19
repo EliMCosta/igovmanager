@@ -6,6 +6,12 @@
     <label class="block text-sm" for="{{ field.id_for_label }}">{{ field.label }}</label><input class="ui-input" type="date" id="{{ field.id_for_label }}" name="{{ field.html_name }}" value="{% if field.value %}{{ field.value|date:'Y-m-d'|default:field.value }}{% endif %}" required>
   </div>
   {% endfor %}
+  {% if engine_scope.projects %}<div>
+    <label class="block text-sm" for="monitoring-project">{% translate "Project" %}</label><select class="ui-select" id="monitoring-project" name="project"><option value="">{% translate "All" %}</option>{% for value, label in engine_scope.projects %}<option value="{{ value }}"{% if value == engine_scope.values.project %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  </div>{% endif %}
+  {% if engine_scope.contexts %}<div>
+    <label class="block text-sm" for="monitoring-context">{% translate "Runs for" %}</label><select class="ui-select" id="monitoring-context" name="context"><option value="">{% translate "All" %}</option>{% for value, label in engine_scope.contexts %}<option value="{{ value }}"{% if value == engine_scope.values.context %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  </div>{% endif %}
   <button class="ui-button ui-button-secondary">{% translate "Apply period" %}</button>
   {% if period_form.errors %}
   <p class="text-danger" role="alert">{{ period_form.non_field_errors|join:" " }} {% blocktranslate with start=start|date:"SHORT_DATE_FORMAT" end=end|date:"SHORT_DATE_FORMAT" %}Showing the default period, {{ start }} to {{ end }}.{% endblocktranslate %}</p>

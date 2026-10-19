@@ -72195,3 +72195,26 @@ msgstr "Este processo só é iniciado por eventos do projeto, não por uma pesso
 
 msgid "The delivery was closed with its project."
 msgstr "A entrega foi encerrada com o seu projeto."
+
+msgid "Schedule of open runs"
+msgstr "Prazo das execuções em aberto"
+
+msgid "Never late while paused."
+msgstr "Nunca fica atrasada enquanto pausada."
+
+msgid "80th percentile (days)"
+msgstr "Percentil 80 (dias)"
+
+msgid "Late steps"
+msgstr "Etapas atrasadas"
+
+msgid "Latest projected end"
+msgstr "Último término projetado"
+
+msgctxt "process runs"
+msgid "Paused"
+msgstr "Pausadas"
+
+msgctxt "process runs"
+msgid "Completed"
+msgstr "Concluídas"

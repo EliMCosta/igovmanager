@@ -1395,6 +1395,7 @@ def stays(queryset, start: date, end: date, *, targets: dict | None = None) -> l
                 "activity": activity,
                 "finished": len(done),
                 "median": percentile(done, 0.5),
+                "p80": percentile(done, 0.8),  # executable processes show it, as flows did
                 "p90": percentile(done, 0.9),
                 "queue": len(waiting),
                 "oldest": max(waiting) if waiting else None,
