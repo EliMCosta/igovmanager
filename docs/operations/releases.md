@@ -129,4 +129,4 @@ Flow templates move to organizational processes (a list of steps run for a recor
 2. **Apply.** Run it again with `--apply`. The migrated templates become read-only; running it again only skips them.
 3. **Switch.** Set `FLOW_ENGINE` per kind, e.g. `{"contract-renewal": "bpms"}`, and recreate web and worker. New flows of that kind start on its default process.
 4. **Drain.** Flows already running finish on their templates; **Tasks → Flows** lists both. Keep the legacy engine until no flow of the kind runs.
-5. **Revert.** Set the kind back to `legacy` in `FLOW_ENGINE` and run `migrate_flow_templates --revert`: the templates are editable again and the processes stay; process runs already started finish on the process engine.
+5. **Revert.** Set the kind back to `legacy` in `FLOW_ENGINE` and run `migrate_flow_templates --revert` (a dry run), then again with `--apply`: the templates are editable again and the processes stay; process runs already started finish on the process engine.

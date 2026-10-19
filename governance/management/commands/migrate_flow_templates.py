@@ -1,6 +1,7 @@
 """Turns each active configurable flow template into an organizational process (a list of steps published by its
 owner through the light path) and freezes the template; ``--revert`` unfreezes them. Grants nobody anything."""
 
+import json
 from datetime import timedelta
 
 from django.conf import settings
@@ -18,6 +19,8 @@ from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import has_action_capability
 from governance import models as m
 from governance.services import bpm
+from governance.services.bpm_steps import STEPS
+from governance.services.bpms_expr import as_text
 from work import flows
 from work.flow_models import FlowTemplate
 from work.permissions import eligible_users
@@ -33,11 +36,19 @@ class Command(BaseCommand):
         parser.add_argument("--unit", help="Code or id of the unit of the new processes.")
         parser.add_argument("--owner", help="Username of the owner who publishes them.")
         parser.add_argument("--apply", action="store_true", help="Save; without it nothing is saved.")
-        parser.add_argument("--revert", action="store_true", help="Unfreeze the migrated templates.")
+        parser.add_argument(
+            "--revert", action="store_true", help="Unfreeze the migrated templates (dry run unless --apply)."
+        )
 
     def handle(self, *args, unit=None, owner=None, apply=False, revert=False, **options):
         if revert:
-            return self._revert()
+            with transaction.atomic():
+                self._revert(apply)
+                if not apply:
+                    transaction.set_rollback(True)
+            if not apply:
+                self.stdout.write("Dry run: nothing was saved. Run again with --apply.")
+            return
         if not (unit and owner):
             raise CommandError("Name the unit (--unit) and the owner (--owner).")
         lookup = Q(code=unit) | (Q(pk=unit) if _uuid(unit) else Q())
@@ -94,12 +105,13 @@ class Command(BaseCommand):
                     f"processes in {where} (nothing is granted): {', '.join(losing)}."
                 )
 
-    def _revert(self):
+    def _revert(self, apply):
+        verb = "Unfroze" if apply else "Would unfreeze"
         kinds = set()
         for template in FlowTemplate.objects.filter(migrated_to__isnull=False).select_related("migrated_to"):
             FlowTemplate.objects.filter(pk=template.pk).update(migrated_to=None)
             kinds.add(template.flow_type)
-            self.stdout.write(f"Unfroze “{template}” (its process {template.migrated_to.code} stays).")
+            self.stdout.write(f"{verb} “{template}” (its process {template.migrated_to.code} stays).")
         switched = sorted(kind for kind in kinds if flows.engine(kind) == flows.BPMS)
         if switched:
             values = ", ".join(f'"{kind}": "legacy"' for kind in switched)
@@ -125,9 +137,32 @@ def _code(name, unit):
     return code
 
 
-def _process(template, unit, owner):
-    """(process, created): the template's process, else a new one in ``unit`` owned by ``owner``."""
-    if template.process_id:
+def _migrated_from(process, template):
+    """Whether the version in force of ``process`` is the steps this command published from ``template``: it
+    runs for the template's kind and every step of it keeps a flow template code (``govtic:legacyCode``)."""
+    baseline = bpm.latest_baseline(process)
+    deployment = getattr(baseline, "deployment", None) if baseline else None
+    steps = [
+        node for node in (deployment.graph["nodes"].values() if deployment else ()) if node["kind"] in STEPS
+    ]
+    return (
+        process.flow_type == template.flow_type and bool(steps) and all(n.get("legacy_code") for n in steps)
+    )
+
+
+def _reusable(process, template):
+    """A linked process takes the template's steps only when nothing of it would be overwritten: no version in
+    force and no other kind of record, or the steps it already took from this template (applying again after
+    ``--revert``)."""
+    if process.flow_type not in {"", template.flow_type}:
+        return False
+    return bpm.latest_baseline(process) is None or _migrated_from(process, template)
+
+
+def _process(template, unit, owner, notes):
+    """(process, created): the template's process when ``_reusable``, else a new one in ``unit`` owned by
+    ``owner`` (the link stays as it is)."""
+    if template.process_id and _reusable(template.process, template):
         return template.process, False
     category = m.ReferenceValue.objects.filter(kind="PROCESS_CATEGORY", active=True).first()
     if category is None:
@@ -149,7 +184,22 @@ def _process(template, unit, owner):
     )
     process.full_clean()
     process.save()
+    if template.process_id:
+        notes.append(
+            f"Linked process {template.process.code} already has a model in force; created {process.code} "
+            "instead (link kept for reference)."
+        )
     return process, True
+
+
+def _preset(value):
+    """A stored preset (``work.custom_fields``: text, number, ISO date, choice, list of labels) as the typed
+    value the modeler writes (``bpms_expr.value``): plain text, labels comma-separated, and an ``=`` literal
+    when the text would read as an expression or a placeholder."""
+    text = ",".join(value) if isinstance(value, list) else as_text(value)
+    if text.startswith("=") or "{" in text or "}" in text:
+        return "=" + json.dumps(value, ensure_ascii=False)
+    return text
 
 
 def _performer(step):
@@ -163,7 +213,8 @@ def _performer(step):
 def _migrate(template, unit, owner):
     """(process, created, notes): the template's steps published as the version in force of its process, which
     runs for its kind of record (by default when the template is the default); the template is frozen."""
-    process, created = _process(template, unit, owner)
+    notes = []
+    process, created = _process(template, unit, owner, notes)
     steps = list(template.steps.select_related("required_capability").prefetch_related("predecessors"))
     index = {step.code: n for n, step in enumerate(steps, 1)}
     rows = [
@@ -174,7 +225,7 @@ def _migrate(template, unit, owner):
             "unit": str(step.unit_id or ""),
             "duration": step.duration_days,
             "template": str(step.task_template_id or ""),
-            "presets": {key: str(value) for key, value in (step.custom_values or {}).items()},
+            "presets": {key: _preset(value) for key, value in (step.custom_values or {}).items()},
             "predecessors": [f"Step_{index[p.code]}" for p in step.predecessors.all()],
             "description": step.description,
             "legacy_code": step.code,
@@ -191,7 +242,6 @@ def _migrate(template, unit, owner):
         margin=template.safety_margin_days,
     )
     bpm.publish(owner, revision, version=revision.version)
-    notes = []
     default = template.is_default
     other = m.ITProcess.objects.filter(flow_type=template.flow_type, default_for_flow_type=True).exclude(
         pk=process.pk
@@ -202,7 +252,9 @@ def _migrate(template, unit, owner):
     m.ITProcess.objects.filter(pk=process.pk).update(
         flow_type=template.flow_type, default_for_flow_type=default
     )
-    FlowTemplate.objects.filter(pk=template.pk).update(migrated_to=process, process=process)
+    FlowTemplate.objects.filter(pk=template.pk).update(
+        migrated_to=process, process_id=template.process_id or process.pk
+    )
     if flows.engine(template.flow_type) == flows.LEGACY:
         notes.append(f'New flows start on it once FLOW_ENGINE has "{template.flow_type}": "bpms".')
     return process, created, notes

@@ -388,6 +388,8 @@ def step_statistics(template: FlowTemplate, *, limit: int = 2000) -> dict[str, d
             state=ProcessToken.State.DONE,
             left_at__isnull=False,
         )
+        # Only the tokens of user and manual tasks (their coded ids, ``bpmn_ids.PREFIXES``) count towards the limit.
+        .filter(Q(element_id__startswith="UT-") | Q(element_id__startswith="MT-"))
         .order_by("-left_at")
         .values_list("element_id", "instance__deployment_id", "entered_at", "left_at")[:limit]
     )

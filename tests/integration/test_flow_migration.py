@@ -14,15 +14,20 @@ from django.urls import reverse
 from core.models import Role, RoleAssignment
 from governance.bpms_models import ProcessDeployment
 from governance.models import Contract, ITProcess, ReferenceValue
+from governance.services import bpm
+from governance.services.bpms_expr import value
 from tests.support.bpm import actors as _fixture_actors
+from tests.support.bpm import process as _fixture_process
 from tests.support.bpms import run_jobs
 from tests.support.contracts import contract as _fixture_contract
 from tests.support.contracts import supplier as supplier
 from work import flows
 from work import services as work
+from work.custom_fields import clean_custom_values
 from work.flow_models import FlowTemplate, FlowTemplateStep
+from work.models import TaskFieldDefinition, TaskTemplate
 
-actors, contract = _fixture_actors, _fixture_contract
+actors, contract, process = _fixture_actors, _fixture_contract, _fixture_process
 pytestmark = pytest.mark.django_db
 RENEWAL = "contract-renewal"
 
@@ -134,8 +139,11 @@ def test_a_migrated_template_is_read_only(client, template, actors, user_factory
 
 def test_revert_unfreezes_and_says_which_kinds_go_back_to_legacy(template, actors):
     migrate("--apply", owner=actors[0])
+    dry = migrate("--revert", owner=actors[0])
+    template.refresh_from_db()
+    assert "Would unfreeze “Contract renewal”" in dry and template.migrated_to is not None
     with override_settings(FLOW_ENGINE={RENEWAL: "bpms"}):
-        output = migrate("--revert", owner=actors[0])
+        output = migrate("--revert", "--apply", owner=actors[0])
     template.refresh_from_db()
     assert template.migrated_to is None
     assert ITProcess.objects.count() == 1  # the process stays
@@ -143,6 +151,46 @@ def test_revert_unfreezes_and_says_which_kinds_go_back_to_legacy(template, actor
     assert f'FLOW_ENGINE: "{RENEWAL}": "legacy"' in output
     again = migrate("--apply", owner=actors[0])  # applying again publishes the template in the same process
     assert "Reused process CONTRACT-RENEWAL" in again and ITProcess.objects.count() == 1
+
+
+def _live(process):
+    return next((d for d in ProcessDeployment.objects.filter(process=process) if d.is_live), None)
+
+
+def test_a_linked_process_without_a_version_in_force_takes_the_steps(template, actors, process):
+    FlowTemplate.objects.filter(pk=template.pk).update(process=process)
+    template.refresh_from_db()
+    output = migrate("--apply", owner=actors[0])
+    template.refresh_from_db()
+    assert "Reused process BPM" in output
+    assert template.migrated_to == process == template.process and ITProcess.objects.count() == 1
+    assert _live(process) is not None
+
+
+@pytest.mark.parametrize("why", ["model in force", "other kind"])
+def test_a_linked_process_with_a_model_in_force_or_another_kind_is_never_overwritten(
+    why, template, actors, process
+):
+    if why == "model in force":
+        owner = actors[0]
+        revision = bpm.steps_draft(owner, process)
+        step = {"code": "", "name": "Own step", "performer": "starter", "predecessors": []}
+        revision = bpm.save_steps(
+            owner, revision, steps=[step], responsibilities=[], version=revision.version
+        )
+        with TestCase.captureOnCommitCallbacks(execute=True):
+            bpm.publish(owner, revision, version=revision.version)
+    else:
+        ITProcess.objects.filter(pk=process.pk).update(flow_type="procurement")
+    before = _live(process)
+    FlowTemplate.objects.filter(pk=template.pk).update(process=process)
+    output = migrate("--apply", owner=actors[0])
+    template.refresh_from_db()
+    created = template.migrated_to
+    assert created != process and created.code == "CONTRACT-RENEWAL"
+    assert f"Linked process BPM already has a model in force; created {created.code} instead" in output
+    assert template.process == process  # the link is kept for reference
+    assert _live(process) == before  # untouched
 
 
 def _complete(operator, renewal):
@@ -199,3 +247,29 @@ def test_settings_page_points_to_the_processes(client, template, actors, user_fa
     with override_settings(FLOW_ENGINE={RENEWAL: "bpms"}):
         choices = client.get(create).context["form"].fields["flow_type"].choices
     assert RENEWAL not in dict(choices)
+
+
+def test_presets_become_the_typed_values_the_engine_reads_back(template, actors):
+    kind = TaskTemplate.objects.create(name="Renewal check")
+    for key, field_type, options in [
+        ("verdict", "CHOICE", "Renew\nEnd"),
+        ("tags", "LABELS", ""),
+        ("amount", "NUMBER", ""),
+        ("note", "TEXT", ""),
+        ("due", "DATE", ""),
+    ]:
+        TaskFieldDefinition.objects.create(
+            template=kind, key=key, label=key.title(), field_type=field_type, options=options
+        )
+    presets = {"verdict": "End", "tags": "a,b", "amount": "2.5", "note": "={x} and {y}", "due": "2026-11-02"}
+    step = template.steps.get(code="1")
+    step.task_template, step.custom_values = kind, presets
+    step.full_clean()
+    step.save()
+    stored = step.custom_values
+    migrate("--apply", owner=actors[0])
+    template.refresh_from_db()
+    graph = next(d for d in ProcessDeployment.objects.filter(process=template.migrated_to) if d.is_live).graph
+    node = next(n for n in graph["nodes"].values() if n.get("legacy_code") == "1")
+    read = {key: value(text, {}) for key, text in node["task"]["presets"].items()}
+    assert clean_custom_values(None, read, template=kind, enforce_required=False) == stored
