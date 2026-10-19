@@ -181,6 +181,9 @@ def test_acceptance_compose_defaults_to_complete_automatic_initialization():
     assert 'test: ["CMD-SHELL", "test -f /app/staticfiles/.acceptance-initialized"]' in compose
     assert 'test: ["CMD-SHELL", "test -f /tmp/acceptance-bootstrap-complete"]' in compose
     assert 'test: ["CMD-SHELL", "test -s /ca/root.crt"]' in compose
+    # GLPI's TLS proxy is healthy only once its chain verifies against its own root.
+    assert "--no-check-certificate" not in compose
+    assert '"--cacert", "/data/caddy/pki/authorities/local/root.crt", "https://glpi-tls.local/"' in compose
 
 
 def test_ldap_role_map_file_is_exclusive_validated_and_required_to_be_an_object(monkeypatch, tmp_path):
