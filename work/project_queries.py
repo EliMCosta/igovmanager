@@ -416,6 +416,7 @@ def _task_row(
         "can_order": task_capabilities["manage"],
         "source_managed": task.source_managed,
         "source_url": task.source_url,
+        "process_step": task.source_type == "governance.processtoken",
         "blocked_by_dependency": task.pk in blocked,
         "blocked_start": task.pk in blocked_start,
         "blocked_finish": task.pk in blocked_finish,

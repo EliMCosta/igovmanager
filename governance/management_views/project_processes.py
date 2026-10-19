@@ -1,0 +1,288 @@
+"""A project's Processes tab: the instances of processes started in it, starting one, changing who performs
+its steps and cancelling it (the project manager or the process operators)."""
+
+from collections import Counter, defaultdict
+from uuid import uuid4
+
+from django import forms
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Case, IntegerField, Value, When
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.translation import gettext, gettext_lazy
+from django.views.decorators.http import require_POST
+
+from core.forms import person_label
+from core.models import AccessRole, Capability
+from governance.bpms_models import ProcessIncident, ProcessInstance, ProcessToken, listed
+from governance.forms import FieldlessErrorsMixin
+from governance.services import bpms_engine as engine
+from work.forms import add_custom_value_fields, pop_custom_values
+from work.models import Task, TaskStatus, TaskStructure, TaskTemplate
+from work.permissions import can_manage_project
+from work.project_views import project_for_request
+
+RUNNING = ProcessInstance.State.RUNNING
+
+
+def _tab(project):
+    return redirect("management:project-processes", pk=project.pk)
+
+
+def pool_label(value):
+    """A pool performer (``role:<id>``, ``capability:<code>``) in words."""
+    kind, _sep, reference = (value or "").partition(":")
+    if kind == "role":
+        row = AccessRole.objects.filter(id=reference).first()
+        return gettext("Pool · %(name)s") % {"name": row.display_name if row else reference}
+    if kind == "capability":
+        row = Capability.objects.filter(code=reference).first()
+        return gettext("Pool · %(name)s") % {"name": row.display_name if row else reference}
+    return value
+
+
+def team_choices(project):
+    """(``user:<pk>``, name) of the project manager and members: who may hold a responsibility."""
+    people = {project.manager_id: project.manager} if project.manager_id else {}
+    for member in project.memberships.select_related("user"):
+        people.setdefault(member.user_id, member.user)
+    return sorted(((f"user:{pk}", person_label(user)) for pk, user in people.items()), key=lambda c: c[1])
+
+
+def holder_choices(item, team):
+    """The choices of who holds the declared responsibility ``item``: its default pool first, then the team."""
+    default = item.get("default")
+    return [(default, pool_label(default))] + team if default else [("", "—")] + team
+
+
+def can_act(user, instance):
+    """Who changes who performs and cancels a project instance: the project manager or the process
+    operators (the engine checks it again)."""
+    return can_manage_project(user, instance.project, action="execute") or engine.can_start_manually(
+        user, instance.process
+    )
+
+
+@login_required
+def project_process_list(request: HttpRequest, pk) -> HttpResponse:
+    project = project_for_request(request, pk)
+    instances = list(
+        listed(project.process_instances.all()).order_by(
+            Case(When(state=RUNNING, then=Value(0)), default=Value(1), output_field=IntegerField()),
+            "-started_at",
+            "pk",
+        )
+    )
+    running = [instance for instance in instances if instance.state == RUNNING]
+    # Open steps per instance: the project's open process tasks, by their token's instance.
+    open_tokens = Task.objects.filter(project=project, source_type=engine.SOURCE).exclude(
+        status__in=[TaskStatus.DONE, TaskStatus.CANCELLED]
+    )
+    open_tasks = Counter(
+        ProcessToken.objects.filter(
+            pk__in=[pk for pk in open_tokens.values_list("source_object_id", flat=True)]
+        ).values_list("instance_id", flat=True)
+    )
+    incidents = defaultdict(list)
+    for instance_id, kind in ProcessIncident.objects.filter(
+        instance__in=running, state=ProcessIncident.State.OPEN
+    ).values_list("instance_id", "kind"):
+        incidents[instance_id].append(ProcessIncident.Kind(kind).label)
+    in_force = {}
+    team = team_choices(project) if running else []
+    for instance in instances:
+        process = instance.process
+        if process.pk not in in_force:
+            in_force[process.pk] = engine.live_deployment(process)
+        live = in_force[process.pk]
+        instance.in_force = (
+            live.revision.semver if live and live.pk != instance.deployment_id else ""
+        )  # a newer version was adopted since it started
+        instance.open_tasks = open_tasks.get(instance.pk, 0)
+        instance.incident_kinds = sorted(set(incidents.get(instance.pk, [])))
+        instance.can_act = instance.state == RUNNING and can_act(request.user, instance)
+        if instance.can_act:
+            instance.responsibility_fields = [
+                {
+                    "key": key,
+                    "name": item["name"],
+                    "choices": holder_choices(item, team),
+                    "current": instance.responsibilities.get(key) or item.get("default") or "",
+                }
+                for key, item in engine._declared(instance.deployment.graph).items()
+            ]
+    startable = engine.project_processes(request.user, project).exists()
+    return render(
+        request,
+        "management/project_processes.html",
+        {
+            "project": project,
+            "tab": "processes",
+            "instances": instances,
+            "can_start": startable,
+            "can_manage": can_manage_project(request.user, project),
+        },
+    )
+
+
+class ProjectStartForm(FieldlessErrorsMixin, forms.Form):
+    """A start in a project: its reference, its delivery, who holds each responsibility the version declares
+    (``resp_<key>``) and the fields of its start's form (``cf_<key>``)."""
+
+    business_key = forms.CharField(
+        label=gettext_lazy("Reference"),
+        max_length=120,
+        widget=forms.TextInput(attrs={"class": "ui-input"}),
+        help_text=gettext_lazy(
+            "Tells this run apart from the others, such as “Product X · review 2”. Don't use personal data."
+        ),
+    )
+    parent = forms.ModelChoiceField(
+        label=gettext_lazy("Delivery"),
+        queryset=Task.objects.none(),
+        widget=forms.Select(attrs={"class": "ui-select"}),
+        help_text=gettext_lazy("The process's tasks are placed under it."),
+    )
+    start_key = forms.CharField(max_length=64, widget=forms.HiddenInput, required=False)
+
+    def __init__(self, *args, project, deployment, template=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        deliveries = project.tasks.filter(structure_type=TaskStructure.PACKAGE).exclude(
+            status=TaskStatus.CANCELLED
+        )
+        parent = self.fields["parent"]
+        parent.queryset = deliveries.order_by("position", "title")
+        parent.required = not project.is_agile
+        open_deliveries = list(deliveries.exclude(status=TaskStatus.DONE)[:2])
+        if len(open_deliveries) == 1:
+            parent.initial = open_deliveries[0].pk
+        team = team_choices(project)
+        self.responsibilities = []
+        for key, item in engine._declared(deployment.graph).items():
+            name = f"resp_{key}"
+            self.fields[name] = forms.ChoiceField(
+                label=item["name"],
+                choices=holder_choices(item, team),
+                required=not item.get("default"),
+                widget=forms.Select(attrs={"class": "ui-select"}),
+                help_text=gettext_lazy("Who performs the steps of this responsibility."),
+            )
+            self.responsibilities.append((key, name))
+        fields = template.task_fields.filter(active=True) if template else ()
+        self.form_fields = add_custom_value_fields(self, fields, None)
+
+    def clean(self):
+        cleaned = super().clean()
+        cleaned["responsibilities"] = {
+            key: cleaned.pop(name) for key, name in self.responsibilities if cleaned.get(name)
+        }
+        cleaned["variables"] = pop_custom_values(cleaned, self.form_fields) if self.form_fields else None
+        return cleaned
+
+
+@login_required
+def project_process_start(request: HttpRequest, pk) -> HttpResponse:
+    """The project manager starts a process available for projects (``?process=``, the only one by default)."""
+    project = project_for_request(request, pk)
+    if not can_manage_project(request.user, project, action="execute"):
+        raise PermissionDenied(gettext("Only the project manager can start processes in this project."))
+    processes = list(engine.project_processes(request.user, project).order_by("code"))
+    chosen = request.GET.get("process") or (str(processes[0].pk) if len(processes) == 1 else "")
+    process = next((row for row in processes if str(row.pk) == chosen), None)
+    page = {
+        "project": project,
+        "title": gettext("Start process"),
+        "cancel_url": reverse("management:project-processes", args=[project.pk]),
+        # Choosing another process reloads the form with its responsibilities and fields.
+        "heading_links": [
+            {"url": f"{request.path}?process={row.pk}", "label": f"{row.code} · {row.name}"}
+            for row in processes
+            if row is not process
+        ],
+    }
+    if process is None:
+        description = (
+            gettext("Choose the process to start.")
+            if processes
+            else gettext("No process is available to start in this project.")
+        )
+        return render(
+            request, "management/form.html", {**page, "description": description, "guidance_only": True}
+        )
+    if blocker := engine.can_start_in_project(request.user, process, project):
+        return render(
+            request, "management/form.html", {**page, "description": blocker, "guidance_only": True}
+        )
+    deployment = engine.live_deployment(process)
+    # ponytail: the first start event a person starts; an element choice if a project process needs several
+    element = engine.person_starts(deployment)[0]
+    form_id = deployment.graph["nodes"][element].get("form")
+    template = TaskTemplate.objects.filter(pk=form_id).first() if form_id else None
+    form = ProjectStartForm(
+        request.POST if request.method == "POST" else None,
+        project=project,
+        deployment=deployment,
+        template=template,
+        initial={"start_key": uuid4().hex},  # a form sent twice starts once
+    )
+    if form.is_valid():
+        data = form.cleaned_data
+        try:
+            engine.start_in_project(
+                request.user,
+                process,
+                project,
+                business_key=data["business_key"],
+                parent=data["parent"],
+                responsibilities=data["responsibilities"],
+                variables=data["variables"],
+                start_key=data["start_key"],
+                element_id=element,
+            )
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            messages.success(request, gettext("Process started. Its tasks appear in the project shortly."))
+            return _tab(project)
+    return render(
+        request,
+        "management/form.html",
+        {
+            **page,
+            "form": form,
+            "description": f"{process.code} · {process.name}.",
+            "submit_label": gettext("Start process"),
+        },
+    )
+
+
+def _instance(request, pk, instance_pk):
+    project = project_for_request(request, pk)
+    return get_object_or_404(project.process_instances.select_related("process", "project"), pk=instance_pk)
+
+
+@login_required
+@require_POST
+def project_process_cancel(request: HttpRequest, pk, instance_pk) -> HttpResponse:
+    instance = _instance(request, pk, instance_pk)
+    reason = request.POST.get("reason", "").strip()
+    if not reason:
+        messages.error(request, gettext("Please state a justification."))
+        return _tab(instance.project)
+    engine.cancel(request.user, instance, reason=reason)  # its refusals come back as messages
+    messages.success(request, gettext("Process instance cancelled."))
+    return _tab(instance.project)
+
+
+@login_required
+@require_POST
+def project_process_responsibility(request: HttpRequest, pk, instance_pk) -> HttpResponse:
+    instance = _instance(request, pk, instance_pk)
+    engine.change_responsibility(
+        request.user, instance, key=request.POST.get("key", ""), value=request.POST.get("value", "")
+    )
+    messages.success(request, gettext("Who performs it was changed; its open tasks follow."))
+    return _tab(instance.project)

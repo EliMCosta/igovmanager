@@ -1013,7 +1013,7 @@ class ITProcessForm(StyledModelForm):
     )
     workflow_keys = forms.MultipleChoiceField(
         required=False,
-        label=gettext_lazy("Supporting GovTIC workflows"),
+        label=gettext_lazy("Supporting GovTIC workflows (association)"),
         widget=forms.CheckboxSelectMultiple,
         help_text=gettext_lazy(
             "Select the workflows that support this organizational process. Leave blank for processes performed outside GovTIC."

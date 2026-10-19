@@ -219,7 +219,9 @@ def workspace(request, pk, tab):
     gantt = [
         {
             "id": row["id"],
-            "name": ("◆ " if row["type"] == "MILESTONE" else "") + row["title"],
+            "name": ("◆ " if row["type"] == "MILESTONE" else "")
+            + (f"⚙ {gettext('Process step')} · " if row.get("process_step") else "")
+            + row["title"],
             "start": row["start"],
             "end": row["end"],
             "progress": row["progress"],

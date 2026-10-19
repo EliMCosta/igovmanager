@@ -1079,7 +1079,7 @@ def task_provenance(user, task):
         from governance.models import ITProcess
         from governance.services.bpmn_ids import display_code
 
-        tokens = ProcessToken.objects.select_related("instance__process")
+        tokens = ProcessToken.objects.select_related("instance__process", "instance__project")
         if (token := tokens.filter(pk=task.source_object_id).first()) is None:
             return None
         process, case = token.instance.process, token.instance.title
@@ -1087,8 +1087,11 @@ def task_provenance(user, task):
             "process": process.name,
             "step": display_code(process, token.element_id),
         }
-        # The instance page answers 404 to whoever does not read the process, as a performer may not.
-        readable = scope_queryset(ITProcess.objects.all(), user).filter(pk=process.pk).exists()
+        # The instance page answers 404 to whoever neither reads the process nor, for a project instance, sees
+        # the project, as a performer may not.
+        readable = scope_queryset(ITProcess.objects.all(), user).filter(pk=process.pk).exists() or bool(
+            token.instance.project_id and can_view_project_detail(user, token.instance.project)
+        )
         return {"label": f"{label} · {case}" if case else label, "url": task.source_url if readable else ""}
     if occurrence := getattr(task, "routine_occurrence", None):
         from .routines import visible_routines
@@ -1112,6 +1115,16 @@ def task_provenance(user, task):
         "label": gettext("Improvement cycle %(cycle)s") % {"cycle": cycle.title},
         "url": reverse("management:bpm-cycle", args=[cycle.pk]),
     }
+
+
+def process_step_context(task):
+    """What a process step asks of whoever completes it: its decision field, and the steps whose performers
+    may not complete it; None for other tasks."""
+    if task.source_type != ProcessTokenAdapter.source_type:
+        return None
+    token, node = ProcessTokenAdapter._step(task)
+    apart = [token.instance.element_name(ident) for ident in node.get("separate_from") or []] if token else []
+    return {"decision": node.get("decision"), "apart": ", ".join(apart)}
 
 
 @login_required
@@ -1174,6 +1187,9 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:  # its project and template define one key
         field_definitions, missing_fields, field_error = [], [], " ".join(exc.messages)
     provenance = task_provenance(request.user, task)
+    process_step, decision = process_step_context(task), None
+    if process_step:
+        decision = process_step["decision"]
     # A process task's source is its instance, which its origin links only for whoever may open it.
     source_url = (
         (provenance or {}).get("url")
@@ -1230,10 +1246,11 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "time_entries": list(task.time_entries.select_related("user")[:20]),
         "logged_hours": task.time_entries.aggregate(total=Sum("hours"))["total"],
         "custom_fields": [
-            (item.label, ", ".join(value) if isinstance(value, list) else value)
+            (item.label, ", ".join(value) if isinstance(value, list) else value, item.key == decision)
             for item in field_definitions
-            if (value := task.custom_values.get(item.key)) not in (None, "", [])
+            if (value := task.custom_values.get(item.key)) not in (None, "", []) or item.key == decision
         ],
+        "process_step": process_step,
         "missing_fields": missing_fields,
         "field_error": field_error,
         "can_fill_fields": any(item.active for item in field_definitions)

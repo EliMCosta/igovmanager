@@ -10,7 +10,7 @@ from django import forms
 from django.apps import apps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.http import Http404, HttpRequest, HttpResponse
@@ -30,6 +30,7 @@ from core.unit_scope import scope_url
 from governance.bpms_models import (
     LIVE_STATES,
     ProcessConnector,
+    ProcessDeployment,
     ProcessIncident,
     ProcessInstance,
     ProcessStartTrigger,
@@ -43,11 +44,17 @@ from governance.services import bpm, bpms_events, bpms_summary
 from governance.services import bpms_engine as engine
 from governance.services.audit_presentation import record_url
 from governance.services.bpmn_ids import display_code
+from governance.services.bpms_compile import project_problems
 from governance.services.grc_journey import journey_url
 from governance.services.institutional_risks import visible_risks
 from work.forms import add_custom_value_fields, pop_custom_values
-from work.models import Task, TaskTemplate
-from work.permissions import can_view_project_summary, can_view_task
+from work.models import Project, Task, TaskTemplate
+from work.permissions import (
+    can_manage_project,
+    can_view_project_summary,
+    can_view_task,
+    project_queryset_for_user,
+)
 
 # A process runs partly outside the platform when its model keeps steps the engine only passes through.
 DOCUMENTARY = {"task", "manualTask"}
@@ -95,8 +102,12 @@ HINTS = {
 
 
 def _instances(user):
-    """Whoever reads the process sees its instances (the process page's scope)."""
-    return ProcessInstance.objects.filter(process__in=scope_queryset(ITProcess.objects.all(), user))
+    """Whoever reads the process sees its instances (the process page's scope); the team of a project sees
+    the instances started in it."""
+    return ProcessInstance.objects.filter(
+        Q(process__in=scope_queryset(ITProcess.objects.all(), user))
+        | Q(project__in=project_queryset_for_user(user, detail=True))
+    )
 
 
 def _back(instance):
@@ -198,6 +209,13 @@ def execution_context(user, process):
             "instances": listed(instances)[:10],
             # What the version the section is about will do, as its model page says.
             "summary": bpms_summary.describe(deployment.graph, unit=process.unit) if deployment else None,
+            # The owner offers the version in force to projects, once it can run in one.
+            "project_use": {
+                "owner": user.pk == process.owner_id,
+                "problems": project_problems(live.graph),
+            }
+            if live
+            else None,
             "open_incidents": ProcessIncident.objects.filter(
                 instance__in=instances, state=ProcessIncident.State.OPEN
             ).count(),
@@ -211,10 +229,20 @@ def instance_list(request: HttpRequest) -> HttpResponse:
     processes = ITProcess.objects.filter(pk__in=visible.values("process_id")).order_by("code")
     tests = [("real", gettext("Real runs")), ("test", gettext("Test runs"))]
     incidents = [("open", gettext("With open incidents"))]
-    values = {key: request.GET.get(key, "").strip() for key in ("q", "process", "state", "test", "incident")}
+    projects = Project.objects.filter(pk__in=visible.values("project_id")).order_by("code")
+    values = {
+        key: request.GET.get(key, "").strip()
+        for key in ("q", "process", "project", "state", "test", "incident")
+    }
     controls = [
         search_filter("q", gettext("Reference"), values["q"]),
         choice_filter("process", gettext("Process"), values["process"], [(p.pk, str(p)) for p in processes]),
+        choice_filter(
+            "project",
+            gettext("Project"),
+            values["project"],
+            [(p.pk, f"{p.code} · {p.title}") for p in projects],
+        ),
         choice_filter("state", gettext("Status"), values["state"], ProcessInstance.State.choices),
         choice_filter("test", gettext("Runs"), values["test"], tests),
         choice_filter("incident", gettext("Incidents"), values["incident"], incidents),
@@ -224,6 +252,8 @@ def instance_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(business_key__icontains=values["q"])
     if values["process"] in {str(p.pk) for p in processes}:
         queryset = queryset.filter(process_id=values["process"])
+    if values["project"] in {str(p.pk) for p in projects}:
+        queryset = queryset.filter(project_id=values["project"])
     if values["state"] in ProcessInstance.State.values:
         queryset = queryset.filter(state=values["state"])
     if values["test"] in dict(tests):
@@ -286,7 +316,7 @@ def _variables(values):
 def instance_detail(request: HttpRequest, pk) -> HttpResponse:
     visible = _instances(request.user)
     instance = get_object_or_404(
-        visible.select_related("process", "deployment__revision", "started_by"), pk=pk
+        visible.select_related("process", "deployment__revision", "started_by", "project"), pk=pk
     )
     process = instance.process
     tokens = list(instance.tokens.order_by("entered_at", "created_at"))
@@ -297,13 +327,22 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
         )
     }
     can_operate = engine.can_start_manually(request.user, process)
+    can_read_data = engine.can_read_data(request.user, instance)
     for token in tokens:
         token.code = display_code(process, token.element_id)
         token.name = instance.element_name(token.element_id)
         token.task = tasks.get(str(token.pk)) if token.wait == "TASK" else None
     live = [token for token in tokens if token.state in LIVE_STATES]
-    for token in live:  # an operator reads a current task's title; its link only when they may open it
-        token.task_open = bool(token.task and can_operate and can_view_task(request.user, token.task))
+    # An operator or the project team reads a current task's title; its link when they may open it.
+    for token in live:
+        token.task_open = bool(
+            token.task and (can_operate or instance.project_id) and can_view_task(request.user, token.task)
+        )
+    # The project team reads state, history and decisions; an incident's message is for the process's readers.
+    reads_process = scope_queryset(ITProcess.objects.filter(pk=process.pk), request.user).exists()
+    manages_project = bool(instance.project_id) and can_manage_project(
+        request.user, instance.project, action="execute"
+    )
     incidents = list(instance.incidents.order_by("-created_at"))
     waiting = {token.pk for token in live if token.state == "WAITING"}
     for incident in incidents:
@@ -329,10 +368,13 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
             "subject_url": _subject_url(request.user, instance) if can_operate else "",
             "live": live,
             "history": [token for token in tokens if token.state not in LIVE_STATES],
-            "variables": _variables(instance.variables) if can_operate else None,
+            "variables": _variables(instance.variables) if can_read_data else None,
+            "can_read_data": can_read_data,  # the operators and the project manager
+            "reads_process": reads_process,
             "waits": waits,
             "incidents": incidents,
-            "can_cancel": can_operate and instance.state == ProcessInstance.State.RUNNING,
+            "can_cancel": (can_operate or manages_project)
+            and instance.state == ProcessInstance.State.RUNNING,
             # Its operators may correct a variable only where Retry is offered, to run the step with it.
             "can_correct": can_operate
             and instance.state == ProcessInstance.State.RUNNING
@@ -533,6 +575,33 @@ def instance_start(request: HttpRequest, pk) -> HttpResponse:
             "submit_label": gettext("Start instance"),
         },
     )
+
+
+@login_required
+@require_POST
+def project_use(request: HttpRequest, pk) -> HttpResponse:
+    """The process owner makes the version in force available for projects, or stops offering it: instances
+    started already go on."""
+    process = get_object_or_404(ITProcess, pk=pk)
+    if request.user.pk != process.owner_id:
+        raise PermissionDenied(gettext("Only the process owner can offer its version to projects."))
+    live = engine.live_deployment(process)
+    if live is None:
+        raise ValidationError(gettext("This process has no executable version in force."))
+    enable = request.POST.get("enable") == "1"
+    if enable and (problems := project_problems(live.graph)):
+        raise ValidationError(problems)
+    with transaction.atomic():
+        # The deployment refuses save(): it is immutable but for this flag.
+        ProcessDeployment.objects.filter(pk=live.pk).update(project_use=enable)
+        record_transition(live, request.user, "BPMS_PROJECT_USE_CHANGED", metadata={"project_use": enable})
+    messages.success(
+        request,
+        gettext("The version in force is available for projects.")
+        if enable
+        else gettext("The version in force is no longer offered to projects; started runs go on."),
+    )
+    return redirect(reverse("management:process-detail", args=[process.pk]) + "#execution")
 
 
 def _required(request, field):

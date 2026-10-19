@@ -149,7 +149,7 @@
           <div class="project-structure-item" style="--task-depth: {{ row.depth }}">
             {% include "management/_project_hierarchy_toggle.html" %}
             <div>
-              <small class="project-structure-label">{{ row.structure_label }}{% if row.parent_title %} · {{ row.parent_title }}{% endif %}</small>{% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' row.id %}{% endscope_link %}">{{ row.title }}</a>{% endmodule_link %}{% if row.type == 'MILESTONE' %} ◆{% endif %}
+              <small class="project-structure-label">{{ row.structure_label }}{% if row.parent_title %} · {{ row.parent_title }}{% endif %}</small>{% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' row.id %}{% endscope_link %}">{{ row.title }}</a>{% endmodule_link %}{% if row.type == 'MILESTONE' %} ◆{% endif %}{% if row.process_step %} <span class="ui-badge ui-tone-secondary">{% action_icon "process" %} {% translate "Process step" %}</span>{% endif %}
             </div>
           </div>
         </td>

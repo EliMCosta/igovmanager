@@ -32,6 +32,7 @@ from governance.management_views import (
     portfolio,
     process_execution,
     process_instances,
+    project_processes,
     publications,
     risks,
     settings,
@@ -658,6 +659,31 @@ urlpatterns = [
         "portfolio/projects/<uuid:pk>/views/<str:tab>/",
         project_views.workspace,
         name="project-workspace",
+        item="projects",
+    ),
+    nav_path(
+        "portfolio/projects/<uuid:pk>/processes/",
+        project_processes.project_process_list,
+        name="project-processes",
+        item="projects",
+    ),
+    nav_path(
+        "portfolio/projects/<uuid:pk>/processes/start/",
+        project_processes.project_process_start,
+        name="project-process-start",
+        item="projects",
+        label=gettext_lazy("Start process"),
+    ),
+    nav_path(
+        "portfolio/projects/<uuid:pk>/processes/<uuid:instance_pk>/cancel/",
+        project_processes.project_process_cancel,
+        name="project-process-cancel",
+        item="projects",
+    ),
+    nav_path(
+        "portfolio/projects/<uuid:pk>/processes/<uuid:instance_pk>/responsibilities/",
+        project_processes.project_process_responsibility,
+        name="project-process-responsibility",
         item="projects",
     ),
     nav_path(
@@ -1494,6 +1520,13 @@ urlpatterns = [
         name="process-incident-resolve",
         item="processes",
         label=gettext_lazy("Process instance"),
+    ),
+    nav_path(
+        "portfolio/processes/<uuid:pk>/project-use/",
+        process_instances.project_use,
+        name="process-project-use",
+        item="processes",
+        label=gettext_lazy("Available for projects"),
     ),
     nav_path(
         "portfolio/processes/<uuid:pk>/instances/start/",

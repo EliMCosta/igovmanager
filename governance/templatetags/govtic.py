@@ -94,6 +94,7 @@ ACTION_ICON_PATHS = {
     "collapse": "M3 9h6V3m6 0v6h6M9 21v-6H3m18 0h-6v6",
     "expand_all": "m7 8 5-5 5 5M7 16l5 5 5-5",
     "collapse_all": "m7 3 5 5 5-5M7 21l5-5 5 5",
+    "process": "M3 5h6v5H3zM15 14h6v5h-6zM6 10v6.5h9M9 7.5h9V14",
 }
 
 

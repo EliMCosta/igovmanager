@@ -10,6 +10,26 @@
       <dt>{% translate "Deployment in force" %}</dt>
       <dd>{% if bpms.live %}{% module_link "management:bpm-model" %}<a href="{% scope_link %}{% url 'management:bpm-model' bpms.live.revision_id %}{% endscope_link %}">{{ bpms.live.revision.semver|record_code }}</a>{% endmodule_link %}{% else %}—{% endif %}</dd>
     </div>
+    {% if bpms.project_use %}<div>
+      <dt>{% translate "Available for projects" %}</dt>
+      <dd>{{ bpms.live.project_use|yesno:_("Yes,No") }}
+        {% if bpms.project_use.owner %}
+        {% if bpms.project_use.problems and not bpms.live.project_use %}
+        <p class="ui-hint" id="project-use-problems">{% translate "This version can't run in projects:" %}</p>
+        <ul>{% for problem in bpms.project_use.problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+        <button class="ui-button ui-button-small ui-button-secondary" type="button" disabled aria-describedby="project-use-problems">{% translate "Make available for projects" %}</button>
+        {% else %}
+        {% module_link "management:process-project-use" hide %}<form method="post" action="{% scope_link %}{% url 'management:process-project-use' process.pk %}{% endscope_link %}">{% csrf_token %}
+          <input type="hidden" name="enable" value="{% if bpms.live.project_use %}0{% else %}1{% endif %}">
+          {% if bpms.live.project_use %}<button class="ui-button ui-button-small ui-button-secondary" type="submit">{% translate "Stop offering to projects" %}</button>
+          {% else %}{% translate "The project team will see this process's tasks, with their filled description and fields." as sharing %}
+          <p class="ui-hint" id="project-use-warning">{{ sharing }}</p>
+          <button class="ui-button ui-button-small ui-button-secondary" type="submit" aria-describedby="project-use-warning" data-confirm="{{ sharing }}">{% translate "Make available for projects" %}</button>{% endif %}
+        </form>{% endmodule_link %}
+        {% endif %}
+        {% endif %}
+      </dd>
+    </div>{% endif %}
     {% if bpms.pilot %}<div>
       <dt>{% translate "Pilot deployment" %}</dt>
       <dd>{% module_link "management:bpm-model" %}<a href="{% scope_link %}{% url 'management:bpm-model' bpms.pilot.revision_id %}{% endscope_link %}">{{ bpms.pilot.revision.semver|record_code }}</a>{% endmodule_link %}</dd>

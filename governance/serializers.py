@@ -2405,7 +2405,8 @@ def _operates(serializer, process) -> bool:
 
 
 class ProcessInstanceDetailSerializer(ProcessInstanceSerializer):
-    """An instance's own page: its variables too, but only for the operators of its process."""
+    """An instance's own page: its variables too, but only for the operators of its process and the manager of
+    its project."""
 
     variables = serializers.SerializerMethodField()
 
@@ -2414,7 +2415,9 @@ class ProcessInstanceDetailSerializer(ProcessInstanceSerializer):
         read_only_fields = fields
 
     def get_variables(self, instance) -> dict | None:
-        return instance.variables if _operates(self, instance.process) else None
+        from governance.services.bpms_engine import can_read_data
+
+        return instance.variables if can_read_data(self.context["request"].user, instance) else None
 
 
 class ProcessIncidentSerializer(serializers.ModelSerializer):

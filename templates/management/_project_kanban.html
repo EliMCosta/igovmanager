@@ -37,6 +37,7 @@
         {% endif %}
         <p class="project-card-meta">
           {% if row.priority == 'HIGH' or row.priority == 'URGENT' %}<span class="project-priority project-priority-{{ row.priority|lower }}">{% if row.priority == 'URGENT' %}↑↑{% else %}↑{% endif %} {{ row.priority_label }}</span>{% endif %}
+          {% if row.process_step %}<span class="project-card-type">{% action_icon "process" %} {% translate "Process step" %}</span>{% endif %}
           {% if row.type == 'MILESTONE' %}<span class="project-card-type">◆ {{ row.structure_label }}</span>{% elif row.type == 'PACKAGE' %}<span class="project-card-type">{{ row.structure_label }}{% if row.progress or row.progress == 0 %} · {{ row.progress|floatformat:0 }}%{% endif %}</span>{% endif %}
           <span class="project-assignee"><span class="project-avatar" title="{{ row.assignee_name }}" aria-hidden="true">{{ row.assignee_initials }}</span><span class="sr-only">{{ row.assignee_name }}</span></span>
           <span class="project-due">{% if row.end %}<time datetime="{{ row.end }}">{{ row.end_date|date:'j M' }}</time>{% else %}{% translate "No deadline" %}{% endif %}{% if row.status != 'DONE' and row.status != 'CANCELLED' %}{{ row.end_date|due_hint }}{% endif %}</span>
