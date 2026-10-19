@@ -37,7 +37,7 @@ def flow_panel(context, flow_type_code, subject):
     steps = run.steps if run is not None else []
     done = sum(step.task is not None and step.task.status in TERMINAL_TASK_STATUSES for step in steps)
     bpms = flows.engine(flow_type_code) == flows.BPMS
-    ready = flows.has_default(flow_type_code)  # a default to plan the latest start with
+    ready = flows.has_default(flow_type_code, subject)  # a default to plan the latest start with
     # A flow starts from any active template, a process run only from the kind's default.
     has_default = (
         ready if bpms else FlowTemplate.objects.filter(flow_type=flow_type_code, active=True).exists()

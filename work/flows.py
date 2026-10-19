@@ -595,12 +595,14 @@ def completed_for(flow_type_code: str, subject_id, target) -> bool:
     )
 
 
-def has_default(flow_type_code: str) -> bool:
-    """Whether new flows of this kind have what to start on their engine: a default template, or process."""
+def has_default(flow_type_code: str, subject=None) -> bool:
+    """Whether new flows of this kind (for ``subject``) have what to start on their engine: a default template,
+    or a default process (that serves the record's unit)."""
     if engine(flow_type_code) == BPMS:
-        from governance.services.bpms_engine import default_process
-
-        return default_process(flow_type_code) is not None
+        process = _serving_process(flow_type_code)
+        return process is not None and (
+            subject is None or _served(process, get_flow_type(flow_type_code), subject)
+        )
     return default_template(flow_type_code) is not None
 
 
@@ -1068,6 +1070,22 @@ def start_deadline(flow_type, subject, calendar) -> date | None:
     return latest_start(target, days, margin, calendar)
 
 
+def _serving_process(flow_type_code):
+    """The default process new flows of a kind on the process engine start, else None (a template's serve all)."""
+    if engine(flow_type_code) != BPMS:
+        return None
+    from governance.services.bpms_engine import default_process
+
+    return default_process(flow_type_code)
+
+
+def _served(process, flow_type, subject) -> bool:
+    """A record outside the unit line of its kind's default process can't start it: no start alert either."""
+    from governance.services.bpms_engine import serves
+
+    return process is None or serves(process, flow_type, subject)
+
+
 def start_alerts(*, today=None, engine_code=LEGACY) -> dict:
     """Warn the people responsible for subjects that must start a flow soon (or already should have), for the
     kinds whose flows start on ``engine_code``: each kind is warned by the daily job of one engine only."""
@@ -1081,13 +1099,14 @@ def start_alerts(*, today=None, engine_code=LEGACY) -> dict:
         if found is None:
             continue
         days, margin, prefix = found
+        process = _serving_process(code)
         horizon = calendar.add(today, days + margin + max(START_ALERT_DAYS))
         subjects = flow_type.pending_start(horizon)
         if subjects is None:
             continue
         for subject in subjects.exclude(pk__in=_running_subjects(code)).iterator(chunk_size=BATCH_SIZE):
             target = flow_type.target_date(subject)
-            if target is None:
+            if target is None or not _served(process, flow_type, subject):
                 continue
             deadline = latest_start(target, days, margin, calendar)
             remaining = (deadline - today).days
@@ -1139,13 +1158,14 @@ def overdue_starts(user, *, today=None, limit=50) -> list[dict]:
         if found is None:
             continue
         days, margin, _prefix = found
+        process = _serving_process(code)
         horizon = calendar.add(today, days + margin)
         subjects = flow_type.pending_start(horizon)
         if subjects is None:
             continue
         for subject in subjects.exclude(pk__in=_running_subjects(code)).iterator(chunk_size=BATCH_SIZE):
             target = flow_type.target_date(subject)
-            if target is None:
+            if target is None or not _served(process, flow_type, subject):
                 continue
             deadline = latest_start(target, days, margin, calendar)
             if deadline >= today or not can_operate(user, flow_type, subject):

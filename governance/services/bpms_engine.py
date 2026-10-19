@@ -565,6 +565,11 @@ def operates_context(user, instance) -> bool:
     return subject is not None and flows.can_operate(user, context_type(instance), subject)
 
 
+def serves(process, flow_type, subject) -> bool:
+    """A process runs for a record of its unit line, as in projects."""
+    return _sees(process, flow_type.unit_id(subject), line=True)
+
+
 def can_set_default_process(user) -> bool:
     """Which process a kind of record runs by default is the configurable flows' setting."""
     return bool(user) and has_action_capability(
@@ -618,9 +623,8 @@ def start_in_context(actor, process, flow_type_code, subject, *, target_date=Non
         raise ValidationError(_("This record no longer accepts a flow."))
     if blocker := getattr(flow_type, "start_blocker", lambda _subject: "")(subject):
         raise ValidationError(blocker)
-    # As in projects: the record's unit is in the process unit line.
-    if not _sees(process, unit := flow_type.unit_id(subject), line=True):
-        if not unit:
+    if not serves(process, flow_type, subject):
+        if not (unit := flow_type.unit_id(subject)):
             raise ValidationError(_("This process doesn't serve records without a unit."))
         raise ValidationError(
             _("This process doesn't serve records of %(unit)s.")

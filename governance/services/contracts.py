@@ -864,7 +864,7 @@ def contract_next_action(contract: Contract, user=None) -> dict:
         # The configured flow (price research, legal opinion…) comes before the addendum it prepares,
         # as long as starting it is allowed: a hand-typed term outside the window falls through.
         if (
-            has_default("contract-renewal")
+            has_default("contract-renewal", contract)
             and get_flow_type("contract-renewal").startable(contract)
             and not completed_for("contract-renewal", contract.pk, contract.current_end_date)
         ):

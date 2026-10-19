@@ -372,13 +372,24 @@ def test_the_api_sets_a_default_process_only_for_who_manages_configurable_flows(
     assert response.status_code == 200, response.content
 
 
-def test_a_process_serves_only_records_of_its_unit_line(serving, manager, renewal, actors):
+@override_settings(FLOW_ENGINE={RENEWAL: "bpms"})
+def test_a_process_serves_only_records_of_its_unit_line(serving, manager, renewal, actors, monkeypatch):
+    from governance.flow_types import ContractRenewalFlow
+    from work.flows import has_default
+
+    monkeypatch.setattr(ContractRenewalFlow, "recipients", lambda self, subject: {manager})
+    assert has_default(RENEWAL, renewal)
     sibling = OrganizationUnit.objects.create(code="TIC-SIB", name="Sibling")
     type(serving).objects.filter(pk=serving.pk).update(unit=sibling)
     serving.refresh_from_db()
     with pytest.raises(ValidationError, match="serve records of TIC-APP — Applications"):
         engine.start_in_context(manager, serving, RENEWAL, renewal)
     assert not ProcessInstance.objects.exists()
+    # Nor is it offered on the record, nor are its people told to start it.
+    assert not has_default(RENEWAL, renewal) and has_default(RENEWAL)
+    Contract.objects.filter(pk=renewal.pk).update(renewal_decision="UNDECIDED")
+    late = latest_start(renewal.current_end_date, 6, 2, WorkCalendar.institutional()) + timedelta(days=1)
+    assert bpms_plan.context_start_alerts(today=late) == {"created": 0}
 
 
 def test_one_failing_record_neither_stops_the_others_nor_the_daily_job(
