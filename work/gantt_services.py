@@ -16,6 +16,7 @@ from django.utils.translation import gettext, gettext_lazy
 from core.models import AccessRole, Capability, CapabilityCode
 from core.permissions import has_action_capability
 
+from .adapters import can_plan_source_dates, set_planned_dates, source_editable_fields
 from .models import CalendarException, Project, Task, TaskDependency, TaskStatus, TaskStructure, TaskTemplate
 from .permissions import (
     can_execute_task,
@@ -83,13 +84,21 @@ def _version(projects):
 def capabilities(actor, task, grouped, *, facts=None):
     group = task.pk in grouped or task.structure_type == TaskStructure.PACKAGE
     edit = can_manage_task(actor, task) and not task.is_terminal and not task.source_managed
-    dates = edit and not group and task.status == TaskStatus.TODO
+    # A source may leave a task's dates to the project's manager (a process step not started yet).
+    planned_here = task.source_managed and bool(source_editable_fields(task))
+    dates = (
+        (can_plan_source_dates(actor, task) if task.source_managed else edit)
+        and not group
+        and task.status == TaskStatus.TODO
+    )
     reason = (
         ""
         if dates
         else (
             gettext("Dates calculated by the child items.")
             if group
+            else gettext("Only the project manager plans the dates of a process step.")
+            if planned_here
             else gettext("Task controlled by the source module.")
             if task.source_managed
             else gettext("Only uninitiated tasks can be rescheduled.")
@@ -468,6 +477,9 @@ def _reschedule_task(draft, task, op, kind, grouped):
     if not allowed["dates"]:
         raise ValidationError(allowed["reason"])
     values = {k: op[k] for k in FIELDS if k in op}
+    if task.source_managed and (kind != "dates" or values):
+        # Only its dates are the project's: its deadline and scheduling stay its source's.
+        raise ValidationError(gettext("Fields of this task are controlled by the source module."))
     if kind == "dates":
         if op["start"] < task.project.planned_start or op["start"] > op["end"]:
             raise ValidationError(gettext("Report ordered dates within the project start boundary."))
@@ -878,7 +890,8 @@ def _apply_gantt(*, actor, project, token):
                 task.save()
             for change in step["schedule"]:
                 task = task_for(change["id"])
-                task.start_date, task.due_date = (
+                set_planned_dates(
+                    task,
                     date.fromisoformat(change["start"]) if change["start"] else None,
                     date.fromisoformat(change["end"]) if change["end"] else None,
                 )

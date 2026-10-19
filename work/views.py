@@ -41,7 +41,7 @@ from governance.models import PlanningScope
 from work.models import TaskStructure
 
 from . import project_templates
-from .adapters import completion_note_required
+from .adapters import can_plan_source_dates, completion_note_required, source_editable_fields
 from .flow_types import flow_types
 from .forms import (
     AttachmentForm,
@@ -58,6 +58,7 @@ from .forms import (
     ProjectTemplateStakeholderFormSet,
     ReasonForm,
     TaskAssignmentForm,
+    TaskDatesForm,
     TaskForm,
     TaskPoolPolicyForm,
     TaskTemplateFieldFormSet,
@@ -1294,8 +1295,12 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
             "create",
             unit_id=str(task.unit_id or ""),
         ),
-        "can_edit_task": not task.source_managed
-        and (not task.is_terminal or task.structure_type == TaskStructure.PACKAGE)
+        # A source task: only to plan the dates its source leaves to the project's manager.
+        "can_edit_task": (
+            can_plan_source_dates(request.user, task)
+            if task.source_managed
+            else (not task.is_terminal or task.structure_type == TaskStructure.PACKAGE)
+        )
         and (
             has_action_capability(
                 request.user,
@@ -1365,8 +1370,10 @@ def task_edit(request: HttpRequest, pk) -> HttpResponse:
         and task.created_by_id == request.user.pk
         and task.assignee_id == request.user.pk
     )
+    # A source task: only the fields its source leaves to the project's manager (a process step's dates).
+    planned_here = source_editable_fields(task) if can_plan_source_dates(request.user, task) else set()
     if (
-        task.source_managed
+        (task.source_managed and not planned_here)
         or not has_action_capability(
             request.user,
             CapabilityCode.TASKS_MANAGE,
@@ -1376,9 +1383,12 @@ def task_edit(request: HttpRequest, pk) -> HttpResponse:
         or (not self_owned and not can_manage_task(request.user, task))
     ):
         raise PermissionDenied
-    form = TaskForm(request.POST or None, instance=task, actor=request.user)
-    for field in ("assignee", "required_role", "required_capability"):
-        form.fields[field].disabled = True
+    if task.source_managed:
+        form = TaskDatesForm(request.POST or None, instance=task)
+    else:
+        form = TaskForm(request.POST or None, instance=task, actor=request.user)
+        for field in ("assignee", "required_role", "required_capability"):
+            form.fields[field].disabled = True
     if request.method == "POST" and form.is_valid():
         data = {
             key: value

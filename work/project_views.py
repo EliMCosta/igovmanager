@@ -95,6 +95,45 @@ def workspace_url(project, tab=None):
     return reverse("management:project-workspace", args=[project.pk, tab or project.default_work_view])
 
 
+def _forecast_rows(project):
+    """Gantt rows, read only, for the steps the project's running process instances that plan no tasks have
+    not reached: a separate series, not tasks."""
+    from governance.services.bpms_plan import forecast
+
+    label = gettext("Forecast")
+    return [
+        {
+            "id": f"forecast:{instance.pk}:{ident}",
+            "title": f"{label} · {instance.element_name(ident)} · {instance.process.code}",
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "progress": 0,
+            "status": TaskStatus.TODO,
+            "status_label": label,
+            "assignee_name": "",
+            "priority_label": "",
+            "type": "ACTIVITY",
+            "structure_type": "ACTIVITY",
+            "structure_role": "",
+            "structure_label": label,
+            "ancestors": "",
+            "parent": None,
+            "depth": 0,
+            "group": False,
+            "overdue": False,
+            "critical": False,
+            "total_float": None,
+            "blocked_by_dependency": False,
+            "blocked_start": False,
+            "blocked_finish": False,
+            "schedule_warnings": [],
+            "url": "",
+            "forecast": True,
+        }
+        for instance, ident, start, end in forecast(project)
+    ]
+
+
 @login_required
 def workspace(request, pk, tab):
     if tab == "changes":
@@ -209,6 +248,9 @@ def workspace(request, pk, tab):
         row["url"] = reverse("management:task-detail", args=[row["id"]])
     parent_ids = {row["parent"] for row in rows}
     scheduled_rows = [row for row in rows if row["start"] and row["end"]]
+    filtered = any(request.GET.get(name) for name in ("q", "assignee", "unit", "priority", "delivery", "due"))
+    # ponytail: hidden under any filter rather than filtered with the tasks; filter them by delivery if asked.
+    forecast = _forecast_rows(project) if tab == "gantt" and not filtered and unit_scope is None else []
     scheduled_ids = {row["id"] for row in scheduled_rows}
     visible_ids = {row["id"] for row in rows}
     dependencies = [dep for dep in data["dependencies"] if dep["successor"] in visible_ids]
@@ -244,9 +286,10 @@ def workspace(request, pk, tab):
             "blocked_finish": row["blocked_finish"],
             "url": row["url"] if task_links_enabled else "",
             "dependencies": dependencies_by_successor.get(row["id"], []),
-            "custom_class": f"project-status-{row['status'].lower()}",
+            "custom_class": f"project-status-{row['status'].lower()}"
+            + (" project-forecast" if row.get("forecast") else ""),
         }
-        for row in (scheduled_rows if tab == "gantt" else [])
+        for row in (scheduled_rows + forecast if tab == "gantt" else [])
     ]
     context = {
         "project": project,
@@ -292,7 +335,7 @@ def workspace(request, pk, tab):
             for row in (rows if tab == "work" else [])
             if row["type"] != "PACKAGE"
         ],
-        "scheduled_rows": scheduled_rows,
+        "scheduled_rows": scheduled_rows + forecast,
         # A package without work has nothing to schedule; its children carry the dates.
         "unscheduled_rows": [
             row

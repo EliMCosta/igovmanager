@@ -72023,3 +72023,24 @@ msgstr "Diagrama das etapas salvas"
 
 msgid "This process can also be edited as steps."
 msgstr "Este processo também pode ser editado como etapas."
+msgid "Only the project manager plans the dates of a process step."
+msgstr "Somente o gerente do projeto planeja as datas de uma etapa de processo."
+
+msgid "A process step can only wait to start: use Finish → start or Start → start."
+msgstr "Uma etapa de processo só pode aguardar para iniciar: use Término → início ou Início → início."
+
+msgid "The process decides the order of its own steps."
+msgstr "O processo decide a ordem das próprias etapas."
+
+#, python-format
+msgid "This dependency would deadlock the process: %(loop)s."
+msgstr "Esta dependência travaria o processo em espera mútua: %(loop)s."
+
+msgid "Planned after the step's deadline."
+msgstr "Planejada para depois do prazo da etapa."
+
+msgid "Forecast"
+msgstr "Previsão"
+
+msgid "Forecast of a step its process has not reached: not a task yet."
+msgstr "Previsão de uma etapa que o processo ainda não alcançou: ainda não é uma tarefa."

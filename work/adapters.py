@@ -110,6 +110,32 @@ def source_transition_blocker(task, target, actor, authorized=False) -> str | No
     return blocker(task=task, target=target, actor=actor, authorized=authorized) if blocker else None
 
 
+PROJECT_DATES = "dates_by_project"
+
+
+def source_editable_fields(task) -> set[str]:
+    """The fields of a source task its project's planning may edit (adapter hook, none by default)."""
+    adapter = get_adapter(task.source_type) if task.source_managed else None
+    hook = getattr(adapter, "source_editable_fields", None)
+    return set(hook(task)) if hook else set()
+
+
+def can_plan_source_dates(user, task) -> bool:
+    """Only the project manager plans the dates a source leaves to its project."""
+    from .permissions import can_manage_project
+
+    return bool(
+        {"start_date", "due_date"} & source_editable_fields(task) and can_manage_project(user, task.project)
+    )
+
+
+def set_planned_dates(task, start, due) -> None:
+    """Dates a source task, marking the ones its project changed as the project's: its source keeps them."""
+    if task.source_managed and (task.start_date, task.due_date) != (start, due):
+        task.source_snapshot = {**task.source_snapshot, PROJECT_DATES: True}
+    task.start_date, task.due_date = start, due
+
+
 def source_can_view(*, user, task) -> bool:
     if not task.source_managed:
         return True

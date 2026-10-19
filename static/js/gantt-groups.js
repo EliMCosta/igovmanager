@@ -32,7 +32,7 @@
       }, { passive: true });
     }
     if (container) requestAnimationFrame(() => pinLabels(container));
-    canvas.querySelectorAll(".project-package-shadows, .project-delivery-summary, .project-delivery-label, .project-package-summary, .project-package-label").forEach(node => node.remove());
+    canvas.querySelectorAll(".project-package-shadows, .project-deadline-marker, .project-delivery-summary, .project-delivery-label, .project-package-summary, .project-package-label").forEach(node => node.remove());
     const wrappers = new Map([...canvas.querySelectorAll(".bar-wrapper")].map(node => [node.dataset.id, node]));
     const byId = new Map(tasks.map(task => [task.id, task]));
     const shadows = svgNode("g", { class: "project-package-shadows", "aria-hidden": "true", "pointer-events": "none" });
@@ -64,6 +64,16 @@
           title.setAttribute("text-anchor", "start"); title.setAttribute("aria-hidden", "true");
           wrapper.append(title);
         }
+      }
+      if (task.deadline && task.start && task.end && !delivery && !workPackage && task.type !== "MILESTONE") {
+        // A deadline (a process step's, say) marks the end of its day on the bar's scale.
+        const day = value => Date.parse(`${value}T00:00:00Z`) / 864e5;
+        const at = x + (day(task.deadline) - day(task.start) + 1) * width / (day(task.end) - day(task.start) + 1);
+        const marker = svgNode("path", { class: "project-deadline-marker", "pointer-events": "none",
+          d: `M ${at} ${originalY - 4} V ${originalY + originalHeight + 4}` });
+        marker.append(svgNode("title", {}));
+        marker.firstChild.textContent = `${gettext("Deadline")}: ${task.deadline}`;
+        wrapper.append(marker);
       }
       if (!workPackage) continue;
       bar.dataset.groupY = originalY; bar.dataset.groupHeight = originalHeight;

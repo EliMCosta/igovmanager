@@ -345,6 +345,8 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 #project-gantt .gantt .project-work-package .project-package-label { fill: var(--gov-ink); font-weight: 650; font-style: normal; dominant-baseline: central; }
 #project-gantt .gantt .project-work-package.is-selected .project-package-summary,
 #project-gantt .gantt .project-work-package:focus .project-package-summary { stroke: var(--gov-primary); stroke-width: 3; }
+#project-gantt .gantt .project-deadline-marker { stroke: var(--gov-danger); stroke-width: 2; stroke-dasharray: 3 2; }
+#project-gantt .gantt .project-forecast .bar { fill: transparent; stroke: var(--project-color); stroke-dasharray: 4 3; }
 #project-gantt .gantt .project-package-shadow { fill: var(--project-color); fill-opacity: .08; stroke: var(--project-color); stroke-opacity: .25; stroke-width: 1; }
 
 :where(.project-timeline)[data-project-viewport] { height: max(var(--project-gantt-min-height, 22rem), calc(100dvh - var(--project-viewport-top, 22rem) - 1.5rem)); }

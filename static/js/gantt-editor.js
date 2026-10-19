@@ -57,7 +57,8 @@
   };
   const current = id => taskIndex.get(id);
   const isGroup = task => task.type === "PACKAGE" || childrenIndex.has(task.id);
-  const canDates = task => !isGroup(task) && !task.source_managed && task.status === "TODO" && task.capabilities.manage;
+  // A source task (a process step) is rescheduled only when the server says its dates are the project's.
+  const canDates = task => !isGroup(task) && task.status === "TODO" && (task.source_managed ? task.capabilities.dates : task.capabilities.manage);
   const canEdit = task => !task.source_managed && !["DONE", "CANCELLED"].includes(task.status) && task.capabilities.manage;
   const visibleTasks = () => tasks.filter(task => {
     if (!visibleIds.has(task.id) || !task.start || !task.end) return false;
@@ -215,7 +216,7 @@
       const copy = node("span", null, { class: "project-gantt-row-copy" });
       const title = node("span", null, { class: "project-gantt-row-title" });
       title.append(node("span", "", { class: "project-status-dot", role: "img", "aria-label": task.status_label }));
-      title.append(node("span", `${task.type === "MILESTONE" ? "◆ " : ""}${task.title}`, { class: "gantt-editor-title", title: task.title }));
+      title.append(node("span", `${task.type === "MILESTONE" ? "◆ " : ""}${task.process_step ? `⚙ ${gettext("Process step")} · ` : ""}${task.title}`, { class: "gantt-editor-title", title: task.title }));
       const description = node("small");
       if (["DELIVERY", "WORK_PACKAGE"].includes(task.structure_role)) description.append(node("span", "", {
         class: `project-gantt-kind project-gantt-kind-${task.structure_role.toLowerCase()}`, "aria-hidden": "true", title: task.structure_label,
@@ -245,7 +246,7 @@
       predecessors.get(dep.successor).push(dep.predecessor);
     }
     chart = new window.Gantt(host, rows.map(task => ({
-      id: task.id, name: escape(task.title), start: task.start, end: task.end, progress: task.progress,
+      id: task.id, name: escape(`${task.process_step ? `⚙ ${gettext("Process step")} · ` : ""}${task.title}`), start: task.start, end: task.end, progress: task.progress,
       dependencies: predecessors.get(task.id) || [],
       custom_class: `project-status-${task.status.toLowerCase()}`,
     })), {
@@ -348,7 +349,7 @@
     const earliest = field(form, gettext("Start no earlier than"), "earliest_start", task?.earliest_start || "");
     const deadline = field(form, gettext("Deadline"), "deadline", task?.deadline || "");
     form.append(node("p", gettext("Automatic start edits set an earliest-start constraint; finish edits change working duration. Deadlines warn without fixing dates."), {class:"small text-muted"}));
-    if (task) for (const input of [mode,duration,earliest,deadline]) input.disabled = !canDates(task);
+    if (task) for (const input of [mode,duration,earliest,deadline]) input.disabled = !canDates(task) || task.source_managed;
     const assignee = field(form, gettext("Owner"), "assignee", task ? task.assignee : base.actor, [{ id: "", label: gettext("Task pool") }, ...base.users]);
     const reason = field(form, gettext("Justification (when required)"), "justification"); reason.maxLength = 4000;
     let type, parent, role, capability, criteria, action, templateSelect;

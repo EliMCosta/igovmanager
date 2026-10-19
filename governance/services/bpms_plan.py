@@ -9,11 +9,13 @@ task exists from the start unless its performer can't be resolved yet: its token
 
 import logging
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
 from governance.bpms_models import ProcessInstance
 from governance.services.bpm_steps import step_predecessors
+from work.adapters import PROJECT_DATES
 from work.flows import StepActual, StepDefinition, plan, schedule_status
 from work.models import TERMINAL_TASK_STATUSES, Task, TaskStatus
 from work.project_services import WorkCalendar, lock_graph
@@ -73,8 +75,8 @@ def dates(instance, found=None, *, today=None):
 
 def _apply_plan(task, start, due):
     """Moves a planned task to its planned dates; True when they changed. The one place reprojection dates a
-    task."""
-    if (task.start_date, task.due_date) == (start, due):
+    task: never one whose project planned its dates."""
+    if task.source_snapshot.get(PROJECT_DATES) or (task.start_date, task.due_date) == (start, due):
         return False
     task.start_date, task.due_date = start, due
     return True
@@ -159,3 +161,26 @@ def reproject_all():
             logger.exception("Process instance reprojection failed: %s", pk)
             result["failures"] += 1
     return result
+
+
+def forecast(project, *, today=None):
+    """The steps not reached yet of the running instances of ``project`` that plan no tasks (not lists of steps),
+    with their forecast dates, read only: [(instance, step id, start, end)]."""
+    found = []
+    running = ProcessInstance.objects.filter(
+        project=project, planned=False, state=ProcessInstance.State.RUNNING
+    )
+    for instance in running.select_related("deployment", "process", "project").order_by("started_at", "pk"):
+        tokens = [str(pk) for pk in instance.tokens.values_list("pk", flat=True)]
+        reached = {
+            task.source_key.rsplit(":", 1)[-1]: task
+            for task in Task.objects.filter(source_type=SOURCE, source_object_id__in=tokens).order_by(
+                "created_at", "pk"
+            )
+        }
+        try:
+            planned = dates(instance, reached, today=today)
+        except (KeyError, ValidationError):  # an old graph, or a model that loops back: no order to forecast
+            continue
+        found += [(instance, ident, *planned[ident]) for ident in planned if ident not in reached]
+    return found

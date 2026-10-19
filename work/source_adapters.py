@@ -608,5 +608,41 @@ class ProcessTokenAdapter:
         others = get_user_model().objects.exclude(pk=getattr(assignee, "pk", None))
         settle_task_requests(task, others.values("pk"))
 
+    @staticmethod
+    def source_editable_fields(task) -> set[str]:
+        """The project plans the dates of a step not started yet; its deadline, title and performer stay the
+        process's."""
+        from .models import TaskStatus
+
+        return {"start_date", "due_date"} if task.project_id and task.status == TaskStatus.TODO else set()
+
+    def step_run(self, task):
+        """The instance id of the task's step, or None."""
+        token, _node = self._step(task)
+        return token.instance_id if token else None
+
+    def later_steps(self, task) -> list:
+        """The open tasks of the task's instance at the steps its step leads to."""
+        from .models import TERMINAL_TASK_STATUSES, Task
+
+        token, _node = self._step(task)
+        if token is None:
+            return []
+        instance = token.instance
+        nodes, flows = instance.deployment.graph["nodes"], instance.deployment.graph["flows"]
+        reached, pending = set(), [token.element_id]
+        while pending:
+            for flow in nodes.get(pending.pop(), {}).get("out", []):
+                if (target := flows[flow]["dst"]) not in reached:
+                    reached.add(target)
+                    pending.append(target)
+        ids = [str(instance.pk), *(str(pk) for pk in instance.tokens.values_list("pk", flat=True))]
+        found = (
+            Task.objects.filter(source_type=self.source_type, source_object_id__in=ids)
+            .exclude(status__in=TERMINAL_TASK_STATUSES)
+            .exclude(pk=task.pk)
+        )
+        return [item for item in found if item.source_key.rsplit(":", 1)[-1] in reached]
+
 
 register_adapter(ProcessTokenAdapter())

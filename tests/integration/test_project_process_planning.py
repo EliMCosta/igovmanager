@@ -1,0 +1,208 @@
+"""The project plans the dates of its process steps not started yet (page, API, Gantt, schedule simulation),
+which the process's reprojection then leaves alone; process steps as successors of the project's tasks; the
+forecast of the steps a process that plans no tasks has not reached."""
+
+from datetime import timedelta
+
+import pytest
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.urls import reverse
+
+from governance.services import bpms_engine as engine
+from governance.services import bpms_plan
+from tests.support.bpm import actors as _fixture_actors
+from tests.support.bpm import another
+from tests.support.bpm import process as _fixture_process
+from tests.support.bpmn import chain, definitions, element
+from tests.support.bpms import run_jobs
+from tests.support.gantt_editor import review
+from tests.support.project_processes import available, begin, pool, world
+from tests.support.project_processes import step_task as task_at
+from tests.support.project_workspace import task_for
+from work import services as work
+from work.gantt_services import apply_gantt, editor_data
+from work.models import Project, Task
+from work.project_services import WorkCalendar, apply_schedule, save_dependency, simulate_schedule
+
+actors = _fixture_actors
+process = _fixture_process
+world = world
+
+pytestmark = pytest.mark.django_db
+
+
+def planned(instance, name):
+    """The planned task of the step ``name``, its token not there yet."""
+    ident = next(key for key, node in instance.deployment.graph["nodes"].items() if node["name"] == name)
+    return Task.objects.get(source_key=f"{engine.SOURCE}:{instance.pk}:{ident}")
+
+
+def later(w, task, days):
+    calendar = WorkCalendar(w.project)
+    return calendar.add(task.start_date, days), calendar.add(task.due_date, days)
+
+
+def depend(w, predecessor, successor, kind="FS"):
+    return save_dependency(
+        actor=w.manager,
+        instance=None,
+        predecessor=predecessor,
+        successor=successor,
+        lag=0,
+        dependency_type=kind,
+    )
+
+
+def test_the_manager_plans_a_step_not_started_yet_on_its_page_and_the_api(world, client):
+    w = world
+    instance = begin(w)
+    prepare, review_task = task_at(instance, "Prepare"), planned(instance, "Review")
+    deadline = prepare.deadline
+    assert deadline
+    url = reverse("management:task-edit", args=[prepare.pk])
+
+    client.force_login(w.member)
+    assert client.get(url).status_code == 403
+    with pytest.raises(PermissionDenied, match="Only the project manager plans"):
+        work.update_task(actor=w.member, task=prepare, due_date=prepare.due_date + timedelta(days=1))
+
+    client.force_login(w.manager)
+    detail = client.get(reverse("management:task-detail", args=[prepare.pk]))
+    assert url in detail.content.decode()
+    form = client.get(url).context["form"]
+    assert set(form.fields) == {"start_date", "due_date"}
+    start, due = later(w, prepare, 3)
+    response = client.post(url, {"start_date": start, "due_date": due, "title": "Renamed"})
+    assert response.status_code == 302, response.context["form"].errors
+    prepare.refresh_from_db()
+    assert (prepare.start_date, prepare.due_date, prepare.deadline) == (start, due, deadline)
+    assert prepare.title != "Renamed" and prepare.source_snapshot["dates_by_project"]
+    assert "Planned after the step's deadline." in prepare.schedule_warnings
+
+    api = f"/api/v1/tasks/{review_task.pk}/"
+    assert client.patch(api, {"title": "Renamed"}, content_type="application/json").status_code == 400
+    start, due = later(w, review_task, 2)
+    response = client.patch(
+        api, {"start_date": start.isoformat(), "due_date": due.isoformat()}, content_type="application/json"
+    )
+    assert response.status_code == 200, response.content
+    review_task.refresh_from_db()
+    assert (review_task.start_date, review_task.due_date) == (start, due)
+    client.force_login(w.member)
+    response = client.patch(api, {"due_date": due.isoformat()}, content_type="application/json")
+    assert response.status_code == 403
+
+
+def test_a_started_step_keeps_its_dates_its_process_s(world):
+    w = world
+    prepare = task_at(begin(w), "Prepare")
+    work.transition_task(actor=w.member, task=prepare, target_status="IN_PROGRESS")
+    with pytest.raises(ValidationError, match="controlled by the source module"):
+        work.update_task(actor=w.manager, task=prepare, due_date=prepare.due_date + timedelta(days=1))
+    rows = {row["id"]: row for row in editor_data(actor=w.manager, project=w.project)["tasks"]}
+    assert not rows[str(prepare.pk)]["capabilities"]["dates"]
+
+
+def test_reprojection_and_arrival_keep_the_dates_the_project_planned(world):
+    w = world
+    instance = begin(w)
+    prepare, review_task = task_at(instance, "Prepare"), planned(instance, "Review")
+    start, due = later(w, review_task, 5)
+    work.update_task(actor=w.manager, task=review_task, start_date=start, due_date=due)
+    bpms_plan.reproject(instance.pk, today=start + timedelta(days=30))
+    review_task.refresh_from_db()
+    assert (review_task.start_date, review_task.due_date) == (start, due)
+
+    work.transition_task(actor=w.member, task=prepare, target_status="DONE")
+    run_jobs()
+    review_task.refresh_from_db()
+    assert not review_task.source_snapshot.get("planned")  # its token took it on
+    assert (review_task.start_date, review_task.due_date) == (start, due)
+    assert review_task.source_snapshot["dates_by_project"]
+
+
+def test_the_manager_plans_a_step_on_the_gantt_and_the_schedule_simulation(world):
+    w = world
+    instance = begin(w)
+    prepare, review_task = task_at(instance, "Prepare"), planned(instance, "Review")
+    rows = {row["id"]: row for row in editor_data(actor=w.manager, project=w.project)["tasks"]}
+    assert rows[str(review_task.pk)]["capabilities"]["dates"]
+    rows = {row["id"]: row for row in editor_data(actor=w.member, project=w.project)["tasks"]}
+    assert not rows[str(review_task.pk)]["capabilities"]["dates"]
+
+    start, due = later(w, review_task, 4)
+    op = {"type": "dates", "ref": str(review_task.pk), "start": start, "end": due}
+    apply_gantt(actor=w.manager, project=w.project, token=review(w.manager, w.project, [op])["token"])
+    review_task.refresh_from_db()
+    assert (review_task.start_date, review_task.due_date) == (start, due)
+    assert review_task.source_snapshot["dates_by_project"]
+    refused = review(
+        w.manager, w.project, [{"type": "scheduling", "ref": str(review_task.pk), "deadline": due}]
+    )
+    assert "controlled by the source module" in " ".join(refused["conflicts"])
+
+    # calculate_schedule takes the step as one of the project's to move, not as fixed.
+    start, due = later(w, prepare, 1)
+    changes = {str(prepare.pk): {"start": start, "end": due}}
+    result = simulate_schedule(actor=w.manager, project=w.project, changes=changes)
+    assert not result["conflicts"]
+    apply_schedule(actor=w.manager, project=w.project, token=result["token"])
+    prepare.refresh_from_db()
+    assert (prepare.start_date, prepare.due_date) == (start, due)
+    assert prepare.source_snapshot["dates_by_project"]
+
+
+def test_a_step_waits_for_a_project_task_but_not_for_its_own_process_nor_in_a_loop(world):
+    w = world
+    instance = begin(w)
+    prepare, review_task = task_at(instance, "Prepare"), planned(instance, "Review")
+    inputs = task_for(w.manager, w.project, "Gather inputs", parent=w.delivery, scheduling_mode="MANUAL")
+    report = task_for(w.manager, w.project, "Report", parent=w.delivery, scheduling_mode="MANUAL")
+
+    with pytest.raises(ValidationError, match="can only wait to start"):
+        depend(w, inputs, prepare, "FF")
+    with pytest.raises(ValidationError, match="The process decides the order of its own steps."):
+        depend(w, prepare, review_task)
+    depend(w, inputs, prepare)
+    Project.objects.filter(pk=w.project.pk).update(
+        task_workflow={**w.project.task_workflow, "require_dependencies": True}
+    )
+    with pytest.raises(ValidationError, match="Pending dependency on Gather inputs"):
+        work.transition_task(actor=w.member, task=prepare, target_status="IN_PROGRESS")
+
+    # Report waits for Review, which comes after Prepare: Prepare can't wait for Report.
+    depend(w, review_task, report)
+    with pytest.raises(
+        ValidationError, match=r"deadlock the process: Report → Prepare.* → Review.* → Report"
+    ):
+        depend(w, report, prepare)
+
+
+def test_the_gantt_forecasts_the_steps_a_process_that_plans_no_tasks_has_not_reached(world, actors, client):
+    w = world
+    xml = definitions(
+        "<bpmn:extensionElements>"
+        '<govtic:responsibility key="executor" name="Executor" />'
+        f'<govtic:responsibility key="reviewer" name="Reviewer" default="{pool()}" />'
+        "</bpmn:extensionElements>"
+        + chain(
+            ("startEvent", "SE-0001"),
+            element("userTask", "UT-0002", name="Prepare", govtic__performer="binding:executor"),
+            ("task", "TK-0003", {"name": "Wait"}),
+            element("userTask", "UT-0004", name="Review", govtic__performer="binding:reviewer"),
+            ("endEvent", "EE-0099"),
+        )
+    )
+    other = another(w.process, "BPN")
+    available(actors, other, xml)
+    instance = begin(w, process=other)
+    assert not instance.planned
+    [(found, ident, start, end)] = bpms_plan.forecast(w.project)
+    assert (found, instance.element_name(ident)) == (instance, "Review")
+
+    client.force_login(w.member)
+    response = client.get(reverse("management:project-workspace", args=[w.project.pk, "gantt"]))
+    bars = {bar["id"]: bar for bar in response.context["gantt_data"]}
+    bar = bars[f"forecast:{instance.pk}:{ident}"]
+    assert (bar["start"], bar["end"], bar["url"]) == (start.isoformat(), end.isoformat(), "")
+    assert "project-forecast" in bar["custom_class"] and "Review" in bar["name"]

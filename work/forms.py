@@ -423,6 +423,17 @@ class CustomValuesForm(StyledFormMixin, forms.Form):
         return {"custom_values": pop_custom_values(cleaned, self.custom_field_names)}
 
 
+class TaskDatesForm(StyledModelForm):
+    """The dates a task's source leaves to its project (a process step not started yet)."""
+
+    custom_field_names = ()
+
+    class Meta:
+        model = Task
+        fields = ["start_date", "due_date"]
+        labels = {"start_date": gettext_lazy("Scheduled start"), "due_date": gettext_lazy("Due date")}
+
+
 class TaskForm(StyledModelForm):
     layout_sections = (
         {"title": gettext_lazy("Task"), "fields": ("title", "description")},

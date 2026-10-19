@@ -31,9 +31,12 @@ from core.permissions import action_capability_candidates, authorized_queryset, 
 from work.models import SchedulingMode, TaskKind, TaskStructure, WorkPriority
 
 from .adapters import (
+    PROJECT_DATES,
     SourceTaskSpec,
     apply_source_assignment,
+    can_plan_source_dates,
     require_completion_note,
+    source_editable_fields,
     source_transition_blocker,
 )
 from .models import (
@@ -1061,8 +1064,13 @@ def update_task(*, actor, task: Task, **changes) -> Task:
         raise ValidationError(gettext("Closed tasks are immutable."))
     # Custom field values belong to the task, not to its source: whoever carries it out fills them.
     values_only = set(changes) == {"custom_values"}
-    if task.source_managed and not values_only:
-        raise ValidationError(gettext("Fields of this task are controlled by the source module."))
+    # A source may leave some fields (a process step's dates) to the project's manager.
+    source_fields = set(changes) - {"custom_values", "preview_token"}
+    if task.source_managed and source_fields:
+        if not source_fields <= source_editable_fields(task):
+            raise ValidationError(gettext("Fields of this task are controlled by the source module."))
+        if not can_plan_source_dates(actor, task):
+            raise PermissionDenied(gettext("Only the project manager plans the dates of a process step."))
     self_owned = bool(
         task.project_id is None and task.created_by_id == actor.pk and task.assignee_id == actor.pk
     )
@@ -1130,6 +1138,8 @@ def update_task(*, actor, task: Task, **changes) -> Task:
     )
     if is_group(task) and dates_changed:
         raise ValidationError(gettext("Group dates are calculated by the children."))
+    if task.source_managed and dates_changed:
+        task.source_snapshot = {**task.source_snapshot, PROJECT_DATES: True}  # its source keeps them now
     calculation = None
     calendar_changed = "project" in actual_changes and task.scheduling_mode == SchedulingMode.AUTO
     scheduling_changed = dates_changed or calendar_changed or any(field in actual_changes for field in FIELDS)
@@ -2058,6 +2068,11 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
         raise ValidationError(gettext("The origin responsibility has no addressee."))
     task = Task.objects.select_for_update().filter(source_key=spec.source_key).first()
     defaults = _source_defaults(spec)
+    if task is not None and task.source_snapshot.get(PROJECT_DATES):
+        # Its project planned its dates: they stay the project's.
+        defaults.pop("start_date", None)
+        defaults.pop("due_date")
+        defaults["source_snapshot"][PROJECT_DATES] = True
     if task is None:
         task = Task(
             source_key=spec.source_key,

@@ -256,7 +256,19 @@ def validate_dependency(dependency, *, dependencies=None, grouped=None):
     if groups:
         raise ValidationError(gettext("Dependencies cannot involve parent tasks."))
     if successor.source_managed:
-        raise ValidationError(gettext("External tasks may only be predecessors."))
+        from .adapters import get_adapter
+
+        adapter = get_adapter(successor.source_type)
+        run = getattr(adapter, "step_run", None)
+        if run is None or run(successor) is None:
+            raise ValidationError(gettext("External tasks may only be predecessors."))
+        # It only holds the step's start back, on top of its process's own order; it never releases it.
+        if dependency.dependency_type[1] != "S":
+            raise ValidationError(
+                gettext("A process step can only wait to start: use Finish → start or Start → start.")
+            )
+        if predecessor.source_type == successor.source_type and run(predecessor) == run(successor):
+            raise ValidationError(gettext("The process decides the order of its own steps."))
     if TaskStatus.CANCELLED in (predecessor.status, successor.status):
         raise ValidationError(gettext("Dependencies cannot involve cancelled tasks."))
     # An open automatic task with a working duration gets its dates from the scheduling engine.
@@ -270,29 +282,70 @@ def validate_dependency(dependency, *, dependencies=None, grouped=None):
         for task in (predecessor, successor)
     ):
         raise ValidationError(gettext("Both tasks need full dates or an automatic working duration."))
+    _refuse_loop(dependency, dependencies)
+
+
+def _refuse_loop(dependency, dependencies):
+    """Refuses a dependency whose successor already leads to its predecessor: through dependencies (a cycle) or
+    also through the order of a process's steps (a deadlock: the process waits for the project and the project
+    for the process), naming the loop."""
+    from .adapters import get_adapter
+
+    predecessor, successor = dependency.predecessor, dependency.successor
     if dependencies is None:
-        # Walk forward from the successor one level per query instead of loading every edge.
         edges = TaskDependency.objects.exclude(pk=dependency.pk)
-        frontier, visited = {successor.pk}, set()
-        while frontier:
-            if predecessor.pk in frontier:
-                raise ValidationError(gettext("Dependency would create a cycle."))
-            visited |= frontier
-            successors = edges.filter(predecessor_id__in=frontier).values_list("successor_id", flat=True)
-            frontier = set(successors) - visited
+
+        def following(frontier):
+            # One level per query instead of loading every edge.
+            return edges.filter(predecessor_id__in=frontier).values_list(
+                "predecessor_id", "successor_id", "successor__source_type"
+            )
+
+    else:
+        graph = defaultdict(list)
+        for dep in dependencies:
+            if dep.pk != dependency.pk:
+                graph[dep.predecessor_id].append((dep.successor_id, dep.successor.source_type))
+
+        def following(frontier):
+            return [(node, *item) for node in frontier for item in graph[node]]
+
+    came_from, process_edges, steps = {successor.pk: None}, set(), {}
+    frontier = {successor.pk: successor.source_type}
+    while frontier and predecessor.pk not in came_from:
+        reached = {}
+        for source, target, source_type in following(frontier):
+            if target not in came_from:
+                came_from[target] = source
+                reached[target] = source_type
+        # A process step leads to the open steps after it in its instance.
+        for node, source_type in frontier.items():
+            adapter = get_adapter(source_type) if source_type else None
+            if hasattr(adapter, "later_steps"):
+                task = successor if node == successor.pk else Task.objects.get(pk=node)
+                for step in adapter.later_steps(task):
+                    steps.setdefault(step.pk, step)
+                    if step.pk not in came_from:
+                        came_from[step.pk] = node
+                        process_edges.add(step.pk)
+                        reached[step.pk] = step.source_type
+        frontier = reached
+    if predecessor.pk not in came_from:
         return
-    graph = defaultdict(list)
-    for dep in dependencies:
-        if dep.pk != dependency.pk:
-            graph[dep.predecessor_id].append(dep.successor_id)
-    pending, visited = [successor.pk], set()
-    while pending:
-        node = pending.pop()
-        if node == predecessor.pk:
-            raise ValidationError(gettext("Dependency would create a cycle."))
-        if node not in visited:
-            visited.add(node)
-            pending.extend(graph[node])
+    loop, node = [], predecessor.pk
+    while node is not None:
+        loop.append(node)
+        node = came_from[node]
+    if not process_edges & set(loop):
+        raise ValidationError(gettext("Dependency would create a cycle."))
+    titles = {predecessor.pk: predecessor.display_title, successor.pk: successor.display_title}
+    titles |= {pk: step.display_title for pk, step in steps.items()}
+    missing = [pk for pk in loop if pk not in titles]
+    titles |= {task.pk: task.display_title for task in Task.objects.filter(pk__in=missing)}
+    raise ValidationError(
+        gettext("This dependency would deadlock the process: %(loop)s.")
+        % {"loop": " → ".join(str(titles[pk]) for pk in [predecessor.pk, *reversed(loop)])}
+    )
 
 
 class _RollupRow(SimpleNamespace):
@@ -813,11 +866,14 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
     calendars = {p.pk: WorkCalendar(p) for p in projects}
     dates = {key: (t.start_date, t.due_date) for key, t in tasks.items()}
     grouped = {str(t.parent_id) for t in tasks.values() if t.parent_id}
+    from .adapters import source_editable_fields
+
     fixed = {
         key
         for key, t in tasks.items()
         if t.status != TaskStatus.TODO
-        or t.source_managed
+        # A source task is planned here only when its source leaves its dates to the project.
+        or (t.source_managed and not {"start_date", "due_date"} <= source_editable_fields(t))
         or key in grouped
         or t.structure_type == TaskStructure.PACKAGE
     }
@@ -1069,12 +1125,13 @@ def apply_schedule(*, actor, project, token):
         Project.objects.filter(pk=key).update(
             planned_start=val["start"], planned_end=val["end"], updated_by=actor, updated_at=timezone.now()
         )
+    from .adapters import set_planned_dates
     from .scheduling import normalize_task
 
     with deferred_rollup():
         for key, edit in changes.items():
             task = Task.objects.get(pk=key)
-            task.start_date, task.due_date = edit["start"], edit["end"]
+            set_planned_dates(task, edit["start"], edit["end"])
             normalize_task(task, {"start_date": edit["start"], "due_date": edit["end"]})
             task.full_clean()
             task.save()

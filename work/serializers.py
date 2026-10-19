@@ -8,6 +8,7 @@ from rest_framework import serializers
 
 from governance.portfolio_serializers import PORTFOLIO_FIELDS, PortfolioReferencesMixin
 
+from .adapters import source_editable_fields
 from .models import (
     Project,
     ProjectMember,
@@ -620,8 +621,11 @@ class TaskSerializer(serializers.ModelSerializer):
                     {"template": gettext("The task template is chosen when the task is created.")}
                 )
             attrs.pop("template", None)
-            # Custom values belong to whoever carries the task out, even when its origin controls the rest.
-            if self.instance.source_managed and set(attrs) - {"custom_values"}:
+            # Custom values belong to whoever carries the task out, even when its origin controls the rest; the
+            # origin may leave some fields to the project (a process step's dates, update_task checks who).
+            if self.instance.source_managed and set(attrs) - {"custom_values"} - source_editable_fields(
+                self.instance
+            ):
                 raise serializers.ValidationError(
                     gettext("Fields controlled by origin cannot be changed by PATCH.")
                 )

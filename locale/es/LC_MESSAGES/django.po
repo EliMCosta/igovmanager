@@ -71458,3 +71458,24 @@ msgstr "Diagrama de los pasos guardados"
 
 msgid "This process can also be edited as steps."
 msgstr "Este proceso también se puede editar como pasos."
+msgid "Only the project manager plans the dates of a process step."
+msgstr "Solo el gerente del proyecto planifica las fechas de un paso de proceso."
+
+msgid "A process step can only wait to start: use Finish → start or Start → start."
+msgstr "Un paso de proceso solo puede esperar para iniciar: use Fin → inicio o Inicio → inicio."
+
+msgid "The process decides the order of its own steps."
+msgstr "El proceso decide el orden de sus propios pasos."
+
+#, python-format
+msgid "This dependency would deadlock the process: %(loop)s."
+msgstr "Esta dependencia bloquearía el proceso en una espera mutua: %(loop)s."
+
+msgid "Planned after the step's deadline."
+msgstr "Planificado después de la fecha límite del paso."
+
+msgid "Forecast"
+msgstr "Previsión"
+
+msgid "Forecast of a step its process has not reached: not a task yet."
+msgstr "Previsión de un paso que el proceso aún no alcanzó: todavía no es una tarea."
