@@ -33,6 +33,7 @@
           <span><strong>{{ organization.organization_name|default:"GovTIC" }}</strong><small>{% translate "Governance and transparency" %}</small></span>
         </a>
         <div class="public-header-tools">
+          <a class="ui-button public-management-link" href="{% url 'management:index' %}" title="{% translate "Management area" %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg><span class="max-sm:sr-only">{% translate "Management area" %}</span></a>
           {% include "_preferences.html" %}
           <button class="public-navigation-toggle" type="button" data-public-menu-toggle aria-controls="publicNav" aria-expanded="false" aria-label="{% translate "Open menu" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#menu"></use></svg>
@@ -40,14 +41,13 @@
         </div>
         <div class="public-navigation-links" id="publicNav">
           <ul class="public-navigation-list">
-            <li class="ui-nav-item"><a {% nav_attrs 'services' 'service-detail' base_class='ui-tab' %} href="{% url 'public:services' %}">{% translate "Services" %}</a></li>
-            <li class="ui-nav-item"><a {% nav_attrs 'processes' 'process-detail' base_class='ui-tab' %} href="{% url 'public:processes' %}">{% translate "Processes" %}</a></li>
-            <li class="ui-nav-item"><a {% nav_attrs 'suppliers' 'supplier-detail' base_class='ui-tab' %} href="{% url 'public:suppliers' %}">{% translate "Suppliers" %}</a></li>
-            <li class="ui-nav-item"><a {% nav_attrs 'contracts' 'contract-detail' base_class='ui-tab' %} href="{% url 'public:contracts' %}">{% translate "Contracts" %}</a></li>
-            <li class="ui-nav-item"><a {% nav_attrs 'guiding-documents' 'guiding-document-detail' 'guiding-document-download' base_class='ui-tab' %} href="{% url 'public:guiding-documents' %}">{% translate "Guiding documents" %}</a></li>
-            <li class="ui-nav-item"><a {% nav_attrs 'planning' 'planning-detail' 'planning-download' base_class='ui-tab' %} href="{% url 'public:planning' %}">{% translate "Planning" %}</a></li>
-            <li class="ui-nav-item"><a {% nav_attrs 'pages' 'page-detail' base_class='ui-tab' %} href="{% url 'public:pages' %}">{% translate "Institutional pages" %}</a></li>
-            <li class="ui-nav-item"><a class="ui-button ui-button-secondary" href="{% url 'management:index' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> {% translate "Management area" %}</a></li>
+            <li><a {% nav_attrs 'services' 'service-detail' base_class='ui-tab' %} href="{% url 'public:services' %}">{% translate "Services" %}</a></li>
+            <li><a {% nav_attrs 'processes' 'process-detail' base_class='ui-tab' %} href="{% url 'public:processes' %}">{% translate "Processes" %}</a></li>
+            <li><a {% nav_attrs 'suppliers' 'supplier-detail' base_class='ui-tab' %} href="{% url 'public:suppliers' %}">{% translate "Suppliers" %}</a></li>
+            <li><a {% nav_attrs 'contracts' 'contract-detail' base_class='ui-tab' %} href="{% url 'public:contracts' %}">{% translate "Contracts" %}</a></li>
+            <li><a {% nav_attrs 'guiding-documents' 'guiding-document-detail' 'guiding-document-download' base_class='ui-tab' %} href="{% url 'public:guiding-documents' %}">{% translate "Guiding documents" %}</a></li>
+            <li><a {% nav_attrs 'planning' 'planning-detail' 'planning-download' base_class='ui-tab' %} href="{% url 'public:planning' %}">{% translate "Planning" %}</a></li>
+            <li><a {% nav_attrs 'pages' 'page-detail' base_class='ui-tab' %} href="{% url 'public:pages' %}">{% translate "Institutional pages" %}</a></li>
           </ul>
         </div>
       </div>

@@ -72163,3 +72163,21 @@ msgstr "A melhoria não pode trocar de tarefa."
 
 msgid "A report from this template already exists for this period."
 msgstr "Já existe um relatório deste modelo para este período."
+
+msgid "IT services the organization offers, with their audience, availability and how to request them."
+msgstr "Serviços de TI oferecidos pela organização, com público-alvo, disponibilidade e forma de solicitação."
+
+msgid "How IT work is organized: each process with its purpose and category."
+msgstr "Como o trabalho de TI se organiza: cada processo com sua finalidade e categoria."
+
+msgid "Companies that provide IT goods and services, with their tax identifier and status."
+msgstr "Empresas que fornecem bens e serviços de TI, com identificação fiscal e situação."
+
+msgid "IT contracts with their supplier, object and term."
+msgstr "Contratos de TI com fornecedor, objeto e vigência."
+
+msgid "Approved IT plans with their scope and validity period."
+msgstr "Planos de TI aprovados, com escopo e período de vigência."
+
+msgid "What the organization publishes about how it governs ICT."
+msgstr "O que a organização publica sobre como governa a TIC."

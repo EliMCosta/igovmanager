@@ -1,7 +1,7 @@
 {% load i18n %}
 <details class="preferences" data-preferences>
   {# The management shell hides this summary and opens the panel from the account menu, so it is no tab stop there. #}
-  <summary{% if opened_from_menu %} tabindex="-1"{% endif %}>{% translate "Preferences" %}</summary>
+  <summary{% if opened_from_menu %} tabindex="-1"{% endif %}><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg><span class="max-sm:sr-only">{% translate "Preferences" %}</span></summary>
   <div class="preferences-panel">
     <div class="preferences-group" role="group" aria-label="{% translate "Theme" %}">
       <span class="preferences-label">{% translate "Theme" %}</span>

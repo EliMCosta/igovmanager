@@ -9,7 +9,7 @@
   <div class="page-container">
     <span class="eyebrow">{% translate "Transparency" %}</span>
     <h1>{{ title }}</h1>
-    <p>{% translate "Information validated and approved by ICT governance." %}</p>
+    <p>{{ description }}</p>
   </div>
 </section>
 <section class="page-container section-space">
@@ -24,56 +24,61 @@
       </div>
       <button class="ui-button ui-button-primary" type="submit" title="{% translate "Search" %}" aria-label="{% translate "Search" %}">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
     </form>
-    {% if resource_type == 'CONTRACT' %}
-      <a class="ui-button ui-button-secondary shrink-0" href="{% url 'public:contracts-csv' %}">
-        <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#import"></use></svg>
-        {% translate "Download CSV" %}
-      </a>
-    {% endif %}
-    {% if open_data %}
-      <p class="catalog-meta shrink-0">{% translate "Open data:" %} {% if resource_type != 'CONTRACT' %}<a href="{% url 'public:open-data' open_data 'csv' %}">CSV</a> · {% endif %}<a href="{% url 'public:open-data' open_data 'json' %}">JSON</a>
-      </p>
-    {% endif %}
   </div>
 
   {% if search_error %}<div class="ui-alert ui-alert-danger" role="alert">{{ search_error }}</div>{% endif %}
   {% if truncated %}<div class="ui-alert ui-alert-warning" role="status">{% blocktranslate with count=max_results|localized_number %}Only the first {{ count }} matches are listed. Narrow the search to see the others.{% endblocktranslate %}</div>{% endif %}
-  <p class="catalog-meta">
-    <strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %} {% if query %}{% translate "for “" %}{{ query }}”. <a href="?">{% translate "Clear search" %}</a>{% endif %}
-  </p>
+  <div class="catalog-summary">
+    <p class="catalog-meta">
+      <strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %} {% if query %}{% translate "for “" %}{{ query }}”. <a href="?">{% translate "Clear search" %}</a>{% endif %}
+    </p>
+    {% if open_data %}
+      <p class="catalog-meta">{% translate "Open data:" %} <a href="{% if resource_type == 'CONTRACT' %}{% url 'public:contracts-csv' %}{% else %}{% url 'public:open-data' open_data 'csv' %}{% endif %}">CSV</a> · <a href="{% url 'public:open-data' open_data 'json' %}">JSON</a></p>
+    {% endif %}
+  </div>
 
   <div class="catalog-list{% if resource_type == 'SERVICE' or resource_type == 'PROCESS' %} catalog-cards{% else %} catalog-comparison{% endif %}">
     {% for snapshot in snapshots %}
     <div>
       <a class="catalog-record" href="{{ snapshot.get_absolute_url }}">
-        {% if resource_type == 'SERVICE' %}
-          <span class="service-type">{{ snapshot.payload.service_type|snapshot_label:"ServiceType" }}</span>
-          <h2>{{ snapshot.payload.name }}</h2>
-          <p>{{ snapshot.payload.description|truncatewords:28 }}</p>
-        {% elif resource_type == 'PROCESS' %}
-          <span class="service-type">{{ snapshot.payload.code|record_code }} · {{ snapshot.payload.category|payload_label:"category" }}</span>
-          <h2>{{ snapshot.payload.name }}</h2>
-          <p>{{ snapshot.payload.purpose|truncatewords:28 }}</p>
-        {% elif resource_type == 'SUPPLIER' %}
-          <span class="service-type">{% translate "Supplier" %}</span>
-          <h2>{{ snapshot.payload.legal_name }}</h2>
-          <p>{% translate "Tax identifier" %} {{ snapshot.payload.cnpj }}{% if snapshot.payload.tax_country %} ({{ snapshot.payload.tax_country }}){% endif %}
-          </p>
-          <p>{% translate "Status:" %} {{ snapshot.payload.status|snapshot_status:resource_type }}</p>
-        {% elif resource_type == 'PLAN' %}
-          <span class="service-type">{% blocktranslate with kind=snapshot.payload.kind|snapshot_label:"ICTPlanKind" revision=snapshot.payload.revision %}{{ kind }} · review {{ revision }}{% endblocktranslate %}</span>
-          <h2>{{ snapshot.payload.title }}</h2>
-          <p>{{ snapshot.payload.code|record_code }} {% blocktranslate with start=snapshot.payload.start_date|localized_date end=snapshot.payload.end_date|localized_date %}· duration of {{ start }} to {{ end }}{% endblocktranslate %}</p>
-        {% elif resource_type == 'PAGE' %}
-          <h2>{{ snapshot.payload.title }}</h2>
-          <p>{{ snapshot.payload.summary|default:snapshot.payload.body|truncatewords:28 }}</p>
-        {% else %}
-          <span class="service-type">{% translate "Contract" %} {{ snapshot.payload.number|record_code }}</span>
-          <h2>{{ snapshot.payload.supplier }}</h2>
-          <p>{{ snapshot.payload.object|truncatewords:24 }}</p>
-          <p>{% translate "Duration until" %} {{ snapshot.payload.end_date|localized_date }}</p>
-        {% endif %}
-        <span class="card-link">{% translate "View details" %} <span class="card-link-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span></span>
+        <div class="catalog-record-head">
+          {% if resource_type == 'SERVICE' %}
+            <span class="service-type">{{ snapshot.payload.service_type|snapshot_label:"ServiceType" }}</span>
+            <h2>{{ snapshot.payload.name }}</h2>
+          {% elif resource_type == 'PROCESS' %}
+            <span class="service-type">{{ snapshot.payload.code|record_code }} · {{ snapshot.payload.category|payload_label:"category" }}</span>
+            <h2>{{ snapshot.payload.name }}</h2>
+          {% elif resource_type == 'SUPPLIER' %}
+            <span class="service-type">{% translate "Supplier" %}</span>
+            <h2>{{ snapshot.payload.legal_name }}</h2>
+          {% elif resource_type == 'PLAN' %}
+            <span class="service-type">{% blocktranslate with kind=snapshot.payload.kind|snapshot_label:"ICTPlanKind" revision=snapshot.payload.revision %}{{ kind }} · review {{ revision }}{% endblocktranslate %}</span>
+            <h2>{{ snapshot.payload.title }}</h2>
+          {% elif resource_type == 'PAGE' %}
+            <h2>{{ snapshot.payload.title }}</h2>
+          {% else %}
+            <span class="service-type">{% translate "Contract" %} {{ snapshot.payload.number|record_code }}</span>
+            <h2>{{ snapshot.payload.supplier }}</h2>
+          {% endif %}
+        </div>
+        <div class="catalog-record-body">
+          {% if resource_type == 'SERVICE' %}
+            <p>{{ snapshot.payload.description|truncatewords:28 }}</p>
+          {% elif resource_type == 'PROCESS' %}
+            <p>{{ snapshot.payload.purpose|truncatewords:28 }}</p>
+          {% elif resource_type == 'SUPPLIER' %}
+            <p>{% translate "Tax identifier" %} {{ snapshot.payload.cnpj }}{% if snapshot.payload.tax_country %} ({{ snapshot.payload.tax_country }}){% endif %}</p>
+            <p>{% translate "Status:" %} {{ snapshot.payload.status|snapshot_status:resource_type }}</p>
+          {% elif resource_type == 'PLAN' %}
+            <p>{{ snapshot.payload.code|record_code }} {% blocktranslate with start=snapshot.payload.start_date|localized_date end=snapshot.payload.end_date|localized_date %}· duration of {{ start }} to {{ end }}{% endblocktranslate %}</p>
+          {% elif resource_type == 'PAGE' %}
+            <p>{{ snapshot.payload.summary|default:snapshot.payload.body|truncatewords:28 }}</p>
+          {% else %}
+            <p>{{ snapshot.payload.object|truncatewords:24 }}</p>
+            <p>{% translate "Duration until" %} {{ snapshot.payload.end_date|localized_date }}</p>
+          {% endif %}
+          <span class="card-link">{% translate "View details" %} <span class="card-link-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span></span>
+        </div>
       </a>
     </div>
     {% empty %}

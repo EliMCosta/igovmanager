@@ -101,6 +101,14 @@ def test_currency_precision(currency, valid, invalid):
         assert format_money(Decimal(valid))
 
 
+def test_blank_currency_formats_a_bare_number():
+    profile = GovernanceSettings.load()
+    profile.currency = ""
+    profile.save()
+    with organization_locale(profile, language="pt-br"):
+        assert format_money(Decimal("2400000")) == "2.400.000,00"
+
+
 def test_currency_cannot_relabel_existing_values():
     supplier = Supplier.objects.create(legal_name="Supplier")
     unit = OrganizationUnit.objects.create(code="IT", name="IT")

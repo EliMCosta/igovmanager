@@ -71594,3 +71594,21 @@ msgstr "La mejora no puede cambiar de tarea."
 
 msgid "A report from this template already exists for this period."
 msgstr "Ya existe un informe de esta plantilla para este período."
+
+msgid "IT services the organization offers, with their audience, availability and how to request them."
+msgstr "Servicios de TI que ofrece la organización, con su público, disponibilidad y forma de solicitarlos."
+
+msgid "How IT work is organized: each process with its purpose and category."
+msgstr "Cómo se organiza el trabajo de TI: cada proceso con su finalidad y categoría."
+
+msgid "Companies that provide IT goods and services, with their tax identifier and status."
+msgstr "Empresas que suministran bienes y servicios de TI, con su identificación fiscal y situación."
+
+msgid "IT contracts with their supplier, object and term."
+msgstr "Contratos de TI con su proveedor, objeto y vigencia."
+
+msgid "Approved IT plans with their scope and validity period."
+msgstr "Planes de TI aprobados, con su alcance y período de vigencia."
+
+msgid "What the organization publishes about how it governs ICT."
+msgstr "Lo que la organización publica sobre cómo gobierna las TIC."

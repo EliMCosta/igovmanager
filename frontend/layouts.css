@@ -51,6 +51,11 @@ body {
   background: var(--gov-bg);
 }
 
+/* A reserved but empty gutter would show as a strip beside the full-width header and footer. */
+html:has(> .public-body) {
+  scrollbar-gutter: auto;
+}
+
 .public-body > main {
   flex: 1 0 auto;
 }
@@ -4852,7 +4857,9 @@ a.panel:focus-visible {
 /* Public portal: civic navigation, discovery and published reading surfaces. */
 .public-body :is(.ui-button, .ui-input, .ui-select, .preferences > summary) { border-radius: var(--gov-radius-sm); min-height: 2.75rem; }
 .public-navigation > .page-container { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gov-space-3) var(--gov-space-6); }
-.public-header-tools { display: flex; align-items: center; gap: var(--gov-space-2); margin-inline-start: auto; }
+.public-header .public-brand { flex: 1 1 0; min-width: 0; max-width: max-content; }
+.public-header-tools { display: flex; flex-shrink: 0; align-items: center; gap: var(--gov-space-2); margin-inline-start: auto; }
+.public-management-link { white-space: nowrap; }
 .public-header .language-selector { width: 100%; }
 .public-navigation-links { width: 100%; }
 .public-navigation-list { display: flex; flex-direction: column; gap: var(--gov-space-1); list-style: none; margin: 0; padding: var(--gov-space-3) 0 0; border-top: 1px solid var(--gov-border); }
@@ -4892,7 +4899,6 @@ a.panel:focus-visible {
 .public-body .card-link { padding-top: var(--gov-space-4); margin-top: auto; font-weight: var(--gov-font-semibold); font-size: var(--gov-text-sm); }
 .public-body .card-link-icon { border-radius: var(--gov-radius); background: transparent; }
 .public-body .service-card:hover .card-link-icon, .public-body .service-card:focus-visible .card-link-icon { color: var(--gov-primary); background: transparent; transform: none; }
-.catalog-cards:has(> :only-child) { grid-template-columns: minmax(0, 42rem); }
 .catalog-list > :has(.empty-state) { grid-column: 1 / -1; }
 .public-body .empty-state { background: var(--gov-surface); border-radius: var(--gov-radius); }
 .public-body .page-heading { padding-block: clamp(var(--gov-space-8), 4vw, var(--gov-space-12)); background: var(--gov-surface); }
@@ -4906,6 +4912,10 @@ a.panel:focus-visible {
 .public-body .catalog-comparison .catalog-record:focus-visible { box-shadow: none; }
 .public-body .catalog-meta { font-size: var(--gov-text-sm); color: var(--gov-muted); margin-bottom: var(--gov-space-5); }
 .public-body .catalog-meta strong { color: var(--gov-ink); }
+.public-body .catalog-summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--gov-space-2) var(--gov-space-6); margin-bottom: var(--gov-space-5); }
+.public-body .catalog-summary .catalog-meta { margin: 0; }
+.catalog-record-body { display: flex; flex: 1; flex-direction: column; }
+.public-body .catalog-record-head > :first-child { margin-top: 0; }
 .public-body .detail-panel { padding: clamp(var(--gov-space-5), 3vw, var(--gov-space-10)); }
 .public-body .detail-grid { gap: var(--gov-space-6) var(--gov-space-8); margin-block: var(--gov-space-6); }
 .public-body .detail-grid dt { color: var(--gov-muted); font-weight: var(--gov-font-medium); font-size: var(--gov-text-sm); }
@@ -4913,14 +4923,14 @@ a.panel:focus-visible {
 .public-body .detail-grid > .detail-field-wide { padding-top: var(--gov-space-6); }
 .public-body .detail-prose { max-width: 70ch; line-height: var(--gov-leading-relaxed); }
 .public-body .public-prose { max-width: 76ch; margin-inline: 0; line-height: var(--gov-leading-relaxed); }
+.public-body .public-prose > :first-child { margin-top: 0; }
 .public-body .institutional-callout { background: var(--gov-surface); border-radius: var(--gov-radius-lg); }
 @media (min-width: 768px) {
   .catalog-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .catalog-comparison .catalog-record { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr) minmax(0, 2fr); column-gap: var(--gov-space-8); align-items: start; }
-  .catalog-comparison .catalog-record .service-type { grid-column: 1; grid-row: 1 / span 3; }
-  .catalog-comparison .catalog-record h2 { grid-column: 2; grid-row: 1 / span 3; margin: 0; }
-  .catalog-comparison .catalog-record p { grid-column: 3; margin-bottom: var(--gov-space-2); }
-  .catalog-comparison .catalog-record .card-link { grid-column: 3; margin-top: var(--gov-space-2); border: 0; padding-top: 0; justify-content: flex-start; }
+  .catalog-comparison .catalog-record { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: var(--gov-space-8); align-items: start; }
+  .catalog-comparison .catalog-record h2 { margin-bottom: 0; }
+  .catalog-comparison .catalog-record p { margin-bottom: var(--gov-space-2); }
+  .catalog-comparison .catalog-record .card-link { margin-top: var(--gov-space-2); border: 0; padding-top: 0; justify-content: flex-start; }
 }
 @media (min-width: 1024px) {
   .public-introduction-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: clamp(var(--gov-space-8), 4vw, 4rem); }
@@ -4928,16 +4938,10 @@ a.panel:focus-visible {
 @media (min-width: 1280px) {
   .catalog-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-/* Desktop: the menu is always open; it sits on its own row below the brand until everything fits on one. */
+/* Desktop: the menu is always open, on its own row below the brand and tools, inside the content width. */
 @media (min-width: 1024px) {
   .public-navigation-list { flex-direction: row; flex-wrap: wrap; align-items: center; padding-top: var(--gov-space-2); }
   .public-navigation-toggle { display: none; }
-}
-@media (min-width: 1536px) {
-  .public-navigation > .page-container { max-width: 90rem; flex-wrap: nowrap; gap: var(--gov-space-4); }
-  .public-navigation-links { width: auto; margin-inline-start: auto; }
-  .public-navigation-list { flex-wrap: nowrap; padding: 0; border: 0; }
-  .public-header-tools { order: 1; margin: 0; }
 }
 @media (max-width: 767.98px) {
   .public-summary { border-inline-start: 0; border-top: 1px solid var(--gov-border); padding-inline: 0; }

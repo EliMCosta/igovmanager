@@ -67,10 +67,19 @@ const AxeBuilder = require('@axe-core/playwright').default;
                 await expect(page.locator('#publicNav')).toBeVisible();
                 await expect(page.locator('.public-navigation-toggle')).toBeHidden();
               }
-              if (width >= 1536) {
+              if (width >= 1024) {
                 const rows = await page.locator('.public-navigation-list > li').evaluateAll(items => new Set(items.map(el => Math.round(el.getBoundingClientRect().y))).size);
                 expect(rows).toBe(1);
+                const header = await page.locator('.public-navigation > .page-container').boundingBox();
+                const main = await page.locator('main .page-container').first().boundingBox();
+                expect(Math.abs(header.x - main.x)).toBeLessThan(1);
+                expect(Math.abs(header.width - main.width)).toBeLessThan(1);
               }
+              // The brand shares its row with the tools, and no empty scrollbar gutter shows beside the header.
+              const brand = await page.locator('.public-brand').boundingBox();
+              const management = await page.locator('.public-management-link').boundingBox();
+              expect(management.y).toBeLessThan(brand.y + brand.height);
+              expect(await page.evaluate(() => document.documentElement.clientWidth - document.documentElement.scrollWidth)).toBeLessThan(1);
               await expect(page.getByRole('search')).toBeVisible();
               await expect(page.getByRole('search').locator('input[name=q]')).toBeVisible();
               if (width >= 1024) {

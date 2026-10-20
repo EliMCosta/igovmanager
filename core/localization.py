@@ -110,11 +110,12 @@ def format_money(value, currency=None):
     if value in (None, ""):
         return "—"
     number = Decimal(str(value))
+    # A blank currency leaves the pattern's separator behind (pt_BR "¤ #,##0.00" gives "\xa01,00").
     return format_currency(
         number,
         currency or organization_settings().currency,
         locale=(translation.get_language() or "en").replace("-", "_"),
-    )
+    ).strip()
 
 
 localized_money = lazy(format_money, str)

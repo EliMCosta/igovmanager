@@ -133,14 +133,14 @@ def home(request: HttpRequest) -> HttpResponse:
     return _cache_response(request, render(request, "public/home.html", context))
 
 
-def resource_list(request: HttpRequest, resource_type: str, title: str) -> HttpResponse:
+def resource_list(request: HttpRequest, resource_type: str, title: str, description: str) -> HttpResponse:
     snapshots = published_snapshots(resource_type)
     query = _public_query(request)
     if query is None:
         return _invalid_search_response(
             request,
             "public/resource_list.html",
-            {"resource_type": resource_type, "title": title},
+            {"resource_type": resource_type, "title": title, "description": description},
         )
     snapshots, truncated = _search_snapshots(snapshots, query)
     page = Paginator(snapshots, 12).get_page(request.GET.get("page"))
@@ -156,6 +156,7 @@ def resource_list(request: HttpRequest, resource_type: str, title: str) -> HttpR
                 "page": page,
                 "resource_type": resource_type,
                 "title": title,
+                "description": description,
                 "query": query,
                 "open_data": next(
                     (key for key, value in OPEN_DATA_RESOURCES.items() if value == resource_type), None
@@ -166,27 +167,59 @@ def resource_list(request: HttpRequest, resource_type: str, title: str) -> HttpR
 
 
 def services(request: HttpRequest) -> HttpResponse:
-    return resource_list(request, PublicationResource.SERVICE, gettext("Service catalog"))
+    return resource_list(
+        request,
+        PublicationResource.SERVICE,
+        gettext("Service catalog"),
+        gettext(
+            "IT services the organization offers, with their audience, availability and how to request them."
+        ),
+    )
 
 
 def processes(request: HttpRequest) -> HttpResponse:
-    return resource_list(request, PublicationResource.PROCESS, gettext("Catalog of IT processes"))
+    return resource_list(
+        request,
+        PublicationResource.PROCESS,
+        gettext("Catalog of IT processes"),
+        gettext("How IT work is organized: each process with its purpose and category."),
+    )
 
 
 def suppliers(request: HttpRequest) -> HttpResponse:
-    return resource_list(request, PublicationResource.SUPPLIER, gettext("Suppliers"))
+    return resource_list(
+        request,
+        PublicationResource.SUPPLIER,
+        gettext("Suppliers"),
+        gettext("Companies that provide IT goods and services, with their tax identifier and status."),
+    )
 
 
 def contracts(request: HttpRequest) -> HttpResponse:
-    return resource_list(request, PublicationResource.CONTRACT, gettext("Contracts"))
+    return resource_list(
+        request,
+        PublicationResource.CONTRACT,
+        gettext("Contracts"),
+        gettext("IT contracts with their supplier, object and term."),
+    )
 
 
 def planning(request: HttpRequest) -> HttpResponse:
-    return resource_list(request, PublicationResource.PLAN, gettext("IT planning"))
+    return resource_list(
+        request,
+        PublicationResource.PLAN,
+        gettext("IT planning"),
+        gettext("Approved IT plans with their scope and validity period."),
+    )
 
 
 def pages(request: HttpRequest) -> HttpResponse:
-    return resource_list(request, PublicationResource.PAGE, gettext("Institutional pages"))
+    return resource_list(
+        request,
+        PublicationResource.PAGE,
+        gettext("Institutional pages"),
+        gettext("What the organization publishes about how it governs ICT."),
+    )
 
 
 def _public_guiding_document_snapshots():
