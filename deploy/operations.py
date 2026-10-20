@@ -22,6 +22,7 @@ from dotenv import dotenv_values
 
 ROOT = Path(__file__).resolve().parent.parent
 DIGEST = re.compile(r"^.+@sha256:[0-9a-f]{64}$")
+DEFAULT_SUBNET = "10.89.240.0/24"  # compose.yml default
 
 
 def atomic_json(path, value):
@@ -87,6 +88,14 @@ class Operations:
         self.state = self.directory / f"{self.project}-operations.json"
         self.image = self.env.get("GOVTIC_IMAGE", "")
         self.maintenance = False
+        # Scheduled recovery sets and drills are opt-in; upgrades always keep their rollback set.
+        self.backups = self.env.get("BACKUP_ENABLED", "false").lower() == "true"
+        self.engine = self.env.get("CONTAINER_ENGINE") or ("podman" if shutil.which("podman") else "docker")
+        if self.engine not in {"podman", "docker"}:
+            raise ValueError("CONTAINER_ENGINE must be podman or docker")
+        if self.engine == "docker":
+            # Docker has no k8s-file driver; json-file takes the same max-size option.
+            self.env.setdefault("LOG_DRIVER", "json-file")
 
     def run(self, args, *, input=None, stdin=None, output=None, timeout=None):
         result = subprocess.run(
@@ -107,19 +116,15 @@ class Operations:
             )
         return result.stdout or b""
 
-    def compose(self, *args, **kwargs):
-        command = [
-            "podman-compose",
-            "--profile",
-            "operations",
-            "--env-file",
-            str(self.env_file),
-            "-p",
-            self.project,
-        ]
+    def compose_command(self):
+        command = ["podman-compose"] if self.engine == "podman" else ["docker", "compose"]
+        command += ["--profile", "operations", "--env-file", str(self.env_file), "-p", self.project]
         for path in self.files:
             command += ["-f", str(path)]
-        return self.run([*command, *args], **kwargs)
+        return command
+
+    def compose(self, *args, **kwargs):
+        return self.run([*self.compose_command(), *args], **kwargs)
 
     def app(self, *args, owner=False, mounts=(), **kwargs):
         command = ["run", "--rm", "--no-deps", "-T"]
@@ -155,13 +160,20 @@ class Operations:
         ids = (
             self.run(
                 [
-                    "podman",
+                    self.engine,
                     "ps",
                     "-a",
                     "--filter",
-                    f"label=io.podman.compose.project={self.project}",
+                    # podman-compose also sets the Docker Compose labels.
+                    f"label=com.docker.compose.project={self.project}",
                     "--filter",
-                    f"label=io.podman.compose.service={service}",
+                    f"label=com.docker.compose.service={service}",
+                    # Docker labels `compose run` containers with the service too; podman-compose sets no oneoff.
+                    *(
+                        ["--filter", "label=com.docker.compose.oneoff=False"]
+                        if self.engine == "docker"
+                        else []
+                    ),
                     "--format",
                     "{{.ID}}",
                 ]
@@ -169,7 +181,10 @@ class Operations:
             .decode()
             .split()
         )
-        return json.loads(self.run(["podman", "inspect", ids[0]]))[0] if ids else None
+        return json.loads(self.run([self.engine, "inspect", ids[0]]))[0] if ids else None
+
+    def image_id(self, reference):
+        return json.loads(self.run([self.engine, "image", "inspect", reference]))[0]["Id"]
 
     def running(self):
         return [
@@ -192,10 +207,7 @@ class Operations:
             self.compose("up", "-d", "--no-build", "--no-deps", "--force-recreate", service)
             if service in {"web", "worker"}:
                 self.wait_healthy(service)
-                expected = json.loads(self.run(["podman", "image", "inspect", self.env["GOVTIC_IMAGE"]]))[0][
-                    "Id"
-                ]
-                if self.inspect(service)["Image"] != expected:
+                if self.inspect(service)["Image"] != self.image_id(self.env["GOVTIC_IMAGE"]):
                     raise RuntimeError(f"{service} is not running the selected immutable image")
 
     def wait_healthy(self, service):
@@ -209,9 +221,9 @@ class Operations:
     def preflight(self, *, offline=False):
         if not DIGEST.fullmatch(self.image):
             raise ValueError("GOVTIC_IMAGE must use an immutable digest")
-        if not self.env.get("BACKUP_CONFIG_PATHS"):
+        if self.backups and not self.env.get("BACKUP_CONFIG_PATHS"):
             raise ValueError("BACKUP_CONFIG_PATHS must list the external recovery configuration")
-        self.run(["podman", "image", "inspect", self.image])
+        self.run([self.engine, "image", "inspect", self.image])
         self.app("manage.py", "production_check", *(["--offline"] if offline else []))
 
     @contextlib.contextmanager
@@ -228,7 +240,11 @@ class Operations:
 
     def configuration(self, destination):
         paths = [self.env_file, *self.files, ROOT / "nginx", ROOT / "deploy"]
-        paths += [Path(value).resolve() for value in self.env["BACKUP_CONFIG_PATHS"].split(os.pathsep)]
+        paths += [
+            Path(value).resolve()
+            for value in self.env.get("BACKUP_CONFIG_PATHS", "").split(os.pathsep)
+            if value
+        ]
         with tarfile.open(destination, "w") as archive:
             for index, path in enumerate(paths):
                 if not path.exists():
@@ -248,10 +264,7 @@ class Operations:
         self.preflight()
         running = self.running()
         actual = self.inspect("web")
-        if (
-            actual
-            and actual["Image"] != json.loads(self.run(["podman", "image", "inspect", self.image]))[0]["Id"]
-        ):
+        if actual and actual["Image"] != self.image_id(self.image):
             raise ValueError("Configured image does not match the installed release")
         name = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ") + "-" + os.urandom(3).hex()
         target = self.directory / f".partial-{name}"
@@ -359,7 +372,7 @@ class Operations:
         bundle, manifest = self.load(reference)
         if self.image != manifest["image"]:
             raise ValueError("Set GOVTIC_IMAGE to the backup's immutable image before restoration")
-        self.run(["podman", "image", "inspect", self.image])
+        self.run([self.engine, "image", "inspect", self.image])
         target_version = int(self.psql("SHOW server_version_num"))
         source_major, target_major = manifest["postgres_version"] // 10000, target_version // 10000
         if source_major != target_major and (not allow_major_upgrade or target_major < source_major):
@@ -455,17 +468,7 @@ class Operations:
 
     def restore_database(self, stream, owner, database):
         command = [
-            "podman-compose",
-            "--profile",
-            "operations",
-            "--env-file",
-            str(self.env_file),
-            "-p",
-            self.project,
-        ]
-        for path in self.files:
-            command += ["-f", str(path)]
-        command += [
+            *self.compose_command(),
             "exec",
             "-T",
             "postgres",
@@ -515,7 +518,7 @@ class Operations:
     def upgrade(self, candidate):
         if not DIGEST.fullmatch(candidate) or candidate == self.image:
             raise ValueError("Supply a different immutable candidate image")
-        self.run(["podman", "image", "inspect", candidate])
+        self.run([self.engine, "image", "inspect", candidate])
         # The 2026-09-24 and 2026-10-20 releases replaced the migration history; older databases cannot migrate.
         if self.psql(
             "SELECT 1 FROM django_migrations WHERE (app, name) IN ("
@@ -533,7 +536,7 @@ class Operations:
             self.env["GOVTIC_IMAGE"] = previous
         # Keep a named local reference and a retention-exempt recovery set.
         # Operators retire older rollback points explicitly after acceptance.
-        self.run(["podman", "tag", previous, f"localhost/govtic-rollback-{self.project}:previous"])
+        self.run([self.engine, "tag", previous, f"localhost/govtic-rollback-{self.project}:previous"])
         recovery = self.backup(resume=False, rollback=True)
         atomic_json(
             self.state,
@@ -572,11 +575,17 @@ class Operations:
         target = Operations(target_file)
         if target.project == self.project or not target.project.endswith("-drill"):
             raise ValueError("Recovery project must be distinct and end in -drill")
+        if target.env.get("GOVTIC_SUBNET", DEFAULT_SUBNET) == self.env.get("GOVTIC_SUBNET", DEFAULT_SUBNET):
+            raise ValueError("Drill GOVTIC_SUBNET must differ from production's")
         config = yaml.safe_load(target.compose("config"))
         if not config.get("networks", {}).get("default", {}).get("internal"):
             raise ValueError("Drill network must be internal to block production integration side effects")
-        for volume in config.get("volumes", {}).values():
-            if volume and (volume.get("external") or volume.get("name")):
+        for key, volume in config.get("volumes", {}).items():
+            # Docker Compose names every project volume PROJECT_KEY in its resolved config.
+            if volume and (
+                volume.get("external")
+                or volume.get("name", f"{target.project}_{key}") != f"{target.project}_{key}"
+            ):
                 raise ValueError("Drill volumes must be isolated project-owned volumes")
         for service in config["services"].values():
             for mount in service.get("volumes", []):
@@ -648,6 +657,8 @@ def main():
     args = parser.parse_args()
     os.umask(0o077)
     ops = Operations(args.env_file)
+    if args.action in {"backup", "drill"} and not ops.backups:
+        raise ValueError("Backups are disabled; set BACKUP_ENABLED=true to enable recovery sets and drills")
     try:
         with ops.lock():
             if args.action == "backup":

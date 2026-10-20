@@ -121,9 +121,14 @@ services:
     # Reachable only by Caddy, which runs on the host network.
     ports:
       - "127.0.0.1:${TESTBED_PROXY_PORT:-8080}:8080"
+    environment:
+      # Caddy is the only client: take each tester's address from its X-Forwarded-For.
+      # ponytail: trusts Podman's default 10.x networks; pin a subnet if the VM uses another range.
+      GOVTIC_SUBNET: 10.0.0.0/8
+      UPSTREAM_PROXY_CIDR: 10.0.0.0/8
     volumes:
       - ./deploy/acceptance/nginx.conf:/etc/nginx/conf.d/default.conf:ro,z
-      - ./deploy/testbed/nginx-real-ip.conf:/etc/nginx/conf.d/real-ip.conf:ro,z
+      - ./nginx/real_ip.conf.template:/etc/nginx/templates/real_ip.conf.template:ro,z
       - ./nginx/proxy_locations.inc:/etc/nginx/conf.d/proxy_locations.inc:ro,z
       - testbed_static_data:/app/staticfiles:ro
       - testbed_nginx_cache:/var/cache/nginx/govtic

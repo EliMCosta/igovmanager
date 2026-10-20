@@ -13,7 +13,7 @@ podman compose --env-file /etc/govtic/production.env -f compose.yml ps
 podman compose --env-file /etc/govtic/production.env -f compose.yml logs --tail=100 web worker proxy
 ```
 
-Add the TLS/integration overlays actually deployed. Acceptance uses `-f compose.acceptance.yml`. Do not mix its fixtures or project with production.
+With Docker, use `docker compose` with the same arguments. Add the TLS/integration overlays actually deployed. Acceptance uses `-f compose.acceptance.yml`. Do not mix its fixtures or project with production.
 
 ## Startup and authentication
 
@@ -54,7 +54,7 @@ For telemetry gaps, verify process configuration, collector HTTPS/headers/CA, re
 
 A failed restore/upgrade may deliberately leave proxy/web/worker stopped. Inspect the protected `BACKUP_DIR/PROJECT-operations.json`, selected image, set manifest, and operation logs. Resume only through a verified [recovery procedure](backup-recovery.md), preserving configuration/keys. Do not manually open traffic on a partially restored combination.
 
-When disk space is low, inspect database/WAL growth, private media (local volume only; bucket capacity is managed on the object store), `BACKUP_DIR/sets` and `BACKUP_DIR/rollback`, retained images, and leftover `.partial-*` directories from interrupted captures. Do not delete rollback images or sets, the only recovery copy, or unrelated Podman volumes to clear space. The [backup guide](backup-recovery.md) explains local set retention and recovery custody.
+When disk space is low, inspect database/WAL growth, private media (local volume only; bucket capacity is managed on the object store), `BACKUP_DIR/sets` and `BACKUP_DIR/rollback`, retained images, and leftover `.partial-*` directories from interrupted captures. Do not delete rollback images or sets, the only recovery copy, or unrelated container volumes to clear space. The [backup guide](backup-recovery.md) explains local set retention and recovery custody.
 
 ## Test infrastructure
 

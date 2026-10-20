@@ -23,7 +23,7 @@ These values are consumed by web, worker, and application management commands.
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,testserver`; Compose omits testserver | Comma-separated hosts; production requires explicit real hosts. |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | Empty | Complete trusted origins; production checks require HTTPS origins. |
 | `DJANGO_SECURE_SSL_REDIRECT` | `not DEBUG`; Compose fallback `false` | Require HTTPS after correct trusted forwarding. Example production file sets true. |
-| `AUTH_TRUSTED_PROXY_CIDRS` | Empty; required by production Compose | Immediate peers trusted for authentication-throttle `X-Real-IP`; not Nginx/proto trust configuration. |
+| `AUTH_TRUSTED_PROXY_CIDRS` | Empty; required by production Compose | Immediate peers trusted for authentication-throttle `X-Real-IP`: the GovTIC Nginx container, so set it to `GOVTIC_SUBNET`. Not Nginx/proto trust configuration. |
 | `TZ` | `UTC` | Django timezone; set the organization's zone. Host systemd schedules use the host timezone. |
 | `PRIVATE_MEDIA_ROOT` | Repository `private-media`; Compose fixes `/app/private-media` | Private evidence/report files; must be writable and backed up. Unused when `MEDIA_S3_BUCKET` is set. |
 | `MEDIA_S3_BUCKET` | Empty (filesystem storage) | Non-empty switches private media to S3-compatible object storage; backups then exclude media. |
@@ -120,7 +120,7 @@ Web, worker, and host monitoring/operations use [telemetry](../../core/telemetry
 
 | Variable | Default / requirement | Purpose |
 | --- | --- | --- |
-| `OTEL_SDK_DISABLED` | Application `true`; production Compose `false` | Enable/disable exporters; production check requires false. |
+| `OTEL_SDK_DISABLED` | `true` | Set `false` to export telemetry to an OTLP collector (recommended); the production check then validates the endpoint settings below. |
 | `OTEL_SERVICE_NAME` | `govtic` | Service identity; process kind is added by the implementation. |
 | `OTEL_RESOURCE_ATTRIBUTES` | Empty in Compose | Resource labels, e.g. `deployment.environment.name=production`. |
 | `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf`; fixed in Compose | Only HTTP/protobuf accepted. |
@@ -145,14 +145,20 @@ Exporter timeouts/queues and privacy filtering are implementation-controlled. Do
 | --- | --- | --- |
 | `GOVTIC_ENV_FILE` | Operations CLI: repository `.env`; monitor: `/etc/govtic/production.env` | Host protected dotenv file; set explicitly in production. CLI `--env-file` takes precedence. |
 | `COMPOSE_PROJECT_NAME` | Operations `govtic` | Shared project identity for deployment and recovery; drills use a distinct `-drill` project. |
-| `COMPOSE_FILE` | Operations `compose.yml`; example adds TLS | Colon-separated base/overlay files, resolved by host operations. |
+| `COMPOSE_FILE` | Operations `compose.yml` | Colon-separated base/overlay files, resolved by host operations; add `compose.tls.yml` when GovTIC Nginx owns TLS. |
+| `CONTAINER_ENGINE` | `podman` when installed, else `docker` | Host operations drive `podman-compose` or `docker compose`. |
+| `LOG_DRIVER` | Compose `k8s-file`; operations use `json-file` with Docker | Container log driver; set `json-file` when running `docker compose` by hand. |
 | `GOVTIC_IMAGE` | Required immutable digest | Application image for web, worker, maintenance, and backup manifest identity. |
 | `POSTGRES_IMAGE`, `NGINX_IMAGE` | Reviewed digest defaults in compose.yml | Infrastructure images; choose reviewed digests and coordinate database major changes. |
-| `HTTP_PORT` | Compose `8084`; example file `80` | Host HTTP port → proxy 8080; base mapping is not loopback-only. |
+| `HTTP_BIND` | `127.0.0.1` | Host address the proxy HTTP port is published on: loopback for a reverse proxy on the same host, the server address (plus a firewall rule) for one on another server, `0.0.0.0` with the TLS overlay. |
+| `HTTP_PORT` | `8084` | Host HTTP port → proxy 8080. |
+| `UPSTREAM_PROXY_CIDR` | `10.89.240.0/24` | Extra peer whose `X-Forwarded-For` GovTIC Nginx trusts, besides `GOVTIC_SUBNET`: a remote reverse proxy reached through Docker, which keeps its own address. |
+| `GOVTIC_SUBNET` | `10.89.240.0/24` | Fixed subnet of the Compose network; GovTIC Nginx trusts `X-Forwarded-For` from it (published-port traffic arrives from inside it). Change it if it overlaps another network; drill projects need a different one. |
 | `HTTPS_PORT` | `443` | TLS-overlay host port → proxy 8443. |
 | `TLS_CERT_PATH`, `TLS_KEY_PATH` | Required by TLS overlay | Host certificate and **secret key** mounts; unused for corporate termination. |
+| `BACKUP_ENABLED` | `false` | Opt-in for recovery sets and drills: `backup` and `drill` refuse to run and the monitor omits their age while it is off. Upgrades still capture their rollback set. |
 | `BACKUP_DIR` | Repository `backups` | Restricted recovery sets (`sets/`, `rollback/`) protected by enterprise backup software, plus operation state. |
-| `BACKUP_CONFIG_PATHS` | Required for production recovery | Colon-separated extra configuration/certificate/secret paths; symlinks rejected. |
+| `BACKUP_CONFIG_PATHS` | Required when `BACKUP_ENABLED=true` | Colon-separated extra configuration/certificate/secret paths; symlinks rejected. Upgrade rollback sets include them as well, so set it even with backups off. |
 | `GOVTIC_PUBLIC_URL` | Required by host monitor | Public HTTPS endpoint for checks; the application also uses it for e-mail links. |
 | `GOVTIC_DRILL_ENV_FILE` | Required for drill | Separate isolated destination's protected configuration. |
 | `CONFIRM_RESTORE` | Unset; must equal target project | Explicit restore/rollback authorization; supply per invocation. |

@@ -96,4 +96,4 @@ Authenticated API documentation is at `/api/v1/docs/`. Keep `spectacular --valid
 
 Operational regressions live in `tests/integration/test_production_readiness.py` and `tests/audit/test_production_postgres.py`. Run the latter only on disposable PostgreSQL: it creates a temporary role and tests allowed INSERT, denied UPDATE/DELETE/TRUNCATE/DDL, and audit-chain concurrency. Historical migration models remain uninstrumented; active audited models use transactions for normal and bulk writes.
 
-OpenTelemetry is disabled by default in development (`OTEL_SDK_DISABLED=true`). Production requires enabled telemetry and valid HTTPS configuration. Test exporters against an isolated collector, including collector outages, payload privacy, and multiple Gunicorn worker initialization.
+OpenTelemetry is disabled by default in development (`OTEL_SDK_DISABLED=true`). Production may leave it off; when enabled, the production check requires a valid HTTPS collector configuration. Test exporters against an isolated collector, including collector outages, payload privacy, and multiple Gunicorn worker initialization.

@@ -1,0 +1,11 @@
+# Rendered by the nginx image (envsubst) into conf.d/real_ip.conf, included at http level.
+# Requests from the reverse proxy carry the client address in X-Forwarded-For; rate limits,
+# access logs and the X-Real-IP sent to Django then use the client, not the proxy.
+# Published-port traffic arrives from inside the Compose subnet (rootless Podman's port
+# forwarder, Docker's userland proxy); a remote proxy reached through Docker's NAT keeps its
+# own address, set in UPSTREAM_PROXY_CIDR. Restrict the published port to the proxy.
+# ponytail: one extra range; add another set_real_ip_from line for several proxies.
+set_real_ip_from ${GOVTIC_SUBNET};
+set_real_ip_from ${UPSTREAM_PROXY_CIDR};
+real_ip_header X-Forwarded-For;
+real_ip_recursive on;

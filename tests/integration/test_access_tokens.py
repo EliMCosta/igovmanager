@@ -171,6 +171,7 @@ def test_people_manage_only_their_own_mcp_keys(client, user_factory):
     user, other = user_factory(role=Role.VIEWER), user_factory(role=Role.VIEWER)
     client.force_login(user)
     url = reverse("management:my-mcp-keys")
+    GovernanceSettings.objects.update_or_create(singleton=1, defaults={"mcp_enabled": False})
     assert client.get(url).context["form"] is None
     assert client.post(url, {"name": "laptop", "days": 30}).status_code == 403
     GovernanceSettings.objects.update_or_create(singleton=1, defaults={"mcp_enabled": True})
@@ -222,3 +223,33 @@ def test_resubmitting_the_new_key_form_issues_no_second_key(client, user_factory
     assert client.post(url, data).status_code == 200
     assert client.post(url, data).status_code == 302
     assert list(AccessToken.objects.filter(user=user).values_list("key_id", flat=True)) == [data["key_id"]]
+
+
+def test_mcp_access_is_on_by_default():
+    GovernanceSettings.objects.filter(singleton=1).delete()
+    assert GovernanceSettings.load().mcp_enabled
+
+
+def test_mcp_migration_turns_access_on_once_with_audit_unless_switched_off():
+    from importlib import import_module
+
+    from django.db import connection
+    from django.db.migrations.loader import MigrationLoader
+
+    enable_mcp = import_module("core.migrations.0004_mcp_enabled_by_default").enable_mcp
+    # Historical models, as inside the migration: their writes are not audited.
+    apps = MigrationLoader(connection).project_state(("core", "0004_mcp_enabled_by_default")).apps
+    rows = apps.get_model("core", "GovernanceSettings").objects
+    pk = GovernanceSettings.load().pk
+    rows.filter(pk=pk).update(mcp_enabled=False)
+    enable_mcp(apps, None)
+    assert GovernanceSettings.objects.get(pk=pk).mcp_enabled
+    event = AuditEvent.objects.latest("id")
+    assert (event.object_type, event.before, event.after) == (
+        "core.governancesettings",
+        {"mcp_enabled": False},
+        {"mcp_enabled": True},
+    )
+    GovernanceSettings.objects.filter(pk=pk).update(mcp_enabled=False)  # audited, as the settings page
+    enable_mcp(apps, None)
+    assert not GovernanceSettings.objects.get(pk=pk).mcp_enabled

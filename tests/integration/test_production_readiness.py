@@ -468,3 +468,41 @@ def test_start_recreates_containers_and_verifies_selected_image_before_ingress(
         assert [call.args[-1] for call in ops.compose.call_args_list] == ["web", "worker", "proxy"]
     for call in ops.compose.call_args_list:
         assert "--force-recreate" in call.args and "--no-deps" in call.args
+
+
+@pytest.mark.parametrize(
+    ("engine", "compose", "log_driver"),
+    [("podman", ["podman-compose"], None), ("docker", ["docker", "compose"], "json-file")],
+)
+def test_operations_drive_podman_or_docker(tmp_path, monkeypatch, engine, compose, log_driver):
+    monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "work"))
+    monkeypatch.delenv("LOG_DRIVER", raising=False)
+    env_file = tmp_path / "env"
+    env_file.write_text(f"COMPOSE_PROJECT_NAME=engine-test\nCONTAINER_ENGINE={engine}\n")
+    env_file.chmod(0o600)
+    ops = Operations(env_file)
+    assert ops.compose_command()[: len(compose)] == compose
+    assert ops.env.get("LOG_DRIVER") == log_driver
+    ops.run = Mock(return_value=b"")
+    assert ops.inspect("web") is None
+    command = ops.run.call_args.args[0]
+    assert command[0] == engine
+    assert "label=com.docker.compose.project=engine-test" in command
+    assert "label=com.docker.compose.service=web" in command
+
+
+@pytest.mark.parametrize("action", ["backup", "drill"])
+def test_scheduled_backups_and_drills_are_off_by_default(tmp_path, monkeypatch, action):
+    from deploy import operations
+
+    monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "work"))
+    monkeypatch.delenv("BACKUP_ENABLED", raising=False)
+    env_file = tmp_path / "env"
+    env_file.write_text("COMPOSE_PROJECT_NAME=backup-test\n")
+    env_file.chmod(0o600)
+    monkeypatch.setattr("sys.argv", ["operations", "--env-file", str(env_file), action])
+    with patch.object(Operations, "backup") as backup, patch.object(Operations, "drill") as drill:
+        with pytest.raises(ValueError, match="BACKUP_ENABLED"):
+            operations.main()
+    backup.assert_not_called()
+    drill.assert_not_called()

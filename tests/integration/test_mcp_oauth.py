@@ -122,6 +122,7 @@ def test_denied_consent_goes_back_to_the_client_but_bad_requests_do_not(client, 
     assert bad.status_code == 400 and not bad.has_header("Location")
     assert client.get(url, base).status_code == 400
     pkce = {**base, "code_challenge": CHALLENGE, "code_challenge_method": "S256"}
+    GovernanceSettings.objects.update_or_create(singleton=1, defaults={"mcp_enabled": False})
     assert "MCP access is turned off" in client.get(url, pkce).content.decode()
     assert client.get(url, {**pkce, "redirect_uri": "http://127.0.0.1:1/other"}).status_code == 400
     query = "&".join(f"{key}={value}" for key, value in pkce.items())

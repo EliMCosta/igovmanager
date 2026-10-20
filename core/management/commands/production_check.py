@@ -61,8 +61,6 @@ class Command(BaseCommand):
             validate_configuration()
         except Exception as exc:
             errors.append(str(exc))
-        if os.getenv("OTEL_SDK_DISABLED", "true").lower() != "false":
-            errors.append("Production requires OTEL_SDK_DISABLED=false")
         if not options["offline"]:
             bucket = getattr(settings, "MEDIA_S3_BUCKET", "")
             for path in (settings.STATIC_ROOT,) if bucket else (settings.MEDIA_ROOT, settings.STATIC_ROOT):

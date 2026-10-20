@@ -6,7 +6,7 @@ GovTIC exposes its REST API to AI assistants (Claude, Cursor, VS Code and other 
 
 ## Enabling and connecting
 
-1. A user administrator turns MCP access on in **Settings → API and MCP access**. It is off by default; while it is off, existing keys are refused.
+1. MCP access is on by default. A user administrator can turn it off in **Settings → API and MCP access**; while it is off, existing keys are refused.
 2. Each person creates a key in **My MCP keys** (account menu). They give it a name, an expiry (7, 30 or 90 days) and, only if the assistant must create or update records, **Allow changes**. A person can hold at most five active keys. Superusers and service accounts cannot have MCP keys.
 3. The key is shown once, together with ready-to-copy client settings:
 

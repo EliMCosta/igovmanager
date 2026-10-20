@@ -12,7 +12,7 @@ GovTIC is an open ICT governance platform for organizations, built with Django a
 
 ## Stack and capabilities
 
-Python 3.13/3.14, Django 5.2, Django REST Framework, PostgreSQL 15, Gunicorn, Nginx, Tailwind CSS, locally bundled JavaScript, and rootless Podman. Web and worker run separately; the durable queue uses PostgreSQL without an external broker.
+Python 3.13/3.14, Django 5.2, Django REST Framework, PostgreSQL 15, Gunicorn, Nginx, Tailwind CSS, locally bundled JavaScript, and Podman or Docker Compose. Web and worker run separately; the durable queue uses PostgreSQL without an external broker.
 
 Capabilities include versioned institutional documents and plans; enterprise architecture and dependency topology; SCF assurance, risks, and evidence; contracts and service oversight; projects and tasks; independent editorial publication; immutable audit; and GLPI 10/11 integration. See [architecture](docs/architecture/README.md), [user stories](docs/architecture/user-stories.md), and [workflow diagrams](docs/workflows/README.md) for implemented behavior and boundaries.
 

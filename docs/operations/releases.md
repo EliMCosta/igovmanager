@@ -21,6 +21,27 @@ Regional defaults are neutral: `TZ` defaults to `UTC` (it was `America/Sao_Paulo
 For PostgreSQL major upgrades, create another project and empty volume, then use `restore SET_PATH --allow-major-upgrade`; downgrade is refused. Revalidate extensions, permissions, data, and performance before switching traffic. Never attach the new major image to the old physical volume.
 
 
+## Client addresses, loopback port and fixed subnet
+
+From 2026-10-20, update the environment file before upgrading, from the [reverse proxy table](deployment.md#5-reverse-proxy-and-client-addresses):
+
+- The HTTP port is published on `HTTP_BIND`, `127.0.0.1` by default. A reverse proxy on another server needs `HTTP_BIND=SERVER_IP`, and the TLS overlay `HTTP_BIND=0.0.0.0`; without it they stop reaching GovTIC.
+- Set `GOVTIC_SUBNET`, `AUTH_TRUSTED_PROXY_CIDRS` (the same value) and, with Docker and a remote proxy, `UPSTREAM_PROXY_CIDR`.
+
+Compose keeps an existing network, so the fixed subnet applies only once the network is recreated. Until then Nginx and Django do not recognise their peers and every user shares one login-throttle limit. After the upgrade, in a maintenance window (volumes are kept):
+
+```bash
+podman compose --env-file /etc/govtic/production.env -f compose.yml down
+podman compose --env-file /etc/govtic/production.env -f compose.yml up -d
+podman network inspect govtic_default | grep -i subnet   # must show GOVTIC_SUBNET
+```
+
+Add `-f compose.tls.yml` with the TLS overlay; use `docker compose` and `docker network inspect` with Docker. Then check that the `client` field of the proxy access log shows user addresses.
+
+## MCP access on by default
+
+From 2026-10-20, MCP access is on by default, and migration `core.0004` turns it on once in existing installations, recording the change in the audit trail. An installation where an administrator had switched it off keeps it off. Keys stay personal, expire, and are read-only unless **Allow changes** is ticked. An administrator who does not want assistants connecting turns it off again in **Settings → API and MCP access** after upgrading.
+
 ## Read inheritance and one read rule per page
 
 From 2026-09-26, an assignment at a unit also reads every unit below it; other actions still need an assignment at the unit itself or a global one. Before upgrading, review assignments made at units that have subordinate units, because they gain read access to the whole subtree. List them in the Django shell with `RoleAssignment.objects.filter(unit__children__isnull=False).distinct()`.

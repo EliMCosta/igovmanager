@@ -2007,7 +2007,7 @@ class GovernanceSettings(ImmutableIdentityModel):
     )
     alert_days = models.JSONField(default=default_alert_days, verbose_name=gettext_lazy("Alert days"))
     mcp_enabled = models.BooleanField(
-        default=False,
+        default=True,
         verbose_name=gettext_lazy("Allow MCP access"),
         help_text=gettext_lazy(
             "People can create personal keys that let AI agents act with their permissions."

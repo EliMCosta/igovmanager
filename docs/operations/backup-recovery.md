@@ -2,6 +2,8 @@
 
 [Index](README.md) · [Documentation](../README.md)
 
+Backups are off by default. Set `BACKUP_ENABLED=true` and `BACKUP_CONFIG_PATHS` in the environment file to enable recovery sets and drills (recommended for production); until then `backup` and `drill` refuse to run. Upgrades always capture their [rollback set](releases.md#upgrades-and-rollback).
+
 GovTIC produces consistent, verified recovery sets on the host. Enterprise backup software (Commvault, Veeam, NetBackup, Bacula, or equivalent) protects them off-host. GovTIC owns application consistency and restoration. The backup platform owns transport, encryption, retention, immutability, verification, and credentials.
 
 ## Recovery sets
@@ -52,6 +54,8 @@ Configure a file-system subclient/job on the host:
 - **Periodic data verification** jobs on the backup storage.
 - **Credentials and key custody** held by the backup platform, never on the application host or in GovTIC configuration.
 
+Without an enterprise backup platform, enable `govtic-backup.timer` (daily at 02:00, see [scheduling](observability.md#scheduling)) and copy `BACKUP_DIR/sets` and `BACKUP_DIR/rollback` off the host, encrypted, with retention as above. A set that stays only on the application host is not a backup.
+
 ## Restore
 
 Restore replaces the confirmed project's database and media. First restore the chosen set directory with the backup platform (for example to `/var/restore/govtic/<set>`). Then recover its manifest image, configuration, and credentials. Configuration files are retained for manual recovery and never applied automatically to the host.
@@ -79,9 +83,10 @@ Any failure after replacement begins leaves services stopped. Inspect `BACKUP_DI
 Create `/etc/govtic/drill.env` with:
 
 - a distinct project ending in `-drill`
-- ports bound only to `127.0.0.1`
-- exclusive named volumes
-- `COMPOSE_FILE=compose.yml:compose.tls.yml:compose.drill.yml`
+- `COMPOSE_FILE=compose.yml:compose.drill.yml`
+- `HTTP_BIND=127.0.0.1` and an `HTTP_PORT` different from production's
+- a `GOVTIC_SUBNET` (and matching `AUTH_TRUSTED_PROXY_CIDRS`) different from production's
+- its own secrets; volumes are the project's own named volumes
 
 Its internal network blocks restored jobs from reaching production LDAP/SMTP/GLPI. Set `GOVTIC_DRILL_ENV_FILE` in the primary environment and provide sufficient capacity, images, and certificates.
 

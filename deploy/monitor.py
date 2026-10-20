@@ -29,12 +29,14 @@ def status_age(path):
 
 def main():
     ops = Operations(os.environ.get("GOVTIC_ENV_FILE", "/etc/govtic/production.env"))
+    if ops.env.get("OTEL_SDK_DISABLED", "true").lower() == "true":
+        raise SystemExit("Telemetry is off (OTEL_SDK_DISABLED); the monitor has nothing to export")
     os.environ.update(ops.env)
     os.environ["GOVTIC_RELEASE"] = ops.image
     initialize("operations")
     meter = metrics.get_meter("govtic.operations")
     try:
-        for operation in ("backup", "audit", "drill"):
+        for operation in ("audit", "backup", "drill") if ops.backups else ("audit",):
             meter.create_gauge(f"govtic.{operation}.age", unit="s").set(
                 status_age(ops.directory / f"{ops.project}-{operation}-status.json")
             )

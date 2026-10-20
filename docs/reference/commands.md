@@ -37,7 +37,7 @@ podman compose --env-file /etc/govtic/production.env -f compose.yml exec \
 unset LOCAL_ADMIN_PASSWORD
 ```
 
-To select a nondefault username, also pass `-e LOCAL_ADMIN_USERNAME=NAME`. For local Nginx TLS, add `-f compose.tls.yml` before `exec`; include other deployed overlays in their original order. Direct Compose commands need explicit files: `--env-file` alone does not select `COMPOSE_FILE` early enough with the installed provider. `deploy.operations` resolves this itself.
+With Docker, use `docker compose`. To select a nondefault username, also pass `-e LOCAL_ADMIN_USERNAME=NAME`. For local Nginx TLS, add `-f compose.tls.yml` before `exec`; include other deployed overlays in their original order. Direct Compose commands need explicit files: `--env-file` alone does not select `COMPOSE_FILE` early enough with the installed provider. `deploy.operations` resolves this itself.
 
 First login requires enrollment and confirmation of a TOTP code. Rerunning bootstrap preserves an existing MFA credential unless `--reset-mfa` is explicitly supplied. If the authenticator is lost, set a replacement password and add `--reset-mfa`; the next login enrolls again. Password changes invalidate sessions. Do not persist `LOCAL_ADMIN_PASSWORD` in permanent configuration; `LOCAL_ADMIN_TOTP_SECRET` is obsolete and ignored by current enrollment.
 

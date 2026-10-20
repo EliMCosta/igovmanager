@@ -11,6 +11,6 @@ Follow this order for a new deployment:
 5. [Upgrades and releases](releases.md): validation, migration, rollback, and credential rotation.
 6. [Troubleshooting](troubleshooting.md): diagnostic checks and recovery paths.
 
-Production uses rootless Podman with PostgreSQL, separate web/worker processes, and Nginx. LDAP, SMTP, OTLP collection, and backup storage are external services. [Acceptance](../development/acceptance.md) is a separate local environment with public fixture credentials.
+Production runs on Podman (rootless, with podman-compose) or Docker Engine with the Compose plugin: PostgreSQL, separate web/worker processes, and Nginx. LDAP, SMTP, OTLP collection, and backup storage are external services. [Acceptance](../development/acceptance.md) is a separate local environment with public fixture credentials.
 
 Run host commands from the checkout under the container-owning account, with consistent project/overlays and a protected environment file. Perform backups, restores, upgrades, and drills in the intended maintenance window and retain recovery evidence. Local test or image-build success does not establish production readiness.

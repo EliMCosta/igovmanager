@@ -13,7 +13,7 @@ services:
       timeout: 3s
       retries: 20
     logging:
-      driver: k8s-file
+      driver: ${LOG_DRIVER:-k8s-file}
       options:
         max-size: "10mb"
     restart: unless-stopped
@@ -77,7 +77,7 @@ services:
       JOB_POLL_SECONDS: ${JOB_POLL_SECONDS:-1}
       JOB_LOCK_TIMEOUT_SECONDS: ${JOB_LOCK_TIMEOUT_SECONDS:-900}
       JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-8}
-      OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-false}
+      OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
       OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-govtic}
       OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
@@ -115,7 +115,7 @@ services:
       timeout: 3s
       retries: 12
     logging:
-      driver: k8s-file
+      driver: ${LOG_DRIVER:-k8s-file}
       options:
         max-size: "10mb"
     restart: unless-stopped
@@ -136,7 +136,7 @@ services:
       - static_data:/app/staticfiles
       - private_media:/app/private-media
     logging:
-      driver: k8s-file
+      driver: ${LOG_DRIVER:-k8s-file}
       options:
         max-size: "10mb"
 
@@ -153,7 +153,7 @@ services:
       web:
         condition: service_healthy
     logging:
-      driver: k8s-file
+      driver: ${LOG_DRIVER:-k8s-file}
       options:
         max-size: "10mb"
     healthcheck:
@@ -166,9 +166,16 @@ services:
   proxy:
     image: ${NGINX_IMAGE:-docker.io/library/nginx@sha256:dc5069ad14f19660b141b21236140b91656bf89bbc3e2417c70ae650cd66104c}
     ports:
-      - "${HTTP_PORT:-8084}:8080"
+      # Loopback by default: a reverse proxy on the same host. Set HTTP_BIND to the
+      # server address (plus a firewall rule) for a proxy on another server.
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8084}:8080"
+    environment:
+      # Peers whose X-Forwarded-For becomes the client IP (see nginx/real_ip.conf.template).
+      GOVTIC_SUBNET: ${GOVTIC_SUBNET:-10.89.240.0/24}
+      UPSTREAM_PROXY_CIDR: ${UPSTREAM_PROXY_CIDR:-10.89.240.0/24}
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro,Z
+      - ./nginx/real_ip.conf.template:/etc/nginx/templates/real_ip.conf.template:ro,Z
       - ./nginx/proxy_locations.inc:/etc/nginx/conf.d/proxy_locations.inc:ro,Z
       - static_data:/app/staticfiles:ro
       - nginx_cache:/var/cache/nginx/govtic
@@ -176,10 +183,17 @@ services:
       web:
         condition: service_healthy
     logging:
-      driver: k8s-file
+      driver: ${LOG_DRIVER:-k8s-file}
       options:
         max-size: "10mb"
     restart: unless-stopped
+
+# Fixed subnet so AUTH_TRUSTED_PROXY_CIDRS can name the Nginx container in advance.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${GOVTIC_SUBNET:-10.89.240.0/24}
 
 volumes:
   postgres_data:
