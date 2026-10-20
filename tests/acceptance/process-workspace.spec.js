@@ -53,6 +53,10 @@ for (const [language, createLabel, childLabel] of [
       await expect(page.locator('[name=classification_level]')).toHaveValue('PROCESS');
       await expect(page.locator('[name=parent]')).toBeDisabled();
       await fill(`PR-${suffix}`, `Child process ${suffix}`);
+      // A new process opens the steps editor by default; this journey stays on the process hub.
+      const defineSteps = await reveal(page.locator('#id_define_steps'));
+      await expect(defineSteps).toBeChecked();
+      await defineSteps.uncheck();
       await page.locator('.form-actions-sticky button[type=submit]').click();
       await expect(page.locator('h1')).toHaveText(`Child process ${suffix}`);
       await expect(page.locator(`nav a${hrefTo(new URL(groupUrl).pathname)}`).filter({ hasText: `Process group ${suffix}` })).toHaveCount(1);

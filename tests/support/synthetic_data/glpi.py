@@ -79,7 +79,9 @@ def _seed_glpi(context: SyntheticContext) -> None:
                 "Supplier",
                 supplier.legal_name,
                 {
-                    "comment": supplier.trade_name,
+                    # A block is shared with GLPI as active, so the conflict supplier
+                    # diverges on the trade name for its first sync to be a conflict.
+                    "comment": "GLPI trade name" if key == "conflict" else supplier.trade_name,
                     "registration_number": supplier.tax_id,
                     "is_deleted": False,
                 },
