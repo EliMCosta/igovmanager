@@ -326,8 +326,8 @@ def can_log_time(user, task: Task) -> bool:
 
 
 def _assignee_action(task: Task) -> str:
-    # Project work is done by its assignee; elsewhere the assignee only has to open the task.
-    return "execute" if task.project_id else "read"
+    # Project and process steps must be executable by their assignee; ordinary work only requires reading.
+    return "execute" if task.project_id or task.source_type == PROCESS_SOURCE else "read"
 
 
 def _runs_flow(user, task: Task) -> bool:
@@ -341,7 +341,7 @@ def _runs_flow(user, task: Task) -> bool:
 
 
 def can_be_assigned(user, task: Task) -> bool:
-    """The assignee must be able to open the task once it is theirs (and work it, in a project)."""
+    """The assignee must be able to open the task and execute it when it belongs to a project or process."""
     return bool(
         user.is_active
         and has_action_capability(

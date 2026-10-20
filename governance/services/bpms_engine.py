@@ -47,6 +47,7 @@ from core.models import (
     RoleAssignment,
     ServiceAccount,
 )
+from core.module_access import ModuleDisabled, current_availability
 from core.outbound import normalized_origin, pinned_request, resolve_destination
 from core.permissions import has_action_capability, scope_queryset, unit_tree, unit_tree_scope
 from core.review import notify, record_transition, request_subject, settle_requests
@@ -608,6 +609,8 @@ def start_in_context(actor, process, flow_type_code, subject, *, target_date=Non
     operators), when the type accepts it (``is_open``, ``start_blocker``), one open instance per record; due by
     ``target_date``, else the record's; its unitless steps work in the record's unit, and the type marks the
     record (``on_start``) in the same transaction."""
+    if not current_availability().enabled("processes"):
+        raise ModuleDisabled(_("This module has been disabled by the administrator."))
     lock_graph()
     flow_type = get_flow_type(flow_type_code)
     if flow_type is None:

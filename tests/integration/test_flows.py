@@ -225,6 +225,34 @@ def test_flow_pages_are_guarded(client, actors, manager, serving, renewal, user_
         assert 'class="filter-toolbar' in response.content.decode(), name
 
 
+@pytest.mark.parametrize("disabled", ["processes", "section-portfolio"])
+def test_disabled_processes_refuse_record_flow_starts(client, manager, serving, renewal, disabled):
+    from core.models import BackgroundJob, ModuleConfiguration
+    from governance.services.bpms_engine import start_in_context
+    from work.models import Task
+
+    client.force_login(manager)
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": [disabled]})
+    jobs_before = BackgroundJob.objects.filter(job_type="bpms.signal").count()
+    with pytest.raises(PermissionDenied):
+        flows.start_run(actor=manager, flow_type_code=RENEWAL, subject=renewal)
+    with pytest.raises(PermissionDenied):
+        start_in_context(manager, serving, RENEWAL, renewal)
+    response = client.post(
+        reverse("management:flow-run-start", args=[RENEWAL, renewal.pk]),
+        {"target_date": renewal.current_end_date.isoformat()},
+    )
+    assert response.status_code == 403
+    assert not ProcessInstance.objects.filter(context=RENEWAL, subject_id=str(renewal.pk)).exists()
+    assert not Task.objects.filter(source_type=flows.PROCESS_SOURCE).exists()
+    assert BackgroundJob.objects.filter(job_type="bpms.signal").count() == jobs_before
+    renewal.refresh_from_db()
+    assert renewal.renewal_started_at is None
+
+    ModuleConfiguration.objects.filter(pk=1).update(disabled_keys=[])
+    assert start(manager, renewal).state == ProcessInstance.State.RUNNING
+
+
 @pytest.mark.parametrize("year", ["²⁰²⁶", "99999", "2026x"])
 def test_flow_calendar_ignores_a_year_that_is_not_four_ascii_digits(client, user_factory, year):
     client.force_login(user_factory(role=Role.ADMIN))
@@ -635,6 +663,35 @@ def test_instrument_form_honours_the_requested_type(client, manager, contract):
 
 
 # --- step responsibility (PROC-02) -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("step_name", ["Consult the contractor", "Report"])
+def test_record_flow_steps_require_an_executor_when_reassigned(
+    manager, serving, renewal, unit, user_factory, step_name
+):
+    from core.models import AccessRole, Capability, RoleAssignment
+    from work.models import Task
+    from work.permissions import can_be_assigned, can_execute_task, task_assignee_queryset
+    from work.services import assign_task
+
+    role = AccessRole.objects.create(code="FLOW_TASK_READER", name="Read tasks")
+    role.capabilities.add(Capability.objects.get(code="management.tasks.read"))
+    reader = user_factory(role=None)
+    RoleAssignment.objects.create(user=reader, role=role, unit=unit)
+    instance = start(manager, renewal)
+    task = tasks(instance)[step_name]
+    with pytest.raises(ValidationError):
+        assign_task(actor=manager, task=task, assignee=reader)
+    task.refresh_from_db()
+    assert task.assignee == manager
+    assert reader not in task_assignee_queryset(task)
+
+    executor = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    assert executor in task_assignee_queryset(task)
+    assigned = assign_task(actor=manager, task=task, assignee=executor)
+    assert assigned.assignee == executor and can_execute_task(executor, assigned)
+    # Ordinary work keeps its read-only assignment rule.
+    assert can_be_assigned(reader, Task(title="Ordinary task", unit=unit))
 
 
 def test_who_started_the_flow_sees_and_reassigns_a_step_handed_on(
