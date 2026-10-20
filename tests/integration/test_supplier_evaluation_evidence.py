@@ -911,3 +911,38 @@ def test_evaluator_reassignment_with_a_malformed_id_is_a_form_error(client, unit
     assert client.post(url, {"evaluator": value, "reason": "On leave."}).status_code == 302
     evaluation.refresh_from_db()
     assert evaluation.evaluator == evaluator
+
+
+def test_draft_evidence_ignores_a_unit_the_evaluator_cannot_pick(client, unit, other_unit, user_factory):
+    """G13: ?unit= of another unit previewed that unit's contract deductions and obligations."""
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    preparer = user_factory(role=Role.CONTRACT_INSPECTOR, unit=other_unit)
+    supplier = Supplier.objects.create(legal_name="Acme")
+    Contract.objects.create(number="1", year=2026, object="Own", supplier=supplier, unit=unit)
+    foreign = Contract.objects.create(
+        number="2", year=2026, object="Foreign", supplier=supplier, unit=other_unit
+    )
+    ContractObligation.objects.create(
+        contract=foreign,
+        title="Secret foreign duty",
+        description="D",
+        due_date=date(2026, 3, 1),
+        status="NONCOMPLIANT",
+    )
+    ContractPerformanceReview.objects.create(
+        contract=foreign,
+        period_start=date(2026, 2, 1),
+        period_end=date(2026, 2, 28),
+        prepared_by=preparer,
+        summary="x",
+        gross_amount=Decimal("1000.00"),
+        deduction_amount=Decimal("777.00"),
+        state=MeasurementState.APPROVED,
+    )
+    client.force_login(evaluator)
+    query = {"supplier": str(supplier.pk), "period_start": "2026-01-01", "period_end": "2026-06-30"}
+    url = reverse("management:supplier-evaluation-create")
+    page = client.get(url, {**query, "unit": str(other_unit.pk)})
+    assert page.status_code == 200
+    assert "evidence" not in page.context and "Secret foreign duty" not in page.text
+    assert "evidence" in client.get(url, {**query, "unit": str(unit.pk)}).context

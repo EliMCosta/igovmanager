@@ -1292,3 +1292,59 @@ def test_a_revision_that_hands_an_action_to_a_namesake_is_deliberated_again(plan
     # Full names repeat: the hash reads the owner, as the comparison does.
     assert _plan_content_hash(revised) != revision.content_hash
     assert submit_plan_revision(revised, manager, approver).state == ICTPlanRevisionState.APPRAISAL
+
+
+@pytest.mark.django_db
+def test_monitoring_api_refuses_restricted_items_the_page_hides(planning_case, user_factory, client):
+    from core.access_control import granular_codes_for_capability
+    from core.models import AccessRole, Capability, CapabilityCode, OrganizationUnit, RoleAssignment
+    from governance.models import PlanningIndicatorMeasurement, PlanningRisk, PlanningRiskUpdate
+    from governance.services.planning import due_indicator_commitments
+
+    manager, approver, _, _, _, revision, _ = planning_case
+    contributor = user_factory(role=None)
+    role = AccessRole.objects.create(code="PLANNING_CONTRIBUTOR_TEST", name="Planning contributor")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.PLANNING_CONTRIBUTE))
+    )
+    RoleAssignment.objects.create(user=contributor, role=role, unit=OrganizationUnit.objects.first())
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-RESTRICTED"))
+    period = revision.monitoring_periods.order_by("period_start").first()
+    # Restricted items the contributor owns without restricted access to the cycle (G17).
+    objective = ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision).first()
+    ICTStrategicObjectiveVersion.objects.filter(pk=objective.pk).update(
+        visibility=PlanningVisibility.RESTRICTED, owner=contributor
+    )
+    risk = PlanningRisk.objects.get(plan_revision=revision)
+    PlanningRisk.objects.filter(pk=risk.pk).update(
+        visibility=PlanningVisibility.RESTRICTED, owner=contributor
+    )
+    commitment = due_indicator_commitments(period)[0]
+    PlanningIndicatorCommitment.objects.filter(pk=commitment.pk).update(
+        visibility=PlanningVisibility.RESTRICTED
+    )
+    PerformanceIndicator.objects.filter(pk=commitment.indicator_id).update(owner=contributor)
+    client.force_login(contributor)
+    base = f"/api/v1/management/planning/monitoring/{period.pk}"
+    for path, payload in (
+        (
+            "update-objective",
+            {
+                "objective_version": str(objective.pk),
+                "status": "ACTIVE",
+                "progress_percent": 10,
+                "deviation_reason": "Owner estimate.",
+                "narrative": "Owner report.",
+            },
+        ),
+        (
+            "update-risk",
+            {"risk": str(risk.pk), "status": "OPEN", "probability": 2, "impact": 2, "narrative": "R."},
+        ),
+        ("update-indicator", {"commitment": str(commitment.pk), "actual_value": "50", "narrative": "M."}),
+    ):
+        assert client.post(f"{base}/{path}/", payload).status_code == 403, path
+    assert not PlanningObjectiveUpdate.objects.filter(period=period).exists()
+    assert not PlanningRiskUpdate.objects.filter(period=period).exists()
+    assert not PlanningIndicatorMeasurement.objects.filter(period=period).exists()

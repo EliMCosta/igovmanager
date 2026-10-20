@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Prepare approved item versions" processRef="Process_release-delivery-versions" />
   </bpmn:collaboration>
   <bpmn:process id="Process_release-delivery-versions" isExecutable="false">
-    <bpmn:documentation>Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision. A critical process version is not created here: it comes ready from the approval of its TO BE model and carries the model digest. Select visible accepted versions and supported relationships. Dependencies are editable only while the source version is DRAFT; cycles and self-dependencies are rejected. Review the content, artifact and dependencies. The approver must differ from both creator and owner. Approve an eligible DRAFT version to READY. Invalid content stays in draft for correction.</bpmn:documentation>
+    <bpmn:documentation>Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision. A critical process version is not created here: it comes ready from the approval of its TO BE model and carries the model digest. Select visible accepted versions and supported relationships. Dependencies are editable only while the source version is DRAFT; cycles and self-dependencies are rejected. Review the content, artifact and dependencies. The approver must differ from the creator, the owner and anyone who edited the draft. Approve an eligible DRAFT version to READY. Invalid content stays in draft for correction.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Version author">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -39,7 +39,7 @@
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_release_delivery_versions_approve" name="Approve the version independently">
-      <bpmn:documentation>Review the content, artifact and dependencies. The approver must differ from both creator and owner. Approve an eligible DRAFT version to READY. Invalid content stays in draft for correction.</bpmn:documentation>
+      <bpmn:documentation>Review the content, artifact and dependencies. The approver must differ from the creator, the owner and anyone who edited the draft. Approve an eligible DRAFT version to READY. Invalid content stays in draft for correction.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:userTask>

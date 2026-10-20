@@ -385,6 +385,14 @@ def definition(record):
     return json_ready(result)
 
 
+def source_in_force(revision):
+    # Superseded, revoked and expired revisions stay linked as history but no longer back the record.
+    return (
+        revision.document.current_revision_id == revision.pk
+        and revision.effective_status == GuidingDocumentRevisionState.APPROVED
+    )
+
+
 def is_current(record, *, current_definition=None):
     return bool(
         record.state in {"VERIFIED", "RETIRED"}
@@ -399,10 +407,7 @@ def is_current(record, *, current_definition=None):
         and (
             record.state == "RETIRED"
             or not getattr(record, "guiding_revision_id", None)
-            or (
-                record.guiding_revision.state != GuidingDocumentRevisionState.REVOKED
-                and record.guiding_revision.document.current_revision_id is not None
-            )
+            or source_in_force(record.guiding_revision)
         )
         and (
             not isinstance(record, m.ArchitectureRelation)
@@ -442,6 +447,8 @@ def verify(actor, record, evidence, *, transition=None):
         raise ValidationError(_("Verify both endpoints before verifying their relationship."))
     if isinstance(record, m.ArchitectureElement) and record.next_review < timezone.localdate():
         raise ValidationError(_("Schedule a future architecture review."))
+    if getattr(record, "guiding_revision_id", None) and not source_in_force(record.guiding_revision):
+        raise ValidationError(_("Link the guiding document's current revision in force before verifying."))
     record.current_snapshot = {
         "definition": definition(record),
         "evidence": evidence,

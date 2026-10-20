@@ -353,6 +353,8 @@ def process_monitoring_maintain(payload):
 
 @job_handler("process_monitoring.alerts")
 def process_monitoring_alerts(payload):
+    if not current_availability().enabled("processes"):
+        return {"skipped": "processes module disabled"}  # its pages answer 403 meanwhile
     from governance.services.process_execution import alert_overdue
 
     return alert_overdue()

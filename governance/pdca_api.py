@@ -265,10 +265,40 @@ class PlanningImprovementViewSet(PlanningActionAccessMixin, viewsets.ModelViewSe
         ensure_cycle_monitor(self.request.user, review.action.plan_revision.plan.cycle)
         if serializer.instance and serializer.instance.review_id != review.pk:
             raise serializers.ValidationError(gettext("The improvement cannot change analysis."))
-        task = serializer.validated_data.get("task")
+        data = serializer.validated_data
+        task = data.get("task")
         if task and not task_queryset_for_user(self.request.user).filter(pk=task.pk).exists():
             raise serializers.ValidationError({"task": gettext("The task is beyond your access.")})
         try:
+            if serializer.instance is None:
+                # As the page: the owner gets a task of their own, or at least a notice.
+                serializer.instance = pdca.create_improvement(
+                    actor=self.request.user,
+                    review=review,
+                    description=data["description"],
+                    owner=data["owner"],
+                    due_date=data["due_date"],
+                    task=task,
+                )
+                return
+            if "task" in data and task != serializer.instance.task:
+                # Its task is what verification waits for: swapping it would skip the work.
+                if serializer.instance.task_id:
+                    raise serializers.ValidationError(
+                        {"task": gettext("The improvement cannot change task.")}
+                    )
+            task = data.get("task", serializer.instance.task)
+            owner = data.get("owner", serializer.instance.owner)
+            # A new owner keeps the task only if it is theirs, as a new task must be.
+            if task != serializer.instance.task or owner != serializer.instance.owner:
+                if task and task.assignee_id != owner.pk:
+                    raise serializers.ValidationError(
+                        {
+                            "task": gettext(
+                                "Choose a task assigned to the improvement owner, or leave it empty to create one."
+                            )
+                        }
+                    )
             serializer.save()
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc

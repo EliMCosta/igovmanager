@@ -108,6 +108,55 @@ def test_new_agreement_revision_reaches_the_independent_approver(
     assert synced(agreement).get().status in TERMINAL_TASK_STATUSES
 
 
+@pytest.mark.locale("en")
+def test_an_editor_of_a_pending_agreement_revision_cannot_approve_it(
+    client, release_setup, unit, user_factory
+):
+    """G09: lowering a pending revision's targets disqualifies the editor from approving them."""
+    s = release_setup
+    current = make_agreement(s, unit)
+    client.force_login(s["actor"])
+    data = {
+        "title": "Citizen service r2",
+        "unit": str(unit.pk),
+        "owner": s["actor"].pk,
+        "service": str(current.service_id),
+        "revision": 2,
+        "audience": current.audience,
+        "valid_from": str(current.valid_from),
+        "valid_until": str(current.valid_until),
+        "calendar": "24x7",
+        "availability_target": "99.50",
+        "response_minutes": 30,
+        "resolution_minutes": 120,
+        "indicator": str(current.indicator_id),
+    }
+    url = "/api/v1/management/service-management/agreements/"
+    created = client.post(url, data, content_type="application/json")
+    assert created.status_code == 201, created.content
+    agreement = ServiceAgreement.objects.get(pk=created.json()["id"])
+    task = f"servicos:workflow:service-agreement:{agreement.pk}"
+    assert task in keys(s["reviewer"], "servicos")
+    client.force_login(s["reviewer"])
+    edit = client.patch(
+        f"{url}{agreement.pk}/", {"availability_target": "90.00"}, content_type="application/json"
+    )
+    assert edit.status_code == 200, edit.content
+    assert client.post(f"{url}{agreement.pk}/approve/").status_code == 400
+    assert task not in keys(s["reviewer"], "servicos")
+    detail = client.get(reverse("management:service-management-detail", args=["agreements", agreement.pk]))
+    assert "approve" not in dict(detail.context["actions"])
+    with pytest.raises(ValidationError, match="independent authority"):
+        services.approve_record(actor=s["reviewer"], record=agreement)
+    independent = user_factory(role=None)
+    RoleAssignment.objects.create(user=independent, role=AccessRole.objects.get(pk="RELEASE_TEST"), unit=unit)
+    assert task in keys(independent, "servicos")
+    approved = services.approve_record(actor=independent, record=agreement)
+    # Its approval saved it too: a second attempt reads "already approved", not "not independent".
+    with pytest.raises(ValidationError, match="already approved"):
+        services.approve_record(actor=independent, record=approved)
+
+
 def test_draft_version_reaches_an_independent_approver(release_setup, django_capture_on_commit_callbacks):
     s = release_setup
     with django_capture_on_commit_callbacks(execute=True):

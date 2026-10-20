@@ -1490,6 +1490,116 @@ def test_legacy_flag_does_not_authorize_new_measurement_and_report_keeps_result(
     assert request.read_at
 
 
+def test_performance_report_leaves_out_planning_measurements_restricted_from_the_preparer(unit, user_factory):
+    """G07: the snapshot applies the same measurement visibility as the indicator pages."""
+    from decimal import Decimal
+
+    from governance.models import (
+        Contract,
+        ICTPlanKind,
+        IndicatorMeasurement,
+        PerformanceIndicator,
+        PlanningIndicatorCommitment,
+        PlanningMode,
+        PlanningVisibility,
+        Supplier,
+    )
+    from governance.services.planning import set_planning_indicator_measurement, submit_plan_revision
+    from tests.support.planning import (
+        _approve_plan,
+        _approved_foundation,
+        _cycle,
+        _decision,
+        _revision,
+        _strategic_content,
+    )
+
+    manager = user_factory(superuser=True, username="plan.manager")
+    approver = user_factory(superuser=True, username="plan.approver")
+    cycle = _cycle(mode=PlanningMode.SEPARATE, manager=manager, approver=approver, unit=unit, suffix="GRC")
+    RoleAssignment.objects.create(user=manager, role_id=Role.CONTRACT_INSPECTOR, unit=unit)
+    foundation, _need = _approved_foundation(cycle, manager, approver, unit)
+    revision = _revision(cycle.plans.get(kind=ICTPlanKind.STRATEGIC), foundation, manager)
+    objective, commitment = _strategic_content(revision, manager)
+    contract = Contract.objects.create(
+        number="77",
+        year=2026,
+        object="Measured service",
+        supplier=Supplier.objects.create(legal_name="S"),
+        unit=unit,
+    )
+    indicator = PerformanceIndicator.objects.create(
+        code="IND-RESTRICTED-GRC",
+        name="Restricted contract indicator",
+        description="d",
+        unit=unit,
+        owner=manager,
+        contract=contract,
+        unit_of_measure=commitment.indicator.unit_of_measure,
+        management_level="STRATEGIC",
+        nature="INPUT",
+        direction="AT_LEAST",
+        target_value=Decimal("95"),
+        periodicity=cycle.monitoring_cadence,
+        calculation_method="c",
+    )
+    restricted = PlanningIndicatorCommitment.objects.create(
+        plan_revision=revision,
+        objective=objective,
+        indicator=indicator,
+        baseline_value=Decimal("80"),
+        target_value=Decimal("95"),
+        target_date=revision.end_date,
+        visibility=PlanningVisibility.RESTRICTED,
+    )
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-GRC"))
+    period = revision.monitoring_periods.order_by("period_start").first()
+    link = set_planning_indicator_measurement(
+        period, manager, commitment=restricted, actual_value=Decimal("12.3456"), narrative="Restricted."
+    )
+    IndicatorMeasurement.objects.filter(pk=link.measurement_id).update(
+        state="APPROVED", approved_by=approver, approved_at=timezone.now()
+    )
+
+    def rows_for(preparer):
+        report = GRCReport(
+            unit=unit,
+            kind="PERFORMANCE",
+            cadence="QUARTERLY",
+            period_start=period.period_start,
+            period_end=period.period_end,
+            as_of=timezone.localdate(),
+            columns=list(reports.PERFORMANCE_COLUMNS),
+            filters={},
+            layout="AUTO",
+            created_by=preparer,
+        )
+        return [
+            row for row in reports.build_snapshot(report)["rows"] if "IND-RESTRICTED-GRC" in map(str, row)
+        ]
+
+    # A unit governance + compliance manager outside the planning team.
+    preparer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=preparer, role_id=Role.COMPLIANCE_MANAGER, unit=unit)
+    assert reports.can_report(preparer, kind="PERFORMANCE", unit_id=unit.pk)
+    assert not rows_for(preparer)
+    # The planning team still reports it.
+    assert rows_for(manager)
+    # A measurement outside the planning stays in the report of a preparer without indicator access.
+    from core.models import AccessRole, Capability
+
+    IndicatorMeasurement.objects.filter(pk=link.measurement_id).update(source_monitoring_period=None)
+    exporter = AccessRole.objects.create(code="GRC_EXPORT_ONLY", name="GRC export only")
+    exporter.capabilities.add(
+        *Capability.objects.filter(pk__in=["governance.strategy.read", "governance.strategy.export"])
+    )
+    plain = user_factory(role=Role.COMPLIANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=plain, role=exporter, unit=unit)
+    assert reports.can_report(plain, kind="PERFORMANCE", unit_id=unit.pk)
+    assert rows_for(plain)
+
+
 def test_report_profile_can_be_configured_and_paused(grc_case, client):
     from governance.models import GRCReportProfile
 
@@ -1812,6 +1922,24 @@ def test_overdue_external_return_goes_to_the_risk_managers_who_can_record_it(
     assert not client.get(focus).context["page"]
     client.force_login(second_manager)
     assert {item.pk for item in client.get(focus).context["page"]} == {risk.pk}
+
+
+def test_referral_followup_task_names_the_risk_not_the_restricted_protocol(unit, user_factory):
+    """G19: risk readers see the follow-up task; the protocol stays with the risk managers."""
+    from work.models import Task
+    from work.permissions import can_view_task
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = create_risk(unit, owner)
+    risks.send_treatment(
+        risk, owner, authority="Board", reference="PROTO-SECRET-4711", expected_on=timezone.localdate()
+    )
+    risks.schedule_referral_followups()
+    reader = user_factory(role=Role.VIEWER, unit=unit)
+    RoleAssignment.objects.create(user=reader, role_id=Role.PROJECT_MANAGER, unit=unit)
+    task = Task.objects.get(source_type="governance.risktreatmentreferral")
+    assert can_view_task(reader, task)
+    assert "PROTO-SECRET-4711" not in str(task.title) and risk.code in str(task.title)
 
 
 def test_treatment_page_warns_that_new_actions_need_a_new_referral_and_shows_replaced_ones(grc_case, client):

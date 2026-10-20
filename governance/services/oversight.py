@@ -435,12 +435,18 @@ def decide_change(
         if minutes_url := minutes_url.strip():
             URLValidator()(minutes_url)
         # A change can be decided again after a return or a stale approval: number its deliberations.
-        base = change.external_reference[:50]
-        count = GovernanceDecision.objects.filter(
-            unit_id=change.unit_id, reference__startswith=f"{base}-"
-        ).count()
+        # Manual or deleted decisions leave gaps and collisions in the prefix: take the next unused suffix.
+        base = change.external_reference[:50].upper()
+        taken = set(
+            GovernanceDecision.objects.filter(
+                unit_id=change.unit_id, reference__startswith=f"{base}-"
+            ).values_list("reference", flat=True)
+        )
+        suffix = len(taken) + 1
+        while f"{base}-{suffix}" in taken:
+            suffix += 1
         change.committee_decision = GovernanceDecision.objects.create(
-            reference=f"{base}-{count + 1}",
+            reference=f"{base}-{suffix}",
             title=change.title,
             unit_id=change.unit_id,
             decision_body=board,

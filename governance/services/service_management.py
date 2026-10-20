@@ -145,7 +145,8 @@ def hand_off(record, actors, *, key, title, message, link, actor=None, also=()):
 
 
 def agreement_submitter_ids(record):
-    """Everyone who ever asked to approve the agreement (request_agreement_approval records it).
+    """Everyone who ever asked to approve the agreement (request_agreement_approval records it) or
+    edited it: none of them approves the targets they wrote.
 
     A resubmission by someone else does not clear an earlier submitter to approve it.
     """
@@ -153,8 +154,12 @@ def agreement_submitter_ids(record):
 
     return set(
         AuditEvent.objects.filter(
-            object_type=record._meta.label_lower, object_id=str(record.pk), action="WORKFLOW_REQUEST_APPROVAL"
-        ).values_list("actor_id", flat=True)
+            object_type=record._meta.label_lower,
+            object_id=str(record.pk),
+            action__in=("WORKFLOW_REQUEST_APPROVAL", "UPDATE"),
+        )
+        .exclude(actor=None)
+        .values_list("actor_id", flat=True)
     )
 
 
@@ -364,12 +369,13 @@ def policy_blockers(change, *, authorization=False):
 def approve_record(*, actor, record):
     record = type(record).objects.select_for_update().get(pk=record.pk)
     require(actor, record, "approve")
+    # Already approved first: the approval's own save records its approver as an editor.
+    if record.approved_at:
+        raise ValidationError(_("This revision is already approved."))
     if record.owner_id == actor.pk or (
         isinstance(record, ServiceAgreement) and actor.pk in agreement_submitter_ids(record)
     ):
         raise ValidationError(_("Approval requires an independent authority."))
-    if record.approved_at:
-        raise ValidationError(_("This revision is already approved."))
     record.full_clean()
     if isinstance(record, ChangePolicy):
         nodes = list(record.allowed_nodes.all())
@@ -701,9 +707,12 @@ def _project_observation(record, actor):
     period = {
         "indicator_id": record.agreement.indicator_id,
         "period_start": timezone.localdate(record.period_start),
-        "period_end": timezone.localdate(record.period_end),
+        # Observation windows are half-open: [d1, d2) is the measurement of the days before d2.
+        "period_end": timezone.localdate(record.period_end - timedelta(microseconds=1)),
     }
-    measurement = IndicatorMeasurement.objects.select_for_update().filter(**period).first()
+    measurement = (
+        IndicatorMeasurement.objects.select_for_update().filter(**period).exclude(state="CANCELLED").first()
+    )
     observations = []
     if measurement:
         observations = list(measurement.service_observations.all())
@@ -744,7 +753,7 @@ def ingest_observation(*, actor, values):
         raise ValidationError(_("Measurements require an approved agreement."))
     if (
         timezone.localdate(record.period_start) < agreement.valid_from
-        or timezone.localdate(record.period_end) > agreement.valid_until
+        or timezone.localdate(record.period_end - timedelta(microseconds=1)) > agreement.valid_until
     ):
         raise ValidationError(_("The measurement period is outside the agreement validity."))
     record.digest = digest({k: getattr(v, "pk", v) for k, v in values.items()})

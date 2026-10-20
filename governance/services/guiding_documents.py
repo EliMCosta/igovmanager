@@ -57,7 +57,9 @@ def inspect_guiding_document_pdf(upload) -> tuple[str, int, str, str]:
     return inspect_safe_pdf(upload, document_label=gettext("guiding document"))
 
 
-def revision_content_hash(revision: GuidingDocumentRevision) -> str:
+def revision_content_hash(revision: GuidingDocumentRevision, *, version: int = 2) -> str:
+    if version not in {1, 2}:
+        raise ValueError("Unsupported guiding document content hash version.")
     payload = {
         "document": str(revision.document_id),
         "revision": revision.revision,
@@ -105,6 +107,12 @@ def revision_content_hash(revision: GuidingDocumentRevision) -> str:
                         "indicator": str(target.indicator_id),
                         "fiscal_year": target.fiscal_year,
                         "target_value": str(target.target_value),
+                        # Version 1 did not hash reference values, including non-null ones.
+                        **(
+                            {"baseline_value": str(target.baseline_value)}
+                            if version >= 2 and target.baseline_value is not None
+                            else {}
+                        ),
                     }
                     for target in item.indicator_targets.order_by("indicator__code", "fiscal_year")
                 ],
@@ -487,6 +495,7 @@ def submit_revision(revision: GuidingDocumentRevision, actor, reviewer) -> Guidi
         exclude_user_ids={actor.pk, *revision_authors(revision)},
     )
     validate_revision_content(revision)
+    revision.content_hash_version = 2
     revision.content_hash = revision_content_hash(revision)
     revision.state = GuidingDocumentRevisionState.REVIEW
     revision.reviewer = reviewer
@@ -495,6 +504,7 @@ def submit_revision(revision: GuidingDocumentRevision, actor, reviewer) -> Guidi
     revision.save(
         update_fields=[
             "content_hash",
+            "content_hash_version",
             "state",
             "reviewer",
             "submitted_by",
@@ -602,7 +612,7 @@ def approve_revision(revision: GuidingDocumentRevision, actor) -> GuidingDocumen
     ).exists():
         raise ValidationError(gettext("A more recent review has already been approved."))
     validate_revision_content(revision)
-    if revision.content_hash != revision_content_hash(revision):
+    if revision.content_hash != revision_content_hash(revision, version=revision.content_hash_version):
         raise ValidationError(gettext("The submitted content does not match the registered hash."))
     now = timezone.now()
     GuidingDocumentRevision.objects.filter(

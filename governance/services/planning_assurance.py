@@ -1073,6 +1073,13 @@ def triage(actor, demand, disposition, reason, *, service=None, project=None):
     for record in (service, project, process):
         if record and not value_related(actor, type(record)).filter(pk=record.pk).exists():
             raise PermissionDenied
+    # A referral's task stays with the service owner whatever the new disposition.
+    if demand.triage_task_id and (
+        demand.triage != disposition or demand.triage_service_id != (service.pk if service else None)
+    ):
+        raise ValidationError(
+            _("Preserve the existing referral; record another need for a different destination.")
+        )
     if disposition in {"OPERATION", "IMPROVEMENT"}:
         from datetime import timedelta
 
@@ -1082,12 +1089,6 @@ def triage(actor, demand, disposition, reason, *, service=None, project=None):
         responsible = service or process
         if responsible.unit_id != demand.unit_id:
             raise ValidationError(_("Select a service in the unit responsible for the need."))
-        if demand.triage_task_id and (
-            demand.triage != disposition or demand.triage_service_id != (service.pk if service else None)
-        ):
-            raise ValidationError(
-                _("Preserve the existing referral; record another need for a different destination.")
-            )
         if disposition == "IMPROVEMENT" and not demand.triage_improvement_id:
             arch.require_module("service-management")
             improvement = m.ServiceImprovement(

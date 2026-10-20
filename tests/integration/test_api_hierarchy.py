@@ -88,6 +88,37 @@ def test_api_collections_mirror_management_pages():
         assert has_management_pages(path, routes) or ("/" in module and has_management_pages(module, routes)), path
 
 
+def test_api_collections_close_with_the_modules_of_their_mirrored_pages():
+    """Switching off a module that closes a collection's pages closes the collection too (G24)."""
+    from core.module_access import ModuleAvailability, html_requirements, route_requirements
+
+    # Collections whose records are edited on pages off the API path.
+    elsewhere = {
+        "ictstrategicobjectiveversion-list": "planning-content-edit",
+        "ictobjectivealignment-list": "planning-ict-alignment-edit",
+        "planning-procurement-allocations-list": "planning-allocation-edit",
+        "planning-operational-handovers-list": "planning-handover",
+        "acquisition-compatibility-list": "acquisition-item-detail",
+    }
+    open_apis = []
+    for name in sorted(set(api_collections())):
+        api = route_requirements(resolve(reverse(name)))
+        if name in elsewhere:
+            pages = [html_requirements("management", elsewhere[name])]
+        else:
+            path = reverse(name).removeprefix("/api/v1/").rstrip("/")
+            pages = []
+            for probe in (f"/manage/{path}/", f"/manage/{path}/{uuid.uuid4()}/"):
+                try:
+                    match = resolve(probe)
+                except Resolver404:
+                    continue
+                if match.route.startswith("manage/"):
+                    pages.append(route_requirements(match))
+        open_apis += [(name, key) for page in pages for key in page if ModuleAvailability({key}).allows(api)]
+    assert open_apis == []
+
+
 def test_index_contains_only_existing_collection_routes():
     from config.api_urls import api_root
 

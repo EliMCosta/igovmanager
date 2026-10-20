@@ -66,7 +66,13 @@ def scoped(actor, model):
         authorized_queryset,
         has_action_capability,
     )
-    from governance.models import GuidingDocument, GuidingDocumentRevision, InstitutionalObjective
+    from governance.models import (
+        GuidingDocument,
+        GuidingDocumentRevision,
+        InstitutionalObjective,
+        TopologyNode,
+    )
+    from governance.services.topology import scoped_topology_nodes
     from work.models import Project, Task
     from work.permissions import project_queryset_for_user, task_queryset_for_user
 
@@ -129,6 +135,8 @@ def scoped(actor, model):
         return model.objects.filter(stage__in=scoped(actor, ReleaseStage))
     if model is Project:
         return project_queryset_for_user(actor)
+    if model is TopologyNode:
+        return scoped_topology_nodes(actor)
     if model is Task:
         return task_queryset_for_user(actor)
     if model is GuidingDocument:

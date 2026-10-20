@@ -255,11 +255,22 @@ def create_version(*, actor, target, label, content=None, origin=None, notes="",
     return candidate
 
 
+def version_authors(version):
+    """Owner, creator and everyone who edited the version: none of them approves its content."""
+    return {
+        version.owner_id,
+        version.created_by_id,
+        *AuditEvent.objects.filter(
+            object_type="governance.itemversion", object_id=str(version.pk), action="UPDATE"
+        ).values_list("actor_id", flat=True),
+    } - {None}
+
+
 def version_approvers(version):
     """Independent approvers of the version unit; reading the version is checked per person."""
     from governance.services.service_management import next_actors
 
-    return next_actors(version, VERSION_CAP, "approve", version.owner_id, version.created_by_id)
+    return next_actors(version, VERSION_CAP, "approve", *version_authors(version))
 
 
 def notified_approvers(version):
@@ -394,6 +405,8 @@ def approve_version(*, actor, version):
         raise ValidationError(gettext("Recreate this draft with attributable authorship before approval."))
     if actor.pk in {version.owner_id, version.created_by_id}:
         raise ValidationError(gettext("The reviewer must differ from the version creator and owner."))
+    if actor.pk in version_authors(version):
+        raise ValidationError(gettext("Approval requires an independent authority."))
     from .artifacts import check_artifact
 
     check_artifact(version, actor=actor)
@@ -426,7 +439,7 @@ def approve_version(*, actor, version):
 
     # Close the approval task of every approver who had it.
     reconcile_after_commit(
-        {version.owner_id, version.created_by_id, *version_approvers(version).values_list("pk", flat=True)}
+        {*version_authors(version), *version_approvers(version).values_list("pk", flat=True)}
     )
     return version
 
@@ -1185,9 +1198,10 @@ def validate_rollback(stage, actor):
         nodes = {
             v.target.topology_node.pk for v in stage_versions(stage) if hasattr(v.target, "topology_node")
         }
+        # The stage's own result may already have consolidated its change (IMPLEMENTED or FAILED).
         if (
             not change
-            or change.status != "APPROVED"
+            or change.status not in {"APPROVED", "IMPLEMENTED", "FAILED"}
             or change.planned_start > stage.planned_start
             or change.planned_end < stage.planned_end
             or not nodes <= set(change.target_nodes.values_list("pk", flat=True))
@@ -1248,6 +1262,9 @@ def start_execution(*, actor, stage, action="DEPLOY", notes=""):
     from governance.services.execution_authority import require_source_execution
 
     require_source_execution(stage.release)
+    if action == "DEPLOY" and stage.change_id:
+        # The change's plan-action gate refuses before the deployment runs, not at its consolidation.
+        require_source_execution(stage.change)
     versions = stage_versions(stage)
     for version in versions:
         require_version(actor, version)

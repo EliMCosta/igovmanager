@@ -340,3 +340,36 @@ def test_architecture_pages_name_the_owner(architect, unit, client):
     detail = client.get(reverse("management:architecture-detail", args=["elements", item.pk]))
     assert ("Owner", "Aline Architect") in [(str(label), value) for label, value in detail.context["fields"]]
     assert f">{architect.username}<" not in detail.content.decode()
+
+
+@pytest.mark.parametrize("event", ["superseded", "expired"])
+def test_replaced_or_expired_source_makes_principle_stale(architect, unit, user_factory, event):
+    from governance.models import GuidingDocument
+    from governance.services.guiding_documents import approve_revision, submit_revision
+    from tests.support.grc_governance import _catalog, _draft_revision
+
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    approver = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    document = GuidingDocument.objects.create(code="POL-STALE", kind="POLICY", unit=unit, owner=author)
+    release, control = _catalog(author)
+    revision = _draft_revision(document, release, control, author)
+    submit_revision(revision, author, approver)
+    revision = approve_revision(revision, approver)
+    principle = arch.verify(
+        architect, element(architect, unit, "PR1", kind="PRINCIPLE", guiding_revision=revision), "Checked"
+    )
+    if event == "superseded":
+        newer = _draft_revision(document, release, control, author, number=2)
+        submit_revision(newer, author, approver)
+        approve_revision(newer, approver)
+    else:
+        m.GuidingDocumentRevision.objects.filter(pk=revision.pk).update(
+            effective_from=timezone.localdate() - timedelta(days=365),
+            effective_to=timezone.localdate() - timedelta(days=1),
+        )
+    principle = m.ArchitectureElement.objects.get(pk=principle.pk)
+    assert not arch.is_current(principle)
+    with pytest.raises(ValidationError, match="Verify the scoped"):
+        arch.capture(architect, unit, "Baseline on a stale policy")
+    with pytest.raises(ValidationError, match="current revision in force"):
+        arch.verify(architect, principle, "Re-checked")

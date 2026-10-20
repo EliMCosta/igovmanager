@@ -601,6 +601,11 @@ def test_routine_and_improvement_referrals_are_idempotent(planning_case):
         assert first.triage_task_id == second.triage_task_id
         assert not item.plan_entries.exists()
         assert bool(second.triage_improvement_id) == (disposition == "IMPROVEMENT")
+        # The referral's task stays with the service owner: no other destination takes it over (G14).
+        with pytest.raises(ValidationError, match="Preserve the existing referral"):
+            assurance.triage(actor, item, "PLANNING", "Actually plan it")
+        item.refresh_from_db()
+        assert (item.triage, item.triage_service) == (disposition, service)
 
 
 def test_tactical_plans_share_the_strategic_annual_authorization(unit, other_unit, user_factory):

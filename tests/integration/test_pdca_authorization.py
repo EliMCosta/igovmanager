@@ -1089,3 +1089,86 @@ def test_authorization_history_names_the_applicant_and_the_recorder(planning_cas
     page = client.get(reverse("management:planning-pdca", args=[revision.pk])).content.decode()
     assert "· applicant: Marta Planner" in page and "· register: Aurora Planner" in page
     assert f"applicant: {manager.username}" not in page and f"register: {approver.username}" not in page
+
+
+def test_regularized_authorization_stops_alerting_after_the_plan_term(planning_case, monkeypatch):
+    from core.models import Notification
+
+    manager, approver, _, _, _, revision, action = planning_case
+    today = timezone.localdate()
+    authorization = pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Urgent",
+        scope="Scope",
+        regularize_by=today + timedelta(days=2),
+    )
+    pdca.decide_authorization(
+        actor=approver,
+        authorization=authorization,
+        approve=True,
+        reference="URG",
+        evidence_url="https://minutes.example.invalid/urgency",
+    )
+    approve(revision, manager, approver)
+    # The approval regularized it for good, also once the plan's term ended (G02).
+    for day in (today + timedelta(days=3), revision.end_date + timedelta(days=1)):
+        monkeypatch.setattr(pdca.timezone, "localdate", lambda day=day: day)
+        assert pdca.schedule_authorization_alerts() == 0
+    assert not Notification.objects.filter(
+        dedup_key__startswith=f"planning-urgency-expired:{authorization.pk}:"
+    ).exists()
+
+
+def test_project_linked_after_an_urgent_authorization_can_start(planning_case):
+    from core.models import AccessRole, Capability
+    from work.models import ProjectStatus
+    from work.planning import create_linked_project
+    from work.services import transition_project
+
+    manager, approver, _, _, _, _, action = planning_case
+    AccessRole.objects.get(code="PLANNING_WORK_MANAGER_TEST").capabilities.add(
+        Capability.objects.get(code="portfolio.products.read")
+    )
+    today = timezone.localdate()
+    action.products.add(
+        m.Product.objects.create(
+            name="Urgent delivery product",
+            unit=action.execution_unit,
+            owner=manager,
+            description="Delivery",
+            purpose="Purpose",
+            expected_results="Results",
+        )
+    )
+    authorization = pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Immediate need",
+        scope="Defined delivery",
+        regularize_by=today + timedelta(days=10),
+    )
+    pdca.decide_authorization(
+        actor=approver,
+        authorization=authorization,
+        approve=True,
+        reference="URG-2",
+        evidence_url="https://minutes.example.invalid/urgency-2",
+    )
+    # The work that executes the authorized action is linked afterwards: it must not void it (G03).
+    project = create_linked_project(
+        actor=manager,
+        action=action,
+        code="URG-AFTER",
+        title="Urgent initiative",
+        description="Urgent delivery",
+        manager=manager,
+        planned_start=today,
+        planned_end=today + timedelta(days=20),
+        products=list(action.products.all()),
+    )
+    action.refresh_from_db()
+    assert pdca.action_authorized(action)
+    transition_project(actor=manager, project=project, target_status=ProjectStatus.ACTIVE)
+    project.refresh_from_db()
+    assert project.status == ProjectStatus.ACTIVE

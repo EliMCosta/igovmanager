@@ -307,3 +307,104 @@ def test_monthly_periods_keep_the_plan_start_day(planning_case):
         (date(2026, 3, 31), date(2026, 4, 29)),
     ]
     assert spans[-1] == (date(2026, 12, 31), date(2027, 1, 30))
+
+
+def test_revised_plan_period_preserves_the_measurement_the_supersede_cancelled(planning_case):
+    from django.core.exceptions import ValidationError
+
+    from governance.models import IndicatorMeasurement
+    from governance.services.planning import (
+        create_plan_revision,
+        due_indicator_commitments,
+        set_planning_indicator_measurement,
+        submit_plan_revision,
+    )
+    from tests.support.planning import _approve_plan, _decision
+
+    manager, approver, *_rest, revision, _action = planning_case
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-R1"))
+    first = revision.monitoring_periods.order_by("period_start").first()
+    commitment = due_indicator_commitments(first)[0]
+    draft = set_planning_indicator_measurement(first, manager, commitment=commitment, actual_value=50)
+    successor = submit_plan_revision(create_plan_revision(revision.plan, manager), manager, approver)
+    if successor.state != "APPROVED":
+        _approve_plan(successor, approver, **_decision("ATA-R2"))
+    assert IndicatorMeasurement.objects.get(pk=draft.measurement_id).state == "CANCELLED"
+    # The recreated period holds the same window, but keeps its own measurement (G06).
+    again = PlanningMonitoringPeriod.objects.get(plan_revision=successor, period_start=first.period_start)
+    link = set_planning_indicator_measurement(
+        again, manager, commitment=due_indicator_commitments(again)[0], actual_value=55
+    )
+    measurement = IndicatorMeasurement.objects.get(pk=link.measurement_id)
+    assert measurement.pk != draft.measurement_id
+    assert (measurement.state, measurement.actual_value, measurement.source_monitoring_period) == (
+        "DRAFT",
+        55,
+        again,
+    )
+    historical = IndicatorMeasurement.objects.get(pk=draft.measurement_id)
+    assert (historical.state, historical.actual_value, historical.source_monitoring_period) == (
+        "CANCELLED",
+        50,
+        first,
+    )
+    draft.refresh_from_db()
+    assert draft.measurement_id == historical.pk
+    with pytest.raises(ValidationError, match="immutable"):
+        historical.save()
+    # A later edit must select the live measurement, not its cancelled predecessor.
+    updated = set_planning_indicator_measurement(
+        again, manager, commitment=due_indicator_commitments(again)[0], actual_value=60
+    )
+    assert updated.measurement_id == measurement.pk
+    historical.refresh_from_db()
+    assert historical.actual_value == 50
+    # The database still enforces uniqueness for live measurements, including concurrent inserts.
+    from django.db import IntegrityError, transaction
+
+    duplicate = IndicatorMeasurement(
+        **{
+            field.attname: getattr(measurement, field.attname)
+            for field in measurement._meta.concrete_fields
+            if not field.primary_key
+        }
+    )
+    with pytest.raises(IntegrityError), transaction.atomic():
+        IndicatorMeasurement.objects.bulk_create([duplicate])
+
+
+def test_final_period_of_an_uneven_plan_measures_a_multi_period_indicator(planning_case):
+    from governance.models import PlanningCycle, PlanningIndicatorCommitment
+    from governance.services.planning import (
+        _add_months,
+        applicable_indicator_commitments,
+        due_indicator_commitments,
+        measurement_window,
+        set_planning_indicator_measurement,
+        submit_plan_revision,
+    )
+    from tests.support.planning import _approve_plan, _decision
+
+    manager, approver, cycle, *_rest, revision, _action = planning_case
+    PlanningCycle.objects.filter(pk=cycle.pk).update(monitoring_cadence="QUARTERLY")
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-18M"))
+    revision.refresh_from_db()
+    # 18 months, quarterly: an annual indicator falls due in quarter 4 and in the final quarter 6.
+    PlanningMonitoringPeriod.objects.filter(plan_revision=revision).delete()
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(
+        end_date=_add_months(revision.start_date, 18) - timedelta(days=1)
+    )
+    revision.refresh_from_db()
+    periods = create_monitoring_periods(revision)
+    for commitment in applicable_indicator_commitments(revision):
+        snapshot = {**commitment.definition_snapshot, "periodicity": {"code": "ANNUAL", "label": "Annual"}}
+        PlanningIndicatorCommitment.objects.filter(pk=commitment.pk).update(definition_snapshot=snapshot)
+    fourth, final = periods[3], periods[5]
+    for commitment in due_indicator_commitments(fourth):
+        set_planning_indicator_measurement(fourth, manager, commitment=commitment, actual_value=90)
+    for commitment in due_indicator_commitments(final):
+        # The short last span starts where the fourth quarter's ended (G16).
+        assert measurement_window(commitment, final) == (periods[4].period_start, final.period_end)
+        set_planning_indicator_measurement(final, manager, commitment=commitment, actual_value=95)

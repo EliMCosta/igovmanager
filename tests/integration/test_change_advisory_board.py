@@ -136,3 +136,24 @@ def test_decision_page_records_the_meeting(client, unit, user_factory):
     assert str(change.committee_decision.decided_on) == "2026-01-05"
     page = client.get(reverse("management:change-detail", args=[change.pk])).content.decode()
     assert "Deliberated by Change advisory board" in page
+
+
+def test_a_deliberation_skips_a_reference_already_taken(unit, user_factory):
+    from governance.models import GovernanceDecision
+
+    owner, decider = _people(unit, user_factory)
+    board = join_change_board(unit, decider)
+    change = assess_change(_change(unit, owner), owner, decider)
+    GovernanceDecision.objects.create(
+        reference=f"{change.external_reference}-2",
+        title="Manual decision",
+        unit=unit,
+        decision_body=board,
+        decided_on=timezone.localdate(),
+        decision="Existing",
+        rationale="Existing",
+        owner=owner,
+    )
+    change = decide_change(change, decider, approve=True, notes="Approved")
+    assert change.status == ChangeStatus.APPROVED
+    assert change.committee_decision.reference == f"{change.external_reference}-3".upper()

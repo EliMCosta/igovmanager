@@ -9,6 +9,7 @@ from django.core.management import call_command
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
+from core.models import ModuleConfiguration
 from governance.bpms_models import ProcessInstance
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
@@ -137,3 +138,13 @@ def test_the_schema_describes_the_project_process_endpoints():
     assert {"get", "post"} <= set(paths[base])
     for action in ("cancel", "responsibilities"):
         assert "post" in paths[f"{base}{{instance_pk}}/{action}/"]
+
+
+def test_no_process_starts_over_the_api_while_the_processes_module_is_off(client, world):
+    """The project's process actions close with the processes module, as its pages do (G04)."""
+    w = world
+    client.force_login(w.manager)
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["processes"]})
+    assert client.post(url(w), payload(w), content_type="application/json").status_code == 403
+    assert client.get(url(w)).status_code == 403
+    assert not ProcessInstance.objects.filter(project=w.project).exists()

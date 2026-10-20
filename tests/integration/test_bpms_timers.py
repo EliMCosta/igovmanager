@@ -1,13 +1,15 @@
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 import pytest
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
 from core.jobs import handlers, load_handlers
-from core.models import BackgroundJob
+from core.models import BackgroundJob, GovernanceSettings
 from governance import models as m
 from governance.services import bpm
 from governance.services import bpms_engine as engine
@@ -546,3 +548,61 @@ def test_a_timer_start_is_skipped_while_suspended_or_no_longer_live(actors, proc
     trigger.refresh_from_db()
     assert not process.instances.exists() and trigger.next_due == due
     assert not locked.called
+
+
+def _local_timer(actors, process, kind, value):
+    adopt(
+        actors,
+        process,
+        definitions(
+            chain(
+                ("startEvent", "SE-0501"),
+                element("intermediateCatchEvent", "IC-0502", timer("IC-0502", kind, value)),
+                ("endEvent", "EE-0503"),
+            )
+        ),
+    )
+
+
+def _fires_when_due(actors, process, clock):
+    clock.now = datetime(2999, 1, 31, 12, tzinfo=UTC)
+    instance = engine.start(actors[0], process)
+    run_jobs()
+    clock.now = instance.subscriptions.get().due_at
+    clock.tick(minutes=1)
+    instance.refresh_from_db()
+    assert (instance.state, instance.end_element) == ("COMPLETED", "EE-0503")
+
+
+@pytest.mark.parametrize(("kind", "value"), [("duration", "P1M"), ("date", "2999-03-10")])
+def test_a_timer_due_in_local_time_fires_when_due(actors, process, clock, kind, value):
+    """Months and dates without a time are due in the organization's zone; the job's due compares as an
+    instant with the stored UTC one (G05)."""
+    _local_timer(actors, process, kind, value)
+    local = "America/Sao_Paulo"
+    profile = GovernanceSettings.load()
+    profile.time_zone = local
+    profile.save()
+    with override_settings(TIME_ZONE=local), timezone.override(ZoneInfo(local)):
+        _fires_when_due(actors, process, clock)
+
+
+def test_a_date_timer_with_an_offset_fires_when_due(actors, process, clock):
+    _local_timer(actors, process, "date", "2999-03-10T09:00:00-03:00")
+    _fires_when_due(actors, process, clock)
+
+
+def test_a_timer_job_queued_with_an_offset_due_still_fires(actors, process, clock):
+    """A job queued before due was compared as an instant carries the typed offset in its payload."""
+    _local_timer(actors, process, "duration", "PT2H")
+    clock.now = datetime(2999, 1, 31, 12, tzinfo=UTC)
+    instance = engine.start(actors[0], process)
+    run_jobs()
+    subscription = instance.subscriptions.get()
+    job = BackgroundJob.objects.get(unique_key=f"bpms-timer:{subscription.pk}:0")
+    job.payload["due"] = subscription.due_at.astimezone(ZoneInfo("America/Sao_Paulo")).isoformat()
+    job.save(update_fields=["payload"])
+    clock.now = subscription.due_at
+    clock.tick(minutes=1)
+    instance.refresh_from_db()
+    assert (instance.state, instance.end_element) == ("COMPLETED", "EE-0503")

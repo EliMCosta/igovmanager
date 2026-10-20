@@ -249,7 +249,6 @@ def action_definition(action):
                 for row in management_payload(action.plan_revision)["commitments"]
                 if row["action_id"] == str(action.pk)
             ],
-            "projects": sorted(str(pk) for pk in action.project_links.values_list("project_id", flat=True)),
             "risks": sorted(
                 str(pk)
                 for pk in set(action.governance_risks.values_list("pk", flat=True))
@@ -274,6 +273,8 @@ def same_action_definition(snapshot, definition):
     original = dict(snapshot)
     current = dict(definition)
     for value in (original, current):
+        # Snapshots taken before project links left the definition still hold them.
+        value.pop("projects", None)
         if "cost" in value:
             value["cost"] = Decimal(str(value["cost"]))
     return original == current
@@ -1114,14 +1115,12 @@ def schedule_authorization_alerts():
 
     count = 0
     # A discarded draft can no longer be regularized; its authorizations stopped authorizing.
-    # Only approved revisions are superseded: their authorizations were regularized.
+    # An approved revision regularized them for good, also once superseded or past its term.
     for item in (
         m.PlanningExecutionAuthorization.objects.filter(decision="APPROVED", regularize_by__lte=today)
-        .exclude(action__plan_revision__state__in=["DISCARDED", "SUPERSEDED"])
+        .exclude(action__plan_revision__state__in=["APPROVED", "DISCARDED", "SUPERSEDED"])
         .select_related("action__plan_revision__plan__cycle__final_body", "requested_by", "recorded_by")
     ):
-        if approved_revision(item.action.plan_revision, today):
-            continue
         cycle = item.action.plan_revision.plan.cycle
         for recipient in {
             cycle.owner,

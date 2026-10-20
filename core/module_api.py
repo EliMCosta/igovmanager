@@ -5,8 +5,9 @@ API_MODULES = {
     "governance.acquisition_api.ItemViewSet": ("acquisition-items",),
     **{
         f"governance.acquisition_api.{name}ViewSet": ("acquisition-catalogs",)
-        for name in ("Catalog", "Profile", "Version", "CatalogItem", "Classification", "Compatibility")
+        for name in ("Catalog", "Profile", "Version", "CatalogItem", "Classification")
     },
+    "governance.acquisition_api.CompatibilityViewSet": ("acquisition-items", "acquisition-catalogs"),
     **{
         f"governance.architecture_api.{name}": ("architecture",)
         for name in (
@@ -17,15 +18,13 @@ API_MODULES = {
             "ArchitectureTransitionViewSet",
         )
     },
+    "governance.architecture_api.PlanningProcurementAllocationViewSet": (
+        "planning-demands",
+        "planning-cycles",
+    ),
+    "governance.architecture_api.PlanningOperationalHandoverViewSet": ("planning-cycles",),
     **{
-        f"governance.architecture_api.{name}": ("planning-cycles", "architecture")
-        for name in (
-            "PlanningProcurementAllocationViewSet",
-            "PlanningOperationalHandoverViewSet",
-        )
-    },
-    **{
-        f"governance.planning_value_api.{name}": ("planning-cycles",)
+        f"governance.planning_value_api.{name}": ("planning-demands", "planning-cycles")
         for name in (
             "DemandViewSet",
             "SolutionViewSet",
@@ -120,8 +119,8 @@ API_MODULES = {
     "governance.api.ICTStrategicObjectiveViewSet": ("planning-objectives",),
     "governance.api.PlanningActionViewSet": ("planning-cycles",),
     "governance.api.PlanningStrategicThemeViewSet": ("planning-cycles",),
-    "governance.api.ICTStrategicObjectiveVersionViewSet": ("planning-objectives",),
-    "governance.api.ICTObjectiveAlignmentViewSet": ("planning-objectives",),
+    "governance.api.ICTStrategicObjectiveVersionViewSet": ("planning-objectives", "planning-cycles"),
+    "governance.api.ICTObjectiveAlignmentViewSet": ("planning-objectives", "planning-cycles"),
     "governance.api.PlanningNeedAlignmentViewSet": ("planning-cycles",),
     "governance.api.PlanningIndicatorCommitmentViewSet": ("planning-cycles",),
     "governance.api.PlanningTacticalObjectiveViewSet": ("planning-cycles",),
@@ -151,9 +150,9 @@ API_MODULES = {
     "governance.api.PlanningNeedDispositionViewSet": ("planning-cycles",),
     "compliance.review_api.ProcedureRevisionViewSet": ("compliance-programs", "compliance"),
     "compliance.review_api.FindingDispositionViewSet": ("compliance-findings", "compliance"),
-    "compliance.api.CatalogReleaseViewSet": ("compliance-programs", "compliance"),
+    "compliance.api.CatalogReleaseViewSet": ("compliance-programs", "guiding_documents", "compliance"),
     "compliance.api.DomainViewSet": ("compliance-programs", "compliance"),
-    "compliance.api.ControlViewSet": ("compliance-programs", "compliance"),
+    "compliance.api.ControlViewSet": ("compliance-programs", "guiding_documents", "compliance"),
     "compliance.api.ReferenceSourceViewSet": ("compliance-programs", "compliance"),
     "compliance.api.ProgramViewSet": ("compliance-programs", "compliance"),
     "compliance.api.BaselineViewSet": ("compliance-programs", "compliance"),
@@ -176,7 +175,7 @@ API_MODULES = {
     "compliance.api.FindingActionViewSet": ("compliance-findings", "compliance"),
     "compliance.api.FindingResponseViewSet": ("compliance-findings", "compliance"),
     "compliance.api.FindingDeadlineExtensionViewSet": ("compliance-findings", "compliance"),
-    "compliance.api.ExceptionViewSet": ("compliance-programs", "compliance"),
+    "compliance.api.ExceptionViewSet": ("compliance-programs", "compliance-exceptions", "compliance"),
     "compliance.api.ReportViewSet": ("compliance-reports", "compliance"),
     "compliance.api.CatalogImportViewSet": ("imports", "compliance"),
     "work.api.ProjectViewSet": ("projects",),
@@ -207,6 +206,9 @@ API_ACTION_REQUIREMENTS = {
     ("work.api.ProjectViewSet", "management_relations"): ("ppm",),
     ("work.api.ProjectViewSet", "delete_management_relation"): ("ppm",),
     ("governance.api.ImportBatchViewSet", "confirm"): ("contracts-register",),
+    ("work.api.ProjectViewSet", "processes"): ("processes",),
+    ("work.api.ProjectViewSet", "process_cancel"): ("processes",),
+    ("work.api.ProjectViewSet", "process_responsibility"): ("processes",),
     ("work.api.ProjectViewSet", "move"): ("tasks",),
     ("work.api.ProjectViewSet", "apply"): ("tasks",),
     ("work.api.ProjectViewSet", "gantt_apply"): ("tasks",),

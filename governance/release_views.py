@@ -1141,7 +1141,8 @@ def record_detail(request, kind="releases", pk=None):
                 "create": "",
             }
         )
-        if obj.state == "DRAFT":
+        # Its owner, creator and editors never approve it (approve_version).
+        if obj.state == "DRAFT" and request.user.pk not in services.version_authors(obj):
             actions.append(("approve-version", gettext("Approve version"), False))
         if obj.state != "RETIRED" and not obj.installed_at.exists() and not obj.available_at.exists():
             actions.append(("retire", gettext("Remove version"), False))

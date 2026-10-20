@@ -73,7 +73,7 @@
       <bpmn:outgoing>Flow_33</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_triage" name="Triage the demand" calledElement="Process_demand-solutions-triage">
-      <bpmn:documentation>Route the demand with a reason: to an existing service, which assigns a task to its owner; to a service improvement, which also opens the improvement; to an existing initiative; to plan investment; or defer it.</bpmn:documentation>
+      <bpmn:documentation>Route the demand with a reason: to an existing service, which assigns a task to its owner; to a service improvement, which also opens the improvement; to an existing initiative; to plan investment; or defer it. A demand already referred to a service keeps that referral.</bpmn:documentation>
       <bpmn:incoming>Flow_33</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
@@ -539,7 +539,7 @@
     <bpmn:participant id="demand-solutions-triage__Pool" name="Triage the demand" processRef="Process_demand-solutions-triage" />
   </bpmn:collaboration>
   <bpmn:process id="Process_demand-solutions-triage" isExecutable="false">
-    <bpmn:documentation>Route the demand with a reason: to an existing service, which assigns a task to its owner; to a service improvement, which also opens the improvement; to an existing initiative; to plan investment; or defer it.</bpmn:documentation>
+    <bpmn:documentation>Route the demand with a reason: to an existing service, which assigns a task to its owner; to a service improvement, which also opens the improvement; to an existing initiative; to plan investment; or defer it. A demand already referred to a service keeps that referral.</bpmn:documentation>
     <bpmn:laneSet id="demand-solutions-triage__LaneSet">
       <bpmn:lane id="demand-solutions-triage__Lane_0" name="Planning manager">
         <bpmn:flowNodeRef>demand-solutions-triage__Event_start</bpmn:flowNodeRef>
@@ -552,7 +552,7 @@
       <bpmn:outgoing>demand-solutions-triage__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="demand-solutions-triage__Activity_demand_solutions_triage_triage" name="Triage the demand">
-      <bpmn:documentation>Route the demand with a reason: to an existing service, which assigns a task to its owner; to a service improvement, which also opens the improvement; to an existing initiative; to plan investment; or defer it.</bpmn:documentation>
+      <bpmn:documentation>Route the demand with a reason: to an existing service, which assigns a task to its owner; to a service improvement, which also opens the improvement; to an existing initiative; to plan investment; or defer it. A demand already referred to a service keeps that referral.</bpmn:documentation>
       <bpmn:incoming>demand-solutions-triage__Flow_1</bpmn:incoming>
       <bpmn:outgoing>demand-solutions-triage__Flow_2</bpmn:outgoing>
     </bpmn:userTask>

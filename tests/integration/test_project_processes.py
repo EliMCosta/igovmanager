@@ -14,10 +14,12 @@ from core.models import (
     AccessRole,
     AuditEvent,
     Capability,
+    ModuleConfiguration,
     Notification,
     OrganizationUnit,
     RoleAssignment,
 )
+from core.module_access import ModuleDisabled
 from governance import models as m
 from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
@@ -989,3 +991,26 @@ def test_cancelling_the_project_locks_the_graph_before_its_instances(world):
             justification="Dropped",
             cancel_open_tasks=True,
         )
+
+
+def test_no_process_starts_in_a_project_while_the_processes_module_is_off(world, client):
+    """As record flows (start_in_context): the page, its tab and the service refuse (G04)."""
+    w = world
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["processes"]})
+    with pytest.raises(ModuleDisabled):
+        begin(w)
+    client.force_login(w.manager)
+    start = reverse("management:project-process-start", args=[w.project.pk])
+    response = client.post(
+        start,
+        {
+            "business_key": "Product Y",
+            "parent": w.delivery.pk,
+            "resp_executor": f"user:{w.member.pk}",
+            "resp_reviewer": pool(),
+            "start_key": "k1",
+        },
+    )
+    assert response.status_code == 403
+    assert client.get(reverse("management:project-processes", args=[w.project.pk])).status_code == 403
+    assert not w.project.process_instances.exists()

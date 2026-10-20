@@ -276,6 +276,10 @@ def _draft_evidence(form, user) -> dict:
         contract = form.fields["contract"].queryset.filter(pk=contract_id).first() if contract_id else None
         supplier_id = form["supplier"].value() or (contract.supplier_id if contract else None)
         supplier = form.fields["supplier"].queryset.filter(pk=supplier_id or None).first()
+        unit_id = form["unit"].value() or None
+        # Only a unit the user may pick: the preview must not aggregate another unit's contracts.
+        if not contract and unit_id and not form.fields["unit"].queryset.filter(pk=unit_id).exists():
+            return {}
     except (ValidationError, ValueError):
         return {}
     if supplier is None or not all(dates) or dates[0] > dates[1] or (contract_id and contract is None):
@@ -284,7 +288,7 @@ def _draft_evidence(form, user) -> dict:
         supplier=supplier,
         contract=contract,
         # A contract is evaluated in its own unit.
-        unit_id=contract.unit_id if contract else form["unit"].value() or None,
+        unit_id=contract.unit_id if contract else unit_id,
         evaluator=user,
         period_start=dates[0],
         period_end=dates[1],

@@ -335,3 +335,40 @@ def test_action_form_in_the_risk_journey_marks_what_coverage_and_submission_requ
     assert client.get(planning_url(edit, risk.pk)).context["form"].fields["monitoring_method"].required
     # Outside the journey the form keeps its usual requirements.
     assert not client.get(create).context["form"].fields["monitoring_method"].required
+
+
+def test_report_from_a_template_whose_period_is_taken_shows_a_field_error(client, unit, user_factory):
+    """G20: the view sets the template outside the form; the form still checks its period."""
+    from core.models import RoleAssignment
+    from governance.models import GRCReport, GRCReportProfile
+    from governance.services import grc_reports
+
+    preparer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=preparer, role_id=Role.COMPLIANCE_MANAGER, unit=unit)
+    profile = GRCReportProfile.objects.create(
+        unit=unit,
+        kind="PERFORMANCE",
+        cadence="QUARTERLY",
+        name="Quarterly unit report",
+        recipients="Committee",
+        columns=list(grc_reports.PERFORMANCE_COLUMNS),
+        filters={},
+        owner=preparer,
+    )
+    client.force_login(preparer)
+    url = reverse("management:grc-report-create") + f"?profile={profile.pk}"
+    form = client.get(url).context["form"]
+    data = {field.name: field.value() for field in form if field.value() is not None}
+    if isinstance(data["columns"], list):
+        data["columns"] = ",".join(data["columns"])
+    for key in ("period_start", "period_end", "as_of", "due_date"):
+        data[key] = str(data[key])
+    assert client.post(url, data).status_code == 302
+
+    second = client.post(url, data)
+
+    assert second.status_code == 200
+    assert second.context["form"].errors["period_start"] == [
+        "A report from this template already exists for this period."
+    ]
+    assert GRCReport.objects.filter(profile=profile).count() == 1

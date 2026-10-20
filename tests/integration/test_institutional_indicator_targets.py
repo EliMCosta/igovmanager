@@ -37,6 +37,7 @@ from governance.services.guiding_documents import (
     approve_revision,
     clone_institutional_content,
     return_revision,
+    revision_content_hash,
     submit_revision,
 )
 from governance.services.publication import prepare_draft
@@ -47,6 +48,62 @@ from work.models import Project, ProjectStatus
 User = get_user_model()
 
 TARGET_VALUE = Decimal("90.0000")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("changed", [False, True])
+def test_legacy_submitted_reference_value_keeps_its_hash_contract(pei, oei, user_factory, changed):
+    _, revision, manager = pei
+    identity, version = oei
+    target = InstitutionalIndicatorTarget.objects.create(
+        institutional_objective_version=version,
+        indicator=_institutional_indicator(identity, manager),
+        fiscal_year=timezone.localdate().year,
+        target_value=TARGET_VALUE,
+    )
+    # Before this upgrade the reference value was omitted, just as a null value is today.
+    legacy_hash = revision_content_hash(revision)
+    target.baseline_value = 20
+    target.save()
+    assert revision_content_hash(revision, version=1) == legacy_hash
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER)
+    submit_revision(revision, manager, reviewer)
+    GuidingDocumentRevision.objects.filter(pk=revision.pk).update(
+        content_hash=legacy_hash,
+        content_hash_version=1,
+    )
+    if changed:
+        GuidingDocumentRevision.objects.filter(pk=revision.pk).update(title="Changed after submission")
+        with pytest.raises(ValidationError, match="registered hash"):
+            approve_revision(revision, reviewer)
+    else:
+        assert approve_revision(revision, reviewer).state == "APPROVED"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("baseline", [None, Decimal("20")])
+def test_new_submissions_hash_the_reference_value_and_freeze_the_hash_version(
+    pei, oei, user_factory, baseline
+):
+    _, revision, manager = pei
+    identity, version = oei
+    target = InstitutionalIndicatorTarget.objects.create(
+        institutional_objective_version=version,
+        indicator=_institutional_indicator(identity, manager),
+        fiscal_year=timezone.localdate().year,
+        target_value=TARGET_VALUE,
+        baseline_value=baseline,
+    )
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER)
+    revision = submit_revision(revision, manager, reviewer)
+    assert revision.content_hash_version == 2
+    revision.content_hash_version = 1
+    with pytest.raises(ValidationError):
+        revision.save()
+    # Even a write bypassing the frozen-content model guards cannot silently alter an approved target.
+    InstitutionalIndicatorTarget.objects.filter(pk=target.pk).update(baseline_value=70)
+    with pytest.raises(ValidationError, match="registered hash"):
+        approve_revision(revision, reviewer)
 
 
 def _unit_measure() -> ReferenceValue:
@@ -743,3 +800,32 @@ def test_deactivated_approval_body_allows_return_but_blocks_resubmission(pei, oe
     assert revision.state == "RETURNED"
     with pytest.raises(ValidationError, match="active approving"):
         submit_revision(revision, manager, reviewer)
+
+
+@pytest.mark.django_db
+def test_target_reference_value_round_trips_through_the_api_and_the_content_hash(pei, oei, user_factory):
+    from rest_framework.test import APIClient
+
+    _, revision, manager = pei
+    identity, version = oei
+    api = APIClient()
+    api.force_authenticate(manager)
+    result = api.post(
+        reverse("institutionalindicatortarget-list"),
+        {
+            "institutional_objective_version": str(version.pk),
+            "indicator": str(_institutional_indicator(identity, manager).pk),
+            "fiscal_year": timezone.localdate().year,
+            "baseline_value": "20",
+            "target_value": "90",
+        },
+        format="json",
+    )
+    assert result.status_code == 201, result.data
+    assert Decimal(result.data["baseline_value"]) == 20
+    target = InstitutionalIndicatorTarget.objects.get(pk=result.data["id"])
+    assert target.baseline_value == 20
+    before = revision_content_hash(revision)
+    target.baseline_value = 70
+    target.save()
+    assert revision_content_hash(revision) != before

@@ -24,6 +24,7 @@ from integrations.release_transport import apply_callback
 from tests.support import grc_integration as grc_fixtures
 from tests.support import releases as release_fixtures
 from tests.support.client import without_analysis, without_analysis_html
+from tests.support.planning_helpers import plan_source_execution
 
 catalog_factory = grc_fixtures.catalog_factory
 local_baseline = grc_fixtures.local_baseline
@@ -850,6 +851,7 @@ def test_authorization_context_is_internal_and_incident_association_is_rechecked
     s["stage"].save()
     change = assess_change(change, s["actor"], s["reviewer"])
     change = decide_change(change, s["reviewer"], approve=True, notes="Authorized")
+    plan_source_execution(change)
     data = ChangeAssessmentSerializer(change).data
     assert "context" not in data["authorization_snapshot"]
     assert data["authorization_snapshot"]["digest"] == change.authorization_snapshot["digest"]
@@ -1026,3 +1028,152 @@ def test_only_the_acceptance_owner_is_offered_the_stage_acceptance(release_setup
         "accept-stage" in [row[0] for row in page.context["actions"]]
         and "acceptance_note" not in page.context
     )
+
+
+def _policy_payload(s, unit, node):
+    return {
+        "title": "Routine deploy",
+        "unit": str(unit.pk),
+        "owner": s["actor"].pk,
+        "code": "AUTO",
+        "revision": 1,
+        "valid_from": (timezone.now() - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M"),
+        "valid_until": (timezone.now() + timedelta(days=30)).strftime("%Y-%m-%dT%H:%M"),
+        "max_risk_score": 25,
+        "max_duration_minutes": 600,
+        "max_uses": 100,
+        "allowed_nodes": [str(node.pk)],
+        "preconditions": "x",
+        "test_plan": "x",
+        "rollback_plan": "x",
+        "mode": "AUTOMATIC",
+        "review_due": str(timezone.localdate() + timedelta(days=20)),
+    }
+
+
+def test_a_change_policy_scope_takes_the_unit_topology_nodes_on_the_page_and_the_api(
+    release_setup, unit, client
+):
+    """G08: the scope picker offered no topology node, so no policy could be created."""
+    s = release_setup
+    node = TopologyNode.objects.get(product=s["new"].product)
+    client.force_login(s["actor"])
+    url = reverse("management:service-management-create", args=["policies"])
+    assert node in client.get(url).context["form"].fields["allowed_nodes"].queryset
+    client.post(url, _policy_payload(s, unit, node))
+    assert ChangePolicy.objects.filter(code="AUTO", allowed_nodes=node).exists()
+    response = client.post(
+        "/api/v1/management/service-management/policies/",
+        {**_policy_payload(s, unit, node), "code": "AUTO-API"},
+        content_type="application/json",
+    )
+    assert response.status_code == 201, response.content
+
+
+def _production_stage(s, unit, *, automatic_rollback=False, activation_required=False):
+    """A STANDARD change governing a production stage after the release's accepted staging stage."""
+    from governance.release_models import DeploymentTarget, ReleaseItem, StageItem
+
+    product_node = TopologyNode.objects.get(product=s["new"].product)
+    service_node = TopologyNode.objects.get(service=s["service"].service)
+    policy = ChangePolicy.objects.create(
+        title="Routine deploy",
+        unit=unit,
+        owner=s["actor"],
+        code="ROUTINE",
+        revision=1,
+        valid_from=timezone.now() - timedelta(days=1),
+        valid_until=timezone.now() + timedelta(days=30),
+        max_risk_score=25,
+        max_duration_minutes=60,
+        max_uses=5,
+        preconditions="Backup verified",
+        test_plan="Health check",
+        rollback_plan="Restore snapshot",
+        automatic_rollback=automatic_rollback,
+        mode="AUTOMATIC",
+        review_due=timezone.localdate() + timedelta(days=20),
+    )
+    policy.allowed_nodes.add(product_node, service_node)
+    policy = services.approve_record(actor=s["reviewer"], record=policy)
+    change = make_change(
+        s,
+        unit,
+        operational_class="STANDARD",
+        policy=policy,
+        precondition_evidence="Backup",
+        test_evidence="OK",
+    )
+    change.target_nodes.add(service_node)
+    production = DeploymentTarget.objects.create(unit=unit, environment="PRODUCTION", audience="General")
+    stage = ReleaseStage.objects.create(
+        release=s["release"],
+        position=2,
+        title="Production",
+        target=production,
+        executor=s["executor"],
+        change=change,
+        planned_start=change.planned_start,
+        planned_end=change.planned_end,
+        activation_required=activation_required,
+    )
+    for item in ReleaseItem.objects.filter(release=s["release"]):
+        StageItem.objects.create(stage=stage, item=item)
+    services.authorize_standard(actor=s["actor"], change=change)
+    approve_release(actor=s["actor"], release=s["release"])
+    release_fixtures.callback(dispatch(start_execution(actor=s["actor"], stage=s["stage"])))
+    accept_stage(actor=s["actor"], stage=s["stage"], notes="Tested in staging")
+    return stage, change
+
+
+def test_a_production_deploy_is_refused_up_front_without_the_change_plan_action(release_setup, unit):
+    """G12: the change's plan-action gate refused only the acceptance, after the deployment ran."""
+    s = release_setup
+    stage, change = _production_stage(s, unit)
+    with pytest.raises(ValidationError, match="authorized plan action"):
+        start_execution(actor=s["actor"], stage=stage)
+    stage.refresh_from_db()
+    assert stage.state == "PLANNED" and not stage.executions.exists()
+    plan_source_execution(change)
+    release_fixtures.callback(dispatch(start_execution(actor=s["actor"], stage=stage)))
+    accept_stage(actor=s["actor"], stage=stage, notes="Live and verified")
+    stage.refresh_from_db()
+    assert stage.state == "ACCEPTED"
+
+
+def test_a_failed_production_stage_is_rolled_back_after_its_change_consolidated(release_setup, unit):
+    """G11: the failure consolidates the change as FAILED; its rollback stays possible in the window."""
+    s = release_setup
+    stage, change = _production_stage(s, unit)
+    plan_source_execution(change)
+    operation = dispatch(start_execution(actor=s["actor"], stage=stage))
+    release_fixtures.callback(operation, status="FAILED", failed=s["service"].target_key)
+    stage.refresh_from_db()
+    change.refresh_from_db()
+    assert (stage.state, change.status) == ("FAILED", "FAILED")
+    rollback = start_execution(actor=s["actor"], stage=stage, action="ROLLBACK", notes="Restore service")
+    assert rollback.action == "ROLLBACK"
+
+
+def test_a_deactivated_production_stage_is_activated_again_after_its_change_consolidated(release_setup, unit):
+    """G11: acceptance consolidates the change as IMPLEMENTED; reactivation is still allowed."""
+    s = release_setup
+    s["executor"].protocol_version, s["executor"].supports_activation = 2, True
+    s["executor"].save()
+    stage, change = _production_stage(s, unit, activation_required=True)
+    plan_source_execution(change)
+    release_fixtures.callback(dispatch(start_execution(actor=s["actor"], stage=stage)))
+    accept_stage(actor=s["actor"], stage=stage, notes="Functional acceptance")
+    release_fixtures.callback(
+        dispatch(start_execution(actor=s["actor"], stage=stage, action="ACTIVATE", notes="Go live"))
+    )
+    release_fixtures.callback(
+        dispatch(start_execution(actor=s["actor"], stage=stage, action="DEACTIVATE", notes="Take down"))
+    )
+    stage.refresh_from_db()
+    change.refresh_from_db()
+    assert (stage.state, change.status) == ("DEPLOYED", "IMPLEMENTED")
+    activation = start_execution(
+        actor=s["actor"], stage=stage, action="ACTIVATE", notes="Restore availability"
+    )
+    assert activation.action == "ACTIVATE"

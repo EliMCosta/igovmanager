@@ -174,6 +174,7 @@ class GuidingDocumentRevision(BusinessVersionMixin, TimeStampedUUIDModel):
         "size",
         "source_sha256",
         "content_hash",
+        "content_hash_version",
         "created_by_id",
         "submitted_by_id",
         "submitted_at",
@@ -258,6 +259,8 @@ class GuidingDocumentRevision(BusinessVersionMixin, TimeStampedUUIDModel):
     content_hash = models.CharField(
         max_length=64, blank=True, editable=False, verbose_name=gettext_lazy("Content hash")
     )
+    # Existing submissions used the first hash format; new submissions explicitly select the current one.
+    content_hash_version = models.PositiveSmallIntegerField(default=1, db_default=1, editable=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

@@ -639,7 +639,7 @@ def schedule_referral_followups():
         .select_related("risk")
     ):
         risk = referral.risk
-        title = format_lazy(gettext_lazy("Charge external return: {value0}"), value0=f"{referral.reference}")
+        title = format_lazy(gettext_lazy("Charge external return: {value0}"), value0=risk.code)
         url = reverse("management:risk-treatment", kwargs={"pk": referral.risk_id})
         pending_task(
             referral,

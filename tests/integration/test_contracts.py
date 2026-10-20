@@ -132,6 +132,30 @@ def test_an_undated_addendum_sets_both_the_term_and_the_value(contract):
 
 
 @pytest.mark.django_db
+def test_an_undated_administrative_change_follows_every_dated_instrument(contract):
+    """G22: an undated apostille sorted as the earliest date, so a dated addendum kept setting the value."""
+    today = timezone.localdate()
+    for kind, sequence, signed, value in (
+        (InstrumentType.ORIGINAL, 0, today, "1000.00"),
+        (InstrumentType.ADDENDUM, 1, today + timedelta(days=30), "1200.00"),
+        (InstrumentType.APOSTILLE, 1, None, "1300.00"),
+    ):
+        ContractInstrument.objects.create(
+            contract=contract,
+            instrument_type=kind,
+            sequence=sequence,
+            signed_at=signed,
+            start_date=today if kind == InstrumentType.ORIGINAL else None,
+            end_date=today + timedelta(days=365 * (sequence + 1))
+            if kind != InstrumentType.APOSTILLE
+            else None,
+            value=Decimal(value),
+        )
+    contract.refresh_from_db()
+    assert contract.current_value == Decimal("1300.00")
+
+
+@pytest.mark.django_db
 def test_administrative_change_has_no_end_date(contract):
     from django.core.exceptions import ValidationError
     from django.db import IntegrityError, transaction

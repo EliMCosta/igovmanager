@@ -95,6 +95,15 @@ HTML_EXTRA_REQUIREMENTS = {
         for name in ("ppm-dashboard", "ppm-create", "ppm-detail", "ppm-edit", "ppm-action")
     },
     ("management", "project-task-create"): ("tasks",),
+    **{
+        ("management", name): ("processes",)
+        for name in (
+            "project-processes",
+            "project-process-start",
+            "project-process-cancel",
+            "project-process-responsibility",
+        )
+    },
     ("management", "planning-action-project-create"): ("projects",),
     ("management", "release-project-create"): ("projects",),
     ("management", "planning-portfolio"): ("ppm",),

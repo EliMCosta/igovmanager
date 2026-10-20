@@ -38,6 +38,7 @@ from governance.models import (
     PlanningMonitoringPeriod,
 )
 from governance.services.institutional_risks import central_manager, schedule_referral_followups
+from governance.services.planning_access import visible_indicator_measurements
 
 RISK_COLUMNS = {
     "event": gettext_lazy("Risk event"),
@@ -404,12 +405,18 @@ def performance_rows(report):
                 if not missing
                 else gettext_lazy("Not enough history"),
             }
-    for m in IndicatorMeasurement.objects.filter(
+    measurements = IndicatorMeasurement.objects.filter(
         indicator__unit_id=report.unit_id,
         state="APPROVED",
         period_start__lte=report.period_end,
         period_end__gte=report.period_start,
         approved_at__date__lte=report.as_of,
+    )
+    # Planning measurements restricted from the preparer stay out of the report; the others always
+    # count, even for a preparer without indicator access.
+    for m in measurements.filter(
+        Q(source_monitoring_period__isnull=True)
+        | Q(pk__in=visible_indicator_measurements(measurements, report.created_by).values("pk"))
     ).select_related("indicator"):
         yield {
             "type": gettext_lazy("Indicator"),

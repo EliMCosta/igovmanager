@@ -484,6 +484,8 @@ def start_in_project(
     """The project manager starts the process in ``project``: its tasks are the project's, under the delivery
     ``parent`` (required unless the project is agile), named after ``business_key`` (the reference that tells
     runs apart). The manager need not operate the process. A repeated ``start_key`` returns its instance."""
+    if not current_availability().enabled("processes"):
+        raise ModuleDisabled(_("This module has been disabled by the administrator."))
     lock_graph()
     process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
     project = Project.objects.select_for_update().get(pk=project.pk)
@@ -2059,7 +2061,8 @@ def _fire(instance, subscription, payload):
     dropped = None if timer else {"dropped": str(subscription.pk)}
     if not subscription.active or token.state != WAITING:
         return dropped
-    if timer and payload["due"] != subscription.due_at.isoformat():
+    # Compare instants: the payload keeps the offset its due time was computed in.
+    if timer and parse_datetime(payload["due"]) != subscription.due_at:
         return None
     graph = instance.deployment.graph
     node = graph["nodes"][subscription.element_id]

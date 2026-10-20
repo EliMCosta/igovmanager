@@ -718,7 +718,9 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
         ordering = ["-period_end", "indicator__code"]
         constraints = [
             models.UniqueConstraint(
-                fields=["indicator", "period_start", "period_end"], name="uniq_indicator_period"
+                fields=["indicator", "period_start", "period_end"],
+                condition=~models.Q(state=MeasurementState.CANCELLED),
+                name="uniq_indicator_period",
             ),
             models.CheckConstraint(
                 condition=models.Q(deduction_amount__gte=0), name="measurement_deduction_nonnegative"

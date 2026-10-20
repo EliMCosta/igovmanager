@@ -551,7 +551,8 @@ class GovernanceRiskAssessment(TimeStampedUUIDModel):
             raise ValidationError({"policy": gettext("The evaluation should use an approved policy.")})
         if self.response == RiskResponse.ACCEPT and not self.accepted_until:
             raise ValidationError({"accepted_until": gettext("Acceptance shall be valid.")})
-        if self.response == RiskResponse.ACCEPT:
+        # A closure only records the acceptance in force; it is not a fresh acceptance.
+        if self.response == RiskResponse.ACCEPT and self.decision != RiskAssessmentDecision.CLOSURE:
             if self.accepted_until <= timezone.localdate():
                 raise ValidationError(
                     {"accepted_until": gettext("The validity of acceptance must be future.")}

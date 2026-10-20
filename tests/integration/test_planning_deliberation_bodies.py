@@ -299,3 +299,43 @@ def test_a_single_eligible_recorder_comes_selected():
     # As in the change submission (R7-XCUT-03); with more than one, someone is chosen on purpose.
     assert '<option value="1" selected>' in render(recorder(1))
     assert " selected" not in render(recorder(1), recorder(2))
+
+
+def test_the_cycle_api_refuses_a_body_in_which_no_one_can_record_its_stage(planning_case):
+    from governance.models import PlanningCycle, PlanningTemplate
+
+    manager, _, cycle, _, _, _, _ = planning_case
+    only_the_coordinator = _body("ONLY-OWNER", manager, manager)
+    api = APIClient()
+    api.force_authenticate(manager)
+    bodies = dict.fromkeys(
+        ("preparation_body", "inventory_body", "appraisal_body", "final_body"), str(only_the_coordinator.pk)
+    )
+    # As the page, creating or editing the cycle through the API refuses the dead end (G18).
+    created = api.post(
+        reverse("planningcycle-list"),
+        {
+            "code": "PLAN-API",
+            "title": "Planning over the API",
+            "scope": "INSTITUTIONAL",
+            "template": str(PlanningTemplate.objects.get(code="STANDARD").pk),
+            "owner": manager.pk,
+            "external_decisions": False,
+            **bodies,
+        },
+        format="json",
+    )
+    assert created.status_code == 400
+    assert (
+        created.data["error"]["detail"]["final_body"]
+        == "No one in ONLY-OWNER — Body can record this decision."
+    )
+    assert not PlanningCycle.objects.filter(code="PLAN-API").exists()
+    edited = api.patch(
+        reverse("planningcycle-detail", args=[cycle.pk]),
+        {"final_body": only_the_coordinator.pk},
+        format="json",
+    )
+    assert edited.status_code == 400
+    cycle.refresh_from_db()
+    assert cycle.final_body != only_the_coordinator

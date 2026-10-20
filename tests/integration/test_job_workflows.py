@@ -538,6 +538,7 @@ def test_source_save_survives_sync_failure_and_queues_a_retry(monkeypatch):
 def _failed_deploy_under_rollback_policy(s, unit):
     from governance.services.releases import approve_release, start_execution
     from governance.services.service_management import authorize_standard
+    from tests.support.planning_helpers import plan_source_execution
 
     policy = make_policy(s, unit, mode="AUTOMATIC", automatic_rollback=True)
     change = make_change(
@@ -552,6 +553,7 @@ def _failed_deploy_under_rollback_policy(s, unit):
     s["stage"].planned_start, s["stage"].planned_end = change.planned_start, change.planned_end
     s["stage"].save()
     authorize_standard(actor=s["actor"], change=change)
+    plan_source_execution(change)
     approve_release(actor=s["actor"], release=s["release"])
     deployment = release_dispatch(start_execution(actor=s["actor"], stage=s["stage"]))
     release_callback(deployment, status="FAILED", failed=s["service"].target_key)
@@ -578,6 +580,52 @@ def test_policy_rollback_job_reverses_failed_deployment(release_setup, unit):
     release_callback(release_dispatch(rollback))
     s["stage"].refresh_from_db()
     assert s["stage"].state == "ROLLED_BACK"
+
+
+def test_policy_rollback_job_reverses_a_failed_production_deployment(release_setup, unit):
+    """G11: the failure consolidates the production change as FAILED; the policy rollback still runs."""
+    from core.jobs import handlers, load_handlers
+    from governance.release_models import DeploymentTarget, ReleaseItem, ReleaseStage, StageItem
+    from governance.services.releases import accept_stage, approve_release, start_execution
+    from governance.services.service_management import authorize_standard
+    from integrations.release_models import ReleaseExecution
+    from tests.support.planning_helpers import plan_source_execution
+
+    s = release_setup
+    policy = make_policy(s, unit, mode="AUTOMATIC", automatic_rollback=True)
+    change = make_change(
+        s,
+        unit,
+        operational_class="STANDARD",
+        policy=policy,
+        precondition_evidence="Backup",
+        test_evidence="OK",
+    )
+    production = ReleaseStage.objects.create(
+        release=s["release"],
+        position=2,
+        title="Production",
+        target=DeploymentTarget.objects.create(unit=unit, environment="PRODUCTION", audience="General"),
+        executor=s["executor"],
+        change=change,
+        planned_start=change.planned_start,
+        planned_end=change.planned_end,
+    )
+    StageItem.objects.create(
+        stage=production, item=ReleaseItem.objects.get(release=s["release"], version=s["new"])
+    )
+    authorize_standard(actor=s["actor"], change=change)
+    plan_source_execution(change)
+    approve_release(actor=s["actor"], release=s["release"])
+    release_callback(release_dispatch(start_execution(actor=s["actor"], stage=s["stage"])))
+    accept_stage(actor=s["actor"], stage=s["stage"], notes="Tested in staging")
+    deployment = release_dispatch(start_execution(actor=s["actor"], stage=production))
+    release_callback(deployment, status="FAILED", failed=s["new"].target_key)
+    change.refresh_from_db()
+    assert change.status == "FAILED"
+    load_handlers()
+    result = handlers["service_management.rollback"]({"execution_id": str(deployment.pk)})
+    assert ReleaseExecution.objects.get(pk=result["execution_id"]).action == "ROLLBACK"
 
 
 def test_revoked_policy_refuses_queued_and_new_automatic_rollbacks(release_setup, unit):

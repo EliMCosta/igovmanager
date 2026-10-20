@@ -1924,6 +1924,7 @@ class InstitutionalIndicatorTargetSerializer(ValidatedModelSerializer):
             "institutional_objective_version",
             "indicator",
             "fiscal_year",
+            "baseline_value",
             "target_value",
             "created_at",
             "updated_at",

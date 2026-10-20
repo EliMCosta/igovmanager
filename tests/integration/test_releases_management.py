@@ -5,6 +5,7 @@ from unittest.mock import patch
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
+from django.urls import reverse
 from django.utils import timezone
 
 from core.localization import format_date
@@ -32,6 +33,7 @@ from governance.services.releases import (
     reassign_release_owner,
     replan_release,
     start_execution,
+    version_approvers,
     window,
 )
 from integrations.release_models import ReleaseExecution, ReleaseExecutor
@@ -598,6 +600,36 @@ def test_creator_and_current_owner_cannot_approve_after_reassignment(release_set
     )
     with pytest.raises(ValidationError, match="attributable"):
         approve_version(actor=independent, version=unattributed)
+
+
+@pytest.mark.locale("en")
+def test_an_editor_of_a_draft_version_cannot_approve_it(release_setup, user_factory, client):
+    """G09: whoever edited the draft (here over the API) is no independent approver of its content."""
+    from governance.services.responsibilities import collect_open_responsibilities
+
+    s = release_setup
+    draft = create_version(actor=s["actor"], target=s["new"].product, label="3.0.0", origin=s["new"])
+    task = f"releases:workflow:version-approval:{draft.pk}"
+
+    def tasks(user):
+        found = collect_open_responsibilities(user, raw_domain="releases", include_internal=True)["tasks"]
+        return {item["_key"] for item in found}
+
+    assert task in tasks(s["reviewer"])
+    client.force_login(s["reviewer"])
+    url = f"/api/v1/management/releases/versions/{draft.pk}/"
+    content = {**draft.content, "description": "Rewritten by the reviewer"}
+    assert client.patch(url, {"content": content}, content_type="application/json").status_code == 200
+    assert client.post(url + "approve/").status_code == 400
+    page = client.get(reverse("management:release-record", args=["versions", draft.pk]))
+    assert "approve-version" not in [row[0] for row in page.context["actions"]]
+    assert task not in tasks(s["reviewer"]) and s["reviewer"] not in version_approvers(draft)
+    with pytest.raises(ValidationError, match="independent authority"):
+        approve_version(actor=s["reviewer"], version=draft)
+    independent = user_factory(role=None)
+    RoleAssignment.objects.create(user=independent, role_id="RELEASE_TEST", unit=s["target"].unit)
+    assert task in tasks(independent)
+    assert approve_version(actor=independent, version=draft).state == "READY"
 
 
 def test_corrupt_artifact_blocks_approval_and_preserves_security_audit(release_actor, release_reviewer, unit):

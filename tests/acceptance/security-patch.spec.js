@@ -60,10 +60,8 @@ test('integration secrets stay masked and TLS cannot be disabled', async ({page}
 test('release review is independent and downloads contain verified bytes', async ({page, browser, baseURL}) => {
   await login(page, 'operator');
   await page.goto(`/manage/management/releases/records/versions/${fixture.version}/`);
-  const approve = page.getByRole('button', {name:/Approve version|Approve/}).first();
-  await expect(approve).toBeVisible();
-  await approve.click();
-  await expect(page.getByText('The reviewer must differ from the version creator and owner.')).toBeVisible();
+  // Its creator is never offered the approval (approve_version refuses it too).
+  await expect(page.getByRole('button', {name:'Approve version'})).toHaveCount(0);
   const context = await browser.newContext({locale: "en-US", baseURL});
   const reviewer = await context.newPage();
   await login(reviewer, 'reviewer');

@@ -207,3 +207,20 @@ def test_extending_the_term_does_not_recreate_a_deleted_or_never_created_success
     )
     assert ContractObligation.objects.filter(contract=contract).count() == 2
     assert not ContractObligation.objects.filter(previous_occurrence__in=[obligation, legacy]).exists()
+
+
+@pytest.mark.locale("en")
+def test_a_deadline_past_the_year_2200_is_refused_before_the_next_is_scheduled(unit, client, user_factory):
+    """G23: marking a monthly duty due in 9999 compliant overflowed its next deadline (500)."""
+    from core.models import Role
+
+    obligation = _obligation(unit, code="MONTHLY", due_date=date(9999, 12, 15))
+    client.force_login(user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit))
+    response = client.patch(
+        f"/api/v1/portfolio/contracts/obligations/{obligation.pk}/",
+        {"status": "COMPLIANT", "evidence_url": "https://example.org/proof"},
+        content_type="application/json",
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["detail"]["due_date"] == ["Enter a date up to the year 2200."]
+    assert not ContractObligation.objects.filter(previous_occurrence=obligation).exists()

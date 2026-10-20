@@ -1392,15 +1392,16 @@ def _workflow_task_candidates(
 
     from core.models import AuditEvent
 
-    submitted = AuditEvent.objects.filter(
-        object_type="governance.serviceagreement", action="WORKFLOW_REQUEST_APPROVAL", actor=user
+    # What this user submitted or edited (agreement_submitter_ids, version_authors): never theirs to approve.
+    authored = AuditEvent.objects.filter(
+        actor=user, action__in=("WORKFLOW_REQUEST_APPROVAL", "UPDATE")
     ).values_list("object_id", flat=True)
     agreements = _scoped(
         ServiceAgreement.objects.filter(approved_at__isnull=True)
         .exclude(owner=user)
         # ponytail: a list, not a subquery: object_id is text and SQLite stores UUID pks without
-        # hyphens, so no portable SQL join; it holds only this user's own submissions.
-        .exclude(pk__in=list(submitted))
+        # hyphens, so no portable SQL join; it holds only this user's own submissions and edits.
+        .exclude(pk__in=list(authored.filter(object_type="governance.serviceagreement")))
         .select_related("unit"),
         selected_unit,
         unit_ids,
@@ -1427,6 +1428,7 @@ def _workflow_task_candidates(
             .filter(state="DRAFT", created_by__isnull=False)
             .exclude(owner=user)
             .exclude(created_by=user)
+            .exclude(pk__in=list(authored.filter(object_type="governance.itemversion", action="UPDATE")))
             .select_related("unit"),
             selected_unit,
             unit_ids,

@@ -47,7 +47,8 @@ def validate_activation(stage, actor, action):
         if not stage.planned_start <= timezone.now() < stage.planned_end:
             raise ValidationError(_("Activation is outside the authorized window."))
         if stage.change_id:
-            if stage.change.status != "APPROVED":
+            # A deployed and accepted production stage may already have consolidated its change.
+            if stage.change.status not in {"APPROVED", "IMPLEMENTED"}:
                 raise ValidationError(_("Activation requires an approved change."))
             blockers = authorization_blockers(stage.change, actor)
             if blockers:
@@ -79,6 +80,8 @@ def start_activation(*, actor, stage, action, notes):
     from governance.services.execution_authority import require_source_execution
 
     require_source_execution(stage.release)
+    if action == "ACTIVATE" and stage.change_id:
+        require_source_execution(stage.change)
     validate_activation(stage, actor, action)
     if ReleaseExecution.objects.filter(
         stage__target=stage.target, state__in=["QUEUED", "RUNNING", "VERIFYING"]

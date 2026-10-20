@@ -284,6 +284,7 @@ from governance.services.oversight import (
     visible_contract_reviews,
 )
 from governance.services.planning import (
+    CYCLE_BODY_FIELDS,
     apply_cycle_edit,
     clone_annual_cycle,
     close_need_campaign,
@@ -316,6 +317,7 @@ from governance.services.planning import (
     submit_work_plan,
     sync_indicator_commitment,
     triage_need,
+    unstaffed_cycle_bodies,
     upload_signed_artifact,
     withdraw_artifact,
 )
@@ -1459,6 +1461,9 @@ class PlanningCycleViewSet(viewsets.ModelViewSet):
     @transaction.atomic
     def perform_create(self, serializer):
         cycle = serializer.save(created_by=self.request.user)
+        # As the page: a body in which no one can record its decision is a dead end (R4-PLAN-01).
+        if unstaffed := unstaffed_cycle_bodies(cycle):
+            raise serializers.ValidationError(unstaffed)
         initialize_cycle(cycle, self.request.user)
 
     @transaction.atomic
@@ -1475,9 +1480,17 @@ class PlanningCycleViewSet(viewsets.ModelViewSet):
             requested_owner=requested_owner,
         )
         serializer.instance = locked
+        changed_bodies = [
+            name
+            for name in CYCLE_BODY_FIELDS
+            if name in serializer.validated_data and serializer.validated_data[name] != getattr(locked, name)
+        ]
         mode = serializer.validated_data.pop("mode", locked.mode)
         serializer.instance = configure_plan_organization(locked, self.request.user, mode)
-        apply_cycle_edit(serializer.save(), locked)
+        cycle = serializer.save()
+        if unstaffed := unstaffed_cycle_bodies(cycle, changed_bodies):
+            raise serializers.ValidationError(unstaffed)
+        apply_cycle_edit(cycle, locked)
 
     def perform_destroy(self, instance):
         raise PermissionDenied(gettext("Planning cycles preserve history and cannot be deleted."))
@@ -2396,6 +2409,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
             pk=request.data.get("objective_version"),
             plan_revision=period.plan_revision,
         )
+        _ensure_restricted_visible(request.user, period, objective_version)
         ensure_monitor_contributor(
             request.user,
             period.plan_revision.plan.cycle,
@@ -2453,6 +2467,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
             PlanningIndicatorCommitment,
             pk=request.data.get("commitment"),
         )
+        _ensure_restricted_visible(request.user, period, commitment)
         measurement_id = request.data.get("measurement")
         existing_measurement = (
             get_object_or_404(IndicatorMeasurement, pk=measurement_id) if measurement_id else None
@@ -2486,7 +2501,10 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
     @decorators.action(detail=True, methods=["post"], url_path="update-risk")
     def update_risk(self, request, pk=None):
         period = self.get_object()
-        risk = get_object_or_404(PlanningRisk, pk=request.data.get("risk"))
+        risk = get_object_or_404(
+            PlanningRisk, pk=request.data.get("risk"), plan_revision=period.plan_revision
+        )
+        _ensure_restricted_visible(request.user, period, risk)
         ensure_monitor_contributor(request.user, period.plan_revision.plan.cycle, owner_id=risk.owner_id)
         instance = PlanningRiskUpdate.objects.filter(period=period, risk=risk).first()
         payload = request.data.copy()

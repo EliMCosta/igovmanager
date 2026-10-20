@@ -419,6 +419,9 @@ class ContractObligation(TimeStampedUUIDModel):
             else None
         )
         previous_status = previous["status"] if previous else None
+        # The next occurrence adds months to the deadline: a mistyped far-future year would overflow it.
+        if self.due_date and self.due_date.year > 2200:
+            raise ValidationError({"due_date": gettext("Enter a date up to the year 2200.")})
         if self.recurrence_months and not self.due_date:
             raise ValidationError(
                 {"due_date": gettext("Set the deadline of a recurring obligation: the next one follows it.")}

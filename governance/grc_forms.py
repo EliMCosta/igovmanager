@@ -216,6 +216,21 @@ class GRCReportForm(StyledModelForm):
                 # The column editor and the period fields show their own error; the rest are form-wide.
                 code = getattr(exc, "code", None)
                 self.add_error(code if code in {"columns", "period_end", "as_of"} else None, exc)
+        # The view sets the template outside the form, so ModelForm skips this constraint.
+        if (
+            not self.errors
+            and self.instance.profile_id
+            and GRCReport.objects.filter(
+                profile_id=self.instance.profile_id,
+                period_start=self.instance.period_start,
+                version=self.instance.version,
+            )
+            .exclude(pk=self.instance.pk)
+            .exists()
+        ):
+            self.add_error(
+                "period_start", gettext("A report from this template already exists for this period.")
+            )
 
     @property
     def customized(self):

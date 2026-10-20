@@ -4868,8 +4868,12 @@ def measurement_window(commitment, period):
     if every == 1:
         return period.period_start, period.period_end
     cadence = cadence_months(revision.plan.cycle.monitoring_cadence)
-    start = _add_months(period.period_start, -(every - 1) * cadence)
-    return max(start, revision.start_date), period.period_end
+    # Spans counted from the plan's start, as commitment_due_in_period: a short last span starts
+    # where the previous one ended instead of overlapping it.
+    elapsed = (period.period_start.year - revision.start_date.year) * 12 + (
+        period.period_start.month - revision.start_date.month
+    )
+    return _add_months(revision.start_date, elapsed // cadence // every * every * cadence), period.period_end
 
 
 def due_indicator_commitments(period):
@@ -4984,11 +4988,16 @@ def set_planning_indicator_measurement(
             .first()
         )
         window_start, window_end = measurement_window(commitment, period)
-        conflict = IndicatorMeasurement.objects.filter(
-            indicator=commitment.indicator,
-            period_start=window_start,
-            period_end=window_end,
-        ).first()
+        # Cancelled measurements remain immutable evidence of their original period.
+        conflict = (
+            IndicatorMeasurement.objects.filter(
+                indicator=commitment.indicator,
+                period_start=window_start,
+                period_end=window_end,
+            )
+            .exclude(state=MeasurementState.CANCELLED)
+            .first()
+        )
         if conflict:
             if (
                 current_link

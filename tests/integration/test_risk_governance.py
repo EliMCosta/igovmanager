@@ -651,6 +651,51 @@ def test_an_expired_acceptance_is_renewed_not_moved_to_monitoring(client, unit, 
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("lapse", ["expired acceptance", "lowered tolerance"])
+def test_an_accepted_risk_closes_after_its_acceptance_lapsed(client, unit, user_factory, lapse):
+    """G21: a closure records the acceptance in force; it is not validated as a fresh acceptance."""
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    today = timezone.localdate()
+    risk = create_risk(unit, owner, response=RiskResponse.ACCEPT, next_review=today + timedelta(days=10))
+    record_risk_snapshot(risk, owner, rationale="Within appetite.", accepted_until=today + timedelta(days=20))
+    if lapse == "expired acceptance":
+        GovernanceRiskAssessment.objects.filter(risk=risk).update(accepted_until=today - timedelta(days=5))
+        GovernanceRisk.objects.filter(pk=risk.pk).update(next_review=today - timedelta(days=10))
+    else:
+        approve_risk_policy(
+            RiskPolicy.objects.create(
+                # Residual 6 is above the new tolerance; escalation (an external decision) stays off.
+                version=2,
+                notes="Stricter.",
+                appetite_limit=4,
+                tolerance_limit=5,
+                escalation_threshold=25,
+            ),
+            user_factory(role=Role.GOVERNANCE_MANAGER, unit=None),
+        )
+    risk.refresh_from_db()
+
+    client.force_login(owner)
+    url = reverse("management:risk-edit", args=[risk.pk])
+    form = client.get(url).context["form"]
+    response = client.post(
+        url,
+        risk_payload(
+            risk,
+            status=RiskStatus.CLOSED,
+            rationale="The asset was decommissioned; the risk no longer exists.",
+            accepted_until=str(form["accepted_until"].value()),
+            next_review=risk.next_review.isoformat(),
+        ),
+    )
+
+    assert response.status_code == 302, response.context["form"].errors
+    risk.refresh_from_db()
+    assert risk.status == RiskStatus.CLOSED
+    assert risk.assessments.first().decision == RiskAssessmentDecision.CLOSURE
+
+
+@pytest.mark.django_db
 def test_risk_owner_cannot_approve_their_own_acceptance_above_appetite(client, unit, user_factory):
     from governance.services.risks import approve_risk_acceptance
 

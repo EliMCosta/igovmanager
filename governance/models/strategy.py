@@ -16,7 +16,7 @@ from core.models import (  # noqa: F401  GovernanceSettings and default_alert_da
     TimeStampedUUIDModel,
     default_alert_days,
 )
-from core.permissions import has_action_capability
+from core.permissions import GOVERNANCE_READ_CAPABILITIES, has_action_capability
 
 
 class GovernanceBody(TimeStampedUUIDModel):
@@ -368,6 +368,26 @@ class GovernanceDecision(TimeStampedUUIDModel):
                         "The decision and objective must belong to the same unit or organizational scope."
                     )
                 }
+            )
+        # The owner implements the decision, so a new owner must be active and able to read it in its unit.
+        previous_owner_id = (
+            None
+            if self._state.adding
+            else type(self).objects.filter(pk=self.pk).values_list("owner_id", flat=True).first()
+        )
+        if (
+            self.owner_id
+            and self.owner_id != previous_owner_id
+            and not (
+                self.owner.is_active
+                and any(
+                    has_action_capability(self.owner, capability, "read", unit_id=str(self.unit_id or ""))
+                    for capability in GOVERNANCE_READ_CAPABILITIES
+                )
+            )
+        ):
+            raise ValidationError(
+                {"owner": gettext("The owner must be an active user who can read decisions in this unit.")}
             )
 
     def save(self, *args: Any, **kwargs: Any) -> None:

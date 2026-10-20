@@ -572,3 +572,28 @@ def test_observation_ingest_locks_the_task_graph_before_the_agreement(release_se
     # before the agreement row, as an agreement or measurement edit does.
     with advisory_lock_before_rows("governance_serviceagreement", GRAPH_LOCK):
         services.ingest_observation(actor=s["actor"], values=values)
+
+
+def test_consecutive_observation_windows_project_to_consecutive_measurements(release_setup, unit):
+    """G10: a half-open window [d1, d2) is the measurement of d1, so [d2, d3) no longer overlaps it."""
+    from datetime import datetime, time
+
+    from governance.models import IndicatorMeasurement
+
+    s = release_setup
+    agreement = make_agreement(s, unit)
+    today = timezone.localdate()
+    days = [today - timedelta(days=offset) for offset in (3, 2, 1)]
+
+    def midnight(day):
+        return timezone.make_aware(datetime.combine(day, time.min))
+
+    for number, (start, end) in enumerate(zip(days, days[1:], strict=False)):
+        services.ingest_observation(
+            actor=s["actor"],
+            values=observation_values(s, unit, agreement)
+            | {"quality": "COMPLETE", "availability": "99.90", "resolution_minutes": 60}
+            | {"external_id": f"day-{number}", "period_start": midnight(start), "period_end": midnight(end)},
+        )
+    periods = IndicatorMeasurement.objects.filter(indicator=agreement.indicator).order_by("period_start")
+    assert list(periods.values_list("period_start", "period_end")) == [(days[0], days[0]), (days[1], days[1])]

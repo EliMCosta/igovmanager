@@ -577,3 +577,38 @@ def test_change_api_uses_submit_and_terminal_decision_actions(client, unit, user
     )
     assert rejected.status_code == 200
     assert rejected.json()["status"] == ChangeStatus.REJECTED
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("invalid_owner", ["inactive", "other_unit"])
+def test_decision_owner_must_be_active_and_read_the_decision_unit(
+    client, unit, other_unit, user_factory, invalid_owner
+):
+    from governance.models import GovernanceBody, GovernanceDecision
+
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit if invalid_owner == "other_unit" else unit)
+    if invalid_owner == "inactive":
+        owner.is_active = False
+        owner.save(update_fields=["is_active"])
+    body = GovernanceBody.objects.create(code="OWN", name="Owner check", unit=unit, mandate="Check", chair=manager)
+    payload = {
+        "reference": "OWN-1",
+        "title": "Owner check",
+        "unit": str(unit.pk),
+        "decision_body": str(body.pk),
+        "decided_on": str(timezone.localdate()),
+        "decision": "Implement policy",
+        "rationale": "Review",
+    }
+    client.force_login(manager)
+    url = "/api/v1/governance/decisions/"
+    refused = client.post(url, {**payload, "owner": owner.pk}, content_type="application/json")
+    assert refused.status_code == 400 and "owner" in refused.json()["error"]["detail"]
+    created = client.post(url, {**payload, "owner": manager.pk}, content_type="application/json")
+    assert created.status_code == 201
+    reassigned = client.patch(
+        f"{url}{created.json()['id']}/", {"owner": owner.pk}, content_type="application/json"
+    )
+    assert reassigned.status_code == 400 and "owner" in reassigned.json()["error"]["detail"]
+    assert GovernanceDecision.objects.get(pk=created.json()["id"]).owner_id == manager.pk

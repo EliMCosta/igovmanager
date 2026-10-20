@@ -44,3 +44,6 @@ def test_measurement_window_spans_the_indicator_period():
     fourth = _period(date(2026, 10, 1), date(2026, 12, 31))
     assert measurement_window(_commitment("ANNUAL"), fourth) == (date(2026, 1, 1), date(2026, 12, 31))
     assert measurement_window(_commitment("QUARTERLY"), fourth) == (date(2026, 10, 1), date(2026, 12, 31))
+    # A short last span starts where the previous one ended (G16).
+    final = _period(date(2027, 4, 1), date(2027, 6, 30), plan_end=date(2027, 6, 30))
+    assert measurement_window(_commitment("ANNUAL"), final) == (date(2027, 1, 1), date(2027, 6, 30))

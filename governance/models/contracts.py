@@ -266,11 +266,11 @@ def instruments_in_value_order(instruments) -> list:
     """Instruments in the order they restate the contract's value: the last one sets the current value.
 
     The original comes first; the others follow by date, never before an earlier-numbered instrument of
-    their own type, so an undated addendum still follows the dated ones (and the original) before it.
+    their own type. An undated instrument follows every dated one, in the order it was recorded.
     """
     ranked, latest = [], {}
     for item in sorted(instruments, key=lambda item: (item.instrument_type, item.sequence)):
-        own = (item.signed_at or item.start_date or date.min, item.created_at)
+        own = (item.signed_at or item.start_date or date.max, item.created_at)
         rank = latest[item.instrument_type] = max(own, latest.get(item.instrument_type, own))
         ranked.append((item.instrument_type != InstrumentType.ORIGINAL, rank, item.sequence, item))
     return [entry[-1] for entry in sorted(ranked, key=lambda entry: entry[:3])]

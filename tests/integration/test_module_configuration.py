@@ -200,6 +200,69 @@ def test_project_actions_cannot_change_disabled_tasks(admin_client):
 
 
 @pytest.mark.django_db
+def test_project_processes_close_with_the_processes_module(admin_client):
+    """As record flows: a project's Processes tab, its pages and API actions close with the module (G04)."""
+    ModuleConfiguration.objects.create(disabled_keys=["processes"])
+    pk, instance = uuid4(), uuid4()
+    for path in (
+        reverse("management:project-processes", args=[pk]),
+        reverse("management:project-process-start", args=[pk]),
+        reverse("management:project-process-cancel", args=[pk, instance]),
+        reverse("management:project-process-responsibility", args=[pk, instance]),
+        f"/api/v1/portfolio/projects/{pk}/processes/",
+        f"/api/v1/portfolio/projects/{pk}/processes/{instance}/cancel/",
+        f"/api/v1/portfolio/projects/{pk}/processes/{instance}/responsibilities/",
+    ):
+        assert admin_client.post(path).status_code == 403, path
+    assert admin_client.get(reverse("management:project-list")).status_code == 200
+    assert not ModuleAvailability(["processes"]).route_enabled(
+        "management:project-processes"
+    )  # the tab hides
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind", ["needs", "solutions"])
+def test_disabled_demands_module_also_closes_the_value_api(user_factory, client, kind):
+    """The demand register pages require 'planning-demands', so its API does too (G24)."""
+    client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER))
+    page = reverse("management:planning-value-list", args=[kind])
+    api = f"/api/v1/management/planning/value/{kind}/"
+    assert (client.get(page).status_code, client.get(api).status_code) == (200, 200)
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["planning-demands"]})
+    assert (client.get(page).status_code, client.get(api).status_code) == (403, 403)
+
+
+@pytest.mark.django_db
+def test_disabled_cycles_and_plans_module_closes_the_plan_objective_api(unit, user_factory, client):
+    """A plan's ICT objective is edited on a 'Cycles and plans' page; its API honours that switch (G24)."""
+    import json
+
+    from governance.models import PlanningMode
+    from tests.support.planning import _approved_foundation, _cycle, _revision, _strategic_content
+
+    manager = user_factory(superuser=True, username="mod.manager")
+    approver = user_factory(superuser=True, username="mod.approver")
+    cycle = _cycle(mode=PlanningMode.CONSOLIDATED, manager=manager, approver=approver, suffix="MODULES")
+    foundation, _need = _approved_foundation(cycle, manager, approver, unit)
+    revision = _revision(cycle.plans.get(), foundation, manager)
+    objective, _indicator = _strategic_content(revision, manager)
+    manager.set_unusable_password()  # superusers otherwise need TOTP
+    manager.save(update_fields=["password"])
+    client.force_login(manager)
+    page = reverse("management:planning-content-edit", args=["objective", revision.pk, objective.pk])
+    api = f"/api/v1/management/strategy/ict-objective-versions/{objective.pk}/"
+    assert (
+        client.patch(api, json.dumps({"title": "Before"}), content_type="application/json").status_code == 200
+    )
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["planning-cycles"]})
+    assert client.get(page).status_code == 403
+    response = client.patch(api, json.dumps({"title": "Changed while off"}), content_type="application/json")
+    assert response.status_code == 403
+    objective.refresh_from_db()
+    assert objective.title == "Before"
+
+
+@pytest.mark.django_db
 def test_release_project_creation_requires_projects(admin_client):
     ModuleConfiguration.objects.create(disabled_keys=["projects"])
     path = reverse("management:release-project-create", args=[uuid4()])

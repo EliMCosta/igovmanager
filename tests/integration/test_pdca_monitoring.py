@@ -899,3 +899,63 @@ def test_executive_planning_and_pdca_respect_selected_subtree_and_authorization(
     client.force_login(outsider)
     metrics = _executive_metrics(client.get(reverse("management:management-overview")))
     assert metrics["Accessible planning cycles"]["value"] == metrics["Pending authorizations"]["value"] == 0
+
+
+def test_improvement_api_creates_through_the_service_and_keeps_its_task(
+    planning_case, catalog_factory, client
+):
+    from work.models import TaskStatus
+    from work.services import create_task, transition_task
+
+    manager, approver, revision, action, *_ = commitment_case(planning_case, catalog_factory)
+    planning_cases.add_team_member(revision.plan.cycle, approver)
+    approve(revision, manager, approver)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    review = m.PlanningManagementReview.objects.create(
+        period=period,
+        action=action,
+        analysis="Weak",
+        has_deviation=True,
+        disposition="CORRECT",
+        rationale="Fix",
+        updated_by=manager,
+    )
+    url = reverse("planningimprovement-list")
+    payload = {
+        "review": str(review.pk),
+        "description": "Fix configuration",
+        "owner": manager.pk,
+        "due_date": str(timezone.localdate() + timedelta(days=10)),
+    }
+    client.force_login(manager)
+    # Someone else's task would leave the owner unaware, as on the page (G01).
+    other = create_task(actor=manager, title="Unrelated work", assignee=approver, unit=action.execution_unit)
+    response = client.post(url, {**payload, "task": str(other.pk)}, content_type="application/json")
+    assert response.status_code == 400
+    response = client.post(url, payload, content_type="application/json")
+    assert response.status_code == 201
+    item = m.PlanningImprovement.objects.get(pk=response.json()["id"])
+    assert item.task.assignee == manager and item.task.status != TaskStatus.DONE
+    # Verification waits for its task: a finished unrelated one cannot replace it.
+    m.PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(state="APPROVED")
+    done = create_task(actor=manager, title="Unrelated chore", assignee=manager, unit=action.execution_unit)
+    transition_task(actor=manager, task=done, action="start")
+    transition_task(actor=manager, task=done, action="done")
+    response = client.patch(
+        reverse("planningimprovement-detail", args=[item.pk]),
+        {"task": str(done.pk)},
+        content_type="application/json",
+    )
+    assert response.status_code == 400
+    assert "The improvement cannot change task." in response.content.decode()
+    item.refresh_from_db()
+    assert item.task_id != done.pk
+    # Nor can a new owner take over the previous owner's task.
+    response = client.patch(
+        reverse("planningimprovement-detail", args=[item.pk]),
+        {"owner": approver.pk},
+        content_type="application/json",
+    )
+    assert response.status_code == 400
+    item.refresh_from_db()
+    assert item.owner == manager

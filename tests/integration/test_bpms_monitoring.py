@@ -251,6 +251,26 @@ def test_targets_alert_the_assignee_and_escalate_to_the_owner(actors, process, u
     assert monitoring.owner_for(key, process.unit_id) == owner.pk
 
 
+def test_no_late_work_alerts_while_the_processes_module_is_off(actors, process, user_factory):
+    """The daily job is skipped like the bpms.* jobs: its alerts would link to pages that answer 403 (G15)."""
+    from unittest.mock import patch
+
+    from core.models import ModuleConfiguration
+    from governance.jobs import process_monitoring_alerts
+
+    owner, starter = actors
+    adopt(actors, process, ONE_TASK)
+    monitoring.set_targets(
+        user_factory(role=Role.GOVERNANCE_MANAGER), f"itprocess:{process.pk}", {"UT-0952": 2}
+    )
+    begin(starter, process)
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["processes"]})
+    later = timezone.now() + timedelta(days=10)
+    with patch("django.utils.timezone.now", return_value=later):
+        assert process_monitoring_alerts({}) == {"skipped": "processes module disabled"}
+    assert not Notification.objects.filter(dedup_key__startswith="process-overdue:").exists()
+
+
 def test_the_owner_panel_includes_the_executable_process(actors, process):
     owner, starter = actors
     adopt(actors, process, ONE_TASK)
