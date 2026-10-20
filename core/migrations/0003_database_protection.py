@@ -1,5 +1,7 @@
 from django.db import migrations
 
+from core.database_protection import drop_ledger_guards, ensure_identity_triggers, install_ledger_guards
+
 # Versioned business records: table -> columns scoping its semantic version.
 SEMVER_TABLES = {
     "governance_planningfoundationrevision": ("cycle_id",),
@@ -189,10 +191,26 @@ POSTGRESQL_GUARDS = [
     CREATE TRIGGER work_baseline_immutable BEFORE UPDATE OR DELETE ON work_schedulebaseline
     FOR EACH ROW EXECUTE FUNCTION work_preserve_project_evidence()
     """,
-    """
-    CREATE TRIGGER work_checkin_immutable BEFORE UPDATE OR DELETE ON work_okrcheckin
-    FOR EACH ROW EXECUTE FUNCTION work_preserve_project_evidence()
+    *(
+        statement
+        for table, name in (
+            ("governance_processevent", "process_event"),
+            ("governance_operationalevent", "operational_event"),
+        )
+        for statement in (
+            f"""
+    CREATE FUNCTION govtic_prevent_{name}_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+        RAISE EXCEPTION '{table} is append-only';
+    END;
+    $$
     """,
+            f"""
+    CREATE TRIGGER govtic_{name}_immutable BEFORE UPDATE OR DELETE ON {table}
+    FOR EACH ROW EXECUTE FUNCTION govtic_prevent_{name}_mutation()
+    """,
+        )
+    ),
     """
     CREATE FUNCTION govtic_preserve_identifiers() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN
@@ -337,7 +355,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ("core", "0002_access_catalog"),
         ("governance", "0003_seed_reference_data"),
-        ("work", "0001_initial"),
+        ("work", "0002_routine_history_protection"),
         ("compliance", "0002_initial"),
         ("integrations", "0001_initial"),
         ("auth", "0012_alter_user_first_name_max_length"),
@@ -345,4 +363,8 @@ class Migration(migrations.Migration):
         ("contenttypes", "0002_remove_content_type_name"),
         ("sessions", "0001_initial"),
     ]
-    operations = [migrations.RunPython(install, uninstall)]
+    operations = [
+        migrations.RunPython(install, uninstall),
+        migrations.RunPython(install_ledger_guards, drop_ledger_guards),
+        ensure_identity_triggers(),
+    ]

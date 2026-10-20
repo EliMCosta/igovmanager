@@ -199,7 +199,7 @@ On start, `operational_origin` computes the measure over the population a prepar
 
 ## Institutional measurements
 
-A `PerformanceIndicator` of an organizational process whose `workflow_keys` includes an instrumented workflow can be linked to one operational measure (`IndicatorOperationalSource`) from the workflow monitoring page. The source records its selected `workflow_key`, so a process supported by multiple workflows still has an unambiguous measurement population. Linking requires indicator update permission. An indicator prepared from another supporting workflow says so; choosing a measure for it moves its source to the new workflow (with an "Operational source moved to this workflow." message), and only clearing the choice leaves it intact. The process page links monitoring only for supporting workflows the reader can monitor, and marks those not observed. Existing reference process sources are preserved by migration `0062_process_workflow_links`.
+A `PerformanceIndicator` of an organizational process whose `workflow_keys` includes an instrumented workflow can be linked to one operational measure (`IndicatorOperationalSource`) from the workflow monitoring page. The source records its selected `workflow_key`, so a process supported by multiple workflows still has an unambiguous measurement population. Linking requires indicator update permission. An indicator prepared from another supporting workflow says so; choosing a measure for it moves its source to the new workflow (with an "Operational source moved to this workflow." message), and only clearing the choice leaves it intact. The process page links monitoring only for supporting workflows the reader can monitor, and marks those not observed.
 
 **Prepare draft measurement** (requires indicator create permission and read access to the process unit):
 
@@ -237,7 +237,7 @@ BPMN overlays appear only on elements whose IDs a test validates against the cat
 
 ## Activation
 
-1. Apply migrations `governance.0035_process_execution`, `0077_process_execution_cycle`, `0078_operational_event` and `0079_activity_target` (`manage.py migrate`). They create the tables and, on PostgreSQL, the append-only trigger.
+1. Apply the migrations (`manage.py migrate`). They create the tables and, on PostgreSQL, the append-only triggers on process and operational events.
 2. Run the job worker. The scheduler enqueues `process_monitoring.maintain` hourly and `process_monitoring.alerts` daily. Live collection starts right away; the job only recovers and reconciles.
 3. Optional: reconstruct history for records created before activation:
    ```

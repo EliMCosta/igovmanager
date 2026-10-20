@@ -818,22 +818,6 @@ def test_allocations_project_disbursement_on_each_budget_item(planning_case, cli
     )
     assert any("Distribute the allocation" in issue for issue in assurance.procurement_issues(split))
 
-    # The upgrade links allocations only where the action has a single budget item that year.
-    from importlib import import_module
-
-    from django.apps import apps
-
-    upgrade = import_module("governance.migrations.0046_procurement_allocation_budget_item")
-    # Legacy data had one allocation per procurement, action and year.
-    split.allocations.filter(budget_item__isnull=True).delete()
-    split.allocations.update(budget_item=None)
-    upgrade.link_budget_items(apps, None)
-    assert not split.allocations.filter(budget_item__isnull=False).exists()
-    over.allocations.filter(budget_item=equipment).delete()
-    m.PlanningBudgetItem.objects.filter(pk=equipment.pk).delete()
-    upgrade.link_budget_items(apps, None)
-    assert {row.budget_item for row in split.allocations.all()} == {services}
-
 
 def test_contracts_commit_within_their_procurement_projection(planning_case):
     manager, *_, need, revision, action = planning_case

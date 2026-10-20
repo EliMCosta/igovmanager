@@ -72,7 +72,7 @@ A task is a meaningful operation by an identifiable actor with an identifiable r
 
 Process and activity identities and overview element identifiers remain stable for execution-monitoring overlays. Unchanged task identities are preserved. Replaced composite tasks have legacy-reference redirects to their activity and replacement tasks; classification codes are appended, never reassigned to different work. The compatibility fixture records the 1.3 identities.
 
-Previously saved schema-2 documentation remains in the existing JSON fields. Existing snapshots, local edits, approvals and running flow steps are preserved. Migration `0062_process_workflow_links` adds editable workflow associations without rewriting those snapshots. Links in previously saved outlines follow authorized descendants of that organizational hierarchy and their frozen snapshots. A missing or inaccessible descendant remains frozen text, with no fallback to current content. **View current platform reference** is the explicit route to newer documentation. Legacy snapshots without the new fields remain readable.
+Previously saved schema-2 documentation remains in the existing JSON fields. Existing snapshots, local edits, approvals and running flow steps are preserved. Editable workflow associations are stored apart from those snapshots and never rewrite them. Links in previously saved outlines follow authorized descendants of that organizational hierarchy and their frozen snapshots. A missing or inaccessible descendant remains frozen text, with no fallback to current content. **View current platform reference** is the explicit route to newer documentation. Legacy snapshots without the new fields remain readable.
 
 ## Configurable template diagrams
 
@@ -161,7 +161,7 @@ Create organizational processes with their own purpose, responsibility, review s
 
 Using a feature already follows its configured workflow. Documentation is available to readers of the corresponding feature even when the organizational process catalog is disabled. Domain services remain responsible for actual permissions and transitions. Custom flow definitions remain visible through the existing configured-flow documentation.
 
-Migration `governance.0062_process_workflow_links` adds the associations and the selected operational source workflow. It backfills links for existing reference process records and their indicator sources while preserving names, local edits, frozen snapshots and descendants. The former adoption URL redirects to documentation for both GET and POST and creates no records.
+The former adoption URL redirects to documentation for both GET and POST and creates no records.
 
 Configure institutional indicator targets using Add indicator, record evidence and submit measurements for independent review. Monitoring uses approved measurements. The catalog provides measurement definitions and data sources; it does not fabricate process measurements. For the platform workflows listed in [process execution monitoring](process-execution-monitoring.md), observed executions can prepare a **draft** measurement that still goes through independent review.
 

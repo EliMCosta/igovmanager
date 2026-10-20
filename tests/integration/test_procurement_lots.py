@@ -844,11 +844,6 @@ def test_the_cycle_days_suggestion_does_not_depend_on_the_reader(planning_case, 
 
 
 def test_the_annual_review_points_cloned_action_items_at_the_cloned_need_items(planning_case):
-    from importlib import import_module
-
-    from django.db import connection
-    from django.db.migrations.executor import MigrationExecutor
-
     from governance.services.planning import clone_annual_cycle
 
     manager, _, cycle, _, need, revision, action = planning_case
@@ -895,26 +890,6 @@ def test_the_annual_review_points_cloned_action_items_at_the_cloned_need_items(p
     assert stages == [("Planned", 1)]
     assert n1 not in execution.portfolio(scope.filter(need=need), "", scope=scope)
     assert not execution.portfolio(scope, "planning", scope=scope).exists()
-
-    # Clones made before the fix are repaired, unless the cloned need holds two copies of the item.
-    repair = import_module("governance.migrations.0097_repair_annual_clone_source_items").repair_source_items
-    apps = (
-        MigrationExecutor(connection)
-        .loader.project_state(("governance", "0097_repair_annual_clone_source_items"))
-        .apps
-    )
-    AcquisitionItem.objects.filter(pk=a2.pk).update(source_item=n1)
-    twin = AcquisitionItem.objects.create(
-        need=n2.need, original_item=desk, reference_date=DAY, predecessor=n1, unit="unit"
-    )
-    assert repair(apps, None) == (0, 1)
-    a2.refresh_from_db()
-    assert a2.source_item == n1
-    twin.delete()
-    assert repair(apps, None) == (1, 0)
-    a2.refresh_from_db()
-    assert a2.source_item == n2
-    assert repair(apps, None) == (0, 0)
 
 
 @pytest.mark.parametrize(

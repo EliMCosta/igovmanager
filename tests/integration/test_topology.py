@@ -203,32 +203,6 @@ def test_a_blocked_supplier_keeps_its_topology_node_active():
 
 
 @pytest.mark.django_db
-def test_the_migration_reactivates_the_nodes_of_blocked_suppliers():
-    from datetime import timedelta
-    from importlib import import_module
-
-    from django.apps import apps
-    from django.utils import timezone
-
-    from governance.models import Supplier, TopologyNode
-
-    blocked = Supplier.objects.create(
-        legal_name="Blocked supplier",
-        status="BLOCKED",
-        sanction="BARRED",
-        sanction_reason="Reason",
-        sanction_reference="PROC-1",
-        blocked_until=timezone.localdate() + timedelta(days=30),
-    )
-    inactive = Supplier.objects.create(legal_name="Inactive supplier", status="INACTIVE")
-    TopologyNode.objects.filter(supplier=blocked).update(active=False)
-    migration = import_module("governance.migrations.0094_blocked_supplier_nodes_active")
-    migration.activate_blocked_supplier_nodes(apps, None)
-    assert TopologyNode.objects.get(supplier=blocked).active is True
-    assert TopologyNode.objects.get(supplier=inactive).active is False
-
-
-@pytest.mark.django_db
 @pytest.mark.locale("en")
 def test_deleting_connected_nodes_leaves_no_reachability_and_canonical_nodes_follow_their_record(
     client, unit, user_factory

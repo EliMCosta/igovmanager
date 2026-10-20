@@ -20,7 +20,7 @@ LEDGER_TABLES = {
     "governance_acquisitionconsumption": (),
     "governance_acquisitionacceptance": (),
 }
-LEDGER_MIGRATION = ("governance", "0098_ledger_guards")
+LEDGER_MIGRATION = ("core", "0003_database_protection")
 LEDGER_MESSAGE = "Ledger record is immutable; record a reversal or correction"
 
 

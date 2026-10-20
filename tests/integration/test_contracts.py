@@ -784,26 +784,6 @@ def test_renewal_decision_needs_window_and_recent_approved_evaluation(contract, 
 
 
 @pytest.mark.django_db
-def test_renewal_window_migration_moves_start_and_deadline_together():
-    import importlib
-
-    from django.apps import apps
-
-    from core.models import GovernanceSettings
-
-    migration = importlib.import_module("core.migrations.0011_renewal_decision_window")
-    GovernanceSettings.load()
-    GovernanceSettings.objects.update(
-        start_renewal_days=150, urgent_renewal_days=120, alert_days=migration.OLD["alert_days"]
-    )
-    migration.replace_defaults(migration.OLD, migration.NEW)(apps, None)
-    settings = GovernanceSettings.objects.get()
-    # A customized start keeps the old deadline instead of ending up before the new one.
-    assert (settings.start_renewal_days, settings.urgent_renewal_days) == (150, 120)
-    assert settings.alert_days == migration.NEW["alert_days"]
-
-
-@pytest.mark.django_db
 def test_new_contract_page_links_its_gaps_and_closes_in_a_dialog(client, contract, user_factory):
     from governance.models import ContractObligation
 

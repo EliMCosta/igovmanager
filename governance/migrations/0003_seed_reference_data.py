@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 from django.db import migrations
 
-# Selection lists: kind -> [(code, label, sort order)].
+# Selection lists: kind -> [(code, label, sort order[, expense nature prefix])].
 REFERENCE_VALUES = {
     "CHANGE_TYPE": [("STANDARD", "Padrão", 10), ("NORMAL", "Normal", 20), ("EMERGENCY", "Emergencial", 30)],
     "CONTINUITY_STRATEGY": [
@@ -10,6 +10,10 @@ REFERENCE_VALUES = {
         ("FAILOVER", "Failover", 20),
         ("RESTORE", "Restauração", 30),
         ("MANUAL_WORKAROUND", "Contingência manual", 40),
+    ],
+    "EXPENDITURE_CLASS": [
+        ("OPEX", "Custeio (OPEX)", 10, "3"),
+        ("CAPEX", "Investimento (CAPEX)", 20, "4"),
     ],
     "EXERCISE_TYPE": [
         ("TABLETOP", "Exercício de mesa", 10),
@@ -24,6 +28,15 @@ REFERENCE_VALUES = {
         ("CURRENCY", "R$", 50),
         ("COUNT", "quantidade", 60),
         ("SCORE", "pontos", 70),
+    ],
+    "INITIATIVE_TYPE": [
+        ("INFRASTRUCTURE_CLOUD", "Infraestrutura, datacenter e nuvem", 10),
+        ("SECURITY_COMPLIANCE", "Segurança, privacidade e conformidade", 20),
+        ("IDENTITY_ACCESS", "Gestão de identidades e acessos", 30),
+        ("INTEGRATION_AUTOMATION", "Integração de sistemas e automação", 40),
+        ("DIGITAL_SERVICES", "Serviços digitais e sistemas", 50),
+        ("DATA_AI", "Dados e inteligência artificial", 60),
+        ("SUSTAINING", "Sustentação e evolução", 70),
     ],
     "OBLIGATION_FREQUENCY": [
         ("ONCE", "Única", 10),
@@ -54,6 +67,14 @@ REFERENCE_VALUES = {
         ("STRATEGIC", "Estratégico", 10),
         ("OPERATIONAL", "Operacional", 20),
         ("COMMODITY", "Commodity", 30),
+    ],
+    "TRAINING_TRACK": [
+        ("DEVOPS", "DevOps e SRE", 10),
+        ("CLOUD", "Computação em nuvem", 20),
+        ("DATA_AI", "Dados, IA e engenharia de dados", 30),
+        ("SECURITY", "Segurança da informação", 40),
+        ("ARCHITECTURE", "Arquitetura e integração", 50),
+        ("IT_GOVERNANCE", "Gestão e governança de TI", 60),
     ],
 }
 
@@ -130,12 +151,20 @@ def seed(apps, schema_editor):
     GovernanceBody = apps.get_model("governance", "GovernanceBody")
     AcquisitionImportProfile = apps.get_model("governance", "AcquisitionImportProfile")
     ReferenceValue.objects.using(alias).bulk_create(
-        ReferenceValue(kind=kind, code=code, label=label, sort_order=order, active=True)
+        ReferenceValue(
+            kind=kind,
+            code=code,
+            label=label,
+            sort_order=order,
+            match_prefix=prefix[0] if prefix else "",
+            active=True,
+        )
         for kind, entries in REFERENCE_VALUES.items()
-        for code, label, order in entries
+        for code, label, order, *prefix in entries
     )
+    # The change advisory board deliberates on normal changes.
     GovernanceBody.objects.using(alias).bulk_create(
-        GovernanceBody(code=code, name=name, mandate=mandate, active=True)
+        GovernanceBody(code=code, name=name, mandate=mandate, active=True, change_authority=code == "CAB")
         for code, (name, mandate) in GOVERNANCE_BODIES.items()
     )
     AcquisitionImportProfile.objects.using(alias).bulk_create(
@@ -143,15 +172,16 @@ def seed(apps, schema_editor):
         for name, mapping in ACQUISITION_IMPORT_PROFILES.items()
     )
     apps.get_model("governance", "PlanningTemplate").objects.using(alias).create(
-        code="SISP",
-        name="SISP — PETI/PDTI",
+        code="STANDARD",
+        name="Standard IT planning",
         description=(
             "Modelo estruturado em preparação, diagnóstico e planejamento, "
-            "com revisão anual e vigência mínima de dois anos para o PDTI."
+            "com revisão anual e vigência mínima de dois anos para o plano tático de TI."
         ),
         active=True,
         is_default=True,
         maximum_review_interval_months=12,
+        require_solution_appraisal=False,
     )
     today = date.today()
     apps.get_model("governance", "RiskPolicy").objects.using(alias).create(

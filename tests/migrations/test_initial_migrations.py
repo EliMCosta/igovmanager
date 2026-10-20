@@ -31,13 +31,6 @@ def test_seeded_access_catalog_matches_application_catalog():
     assert all({a, b} <= roles for a, b, _ in access_catalog.SEGREGATION_RULES)
 
 
-def test_contract_acquisition_grants_are_seeded_for_new_installations():
-    grants = import_module("core.migrations.0026_contract_acquisition_execution").GRANTS
-    assert set(grants) == {"CONTRACT_MANAGER", "CONTRACT_INSPECTOR"}
-    for role, codes in grants.items():
-        assert set(codes) <= set(access_catalog.ROLES[role][2])
-
-
 @pytest.mark.postgres
 @pytest.mark.django_db
 def test_postgresql_installs_search_indexes_and_audit_protection():

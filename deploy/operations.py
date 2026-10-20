@@ -511,11 +511,13 @@ class Operations:
         if not DIGEST.fullmatch(candidate) or candidate == self.image:
             raise ValueError("Supply a different immutable candidate image")
         self.run(["podman", "image", "inspect", candidate])
-        # The 2026-09-24 release replaced the migration history; older databases cannot migrate.
+        # The 2026-09-24 and 2026-10-20 releases replaced the migration history; older databases cannot migrate.
         if self.psql(
             "SELECT 1 FROM django_migrations WHERE (app, name) IN ("
             "('core', '0004_moduleconfiguration'), ('work', '0002_project_evidence_protection'), "
-            "('governance', '0063_delete_governancesettings')) LIMIT 1"
+            "('governance', '0063_delete_governancesettings'), "
+            "('core', '0004_procurement_documents_setting'), ('work', '0002_kpi_okr'), "
+            "('governance', '0004_neutral_planning_labels')) LIMIT 1"
         ):
             raise ValueError("Fresh install required: this database predates the consolidated migrations")
         previous = self.image

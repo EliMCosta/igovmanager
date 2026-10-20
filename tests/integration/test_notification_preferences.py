@@ -38,14 +38,10 @@ def test_categories_and_delivery_preferences(client, user_factory):
     assert not Notification.objects.filter(email_state="DIGEST").exists()
 
 
-def test_contract_renewals_are_contract_notifications_and_backfill_matches():
-    import importlib
-
-    from core.models import NOTIFICATION_CATEGORY_PREFIXES, notification_category
+def test_contract_renewals_are_contract_notifications():
+    from core.models import notification_category
 
     assert notification_category("renewal:1:2026-01-01:90:2") == "CONTRACTS"
-    migration = importlib.import_module("core.migrations.0009_notification_preferences")
-    assert migration.CATEGORY_PREFIXES == tuple((p, str(c)) for p, c in NOTIFICATION_CATEGORY_PREFIXES)
 
 
 def test_failed_digest_stays_queued_and_the_job_retries(user_factory, monkeypatch):
