@@ -207,8 +207,8 @@ def pytest_collection_modifyitems(config, items):
     config.hook.pytest_deselected(items=deselected)
 
 
-def _migration_digest(app_paths):
-    """Hash every migration plus the project helper modules the migrations import.
+def _migration_manifest(app_paths):
+    """Hash every migration plus the project helper modules the migrations import, one entry per file.
 
     Model modules are skipped: migrations only reference their default/upload-path
     callables and mixins, which don't change a freshly migrated database, and
@@ -226,26 +226,30 @@ def _migration_digest(app_paths):
         for module in re.findall(r"^\s*(?:from|import)\s+([\w.]+)", path.read_text(), re.M)
         if not module.endswith("models")
     }
-    digest = hashlib.sha256(django.__version__.encode())
+    manifest = {"django": django.__version__}
     for path in files + sorted(p for p in imported if p.is_file()):
-        digest.update(path.read_bytes())
-    return digest.hexdigest()[:16]
+        manifest[str(path.relative_to(base))] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return manifest
 
 
 @pytest.fixture(scope="session")
 def django_db_modify_db_settings(django_db_modify_db_settings_parallel_suffix, django_db_use_migrations):
-    """Build the test DB once from a migrated SQLite template shared by sessions and workers.
+    """Build the test DB once from a migrated template shared by sessions and workers.
 
-    Replaying all migrations costs ~2 minutes per session/worker. The first run
+    Replaying all migrations costs ~4 minutes per session/worker. The first run
     keeps the migrated schema and data in a temp-dir template keyed by the
     migration digest; later runs copy it in with the SQLite backup API and
     re-emit post_migrate, so catalog-seeding receivers still see current code.
+    A new digest starts from the previous template when its migrations are all
+    unchanged and applies only the added ones (seconds instead of minutes).
+    PostgreSQL keeps the template as a database and clones it (_clone_postgres_template).
     """
     if not django_db_use_migrations:
         yield
         return
 
     import fcntl
+    import json
     import sqlite3
     import tempfile
     from contextlib import ExitStack, closing
@@ -255,16 +259,25 @@ def django_db_modify_db_settings(django_db_modify_db_settings_parallel_suffix, d
     from django.core import management
     from django.db import connections
 
-    from tests.support.sqlite_template import remove_unused_templates
+    from tests.support.sqlite_template import load_base_template, remove_unused_templates
 
     original = management.call_command
 
     def call_command(name, *args, **options):
         connection = connections[options.get("database", "default")]
-        if name != "migrate" or not options.get("run_syncdb") or connection.vendor != "sqlite":
+        if (
+            name != "migrate"
+            or not options.get("run_syncdb")
+            or connection.vendor not in ("sqlite", "postgresql")
+        ):
             return original(name, *args, **options)
         management.call_command = original  # only the test-DB creation migrate
-        digest = _migration_digest(app.path for app in apps.get_app_configs())
+        manifest = _migration_manifest(app.path for app in apps.get_app_configs())
+        digest = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()[:16]
+        if connection.vendor == "postgresql":
+            return _clone_postgres_template(
+                connection, manifest, digest, lambda: original(name, *args, **options)
+            )
         template = Path(tempfile.gettempdir()) / f"govtic-test-template-{digest}.sqlite3"
         connection.ensure_connection()
         # Shared until the session ends, so another digest's build leaves this template in place.
@@ -273,12 +286,14 @@ def django_db_modify_db_settings(django_db_modify_db_settings_parallel_suffix, d
         with open(f"{template}.lock", "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             if not template.exists() or template.stat().st_size == 0:
+                base = load_base_template(template, manifest, connection.connection)
                 original(name, *args, **options)
                 partial = template.with_suffix(".partial")
                 with closing(sqlite3.connect(partial)) as target:
                     connection.connection.backup(target)
+                Path(f"{template}.json").write_text(json.dumps(manifest))
                 partial.replace(template)
-                remove_unused_templates(template)
+                remove_unused_templates(template, keep=base)
                 return None
         _load_template(connection)
         return None
@@ -287,6 +302,55 @@ def django_db_modify_db_settings(django_db_modify_db_settings_parallel_suffix, d
     with ExitStack() as held:
         yield
     management.call_command = original
+
+
+def _clone_postgres_template(connection, manifest, digest, migrate):
+    """Recreate the empty test database from ``test_govtic_template_<digest>`` with CREATE DATABASE ... TEMPLATE.
+
+    A missing template is built from the largest other one whose migrations (its comment) are all unchanged,
+    or from a full migrate, then kept for later sessions and workers; older templates not in use are dropped.
+    """
+    import json
+
+    from django.apps import apps
+    from django.core.management.sql import emit_post_migrate_signal
+    from django.db import DatabaseError
+
+    quote = connection.ops.quote_name
+    name, template = connection.settings_dict["NAME"], f"test_govtic_template_{digest}"
+    connection.close()
+    with connection._nodb_cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_advisory_lock(hashtext('govtic-test-template'))"
+        )  # released with the session
+        cursor.execute("SELECT datname, shobj_description(oid, 'pg_database') FROM pg_database")
+        templates = {
+            database: json.loads(comment or "{}")
+            for database, comment in cursor.fetchall()
+            if database.startswith("test_govtic_template_")
+        }
+        bases = [
+            (len(applied), database)
+            for database, applied in templates.items()
+            if applied.items() <= manifest.items()
+        ]
+        base = template if template in templates else max(bases, default=(0, None))[1]
+        if base:
+            cursor.execute(f"DROP DATABASE {quote(name)}")
+            cursor.execute(f"CREATE DATABASE {quote(name)} TEMPLATE {quote(base)}")
+        if base == template:
+            emit_post_migrate_signal(0, False, connection.alias, apps=apps, plan=[])
+            return None
+        migrate()
+        connection.close()
+        cursor.execute(f"CREATE DATABASE {quote(template)} TEMPLATE {quote(name)}")
+        cursor.execute(f"COMMENT ON DATABASE {quote(template)} IS %s", [json.dumps(manifest)])
+        for stale in templates.keys() - {base}:
+            try:
+                cursor.execute(f"DROP DATABASE {quote(stale)}")
+            except DatabaseError:  # another session is cloning it
+                pass
+    return None
 
 
 _template: list = []  # the migrated SQLite template path, once the test DB is built

@@ -79,6 +79,8 @@ uv run --env-file .env --frozen python -m pytest \
 
 Do not overlap runs that share reusable databases. On PostgreSQL, `--reuse-db` recreates the test database: kept state either lacks seed data or holds append-only audit rows that the serialized reload cannot overwrite. xdist manages its worker databases; separate invocations still need independent test database names.
 
+Test databases are not migrated from scratch on every run (a full replay takes about 4.5 minutes). The first run keeps the migrated result as a template keyed by the migration files and the helpers they import: `/tmp/govtic-test-template-<digest>.sqlite3` on SQLite, a `test_govtic_template_<digest>` database on PostgreSQL (the user needs `CREATEDB`). Later runs copy it in a few seconds. After a migration is added or the newest one edited, the build starts from the largest template whose migrations are all unchanged and applies only the rest. If a template is suspect, delete the files or drop the `test_govtic_template_*` databases.
+
 For performance tooling, install its optional group with `uv sync --frozen --group performance`. Read `python -m tests.performance.run --help` for setup/snapshot/session/run commands before measuring. The existing harness must target its disposable stack; it is not a load generator for production by default.
 
 
