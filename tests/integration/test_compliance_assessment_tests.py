@@ -716,3 +716,42 @@ def test_assessment_withdraw_view_requires_reason_and_only_the_executor(client, 
     response = client.get(detail_url)
     assert response.status_code == 200
     assert url.encode() not in response.content  # no longer SUBMITTED: button is gone
+
+
+@pytest.mark.parametrize("api", [False, True])
+def test_malformed_reviewer_id_on_procedure_submission_is_a_client_error(
+    client, catalog_factory, user_factory, api
+):
+    from compliance.services.procedures import draft_revision
+
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="REVIEWER", name="Reviewer lookup")
+    _baseline, item = configured_baseline(program, release, control, manager)
+    test = ControlTest.objects.create(
+        program_control=item,
+        name="Test",
+        objective="Objective",
+        procedure="Procedure",
+        expected_result="Expected",
+    )
+    revision = draft_revision(test, manager)
+    client.force_login(manager)
+    client.raise_request_exception = False
+    if api:
+        response = client.post(
+            f"/api/v1/management/compliance/procedure-revisions/{revision.pk}/submit/",
+            {"reviewer": "abc"},
+            content_type="application/json",
+        )
+        assert response.status_code == 400
+        assert response.json()["error"]["detail"] == {"reviewer": "Select the reviewer."}
+    else:
+        response = client.post(
+            reverse("compliance:test-revisions", args=[test.pk]),
+            {"action": "submit", "revision": str(revision.pk), "reviewer": "abc"},
+        )
+        assert response.status_code == 200
+        assert "Select the reviewer." in [str(message) for message in response.context["messages"]]
+    revision.refresh_from_db()
+    assert revision.state == "DRAFT"

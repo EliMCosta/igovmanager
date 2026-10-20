@@ -4234,9 +4234,11 @@ class PlanningIndicatorMeasurement(TimeStampedUUIDModel):
                 raise ValidationError(
                     {"measurement": gettext("The measurement belongs to another indicator.")}
                 )
-            if (
-                self.measurement.period_start != self.period.period_start
-                or self.measurement.period_end != self.period.period_end
+            from governance.services.planning import measurement_window
+
+            # An indicator measured every N periods covers its own span ending with the period.
+            if (self.measurement.period_start, self.measurement.period_end) != measurement_window(
+                self.commitment, self.period
             ):
                 raise ValidationError(
                     {"measurement": gettext("The measurement shall cover exactly the period monitored.")}

@@ -37,8 +37,9 @@ def flow_calendar(request):
             messages.success(request, _("Calendar day saved."))
             return redirect("management:flow-calendar")
     year = request.GET.get("year", "")
+    year = year if year.isascii() and year.isdigit() and len(year) == 4 else ""
     days = CalendarDay.objects.all()
-    if year.isdigit():
+    if year:
         days = days.filter(date__year=int(year))
     page = Paginator(days, 60).get_page(request.GET.get("page"))
     return render(
@@ -52,7 +53,7 @@ def flow_calendar(request):
                 total=page.paginator.count,
                 filter_id="flow-calendar-filters",
                 controls=[search_filter("year", _("Year"), year, wide=False)],
-                active_labels=[year if year.isdigit() else None],
+                active_labels=[year or None],
             ),
         },
     )

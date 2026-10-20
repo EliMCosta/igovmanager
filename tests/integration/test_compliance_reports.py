@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from datetime import timedelta
 
 import pytest
@@ -127,6 +128,10 @@ def test_second_line_registers_external_report_and_finding_through_web(tmp_path,
             "The response goes through preparation, review and a recorded delivery"
             in without_analysis_html(detail.content.decode())
         )
+        # Every column of the report's findings table has a value (no Status the finding lacks).
+        page = client.get(reverse("compliance:external-report-detail", args=[report.pk])).content.decode()
+        row = re.search(r"<tr>\s*<td>.*?ACH-WEB-01.*?</tr>", page, re.S).group(0)
+        assert all(cell.strip() for cell in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S))
 
 
 @pytest.mark.django_db
@@ -809,6 +814,30 @@ def test_report_download_is_audited_for_web_and_api(tmp_path, client, user_facto
             "source", flat=True
         )
     ) == {"WEB", "API"}
+
+
+@pytest.mark.django_db
+def test_report_api_shows_the_export_content_only_to_users_who_may_export(client, user_factory):
+    manager = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="SNAP", name="Report snapshots")
+    report = ComplianceReport.objects.create(
+        program=program,
+        format=ReportFormat.CSV,
+        requested_by=manager,
+        status="READY",
+        snapshot={"results": [{"justification": "Confidential deficiency"}]},
+        filename="report-snap.csv",
+        sha256="a" * 64,
+    )
+    base = "/api/v1/management/compliance/reports/"
+    export_fields = {"snapshot", "filename", "sha256"}
+    client.force_login(user_factory(role=Role.VIEWER))
+    detail = client.get(f"{base}{report.pk}/").json()
+    [listed] = client.get(base).json()["results"]
+    assert detail["id"] == listed["id"] == str(report.pk)
+    assert not export_fields & (detail.keys() | listed.keys())
+    client.force_login(manager)
+    assert client.get(f"{base}{report.pk}/").json()["snapshot"] == report.snapshot
 
 
 @pytest.mark.django_db

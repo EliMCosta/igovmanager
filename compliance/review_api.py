@@ -69,7 +69,10 @@ class ProcedureRevisionViewSet(viewsets.ReadOnlyModelViewSet):
 
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
-        reviewer = get_object_or_404(get_user_model(), pk=request.data.get("reviewer"))
+        try:
+            reviewer = get_object_or_404(get_user_model(), pk=request.data.get("reviewer"))
+        except (TypeError, ValueError) as exc:  # not a user id at all
+            raise ValidationError({"reviewer": gettext("Select the reviewer.")}) from exc
         try:
             item = procedures.submit_revision(self.get_object(), request.user, reviewer)
         except DjangoValidationError as exc:

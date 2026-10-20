@@ -151,6 +151,15 @@ def test_refused_steps_name_their_row_and_open_no_draft(client, actors, process,
     assert grouping.status_code == 400 and "have no steps" in str(grouping.json())
 
 
+def test_a_predecessor_in_non_ascii_digits_is_an_unknown_step(client, actors, process):
+    client.force_login(actors[0])
+    steps = [{"name": "A", "performer": "owner"}, {"name": "B", "performer": "owner", "predecessors": ["²"]}]
+    response = client.post(steps_url(process), {"steps": steps}, content_type="application/json")
+    assert response.status_code == 400  # isdigit() is true for "²", int() refuses it
+    rows = response.json()["error"]["detail"]["steps"]
+    assert rows[1]["predecessors"] == ["Step 2 depends on unknown step ²."]
+
+
 def test_steps_show_the_version_in_force_without_a_draft(client, actors, process):
     owner, _author = actors
     revision = bpm.steps_draft(owner, process)

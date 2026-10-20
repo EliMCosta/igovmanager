@@ -227,6 +227,16 @@ def test_publication_without_a_version_is_numbered_on_approval(client, contract,
 
 
 @pytest.mark.django_db
+def test_contract_preview_shows_only_fields_of_the_public_payload(client, contract, unit, user_factory):
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publication = prepare_draft(contract, editor)
+    client.force_login(editor)
+    page = client.get(reverse("management:publication-detail", args=[publication.pk])).content.decode()
+    assert "renewal_state" not in publication.draft_payload
+    assert "Term and renewal" not in page
+
+
+@pytest.mark.django_db
 def test_proxy_submission_keeps_draft_editor_out_of_review(contract, unit, user_factory):
     editor = user_factory(role=Role.EDITOR, unit=unit)
     reviewer_role = AccessRole.objects.create(code="PROXY_EDITOR_REVIEWER", name="Proxy editor reviewer")

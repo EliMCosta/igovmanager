@@ -2412,3 +2412,50 @@ def test_a_kept_ledger_import_is_not_refused_when_its_task_sync_outlasts_the_dea
     assert [result["error"] for result in results] == [""]
     assert synced == [1]
     assert m.FinancialEntry.objects.filter(contract=contract, reference="NE-1").exists()
+
+
+def test_csv_import_finds_a_contract_whose_number_contains_a_slash(unit, user_factory):
+    contract = _contract(unit, number="PE-12/2023")
+    unnumbered = m.Contract.objects.create(
+        number="SLASH/7", object="Service", supplier=contract.supplier, unit=unit
+    )
+    actor = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    header = "entry_type;reference;occurred_on;amount;contract"
+    rows = [f"COMMITMENT;NE-1;{TODAY};10;PE-12/2023/{YEAR}", f"COMMITMENT;NE-2;{TODAY};10;SLASH/7"]
+    results = finance_imports.import_entries(actor, "\n".join([header, *rows]).encode(), commit=True)
+    assert [result["error"] for result in results] == ["", ""]
+    assert m.FinancialEntry.objects.get(reference="NE-1").contract == contract
+    assert m.FinancialEntry.objects.get(reference="NE-2").contract == unnumbered
+
+
+def test_csv_import_refuses_a_fiscal_year_longer_than_four_digits(unit, user_factory):
+    _appropriation(unit)
+    m.Supplier.objects.create(legal_name="Direct supplier", tax_id="TAX-1", tax_country="US")
+    actor = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    content = (
+        "entry_type;reference;occurred_on;amount;fiscal_year;supplier_tax_id;description;appropriation\n"
+        f"COMMITMENT;NE-1;{TODAY};10;{'9' * 5000};TAX-1;Licences;IT-01"
+    )
+    [result] = finance_imports.import_entries(actor, content.encode(), commit=False)
+    assert result["error"] == f"Invalid fiscal year: {'9' * 5000}."
+
+
+def test_a_far_future_entry_date_is_refused_and_an_old_one_keeps_the_pages_up(unit, user_factory, client):
+    contract = _contract(unit)
+    financial_entry(contract, "COMMITMENT", "100", "NE-1")
+    far = m.FinancialEntry(
+        contract=contract,
+        entry_type="SETTLEMENT",
+        amount=Decimal("100"),
+        reference="NL-1",
+        occurred_on=date(9999, 12, 31),
+        fiscal_year=YEAR,
+    )
+    with pytest.raises(ValidationError) as error:
+        far.save()
+    assert list(error.value.message_dict) == ["occurred_on"]
+    # A row recorded before the bound still reads: it falls due on its own date.
+    m.FinancialEntry.objects.bulk_create([far])
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    for name in ("management:finance", "management:finance-cash"):
+        assert client.get(reverse(name) + f"?year={YEAR}").status_code == 200, name

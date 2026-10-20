@@ -41,7 +41,7 @@ When a flow starts, every step becomes a task dated by the plan, opening at the 
 
 Whoever takes each step finishes it from its task page, with the usual permission and checklist checks; completing the last step completes the flow. After finishing a step, the task page links the steps that became ready. The person who started the flow can open and reassign its steps, so a step taken by someone who can no longer act does not stall it.
 
-A completed renewal flow does not end the renewal: the contract stays "Renewing", with the next action "Add an addendum that extends the term", until an addendum extends the term (which starts the next cycle). The flow panel offers no new start for the same term.
+A completed renewal flow does not end the renewal: the contract stays "Renewing", with the next action "Add an addendum that extends the term", until an addendum extends the term (which starts the next cycle). Starting another renewal flow for the same contract term is refused.
 
 **Projection** follows the [planned steps](executable-processes.md#planned-steps-and-projection) of the process: a closed task keeps its actual dates, a started one ends no earlier than today, and a step not started begins on the working day after its latest predecessor ends, never before today. The flow is **late** when the projected end is after the target date, and **at risk** when the slack before the target is below the safety margin; the starter and the record's responsible people are notified when the status gets worse.
 
@@ -64,6 +64,7 @@ class ChangeRequestFlow:
     code = "change-request"                  # stable; stored on processes and their instances
     label = gettext_lazy("Change request")
     operate_capability = CapabilityCode.CHANGES_MANAGE  # who starts or cancels, by unit
+    unit_field = "unit_id"                  # ORM path to the record's unit for the overview
 
     @property
     def model(self): ...                     # the subject model

@@ -816,6 +816,54 @@ def test_manual_deploy_awaits_confirmation_without_callback_url_or_job(release_s
     assert not BackgroundJob.objects.filter(job_type="release.dispatch").exists()
 
 
+def test_manual_execution_refuses_callbacks_and_artifact_downloads_signed_with_the_empty_secret(
+    release_setup, client
+):
+    import hashlib
+    import hmac
+    import time
+
+    from django.urls import reverse
+
+    s = release_setup
+    make_manual(s)
+    approve_release(actor=s["actor"], release=s["release"])
+    op = start_execution(actor=s["actor"], stage=s["stage"])
+    body = json.dumps(
+        {
+            "schema_version": 1,
+            "operation_id": str(op.pk),
+            "event_id": "forged-1",
+            "sequence": 1,
+            "status": "SUCCEEDED",
+            "items": [
+                {"item_key": i["item_key"], "version_id": i["version_id"], "status": "SUCCEEDED"}
+                for i in op.payload["items"]
+            ],
+        }
+    ).encode()
+    stamp = str(int(time.time()))
+
+    def forged(message):
+        return "sha256=" + hmac.new(b"", stamp.encode() + b"." + message, hashlib.sha256).hexdigest()
+
+    callback = client.post(
+        reverse("release-callback", args=[op.pk]),
+        body,
+        content_type="application/json",
+        HTTP_X_GOVTIC_TIMESTAMP=stamp,
+        HTTP_X_GOVTIC_SIGNATURE=forged(body),
+    )
+    artifact_url = reverse("release-artifact", args=[op.pk, op.payload["items"][0]["version_id"]])
+    artifact = client.get(
+        artifact_url, HTTP_X_GOVTIC_TIMESTAMP=stamp, HTTP_X_GOVTIC_SIGNATURE=forged(artifact_url.encode())
+    )
+    op.refresh_from_db()
+    assert (callback.status_code, artifact.status_code, op.state) == (404, 404, "VERIFYING")
+    with pytest.raises(ValueError):
+        signature("", body, stamp)
+
+
 def test_manual_confirmation_records_who_when_and_the_deployment(release_setup):
     s = release_setup
     make_manual(s)

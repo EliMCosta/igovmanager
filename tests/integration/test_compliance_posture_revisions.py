@@ -180,3 +180,41 @@ def test_newest_approval_wins_even_when_its_campaign_ran_under_the_earlier_revis
     client.force_login(reviewer)
     content = client.get(reverse("compliance:assessment-list"), {"focus": "latest-approved"}).content.decode()
     assert str(open_r1.pk) in content and str(r2.pk) not in content
+
+
+def test_unit_central_control_follows_the_parent_retest_cycle(catalog_factory, user_factory, unit):
+    from compliance.models import ExecutionMode
+    from compliance.services.programs import schedule_baseline_controls
+    from compliance.services.workflow import _advance_next_due
+
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    today = timezone.localdate()
+    parent = ComplianceProgram.objects.create(code="ORG", name="Organizational")
+    parent_baseline, _item = configured_baseline(
+        parent, release, control, manager, mode=ExecutionMode.CENTRAL
+    )
+    activate(parent_baseline, manager)
+    schedule_baseline_controls(parent_baseline, manager, first_due=today - timedelta(days=1))
+    child = ComplianceProgram.objects.create(code="UNIT", name="Unit", unit=unit, parent=parent)
+    child_baseline, child_item = configured_baseline(
+        child, release, control, manager, parent_revision=parent_baseline, mode=ExecutionMode.CENTRAL
+    )
+    activate(child_baseline, manager)
+    prepare_procedures(parent)
+    assessment = start_campaign(
+        program=parent, name="Retest", starts_on=today, due_date=today + timedelta(days=5), actor=manager
+    ).assessments.get()
+    type(assessment).objects.filter(pk=assessment.pk).update(
+        state=AssessmentState.APPROVED, result="CONFORME", actual_maturity=3, approved_at=timezone.now()
+    )
+    _advance_next_due(assessment, today)  # as approve_assessment does
+
+    child_item.refresh_from_db()
+    assert child_item.next_due > today
+    # A copy left stale by an earlier release still follows the parent's row.
+    type(child_item).objects.filter(pk=child_item.pk).update(next_due=today - timedelta(days=1))
+    [row] = effective_control_rows([child])
+    assert row["assessment"].pk == assessment.pk
+    assert not row["retest_due"]
+    assert compliance_posture([child])["evaluated_count"] == 1

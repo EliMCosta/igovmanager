@@ -176,3 +176,31 @@ def test_gantt_custom_fields_validate_in_preview_and_persist_on_apply(project_se
     assert result.status_code == 200, result.content
     task.refresh_from_db()
     assert task.custom_values == {"severity": "Low"}
+
+
+def test_project_task_completion_requires_fields_made_required_later(project_setup):  # noqa: F811
+    from work.services import transition_task
+
+    actor, project = project_setup
+    task = task_for(actor, project, "Existing task")
+    define(actor, project, "risk", "TEXT", required=True)
+    transition_task(actor=actor, task=task, action="start")
+    task.refresh_from_db()
+    with pytest.raises(ValidationError, match="Fill in the required fields before completing: Risk"):
+        transition_task(actor=actor, task=task, action="done", justification="Done")
+
+
+@pytest.mark.parametrize("values", [["a"], "abc", 5, True, [[1, 2]]])
+def test_custom_values_of_the_wrong_type_are_rejected(project_setup, client, values):  # noqa: F811
+    actor, project = project_setup
+    task = task_for(actor, project, "Typed")
+    client.force_login(actor)
+    response = client.patch(
+        f"/api/v1/tasks/{task.pk}/", {"custom_values": values}, content_type="application/json"
+    )
+    assert response.status_code == 400, response.content
+    from work.custom_fields import clean_presets
+
+    # A routine's presets, also without a template.
+    with pytest.raises(ValidationError, match="Custom fields must be an object"):
+        clean_presets(values, None)

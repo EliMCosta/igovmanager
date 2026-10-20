@@ -162,8 +162,10 @@ class _Parser:
             )
         return FIELDS[name][0]
 
-    def value(self, name, raw):
+    def value(self, name, raw, *, quoted=False):
         kind = "custom" if name.startswith("cf.") else FIELDS[name][1]
+        if kind == "custom" and quoted:
+            return raw
         lowered = raw.lower()
         if kind == "user" and lowered in {"me", "currentuser()"}:
             return self.user.get_username()
@@ -214,6 +216,9 @@ class _Parser:
             if FIELDS.get(name, ("", ""))[1] == "text":
                 empty |= Q(**{lookup: ""})
             return ~empty if negate else empty
+        # A custom field's condition also requires its key: negated (!=, NOT IN, NOT ...), it then keeps the
+        # tasks lacking it, as Django does for the NULLs of a nullable column.
+        present = Q(**{f"{lookup}__isnull": False}) if name.startswith("cf.") else Q()
         negate = self.peek(upper=True) == "NOT"
         if negate:
             self.take()
@@ -224,24 +229,26 @@ class _Parser:
             self.expect("(")
             values = []
             while True:
-                values.append(self.value(name, self.take()[1]))
+                token_kind, raw = self.take()
+                values.append(self.value(name, raw, quoted=token_kind == "string"))
                 if self.peek() == ")":
                     self.take()
                     break
                 self.expect(",")
-            result = Q(**{f"{lookup}__in": values})
+            result = Q(**{f"{lookup}__in": values}) & present
             return ~result if negate else result
         kind, operator = self.take()
         if kind != "op":
             raise ValidationError(gettext("Expected an operator after %(field)s.") % {"field": name})
-        raw = self.take()[1]
-        value = self.value(name, raw)
+        token_kind, raw = self.take()
+        value = self.value(name, raw, quoted=token_kind == "string")
         lookup_type = OPERATORS[operator]
         if name.startswith("cf.") and operator in {"=", "!="} and isinstance(value, str):
             # Matches a text or choice value, or one of a labels field's entries.
             result = Q(**{lookup: value}) | Q(**{f"{lookup}__icontains": f'"{value}"'})
         else:
             result = Q(**{f"{lookup}__{lookup_type}": value})
+        result &= present
         return ~result if operator in {"!=", "!~"} else result
 
 

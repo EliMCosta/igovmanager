@@ -960,7 +960,7 @@ def _cannot_perform(performer, unit):
         return role and _("The role {role} cannot carry out tasks: choose a role that can.").format(
             role=role.display_name
         )
-    if kind != "user" or not reference.isdigit() or not unit:
+    if kind != "user" or not (reference.isascii() and reference.isdigit()) or not unit:
         return None
     person = get_user_model().objects.filter(pk=reference, is_active=True).first()
     try:

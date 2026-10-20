@@ -5,7 +5,7 @@ from django.http import FileResponse
 from django.utils.http import content_disposition_header
 from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter, extend_schema
-from rest_framework import parsers, serializers, status, viewsets
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import MethodNotAllowed, PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -220,7 +220,6 @@ class ProjectViewSet(
 
 class TaskViewSet(viewsets.ModelViewSet):
     serializer_class = TaskSerializer
-    parser_classes = [parsers.JSONParser, parsers.FormParser, parsers.MultiPartParser]
     http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
 
     def get_queryset(self):

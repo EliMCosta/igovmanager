@@ -97,6 +97,8 @@ def validate_endpoint(endpoint, *, resolve=True):
 
 
 def signature(secret, body, timestamp):
+    if not secret:
+        raise ValueError("An empty secret cannot sign a release request.")
     return "sha256=" + hmac.new(secret.encode(), timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
 
 
@@ -432,7 +434,8 @@ def resolve_execution(*, actor, stage, status, notes, performed_by="", performed
 @permission_classes([AllowAny])
 def release_callback(request, execution_id):
     operation = ReleaseExecution.objects.select_related("executor").filter(pk=execution_id).first()
-    if not operation:
+    # A manual executor has no secret: only the operator confirms its executions.
+    if not operation or operation.executor.manual or not operation.executor.secret:
         return JsonResponse({"error": gettext("Operation unavailable.")}, status=404)
     if len(request.body) > 1024 * 1024:
         return JsonResponse({"error": gettext("Callback's out of line.")}, status=413)
@@ -479,9 +482,12 @@ def release_artifact(request, execution_id, version_id):
         .filter(pk=execution_id, state__in=["RUNNING", "VERIFYING"])
         .first()
     )
-    if not operation or str(version_id) not in {
-        item["version_id"] for item in operation.payload.get("items", [])
-    }:
+    if (
+        not operation
+        or operation.executor.manual
+        or not operation.executor.secret
+        or str(version_id) not in {item["version_id"] for item in operation.payload.get("items", [])}
+    ):
         return JsonResponse({"error": gettext("Artifact unavailable.")}, status=404)
     stamp = request.headers.get("X-GovTIC-Timestamp", "")
     provided = request.headers.get("X-GovTIC-Signature", "")

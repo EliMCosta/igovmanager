@@ -379,7 +379,7 @@ def contract_term(contract, instruments) -> tuple[Decimal | None, date | None, d
     whole term (first start to current end), not over the instrument's own period (R5-FIN-01).
     """
     valued = [item for item in instruments if item.value is not None]
-    latest = max(valued, key=m.instrument_value_order, default=None)
+    latest = (m.instruments_in_value_order(valued) or [None])[-1]
     starts = [item.start_date for item in instruments if item.start_date]
     start, end = (min(starts) if starts else None), contract.current_end_date
     if latest is None or not start or not end or end < start:
@@ -645,7 +645,9 @@ def _outstanding_due(entries, term_days: int) -> dict:
             cleared = min(amount, max(remaining_paid, ZERO))
             remaining_paid -= cleared
             if amount - cleared > 0:
-                due[key][(occurred_on + timedelta(days=term_days)).replace(day=1)] += amount - cleared
+                # Entries recorded before dates were bounded may sit near date.max: they fall due on their own date.
+                due_on = occurred_on + timedelta(days=term_days) if occurred_on.year <= 2200 else occurred_on
+                due[key][due_on.replace(day=1)] += amount - cleared
     return due
 
 

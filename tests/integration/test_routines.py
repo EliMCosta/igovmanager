@@ -333,3 +333,16 @@ def test_a_generation_error_reads_in_the_reader_language_and_its_owner_generates
     routine.refresh_from_db()
     assert routine.last_error == "" and routine.occurrences.count() == 6
     assert "6 ocorrências geradas." in response.text and 'value="generate"' not in response.text
+
+
+@pytest.mark.parametrize(
+    "field,value,limit", [("interval", 2_000_000_000, 1000), ("due_after_days", 3_000_000, 3650)]
+)
+def test_schedule_interval_and_days_to_complete_are_bounded(unit, user_factory, field, value, limit):
+    actor = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    today = timezone.localdate()
+    schedule = {"effective_from": today, "start_date": today, "frequency": "DAILY", "interval": 1}
+    values = {"title": "Typo", "unit": unit, "owner": actor, "assignee": actor}
+    with pytest.raises(ValidationError, match=f"less than or equal to {limit}"):
+        routines.save_routine(actor, values, schedule_values={**schedule, field: value})
+    routines.save_routine(actor, values, schedule_values={**schedule, field: limit})

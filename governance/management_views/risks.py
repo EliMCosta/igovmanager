@@ -233,7 +233,7 @@ def risk_policy_list(request: HttpRequest) -> HttpResponse:
     policies = RiskPolicy.objects.select_related("created_by", "approved_by").order_by("-version")
     if query:
         condition = Q(notes__icontains=query) | Q(semver__icontains=query)
-        if query.isdigit():
+        if query.isascii() and query.isdigit():
             condition |= Q(version=int(query))
         policies = policies.filter(condition)
     if state:

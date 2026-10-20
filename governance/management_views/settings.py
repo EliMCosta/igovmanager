@@ -1125,7 +1125,7 @@ def role_assignment_edit(request: HttpRequest, pk=None) -> HttpResponse:
         raise PermissionDenied(gettext("Roles granted by a position should be changed on the position."))
     # "Add assignment" on a user's page arrives with ?user=<pk>: start from that person.
     user_id = "" if assignment else request.GET.get("user", "")
-    user_id = user_id if user_id.isdigit() else ""
+    user_id = user_id if user_id.isascii() and user_id.isdigit() else ""
     form = RoleAssignmentForm(request.POST or None, instance=assignment, initial={"user": user_id or None})
     if request.method == "POST" and form.is_valid():
         _require_config_action(

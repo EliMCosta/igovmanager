@@ -713,3 +713,16 @@ def test_a_file_without_data_rows_says_so(actor, catalog):
     version = import_rows(actor, catalog, [])
     assert version.state == "INVALID" and version.processed_rows == 0
     assert version.fatal_messages == ["The file has no data rows."]
+
+
+def test_patching_an_items_parent_to_null_is_a_client_error(actor, catalog, contract, client):
+    item = acquire(actor, contract, publish_rows(actor, catalog, [row()]))
+    client.force_login(actor)
+    result = client.patch(
+        f"/api/v1/portfolio/acquisition-items/{item.pk}/",
+        data={"contract": None},
+        content_type="application/json",
+    )
+    assert result.status_code == 400, result.content
+    item.refresh_from_db()
+    assert item.contract == contract

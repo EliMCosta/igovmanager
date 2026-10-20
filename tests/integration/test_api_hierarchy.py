@@ -159,3 +159,21 @@ def test_old_api_paths_are_unregistered(path):
 def test_old_api_endpoints_do_not_redirect_or_accept_writes(client, user_factory, method):
     client.force_login(user_factory())
     assert getattr(client, method)("/api/v1/services/").status_code == 404
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "path,body",
+    [
+        ("operation/publications/prepare/", "[]"),
+        ("operation/publications/prepare/", "null"),
+        ("management/planning/needs/6f1c2b9e-1d3a-4c55-9a77-0d2b8e4f5a10/triage/", '"x"'),
+        ("management/planning/revisions/6f1c2b9e-1d3a-4c55-9a77-0d2b8e4f5a10/withdraw-artifact/", "[]"),
+        ("management/grc-reports/6f1c2b9e-1d3a-4c55-9a77-0d2b8e4f5a10/submit/", "[]"),
+        ("tasks/", "[]"),
+    ],
+)
+def test_non_object_json_body_is_a_400(client, user_factory, path, body):
+    client.force_login(user_factory(role=None))
+    response = client.post(f"/api/v1/{path}", body, content_type="application/json")
+    assert response.status_code == 400

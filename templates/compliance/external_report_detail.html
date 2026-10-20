@@ -56,7 +56,6 @@
               <th>{% translate "Finding" %}</th>
               <th>{% translate "Owner" %}</th>
               <th>{% translate "Response" %}</th>
-              <th>{% translate "Status" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -68,11 +67,10 @@
               </td>
               <td>{{ item.owner|person_label|default:_("Not allocated") }}</td>
               <td>{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}</td>
-              <td>{{ item.get_status_display }}</td>
             </tr>
             {% empty %}
             <tr>
-              <td colspan="5">{% translate "No findings recorded." %}</td>
+              <td colspan="4">{% translate "No findings recorded." %}</td>
             </tr>
             {% endfor %}
           </tbody>

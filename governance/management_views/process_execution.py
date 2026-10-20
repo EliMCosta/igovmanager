@@ -794,7 +794,7 @@ def targets_save(request: HttpRequest, key: str) -> HttpResponse:
     for name, value in request.POST.items():
         if name.startswith("target:"):
             value = value.strip()
-            if value and (not value.isdigit() or not 1 <= int(value) <= 3650):
+            if value and (not (value.isascii() and value.isdigit()) or not 1 <= int(value) <= 3650):
                 messages.error(request, gettext("A target is a whole number of days between 1 and 3650."))
                 return redirect(reverse("management:process-monitoring-detail", args=[key]) + "#targets")
             values[name.removeprefix("target:")] = int(value) if value else None

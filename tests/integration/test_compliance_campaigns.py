@@ -260,7 +260,7 @@ def test_compliance_api_campaign_review_recovery_and_report_job(client, catalog_
 
 @pytest.mark.django_db
 def test_readiness_campaign_cancellation_and_program_archival_complete_the_cycle(
-    catalog_factory, user_factory
+    catalog_factory, user_factory, client
 ):
     release, control, _ = catalog_factory()
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
@@ -325,6 +325,14 @@ def test_readiness_campaign_cancellation_and_program_archival_complete_the_cycle
         "COMPLIANCE_CAMPAIGN_CANCELLED",
         "COMPLIANCE_PROGRAM_ARCHIVED",
     }
+
+    client.force_login(manager)
+    by_manager = f"By {manager.get_full_name() or manager.username}, "
+    program_page = client.get(institutional_url(reverse("compliance:program-detail", args=[program.pk])))
+    assert "Program archived." in program_page.content.decode()
+    assert by_manager in program_page.content.decode()
+    campaign_page = client.get(institutional_url(reverse("compliance:campaign-detail", args=[campaign.pk])))
+    assert by_manager in campaign_page.content.decode()
 
 
 @pytest.mark.django_db

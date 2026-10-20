@@ -31,9 +31,7 @@ def flow_panel(context, flow_type_code, subject):
     running = run is not None and run.state == FlowRunState.RUNNING
     # A finished run for this very term answers the start alert; a new term date reopens it.
     target = flow_type.target_date(subject)
-    renewed = bool(
-        run is not None and run.state == FlowRunState.COMPLETED and target and run.target_date == target
-    )
+    renewed = bool(target and flows.completed_for(flow_type_code, subject.pk, target))
     steps = run.steps if run is not None else []
     done = sum(step.task is not None and step.task.status in TERMINAL_TASK_STATUSES for step in steps)
     ready = flows.has_default(flow_type_code, subject)  # a default process to start and plan with

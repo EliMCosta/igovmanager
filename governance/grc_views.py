@@ -378,17 +378,23 @@ def report_detail(request, pk):
     )
 
 
+def _posted_reviewer(request):
+    """The posted reviewer, or None for a missing, unknown or malformed id: the service then names the fix."""
+    value = request.POST.get("reviewer", "")
+    return get_user_model().objects.filter(pk=value).first() if value.isdecimal() else None
+
+
 @login_required
 @require_POST
 def report_action(request, pk, action):
     item = _report(request.user, pk)
     try:
         if action == "submit":
-            reviewer = get_object_or_404(get_user_model(), pk=request.POST.get("reviewer"))
-            reports.submit_report(item, request.user, reviewer)
+            reports.submit_report(item, request.user, _posted_reviewer(request))
         elif action == "reassign":
-            reviewer = get_object_or_404(get_user_model(), pk=request.POST.get("reviewer"))
-            reports.reassign_report(item, request.user, reviewer, reason=request.POST.get("reason", ""))
+            reports.reassign_report(
+                item, request.user, _posted_reviewer(request), reason=request.POST.get("reason", "")
+            )
         elif action in {"approve", "return"}:
             reports.review_report(
                 item, request.user, approve=action == "approve", notes=request.POST.get("notes", "")

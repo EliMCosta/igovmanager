@@ -10,7 +10,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
 from django.utils import timezone, translation
 
-from core.models import GovernanceSettings, Notification, Role
+from core.models import GovernanceSettings, Notification, OrganizationUnit, Role
 from governance.bpms_models import ProcessInstance
 from governance.models import Contract
 from governance.services import bpms_plan
@@ -223,6 +223,58 @@ def test_flow_pages_are_guarded(client, actors, manager, serving, renewal, user_
         response = client.get(reverse(f"management:{name}"))
         assert response.status_code == 200, name
         assert 'class="filter-toolbar' in response.content.decode(), name
+
+
+@pytest.mark.parametrize("year", ["²⁰²⁶", "99999", "2026x"])
+def test_flow_calendar_ignores_a_year_that_is_not_four_ascii_digits(client, user_factory, year):
+    client.force_login(user_factory(role=Role.ADMIN))
+    assert client.get(reverse("management:flow-calendar"), {"year": year}).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "kind,role", [(RENEWAL, Role.CONTRACT_MANAGER), ("procurement", Role.GOVERNANCE_MANAGER)]
+)
+def test_flow_overview_uses_the_records_unit(
+    client, actors, process, renewal, unit, other_unit, user_factory, kind, role
+):
+    from governance.models import PlanningProcurement
+    from tests.support.planning_value import demand
+
+    child = OrganizationUnit.objects.create(code="TIC-APP", name="Applications", parent=unit)
+    starter = user_factory(role=role, unit=child)
+    colleague = user_factory(role=role, unit=child)
+    outsider = user_factory(role=role, unit=other_unit)
+    reader = user_factory(role=Role.VIEWER, unit=child)
+    if kind == RENEWAL:
+        Contract.objects.filter(pk=renewal.pk).update(unit=child)
+        renewal.refresh_from_db()
+        subject = renewal
+    else:
+        subject = PlanningProcurement.objects.create(
+            demand=demand(starter, child),
+            title="New service",
+            fiscal_year=2026,
+            pca_reference="PCA-1",
+            dfd_url="https://example.org/dfd",
+            external_url="https://example.org/procurement",
+        )
+    install(actors, process, kind, STEPS)
+    instance = start(starter, subject, kind)
+    assert instance.unit_id == unit.pk  # the process still belongs to its own unit
+    flow_type = get_flow_type(kind)
+    # The overview also retains readers of this kind of record; they cannot operate its flow.
+    for person, sees in ((starter, True), (colleague, True), (outsider, False), (reader, True)):
+        assert flows.visible_instances(person).filter(pk=instance.pk).exists() == sees
+    client.force_login(colleague)
+    listing = client.get(reverse("management:flow-run-list"))
+    assert listing.status_code == 200 and flow_type.url(subject) in listing.content.decode()
+
+    # Moving a record changes its overview audience even though the process unit is unchanged.
+    record = subject if kind == RENEWAL else subject.demand
+    type(record).objects.filter(pk=record.pk).update(unit=other_unit)
+    assert not flows.visible_instances(colleague).filter(pk=instance.pk).exists()
+    assert not flows.visible_instances(starter).filter(pk=instance.pk).exists()
+    assert flows.visible_instances(outsider).filter(pk=instance.pk).exists()
 
 
 def test_steps_wait_for_their_predecessors(manager, serving, renewal):
@@ -533,8 +585,9 @@ def test_an_addendum_suggests_its_sequence_and_needs_an_end_date_while_renewing(
     assert form.initial["sequence"] == 2
 
 
+@pytest.mark.parametrize("custom_target", [False, True])
 def test_contract_page_offers_the_addendum_instead_of_a_new_flow_once_the_run_completed(
-    client, manager, serving, contract
+    client, manager, serving, contract, custom_target
 ):
     today = timezone.localdate()
     ready_contract(contract, manager, ends=today + timedelta(days=20))
@@ -542,14 +595,35 @@ def test_contract_page_offers_the_addendum_instead_of_a_new_flow_once_the_run_co
     client.force_login(manager)
     url = reverse("management:contract-detail", args=[contract.pk])
     assert "Start flow" in client.get(url).content.decode()
-    run = finish(start(manager, contract), manager)
+    target = today + timedelta(days=10) if custom_target else contract.current_end_date
+    run = finish(start(manager, contract, target_date=target), manager)
+    assert run.source.subject_target_date == contract.current_end_date
+    assert run.target_date == target
+    if not custom_target:
+        # Runs from before the snapshot field retain the previous target-date interpretation.
+        ProcessInstance.objects.filter(pk=run.pk).update(subject_target_date=None)
+        assert flows.completed_for(RENEWAL, contract.pk, contract.current_end_date)
+        assert not flows.completed_for(RENEWAL, contract.pk, None)
     html = client.get(url).content.decode()
     assert run.state == FlowRunState.COMPLETED
     assert "Start flow" not in html and "Latest start to finish before the target date" not in html
     assert "?instrument_type=ADDENDUM" in html
+    start_url = reverse("management:flow-run-start", args=[RENEWAL, contract.pk])
+    for target in (contract.current_end_date, today + timedelta(days=30)):
+        refused = client.post(start_url, {"target_date": target.isoformat()})
+        assert refused.status_code == 200
+        assert "already completed for this contract term" in str(refused.context["form"].errors)
+    with pytest.raises(ValidationError, match="already completed for this contract term"):
+        flows.start_run(actor=manager, flow_type_code=RENEWAL, subject=contract)
+    assert ProcessInstance.objects.filter(context=RENEWAL, subject_id=str(contract.pk)).count() == 1
     # A new term date makes the previous run history, not the current renewal.
     Contract.objects.filter(pk=contract.pk).update(current_end_date=today + timedelta(days=350))
     assert "Start flow" in client.get(url).content.decode()
+    contract.refresh_from_db()
+    next_cycle = start(manager, contract)
+    assert next_cycle.pk != run.pk and next_cycle.target_date == contract.current_end_date
+    flows.request_cancel_for_subject(manager, get_flow_type(RENEWAL), contract, "Retry this cycle")
+    assert start(manager, contract).pk != next_cycle.pk
 
 
 def test_instrument_form_honours_the_requested_type(client, manager, contract):

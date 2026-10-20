@@ -900,3 +900,14 @@ def test_an_approved_evaluation_keeps_its_content_and_a_completed_plan_is_writte
     assert patched.status_code == 403
     evaluation.refresh_from_db()
     assert evaluation.findings == "Observed" and evaluation.action_completion_notes == "Done"
+
+
+@pytest.mark.parametrize("value", ["abc", "1.5"])
+def test_evaluator_reassignment_with_a_malformed_id_is_a_form_error(client, unit, user_factory, value):
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    evaluation = _evaluation(unit, evaluator, Supplier.objects.create(legal_name="Acme"))
+    client.force_login(evaluator)
+    url = reverse("management:supplier-evaluation-evaluator", args=[evaluation.pk])
+    assert client.post(url, {"evaluator": value, "reason": "On leave."}).status_code == 302
+    evaluation.refresh_from_db()
+    assert evaluation.evaluator == evaluator

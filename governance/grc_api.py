@@ -11,6 +11,7 @@ from core.models import CapabilityCode
 from core.permissions import has_action_capability
 from core.semver_api import SemVerSerializerMixin
 from governance import grc_views
+from governance.api import _request_reviewer_id
 from governance.models import (
     GovernanceRisk,
     GRCReport,
@@ -237,7 +238,7 @@ class GRCReportViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
-        reviewer = get_object_or_404(get_user_model(), pk=request.data.get("reviewer"))
+        reviewer = get_object_or_404(get_user_model(), pk=_request_reviewer_id(request))
         try:
             item = reports.submit_report(self.get_object(), request.user, reviewer)
         except DjangoValidationError as exc:

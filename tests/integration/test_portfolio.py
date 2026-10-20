@@ -352,6 +352,35 @@ def test_retirement_is_blocked_while_projects_or_dependents_rely_on_the_item(uni
     assert not TopologyNode.objects.get(product=record).active
 
 
+def test_retirement_is_blocked_while_the_public_page_is_live_during_a_new_draft(unit, user_factory):
+    from core.models import Role
+    from governance.services.portfolio import transition_lifecycle
+    from governance.services.publication import approve, prepare_draft, submit_for_review, withdraw
+
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER)
+    owner = user_factory(role=None)
+    grant(owner, unit, "portfolio.services")
+    service = Service.objects.create(name="E-mail", service_type="TECHNICAL", description="Mail", unit=unit)
+    publication = prepare_draft(service, editor)
+    submit_for_review(publication, editor, publisher)
+    approve(publication, publisher)
+    publication = prepare_draft(service, editor)  # "Update draft": the approved snapshot stays public
+    assert publication.state == "DRAFT"
+    with pytest.raises(ValidationError, match="published catalog page"):
+        transition_lifecycle(service, owner, "RETIRED", reason="Replaced")
+    withdraw(publication, publisher, reason="Service replaced")
+    assert transition_lifecycle(service, owner, "RETIRED", reason="Replaced").lifecycle == "RETIRED"
+
+
+def test_service_request_url_hint_asks_for_a_web_address():
+    from governance.forms import ServiceForm
+
+    field = ServiceForm().fields["request_url"]
+    assert field.widget.input_type == "url"
+    assert "URL" in str(field.description) and "e-mail" not in str(field.description)
+
+
 def test_lifecycle_changes_only_through_transition_in_forms_and_api(unit, user_factory, client):
     from governance.forms import ProductForm
 
@@ -476,6 +505,18 @@ def test_catalogue_api_retires_instead_of_deleting_and_approvers_read_agreements
     assert client.delete(reverse("product-detail", args=[product(unit, actor).pk])).status_code == 405
     assert can_read(user_factory(role=Role.GOVERNANCE_MANAGER), ServiceAgreement)
     assert can_read(user_factory(role=Role.SERVICE_ARCHITECT), ServiceImprovement)
+
+
+def test_application_and_configuration_item_api_retires_instead_of_deleting(unit, user_factory, client):
+    actor = user_factory(role=None)
+    grant(actor, unit, "portfolio.applications", "portfolio.configuration_items")
+    app = Application.objects.create(name="Payroll", description="d", unit=unit, owner=actor)
+    item = ConfigurationItem.objects.create(name="srv01", description="d", unit=unit, owner=actor)
+    client.force_login(actor)
+    assert client.delete(f"/api/v1/portfolio/applications/{app.pk}/").status_code == 405
+    assert client.delete(f"/api/v1/portfolio/configuration-items/{item.pk}/").status_code == 405
+    assert Application.objects.filter(pk=app.pk).exists()
+    assert ConfigurationItem.objects.filter(pk=item.pk).exists()
 
 
 def test_product_detail_links_readable_services_and_forms_require_an_active_owner(unit, user_factory, client):

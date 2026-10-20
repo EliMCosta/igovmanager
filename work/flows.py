@@ -346,12 +346,19 @@ def latest_run(flow_type_code: str, subject_id) -> RunView | None:
 
 
 def completed_for(flow_type_code: str, subject_id, target) -> bool:
-    """Whether a flow completed for the record against this very target date."""
+    """Whether a flow completed for this record cycle, independently of its scheduling deadline.
+
+    Older instances did not snapshot the record's date: retain their recorded target as the fallback.
+    """
     from governance.bpms_models import ProcessInstance
 
     return (
         _instances(flow_type_code, subject_id)
-        .filter(state=ProcessInstance.State.COMPLETED, target_date=target)
+        .filter(state=ProcessInstance.State.COMPLETED)
+        .filter(
+            Q(subject_target_date=target, subject_target_date__isnull=False)
+            | Q(subject_target_date__isnull=True, target_date=target)
+        )
         .exists()
     )
 
@@ -554,13 +561,17 @@ def overdue_starts(user, *, today=None, limit=50) -> list[dict]:
     return rows
 
 
-def _visible_subjects(user, queryset, kind_field):
+def _visible_subjects(user, queryset, kind_field, *, operators=False):
     """``queryset`` (flow runs or process instances, by ``subject_id``) narrowed to the records the user may
     read (each kind's ``visible_subjects``)."""
     postgres = connection.vendor == "postgresql"
     condition = Q(pk__in=[])
     for code, flow_type in flow_types().items():
         subjects = flow_type.visible_subjects(user)
+        if operators:
+            subjects = authorized_queryset(
+                subjects, user, field=flow_type.unit_field, capability=flow_type.operate_capability
+            )
         if postgres:  # uuid::varchar is str(uuid), so the database compares them
             match = Q(subject_id__in=subjects.annotate(_subject=Cast("pk", CharField())).values("_subject"))
         else:  # SQLite stores UUIDs as their hex digits, without dashes
@@ -572,20 +583,13 @@ def _visible_subjects(user, queryset, kind_field):
 
 
 def visible_instances(user):
-    """Process instances run for a record the Flows list shows the user: those the user started or whose unit
-    the user reads with the kind's operate capability, of records the user may read."""
+    """Runs of readable records, started by the user or in the user's operate scope for the record's unit."""
     from governance.bpms_models import ProcessInstance
 
-    condition = Q(started_by=user)
-    for code, flow_type in flow_types().items():
-        scoped = authorized_queryset(
-            ProcessInstance.objects.filter(context=code),
-            user,
-            field="unit_id",
-            capability=flow_type.operate_capability,
-        )
-        condition |= Q(pk__in=scoped.values("pk"))
-    return _visible_subjects(user, ProcessInstance.objects.exclude(context=""), "context").filter(condition)
+    instances = ProcessInstance.objects.exclude(context="")
+    scoped = _visible_subjects(user, instances, "context", operators=True)
+    condition = Q(started_by=user) | Q(pk__in=scoped.values("pk"))
+    return _visible_subjects(user, instances, "context").filter(condition)
 
 
 # A flow state filter in terms of process instance states.

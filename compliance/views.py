@@ -1937,7 +1937,7 @@ def program_archive(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, gettext("Program's on file."))
+        messages.success(request, gettext("Program archived."))
     return redirect("compliance:program-detail", pk=pk)
 
 

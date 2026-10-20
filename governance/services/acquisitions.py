@@ -802,6 +802,8 @@ def save_item(actor, item, values):
     lock_graph()
     catalog = AcquisitionCatalog.objects.select_for_update().get(pk=original.version.catalog_id)
     parent = values.get(kind) or getattr(item, kind)
+    if parent is None:
+        raise ValidationError(_("Select exactly one need, action, lot or contract."))
     parent_for(actor, kind, parent.pk, write=True)
     if new and (original.version_id != catalog.current_version_id or not original.selectable):
         raise ValidationError(_("Select an eligible item from the current catalog version."))

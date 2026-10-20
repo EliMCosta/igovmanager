@@ -64,7 +64,10 @@ def test_revisions(request, pk):
             elif action in {"submit", "approve", "return"}:
                 revision = get_object_or_404(test.revisions, pk=request.POST.get("revision"))
                 if action == "submit":
-                    reviewer = get_object_or_404(get_user_model(), pk=request.POST.get("reviewer"))
+                    try:
+                        reviewer = get_object_or_404(get_user_model(), pk=request.POST.get("reviewer"))
+                    except ValueError as exc:  # not a user id at all
+                        raise ValidationError(gettext("Select the reviewer.")) from exc
                     procedures.submit_revision(revision, request.user, reviewer)
                 else:
                     procedures.review_revision(

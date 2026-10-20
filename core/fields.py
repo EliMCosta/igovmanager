@@ -24,7 +24,8 @@ class MoneyFormField(forms.DecimalField):
                 value = parse_decimal(
                     value.strip(), locale=(get_language() or "en").replace("-", "_"), strict=True
                 )
-            except NumberFormatError as exc:
+            # Babel re-formats in the 28-digit decimal context: oversized amounts raise InvalidOperation.
+            except (NumberFormatError, ArithmeticError) as exc:
                 raise ValidationError(self.error_messages["invalid"], code="invalid") from exc
         return super().to_python(value)
 

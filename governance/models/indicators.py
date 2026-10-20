@@ -744,11 +744,23 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
             )
         if self.state == MeasurementState.CANCELLED and not self.source_monitoring_period_id:
             raise ValidationError(gettext("Only measurements originated in the planning can be cancelled."))
-        if self.source_monitoring_period_id and (
-            self.period_start != self.source_monitoring_period.period_start
-            or self.period_end != self.source_monitoring_period.period_end
-        ):
-            raise ValidationError(gettext("The measurement shall cover exactly its period of origin."))
+        if self.source_monitoring_period_id:
+            from governance.services.planning import applicable_indicator_commitments, measurement_window
+
+            # An indicator measured every N periods covers its own span ending with the period.
+            period = self.source_monitoring_period
+            commitment = (
+                applicable_indicator_commitments(period.plan_revision)
+                .filter(indicator_id=self.indicator_id)
+                .first()
+            )
+            window = (
+                measurement_window(commitment, period)
+                if commitment
+                else (period.period_start, period.period_end)
+            )
+            if (self.period_start, self.period_end) != window:
+                raise ValidationError(gettext("The measurement shall cover exactly its period of origin."))
 
     def _meets_target_with_new_deduction(self) -> bool:
         # A deduction is refused when the measurement meets its target, unless it was already stored on a

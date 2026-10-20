@@ -1242,7 +1242,8 @@ def risk_control_posture(risk: GovernanceRisk, user=None) -> dict:
             result = "UNTESTED"
         result_counts[result] += 1
         weighted_result_totals[result] += weight
-        if control.next_due and control.next_due < today:
+        # The row reads a unit's CENTRAL control cycle from the parent program it adopted.
+        if row["retest_due"] if row else (control.next_due and control.next_due < today):
             overdue_count += 1
 
     return {

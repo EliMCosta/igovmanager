@@ -438,7 +438,7 @@ def _fixed_people(graph, process, actor):
         if performer in {"starter", "owner"}:
             starter = performer == "starter" and not ServiceAccount.objects.filter(user=actor).exists()
             person = actor.pk if starter else process.owner_id
-        elif performer.startswith("user:") and performer[5:].isdigit():
+        elif performer.startswith("user:") and performer[5:].isascii() and performer[5:].isdigit():
             person = int(performer[5:])
         else:
             continue
@@ -641,6 +641,7 @@ def start_in_context(actor, process, flow_type_code, subject, *, target_date=Non
             _("Only a process whose version in force is a list of steps runs for a record.")
         )
     element_id, variables = _manual_start(deployment, None, None)
+    subject_target_date = flow_type.target_date(subject)
     try:
         with transaction.atomic():
             instance = _start_at(
@@ -650,7 +651,8 @@ def start_in_context(actor, process, flow_type_code, subject, *, target_date=Non
                 variables=variables,
                 business_key=str(subject)[: ProcessInstance._meta.get_field("business_key").max_length],
                 subject=subject,
-                target_date=target_date or flow_type.target_date(subject),
+                target_date=target_date or subject_target_date,
+                subject_target_date=subject_target_date,
                 context=flow_type.code,
             )
     except IntegrityError as exc:  # another start for the record got there first
@@ -724,6 +726,7 @@ def _start_at(
     start_key="",
     target_date=None,
     context="",
+    subject_target_date=None,
 ):
     """An instance waiting to leave ``element_id``, any start of the deployment; the caller holds the locks. A
     list of steps (``bpms_compile.profile``) is planned: its start makes every step's task (``_plan``)."""
@@ -739,6 +742,7 @@ def _start_at(
         business_key=business_key,
         subject_type=subject._meta.label_lower if subject is not None else "",
         subject_id=str(subject.pk) if subject is not None else "",
+        subject_target_date=subject_target_date,
         variables=variables,
         is_test=is_test,
         started_by=actor,
@@ -1824,7 +1828,7 @@ def _send(token, node):
     values, event = _scope_values(instance), node["event"]
     try:
         payload = {name: value(text, values) for name, text in node["action"]["params"].items()}
-        key = str(evaluate(event["correlation"], values)) if event["correlation"] else instance.business_key
+        key = _correlation(instance, event["correlation"], values)
     except ExpressionError as exc:
         return _incident(token, Kind.EXPRESSION, str(exc))
     _enqueue(
@@ -1952,11 +1956,21 @@ def _check_key(key, error=ValidationError):
         raise error(_("A correlation key is limited to 120 characters."))
 
 
+def _correlation(instance, expression, values=None):
+    """A message's correlation key: its expression as text, by default the business key. An expression that
+    gives null or nothing raises: no sender can use an empty key, so waiting on one would wait forever."""
+    if not expression:
+        return instance.business_key
+    key = as_text(evaluate(expression, _scope_values(instance) if values is None else values))
+    if not key:
+        raise ExpressionError(_("The correlation key is empty."))
+    return key
+
+
 def _subscribe_message(token, element_id, event):
     """A message waits for its correlation key, evaluated now; by default the business key."""
     instance = token.instance
-    expression = event["correlation"]
-    key = str(evaluate(expression, _scope_values(instance))) if expression else instance.business_key
+    key = _correlation(instance, event["correlation"])
     _check_key(key, ExpressionError)
     ProcessSubscription.objects.create(
         instance=instance,
@@ -2349,7 +2363,7 @@ def _user(value, instance):
     """The id of the person ``value`` names, who must be an active person of the process unit line: a role
     in it or a global role, no technical account."""
     pk = value if isinstance(value, int) and not isinstance(value, bool) else str(value or "")
-    if not str(pk).isdigit():
+    if not (str(pk).isascii() and str(pk).isdigit()):
         raise ExpressionError(_("No active user has this id."))
     user = eligible_users(unit_line(instance.process.unit_id)).filter(pk=pk).first()
     if user is None:
@@ -2423,7 +2437,9 @@ def _check_holder(deployment, key, value, project=None):
     project, else an active person of the process units. Nothing is granted."""
     name = declared_responsibilities(deployment.graph)[key]["name"]
     kind, _sep, reference = value.partition(":")
-    if kind not in {"user", "role", "capability"} or (kind == "user" and not reference.isdigit()):
+    if kind not in {"user", "role", "capability"} or (
+        kind == "user" and not (reference.isascii() and reference.isdigit())
+    ):
         raise ValidationError(_("Choose a person or a pool for “%(name)s”.") % {"name": name})
     if problem := performer_problem(value):
         raise ValidationError(problem)
@@ -3194,10 +3210,12 @@ def http_call(payload):
     if token.note == marker:  # a crash or an expired lease ran this job again: maybe sent already
         status, body = None, _("The call may have been received; check the receiver, then retry.")
     else:
-        # Committed before sending (the worker runs handlers outside a transaction), so a re-run
-        # never sends this attempt twice.
-        waiting = ProcessToken.objects.filter(pk=token.pk, state=WAITING, wait=ProcessToken.Wait.HTTP)
-        if not waiting.update(note=marker):  # cancelled since it was read
+        # Claim the initially read note atomically and commit before sending. An overlapping
+        # handler that read the same token loses this claim and must not dispatch or replace its result.
+        waiting = ProcessToken.objects.filter(
+            pk=token.pk, state=WAITING, wait=ProcessToken.Wait.HTTP, note=token.note
+        )
+        if not waiting.update(note=marker):  # cancelled or claimed since it was read
             return {"skipped": True}
         try:
             status, body = _request(token, attempt)
@@ -3240,7 +3258,7 @@ def _request(token, attempt):
     data = {name: value(text, values) for name, text in action["params"].items()}
     if node["kind"] != "serviceTask":  # a message sent through the connector
         event = node["event"]
-        key = str(evaluate(event["correlation"], values)) if event["correlation"] else instance.business_key
+        key = _correlation(instance, event["correlation"], values)
         data |= {"message": event["message"] or "", "correlation_key": key}
     method, path = action["method"] or "POST", action["path"] or ""
     url = connector.base_url.rstrip("/") + "/" + path.lstrip("/") if path else connector.base_url
@@ -3283,7 +3301,7 @@ def _request(token, attempt):
         ) as response,
     ):
         declared = response.headers.get("Content-Length", "")
-        if declared and not declared.isdigit():
+        if declared and not (declared.isascii() and declared.isdigit()):
             raise ValidationError(_("The response declared an invalid length."))
         if declared and int(declared) > MAX_RESPONSE:
             raise ValidationError(_("The response exceeds 64 KB."))

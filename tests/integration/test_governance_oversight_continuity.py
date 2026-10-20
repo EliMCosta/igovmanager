@@ -842,3 +842,36 @@ def test_partial_result_names_its_improvement_and_the_review_request_settles(cli
     approve_continuity_plan(plan, reviewer)
     notice.refresh_from_db()
     assert notice.read_at is not None
+
+
+@pytest.mark.django_db
+def test_approved_continuity_plan_cannot_be_moved_out_of_scope(client, unit, other_unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    service = Service.objects.create(name="A", service_type=ServiceType.TECHNICAL, description="d", unit=unit)
+    other = Service.objects.create(
+        name="B", service_type=ServiceType.TECHNICAL, description="d", unit=other_unit
+    )
+    plan = ContinuityPlan.objects.create(
+        code="PC-SCOPE",
+        title="Plan",
+        service=service,
+        unit=unit,
+        owner=owner,
+        strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="x",
+        recovery_procedure="y",
+        communication_plan="z",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+    submit_continuity_plan(plan, owner, reviewer)
+    approve_continuity_plan(plan, reviewer)
+    client.force_login(owner)
+    response = client.patch(
+        f"/api/v1/management/continuity/{plan.pk}/",
+        {"unit": str(other_unit.pk), "service": str(other.pk)},
+        content_type="application/json",
+    )
+    assert response.status_code == 403
+    plan.refresh_from_db()
+    assert (plan.unit_id, plan.status) == (unit.pk, "APPROVED")

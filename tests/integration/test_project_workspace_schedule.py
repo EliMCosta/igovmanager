@@ -603,3 +603,13 @@ def test_project_tab_titles_are_translated(project_setup, client):
     for tab, label in (("team", "Equipe"), ("history", "Histórico")):
         html = client.get(reverse("management:project-workspace", args=[project.pk, tab])).content.decode()
         assert f"<title>{project.code} · {label}" in html
+
+
+def test_dates_and_estimated_hours_change_in_one_update(project_setup):
+    from decimal import Decimal
+
+    actor, project = project_setup
+    task = task_for(actor, project, "Estimate and move")
+    due = task.due_date + timedelta(days=1)
+    updated = update_task(actor=actor, task=task, due_date=due, estimated_hours=Decimal("5.00"))
+    assert (updated.due_date, updated.estimated_hours) == (due, Decimal("5.00"))

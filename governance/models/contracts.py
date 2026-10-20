@@ -262,9 +262,18 @@ class RenewalState(models.TextChoices):
     NO_RENEWAL = "NO_RENEWAL", gettext_lazy("No renewal")
 
 
-def instrument_value_order(item):
-    """The latest instrument in this order sets the contract's current value."""
-    return (item.signed_at or item.start_date or date.min, item.created_at, item.sequence)
+def instruments_in_value_order(instruments) -> list:
+    """Instruments in the order they restate the contract's value: the last one sets the current value.
+
+    The original comes first; the others follow by date, never before an earlier-numbered instrument of
+    their own type, so an undated addendum still follows the dated ones (and the original) before it.
+    """
+    ranked, latest = [], {}
+    for item in sorted(instruments, key=lambda item: (item.instrument_type, item.sequence)):
+        own = (item.signed_at or item.start_date or date.min, item.created_at)
+        rank = latest[item.instrument_type] = max(own, latest.get(item.instrument_type, own))
+        ranked.append((item.instrument_type != InstrumentType.ORIGINAL, rank, item.sequence, item))
+    return [entry[-1] for entry in sorted(ranked, key=lambda entry: entry[:3])]
 
 
 class Contract(TimeStampedUUIDModel):
@@ -617,7 +626,7 @@ class Contract(TimeStampedUUIDModel):
         instruments = list(self.instruments.all())
         valued = [item for item in instruments if item.value is not None]
         dated = [item for item in instruments if item.end_date]
-        latest_valued = max(valued, key=instrument_value_order, default=None)
+        latest_valued = (instruments_in_value_order(valued) or [None])[-1]
         self.current_value = latest_valued.value if latest_valued else None
         latest_dated = max(
             dated,
@@ -997,6 +1006,9 @@ class FinancialEntry(TimeStampedUUIDModel):
         from governance.models import budget_item_lineage, current_budget_item
 
         super().clean()
+        # Payment terms are added to the date: a mistyped far-future year would overflow every reader.
+        if self.occurred_on and self.occurred_on.year > 2200:
+            raise ValidationError({"occurred_on": gettext("Enter a date up to the year 2200.")})
         # A blank or unknown type is already a field error, and no rule below can read it.
         if self.entry_type not in FinancialEntryType.values:
             return

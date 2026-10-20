@@ -8,7 +8,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout as auth_logout
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import redirect, render, resolve_url
 from django.urls import reverse
 from django.utils import translation
@@ -21,6 +21,19 @@ from .audit import audit_access_key, audit_actor_id, audit_request_id, audit_sou
 from .mfa import MFA_ENROLLMENT_NEXT_SESSION_KEY, enrollment_authorizations, is_totp_verified, requires_totp
 from .models import TotpCredential
 from .unit_scope import analysis_request, bind_management_unit_scope, scope_url
+
+
+class NulQueryMiddleware:
+    """PostgreSQL rejects NUL in text parameters; refuse it once here instead of a 500 in every view."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        query = request.META.get("QUERY_STRING", "")
+        if "%00" in query or "\x00" in query:
+            return HttpResponseBadRequest()
+        return self.get_response(request)
 
 
 class ModuleAvailabilityMiddleware:

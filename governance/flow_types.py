@@ -15,6 +15,7 @@ class ProcurementFlow:
     reference_process_key = "procurement-flow"
     label = gettext_lazy("Procurement")
     operate_capability = CapabilityCode.PLANNING_MANAGE
+    unit_field = "demand__unit_id"
 
     @property
     def model(self):
@@ -66,6 +67,7 @@ class ContractRenewalFlow:
     reference_process_key = "contract-renewal"
     label = gettext_lazy("Contract renewal")
     operate_capability = CapabilityCode.CONTRACTS_MANAGE
+    unit_field = "unit_id"
 
     @property
     def model(self):
@@ -105,8 +107,13 @@ class ContractRenewalFlow:
         """Why a dated term cannot start now (shown where the start would be); empty when it can."""
         from governance.models import ContractRenewalDecision
         from governance.models.contracts import renewal_window_message, renewal_window_open
+        from work.flows import completed_for
 
         end = subject.current_end_date
+        if completed_for(self.code, subject.pk, end):
+            return gettext(
+                "A renewal flow has already completed for this contract term. Record the addendum before starting another."
+            )
         if not end:
             return ""
         if end < timezone.localdate():

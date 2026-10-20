@@ -1384,6 +1384,16 @@ def _require_mitigation_decision(task: Task) -> None:
         raise ValidationError(wait)
 
 
+def _require_custom_values(task: Task) -> None:
+    from .custom_fields import missing_required
+
+    if missing := missing_required(task):
+        raise ValidationError(
+            gettext("Fill in the required fields before completing: %(fields)s.")
+            % {"fields": ", ".join(missing)}
+        )
+
+
 def prepare_task_transition(
     *,
     actor,
@@ -1426,6 +1436,7 @@ def prepare_task_transition(
             _require_mitigation_decision(task)
         if target == "DONE":
             require_completion_note(task, justification)
+            _require_custom_values(task)
         if target == "TODO" and task.source_type == "governance.processtoken":
             # Back to do, a process step goes back to its pool (its source refused one without a pool).
             task.assignee, task.claimed_at = None, None
@@ -1522,13 +1533,7 @@ def prepare_task_transition(
             raise ValidationError(gettext("This task cannot be completed."))
         if task.checklist.filter(completed_at__isnull=True, not_applicable_reason="").exists():
             raise ValidationError(gettext("Complete all items in the checklist."))
-        from .custom_fields import missing_required
-
-        if missing := missing_required(task):
-            raise ValidationError(
-                gettext("Fill in the required fields before completing: %(fields)s.")
-                % {"fields": ", ".join(missing)}
-            )
+        _require_custom_values(task)
         _require_task_planning(task)
         task.status = TaskStatus.DONE
         task.closed_at = timezone.now()

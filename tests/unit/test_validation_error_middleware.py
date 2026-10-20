@@ -76,3 +76,9 @@ def test_htmx_request_with_expired_session_redirects_the_page_to_login():
     assert response["HX-Redirect"] == f"{login}?next=%2Fmanage%2Ftasks%2F%3Ftab%3Dmine"
     # Plain navigation keeps Django's own redirect.
     assert middleware(request("get", "/manage/tasks/")).status_code == 302
+
+
+@pytest.mark.parametrize("query", ["q=%00", "q=a%00b", "page=1&q=x%00"])
+def test_query_string_with_nul_byte_is_a_bad_request(client, query):
+    # PostgreSQL rejects NUL in text parameters, so it must never reach a view's queryset.
+    assert client.get(f"/services/?{query}").status_code == 400

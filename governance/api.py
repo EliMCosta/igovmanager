@@ -14,7 +14,7 @@ from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import decorators, permissions, response, serializers, status, viewsets
 from rest_framework.exceptions import APIException, PermissionDenied
-from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.parsers import FormParser, MultiPartParser
 
 from core.models import (
     AccessRole,
@@ -29,6 +29,7 @@ from core.models import (
     RoleAssignment,
     SegregationRule,
 )
+from core.parsers import JSONObjectParser
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
     action_capability_candidates,
@@ -694,6 +695,7 @@ class ProductViewSet(LifecycleActionMixin, ScopedModelViewSet):
 
 
 class ApplicationViewSet(LifecycleActionMixin, ScopedModelViewSet):
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]  # retire instead of delete
     from governance.models import Application
     from governance.serializers import ApplicationSerializer
 
@@ -703,6 +705,7 @@ class ApplicationViewSet(LifecycleActionMixin, ScopedModelViewSet):
 
 
 class ConfigurationItemViewSet(LifecycleActionMixin, ScopedModelViewSet):
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]  # retire instead of delete
     from governance.models import ConfigurationItem
     from governance.serializers import ConfigurationItemSerializer
 
@@ -1540,7 +1543,7 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
     )
     serializer_class = PlanningFoundationRevisionSerializer
     permission_classes = [permissions.IsAuthenticated]
-    parser_classes = [JSONParser, MultiPartParser, FormParser]
+    parser_classes = [JSONObjectParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
         return self.queryset.filter(cycle__in=scoped_planning_cycles(self.request.user))
@@ -1717,7 +1720,7 @@ class ICTPlanViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = ICTPlan.objects.select_related("cycle", "current_revision")
     serializer_class = ICTPlanSerializer
     permission_classes = [permissions.IsAuthenticated]
-    parser_classes = [JSONParser, MultiPartParser, FormParser]
+    parser_classes = [JSONObjectParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
         return self.queryset.filter(cycle__in=scoped_planning_cycles(self.request.user))
@@ -1800,7 +1803,7 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
     ).prefetch_related("artifacts", "decisions")
     serializer_class = ICTPlanRevisionSerializer
     permission_classes = [permissions.IsAuthenticated]
-    parser_classes = [JSONParser, MultiPartParser, FormParser]
+    parser_classes = [JSONObjectParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
         return self.queryset.filter(plan__cycle__in=scoped_planning_cycles(self.request.user))
@@ -2380,7 +2383,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
     )
     serializer_class = PlanningMonitoringPeriodSerializer
     permission_classes = [permissions.IsAuthenticated]
-    parser_classes = [JSONParser, MultiPartParser, FormParser]
+    parser_classes = [JSONObjectParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
         return self.queryset.filter(plan_revision__plan__cycle__in=scoped_planning_cycles(self.request.user))
@@ -2560,7 +2563,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
         "return_item": (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
         "reassign": (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
     }
-    parser_classes = [JSONParser, MultiPartParser, FormParser]
+    parser_classes = [JSONObjectParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
         documents = _scoped_guiding_document_queryset(GuidingDocument.objects.all(), self.request.user)
@@ -3391,6 +3394,7 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
         }:
             raise PermissionDenied(gettext("The plan is not available for change."))
         if serializer.instance.status == "APPROVED" and serializer.validated_data:
+            self._check_write_scope(serializer)
             plan = serializer.save(status="REVIEW_REQUIRED")
             record_transition(
                 plan,

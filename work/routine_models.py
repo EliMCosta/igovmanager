@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
@@ -193,6 +193,11 @@ class RoutineSchedule(TimeStampedUUIDModel):
         }[self.frequency] % {"count": count}
 
     def clean(self):
+        # Bounded here, not as field validators (no migration): huge values overflow the due date or make
+        # the occurrence walk crawl to date.max.
+        for name, limit in (("interval", 1000), ("due_after_days", 3650)):
+            if isinstance(value := getattr(self, name), int) and value > limit:
+                raise ValidationError({name: MaxValueValidator.message % {"limit_value": limit}})
         if self.end_date and self.end_date < self.start_date:
             raise ValidationError({"end_date": _("The end cannot precede the beginning.")})
         if not isinstance(self.weekdays, list) or any(

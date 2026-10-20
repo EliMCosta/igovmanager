@@ -3163,8 +3163,8 @@ msgstr "Reevaluar el control"
 msgid "Campaign cancelled with preserved history."
 msgstr "Campaña cancelada con historial conservado."
 
-msgid "Program's on file."
-msgstr "El programa está archivado."
+msgid "Program archived."
+msgstr "Programa archivado."
 
 msgid "Campaign closed; open assessments were removed with the reason."
 msgstr "Campaña cerrada; las evaluaciones abiertas se retiraron con el motivo."
@@ -8525,10 +8525,8 @@ msgstr "Indique cuándo se inició el proceso de renovación del contrato."
 msgid "Explain the procedure and requirements for requesting the service."
 msgstr "Explique el procedimiento y los requisitos para solicitar el servicio."
 
-msgid "Please enter the e-mail address used to request the service."
-msgstr ""
-"Ingrese la dirección de correo electrónico utilizada para solicitar el "
-"servicio."
+msgid "Enter the web address (URL) where the service is requested."
+msgstr "Ingrese la dirección web (URL) donde se solicita el servicio."
 
 msgid "Select the person or area that requested the change."
 msgstr "Seleccione la persona o área que solicitó el cambio."
@@ -63714,8 +63712,8 @@ msgid "Approved recent evaluation available for the decision."
 msgstr "Evaluación reciente aprobada disponible para la decisión."
 
 msgctxt "process reference"
-msgid "From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line or a second running flow, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish."
-msgstr "En el panel de flujo del contrato, confirme la fecha objetivo, por defecto el fin de la vigencia. Se ejecuta el proceso predeterminado de renovación de contrato: salvo que la institución marque otro, el proceso que la plataforma incluye en la unidad raíz, cuyos pasos genéricos la institución adapta en la página del proceso. GovTIC rechaza un contrato fuera de la línea de unidades del proceso o con un segundo flujo en curso, marca el contrato como en renovación al fijar su fecha de inicio de la renovación y convierte cada paso en una tarea real fechada por la proyección, que se abre cuando terminan sus predecesores."
+msgid "From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish."
+msgstr "En el panel de flujo del contrato, confirme la fecha objetivo, por defecto el fin de la vigencia. Se ejecuta el proceso predeterminado de renovación de contrato: salvo que la institución marque otro, el proceso que la plataforma incluye en la unidad raíz, cuyos pasos genéricos la institución adapta en la página del proceso. GovTIC rechaza un contrato fuera de la línea de unidades del proceso, con un segundo flujo en curso o con renovación ya completada para el período actual, marca el contrato como en renovación al fijar su fecha de inicio de la renovación y convierte cada paso en una tarea real fechada por la proyección, que se abre cuando terminan sus predecesores."
 
 msgctxt "process reference"
 msgid "Renew decision recorded inside the renewal window."
@@ -71565,3 +71563,22 @@ msgstr "Un proceso integrado siempre se ejecuta para su tipo de registro."
 
 msgid "A built-in process is never retired."
 msgstr "Un proceso integrado nunca se retira."
+
+msgid "A renewal flow has already completed for this contract term. Record the addendum before starting another."
+msgstr "Ya se completó un flujo de renovación para este período del contrato. Registre la adenda antes de iniciar otro."
+
+#, python-format
+msgid "By %(person)s, %(date)s."
+msgstr "Por %(person)s, %(date)s."
+
+msgid "The correlation key is empty."
+msgstr "La clave de correlación está vacía."
+
+msgid "Custom fields must be an object."
+msgstr "Los campos personalizados deben ser un objeto."
+
+msgid "The request body must be a JSON object."
+msgstr "El cuerpo de la solicitud debe ser un objeto JSON."
+
+msgid "Enter a date up to the year 2200."
+msgstr "Ingrese una fecha hasta el año 2200."

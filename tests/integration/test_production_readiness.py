@@ -314,6 +314,41 @@ def test_restore_failure_never_restarts_inconsistent_data(tmp_path, monkeypatch,
         ops.restore_database.assert_called_once()
 
 
+def test_failed_restore_keeps_the_images_a_retried_rollback_needs(tmp_path, monkeypatch):
+    monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "work"))
+    env_file = tmp_path / "env"
+    env_file.write_text("COMPOSE_PROJECT_NAME=recovery\n")
+    env_file.chmod(0o600)
+    ops = Operations(env_file)
+    ops.env["CONFIRM_RESTORE"] = "recovery"
+    data = tmp_path / "data"
+    data.mkdir()
+    manifest = bundle(data)
+    manifest.update(postgres_version=150000, database_bytes=1, media_storage="s3")
+    ops.media_storage = "s3"
+    ops.image = manifest["image"]
+    atomic_json(
+        ops.state,
+        {
+            "status": "upgrade_in_progress",
+            "previous_image": ops.image,
+            "candidate_image": "c",
+            "set": str(data),
+        },
+    )
+    ops.load = Mock(return_value=(data, manifest))
+    ops.run = Mock(return_value=b"[]")
+    ops.psql = Mock(return_value="150000")
+    ops.compose = Mock(return_value=b"999999999")
+    ops.stop = Mock()
+    ops.restore_database = Mock(side_effect=RuntimeError("Database restore failed"))
+    with pytest.raises(RuntimeError):
+        ops.restore(str(data))
+    state = json.loads(ops.state.read_text())
+    assert state["status"] == "restore_in_progress"
+    assert (state["previous_image"], state["candidate_image"]) == (ops.image, "c")
+
+
 def test_failed_upgrade_keeps_recovery_point_and_does_not_start_services(tmp_path, monkeypatch):
     monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "work"))
     env_file = tmp_path / "env"

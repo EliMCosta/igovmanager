@@ -267,7 +267,7 @@ def _ids(values):
         try:
             found.append(UUID(value))
         except (TypeError, ValueError):
-            if str(value).isdigit():
+            if str(value).isascii() and str(value).isdigit():
                 found.append(int(value))
     return found
 
@@ -329,7 +329,11 @@ def _rows(process, forms, current, deleted=()):
             for token in (part.strip() for part in text.split(",")):
                 if not token:
                     continue
-                found = codes.get(int(token)) if token.isdigit() else token.removeprefix(prefix)
+                found = (
+                    codes.get(int(token))
+                    if token.isascii() and token.isdigit()
+                    else token.removeprefix(prefix)
+                )
                 if found not in known:
                     form.add_error(
                         "predecessors",
@@ -406,7 +410,7 @@ def submitted_steps(user, process, steps, responsibilities, values):
         if code and code not in current:
             form.add_error("code", _("Unknown step {code}.").format(code=code))
         for ref in (ref.removeprefix(prefix) for ref in before or ()):
-            if not (ref.isdigit() and 0 < int(ref) <= count or ref in codes):
+            if not (ref.isascii() and ref.isdigit() and 0 < int(ref) <= count or ref in codes):
                 message = _("Step {code} depends on unknown step {predecessor}.")
                 form.add_error("predecessors", message.format(code=number, predecessor=ref))
                 break

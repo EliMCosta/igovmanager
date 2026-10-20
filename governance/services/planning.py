@@ -4808,8 +4808,11 @@ def create_monitoring_periods(revision: ICTPlanRevision) -> list[PlanningMonitor
     months = cadence_months(revision.plan.cycle.monitoring_cadence)
     cursor = revision.start_date
     periods = []
+    count = 0
     while cursor <= revision.end_date:
-        next_start = _add_months(cursor, months)
+        count += 1
+        # From the plan's start, not the previous start: a day clamped in February must not stick.
+        next_start = _add_months(revision.start_date, count * months)
         period_end = min(next_start - timedelta(days=1), revision.end_date)
         if last is None or period_end > last:
             period, _ = PlanningMonitoringPeriod.objects.get_or_create(
@@ -6427,13 +6430,20 @@ def schedule_planning_alerts() -> dict[str, int]:
         plan_revision__state=ICTPlanRevisionState.APPROVED,
         planned_end__lt=today,
     ).select_related("owner", "plan_revision__plan")
+    closed = {}
+
+    def closed_action(revision, action_id):
+        # Updates approved under the revisions this one revises count, as in exempt_monitoring_actions.
+        if revision.pk not in closed:
+            closed[revision.pk] = {
+                pk
+                for pk, update in approved_action_updates(revision).items()
+                if update.status in {PlanningActionStatus.COMPLETED, PlanningActionStatus.CANCELLED}
+            }
+        return action_id in closed[revision.pk]
+
     for action in actions:
-        latest = (
-            action.progress_updates.filter(period__state=PlanningMonitoringState.APPROVED)
-            .order_by("-period__period_end")
-            .first()
-        )
-        if latest and latest.status in {PlanningActionStatus.COMPLETED, PlanningActionStatus.CANCELLED}:
+        if closed_action(action.plan_revision, action.pk):
             continue
         notify(
             action.owner,
@@ -6449,15 +6459,7 @@ def schedule_planning_alerts() -> dict[str, int]:
         due_date__lt=today,
     ).select_related("action__owner", "plan_revision__plan")
     for milestone in milestones:
-        latest = (
-            milestone.action.progress_updates.filter(period__state=PlanningMonitoringState.APPROVED)
-            .order_by("-period__period_end")
-            .first()
-        )
-        if latest and latest.status in {
-            PlanningActionStatus.COMPLETED,
-            PlanningActionStatus.CANCELLED,
-        }:
+        if closed_action(milestone.plan_revision, milestone.action_id):
             continue
         notify(
             milestone.action.owner,

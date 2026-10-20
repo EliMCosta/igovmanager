@@ -483,6 +483,22 @@ def test_capacity_forecast_opens_improvement_before_threshold(release_setup, uni
     assert ServiceImprovement.objects.get(capacity_observation__metric=metric).priority == "NORMAL"
 
 
+def test_capacity_forecast_of_a_steady_fractional_series_has_no_date(release_setup, unit):
+    from datetime import UTC, datetime
+    from decimal import Decimal
+
+    s = release_setup
+    metric = make_capacity_metric(s, unit)
+    base = datetime(2026, 9, 1, 10, 17, 23, 456789, tzinfo=UTC)
+    # A constant reading at these moments leaves a ~4e-28 regression slope that overflowed the date.
+    for event, minutes in (("s1", 833), ("s2", 21284), ("s3", 17741)):
+        values = capacity_values(s, unit, metric, Decimal("118.4"), event)
+        values["measured_at"] = base + timedelta(minutes=minutes)
+        services.ingest_capacity(actor=s["actor"], values=values)
+    assert metric.observations.count() == 3
+    assert services.forecast_capacity(metric) is None
+
+
 def test_capacity_api_is_unit_scoped(client, release_setup, unit, other_unit, user_factory):
     s = release_setup
     metric = make_capacity_metric(s, unit)

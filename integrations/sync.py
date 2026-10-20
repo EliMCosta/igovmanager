@@ -400,7 +400,7 @@ def push_unmapped(
     """
     if connection.direction != SyncDirection.BIDIRECTIONAL:
         return 0, 0, []
-    created = failed = 0
+    created = failed = attempted = 0
     unmapped_errors = []
     # The client has no search: skip what GLPI listed with the same tax identifier, which the
     # incoming sync links, even when that item failed to sync this time.
@@ -412,14 +412,15 @@ def push_unmapped(
     for supplier in Supplier.objects.exclude(pk__in=mapped_suppliers).exclude(
         notes__in=PENDING_SUPPLIER_NOTES
     ):
-        if (deadline is not None and time.monotonic() >= deadline) or (
-            max_items is not None and created >= max_items
-        ):
+        if deadline is not None and time.monotonic() >= deadline:
             raise GLPIError(gettext("The GLPI shipment exceeded the total budget for synchronization."))
         if supplier.tax_country == connection.supplier_tax_country and (
             tax_id_key(supplier.tax_id) in listed_tax_ids
         ):
             continue
+        if max_items is not None and attempted >= max_items:
+            raise GLPIError(gettext("The GLPI shipment exceeded the total budget for synchronization."))
+        attempted += 1
         try:
             _create_mapping_for_local(connection, client, ExternalEntityType.SUPPLIER, "Supplier", supplier)
         except Exception as exc:

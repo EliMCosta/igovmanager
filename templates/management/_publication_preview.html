@@ -110,10 +110,6 @@
           <dt>{% translate "Status" %}</dt>
           <dd>{{ payload.status|snapshot_status:publication.resource_type }}</dd>
         </div>
-        <div>
-          <dt>{% translate "Term and renewal" %}</dt>
-          <dd>{{ payload.renewal_state|snapshot_label:"RenewalState" }}</dd>
-        </div>
       </dl>
     {% elif publication.resource_type == 'GUIDING_DOCUMENT' %}
       <span class="service-type">{{ payload.kind }} · {{ payload.code|record_code }}</span>
@@ -142,35 +138,6 @@
         <div>
           <dt>{% translate "SCF controls" %}</dt>
           <dd>{{ payload.controls|join:", " }}</dd>
-        </div>
-      </dl>
-    {% elif publication.resource_type == 'INDICATOR' %}
-      <span class="service-type">{{ payload.code|record_code }} · {{ payload.periodicity|snapshot_label:"IndicatorPeriodicity" }}</span>
-      <p class="lead detail-prose">{{ payload.description }}</p>
-      <dl class="detail-grid">
-        <div>
-          <dt>{% translate "Scope" %}</dt>
-          <dd>{{ payload.scope }}</dd>
-        </div>
-        <div>
-          <dt>{% translate "Unit" %}</dt>
-          <dd>{{ payload.unit }}</dd>
-        </div>
-        <div>
-          <dt>{% translate "Target" %}</dt>
-          <dd>{{ payload.direction|snapshot_label:"IndicatorDirection" }} {{ payload.target|localized_number }} {{ payload.unit_of_measure }}</dd>
-        </div>
-        <div>
-          <dt>{% translate "Last period approved" %}</dt>
-          <dd>{% blocktranslate with start=payload.last_measurement.period_start|localized_date end=payload.last_measurement.period_end|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}</dd>
-        </div>
-        <div>
-          <dt>{% translate "Last value approved" %}</dt>
-          <dd>{{ payload.last_measurement.value|localized_number }} {{ payload.unit_of_measure }}</dd>
-        </div>
-        <div>
-          <dt>{% translate "Result" %}</dt>
-          <dd>{{ payload.last_measurement.result }}</dd>
         </div>
       </dl>
     {% elif publication.resource_type == 'PLAN' %}

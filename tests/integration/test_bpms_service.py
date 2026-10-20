@@ -705,6 +705,62 @@ def test_a_job_run_again_after_marking_its_attempt_does_not_send_it_again(actors
     assert instance.state == "COMPLETED" and sent.call_args.args[1].headers["Idempotency-Key"].endswith(":1")
 
 
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_overlapping_http_attempts_send_once_and_keep_the_winners_result(
+    actors, process, connector, monkeypatch
+):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier, current_thread
+
+    from django.db import connections
+
+    deploy(actors, process, http(govtic__result="answer"))
+    instance = engine.start(actors[0], process, variables={"amount": 1})
+    load_handlers()
+    handlers["bpms.signal"](BackgroundJob.objects.get(job_type="bpms.signal").payload)
+    job = BackgroundJob.objects.get(job_type="bpms.http")
+    both_read = Barrier(2)
+    queryset_type = type(ProcessToken.objects.all())
+    original_get = queryset_type.get
+
+    def synchronized_read(queryset, *args, **kwargs):
+        result = original_get(queryset, *args, **kwargs)
+        if queryset.model is ProcessToken and current_thread().name.startswith("http-replay"):
+            assert result.note == ""
+            both_read.wait(timeout=20)
+        return result
+
+    monkeypatch.setattr(queryset_type, "get", synchronized_read)
+
+    def execute():
+        try:
+            with connections["default"].cursor() as cursor:
+                cursor.execute("SET statement_timeout = '20s'")
+            return engine.http_call(job.payload)
+        finally:
+            connections.close_all()
+
+    resolver, transport = network(httpx.Response(200, json={"accepted": True}))
+    with (
+        resolver,
+        transport as sent,
+        ThreadPoolExecutor(max_workers=2, thread_name_prefix="http-replay") as pool,
+    ):
+        attempts = [pool.submit(execute) for _ in range(2)]
+        outcomes = [attempt.result(timeout=35) for attempt in attempts]
+    assert sent.call_count == 1
+    assert {tuple(outcome.items()) for outcome in outcomes} == {(("status", 200),), (("skipped", True),)}
+    result = BackgroundJob.objects.get(unique_key__startswith="bpms-http-done:")
+    assert result.payload["status"] == 200
+    # The winner advances the process; the stale worker cannot turn its success into an incident.
+    BackgroundJob.objects.filter(pk=job.pk).update(status=JobStatus.SUCCEEDED)
+    run_jobs()
+    instance.refresh_from_db()
+    assert instance.state == "COMPLETED" and instance.variables["answer"] == {"accepted": True}
+    assert not instance.incidents.exists()
+
+
 def test_a_call_cancelled_before_its_marker_is_not_sent(actors, process, connector):
     owner = actors[0]
     deploy(actors, process, http())

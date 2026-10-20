@@ -95,3 +95,52 @@ def test_invalid_numeric_and_relative_date_queries_are_validation_errors(project
     assert response.context["query_error"]
     client.post(reverse("management:task-filter-save"), {"name": "Invalid", "query": query})
     assert not SavedTaskFilter.objects.filter(owner=actor).exists()
+
+
+@pytest.mark.parametrize("field_type", ["TEXT", "CHOICE", "LABELS", "NUMBER"])
+def test_custom_queries_keep_quoted_text_and_unquoted_numbers(project_setup, client, field_type):  # noqa: F811
+    actor, project = project_setup
+    save_resource(
+        actor=actor,
+        project=project,
+        kind="fields",
+        values={
+            "key": "asset_code",
+            "label": "Asset code",
+            "field_type": field_type,
+            "options": "00123\n00456" if field_type == "CHOICE" else "",
+        },
+    )
+    wanted = task_for(actor, project, "Inventory check", custom_values={"asset_code": "00123"})
+    task_for(actor, project, "Other inventory", custom_values={"asset_code": "00456"})
+    operand = "123" if field_type == "NUMBER" else '"00123"'
+    query = f"cf.asset_code = {operand}"
+    assert titles(actor, query, project) == ["Inventory check"]
+    assert titles(actor, f"cf.asset_code != {operand}", project) == ["Other inventory"]
+    if field_type != "LABELS":
+        assert titles(actor, f"cf.asset_code IN ({operand}, other)", project) == ["Inventory check"]
+        assert titles(actor, f"cf.asset_code NOT IN ({operand}, other)", project) == ["Other inventory"]
+    if field_type == "NUMBER":
+        assert titles(actor, "cf.asset_code > 200", project) == ["Other inventory"]
+    client.force_login(actor)
+    response = client.get("/api/v1/tasks/", {"query": query})
+    assert response.status_code == 200
+    assert [row["id"] for row in response.json()["results"]] == [str(wanted.pk)]
+
+
+def test_negated_custom_field_conditions_keep_tasks_without_the_field(project_setup):  # noqa: F811
+    actor, project = project_setup
+    for title, values in (("A", {"severity": "High"}), ("B", {"severity": "Low"}), ("C", {})):
+        Task.objects.filter(pk=task_for(actor, project, title).pk).update(custom_values=values)
+
+    def matched(text):
+        return [title for title in titles(actor, text, project) if title in {"A", "B", "C"}]
+
+    for text in (
+        "cf.severity != High",
+        "cf.severity NOT IN (High)",
+        "NOT cf.severity = High",
+        'cf.severity !~ "hig"',
+    ):
+        assert matched(text) == ["B", "C"], text
+    assert matched("cf.severity = High") == ["A"]

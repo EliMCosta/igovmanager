@@ -209,6 +209,17 @@ def test_money_model_form_localized_input_and_no_silent_rounding():
         assert 'value="220000,00"' in str(stored["value"])
 
 
+@pytest.mark.parametrize(("language", "value"), [("en", "9" * 26 + ",5"), ("pt-br", "9" * 27 + ".5")])
+def test_oversized_grouped_money_amount_is_a_field_error(language, value):
+    from django.forms import modelform_factory
+
+    Form = modelform_factory(ContractInstrument, fields=["value"])
+    with organization_locale(GovernanceSettings.load(), language=language):
+        form = Form(data={"value": value})
+        assert not form.is_valid()
+        assert form.errors["value"]
+
+
 def test_notification_recipient_language_and_worker_context(user_factory, mailoutbox):
     from django.utils.translation import gettext_lazy
 

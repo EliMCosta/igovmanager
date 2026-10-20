@@ -205,3 +205,105 @@ def test_a_plan_revision_resumes_monitoring_after_the_last_approved_period(plann
     PlanningActionUpdate.objects.filter(pk=reported.pk).update(status=PlanningActionStatus.COMPLETED)
     assert next_action.pk in exempt_monitoring_actions(first)
     assert not missing_monitoring_actions(first).exists()
+
+
+def test_an_annual_indicator_in_a_quarterly_plan_is_measured_and_its_period_closes(planning_case):
+    from governance.models import (
+        ICTStrategicObjectiveVersion,
+        PlanningCycle,
+        PlanningIndicatorCommitment,
+        PlanningObjectiveUpdate,
+    )
+    from governance.services.planning import (
+        applicable_indicator_commitments,
+        due_indicator_commitments,
+        measurement_window,
+        set_planning_indicator_measurement,
+        submit_plan_revision,
+    )
+    from tests.support.planning import _approve_plan, _decision, submit_ended_period
+
+    manager, approver, cycle, *_rest, revision, action = planning_case
+    PlanningCycle.objects.filter(pk=cycle.pk).update(monitoring_cadence="QUARTERLY")
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-ANNUAL"))
+    for commitment in applicable_indicator_commitments(revision):
+        snapshot = {**commitment.definition_snapshot, "periodicity": {"code": "ANNUAL", "label": "Annual"}}
+        PlanningIndicatorCommitment.objects.filter(pk=commitment.pk).update(definition_snapshot=snapshot)
+    first, *_middle, period = revision.monitoring_periods.order_by("period_start")[:4]
+    commitments = due_indicator_commitments(period)
+    assert commitments
+    for objective in ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision):
+        PlanningObjectiveUpdate.objects.create(
+            period=period,
+            objective_version=objective,
+            status="ACTIVE",
+            progress_percent=0,
+            narrative="In progress",
+            updated_by=manager,
+        )
+    _update(period, action, manager, PlanningActionStatus.ACTIVE, 25)
+    for commitment in commitments:
+        # The measurement covers the indicator's year, not just the quarter.
+        assert measurement_window(commitment, period) == (first.period_start, period.period_end)
+        set_planning_indicator_measurement(
+            period, manager, commitment=commitment, actual_value=99, narrative="Annual result"
+        )
+    submitted = submit_ended_period(period, manager, approver, lessons_learned="Measure yearly.")
+    assert submitted.state == "REVIEW"
+
+
+def test_overdue_alerts_follow_updates_approved_under_the_revised_plan(planning_case):
+    from django.utils import timezone
+
+    from core.models import Notification
+    from governance.models import ICTPlan, PlanningMilestone
+    from governance.services.planning import schedule_planning_alerts
+    from tests.support.planning_workspace import revise
+
+    manager, *_rest, revision, action = planning_case
+    PlanningMilestone.objects.create(
+        plan_revision=revision,
+        action=action,
+        title="Delivered",
+        due_date=action.planned_end,
+        acceptance_criteria="Done.",
+    )
+    approved, _current = _periods(revision)
+    ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    _update(approved, action, manager, PlanningActionStatus.COMPLETED, 100)
+    _close(approved)
+    successor = revise(revision, manager)
+    cloned = PlanningAction.objects.get(plan_revision=successor, predecessor_action=action)
+    milestone = PlanningMilestone.objects.get(action=cloned)
+    yesterday = timezone.localdate() - timedelta(days=1)
+    PlanningAction.objects.filter(pk=cloned.pk).update(planned_end=yesterday)
+    PlanningMilestone.objects.filter(pk=milestone.pk).update(due_date=yesterday)
+    schedule_planning_alerts()
+    assert not Notification.objects.filter(
+        dedup_key__startswith=f"planning-action-overdue:{cloned.pk}:"
+    ).exists()
+    assert not Notification.objects.filter(
+        dedup_key__startswith=f"planning-milestone-overdue:{milestone.pk}:"
+    ).exists()
+
+
+def test_monthly_periods_keep_the_plan_start_day(planning_case):
+    from governance.models import PlanningCycle
+
+    _manager, _approver, cycle, *_rest, revision, _action = planning_case
+    PlanningCycle.objects.filter(pk=cycle.pk).update(monitoring_cadence="MONTHLY")
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(
+        state="APPROVED", start_date=date(2026, 1, 31), end_date=date(2027, 1, 30)
+    )
+    revision.refresh_from_db()
+    revision.monitoring_periods.all().delete()
+    periods = create_monitoring_periods(revision)
+    spans = [(period.period_start, period.period_end) for period in periods]
+    assert len(spans) == 12
+    assert spans[:3] == [
+        (date(2026, 1, 31), date(2026, 2, 27)),
+        (date(2026, 2, 28), date(2026, 3, 30)),
+        (date(2026, 3, 31), date(2026, 4, 29)),
+    ]
+    assert spans[-1] == (date(2026, 12, 31), date(2027, 1, 30))

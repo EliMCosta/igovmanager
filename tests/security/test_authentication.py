@@ -466,6 +466,17 @@ def test_failed_authentication_is_audited_without_password(client):
 
 
 @pytest.mark.django_db
+def test_failed_login_with_long_username_fits_the_audit_object_id(client):
+    # AuditEvent.object_id is varchar(64); PostgreSQL refuses a longer value with a 500.
+    username = "u" * 100
+    response = client.post("/account/login/", {"username": username, "password": "secret-value"})
+    event = AuditEvent.objects.filter(action="AUTH_LOGIN_FAILED").latest("id")
+    assert response.status_code == 200
+    assert event.object_id == username[:64]
+    assert event.metadata["username"] == username
+
+
+@pytest.mark.django_db
 def test_invalid_ldap_unit_mapping_never_becomes_a_global_role(settings, user_factory):
     user = user_factory(role=None)
     settings.LDAP_GROUP_ROLE_MAP = {"govtic-architects": {"role": Role.SERVICE_ARCHITECT, "unit": "MISSING"}}

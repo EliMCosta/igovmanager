@@ -118,7 +118,8 @@ def audit_login_failure(sender, credentials, request, **kwargs) -> None:
     AuditEvent.append(
         action="AUTH_LOGIN_FAILED",
         object_type="auth.user",
-        object_id=username,
+        # object_id is varchar(64); the whole typed name stays in metadata.
+        object_id=username[:64],
         source="API" if request and request.path.startswith("/api/") else "WEB",
         request_id=getattr(request, "request_id", None),
         metadata={**_request_metadata(request), "username": username},

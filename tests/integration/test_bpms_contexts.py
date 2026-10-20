@@ -153,8 +153,11 @@ def test_completion_keeps_the_renewal_mark_and_cancelling_clears_it(serving, man
     renewal.refresh_from_db()
     assert renewal.renewal_started_at == timezone.localdate()  # renewing until an addendum (on_complete)
 
-    Contract.objects.filter(pk=renewal.pk).update(renewal_started_at=None)
-    again = started(manager, serving, renewal)  # the record's flow ended: a new one may start
+    Contract.objects.filter(pk=renewal.pk).update(
+        renewal_started_at=None, current_end_date=renewal.current_end_date + timedelta(days=1)
+    )
+    renewal.refresh_from_db()
+    again = started(manager, serving, renewal)  # a new term may start its own renewal
     renewal.refresh_from_db()
     assert renewal.renewal_started_at == timezone.localdate()
     engine.cancel(manager, again, reason="Started by mistake")  # the flow's operators cancel it too

@@ -933,6 +933,20 @@ def test_targets_measure_compliance_and_flag_work_past_them(client, unit, user_f
     assert without["measures"]["DEADLINE_COMPLIANCE"]["value"] is None
 
 
+def test_a_target_in_non_ascii_digits_is_refused_with_the_message(client, user_factory):
+    from django.contrib.messages import get_messages
+    from django.urls import reverse
+
+    client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER))
+    url = reverse("management:process-monitoring-targets", args=["guiding-documents"])
+    response = client.post(url, {"target:": "²"})  # isdigit() is true for "²", int() refuses it
+    assert response.status_code == 302
+    assert [str(message) for message in get_messages(response.wsgi_request)] == [
+        "A target is a whole number of days between 1 and 3650."
+    ]
+    assert monitoring.targets("guiding-documents") == {}
+
+
 def test_panel_derives_owners_flags_attention_and_filters(client, unit, user_factory, document_case):
     from django.urls import reverse
 

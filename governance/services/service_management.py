@@ -814,10 +814,14 @@ def forecast_capacity(metric):
         )
     except statistics.StatisticsError:
         return None
-    if slope <= 0:
+    # A flat series leaves floating-point noise (about 1e-27) instead of a zero slope.
+    if slope <= 1e-9:
         return None
     threshold = float(metric.capacity * metric.warning_percent / 100)
-    return datetime.fromtimestamp((threshold - intercept) / slope * 86400, tz=latest.tzinfo)
+    try:
+        return datetime.fromtimestamp((threshold - intercept) / slope * 86400, tz=latest.tzinfo)
+    except (OverflowError, OSError, ValueError):
+        return None  # projected beyond the representable dates: no foreseeable crossing
 
 
 @transaction.atomic

@@ -1,6 +1,7 @@
 """Custom task fields: defined by the task's project and its template, values in Task.custom_values."""
 
 from collections import Counter
+from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
@@ -68,7 +69,11 @@ def clean_custom_values(project, values, *, template=None, current=None, enforce
     """Validate submitted values against the project's and template's definitions; return what to store.
 
     Values of deactivated fields already stored are kept; unknown keys are rejected."""
-    values = dict(values or {})
+    if values is None:
+        values = {}
+    if not isinstance(values, Mapping):
+        raise ValidationError(gettext("Custom fields must be an object."))
+    values = dict(values)
     if project is None and template is None:
         if values:
             raise ValidationError(gettext("Custom fields require a project or a task template."))
@@ -95,7 +100,7 @@ def clean_custom_values(project, values, *, template=None, current=None, enforce
 def clean_presets(values, template):
     """Preset values of a routine or flow step: checked against its template, required ones left to
     the executor of each generated task."""
-    if template is None and not values:
+    if template is None and values in (None, {}):
         return values
     return clean_custom_values(None, values, template=template, enforce_required=False)
 

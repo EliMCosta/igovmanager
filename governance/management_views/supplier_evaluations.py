@@ -547,7 +547,8 @@ def supplier_evaluation_delete(request: HttpRequest, pk) -> HttpResponse:
 def supplier_evaluation_evaluator(request: HttpRequest, pk) -> HttpResponse:
     evaluation = get_object_or_404(_scoped(SupplierEvaluation.objects.all(), request), pk=pk)
     _check_action_unit(request.user, evaluation.unit_id, "reassign", *SUPPLIER_EVALUATION_ROLES)
-    evaluator = _evaluator_choices(evaluation).filter(pk=request.POST.get("evaluator") or None).first()
+    value = request.POST.get("evaluator", "")
+    evaluator = _evaluator_choices(evaluation).filter(pk=value).first() if value.isdecimal() else None
     try:
         if evaluator is None:
             raise ValidationError(gettext("Select a valid evaluator."))

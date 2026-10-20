@@ -279,15 +279,21 @@ def token(request: HttpRequest) -> JsonResponse:
     ):
         return _oauth_error("invalid_grant", "The code does not match this client, redirect URI or verifier.")
     user = get_user_model().objects.filter(pk=code["u"]).first()
-    if user is None or (refusal := _refusal(user)):
-        return _oauth_error("access_denied", refusal if user else "Unknown user.", status=403)
+    if user is None:
+        return _oauth_error("access_denied", "Unknown user.", status=403)
     actor = audit_actor_id.set(user.pk)  # The client is anonymous; the key is the person's own.
     try:
         with transaction.atomic():
             # The audit lock serializes issuing, as in My MCP keys, so the key limit holds.
             AuditEvent.lock_trail()
-            if _refusal(user):
-                return _oauth_error("access_denied", "The MCP key limit was reached.", status=403)
+            # Before any refusal: a replayed code may have leaked, and the key it already issued stops
+            # working even when the person can get no new one (RFC 6749 4.1.2).
+            issued = AccessToken.objects.filter(key_id=code["k"], user=user, kind=AccessTokenKind.MCP).first()
+            if issued is not None:
+                issued.revoke(user)
+                return _oauth_error("invalid_grant", "The code was already used.")
+            if refusal := _refusal(user):
+                return _oauth_error("access_denied", refusal, status=403)
             key, raw = AccessToken.issue(
                 user=user,
                 kind=AccessTokenKind.MCP,

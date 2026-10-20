@@ -601,7 +601,7 @@ FIELD_DESCRIPTIONS = {
     "request_instructions": gettext_lazy(
         "Explain the procedure and requirements for requesting the service."
     ),
-    "request_url": gettext_lazy("Please enter the e-mail address used to request the service."),
+    "request_url": gettext_lazy("Enter the web address (URL) where the service is requested."),
     "requester": gettext_lazy("Select the person or area that requested the change."),
     "residual_impact": gettext_lazy("Rate the impact after existing controls, from 1 to 5."),
     "residual_probability": gettext_lazy(

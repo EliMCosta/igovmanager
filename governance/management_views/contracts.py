@@ -80,7 +80,7 @@ from governance.models import (
     ProcurementLot,
     RenewalState,
     SupplierEvaluation,
-    instrument_value_order,
+    instruments_in_value_order,
 )
 from governance.services import planning_value
 from governance.services.contracts import (
@@ -392,7 +392,7 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
         review.unrecognized = max(review.accepted_amount - recognized.get(review.pk, Decimal("0")), 0)
     # Each instrument restates the global value: show what it changed from the previous one.
     previous = None
-    for item in sorted(contract.instruments.all(), key=instrument_value_order):
+    for item in instruments_in_value_order(contract.instruments.all()):
         item.value_delta = None
         if item.value is not None:
             if previous is not None:

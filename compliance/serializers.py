@@ -35,6 +35,7 @@ from compliance.models import (
     SCFReferenceSource,
     TestExecution,
 )
+from compliance.permissions import can_export_program
 from core.semver import validate as validate_semver
 from core.semver_api import SemVerSerializerMixin
 from governance.models import GovernanceRisk, GuidingDocumentKind, GuidingDocumentRevision
@@ -809,6 +810,15 @@ class ExceptionSerializer(serializers.ModelSerializer):
 
 
 class ReportSerializer(serializers.ModelSerializer):
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        # The snapshot is the export itself: only users who may download it see it.
+        if request is None or not can_export_program(request.user, instance.program):
+            for name in ("snapshot", "filename", "sha256"):
+                data.pop(name, None)
+        return data
+
     class Meta:
         model = ComplianceReport
         fields = [

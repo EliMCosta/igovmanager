@@ -132,7 +132,9 @@ def _build(user, data: dict[str, str], hidden_actions: set) -> m.FinancialEntry:
     if not amount.is_finite():
         raise ValidationError(gettext("Invalid amount: {value0}.").format(value0=data["amount"]))
     occurred_on = _date(data["occurred_on"], gettext("Invalid date: {value0}."))
-    if data.get("fiscal_year", "") and not (data["fiscal_year"].isascii() and data["fiscal_year"].isdigit()):
+    if data.get("fiscal_year", "") and not (
+        data["fiscal_year"].isascii() and data["fiscal_year"].isdigit() and len(data["fiscal_year"]) <= 4
+    ):
         raise ValidationError(gettext("Invalid fiscal year: {value0}.").format(value0=data["fiscal_year"]))
     entry = m.FinancialEntry(
         entry_type=entry_type,
@@ -151,14 +153,14 @@ def _build(user, data: dict[str, str], hidden_actions: set) -> m.FinancialEntry:
             raise ValidationError(
                 gettext("The contracts module is disabled; import expenses without a contract.")
             )
-        code, _, year = number.partition("/")
-        contracts = contracts_for(user).filter(number=code)
-        contracts = (
-            contracts.filter(year=int(year))
-            if year.isascii() and year.isdigit()
-            else contracts.filter(year__isnull=True)
-        )
-        contract = contracts.first()
+        # "number/year" as displayed; the number itself may contain slashes, or be the whole text.
+        code, _, year = number.rpartition("/")
+        contracts = contracts_for(user)
+        contract = None
+        if code and year.isascii() and year.isdigit() and len(year) <= 4:
+            contract = contracts.filter(number=code, year=int(year)).first()
+        if contract is None:
+            contract = contracts.filter(number=number, year__isnull=True).first()
         if contract is None:
             raise ValidationError(gettext("Contract not found: {value0}.").format(value0=number))
         if not any(

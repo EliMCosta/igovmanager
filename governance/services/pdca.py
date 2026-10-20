@@ -1114,9 +1114,10 @@ def schedule_authorization_alerts():
 
     count = 0
     # A discarded draft can no longer be regularized; its authorizations stopped authorizing.
+    # Only approved revisions are superseded: their authorizations were regularized.
     for item in (
         m.PlanningExecutionAuthorization.objects.filter(decision="APPROVED", regularize_by__lte=today)
-        .exclude(action__plan_revision__state="DISCARDED")
+        .exclude(action__plan_revision__state__in=["DISCARDED", "SUPERSEDED"])
         .select_related("action__plan_revision__plan__cycle__final_body", "requested_by", "recorded_by")
     ):
         if approved_revision(item.action.plan_revision, today):

@@ -422,13 +422,22 @@ def _complete_if_done(campaign) -> bool:
 
 def _advance_next_due(assessment: ControlAssessment, start: date, *, only_due: bool = False) -> None:
     """Move the control's next cycle on the assessed row and on the program's active and draft
-    rows, so a campaign from an earlier revision or a pending draft doesn't reschedule it."""
+    rows, so a campaign from an earlier revision or a pending draft doesn't reschedule it.
+    Unit programs that adopted the active revision inherit a CENTRAL control's cycle too."""
     item = assessment.program_control
+    live = [BaselineState.ACTIVE, BaselineState.DRAFT]
     rows = ProgramControl.objects.filter(
         Q(pk=item.pk)
         | Q(
             baseline__program_id=assessment.campaign.program_id,
-            baseline__state__in=[BaselineState.ACTIVE, BaselineState.DRAFT],
+            baseline__state__in=live,
+            control__code=item.control.code,
+        )
+        | Q(
+            baseline__parent_revision__program_id=assessment.campaign.program_id,
+            baseline__parent_revision__state=BaselineState.ACTIVE,
+            baseline__state__in=live,
+            execution_mode=ExecutionMode.CENTRAL,
             control__code=item.control.code,
         )
     )

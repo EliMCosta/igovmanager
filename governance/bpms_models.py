@@ -120,6 +120,8 @@ class ProcessInstance(TimeStampedUUIDModel):
     start_key = models.CharField(max_length=64, blank=True)
     # The kind of record (a ``work.flow_types`` code) it runs for, its subject: one open instance per record.
     context = models.CharField(max_length=40, blank=True, default="")
+    # The record's cycle at start; target_date may be an operator-chosen scheduling deadline.
+    subject_target_date = models.DateField(null=True, blank=True)
     subject_type = models.CharField(max_length=100, blank=True)
     subject_id = models.CharField(max_length=80, blank=True)
     variables = models.JSONField(default=dict, blank=True)

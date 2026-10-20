@@ -135,6 +135,27 @@ def test_two_waiting_instances_make_a_message_ambiguous(actors, process):
     assert refusal(process, "paid", "SAME") == "ambiguous"
 
 
+def test_a_correlation_key_is_the_expression_as_text_and_a_null_one_is_an_incident(actors, process):
+    owner = actors[0]
+    deploy(
+        actors,
+        process,
+        chain(
+            ("startEvent", "SE-0621"), catch("IC-0622", govtic__correlation="order"), ("endEvent", "EE-0623")
+        ),
+    )
+    flagged = begin(owner, process, business_key="CASE-1", variables={"order": True})
+    assert flagged.subscriptions.get().correlation == "true"
+    unset = begin(owner, process, business_key="CASE-2", variables={})  # no key any sender could use
+    incident = unset.incidents.get()
+    assert (incident.kind, incident.element_id, incident.message) == (
+        "EXPRESSION",
+        "IC-0622",
+        "The correlation key is empty.",
+    )
+    assert not unset.subscriptions.exists()
+
+
 def test_a_message_start_starts_an_instance_with_the_correlation_as_business_key(actors, process):
     deploy(
         actors,

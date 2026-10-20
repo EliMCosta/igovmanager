@@ -44,7 +44,7 @@
 
 {% if campaign.status == 'CANCELLED' %}
   <div class="ui-alert ui-alert-secondary">
-    <strong>{% translate "Campaign cancelled." %}</strong> {{ campaign.cancellation_reason }}{% if campaign.cancelled_by %}<br><small>{% translate "For" %} {{ campaign.cancelled_by.get_full_name|default:campaign.cancelled_by.username }}{% translate "," %} {{ campaign.cancelled_at|date:"SHORT_DATETIME_FORMAT" }}.</small>{% endif %}
+    <strong>{% translate "Campaign cancelled." %}</strong> {{ campaign.cancellation_reason }}{% if campaign.cancelled_by %}<br><small>{% blocktranslate with person=campaign.cancelled_by.get_full_name|default:campaign.cancelled_by.username date=campaign.cancelled_at|date:"SHORT_DATETIME_FORMAT" %}By {{ person }}, {{ date }}.{% endblocktranslate %}</small>{% endif %}
   </div>
 {% endif %}
 

@@ -14,7 +14,7 @@ from governance.models import (
     ITProcess,
     Lifecycle,
     Product,
-    Publication,
+    PublishedSnapshot,
     Service,
     TopologyEdge,
 )
@@ -114,10 +114,18 @@ def retirement_blockers(item) -> list[str]:
             blockers.append(gettext("enabled operational rules"))
         if item.serviceimprovement_set.exclude(effective=True).exists():
             blockers.append(gettext("open service improvements"))
-        if Publication.objects.filter(
-            resource_type="SERVICE", resource_id=str(item.pk), state="PUBLISHED"
-        ).exists():
-            blockers.append(gettext("a published catalog page (withdraw the publication first)"))
+    # The approved snapshot stays public while a new draft is prepared or reviewed, so the live
+    # page, not the publication state, is what blocks retirement.
+    resource_type = {Service: "SERVICE", ITProcess: "PROCESS"}.get(type(item))
+    if (
+        resource_type
+        and PublishedSnapshot.objects.filter(
+            publication__resource_type=resource_type,
+            publication__resource_id=str(item.pk),
+            withdrawn_at__isnull=True,
+        ).exists()
+    ):
+        blockers.append(gettext("a published catalog page (withdraw the publication first)"))
     return blockers
 
 

@@ -110,6 +110,28 @@ def test_current_value_uses_latest_instrument_and_validity_uses_latest_addendum(
 
 
 @pytest.mark.django_db
+def test_an_undated_addendum_sets_both_the_term_and_the_value(contract):
+    today = timezone.localdate()
+    for sequence, start, value in (
+        (0, today, "1000.00"),
+        (1, today + timedelta(days=30), "1200.00"),
+        (2, None, "1500.00"),
+    ):
+        ContractInstrument.objects.create(
+            contract=contract,
+            instrument_type=InstrumentType.ORIGINAL if sequence == 0 else InstrumentType.ADDENDUM,
+            sequence=sequence,
+            start_date=start,
+            end_date=today + timedelta(days=365 * (sequence + 1)),
+            value=Decimal(value),
+        )
+    contract.refresh_from_db()
+    # The addenda follow their numbering for the value as for the term, signed or not.
+    assert contract.current_end_date == today + timedelta(days=365 * 3)
+    assert contract.current_value == Decimal("1500.00")
+
+
+@pytest.mark.django_db
 def test_administrative_change_has_no_end_date(contract):
     from django.core.exceptions import ValidationError
     from django.db import IntegrityError, transaction

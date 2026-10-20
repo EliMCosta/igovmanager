@@ -805,10 +805,30 @@ def test_push_skips_a_local_supplier_glpi_already_lists(glpi_connection):
     remote = _GLPIStore()
 
     pushed = push_unmapped(
-        glpi_connection, remote, glpi_suppliers=[{"id": 7, "registration_number": "11222333000181"}]
+        glpi_connection,
+        remote,
+        max_items=0,
+        glpi_suppliers=[{"id": 7, "registration_number": "11222333000181"}],
     )
 
     assert pushed == (0, 0, []) and remote.created == []
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("refused", [True, False])
+def test_supplier_push_counts_failed_and_successful_attempts_toward_the_limit(glpi_connection, refused):
+    from integrations.glpi import GLPIError
+    from integrations.sync import push_unmapped
+
+    glpi_connection.direction = SyncDirection.BIDIRECTIONAL
+    for name in ("A Supplier", "B Supplier", "C Supplier"):
+        Supplier.objects.create(legal_name=name)
+    remote = _GLPIStore(refuse={"A Supplier"} if refused else set())
+    with patch.object(remote, "create", wraps=remote.create) as sends:
+        with pytest.raises(GLPIError, match="total budget"):
+            push_unmapped(glpi_connection, remote, max_items=1)
+    assert sends.call_count == 1
+    assert len(remote.created) == (0 if refused else 1)
 
 
 @pytest.mark.django_db

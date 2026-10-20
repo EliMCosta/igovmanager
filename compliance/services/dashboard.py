@@ -125,6 +125,17 @@ def effective_control_rows(programs) -> list[dict]:
         )
     )
     latest = latest_approved_assessments(controls)
+    # A unit doesn't schedule its CENTRAL controls: the parent row it adopted carries their cycle,
+    # read here so a copy left behind when the parent retested isn't reported as due.
+    central_due = {
+        (baseline_id, control_id): next_due
+        for baseline_id, control_id, next_due in ProgramControl.objects.filter(
+            baseline_id__in={item.baseline.parent_revision_id for item in controls},
+            control_id__in={
+                item.control_id for item in controls if item.execution_mode == ExecutionMode.CENTRAL
+            },
+        ).values_list("baseline_id", "control_id", "next_due")
+    }
 
     responsibility_users = {
         responsibility.user_id
@@ -169,6 +180,9 @@ def effective_control_rows(programs) -> list[dict]:
                 valid_kinds.add(responsibility.responsibility)
 
         effective_assessment = None if effective_exception else assessment
+        next_due = item.next_due
+        if item.execution_mode == ExecutionMode.CENTRAL and item.baseline.parent_revision_id:
+            next_due = central_due.get((item.baseline.parent_revision_id, item.control_id), next_due)
         rows.append(
             {
                 "program_control": item,
@@ -188,7 +202,7 @@ def effective_control_rows(programs) -> list[dict]:
                 "test_count": item.test_count,
                 "approved_test_count": item.approved_test_count,
                 "active_test_count": item.active_test_count,
-                "retest_due": bool(item.next_due and item.next_due < today),
+                "retest_due": bool(next_due and next_due < today),
                 "rasci_gap": not {
                     ResponsibilityKind.RESPONSIBLE,
                     ResponsibilityKind.ACCOUNTABLE,

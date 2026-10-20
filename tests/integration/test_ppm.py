@@ -938,3 +938,14 @@ def test_detail_keeps_relation_removal_available(client, ppm, kind, incoming):
     )
     assert response.status_code == 302
     assert not type(relation).objects.filter(pk=relation.pk).exists()
+
+
+def test_ppm_project_page_shows_description_only_to_detail_viewers(ppm, client, user_factory):
+    actor, project, _, _, _, role = ppm
+    Project.objects.filter(pk=project.pk).update(description="unique-ppm-description")
+    url = reverse("management:ppm-detail", args=["project", project.pk])
+    for reader, shown in ((actor, True), (user_factory(role=role), False)):
+        client.force_login(reader)
+        response = client.get(url)
+        assert response.status_code == 200
+        assert ("unique-ppm-description" in response.content.decode()) is shown

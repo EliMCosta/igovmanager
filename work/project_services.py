@@ -833,7 +833,8 @@ def fingerprint(snapshot):
             return [canonical(item) for item in value]
         return value
 
-    return sha256(json.dumps(canonical(snapshot), sort_keys=True).encode()).hexdigest()
+    # ``default=str``: a Decimal (estimated hours) hashes as its text; JSON-native values hash as before.
+    return sha256(json.dumps(canonical(snapshot), sort_keys=True, default=str).encode()).hexdigest()
 
 
 def connected_project_ids(project_ids):

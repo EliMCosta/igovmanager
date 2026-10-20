@@ -401,7 +401,12 @@ class Operations:
         if free < required:
             raise ValueError("Insufficient PostgreSQL volume space for restoration")
         self.stop()
-        atomic_json(self.state, {"status": "restore_in_progress", "set": str(bundle), "image": self.image})
+        # Keep the upgrade's images so that a failed rollback can be retried.
+        previous = json.loads(self.state.read_text()) if self.state.exists() else {}
+        kept = {key: previous[key] for key in ("previous_image", "candidate_image") if key in previous}
+        atomic_json(
+            self.state, {**kept, "status": "restore_in_progress", "set": str(bundle), "image": self.image}
+        )
         # No restart handler from this point: database and media must agree.
         staging = (
             self.app(

@@ -29,7 +29,7 @@
 {% endif %}
 {% if program.status == 'ARCHIVED' %}
 <div class="ui-alert ui-alert-secondary">
-  <strong>{% translate "Program's on file." %}</strong> {{ program.archive_reason }}{% if program.archived_by %}<br><small>{% translate "For" %} {{ program.archived_by.get_full_name|default:program.archived_by.username }}{% translate "," %} {{ program.archived_at|date:"SHORT_DATETIME_FORMAT" }}.</small>{% endif %}
+  <strong>{% translate "Program archived." %}</strong> {{ program.archive_reason }}{% if program.archived_by %}<br><small>{% blocktranslate with person=program.archived_by.get_full_name|default:program.archived_by.username date=program.archived_at|date:"SHORT_DATETIME_FORMAT" %}By {{ person }}, {{ date }}.{% endblocktranslate %}</small>{% endif %}
 </div>
 {% endif %}
 <div class="detail-layout">

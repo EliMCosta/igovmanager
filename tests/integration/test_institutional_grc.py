@@ -417,6 +417,19 @@ def test_report_ui_and_api(grc_case, client):
     assert client.get(f"/api/v1/management/grc-reports/{report.pk}/preview/").status_code == 200
 
 
+@pytest.mark.parametrize("value", ["abc", "1.5", "[1]"])
+def test_report_submit_with_a_malformed_reviewer_is_a_client_error(grc_case, client, value):
+    report = report_for(grc_case)
+    client.force_login(grc_case[0])
+    url = f"/api/v1/management/grc-reports/{report.pk}/submit/"
+    assert client.post(url, {"reviewer": value}, content_type="application/json").status_code == 400
+    for action in ("submit", "reassign"):
+        page = reverse("management:grc-report-action", args=[report.pk, action])
+        assert client.post(page, {"reviewer": value, "reason": "Away."}).status_code == 302
+    report.refresh_from_db()
+    assert report.state == "DRAFT"
+
+
 def test_empty_risk_report_explains_the_inclusion_criterion(grc_case, client):
     from governance.models import GovernanceRisk
 

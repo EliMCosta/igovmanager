@@ -27,7 +27,7 @@
 
 {% if subject %}
 <section class="panel mb-4">
-  <p>{{ subject.description }}</p>
+  {% if subject_row.description %}<p>{{ subject_row.description }}</p>{% endif %}
   {% if subject.objective %}
   <p>
     <strong>{% translate "Objective:" %}</strong> {{ subject.objective }}</p>
@@ -235,7 +235,7 @@
 <section class="panel mb-4">
   <h2>{% translate "Costs" %}</h2>
   {% for cost in sections.costs %}
-  <p>{{ cost.project }} · {{ cost.description }} {% translate "· Estimated:" %} {{ cost.estimated|money }} {% translate "· Directed:" %} {{ cost.actual|money }}</p>
+  <p>{{ cost.project }} · {{ cost.description }} {% translate "· Estimated:" %} {{ cost.estimated|money }} {% translate "· Performed:" %} {{ cost.actual|money }}</p>
   {% empty %}
   <p>{% translate "No authorized data." %}</p>
   {% endfor %}

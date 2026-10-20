@@ -539,6 +539,54 @@ def test_authorization_expiry_alert_notifies_each_recipient_individually(plannin
         )
 
 
+def test_regularization_alerts_stop_once_the_regularizing_revision_is_superseded(planning_case, monkeypatch):
+    from tests.support.planning_workspace import revise
+
+    manager, approver, _, _, _, revision, action = planning_case
+    today = timezone.localdate()
+    authorization = pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Immediate need",
+        scope="Execute the defined commitment",
+        regularize_by=today + timedelta(days=2),
+    )
+    pdca.decide_authorization(
+        actor=approver,
+        authorization=authorization,
+        approve=True,
+        reference="URG-4",
+        evidence_url="https://minutes.example.invalid/urgency-4",
+    )
+    approve(revision, manager, approver)
+    revise(revision, manager)
+    revision.refresh_from_db()
+    assert revision.state == "SUPERSEDED"
+    monkeypatch.setattr(pdca.timezone, "localdate", lambda: today + timedelta(days=3))
+    assert pdca.schedule_authorization_alerts() == 0
+
+
+def test_urgent_authorization_api_ignores_decision_fields_on_create(planning_case, client):
+    manager, *_rest, action = planning_case
+    client.force_login(manager)
+    response = client.post(
+        "/api/v1/management/planning/authorizations/",
+        {
+            "action": str(action.pk),
+            "justification": "Immediate need",
+            "scope": "Execute the defined commitment",
+            "regularize_by": str(timezone.localdate() + timedelta(days=5)),
+            "opinion": "Self-approved",
+            "decided_on": str(timezone.localdate()),
+            "evidence_name": "minutes.pdf",
+        },
+        content_type="application/json",
+    )
+    assert response.status_code == 201, response.content
+    authorization = m.PlanningExecutionAuthorization.objects.get(pk=response.json()["id"])
+    assert (authorization.opinion, authorization.decided_on, authorization.evidence_name) == ("", None, "")
+
+
 def test_authorization_request_notifies_and_tasks_the_recorder_decision_closes_it_lapse_expires_it(
     planning_case, monkeypatch
 ):

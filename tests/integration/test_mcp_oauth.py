@@ -126,3 +126,30 @@ def test_denied_consent_goes_back_to_the_client_but_bad_requests_do_not(client, 
     assert client.get(url, {**pkce, "redirect_uri": "http://127.0.0.1:1/other"}).status_code == 400
     query = "&".join(f"{key}={value}" for key, value in pkce.items())
     assert "error=access_denied" in client.post(f"{url}?{query}", {"deny": "1"})["Location"]
+
+
+def test_replayed_code_revokes_its_key_even_at_the_key_limit(client, user_factory):
+    GovernanceSettings.objects.update_or_create(singleton=1, defaults={"mcp_enabled": True})
+    user = user_factory(role=Role.CONTRACT_MANAGER)
+    for _ in range(4):
+        mcp_key(user)
+    client_id = register(client, [REDIRECT]).json()["client_id"]
+    params = {
+        "response_type": "code",
+        "client_id": client_id,
+        "redirect_uri": REDIRECT,
+        "code_challenge": CHALLENGE,
+        "code_challenge_method": "S256",
+    }
+    client.force_login(user)
+    query = "&".join(f"{key}={value}" for key, value in params.items())
+    approved = client.post(
+        f"{reverse('management:mcp-oauth-authorize')}?{query}", {"name": "Codex", "days": 30}
+    )
+    code = parse_qs(urlsplit(approved["Location"]).query)["code"][0]
+    client.logout()
+    assert exchange(client, client_id, code).status_code == 200
+    issued = AccessToken.objects.get(user=user, name="Codex")
+    assert exchange(client, client_id, code).json()["error"] == "invalid_grant"
+    issued.refresh_from_db()
+    assert issued.revoked_at is not None

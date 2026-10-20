@@ -123,6 +123,10 @@ def dashboard(request, kind=None, pk=None, *, action_form=None, status=200):
                 "status_label": subject.get_status_display(),
                 "planned_start": subject.planned_start,
                 "planned_end": subject.planned_end,
+                # As on the project page and API: a project's description only for its detail viewers.
+                "description": subject.description
+                if kind != "project" or subject.pk in data.detail_ids
+                else "",
             },
             can_manage=can_manage(request.user, subject),
             report_form=action_form if action_form is not None else ReportForm(auto_id="report_%s"),
