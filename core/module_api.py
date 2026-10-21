@@ -134,6 +134,7 @@ API_MODULES = {
     "governance.api.PlanningPlanSectionViewSet": ("planning-cycles",),
     "governance.api.PlanningMonitoringPeriodViewSet": ("planning-cycles",),
     "governance.api.PlanningCycleViewSet": ("planning-cycles",),
+    "governance.operations_api.AuditEventViewSet": ("audit",),
     "governance.api.CapabilityViewSet": (),
     "governance.api.AccessRoleViewSet": (),
     "governance.api.RoleAssignmentViewSet": (),

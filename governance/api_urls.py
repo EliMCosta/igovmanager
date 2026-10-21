@@ -1,5 +1,6 @@
 from core.api import Router
 from governance import acquisition_api, architecture_api
+from governance.operations_api import AuditEventViewSet
 from governance.api import (
     AccessRoleViewSet,
     ApplicationViewSet,
@@ -157,6 +158,7 @@ for resource, viewset in VIEWSETS.items():
     router.register(
         f"management/service-management/{resource}", viewset, basename=f"service-management-{resource}"
     )
+router.register("operation/audit", AuditEventViewSet, basename="audit-event")
 router.register("management/risks/program", RiskProgramViewSet, basename="risk-program")
 router.register("management/risks/policies", RiskPolicyViewSet, basename="risk-policy")
 router.register("management/referrals", RiskReferralViewSet, basename="risk-referral")

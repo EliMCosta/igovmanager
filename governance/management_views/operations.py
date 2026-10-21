@@ -756,13 +756,18 @@ AUDIT_SORT_FIELDS = {"date": "occurred_at", "actor": "actor_identifier", "action
 MAX_HISTORY_OBJECTS = 50
 
 
-@navigation_read_required("audit")
-def audit_list(request: HttpRequest) -> HttpResponse:
+def filter_audit_events(params) -> tuple:
+    """The audit trail filtered as its page filters it; invalid values are dropped, not refused.
+
+    Returns the queryset and the cleaned values: query, source, source choices, dates, object ids,
+    object type and the record label. The page and the API share it so they list the same events.
+    """
     queryset = AuditEvent.objects.select_related("actor")
-    query = request.GET.get("q", "").strip()
-    source = request.GET.get("source", "").strip()
-    date_from = request.GET.get("date_from", "").strip()
-    date_to = request.GET.get("date_to", "").strip()
+    record = ""
+    query = params.get("q", "").strip()
+    source = params.get("source", "").strip()
+    date_from = params.get("date_from", "").strip()
+    date_to = params.get("date_to", "").strip()
     source_choices = list(AuditEvent.objects.order_by().values_list("source", "source").distinct())
     if source not in {"", *(value for value, _ in source_choices)}:
         source = ""
@@ -777,9 +782,9 @@ def audit_list(request: HttpRequest) -> HttpResponse:
                     date_to = ""
     # A record's history may add its children (responses, documents...); the type names one record only.
     object_ids = list(
-        dict.fromkeys(value.strip()[:64] for value in request.GET.getlist("object") if value.strip())
+        dict.fromkeys(value.strip()[:64] for value in params.getlist("object") if value.strip())
     )[:MAX_HISTORY_OBJECTS]
-    named_type = request.GET.get("type", "").strip()[:100]
+    named_type = params.get("type", "").strip()[:100]
     object_type = named_type if len(object_ids) == 1 else ""
     if object_ids:
         queryset = queryset.filter(object_id__in=object_ids)
@@ -823,6 +828,25 @@ def audit_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(occurred_at__date__gte=date_from)
     if date_to:
         queryset = queryset.filter(occurred_at__date__lte=date_to)
+    cleaned = SimpleNamespace(
+        query=query,
+        source=source,
+        source_choices=source_choices,
+        date_from=date_from,
+        date_to=date_to,
+        object_ids=object_ids,
+        object_type=object_type,
+        record=record,
+    )
+    return queryset, cleaned
+
+
+@navigation_read_required("audit")
+def audit_list(request: HttpRequest) -> HttpResponse:
+    queryset, cleaned = filter_audit_events(request.GET)
+    query, source, source_choices = cleaned.query, cleaned.source, cleaned.source_choices
+    date_from, date_to, object_ids = cleaned.date_from, cleaned.date_to, cleaned.object_ids
+    object_type, record = cleaned.object_type, cleaned.record
     queryset = apply_sort(queryset, request, AUDIT_SORT_FIELDS)
     page = _page(request, queryset)
     names = object_names(page)

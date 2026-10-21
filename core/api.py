@@ -5,10 +5,30 @@ from django.db.models.deletion import ProtectedError
 from django.utils.translation import gettext_lazy
 from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.filters import BaseFilterBackend
+from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.routers import DefaultRouter
 from rest_framework.urlpatterns import format_suffix_patterns
 from rest_framework.views import exception_handler as drf_exception_handler
+
+
+def navigation_read(key: str) -> type[BasePermission]:
+    """The read rule of a management page (core.navigation.READ_RULES), for the API that mirrors it."""
+    from core.navigation import READ_RULES
+
+    if key not in READ_RULES:
+        raise KeyError(key)
+
+    class NavigationRead(BasePermission):
+        def has_permission(self, request, view):
+            from core.navigation import can_read_navigation
+
+            return bool(
+                request.user and request.user.is_authenticated and can_read_navigation(request.user, key)
+            )
+
+    NavigationRead.__name__ = f"NavigationRead[{key}]"
+    return NavigationRead
 
 
 class ProtectedDeletionConflict(APIException):
