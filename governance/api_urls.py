@@ -91,7 +91,14 @@ from governance.grc_api import (
     RiskProgramViewSet,
     RiskReferralViewSet,
 )
-from governance.operations_api import AuditEventViewSet
+from governance.operations_api import (
+    AuditEventViewSet,
+    ExportViewSet,
+    GlobalSearchViewSet,
+    InstitutionalPageViewSet,
+    JobViewSet,
+    NotificationViewSet,
+)
 from governance.pdca_api import (
     PlanningAnnexViewSet,
     PlanningAuthorizationViewSet,
@@ -166,6 +173,11 @@ for resource, viewset in VIEWSETS.items():
         f"management/service-management/{resource}", viewset, basename=f"service-management-{resource}"
     )
 router.register("operation/audit", AuditEventViewSet, basename="audit-event")
+router.register("operation/queue", JobViewSet, basename="job")
+router.register("operation/exports", ExportViewSet, basename="export")
+router.register("operation/pages", InstitutionalPageViewSet, basename="institutional-page")
+router.register("notifications", NotificationViewSet, basename="notification")
+router.register("search", GlobalSearchViewSet, basename="global-search")
 router.register("management/risks/program", RiskProgramViewSet, basename="risk-program")
 router.register("management/risks/policies", RiskPolicyViewSet, basename="risk-policy")
 router.register("management/referrals", RiskReferralViewSet, basename="risk-referral")

@@ -56,6 +56,8 @@ def test_all_api_collections_have_an_explicit_group_or_global_resource():
             "operation",
             "settings",
             "tasks",
+            "notifications",
+            "search",
         }, path
         assert path.endswith("/"), path
 

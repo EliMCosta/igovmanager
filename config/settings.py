@@ -326,6 +326,10 @@ SPECTACULAR_SETTINGS = {
         "TaskActionEnum": ["start", "wait", "block", "done", "cancel", "reopen"],
         "FindingDispositionDecisionEnum": ["CORRECT", "REPLAN", "KEEP"],
         "ProcessInstanceStateEnum": "governance.bpms_models.ProcessInstance.State",
+        "JobStatusEnum": "core.models.JobStatus.choices",
+        "ExportStatusEnum": "governance.transfer_models.ExportStatus.choices",
+        "NotificationSeverityEnum": "core.models.NotificationSeverity.choices",
+        "SeverityEnum": "compliance.models.FindingSeverity.choices",
     },
 }
 

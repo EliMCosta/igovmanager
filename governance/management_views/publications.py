@@ -74,11 +74,14 @@ from governance.services.publication import (
 from governance.snapshot_choices import payload_code, payload_label
 
 
-@navigation_read_required("pages")
-def page_list(request: HttpRequest) -> HttpResponse:
+def filter_pages(params) -> tuple:
+    """The organizational pages as their page lists them; returns the queryset, query and status.
+
+    The page and the API share it so they list the same pages.
+    """
     queryset = InstitutionalPage.objects.all()
-    query = request.GET.get("q", "").strip()
-    active = request.GET.get("active", "").strip()
+    query = params.get("q", "").strip()
+    active = params.get("active", "").strip()
     if active not in {"", "yes", "no"}:
         active = ""
     if query:
@@ -90,6 +93,17 @@ def page_list(request: HttpRequest) -> HttpResponse:
         )
     if active:
         queryset = queryset.filter(active=active == "yes")
+    return queryset, query, active
+
+
+def can_manage_pages(user, action: str) -> bool:
+    """Opening a page's form (its detail) or creating one: a global grant to manage pages."""
+    return has_action_capability(user, CapabilityCode.PAGES_MANAGE, action, unit_id="")
+
+
+@navigation_read_required("pages")
+def page_list(request: HttpRequest) -> HttpResponse:
+    queryset, query, active = filter_pages(request.GET)
     page = _page(request, queryset)
     filters = list_filter_context(
         clear_url=reverse("management:page-list"),
@@ -120,7 +134,7 @@ def page_list(request: HttpRequest) -> HttpResponse:
 @login_required
 def page_edit(request: HttpRequest, pk=None) -> HttpResponse:
     action = "update" if pk else "create"
-    if not has_action_capability(request.user, CapabilityCode.PAGES_MANAGE, action, unit_id=""):
+    if not can_manage_pages(request.user, action):
         raise PermissionDenied
     page = get_object_or_404(InstitutionalPage, pk=pk) if pk else None
     form = InstitutionalPageForm(request.POST or None, instance=page)

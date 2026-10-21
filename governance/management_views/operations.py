@@ -243,23 +243,54 @@ def _job_links(job: BackgroundJob) -> list[dict[str, str]]:
     return links
 
 
-@navigation_read_required("jobs")
-def job_list(request: HttpRequest) -> HttpResponse:
-    queryset = visible_jobs(request.user).order_by("-created_at")
-    query = request.GET.get("q", "").strip()
-    selected_status = request.GET.get("status", "").strip()
+def filter_jobs(user, params) -> tuple:
+    """The queue as its page lists it: the jobs the user follows, newest first, with the page's filters.
+
+    The page and the API share it so they list the same jobs; returns the queryset, query and status.
+    """
+    queryset = visible_jobs(user).order_by("-created_at")
+    query = params.get("q", "").strip()
+    selected_status = params.get("status", "").strip()
     if query:
         queryset = queryset.filter(Q(job_type__icontains=query) | Q(unique_key__icontains=query))
     if selected_status in JobStatus.values:
         queryset = queryset.filter(status=selected_status)
-    page = Paginator(queryset, PAGE_SIZE).get_page(request.GET.get("page"))
+    return queryset, query, selected_status
+
+
+def can_retry_jobs(user) -> bool:
+    return has_action_capability(user, CapabilityCode.JOBS_RETRY, "execute", unit_id="")
+
+
+def retry_dead_job(pk, *, actor, reason: str, request_id) -> BackgroundJob:
+    """Line a dead job up again for a stated reason; ValidationError when it may not run again."""
+    if not reason:
+        raise ValidationError(gettext("Please state the justification for repeating the work."))
+    with transaction.atomic():
+        job = get_object_or_404(BackgroundJob.objects.select_for_update(), pk=pk, status=JobStatus.DEAD)
+        from governance.services.execution_authority import require_source_execution
+
+        require_source_execution(job)
+        job.requeue(actor=actor, reason=reason, request_id=request_id)
+    return job
+
+
+def describe_jobs(user, jobs) -> None:
+    """Give each listed job what its row shows: the protected error, the type label, whether it opens."""
     connections_by_id = GLPIConnection.objects.in_bulk(
-        connection_id for job in page if (connection_id := _job_connection_id(job)) is not None
+        connection_id for job in jobs if (connection_id := _job_connection_id(job)) is not None
     )
-    for job in page:
+    for job in jobs:
         job.sanitized_error = _sanitize_job_error(job, connections_by_id=connections_by_id)
         job.type_label = job_type_label(job.job_type)
-        job.can_open = _can_view_job(request.user, job)
+        job.can_open = _can_view_job(user, job)
+
+
+@navigation_read_required("jobs")
+def job_list(request: HttpRequest) -> HttpResponse:
+    queryset, query, selected_status = filter_jobs(request.user, request.GET)
+    page = Paginator(queryset, PAGE_SIZE).get_page(request.GET.get("page"))
+    describe_jobs(request.user, page)
     return render(
         request,
         "management/job_list.html",
@@ -287,13 +318,7 @@ def job_detail(request: HttpRequest, pk) -> HttpResponse:
             "sanitized_result": _sanitize_job_value(job.result),
             "sanitized_error": _sanitize_job_error(job),
             "job_links": _job_links(job),
-            "can_retry": job.status == JobStatus.DEAD
-            and has_action_capability(
-                request.user,
-                CapabilityCode.JOBS_RETRY,
-                "execute",
-                unit_id="",
-            ),
+            "can_retry": job.status == JobStatus.DEAD and can_retry_jobs(request.user),
         },
     )
 
@@ -301,22 +326,18 @@ def job_detail(request: HttpRequest, pk) -> HttpResponse:
 @global_capabilities_required(CapabilityCode.JOBS_RETRY, action="execute")
 @require_POST
 def job_retry(request: HttpRequest, pk) -> HttpResponse:
-    if not has_action_capability(request.user, CapabilityCode.JOBS_RETRY, "execute", unit_id=""):
+    if not can_retry_jobs(request.user):
         raise PermissionDenied
-    reason = request.POST.get("reason", "").strip()
-    if not reason:
-        messages.error(request, gettext("Please state the justification for repeating the work."))
+    try:
+        retry_dead_job(
+            pk,
+            actor=request.user,
+            reason=request.POST.get("reason", "").strip(),
+            request_id=request.request_id,
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
         return redirect("management:job-detail", pk=pk)
-    with transaction.atomic():
-        job = get_object_or_404(BackgroundJob.objects.select_for_update(), pk=pk, status=JobStatus.DEAD)
-        from governance.services.execution_authority import require_source_execution
-
-        try:
-            require_source_execution(job)
-        except ValidationError as exc:
-            messages.error(request, " ".join(exc.messages))
-            return redirect("management:job-detail", pk=pk)
-        job.requeue(actor=request.user, reason=reason, request_id=request.request_id)
     messages.success(request, gettext("Work back in line."))
     return redirect("management:job-detail", pk=pk)
 
@@ -355,17 +376,27 @@ def export_create(request: HttpRequest, format: str) -> HttpResponse:
     return redirect("management:export-detail", pk=export.pk)
 
 
-@login_required
-def export_list(request: HttpRequest) -> HttpResponse:
-    if not _can_export_contracts(request.user):
-        raise PermissionDenied
-    queryset = ExportRequest.objects.select_related("requested_by").order_by("-created_at")
+def _reads_all_exports(user) -> bool:
     # Other users' exports may span any unit, so only a global audit grant covers them.
-    if not has_action_capability(request.user, CapabilityCode.AUDIT_VIEW, "export", unit_id=""):
-        queryset = queryset.filter(requested_by=request.user)
-    query = request.GET.get("q", "").strip()
-    selected_status = request.GET.get("status", "").strip()
-    selected_format = request.GET.get("format", "").strip()
+    return has_action_capability(user, CapabilityCode.AUDIT_VIEW, "export", unit_id="")
+
+
+def can_open_export(user, export: ExportRequest) -> bool:
+    """Whoever reads the exports area opens their own exports; a global audit grant opens all."""
+    return export.requested_by_id == user.pk or _reads_all_exports(user)
+
+
+def filter_exports(user, params) -> tuple:
+    """The exports as their page lists them; returns the queryset, query, status and format.
+
+    The page and the API share it so they list the same exports.
+    """
+    queryset = ExportRequest.objects.select_related("requested_by").order_by("-created_at")
+    if not _reads_all_exports(user):
+        queryset = queryset.filter(requested_by=user)
+    query = params.get("q", "").strip()
+    selected_status = params.get("status", "").strip()
+    selected_format = params.get("format", "").strip()
     if query:
         queryset = queryset.filter(
             Q(filename__icontains=query)
@@ -377,6 +408,14 @@ def export_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(status=selected_status)
     if selected_format in ExportFormat.values:
         queryset = queryset.filter(format=selected_format)
+    return queryset, query, selected_status, selected_format
+
+
+@login_required
+def export_list(request: HttpRequest) -> HttpResponse:
+    if not _can_export_contracts(request.user):
+        raise PermissionDenied
+    queryset, query, selected_status, selected_format = filter_exports(request.user, request.GET)
     return render(
         request,
         "management/export_list.html",
@@ -396,9 +435,7 @@ def export_detail(request: HttpRequest, pk) -> HttpResponse:
     if not _can_export_contracts(request.user):
         raise PermissionDenied
     export = get_object_or_404(ExportRequest, pk=pk)
-    if export.requested_by_id != request.user.pk and not has_action_capability(
-        request.user, CapabilityCode.AUDIT_VIEW, "export", unit_id=""
-    ):
+    if not can_open_export(request.user, export):
         raise PermissionDenied
     return render(request, "management/export_detail.html", {"export": export})
 
@@ -410,9 +447,7 @@ def export_download(request: HttpRequest, pk) -> HttpResponse:
     if not _can_export_contracts(request.user):
         raise PermissionDenied
     export = get_object_or_404(ExportRequest, pk=pk)
-    if export.requested_by_id != request.user.pk and not has_action_capability(
-        request.user, CapabilityCode.AUDIT_VIEW, "export", unit_id=""
-    ):
+    if not can_open_export(request.user, export):
         raise PermissionDenied
     from governance.services.export_registry import module_enabled
 

@@ -220,17 +220,16 @@ def _notification_drawer_context(user) -> dict:
     }
 
 
-@login_required
-def notification_list(request: HttpRequest) -> HttpResponse:
-    if request.GET.get("_fragment") == "drawer":
-        return render(
-            request, "management/_notification_drawer.html", _notification_drawer_context(request.user)
-        )
-    notifications = Notification.objects.filter(recipient=request.user)
-    query = request.GET.get("q", "").strip()
-    read_state = request.GET.get("read", "").strip()
-    severity = request.GET.get("severity", "").strip()
-    category = request.GET.get("category", "").strip()
+def filter_notifications(user, params) -> tuple:
+    """The user's own notifications as their page lists them; invalid filter values are dropped.
+
+    The page and the API share it; returns the queryset, query, reading state, severity and category.
+    """
+    notifications = Notification.objects.filter(recipient=user)
+    query = params.get("q", "").strip()
+    read_state = params.get("read", "").strip()
+    severity = params.get("severity", "").strip()
+    category = params.get("category", "").strip()
     if category not in {"", *NotificationCategory.values}:
         category = ""
     if read_state not in {"", "unread", "read"}:
@@ -254,6 +253,29 @@ def notification_list(request: HttpRequest) -> HttpResponse:
         notifications = notifications.filter(severity=severity)
     if category:
         notifications = notifications.filter(category=category)
+    return notifications, query, read_state, severity, category
+
+
+def mark_notification_read(notification) -> None:
+    if not notification.read_at:
+        notification.read_at = timezone.now()
+        notification.save(update_fields=["read_at", "updated_at"])
+
+
+def mark_all_notifications_read(user) -> int:
+    now = timezone.now()
+    return Notification.objects.filter(recipient=user, read_at__isnull=True).update(
+        read_at=now, updated_at=now
+    )
+
+
+@login_required
+def notification_list(request: HttpRequest) -> HttpResponse:
+    if request.GET.get("_fragment") == "drawer":
+        return render(
+            request, "management/_notification_drawer.html", _notification_drawer_context(request.user)
+        )
+    notifications, query, read_state, severity, category = filter_notifications(request.user, request.GET)
     page = _page(request, notifications)
     filters = list_filter_context(
         clear_url=reverse("management:notification-list"),
@@ -330,10 +352,7 @@ def notification_settings(request: HttpRequest) -> HttpResponse:
 @login_required
 @require_POST
 def notification_read_all(request: HttpRequest) -> HttpResponse:
-    now = timezone.now()
-    Notification.objects.filter(recipient=request.user, read_at__isnull=True).update(
-        read_at=now, updated_at=now
-    )
+    mark_all_notifications_read(request.user)
     return _notification_read_response(request)
 
 
@@ -341,9 +360,7 @@ def notification_read_all(request: HttpRequest) -> HttpResponse:
 @require_GET
 def notification_open(request: HttpRequest, pk) -> HttpResponse:
     notification = get_object_or_404(Notification, pk=pk, recipient=request.user)
-    if not notification.read_at:
-        notification.read_at = timezone.now()
-        notification.save(update_fields=["read_at", "updated_at"])
+    mark_notification_read(notification)
     link = notification.link
     if link and url_has_allowed_host_and_scheme(
         link, allowed_hosts={request.get_host()}, require_https=request.is_secure()
@@ -356,9 +373,7 @@ def notification_open(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def notification_read(request: HttpRequest, pk) -> HttpResponse:
     notification = get_object_or_404(Notification, pk=pk, recipient=request.user)
-    if not notification.read_at:
-        notification.read_at = timezone.now()
-        notification.save(update_fields=["read_at", "updated_at"])
+    mark_notification_read(notification)
     return _notification_read_response(request)
 
 
