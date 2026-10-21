@@ -42,6 +42,7 @@ from compliance.models import (
     FindingActionStatus,
     FindingDeadlineExtension,
     FindingResponse,
+    FindingSeverity,
     ProgramControl,
     ResponsibilityKind,
     SCFCatalogImport,
@@ -109,6 +110,7 @@ from compliance.serializers import (
     TestExecutionSerializer,
 )
 from compliance.services.catalog import create_catalog_import
+from compliance.services.dashboard import FindingStatus, with_finding_status
 from compliance.services.diligences import (
     close_diligence,
     close_external_audit_engagement,
@@ -129,6 +131,7 @@ from compliance.services.findings import (
     create_external_finding,
     create_finding_action,
     decide_deadline_extension,
+    finding_search_q,
     finding_settled,
     request_deadline_extension,
     review_finding_response,
@@ -158,6 +161,7 @@ from compliance.services.workflow import (
     start_campaign,
     submit_assessment,
 )
+from core.api import QueryFilter
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability
 from core.semver_api import require_semver
@@ -1228,7 +1232,9 @@ class ExternalAuditReportViewSet(
     def findings(self, request, pk=None):
         report = self.get_object()
         if request.method == "GET":
-            visible_findings = report.findings.filter(pk__in=scoped_findings(request.user).values("pk"))
+            visible_findings = with_finding_status(
+                report.findings.filter(pk__in=scoped_findings(request.user).values("pk"))
+            )
             return Response(FindingSerializer(visible_findings, many=True).data)
         if not can_register_external_report(request.user, report.program, action="create"):
             raise PermissionDenied
@@ -1272,9 +1278,32 @@ class FindingViewSet(
 ):
     queryset = ComplianceFinding.objects.all()
     serializer_class = FindingSerializer
+    query_filters = {
+        "q": QueryFilter(
+            serializers.CharField(),
+            lambda queryset, value: queryset.filter(finding_search_q(value)),
+            "Reference, text, program, control, report or person responsible contains, as the finding "
+            "list's search.",
+        ),
+        "severity": QueryFilter(
+            serializers.ChoiceField(choices=FindingSeverity.choices),
+            lambda queryset, value: queryset.filter(severity=value),
+            "Findings of this severity.",
+        ),
+        "program": QueryFilter(
+            serializers.UUIDField(),
+            lambda queryset, value: queryset.filter(program_id=value),
+            "Findings of this compliance program.",
+        ),
+        "status": QueryFilter(
+            serializers.ChoiceField(choices=FindingStatus.choices),
+            lambda queryset, value: queryset.filter(finding_status=value),
+            "Follow-up status (the status field): CLOSED once the tracking page no longer lists it.",
+        ),
+    }
 
     def get_queryset(self):
-        return scoped_findings(self.request.user)
+        return with_finding_status(scoped_findings(self.request.user))
 
     @transaction.atomic
     def perform_update(self, serializer):

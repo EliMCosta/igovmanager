@@ -1460,7 +1460,7 @@ def traceability(actor, demand, *, grouped=True):
 
     for action, draft, history in revision_lineages(actions, grouped=grouped):
         links = projects.filter(planning_action_links__action=action).distinct()
-        updates = action.progress_updates.filter(period__state="APPROVED").order_by("-period__period_end")
+        updates = m.official_action_updates(action.progress_updates)
         restricted = planning_access.can_view_cycle(actor, action.plan_revision.plan.cycle, restricted=True)
         rows.append(
             {

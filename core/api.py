@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models.deletion import ProtectedError
 from django.http import Http404
 from django.utils.translation import gettext_lazy
+from rest_framework import serializers
 from rest_framework.exceptions import APIException, NotFound, ValidationError
 from rest_framework.filters import BaseFilterBackend
 from rest_framework.permissions import BasePermission
@@ -154,4 +155,57 @@ class AnalysisScopeFilter(BaseFilterBackend):
                 "description": "Coverage for resources that support it: units and organizational records, units only (default) or organizational records only.",
                 "schema": {"type": "string", "enum": ["all", "local", "institutional"]},
             },
+        ]
+
+
+class QueryFilter:
+    """A list filter a view declares in ``query_filters``: ``field`` parses the value, ``apply(queryset,
+    value)`` filters by it."""
+
+    def __init__(self, field, apply, description: str):
+        self.field, self.apply, self.description = field, apply, description
+
+
+def _query_filter_schema(field) -> dict:
+    if isinstance(field, serializers.BooleanField):
+        return {"type": "boolean"}
+    if isinstance(field, serializers.UUIDField):
+        return {"type": "string", "format": "uuid"}
+    if isinstance(field, serializers.IntegerField):
+        return {"type": "integer", **({"minimum": field.min_value} if field.min_value is not None else {})}
+    if isinstance(field, serializers.ChoiceField):
+        return {"type": "string", "enum": [str(value) for value in field.choices]}
+    return {"type": "string"}
+
+
+class DeclaredQueryFilter(BaseFilterBackend):
+    """The list filters a view declares in ``query_filters``: validated (a bad value answers 400 naming the
+    parameter) and declared in OpenAPI, so MCP reports any other parameter as ignored."""
+
+    def filter_queryset(self, request, queryset, view):
+        if getattr(view, "action", None) != "list":
+            return queryset
+        for name, spec in getattr(view, "query_filters", {}).items():
+            raw = request.query_params.get(name, "").strip()
+            if not raw:
+                continue
+            try:
+                value = spec.field.run_validation(raw)
+            except ValidationError as exc:
+                raise ValidationError({name: exc.detail}) from exc
+            queryset = spec.apply(queryset, value)
+        return queryset
+
+    def get_schema_operation_parameters(self, view):
+        if getattr(view, "action", None) != "list":
+            return []
+        return [
+            {
+                "name": name,
+                "in": "query",
+                "required": False,
+                "description": spec.description,
+                "schema": _query_filter_schema(spec.field),
+            }
+            for name, spec in getattr(view, "query_filters", {}).items()
         ]

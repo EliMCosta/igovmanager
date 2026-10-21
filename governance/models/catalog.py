@@ -629,6 +629,16 @@ class ITProcess(TimeStampedUUIDModel):
             models.Index(fields=["unit", "next_review"], name="process_unit_review_idx"),
         ]
 
+    @staticmethod
+    def search_q(query: str) -> models.Q:
+        """The process list's search: code, name, description or purpose."""
+        return (
+            models.Q(code__icontains=query)
+            | models.Q(name__icontains=query)
+            | models.Q(description__icontains=query)
+            | models.Q(purpose__icontains=query)
+        )
+
     def clean(self) -> None:
         self.code = self.code.strip().upper()
         self._validate_classification()

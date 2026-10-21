@@ -72200,3 +72200,22 @@ msgstr "Separe o campo do valor com um operador, como em %(example)s."
 
 msgid "{name} is larger than MCP returns ({size} KB at most); download it from GovTIC."
 msgstr "{name} é maior do que o MCP retorna ({size} KB no máximo); baixe-o no GovTIC."
+
+msgctxt "finding status"
+msgid "Open"
+msgstr "Aberto"
+
+msgctxt "finding status"
+msgid "Awaiting response"
+msgstr "Aguardando resposta"
+
+msgctxt "finding status"
+msgid "Overdue"
+msgstr "Atrasado"
+
+msgctxt "finding status"
+msgid "Closed"
+msgstr "Encerrado"
+
+msgid "Only tasks without a project can be linked to a plan action. Link the task's project to the action instead."
+msgstr "Só tarefas sem projeto podem ser vinculadas a uma ação do plano. Vincule o projeto da tarefa à ação."

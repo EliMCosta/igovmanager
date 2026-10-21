@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext
-from drf_spectacular.utils import extend_schema_serializer
+from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
 from compliance.models import (
@@ -37,6 +37,7 @@ from compliance.models import (
     TestExecution,
 )
 from compliance.permissions import can_export_program
+from compliance.services.dashboard import FindingStatus, with_finding_status
 from core.semver import validate as validate_semver
 from core.semver_api import SemVerSerializerMixin
 from governance.models import GovernanceRisk, GuidingDocumentKind, GuidingDocumentRevision
@@ -480,6 +481,28 @@ class EvidenceSerializer(serializers.ModelSerializer):
 
 
 class FindingSerializer(serializers.ModelSerializer):
+    # Derived by the tracking rules (with_finding_status), never written.
+    status = serializers.SerializerMethodField()
+    status_label = serializers.SerializerMethodField()
+
+    @staticmethod
+    def _status(instance) -> str:
+        if not hasattr(instance, "finding_status"):
+            # Read without the list's annotation: the finding just saved.
+            instance.finding_status = (
+                with_finding_status(ComplianceFinding.objects.filter(pk=instance.pk))
+                .values_list("finding_status", flat=True)
+                .get()
+            )
+        return instance.finding_status
+
+    @extend_schema_field(serializers.ChoiceField(choices=FindingStatus.choices))
+    def get_status(self, instance):
+        return self._status(instance)
+
+    def get_status_label(self, instance) -> str:
+        return str(FindingStatus(self._status(instance)).label)
+
     def validate(self, attrs):
         removed_fields = {
             "status",
@@ -492,7 +515,11 @@ class FindingSerializer(serializers.ModelSerializer):
             "externally_closed_at",
             "legacy_workflow",
         }
-        if removed_fields.intersection(self.initial_data):
+        sent = removed_fields.intersection(self.initial_data)
+        # The derived status sent back unchanged (read, edited, saved) is no closure attempt.
+        if self.instance is not None and self.initial_data.get("status") == self._status(self.instance):
+            sent.discard("status")
+        if sent:
             raise serializers.ValidationError(gettext("Findings do not have a completion or closure cycle."))
         return attrs
 
@@ -514,6 +541,8 @@ class FindingSerializer(serializers.ModelSerializer):
             "risk_disposition",
             "risk_justification",
             "risks",
+            "status",
+            "status_label",
             "created_at",
             "updated_at",
         ]

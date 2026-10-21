@@ -4,10 +4,11 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.db.models.deletion import ProtectedError
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.utils.http import content_disposition_header
 from django.utils.translation import gettext, gettext_lazy
@@ -24,6 +25,7 @@ from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 
+from core.api import QueryFilter
 from core.models import (
     AccessRole,
     AssignmentSource,
@@ -66,6 +68,7 @@ from governance.models import (
     EvaluationState,
     ExerciseOutcome,
     FinancialEntry,
+    FinancialEntryType,
     GovernanceBody,
     GovernanceDecision,
     GovernanceRisk,
@@ -92,6 +95,7 @@ from governance.models import (
     ITProcess,
     Lifecycle,
     MeasurementState,
+    ObligationStatus,
     PerformanceIndicator,
     PlanningAction,
     PlanningActionUpdate,
@@ -140,6 +144,8 @@ from governance.models import (
     SupplierEvaluation,
     TopologyEdge,
     TopologyNode,
+    in_force_q,
+    official_action_updates,
 )
 from governance.models.contracts import RECORDED_ENTRY_MESSAGE
 from governance.models.indicators import validate_measurement_period
@@ -234,8 +240,12 @@ from governance.serializers import (
 )
 from governance.services import bpms_engine
 from governance.services.contracts import (
+    CONTRACT_STATUS_TABS,
     close_contract,
     close_contract_warnings,
+    contract_search_q,
+    contracts_expiring_within,
+    contracts_with_status,
     ensure_contract_open,
     notify_assignment,
     reopen_contract,
@@ -729,6 +739,13 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
     queryset = ITProcess.objects.select_related("unit", "owner", "category", "parent")
     serializer_class = ITProcessSerializer
     write_roles = (CapabilityCode.PROCESSES_MANAGE,)
+    query_filters = {
+        "q": QueryFilter(
+            serializers.CharField(),
+            lambda queryset, value: queryset.filter(ITProcess.search_q(value)),
+            "Code, name, description or purpose contains, as the process list's search.",
+        )
+    }
     # Whoever reads the process reaches its instances and steps; the engine decides who may start one, and
     # the process's improvement who may edit its steps. The form's choices are for those who create processes.
     action_permission_names = {"instances": "read", "messages": "read", "steps": "read", "choices": "create"}
@@ -1092,6 +1109,29 @@ class ContractViewSet(ScopedModelViewSet):
     write_roles = (CapabilityCode.CONTRACTS_MANAGE,)
     read_roles = (CapabilityCode.CONTRACTS_MANAGE, CapabilityCode.CONTRACTS_INSPECT)
     action_permission_names = {"close": "update", "reopen": "update"}
+    # The contract list's rules (governance.services.contracts.filter_contracts), without its default tab.
+    query_filters = {
+        "q": QueryFilter(
+            serializers.CharField(),
+            lambda queryset, value: queryset.filter(contract_search_q(value)),
+            "Number, object or supplier name contains, as the contract list's search.",
+        ),
+        "unit": QueryFilter(
+            serializers.UUIDField(),
+            lambda queryset, value: queryset.filter(unit_id=value),
+            "Contracts of this organizational unit.",
+        ),
+        "status": QueryFilter(
+            serializers.ChoiceField(choices=[value for value, _label in CONTRACT_STATUS_TABS]),
+            lambda queryset, value: contracts_with_status(queryset, value, timezone.localdate()),
+            "Effective status, as the contract list's tabs: an active contract past its end date is EXPIRED.",
+        ),
+        "expires_within": QueryFilter(
+            serializers.IntegerField(min_value=0, max_value=36500),
+            lambda queryset, value: contracts_expiring_within(queryset, value, timezone.localdate()),
+            "Current term ends between today and this many days from today, as the list's validity filter.",
+        ),
+    }
 
     @transaction.atomic
     def perform_update(self, serializer):
@@ -1217,9 +1257,25 @@ class AssignmentViewSet(ContractChildViewSet):
             notify_assignment(serializer.instance, self.request.user)
 
 
+def _contract_filter():
+    return QueryFilter(
+        serializers.UUIDField(),
+        lambda queryset, value: queryset.filter(contract_id=value),
+        "Records of this contract.",
+    )
+
+
 class FinancialEntryViewSet(ContractChildViewSet):
     queryset = FinancialEntry.objects.filter(contract__isnull=False).select_related("contract")
     serializer_class = FinancialEntrySerializer
+    query_filters = {
+        "contract": _contract_filter(),
+        "entry_type": QueryFilter(
+            serializers.ChoiceField(choices=FinancialEntryType.choices),
+            lambda queryset, value: queryset.filter(entry_type=value),
+            "Entries of this type.",
+        ),
+    }
     # Contract inspectors and the budget and finance office both record the contract ledger.
     write_roles = (CapabilityCode.CONTRACTS_INSPECT, CapabilityCode.BUDGET_MANAGE)
     # Whoever reads the contract reads its ledger, as on the contract page.
@@ -1233,6 +1289,21 @@ class ContractObligationViewSet(ContractChildViewSet):
     http_method_names = ["get", "post", "put", "patch", "head", "options"]  # retire instead of delete
     queryset = ContractObligation.objects.select_related("contract", "owner", "frequency")
     serializer_class = ContractObligationSerializer
+    query_filters = {
+        "contract": _contract_filter(),
+        "status": QueryFilter(
+            serializers.ChoiceField(choices=ObligationStatus.choices),
+            lambda queryset, value: queryset.filter(status=value),
+            "Obligations in this status.",
+        ),
+        "overdue": QueryFilter(
+            serializers.BooleanField(),
+            lambda queryset, value: (queryset.filter if value else queryset.exclude)(
+                ContractObligation.overdue_q()
+            ),
+            "true: pending obligations past their deadline (is_overdue); false: the others.",
+        ),
+    }
 
 
 class ContractPerformanceReviewViewSet(ContractChildViewSet):
@@ -2109,15 +2180,53 @@ class PlanningNeedAlignmentViewSet(viewsets.ModelViewSet):
         instance.delete()
 
 
+# The planning lists hold the revision in force and its draft (and earlier revisions).
+PLAN_REVISION_FILTERS = {
+    "plan_revision": QueryFilter(
+        serializers.UUIDField(),
+        lambda queryset, value: queryset.filter(plan_revision_id=value),
+        "Rows of this plan revision.",
+    ),
+    "revision_state": QueryFilter(
+        serializers.ChoiceField(choices=ICTPlanRevisionState.choices),
+        lambda queryset, value: queryset.filter(plan_revision__state=value),
+        "Rows of plan revisions in this state, e.g. APPROVED or DRAFT.",
+    ),
+    "in_force": QueryFilter(
+        serializers.BooleanField(),
+        lambda queryset, value: (queryset.filter if value else queryset.exclude)(in_force_q()),
+        "true: only rows of the revision in force (approved and current); false: the other revisions.",
+    ),
+}
+
+
 class PlanningActionViewSet(viewsets.ModelViewSet):
     queryset = PlanningAction.objects.select_related(
         "plan_revision__plan__cycle", "goal", "operational_objective", "owner"
-    ).prefetch_related("needs", "services", "processes", "contracts")
+    ).prefetch_related(
+        "needs",
+        "services",
+        "processes",
+        "contracts",
+        Prefetch(
+            "progress_updates",
+            queryset=official_action_updates(PlanningActionUpdate.objects.select_related("period")),
+            to_attr="official_updates",
+        ),
+    )
     serializer_class = PlanningActionSerializer
     permission_classes = [permissions.IsAuthenticated]
+    query_filters = PLAN_REVISION_FILTERS
 
     def _execution_links(self, request, kind):
-        from work.execution import eligible_targets, execution_summary, link_execution, linked_targets
+        from work.execution import (
+            eligible_targets,
+            execution_summary,
+            is_project_task,
+            link_execution,
+            linked_targets,
+            project_task_message,
+        )
         from work.planning import action_for_user
 
         item = action_for_user(request.user, self.get_object().pk)
@@ -2128,7 +2237,12 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
             )
             targets = linked_targets if operation == "remove" else eligible_targets
             field = serializers.PrimaryKeyRelatedField(queryset=targets(request.user, item, kind))
-            target = field.run_validation(request.data.get(name))
+            try:
+                target = field.run_validation(request.data.get(name))
+            except serializers.ValidationError:
+                if operation == "link" and is_project_task(request.user, kind, request.data.get(name)):
+                    raise serializers.ValidationError({name: [project_task_message()]}) from None
+                raise
             link_execution(
                 actor=request.user, action=item, target=target, kind=kind, remove=operation == "remove"
             )
@@ -2144,7 +2258,8 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
         ),
         responses=ExecutionTaskSerializer(many=True),
     )
-    @decorators.action(detail=True, methods=["get", "post"])
+    # The linked items come whole, not paginated.
+    @decorators.action(detail=True, methods=["get", "post"], pagination_class=None)
     def tasks(self, request, pk=None):
         return self._execution_links(request, "tasks")
 
@@ -2158,7 +2273,7 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
         ),
         responses=ExecutionRoutineSerializer(many=True),
     )
-    @decorators.action(detail=True, methods=["get", "post"])
+    @decorators.action(detail=True, methods=["get", "post"], pagination_class=None)
     def routines(self, request, pk=None):
         return self._execution_links(request, "routines")
 
@@ -2219,7 +2334,7 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
             },
         ),
     )
-    @decorators.action(detail=True, methods=["get", "post"], url_path="projects")
+    @decorators.action(detail=True, methods=["get", "post"], url_path="projects", pagination_class=None)
     def projects(self, request, pk=None):
         from work.planning import action_for_user, eligible_projects, link_project, project_references
 
@@ -2422,6 +2537,7 @@ class PlanningPersonnelActionViewSet(PlanningPlanContentViewSet):
 class PlanningBudgetItemViewSet(PlanningPlanContentViewSet):
     queryset = PlanningBudgetItem.objects.select_related("plan_revision__plan__cycle", "action")
     serializer_class = PlanningBudgetItemSerializer
+    query_filters = PLAN_REVISION_FILTERS
 
 
 class PlanningCriticalSuccessFactorViewSet(PlanningPlanContentViewSet):
@@ -2432,6 +2548,7 @@ class PlanningCriticalSuccessFactorViewSet(PlanningPlanContentViewSet):
 class PlanningRiskViewSet(PlanningPlanContentViewSet):
     queryset = PlanningRisk.objects.select_related("plan_revision__plan__cycle", "action", "owner")
     serializer_class = PlanningRiskSerializer
+    query_filters = PLAN_REVISION_FILTERS
 
 
 class PlanningPlanSectionViewSet(PlanningPlanContentViewSet):

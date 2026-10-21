@@ -4,10 +4,11 @@ from collections import Counter, defaultdict
 from datetime import date
 from urllib.parse import urlencode
 
-from django.db.models import Count, Q
+from django.db import models
+from django.db.models import Case, Count, Exists, OuterRef, Q, Value, When
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.translation import gettext
+from django.utils.translation import gettext, pgettext_lazy
 
 from compliance.models import (
     CLOSED_ACTION_STATUSES,
@@ -27,7 +28,7 @@ from compliance.models import (
     ExternalAuditDiligenceExtension,
     ExternalAuditDiligenceResponse,
     ExternalAuditDiligenceStatus,
-    FindingActionStatus,
+    FindingAction,
     FindingDeadlineExtension,
     FindingResponse,
     FindingResponseStatus,
@@ -381,12 +382,57 @@ def compliance_chart(posture, *, state=None) -> dict:
     }
 
 
+class FindingStatus(models.TextChoices):
+    """A finding's follow-up status, derived and never stored, by the tracking page's rules."""
+
+    OPEN = "OPEN", pgettext_lazy("finding status", "Open")
+    AWAITING_RESPONSE = "AWAITING_RESPONSE", pgettext_lazy("finding status", "Awaiting response")
+    OVERDUE = "OVERDUE", pgettext_lazy("finding status", "Overdue")
+    CLOSED = "CLOSED", pgettext_lazy("finding status", "Closed")
+
+
+def _finding_reply_sent():
+    return Exists(FindingResponse.objects.filter(finding=OuterRef("pk"), status=FindingResponseStatus.SENT))
+
+
+def _finding_open_actions():
+    return Exists(
+        FindingAction.objects.filter(finding=OuterRef("pk")).exclude(status__in=CLOSED_ACTION_STATUSES)
+    )
+
+
+def _finding_pending_q():
+    """Still followed up: risks not linked, an external reply not sent or actions still open."""
+    linked = Exists(ComplianceFinding.risks.through.objects.filter(compliancefinding_id=OuterRef("pk")))
+    return (
+        ~Q(linked)
+        | (Q(external_report__isnull=False) & ~Q(_finding_reply_sent()))
+        | Q(_finding_open_actions())
+    )
+
+
 def pending_finding_followups(queryset):
-    return queryset.filter(
-        Q(risks__isnull=True)
-        | (Q(external_report__isnull=False) & ~Q(responses__status=FindingResponseStatus.SENT))
-        | Q(actions__status__in=[FindingActionStatus.OPEN, FindingActionStatus.IN_PROGRESS])
-    ).distinct()
+    return queryset.filter(_finding_pending_q()).distinct()
+
+
+def with_finding_status(queryset, today=None):
+    """Annotate ``finding_status`` (FindingStatus): closed when no longer followed up (the tracking page
+    lists the others); overdue when its reply or remediation is late, as the tracking rows flag it;
+    awaiting response while an external finding's reply is not sent; open otherwise."""
+    today = today or timezone.localdate()
+    sent = Q(_finding_reply_sent())
+    overdue = (Q(response_due_date__lt=today) & ~sent) | (
+        Q(remediation_due_date__lt=today) & Q(_finding_open_actions())
+    )
+    return queryset.annotate(
+        finding_status=Case(
+            When(~_finding_pending_q(), then=Value(FindingStatus.CLOSED)),
+            When(overdue, then=Value(FindingStatus.OVERDUE)),
+            When(Q(external_report__isnull=False) & ~sent, then=Value(FindingStatus.AWAITING_RESPONSE)),
+            default=Value(FindingStatus.OPEN),
+            output_field=models.CharField(),
+        )
+    )
 
 
 def build_compliance_dashboard(user) -> dict:

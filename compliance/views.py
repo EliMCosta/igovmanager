@@ -171,6 +171,7 @@ from compliance.services.findings import (
     finding_control_choices,
     finding_control_ids,
     finding_next_action,
+    finding_search_q,
     finding_settled,
     finding_verifications,
     link_finding_controls,
@@ -3483,19 +3484,7 @@ def finding_list(request: HttpRequest) -> HttpResponse:
     if severity not in {"", *FindingSeverity.values}:
         severity = ""
     if query:
-        findings = findings.filter(
-            Q(reference__icontains=query)
-            | Q(title__icontains=query)
-            | Q(description__icontains=query)
-            | Q(recommendation__icontains=query)
-            | Q(program__code__icontains=query)
-            | Q(program__name__icontains=query)
-            | Q(assessment__program_control__control__code__icontains=query)
-            | Q(external_report__reference__icontains=query)
-            | Q(owner__first_name__icontains=query)
-            | Q(owner__last_name__icontains=query)
-            | Q(owner__username__icontains=query)
-        )
+        findings = findings.filter(finding_search_q(query))
     if severity:
         findings = findings.filter(severity=severity)
     internal_queryset = findings.filter(assessment__isnull=False)

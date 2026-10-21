@@ -1645,6 +1645,16 @@ class ICTPlanRevisionState(models.TextChoices):
     DISCARDED = "DISCARDED", gettext_lazy("Discarded")
 
 
+def in_force_q(field: str = "plan_revision") -> models.Q:
+    """Rows of the plan revision in force: approved and its plan's current revision."""
+    return models.Q(
+        **{
+            f"{field}__state": ICTPlanRevisionState.APPROVED,
+            f"{field}__plan__current_revision_id": models.F(f"{field}_id"),
+        }
+    )
+
+
 class ICTPlanOrigin(models.TextChoices):
     NATIVE = "NATIVE", gettext_lazy("Prepared in GovTIC")
     LEGACY = "LEGACY", gettext_lazy("Imported history")
@@ -1821,6 +1831,11 @@ class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
                 name="uniq_approved_ict_plan_revision",
             ),
         ] + semver_constraints("ictplan", ["plan"])
+
+    @property
+    def in_force(self) -> bool:
+        """As in_force_q: approved and the plan's current revision."""
+        return self.state == ICTPlanRevisionState.APPROVED and self.plan.current_revision_id == self.pk
 
     def clean(self) -> None:
         if self.end_date and self.start_date and self.end_date < self.start_date:
@@ -4120,6 +4135,13 @@ class PlanningActionUpdate(TimeStampedUUIDModel):
         }:
             raise ValidationError(gettext("The period does not accept deletions."))
         return super().delete(*args, **kwargs)
+
+
+def official_action_updates(updates=None):
+    """Action updates of approved monitoring periods, newest period first: an action's first one is its
+    official status, the values its period's snapshot froze (approved periods take no more updates)."""
+    updates = PlanningActionUpdate.objects.all() if updates is None else updates
+    return updates.filter(period__state=PlanningMonitoringState.APPROVED).order_by("-period__period_end")
 
 
 class PlanningPersonnelUpdate(TimeStampedUUIDModel):

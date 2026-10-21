@@ -709,7 +709,8 @@ def test_finding_has_no_completion_workflow(finding_case, client):
     url = f"/api/v1/management/compliance/findings/{finding.pk}/"
     response = client.get(url)
     assert response.status_code == 200
-    assert "status" not in response.json()
+    # Only the follow-up status derived from the tracking rules: read-only, no completion cycle.
+    assert response.json()["status"] in {"OPEN", "AWAITING_RESPONSE", "OVERDUE", "CLOSED"}
     assert "completed_at" not in response.json()
     for endpoint in (
         "start",

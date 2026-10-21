@@ -536,6 +536,11 @@ class ContractObligation(TimeStampedUUIDModel):
             self.due_date and self.due_date < timezone.localdate() and self.status == ObligationStatus.PENDING
         )
 
+    @staticmethod
+    def overdue_q() -> models.Q:
+        """is_overdue as a query condition."""
+        return models.Q(due_date__lt=timezone.localdate(), status=ObligationStatus.PENDING)
+
     def __str__(self) -> str:
         return f"{self.contract.display_number} — {self.title}"
 

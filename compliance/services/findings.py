@@ -672,6 +672,23 @@ def send_finding_response(response: FindingResponse, actor, *, delivery_referenc
     return response
 
 
+def finding_search_q(query: str) -> Q:
+    """The finding list's search: reference, text, program, control, report or person responsible."""
+    return (
+        Q(reference__icontains=query)
+        | Q(title__icontains=query)
+        | Q(description__icontains=query)
+        | Q(recommendation__icontains=query)
+        | Q(program__code__icontains=query)
+        | Q(program__name__icontains=query)
+        | Q(assessment__program_control__control__code__icontains=query)
+        | Q(external_report__reference__icontains=query)
+        | Q(owner__first_name__icontains=query)
+        | Q(owner__last_name__icontains=query)
+        | Q(owner__username__icontains=query)
+    )
+
+
 def finding_reply_open(finding: ComplianceFinding) -> bool:
     """An external finding whose formal reply is not sent yet: its owner and reply deadline still matter."""
     return (

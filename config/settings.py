@@ -276,7 +276,7 @@ REST_FRAMEWORK = {
         "rest_framework.parsers.MultiPartParser",
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    "DEFAULT_FILTER_BACKENDS": ["core.api.AnalysisScopeFilter"],
+    "DEFAULT_FILTER_BACKENDS": ["core.api.AnalysisScopeFilter", "core.api.DeclaredQueryFilter"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
     "EXCEPTION_HANDLER": "core.api.exception_handler",
@@ -306,6 +306,7 @@ SPECTACULAR_SETTINGS = {
         "SyncStateEnum": "integrations.models.SyncState.choices",
         "WebhookStateEnum": "integrations.models.WebhookState.choices",
         "PlanningVisibilityEnum": "governance.models.PlanningVisibility.choices",
+        "PlanningActionStatusEnum": "governance.models.PlanningActionStatus.choices",
         "ArchitectureVisibilityEnum": [
             ("INTERNAL", gettext_lazy("Internal")),
             ("RESTRICTED", gettext_lazy("Restricted")),

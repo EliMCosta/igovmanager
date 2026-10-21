@@ -57,6 +57,21 @@ def eligible_targets(actor, action, kind, *, unlinked=False):
     return rows
 
 
+def project_task_message() -> str:
+    return _(
+        "Only tasks without a project can be linked to a plan action. Link the task's project to the "
+        "action instead."
+    )
+
+
+def is_project_task(actor, kind, pk) -> bool:
+    """A task the actor sees that belongs to a project: never eligible (see eligible_targets)."""
+    try:
+        return kind == "tasks" and task_queryset_for_user(actor).filter(pk=pk, project__isnull=False).exists()
+    except (TypeError, ValueError, ValidationError):
+        return False
+
+
 def linked_targets(actor, action, kind):
     """Linked items stay listed and removable after they leave the cycle scope."""
     rows = task_queryset_for_user(actor) if kind == "tasks" else visible_routines(actor)
@@ -110,6 +125,8 @@ def link_execution(*, actor, action, target, kind, remove=False):
     target = model.objects.select_for_update().get(pk=target.pk)
     allowed = linked_targets if remove else eligible_targets
     if not allowed(actor, action, kind).filter(pk=target.pk).exists():
+        if not remove and is_project_task(actor, kind, target.pk):
+            raise ValidationError(project_task_message())
         raise PermissionDenied(_("The execution item is outside the authorized scope."))
     values = {"action": action, field: target}
     if remove:

@@ -338,12 +338,7 @@ def process_list(request: HttpRequest) -> HttpResponse:
     if focus not in {"", "active", "high", "critical", "overdue", "priority"}:
         focus = ""
     if query:
-        queryset = queryset.filter(
-            Q(code__icontains=query)
-            | Q(name__icontains=query)
-            | Q(description__icontains=query)
-            | Q(purpose__icontains=query)
-        )
+        queryset = queryset.filter(ITProcess.search_q(query))
     if status_tabs["status_filter_invalid"]:
         queryset = queryset.none()
     elif lifecycle:

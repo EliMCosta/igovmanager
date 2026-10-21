@@ -70,6 +70,7 @@ from governance.models import (
     Lifecycle,
     PerformanceIndicator,
     PlanningAction,
+    PlanningActionStatus,
     PlanningActionUpdate,
     PlanningBudgetItem,
     PlanningCapabilityAssessment,
@@ -119,6 +120,7 @@ from governance.models import (
     SupplierStatus,
     TopologyEdge,
     TopologyNode,
+    official_action_updates,
 )
 from governance.portfolio_serializers import (
     PORTFOLIO_FIELDS,
@@ -362,8 +364,61 @@ class PlanningNeedSerializer(ImmutableParentSerializerMixin, serializers.ModelSe
         ]
 
 
-class PlanningActionSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
+class PlanRevisionStateMixin(serializers.Serializer):
+    """Which revision of its plan a row belongs to: the lists hold the revision in force and its draft."""
+
+    plan_revision_state = serializers.CharField(source="plan_revision.state", read_only=True)
+    plan_revision_state_label = serializers.CharField(
+        source="plan_revision.get_state_display", read_only=True
+    )
+    in_force = serializers.BooleanField(source="plan_revision.in_force", read_only=True)
+
+
+class PlanningActionSerializer(
+    PlanRevisionStateMixin, ImmutableParentSerializerMixin, serializers.ModelSerializer
+):
     immutable_parent_fields = ("plan_revision",)
+    # The official status: the latest approved monitoring period's update (null before the first).
+    current_status = serializers.SerializerMethodField()
+    current_status_label = serializers.SerializerMethodField()
+    current_progress_percent = serializers.SerializerMethodField()
+    status_period = serializers.SerializerMethodField()
+    status_period_end = serializers.SerializerMethodField()
+
+    @staticmethod
+    def _official(instance):
+        # The list prefetches official_updates; a single action reads its own.
+        if not hasattr(instance, "official_updates"):
+            instance.official_updates = list(
+                official_action_updates(instance.progress_updates.select_related("period"))[:1]
+            )
+        return instance.official_updates[0] if instance.official_updates else None
+
+    @extend_schema_field(serializers.ChoiceField(choices=PlanningActionStatus.choices, allow_null=True))
+    def get_current_status(self, instance):
+        update = self._official(instance)
+        return update.status if update else None
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_current_status_label(self, instance):
+        update = self._official(instance)
+        return update.get_status_display() if update else None
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_current_progress_percent(self, instance):
+        update = self._official(instance)
+        return update.progress_percent if update else None
+
+    @extend_schema_field(serializers.UUIDField(allow_null=True))
+    def get_status_period(self, instance):
+        update = self._official(instance)
+        return str(update.period_id) if update else None
+
+    @extend_schema_field(serializers.DateField(allow_null=True))
+    def get_status_period_end(self, instance):
+        update = self._official(instance)
+        return update.period.period_end.isoformat() if update else None
+
     # The action page lists only the linked records the reader may read.
     portfolio_fields = (*PORTFOLIO_FIELDS, "contracts", "services", "processes", "governance_risks")
 
@@ -869,7 +924,7 @@ class PlanningPersonnelActionSerializer(PlanningStrategicThemeSerializer):
         model = PlanningPersonnelAction
 
 
-class PlanningBudgetItemSerializer(PlanningStrategicThemeSerializer):
+class PlanningBudgetItemSerializer(PlanRevisionStateMixin, PlanningStrategicThemeSerializer):
     class Meta(PlanningStrategicThemeSerializer.Meta):
         model = PlanningBudgetItem
 
@@ -890,7 +945,7 @@ class PlanningCriticalSuccessFactorSerializer(PlanningStrategicThemeSerializer):
         model = PlanningCriticalSuccessFactor
 
 
-class PlanningRiskSerializer(PlanningStrategicThemeSerializer):
+class PlanningRiskSerializer(PlanRevisionStateMixin, PlanningStrategicThemeSerializer):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         request = self.context.get("request")

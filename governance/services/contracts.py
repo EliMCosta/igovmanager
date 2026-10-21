@@ -462,6 +462,23 @@ CONTRACT_STATUS_TABS = [
 ]
 
 
+def contract_search_q(query: str) -> Q:
+    """The contract list's search: number, object or supplier name."""
+    return Q(number__icontains=query) | Q(object__icontains=query) | Q(supplier__legal_name__icontains=query)
+
+
+def contracts_with_status(queryset, status: str, today):
+    """Contracts in an effective status (CONTRACT_STATUS_TABS): an active one past its end is expired."""
+    return queryset.annotate(_effective_status=contract_effective_status(today)).filter(
+        _effective_status=status
+    )
+
+
+def contracts_expiring_within(queryset, days: int, today):
+    """Contracts whose current term ends between today and ``days`` from now."""
+    return queryset.filter(current_end_date__gte=today, current_end_date__lte=today + timedelta(days=days))
+
+
 def filter_contracts(queryset, actor, params, *, today=None):
     """Shared contract-list/export filters over an already authorized queryset."""
 
@@ -506,15 +523,11 @@ def filter_contracts(queryset, actor, params, *, today=None):
     if focus not in {"", "active", "renewals", "action-required", "critical-action"}:
         focus = ""
     if query:
-        queryset = queryset.filter(
-            Q(number__icontains=query) | Q(object__icontains=query) | Q(supplier__legal_name__icontains=query)
-        )
+        queryset = queryset.filter(contract_search_q(query))
     if status_tabs["status_filter_invalid"]:
         queryset = queryset.none()
     elif contract_status:
-        queryset = queryset.annotate(_effective_status=contract_effective_status(today)).filter(
-            _effective_status=contract_status
-        )
+        queryset = contracts_with_status(queryset, contract_status, today)
     if focus in {"active", "action-required", "critical-action"}:
         queryset = queryset.filter(active=True)
     if focus == "active":
@@ -546,10 +559,7 @@ def filter_contracts(queryset, actor, params, *, today=None):
     elif horizon == "expired-older":
         queryset = queryset.filter(current_end_date__lt=recent_start)
     elif horizon:
-        queryset = queryset.filter(
-            current_end_date__gte=today,
-            current_end_date__lte=today + timedelta(days=int(horizon)),
-        )
+        queryset = contracts_expiring_within(queryset, int(horizon), today)
     return queryset, {
         "query": query,
         "state": state,

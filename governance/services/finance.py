@@ -180,10 +180,9 @@ def contracts_for(user, action: str = "read"):
 
 def in_force_items():
     """Budget items of the approved, current revision of each tactical or consolidated plan."""
-    return m.PlanningBudgetItem.objects.filter(
-        plan_revision__state="APPROVED",
-        plan_revision__plan__current_revision_id=F("plan_revision_id"),
-    ).exclude(plan_revision__plan__kind=m.ICTPlanKind.STRATEGIC)
+    return m.PlanningBudgetItem.objects.filter(m.in_force_q()).exclude(
+        plan_revision__plan__kind=m.ICTPlanKind.STRATEGIC
+    )
 
 
 def items_within(items, appropriations):
