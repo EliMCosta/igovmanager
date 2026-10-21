@@ -283,17 +283,24 @@ def my_mcp_keys(request: HttpRequest) -> HttpResponse:
             return _issued(request, token, raw, back_url)
     elif request.method == "POST":
         raise PermissionDenied
+    selected_tab = request.GET.get("tab", "active")
+    if selected_tab not in {"active", "inactive"}:
+        selected_tab = "active"
+    now = timezone.now()
+    active = Q(revoked_at__isnull=True, expires_at__gt=now)
+    listed_keys = keys.filter(active if selected_tab == "active" else ~active)
     return render(
         request,
         "management/my_mcp_keys.html",
         {
-            "keys": keys,
+            "page": _page(request, listed_keys.order_by("-created_at", "-pk")),
+            "selected_tab": selected_tab,
             "form": form,
             "mcp_enabled": enabled,
             "at_limit": at_limit,
             "max_keys": MAX_MCP_KEYS,
             "mcp_url": request.build_absolute_uri(reverse("mcp")),
-            "now": timezone.now(),
+            "now": now,
         },
         status=400 if form is not None and form.errors else 200,
     )

@@ -48,7 +48,11 @@
 
 <section class="panel" aria-labelledby="my-keys-title">
   <h2 id="my-keys-title">{% translate "Your keys" %}</h2>
-  <div data-scroll-region class="ui-table-scroll">
+  <nav class="ui-tabs ui-tabs-line mb-4" aria-labelledby="my-keys-title">
+    <a class="ui-tab{% if selected_tab == 'active' %} active{% endif %}"{% if selected_tab == 'active' %} aria-current="page"{% endif %} href="{% scope_link %}{% querystring tab='active' page=None %}{% endscope_link %}">{% translate "Active" context "MCP keys" %}</a>
+    <a class="ui-tab{% if selected_tab == 'inactive' %} active{% endif %}"{% if selected_tab == 'inactive' %} aria-current="page"{% endif %} href="{% scope_link %}{% querystring tab='inactive' page=None %}{% endscope_link %}">{% translate "Revoked and expired" %}</a>
+  </nav>
+  <div data-scroll-region class="ui-table-scroll relative">
     <table class="ui-table align-middle" aria-labelledby="my-keys-title">
       <thead>
         <tr>
@@ -61,7 +65,7 @@
         </tr>
       </thead>
       <tbody>
-        {% for token in keys %}
+        {% for token in page %}
         <tr>
           <td><strong>{{ token.name }}</strong><br><code class="text-muted">{{ token.key_id }}</code></td>
           <td>{% if token.allow_write %}{% translate "Read and change" %}{% else %}{% translate "Read only" %}{% endif %}</td>
@@ -71,11 +75,18 @@
           <td>{% if token.is_active %}<form method="post" action="{% scope_link %}{% url 'management:my-mcp-key-revoke' token.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Revoke this key? Assistants using it lose access immediately." %}">{% translate "Revoke" %}</button></form>{% endif %}</td>
         </tr>
         {% empty %}
-        <tr><td colspan="6">{% include "management/_empty_state.html" with icon="lock" title=_("No keys yet.") message=_("Create a key, then add it to your AI assistant.") variant="compact" %}</td></tr>
+        <tr><td colspan="6">
+          {% if selected_tab == 'active' %}
+          {% include "management/_empty_state.html" with icon="lock" title=_("No active keys.") message=_("Create a key, then add it to your AI assistant.") variant="compact" %}
+          {% else %}
+          {% include "management/_empty_state.html" with icon="lock" title=_("No revoked or expired keys.") message=_("Revoked and expired keys appear here.") variant="compact" %}
+          {% endif %}
+        </td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
+  {% include "management/_pagination.html" %}
 </section>
 {% endblock %}
 

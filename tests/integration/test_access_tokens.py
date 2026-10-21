@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from django.urls import reverse
@@ -188,6 +189,107 @@ def test_people_manage_only_their_own_mcp_keys(client, user_factory):
     from governance.management_views.access_tokens import _personal_keys_allowed
 
     assert not _personal_keys_allowed(user_factory(superuser=True))
+
+
+def test_personal_key_tabs_partition_states_and_keep_ownership(client, user_factory):
+    user, other = user_factory(), user_factory()
+    active, _ = mcp_key(user)
+    expired, _ = mcp_key(user)
+    boundary, _ = mcp_key(user)
+    revoked, _ = mcp_key(user)
+    revoked.revoke(user)
+    foreign, _ = mcp_key(other)
+    service, _ = AccessToken.issue(
+        user=user,
+        kind=AccessTokenKind.SERVICE,
+        name="Other kind",
+        days=30,
+        allow_write=False,
+        created_by=user,
+    )
+    now = timezone.now()
+    AccessToken.objects.filter(pk=expired.pk).update(expires_at=now - timedelta(seconds=1))
+    AccessToken.objects.filter(pk=boundary.pk).update(expires_at=now)
+    client.force_login(user)
+    url = reverse("management:my-mcp-keys")
+    with patch("governance.management_views.access_tokens.timezone.now", return_value=now):
+        response = client.get(url)
+        assert response.context["selected_tab"] == "active"
+        assert [key.pk for key in response.context["page"]] == [active.pk]
+        inactive = client.get(url, {"tab": "inactive"})
+        assert {key.pk for key in inactive.context["page"]} == {expired.pk, boundary.pk, revoked.pk}
+        assert b"Expired" in inactive.content and b"Revoked" in inactive.content
+        assert reverse("management:my-mcp-key-revoke", args=[revoked.pk]).encode() not in inactive.content
+        assert client.get(url, {"tab": "unknown"}).context["selected_tab"] == "active"
+    for result in (response, inactive):
+        assert foreign.key_id.encode() not in result.content
+        assert service.key_id.encode() not in result.content
+
+
+def test_personal_keys_paginate_in_creation_order_with_stable_ties(client, user_factory):
+    from html import unescape
+    from re import findall
+    from urllib.parse import parse_qs, urlsplit
+
+    from core.list_filters import PAGE_SIZE
+
+    user = user_factory()
+    keys = [mcp_key(user)[0] for _ in range(PAGE_SIZE + 2)]
+    now = timezone.now()
+    # The oldest ID has the newest date; all remaining dates tie.
+    AccessToken.objects.filter(user=user).update(created_at=now - timedelta(days=2), expires_at=now)
+    AccessToken.objects.filter(pk=keys[0].pk).update(created_at=now - timedelta(days=1))
+    expected = [keys[0].pk, *[key.pk for key in reversed(keys[1:])]]
+    client.force_login(user)
+    url = reverse("management:my-mcp-keys")
+    response = client.get(url, {"tab": "inactive", "scope_unit": "all", "scope_mode": "subtree"})
+    page = response.context["page"]
+    assert page.paginator.per_page == 30
+    assert [key.pk for key in page] == expected[:PAGE_SIZE]
+    assert page.paginator.count == PAGE_SIZE + 2
+    links = [unescape(href) for href in findall(r'href="([^"]+)"', response.content.decode())]
+    next_link = next(href for href in links if parse_qs(urlsplit(href).query).get("page") == ["2"])
+    query = parse_qs(urlsplit(next_link).query)
+    assert query["tab"] == ["inactive"] and query["scope_unit"] == ["all"]
+    assert query["scope_mode"] == ["subtree"]
+    second = client.get(url + next_link)
+    assert [key.pk for key in second.context["page"]] == expected[PAGE_SIZE:]
+    tabs = second.content.decode().split('<nav class="ui-tabs', 1)[1].split("</nav>", 1)[0]
+    tab_links = findall(r'href="([^"]+)"', tabs)
+    assert len(tab_links) == 2
+    assert all("page" not in parse_qs(urlsplit(unescape(href)).query) for href in tab_links)
+    assert tabs.count('aria-current="page"') == 1
+    for candidate, expected_page in [("invalid", 1), ("999", 2), ("0", 2)]:
+        assert client.get(url, {"tab": "inactive", "page": candidate}).context["page"].number == expected_page
+
+
+@pytest.mark.parametrize(
+    "tab,message", [("active", b"No active keys."), ("inactive", b"No revoked or expired keys.")]
+)
+def test_personal_key_tabs_have_specific_empty_states(client, user_factory, tab, message):
+    client.force_login(user_factory())
+    response = client.get(reverse("management:my-mcp-keys"), {"tab": tab})
+    assert message in response.content
+    assert b'class="list-pagination' not in response.content
+
+
+def test_inactive_key_tab_does_not_bypass_issue_limit_and_returns_to_active(client, user_factory):
+    from tests.support.client import without_analysis
+
+    user = user_factory()
+    keys = [mcp_key(user)[0] for _ in range(5)]
+    client.force_login(user)
+    url = reverse("management:my-mcp-keys")
+    inactive_url = f"{url}?tab=inactive&page=2"
+    response = client.get(inactive_url)
+    assert response.context["at_limit"] and response.context["form"] is None
+    assert client.post(inactive_url, {"name": "too many", "days": 30}).status_code == 403
+    revoked = client.post(reverse("management:my-mcp-key-revoke", args=[keys[0].pk]))
+    assert without_analysis(revoked.url) == url
+    assert not client.get(inactive_url).context["at_limit"]
+    issued = client.post(inactive_url, {"name": "replacement", "days": 30})
+    assert issued.status_code == 200 and issued.context["back_url"] == url
+    assert AccessToken.objects.filter(user=user).active().count() == 5
 
 
 def test_people_who_issued_or_revoked_tokens_can_still_be_deleted(user_factory):

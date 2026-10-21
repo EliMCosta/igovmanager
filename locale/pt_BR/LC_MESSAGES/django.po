@@ -67908,6 +67908,22 @@ msgstr "Revogue a chave na hora se um dispositivo for perdido ou a chave tiver s
 msgid "Your keys"
 msgstr "Suas chaves"
 
+msgctxt "MCP keys"
+msgid "Active"
+msgstr "Ativas"
+
+msgid "Revoked and expired"
+msgstr "Revogadas e expiradas"
+
+msgid "No active keys."
+msgstr "Nenhuma chave ativa."
+
+msgid "No revoked or expired keys."
+msgstr "Nenhuma chave revogada ou expirada."
+
+msgid "Revoked and expired keys appear here."
+msgstr "As chaves revogadas e expiradas aparecem aqui."
+
 msgid "Revoke this key? Assistants using it lose access immediately."
 msgstr "Revogar esta chave? Os assistentes que a usam perdem o acesso imediatamente."
 
