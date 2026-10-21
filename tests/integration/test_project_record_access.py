@@ -1,16 +1,25 @@
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.core.exceptions import PermissionDenied
 from django.urls import reverse
+from django.utils import timezone
 
-from core.models import AccessRole, Capability, Notification, RoleAssignment
+from core.models import AccessRole, Capability, ModuleConfiguration, Notification, Role, RoleAssignment
 from tests.support.client import without_analysis, without_analysis_html
 from tests.support.project_workspace import project_setup as _fixture_project_setup
 from tests.support.project_workspace import task_for
-from work.models import ProjectMember
-from work.permissions import can_view_project_detail, can_view_task
+from work.forms import TaskForm
+from work.models import ManagementMembership, Program, ProjectMember
+from work.permissions import (
+    can_view_project_detail,
+    can_view_task,
+    project_queryset_for_user,
+    task_queryset_for_user,
+)
 from work.project_services import can_decide_change, change_deciders, decide_change, save_resource
-from work.services import transition_project
+from work.services import create_task, transition_project
 
 pytestmark = pytest.mark.django_db
 project_setup = _fixture_project_setup
@@ -115,6 +124,65 @@ def test_nonmember_approver_can_review_and_decide_only_changes(
     # Revoking approval removes the exception; project read alone never grants record access.
     role.capabilities.remove(Capability.objects.get(code="portfolio.projects.approve"))
     assert client.get(records_url).status_code == (403 if api else 404)
+
+
+def test_program_manager_reads_the_program_projects_but_creates_no_tasks_in_them(
+    project_setup, user_factory, client
+):
+    actor, project = project_setup
+    task = task_for(actor, project, "Team task")
+    reader_role = AccessRole.objects.create(code="PROGRAM_READER", name="Program reader")
+    reader_role.capabilities.add(
+        *Capability.objects.filter(
+            code__in=["portfolio.projects.read", "management.tasks.read", "portfolio.programs.read"]
+        )
+    )
+    overseer = user_factory(role=reader_role)
+    manager = user_factory(role=Role.PROJECT_MANAGER)
+    detail = reverse("management:project-detail", args=[project.pk])
+    assert not can_view_project_detail(overseer, project)
+
+    today = timezone.localdate()
+    for person in (overseer, manager):
+        program = Program.objects.create(
+            code=f"PRG-{person.pk}",
+            title="Program",
+            description="Grouped work",
+            objective="Deliver",
+            manager=person,
+            created_by=person,
+            planned_start=today,
+            planned_end=today + timedelta(days=90),
+        )
+        ManagementMembership.objects.create(program=program, project=project, created_by=person)
+
+    # The program's manager reads the project and its tasks, on the page and the API.
+    assert can_view_project_detail(overseer, project) and can_view_task(overseer, task)
+    assert project in project_queryset_for_user(overseer, detail=True)
+    assert project not in project_queryset_for_user(overseer, participant=True)
+    assert task in task_queryset_for_user(overseer)
+    client.force_login(overseer)
+    assert client.get(detail).context["detailed"]
+    assert client.get(f"/api/v1/portfolio/projects/{project.pk}/").status_code == 200
+
+    # Creating its tasks stays with who works in it, even holding task creation.
+    with pytest.raises(PermissionDenied):
+        create_task(actor=manager, project=project, assignee=manager, title="Program task")
+    client.force_login(manager)
+    assert client.get(reverse("management:project-task-create", args=[project.pk])).status_code == 403
+    assert project not in TaskForm(actor=manager).fields["project"].queryset
+    response = client.post(
+        "/api/v1/tasks/",
+        {"title": "Program task", "project": str(project.pk), "assignee": manager.pk},
+        content_type="application/json",
+    )
+    assert response.status_code in {400, 403}
+    assert not project.tasks.filter(title="Program task").exists()
+
+    # With programs switched off, the link gives nothing.
+    ModuleConfiguration.objects.create(disabled_keys=["ppm"])
+    assert not can_view_project_detail(overseer, project)
+    assert task not in task_queryset_for_user(overseer)
 
 
 def test_approver_in_other_unit_cannot_read_or_decide_changes(project_setup, user_factory, client, unit):

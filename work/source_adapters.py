@@ -335,6 +335,7 @@ def _project_team_q(user, grants):
     from django.db.models import Exists, OuterRef
 
     from .models import Project, ProjectMember
+    from .permissions import program_overseer_q
 
     project = OuterRef("project_id")
     team = (
@@ -343,6 +344,7 @@ def _project_team_q(user, grants):
         | Exists(ProjectMember.objects.filter(project_id=project, user=user))
         | Exists(Project.products.through.objects.filter(project_id=project, product__owner=user))
         | Exists(Project.services.through.objects.filter(project_id=project, service__owner=user))
+        | program_overseer_q(user)
     )
     readers = grants.scope_q(CapabilityCode.PROJECTS_MANAGE, "read", field="project__unit_id")
     return Q(project__isnull=False) & readers & team

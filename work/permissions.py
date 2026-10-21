@@ -19,6 +19,7 @@ from work.models import TaskStructure
 from .adapters import source_can_view, source_visibility_q
 from .models import (
     TERMINAL_TASK_STATUSES,
+    ManagementMembership,
     Project,
     ProjectStatus,
     Task,
@@ -92,22 +93,60 @@ def can_configure_project(user, project: Project) -> bool:
     return any(can_manage_project(user, project, action=action) for action in ("update", "assign", "execute"))
 
 
-def can_view_project_detail(user, project: Project) -> bool:
-    if not user.is_authenticated or not user.is_active:
-        return False
-    return bool(
-        has_action_capability(
+def _takes_part(user, project: Project) -> bool:
+    return (
+        user.pk in {project.created_by_id, project.manager_id}
+        # .all() reuses a list's prefetch; a project has few members.
+        or any(member.user_id == user.pk for member in project.memberships.all())
+        or is_portfolio_participant(user, project)
+    )
+
+
+def _ppm_enabled() -> bool:
+    from core.module_access import current_availability
+
+    return current_availability().enabled("ppm")
+
+
+def is_program_overseer(user, project: Project) -> bool:
+    """The manager of a program grouping the project reads it without taking part, while PPM is on."""
+    return (
+        ManagementMembership.objects.filter(project=project, program__manager=user).exists()
+        and _ppm_enabled()
+    )
+
+
+def _reads_projects(user, project: Project) -> bool:
+    return (
+        user.is_authenticated
+        and user.is_active
+        and has_action_capability(
             user,
             CapabilityCode.PROJECTS_MANAGE,
             "read",
             unit_id=_scope_value(project.unit_id),
         )
-        and (
-            user.pk in {project.created_by_id, project.manager_id}
-            # .all() reuses a list's prefetch; a project has few members.
-            or any(member.user_id == user.pk for member in project.memberships.all())
-            or is_portfolio_participant(user, project)
-        )
+    )
+
+
+def is_project_participant(user, project: Project) -> bool:
+    """Who works in the project (creates its tasks): creator, manager, members and portfolio item owners."""
+    return bool(_reads_projects(user, project) and _takes_part(user, project))
+
+
+def can_view_project_detail(user, project: Project) -> bool:
+    """Its participants, and the manager of a program grouping it, who only reads."""
+    return bool(
+        _reads_projects(user, project) and (_takes_part(user, project) or is_program_overseer(user, project))
+    )
+
+
+def program_overseer_q(user):
+    """SQL twin of is_program_overseer for the rows' project."""
+    if not _ppm_enabled():
+        return CapabilityGrants.NONE
+    return Exists(
+        ManagementMembership.objects.filter(project_id=OuterRef("project_id"), program__manager=user)
     )
 
 
@@ -148,23 +187,24 @@ def can_view_ppm(user, project: Project | None = None) -> bool:
     )
 
 
-def project_queryset_for_user(user, *, detail: bool = False) -> QuerySet[Project]:
+def project_queryset_for_user(user, *, detail: bool = False, participant: bool = False) -> QuerySet[Project]:
+    """``detail``: the projects ``user`` sees in detail; ``participant``: only those they work in."""
     queryset = Project.objects.select_related("unit", "manager")
+    detail = detail or participant
     if detail and (not user.is_authenticated or not user.is_active):
         return queryset.none()
     candidate = queryset.filter(CapabilityGrants(user).scope_q(CapabilityCode.PROJECTS_MANAGE, "read"))
     if detail:
-        visible = (
-            candidate.filter(
-                Q(created_by=user)
-                | Q(manager=user)
-                | Q(memberships__user=user)
-                | Q(products__owner=user)
-                | Q(services__owner=user)
-            )
-            .order_by()
-            .values("pk")
+        team = (
+            Q(created_by=user)
+            | Q(manager=user)
+            | Q(memberships__user=user)
+            | Q(products__owner=user)
+            | Q(services__owner=user)
         )
+        if not participant and _ppm_enabled():
+            team |= Q(management_memberships__program__manager=user)
+        visible = candidate.filter(team).order_by().values("pk")
         # Keep the outer queryset free of DISTINCT so callers can still lock
         # project rows with SELECT FOR UPDATE on PostgreSQL.
         return queryset.filter(pk__in=visible)
@@ -449,6 +489,7 @@ def can_view_task(user, task: Task) -> bool:
         task.project.manager_id == user.pk
         or task.project.memberships.filter(user=user).exists()
         or is_portfolio_participant(user, task.project)
+        or is_program_overseer(user, task.project)
     ):
         return True
     return can_claim_task(user, task)
@@ -594,6 +635,7 @@ def task_queryset_for_user(
                     project_id=OuterRef("project_id"), service__owner=user
                 )
             )
+            | program_overseer_q(user)
             | _claim_q(user, grants)
         )
         eligible = readable & participant

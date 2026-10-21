@@ -104,6 +104,7 @@ from .permissions import (
     can_view_project_detail,
     can_view_project_summary,
     can_view_task,
+    is_project_participant,
     project_queryset_for_user,
     task_pool_policy,
     task_queryset_for_user,
@@ -970,7 +971,7 @@ def assignee_options(user, params):
     project); the assignee options page and its API share it. Who may not create tasks is refused."""
     if not has_action_capability(user, CapabilityCode.TASKS_MANAGE, "create"):
         raise PermissionDenied
-    projects = project_queryset_for_user(user, detail=True)
+    projects = project_queryset_for_user(user, participant=True)
     project_id = selected_pk(projects, params.get("project"))
     return assignee_candidates(
         unit=params.get("unit"),
@@ -1001,7 +1002,7 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
     if project_pk:
         project = get_object_or_404(Project, pk=project_pk)
         if not (
-            can_view_project_detail(request.user, project)
+            is_project_participant(request.user, project)
             and has_action_capability(
                 request.user,
                 CapabilityCode.TASKS_MANAGE,

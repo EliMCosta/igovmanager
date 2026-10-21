@@ -67,8 +67,8 @@ from .permissions import (
     can_manage_project,
     can_manage_task,
     can_reassign_task,
-    can_view_project_detail,
     can_view_task,
+    is_project_participant,
     project_objective_queryset,
     user_meets_task_requirement,
 )
@@ -868,7 +868,8 @@ def _require_assignable(task: Task) -> None:
 
 
 def _can_create_task_for(actor, *, project, unit) -> bool:
-    if project and not can_view_project_detail(actor, project):
+    # Only who works in the project adds its tasks; a program's manager reads it.
+    if project and not is_project_participant(actor, project):
         return False
     return has_action_capability(
         actor,

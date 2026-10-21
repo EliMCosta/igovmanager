@@ -427,7 +427,8 @@ def test_project_detail_queryset_matches_object_permissions_without_per_project_
     ]
     ProjectMember.objects.create(project=projects[0], user=manager, unit=projects[0].unit, added_by=outsider)
     expected = {p.pk for p in projects if can_view_project_detail(manager, p)}
-    with django_assert_max_num_queries(2):
+    # Grants, the PPM module switch (program managers read their projects) and the list: none per project.
+    with django_assert_max_num_queries(3):
         actual = set(project_queryset_for_user(manager, detail=True).values_list("pk", flat=True))
     assert actual == expected == {projects[0].pk}
     manager.is_active = False

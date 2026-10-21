@@ -553,7 +553,7 @@ class TaskForm(StyledModelForm):
             self.initial.update(
                 {name: value for name, value in template.task_defaults().items() if value not in (None, "")}
             )
-        projects = project_queryset_for_user(actor, detail=True) if actor else Project.objects.none()
+        projects = project_queryset_for_user(actor, participant=True) if actor else Project.objects.none()
         self.fields["project"].queryset = projects.exclude(status__in=["COMPLETED", "CANCELLED"]).order_by(
             "code"
         )
