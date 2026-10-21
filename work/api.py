@@ -52,6 +52,7 @@ from .serializers import (
     TaskTemplateSerializer,
 )
 from .services import (
+    may_edit_task,
     TaskClaimConflict,
     add_attachment,
     add_checklist_item,
@@ -276,6 +277,8 @@ class TaskViewSet(viewsets.ModelViewSet):
     )
     def update(self, request, *args, **kwargs):
         task = self.get_object()
+        if not may_edit_task(request.user, task):
+            raise PermissionDenied(gettext("You cannot edit this task."))
         serializer = self.get_serializer(task, data=request.data, partial=kwargs.get("partial", False))
         serializer.is_valid(raise_exception=True)
         task = _run(update_task, actor=request.user, task=task, **serializer.validated_data)

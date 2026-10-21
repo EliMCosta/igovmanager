@@ -649,3 +649,24 @@ def test_a_task_outside_projects_lists_its_moves_with_reasons(client, unit, user
     assert moves["BLOCKED"]["reason_required"] and "TODO" not in moves  # its current status
     task.refresh_from_db()
     assert task.status == "TODO"  # trying the moves changed nothing
+
+
+def test_an_edit_by_someone_who_cannot_edit_is_refused_before_its_data_is_checked(client, unit, user_factory):
+    from work.models import TaskFollower
+
+    owner = user_factory(role=None)
+    grant_work_management(owner, unit=unit)
+    task = create_task(actor=owner, title="Owned work", unit=unit, assignee=owner)
+    reader = user_factory(role=Role.VIEWER)
+    TaskFollower.objects.create(task=task, user=reader)  # following lets the reader see the task
+    client.force_login(reader)
+    assert client.get(f"/api/v1/tasks/{task.pk}/").status_code == 200
+    response = client.patch(
+        f"/api/v1/tasks/{task.pk}/", {"due_date": "not a date"}, content_type="application/json"
+    )
+    assert response.status_code == 403
+    client.force_login(owner)
+    response = client.patch(
+        f"/api/v1/tasks/{task.pk}/", {"due_date": "not a date"}, content_type="application/json"
+    )
+    assert response.status_code == 400

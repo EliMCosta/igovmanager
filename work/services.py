@@ -1069,6 +1069,20 @@ def create_task(
 
 
 @transaction.atomic
+def may_edit_task(actor, task: Task) -> bool:
+    """Whether update_task lets ``actor`` make some edit to ``task``: its custom values as executor, a process
+    step's dates as project manager, or its fields with edit permission. Asked before validating an edit, so
+    a refused person learns that first rather than how to correct data they may not change."""
+    if can_execute_task(actor, task):
+        return True
+    if task.source_managed and can_plan_source_dates(actor, task):
+        return True
+    self_owned = task.project_id is None and task.created_by_id == actor.pk and task.assignee_id == actor.pk
+    return has_action_capability(
+        actor, CapabilityCode.TASKS_MANAGE, "update", unit_id=_scope_value(task.unit_id)
+    ) and (self_owned or can_manage_task(actor, task))
+
+
 def update_task(*, actor, task: Task, **changes) -> Task:
     lock_graph()
     task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
