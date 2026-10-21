@@ -14,14 +14,16 @@ from core.models import GovernanceSettings, Notification, OrganizationUnit, Role
 from governance.bpms_models import ProcessInstance
 from governance.models import Contract
 from governance.services import bpms_plan
-from governance.services.bpm_steps import xml_from_steps
 from governance.services.contracts import close_contract
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
-from tests.support.bpms import adopt, run_jobs
+from tests.support.bpms import run_jobs
 from tests.support.builtin import builtin
 from tests.support.contracts import contract as _fixture_contract
 from tests.support.contracts import supplier as supplier
+from tests.support.flows import RENEWAL, STEPS, install, start, step
+from tests.support.flows import renewal as _fixture_renewal
+from tests.support.flows import serving as _fixture_serving
 from work import flows
 from work.flow_models import FlowRunState, ScheduleStatus
 from work.flow_types import get_flow_type
@@ -30,64 +32,13 @@ from work.project_services import WorkCalendar
 from work.services import transition_task
 
 actors, process, contract = _fixture_actors, _fixture_process, _fixture_contract
+renewal, serving = _fixture_renewal, _fixture_serving
 pytestmark = pytest.mark.django_db
-RENEWAL = "contract-renewal"
-
-
-def step(code, name, predecessors, duration, performer="starter", **extra):
-    return {
-        "code": code,
-        "name": name,
-        "performer": performer,
-        "duration": duration,
-        "predecessors": predecessors,
-        **extra,
-    }
-
-
-# Consult (2 days), then Report (3 days), then Authorization after both (1 day): 6 working days, 2 of margin.
-STEPS = [
-    step("Step_1", "Consult the contractor", [], 2),
-    step("Step_2", "Report", ["Step_1"], 3),
-    step("Step_3", "Authorization", ["Step_1", "Step_2"], 1),
-]
-
-
-def install(actors, process, kind, steps, margin=2):
-    """``steps`` published on ``process``, the default process of ``kind``."""
-    xml = xml_from_steps(steps, [], process_code=process.code, name=process.name, frame={"margin": margin})
-    adopt(actors, process, xml)
-    process.flow_type, process.default_for_flow_type = kind, True
-    process.save(update_fields=["flow_type", "default_for_flow_type"])
-    return process
 
 
 @pytest.fixture
 def manager(user_factory, unit):
     return user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
-
-
-@pytest.fixture
-def serving(actors, process):
-    """The process contract renewals run by default: its steps are performed by who starts the flow."""
-    return install(actors, process, RENEWAL, STEPS)
-
-
-@pytest.fixture
-def renewal(contract):
-    # Inside the renewal window, after a "Renew" decision: the flow may start.
-    Contract.objects.filter(pk=contract.pk).update(
-        current_end_date=timezone.localdate() + timedelta(days=60), renewal_decision="RENEW"
-    )
-    contract.refresh_from_db()
-    return contract
-
-
-def start(actor, subject, kind=RENEWAL, **options):
-    instance = flows.start_run(actor=actor, flow_type_code=kind, subject=subject, **options)
-    run_jobs()
-    instance.refresh_from_db()
-    return instance
 
 
 def tasks(instance):

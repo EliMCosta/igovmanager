@@ -6,7 +6,7 @@ from django.utils import timezone
 from core.models import Role
 from governance.models import GuidingDocumentRevision, InstitutionalIndicatorTarget
 from governance.services.guiding_documents import approve_revision, revision_content_hash, submit_revision
-from tests.integration import test_institutional_indicator_targets as institutional
+from tests.support import institutional_targets as institutional
 
 pei = institutional.pei
 oei = institutional.oei
@@ -18,7 +18,7 @@ def test_upgrade_preserves_a_submitted_legacy_hash(pei, oei, user_factory):
     identity, version = oei
     InstitutionalIndicatorTarget.objects.create(
         institutional_objective_version=version,
-        indicator=institutional._institutional_indicator(identity, manager),
+        indicator=institutional.institutional_indicator(identity, manager),
         fiscal_year=timezone.localdate().year,
         target_value=90,
         baseline_value=20,
@@ -62,7 +62,7 @@ def test_live_measurement_uniqueness_survives_concurrent_inserts(pei, oei):
 
     _, _, manager = pei
     identity, _ = oei
-    indicator = institutional._institutional_indicator(identity, manager)
+    indicator = institutional.institutional_indicator(identity, manager)
     barrier = Barrier(2)
     today = timezone.localdate()
 

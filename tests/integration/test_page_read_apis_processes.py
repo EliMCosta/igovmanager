@@ -9,11 +9,15 @@ from core.models import Role
 from governance import process_reference as reference
 from governance.bpms_models import ProcessConnector
 from governance.process_links import documentation_allowed
-from tests.integration.test_flows import RENEWAL, renewal, serving, start  # noqa: F401 (fixtures)
 from tests.support.access_tokens import mcp_key, rpc
 from tests.support.bpm import actors, process  # noqa: F401 (fixtures)
 from tests.support.contracts import contract, supplier  # noqa: F401 (fixtures)
+from tests.support.flows import RENEWAL, start
+from tests.support.flows import renewal as _fixture_renewal
+from tests.support.flows import serving as _fixture_serving
 from work.flow_views import filter_flow_runs
+
+renewal, serving = _fixture_renewal, _fixture_serving
 
 pytestmark = pytest.mark.django_db
 
