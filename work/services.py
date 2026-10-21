@@ -229,6 +229,12 @@ def _require_task_editor(actor, task: Task, *, action: str = "update") -> None:
         raise PermissionDenied(gettext("You can't change this task."))
 
 
+def _require_task_worker(actor, task: Task) -> None:
+    """Checking off and commenting are part of executing: the person who executes the task may do them."""
+    if task.is_terminal or not can_execute_task(actor, task):
+        _require_task_editor(actor, task)
+
+
 def _set_project_portfolio(actor, project, name, items):
     from .catalog_links import module_enabled
 
@@ -1741,7 +1747,7 @@ def add_checklist_item(*, actor, task: Task, title: str) -> TaskChecklistItem:
 def toggle_checklist_item(*, actor, item: TaskChecklistItem) -> TaskChecklistItem:
     lock_graph()
     item = TaskChecklistItem.objects.select_for_update().select_related("task").get(pk=item.pk)
-    _require_task_editor(actor, item.task)
+    _require_task_worker(actor, item.task)
     if item.completed_at:
         item.completed_at = None
         item.completed_by = None
@@ -1822,7 +1828,7 @@ def set_checklist_item_not_applicable(
 ) -> TaskChecklistItem:
     lock_graph()
     item = TaskChecklistItem.objects.select_for_update().select_related("task").get(pk=item.pk)
-    _require_task_editor(actor, item.task)
+    _require_task_worker(actor, item.task)
     if not_applicable:
         reason = reason.strip()
         if not reason:
@@ -1856,7 +1862,7 @@ def add_comment(*, actor, task: Task, body: str) -> TaskComment:
     lock_graph()
     task = Task.objects.select_for_update().get(pk=task.pk)
     _require_task_access(actor, task)
-    if not has_action_capability(
+    if not can_execute_task(actor, task) and not has_action_capability(
         actor,
         CapabilityCode.TASKS_MANAGE,
         "create",

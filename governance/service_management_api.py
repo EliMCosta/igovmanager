@@ -6,6 +6,8 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import decorators, mixins, permissions, response, serializers, viewsets
 
 from core.models import CapabilityCode, OrganizationUnit
@@ -240,6 +242,12 @@ class ManagedViewSet(
             return self.serializer_class.Meta.model.objects.none()
         return services.visible(self.request.user, self.serializer_class.Meta.model)
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("period_start", OpenApiTypes.DATETIME, required=True),
+            OpenApiParameter("period_end", OpenApiTypes.DATETIME, required=True),
+        ]
+    )
     @decorators.action(detail=False, methods=["get"], url_path="coverage")
     def coverage(self, request):
         from governance.services.service_outcomes import agreement_coverage

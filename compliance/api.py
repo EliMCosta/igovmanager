@@ -7,7 +7,8 @@ from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils.http import content_disposition_header
 from django.utils.translation import gettext
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view, inline_serializer
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -177,6 +178,7 @@ class CatalogReleaseViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSe
     serializer_class = CatalogReleaseSerializer
 
 
+@extend_schema_view(list=extend_schema(parameters=[OpenApiParameter("release", OpenApiTypes.UUID)]))
 class DomainViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
     queryset = SCFDomain.objects.all()
     serializer_class = DomainSerializer
@@ -188,6 +190,15 @@ class DomainViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
         return queryset
 
 
+@extend_schema_view(
+    list=extend_schema(
+        parameters=[
+            OpenApiParameter("release", OpenApiTypes.UUID),
+            OpenApiParameter("domain", str),
+            OpenApiParameter("q", str, description="Code or title contains"),
+        ]
+    )
+)
 class ControlViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
     queryset = SCFControl.objects.all()
     serializer_class = ControlSerializer
@@ -208,6 +219,7 @@ class ControlViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
         return queryset
 
 
+@extend_schema_view(list=extend_schema(parameters=[OpenApiParameter("release", OpenApiTypes.UUID)]))
 class ReferenceSourceViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
     queryset = SCFReferenceSource.objects.all()
     serializer_class = ReferenceSourceSerializer
@@ -270,6 +282,17 @@ class ProgramViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
             raise PermissionDenied
         instance.delete()
 
+    @extend_schema(
+        request=inline_serializer(
+            "BaselineAdoptInput",
+            {
+                "release": serializers.UUIDField(),
+                "parent_revision": serializers.UUIDField(required=False),
+                "notes": serializers.CharField(required=False),
+                "semver": serializers.CharField(max_length=80),
+            },
+        )
+    )
     @action(detail=True, methods=["post"])
     def adopt(self, request, pk=None):
         program = self.get_object()
@@ -964,6 +987,7 @@ class ExternalAuditDiligenceViewSet(
             _translate_validation(exc)
         return Response(self.get_serializer(diligence).data, status=status.HTTP_201_CREATED)
 
+    @extend_schema(request=FindingResponseInputSerializer)
     @action(detail=True, methods=["post"])
     def respond(self, request, pk=None):
         serializer = FindingResponseInputSerializer(data=request.data)
@@ -982,6 +1006,7 @@ class ExternalAuditDiligenceViewSet(
             status=status.HTTP_201_CREATED,
         )
 
+    @extend_schema(request=ReviewSerializer)
     @action(detail=True, methods=["post"])
     def close(self, request, pk=None):
         serializer = ReviewSerializer(data=request.data)
@@ -1091,6 +1116,7 @@ class ExternalAuditDiligenceResponseViewSet(
     def return_item(self, request, pk=None):
         return self._review(request, False)
 
+    @extend_schema(request=FindingResponseSendSerializer)
     @action(detail=True, methods=["post"])
     def send(self, request, pk=None):
         serializer = FindingResponseSendSerializer(data=request.data)
@@ -1197,6 +1223,7 @@ class ExternalAuditReportViewSet(
             _translate_validation(exc)
         return Response(self.get_serializer(report).data, status=status.HTTP_201_CREATED)
 
+    @extend_schema(request=ExternalFindingInputSerializer)
     @action(detail=True, methods=["get", "post"])
     def findings(self, request, pk=None):
         report = self.get_object()
@@ -1323,6 +1350,7 @@ class FindingViewSet(
             reason=gettext("Responsible and deadlines of the updated finding."),
         )
 
+    @extend_schema(request=FindingResponseInputSerializer)
     @action(detail=True, methods=["post"])
     def respond(self, request, pk=None):
         serializer = FindingResponseInputSerializer(data=request.data)
@@ -1421,6 +1449,7 @@ class FindingResponseViewSet(
     def return_item(self, request, pk=None):
         return self._review(request, False)
 
+    @extend_schema(request=FindingResponseSendSerializer)
     @action(detail=True, methods=["post"])
     def send(self, request, pk=None):
         serializer = FindingResponseSendSerializer(data=request.data)
@@ -1543,6 +1572,7 @@ class ExceptionViewSet(
     def reject(self, request, pk=None):
         return self._decide(request, False)
 
+    @extend_schema(request=ReviewSerializer)
     @action(detail=True, methods=["post"])
     def revoke(self, request, pk=None):
         serializer = ReviewSerializer(data=request.data)
@@ -1622,6 +1652,7 @@ class CatalogImportViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet
         if not can_import_catalog(request.user):
             raise PermissionDenied
 
+    @extend_schema(request={"multipart/form-data": CatalogUploadSerializer})
     @action(detail=False, methods=["post"], parser_classes=[MultiPartParser, FormParser])
     def upload(self, request):
         serializer = CatalogUploadSerializer(data=request.data)

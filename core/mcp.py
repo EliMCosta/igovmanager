@@ -77,7 +77,10 @@ TOOLS = (
     {
         "name": "get",
         "title": "Read records",
-        "description": "Read a collection or a record. Lists accept filters, search and page in the query.",
+        "description": (
+            "Read a collection or a record. Lists accept page and the filters describe_collection lists "
+            "for the path; others are ignored, and the result names them."
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -142,6 +145,27 @@ def _api_path(path: str) -> str:
     return full
 
 
+def _schema_operation(path: str, method: str) -> dict | None:
+    """The OpenAPI operation for a concrete API path, e.g. /api/v1/tasks/<id>/ for /api/v1/tasks/{id}/."""
+    paths = _schema(get_language())["paths"]
+    # A static segment wins over a placeholder: /tasks/choices/ before /tasks/{id}/.
+    for template in sorted(paths, key=lambda template: template.count("{")):
+        operations = paths[template]
+        pattern = re.sub(r"\\\{[^}]*\\\}", "[^/]+", re.escape(template))
+        if method in operations and re.fullmatch(pattern, path):
+            return operations[method]
+    return None
+
+
+def _ignored_query(path: str, query: dict) -> list[str]:
+    """Query parameters the path does not declare: the API ignores them, so say so instead of filtering."""
+    operation = _schema_operation(path, "get")
+    if operation is None:
+        return []
+    declared = {parameter["name"] for parameter in operation.get("parameters", []) if parameter["in"] == "query"}
+    return sorted(set(query) - declared - {"format"})
+
+
 def _call_api(request, method: str, path: str, *, query=None, data=None) -> dict:
     body = json.dumps(data).encode() if data is not None else b""
     environ = {
@@ -180,13 +204,17 @@ def _call_api(request, method: str, path: str, *, query=None, data=None) -> dict
     }
 
 
-def _describe(collection: str, path: str = "") -> dict:
+def _describe(collection: str, path: str = "", *, allow_write: bool = False) -> dict:
     prefix = _api_path(collection)
     schema = _schema(get_language())
+    # Only what this key can call: never DELETE, and writes only with Allow changes.
+    methods = {"get", "post", "put", "patch"} if allow_write else {"get"}
     paths = {
-        key: operations
+        key: kept
         for key, operations in schema["paths"].items()
-        if key.startswith(prefix) and (not path or key == path)
+        if key.startswith(prefix)
+        and (not path or key == path)
+        and (kept := {method: operation for method, operation in operations.items() if method in methods})
     }
     if not paths:
         raise ToolError(gettext("Unknown collection. Call list_collections for the available paths."))
@@ -217,6 +245,19 @@ def _describe(collection: str, path: str = "") -> dict:
     return {"content": [{"type": "text", "text": text}], "isError": False}
 
 
+def _collections(request) -> dict:
+    """The API index without the collections MCP always refuses."""
+    result = _call_api(request, "GET", API_PREFIX)
+    status, _, body = result["content"][0]["text"].partition("\n")
+    if not result["isError"]:
+        index = json.loads(body)
+        reachable = {
+            name: url for name, url in index.items() if not f"{API_PREFIX}{name}/".startswith(MCP_DENIED_API_PREFIXES)
+        }
+        result["content"][0]["text"] = f"{status}\n{json.dumps(reachable)}"
+    return result
+
+
 def _tools(token) -> list[dict]:
     return [tool for tool in TOOLS if tool["name"] != "write" or token.allow_write]
 
@@ -227,14 +268,21 @@ def _call_tool(request, name: str, arguments: dict) -> dict:
         raise LookupError(name)
     try:
         if name == "list_collections":
-            return _call_api(request, "GET", API_PREFIX)
+            return _collections(request)
         if name == "describe_collection":
-            return _describe(arguments.get("collection", ""), str(arguments.get("path") or ""))
+            return _describe(
+                arguments.get("collection", ""), str(arguments.get("path") or ""), allow_write=token.allow_write
+            )
         query = arguments.get("query") or {}
         if not isinstance(query, dict):
             raise ToolError(gettext("The query must be an object."))
         if name == "get":
-            return _call_api(request, "GET", _api_path(arguments.get("path", "")), query=query)
+            path = _api_path(arguments.get("path", ""))
+            result = _call_api(request, "GET", path, query=query)
+            if ignored := _ignored_query(path, query):
+                note = gettext("Ignored query parameters, not filters of this path: {names}.")
+                result["content"].append({"type": "text", "text": note.format(names=", ".join(ignored))})
+            return result
         method = arguments.get("method")
         data = arguments.get("data") or {}
         if method not in {"POST", "PATCH", "PUT"} or not isinstance(data, dict):

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext
+from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from compliance.models import (
@@ -871,6 +872,7 @@ class CatalogUploadSerializer(serializers.Serializer):
     file = serializers.FileField()
 
 
+@extend_schema_serializer(component_name="ComplianceReviewInput")
 class ReviewSerializer(serializers.Serializer):
     notes = serializers.CharField(required=False, allow_blank=True)
 

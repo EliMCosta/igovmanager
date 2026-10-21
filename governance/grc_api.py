@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import decorators, response, serializers, viewsets
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -220,6 +221,7 @@ class GRCReportViewSet(viewsets.ModelViewSet):
             raise PermissionDenied
         serializer.save()
 
+    @extend_schema(parameters=[OpenApiParameter("kind", str, description="Report kind; RISKS by default")])
     @decorators.action(detail=False, methods=["get"])
     def columns(self, request):
         try:
@@ -270,6 +272,7 @@ class GRCReportViewSet(viewsets.ModelViewSet):
             raise ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(item).data, status=201)
 
+    @extend_schema(parameters=[OpenApiParameter("format", str, description="PDF by default")])
     @decorators.action(detail=True, methods=["get"])
     def file(self, request, pk=None):
         return grc_views.report_download(

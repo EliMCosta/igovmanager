@@ -350,3 +350,13 @@ def test_roles_and_capabilities_have_explicit_scoped_checks(unit, other_unit, us
     assert not has_any_capability(architect, Role.SERVICE_ARCHITECT, unit_id=str(unit.pk))
     assert not has_any_capability(architect, "portfolio.services.read", unit_id=str(other_unit.pk))
     assert not has_any_capability(architect, "portfolio.services.read", unit_id="")
+
+
+@pytest.mark.django_db
+def test_unknown_api_path_answers_with_the_json_error_envelope(client, user_factory):
+    client.force_login(user_factory())
+    response = client.get("/api/v1/no-such-collection/")
+    assert response.status_code == 404
+    assert response["Content-Type"] == "application/json"
+    assert response.json()["error"]["status"] == 404
+    assert client.get("/manage/no-such-page/").headers["Content-Type"].startswith("text/html")

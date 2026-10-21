@@ -239,9 +239,23 @@ def health(request):
     return ready(request)
 
 
+def _api_error(request: HttpRequest, status: int, detail: str) -> HttpResponse | None:
+    """API clients get the API's JSON error envelope (core.api.exception_handler), not an HTML page."""
+    from .models import API_PREFIX
+
+    if not request.path.startswith(API_PREFIX):
+        return None
+    payload = {"status": status, "detail": detail, "request_id": str(getattr(request, "request_id", ""))}
+    return JsonResponse({"error": payload}, status=status)
+
+
 def error_403(request: HttpRequest, exception=None) -> HttpResponse:
     from core.module_access import ModuleDisabled
 
+    if response := _api_error(
+        request, 403, str(exception or "") or gettext("You do not have permission to perform this action.")
+    ):
+        return response
     if isinstance(exception, ModuleDisabled):
         return render(request, "management/module_disabled.html", {"message": str(exception)}, status=403)
     reason = str(exception) if exception else ""
@@ -251,6 +265,8 @@ def error_403(request: HttpRequest, exception=None) -> HttpResponse:
 
 
 def error_404(request: HttpRequest, exception=None) -> HttpResponse:
+    if response := _api_error(request, 404, gettext("Not found.")):
+        return response
     # Like 403s, a signed-in user keeps the management menu instead of landing in the public portal.
     if request.path.startswith("/manage/") and request.user.is_authenticated:
         return render(request, "management/not_found.html", status=404)
@@ -260,6 +276,8 @@ def error_404(request: HttpRequest, exception=None) -> HttpResponse:
 def error_500(request: HttpRequest) -> HttpResponse:
     # Avoid database-backed context processors while handling a possible database failure.
     request_id = getattr(request, "request_id", "")
+    if response := _api_error(request, 500, gettext("A server error occurred.")):
+        return response
     return HttpResponse(get_template("500.html").render({"request_id": request_id}), status=500)
 
 

@@ -582,3 +582,50 @@ def test_closed_pool_messages_name_the_pool_and_who_configures_it(client, unit, 
     detail = " ".join(client.get(reverse("management:task-detail", args=[task.pk])).content.decode().split())
     assert f"in the pool {label}" in detail
     assert "an administrator under Settings → Task pool policies" in detail
+
+
+def test_execute_only_assignee_completes_checklist_comments_and_finishes(client, unit, user_factory):
+    from django.core.exceptions import PermissionDenied
+
+    from core.models import AccessRole, Capability, RoleAssignment
+    from work.services import (
+        add_checklist_item,
+        add_comment,
+        set_checklist_item_not_applicable,
+        toggle_checklist_item,
+        transition_task,
+    )
+
+    manager = user_factory(role=None)
+    grant_work_management(manager, unit=unit)
+    role = AccessRole.objects.create(code="TASK_EXECUTOR", name="Task executor")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in={"management.tasks.read", "management.tasks.execute"})
+    )
+    executor, bystander = user_factory(role=None), user_factory(role=None)
+    for person in (executor, bystander):
+        RoleAssignment.objects.create(user=person, role=role, unit=unit)
+    task = create_task(actor=manager, title="Executor work", unit=unit, assignee=executor)
+    done_item = add_checklist_item(actor=manager, task=task, title="Do it")
+    skipped_item = add_checklist_item(actor=manager, task=task, title="Skip it")
+
+    with pytest.raises(PermissionDenied):
+        toggle_checklist_item(actor=bystander, item=done_item)
+    with pytest.raises(PermissionDenied):
+        add_comment(actor=bystander, task=task, body="Not my task")
+
+    task = transition_task(actor=executor, task=task, action="start")
+    client.force_login(executor)
+    page = client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
+    assert reverse("management:task-checklist-toggle", args=[task.pk, done_item.pk]) in page
+    assert reverse("management:task-checklist-remove", args=[task.pk, done_item.pk]) not in page
+    assert reverse("management:task-comment", args=[task.pk]) in page
+    toggle_checklist_item(actor=executor, item=done_item)
+    set_checklist_item_not_applicable(
+        actor=executor, item=skipped_item, not_applicable=True, reason="Not needed"
+    )
+    add_comment(actor=executor, task=task, body="Done and checked")
+    with pytest.raises(PermissionDenied):
+        add_checklist_item(actor=executor, task=task, title="Executors don't plan")
+    task = transition_task(actor=executor, task=task, action="done")
+    assert task.status == "DONE"

@@ -48,3 +48,22 @@ def test_schema_has_distinct_domain_components_and_complete_project_review_types
             "format": "uuid",
             "nullable": True,
         }
+
+
+def test_action_request_bodies_describe_their_input_serializers():
+    output = StringIO()
+    call_command("spectacular", format="openapi-json", validate=True, fail_on_warn=True, stdout=output)
+    schema = json.loads(output.getvalue())
+    components = schema["components"]["schemas"]
+
+    def body(path):
+        content = schema["paths"][path]["post"]["requestBody"]["content"]
+        reference = (content.get("application/json") or content["multipart/form-data"])["schema"]["$ref"]
+        return set(components[reference.rsplit("/", 1)[1]]["properties"])
+
+    assert body("/api/v1/tasks/{id}/comments/") == {"body"}
+    assert body("/api/v1/tasks/{id}/checklist/") == {"title"}
+    assert body("/api/v1/tasks/{id}/checklist/{item_pk}/not-applicable/") >= {"not_applicable", "reason"}
+    assert body("/api/v1/management/compliance/findings/{id}/respond/") == {"semver", "response_text"}
+    assert body("/api/v1/management/compliance/diligences/{id}/respond/") == {"semver", "response_text"}
+    assert {"release", "semver"} <= body("/api/v1/management/compliance/programs/{id}/adopt/")

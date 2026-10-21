@@ -288,6 +288,7 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "ENUM_NAME_OVERRIDES": {
         "PlanningExecutionLinkOperationEnum": ["link", "remove"],
+        "ChecklistMoveDirectionEnum": ["up", "down"],
         "AcquisitionLimitStateEnum": "governance.acquisition_models.LimitState.choices",
         "AcquisitionOperationStatusEnum": "governance.acquisition_models.ACQUISITION_OPERATION_STATUSES",
         "AcquisitionNatureEnum": "governance.acquisition_models.AcquisitionNature.choices",

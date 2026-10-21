@@ -54,6 +54,8 @@ def test_queries_filter_order_and_reject_unknown_fields(project_setup, client): 
     for bad in ("password = x", "status =", "due < yesterday", "(status = TODO", "title = a ORDER BY nope"):
         with pytest.raises(ValidationError):
             compile_query(bad, actor)
+    with pytest.raises(ValidationError, match='title ~ "docs"'):
+        compile_query("title:docs", actor)
 
     client.force_login(actor)
     url = reverse("management:task-list")

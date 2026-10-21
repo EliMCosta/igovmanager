@@ -72181,3 +72181,19 @@ msgstr "Planos de TI aprovados, com escopo e período de vigência."
 
 msgid "What the organization publishes about how it governs ICT."
 msgstr "O que a organização publica sobre como governa a TIC."
+
+msgid "Not found."
+msgstr "Não encontrado."
+
+msgid "A server error occurred."
+msgstr "Um erro de servidor ocorreu."
+
+msgid "You do not have permission to perform this action."
+msgstr "Você não tem permissão para executar essa ação."
+
+msgid "Ignored query parameters, not filters of this path: {names}."
+msgstr "Parâmetros de consulta ignorados, que não são filtros deste caminho: {names}."
+
+#, python-format
+msgid "Separate the field from its value with an operator, as in %(example)s."
+msgstr "Separe o campo do valor com um operador, como em %(example)s."

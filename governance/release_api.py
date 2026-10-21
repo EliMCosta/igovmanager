@@ -10,7 +10,8 @@ from django.db.models import Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -584,7 +585,9 @@ class VersionViewSet(ReleaseResourceViewSet):
     def graph(self, request, pk=None):
         return Response(services.version_graph(actor=request.user, version=self.get_object()))
 
-    @extend_schema(responses=VersionComparisonSerializer)
+    @extend_schema(
+        responses=VersionComparisonSerializer, parameters=[OpenApiParameter("other", OpenApiTypes.UUID)]
+    )
     @action(detail=True, methods=["get"])
     def compare(self, request, pk=None):
         current = self.get_object()

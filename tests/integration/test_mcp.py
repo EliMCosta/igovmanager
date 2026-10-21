@@ -93,3 +93,23 @@ def test_kill_switch_origin_and_transport_rules(client, user_factory):
     assert client.post(reverse("mcp"), "{}", content_type="application/json").status_code == 401
     GovernanceSettings.objects.filter(singleton=1).update(mcp_enabled=False)
     assert rpc(client, raw, "ping").status_code == 403
+
+
+def test_tools_offer_only_what_the_key_can_reach(client, user_factory):
+    user = user_factory(role=Role.CONTRACT_MANAGER)
+    _key, reader = mcp_key(user)
+    _key, writer = mcp_key(user, allow_write=True)
+    index = json.loads(call(client, reader, "list_collections")["content"][0]["text"].partition("\n")[2])
+    assert "portfolio/suppliers" in index
+    assert not any(name.startswith(("settings/", "integrations/")) for name in index)
+
+    def methods(raw):
+        text = call(client, raw, "describe_collection", collection="portfolio/suppliers")["content"][0]["text"]
+        return {method for operations in json.loads(text)["paths"].values() for method in operations}
+
+    assert methods(reader) == {"get"}
+    assert methods(writer) >= {"get", "post"} and "delete" not in methods(writer)
+
+    filtered = call(client, reader, "get", path="portfolio/suppliers", query={"page": 1, "colour": "blue"})
+    assert len(filtered["content"]) == 2 and "colour" in filtered["content"][1]["text"]
+    assert len(call(client, reader, "get", path="portfolio/suppliers", query={"page": 1})["content"]) == 1

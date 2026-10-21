@@ -4,7 +4,8 @@ from django.db.models import F, Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import decorators, mixins, permissions, response, serializers, viewsets
 
 from governance.acquisition_models import (
@@ -178,6 +179,7 @@ class ProfileViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, ReadViewS
     serializer_class = AcquisitionProfileSerializer
 
 
+@extend_schema_view(list=extend_schema(parameters=[OpenApiParameter("catalog", OpenApiTypes.UUID)]))
 class VersionViewSet(ReadViewSet):
     queryset = AcquisitionCatalogVersion.objects.select_related("catalog")
     serializer_class = AcquisitionVersionSerializer
@@ -454,6 +456,16 @@ class AcquisitionReversalCommand(serializers.Serializer):
     request_key = serializers.UUIDField()
 
 
+@extend_schema_view(
+    list=extend_schema(
+        parameters=[
+            OpenApiParameter("q", str, description="Description or original item contains"),
+            *(OpenApiParameter(key, OpenApiTypes.UUID) for key in ("contract", "action", "need", "lot")),
+            OpenApiParameter("view", str),
+            OpenApiParameter("history", str, description="1 includes past versions"),
+        ]
+    )
+)
 class ItemViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, ReadViewSet):
     queryset = AcquisitionItem.objects.all()
     serializer_class = AcquisitionItemSerializer
@@ -487,7 +499,7 @@ class ItemViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, ReadViewSet)
             else queryset
         )
 
-    @extend_schema(responses=dict)
+    @extend_schema(responses=dict, parameters=[OpenApiParameter("view", str)])
     @decorators.action(detail=False, methods=["get"], url_path="totals")
     def totals(self, request):
         return response.Response(
@@ -550,7 +562,9 @@ class ItemViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, ReadViewSet)
         result = run(execution.reverse, request.user, item, original, values)
         return response.Response({"id": str(result.pk)}, status=201)
 
-    @extend_schema(responses=dict)
+    @extend_schema(
+        responses=dict, parameters=[OpenApiParameter("kind", str, description="consumptions by default")]
+    )
     @decorators.action(detail=True, methods=["get"], url_path="execution-history")
     def execution_history(self, request, pk=None):
         item = self.get_object()
@@ -574,6 +588,15 @@ class ItemViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, ReadViewSet)
         )
 
 
+@extend_schema_view(
+    list=extend_schema(
+        parameters=[
+            OpenApiParameter("version", OpenApiTypes.UUID),
+            OpenApiParameter("acquisition", OpenApiTypes.UUID),
+            OpenApiParameter("result", str),
+        ]
+    )
+)
 class CompatibilityViewSet(ReadViewSet):
     queryset = AcquisitionCompatibility.objects.order_by("-updated_at", "pk")
     serializer_class = AcquisitionCompatibilitySerializer

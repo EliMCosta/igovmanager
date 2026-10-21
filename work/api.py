@@ -162,6 +162,7 @@ class ProjectViewSet(
     def destroy(self, request, *args, **kwargs):
         raise MethodNotAllowed("DELETE")
 
+    @extend_schema(request=ProjectMemberSerializer)
     @action(detail=True, methods=["post"], url_path="team")
     def add_member(self, request, pk=None):
         project = self.get_object()
@@ -295,6 +296,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             raise ValidationError(_validation_detail(exc)) from exc
         return Response(self.get_serializer(task).data)
 
+    @extend_schema(request=AssignmentInputSerializer)
     @action(detail=True, methods=["post"])
     def assign(self, request, pk=None):
         payload = AssignmentInputSerializer(data=request.data)
@@ -308,6 +310,7 @@ class TaskViewSet(viewsets.ModelViewSet):
         )
         return Response(self.get_serializer(task).data)
 
+    @extend_schema(request=ReasonInputSerializer)
     @action(detail=True, methods=["post"], url_path="return-to-pool")
     def return_to_pool(self, request, pk=None):
         payload = ReasonInputSerializer(data=request.data)
@@ -367,6 +370,7 @@ class TaskViewSet(viewsets.ModelViewSet):
     def reopen(self, request, pk=None):
         return self._transition(request, "reopen")
 
+    @extend_schema(request=FollowInputSerializer)
     @action(detail=True, methods=["post"])
     def follow(self, request, pk=None):
         payload = FollowInputSerializer(data=request.data)
@@ -379,6 +383,7 @@ class TaskViewSet(viewsets.ModelViewSet):
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @extend_schema(request=CommentInputSerializer)
     @action(detail=True, methods=["post"])
     def comments(self, request, pk=None):
         payload = CommentInputSerializer(data=request.data)
@@ -391,6 +396,7 @@ class TaskViewSet(viewsets.ModelViewSet):
         )
         return Response({"id": comment.pk, "body": comment.body}, status=status.HTTP_201_CREATED)
 
+    @extend_schema(request=ChecklistInputSerializer)
     @action(detail=True, methods=["post"], url_path="checklist")
     def checklist_add(self, request, pk=None):
         payload = ChecklistInputSerializer(data=request.data)
@@ -416,6 +422,7 @@ class TaskViewSet(viewsets.ModelViewSet):
         item = _run(toggle_checklist_item, actor=request.user, item=item)
         return Response({"id": item.pk, "completed": item.completed})
 
+    @extend_schema(request=ChecklistInputSerializer)
     @action(
         detail=True,
         methods=["patch", "delete"],
@@ -434,6 +441,7 @@ class TaskViewSet(viewsets.ModelViewSet):
         item = _run(edit_checklist_item, actor=request.user, item=item, title=payload.validated_data["title"])
         return Response({"id": item.pk, "title": item.title})
 
+    @extend_schema(request=ChecklistMoveInputSerializer)
     @action(
         detail=True,
         methods=["post"],
@@ -451,6 +459,7 @@ class TaskViewSet(viewsets.ModelViewSet):
         )
         return Response({"id": item.pk, "position": item.position})
 
+    @extend_schema(request=ChecklistNotApplicableInputSerializer)
     @action(
         detail=True,
         methods=["post"],

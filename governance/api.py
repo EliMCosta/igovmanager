@@ -11,7 +11,14 @@ from django.shortcuts import get_object_or_404
 from django.utils.dateparse import parse_date
 from django.utils.http import content_disposition_header
 from django.utils.translation import gettext, gettext_lazy
-from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+    extend_schema_view,
+    inline_serializer,
+)
 from rest_framework import decorators, permissions, response, serializers, status, viewsets
 from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -3865,6 +3872,7 @@ class JobPositionViewSet(viewsets.ModelViewSet):
         raise PermissionDenied(gettext("Disable the career position or function to preserve the history."))
 
 
+@extend_schema_view(list=extend_schema(parameters=[OpenApiParameter("unit", OpenApiTypes.UUID)]))
 class PositionViewSet(viewsets.ModelViewSet):
     queryset = Position.objects.select_related(
         "unit", "career_position", "function", "occupant"
@@ -4221,6 +4229,7 @@ class TopologyNodeViewSet(ScopedModelViewSet):
             )
         super().perform_destroy(instance)
 
+    @extend_schema(parameters=[OpenApiParameter("depth", int, description="1 to 6; 2 by default")])
     @decorators.action(detail=True, methods=["get"])
     def graph(self, request, pk=None):
         node = self.get_object()

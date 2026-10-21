@@ -155,6 +155,12 @@ class _Parser:
     def lookup(self, name):
         if name.startswith("cf.") and re.fullmatch(r"cf\.[a-z][a-z0-9_]*", name):
             return f"custom_values__{name[3:]}"
+        field, colon, value = name.partition(":")
+        if colon and field in FIELDS:
+            raise ValidationError(
+                gettext("Separate the field from its value with an operator, as in %(example)s.")
+                % {"example": f'{field} ~ "{value}"'}
+            )
         if name not in FIELDS:
             raise ValidationError(
                 gettext("Unknown field “%(field)s”. Use %(fields)s or cf.<key>.")

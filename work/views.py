@@ -1277,7 +1277,10 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
             unit_id=str(task.unit_id or ""),
         )
         and (task.assignee_id == request.user.pk or can_manage_task(request.user, task, action="create")),
-        "can_comment": has_action_capability(
+        # Checking off and commenting are part of executing the task (work.services._require_task_worker).
+        "can_work_checklist": not task.is_terminal and can_execute_task(request.user, task),
+        "can_comment": can_execute_task(request.user, task)
+        or has_action_capability(
             request.user,
             CapabilityCode.TASKS_MANAGE,
             "create",

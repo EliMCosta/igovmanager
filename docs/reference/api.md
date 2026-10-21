@@ -104,7 +104,7 @@ The common DRF exception handler wraps most API errors:
 {"error": {"status": 400, "detail": {"field": ["Validation message"]}, "request_id": "request identifier"}}
 ```
 
-`detail` may be an object or list. Validation normally returns 400; authentication/CSRF/capability failures generally return 403 with session authentication; inaccessible or missing records can return 404; protected deletion returns 409. Module-disabled exceptions return a direct `{"detail": "..."}` response. Middleware responses, explicit custom responses, health endpoints, and signed callbacks do not necessarily use the wrapper. Localized messages are for display, not reliable machine error codes.
+`detail` may be an object or list. Validation normally returns 400; authentication/CSRF/capability failures generally return 403 with session authentication; inaccessible or missing records can return 404; protected deletion returns 409. Module-disabled exceptions return a direct `{"detail": "..."}` response. An unknown `/api/` path, and a 403 or 500 raised outside an API view, use the same wrapper with a text `detail`. Middleware responses, explicit custom responses, health endpoints, and signed callbacks do not necessarily use the wrapper. Localized messages are for display, not reliable machine error codes.
 
 Retry safe reads after transient transport failures with a bounded delay. Do not blindly replay mutations or invent an `Idempotency-Key` header: no universal REST idempotency contract exists. Check the action's state/idempotency rules or reconcile its outcome first. A queued request is accepted work, not completed processing; use the returned resource/status and relevant workflow.
 
