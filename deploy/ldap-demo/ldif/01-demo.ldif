@@ -222,6 +222,10 @@ dn: cn=govtic-editores,ou=groups,dc=govtic,dc=local
 objectClass: groupOfNames
 cn: govtic-editores
 member: uid=gina.editorial,ou=users,dc=govtic,dc=local
+
+dn: cn=govtic-editores-tic,ou=groups,dc=govtic,dc=local
+objectClass: groupOfNames
+cn: govtic-editores-tic
 member: uid=katia.tic,ou=users,dc=govtic,dc=local
 
 dn: cn=govtic-publicadores,ou=groups,dc=govtic,dc=local

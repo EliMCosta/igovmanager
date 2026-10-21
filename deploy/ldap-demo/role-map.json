@@ -19,6 +19,10 @@
   },
   "cn=govtic-gestores-projeto,ou=groups,dc=govtic,dc=local": "PROJECT_MANAGER",
   "cn=govtic-editores,ou=groups,dc=govtic,dc=local": "EDITOR",
+  "cn=govtic-editores-tic,ou=groups,dc=govtic,dc=local": {
+    "role": "EDITOR",
+    "unit": "TIC"
+  },
   "cn=govtic-publicadores,ou=groups,dc=govtic,dc=local": "PUBLISHER",
   "cn=govtic-auditores,ou=groups,dc=govtic,dc=local": "AUDITOR",
   "cn=govtic-leitores,ou=groups,dc=govtic,dc=local": "VIEWER",

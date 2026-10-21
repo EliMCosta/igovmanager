@@ -65,11 +65,12 @@ def _seed_work(context: SyntheticContext) -> None:
         Capability.objects.filter(code__startswith="portfolio.projects.")
         | Capability.objects.filter(code__startswith="management.tasks.")
     )
-    for user in (bruno, diego, katia):
+    # katia.tic works in TIC only; the others coordinate across units.
+    for user, unit in ((bruno, None), (diego, None), (katia, context.units["TIC"])):
         RoleAssignment.objects.update_or_create(
             user=user,
             role=work_role,
-            unit=None,
+            unit=unit,
             defaults={"source": AssignmentSource.LOCAL},
         )
     action = PlanningAction.objects.get(code="ACE-ACAO-01")

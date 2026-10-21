@@ -115,7 +115,7 @@ All persona passwords are `GovTicDemo!2026`. Directory bind is `cn=admin,dc=govt
 | `iris.leitora` | `VIEWER` | — |
 | `marta.projetos` | `PROJECT_MANAGER` | — |
 | `joao.multifuncao` | `SERVICE_ARCHITECT`, `CONTRACT_MANAGER`, `PUBLISHER` | — |
-| `katia.tic` | `SERVICE_ARCHITECT`, `CONTRACT_MANAGER` and `VIEWER` in `TIC`, `EDITOR` | `ACCEPTANCE_WORK_MANAGER` (global), `ACE-PROD` and planning contributor in `TIC` |
+| `katia.tic` | `SERVICE_ARCHITECT`, `CONTRACT_MANAGER`, `EDITOR` and `VIEWER` in `TIC` | `ACCEPTANCE_WORK_MANAGER`, `ACE-PROD` and planning contributor in `TIC` |
 | `lucia.inconsistente` | Incompatible `AUDITOR` + `COMPLIANCE_MANAGER`; login must fail | — |
 
 Unit-scoped roles require existing `TIC` and `ADM` units. Create them as `ana.admin` under Settings → Units. Stop the directory with `podman rm -f govtic-ldap`. Usernames and personal names are stable fixture identities.
