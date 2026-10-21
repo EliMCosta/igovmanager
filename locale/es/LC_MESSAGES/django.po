@@ -71628,3 +71628,6 @@ msgstr "Parámetros de consulta ignorados, que no son filtros de esta ruta: {nam
 #, python-format
 msgid "Separate the field from its value with an operator, as in %(example)s."
 msgstr "Separe el campo de su valor con un operador, como en %(example)s."
+
+msgid "{name} is larger than MCP returns ({size} KB at most); download it from GovTIC."
+msgstr "{name} es más grande de lo que MCP devuelve ({size} KB como máximo); descárguelo en GovTIC."

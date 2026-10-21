@@ -104,7 +104,9 @@ def test_tools_offer_only_what_the_key_can_reach(client, user_factory):
     assert not any(name.startswith(("settings/", "integrations/")) for name in index)
 
     def methods(raw):
-        text = call(client, raw, "describe_collection", collection="portfolio/suppliers")["content"][0]["text"]
+        text = call(client, raw, "describe_collection", collection="portfolio/suppliers")["content"][0][
+            "text"
+        ]
         return {method for operations in json.loads(text)["paths"].values() for method in operations}
 
     assert methods(reader) == {"get"}
@@ -113,3 +115,34 @@ def test_tools_offer_only_what_the_key_can_reach(client, user_factory):
     filtered = call(client, reader, "get", path="portfolio/suppliers", query={"page": 1, "colour": "blue"})
     assert len(filtered["content"]) == 2 and "colour" in filtered["content"][1]["text"]
     assert len(call(client, reader, "get", path="portfolio/suppliers", query={"page": 1})["content"]) == 1
+
+
+def test_downloads_come_back_as_embedded_files_up_to_the_result_size(
+    client, user_factory, tmp_path, settings
+):
+    import base64
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from tests.support.work import grant_work_management
+
+    settings.PRIVATE_MEDIA_ROOT = tmp_path
+    owner = user_factory(role=Role.ADMIN)
+    grant_work_management(owner)
+    client.force_login(owner)
+    task = client.post("/api/v1/tasks/", {"title": "Delivery", "assignee": owner.pk}).json()["id"]
+    files = {}
+    for name, content in (("evidence.txt", b"Result confirmed"), ("big.txt", b"x" * 80_000)):
+        upload = SimpleUploadedFile(name, content, content_type="text/plain")
+        files[name] = client.post(f"/api/v1/tasks/{task}/attachments/", {"file": upload}).json()["id"]
+    client.logout()
+    _key, raw = mcp_key(owner)
+
+    result = call(client, raw, "get", path=f"tasks/{task}/attachments/{files['evidence.txt']}/download")
+    assert not result["isError"] and "evidence.txt" in result["content"][0]["text"]
+    resource = result["content"][1]["resource"]
+    assert base64.b64decode(resource["blob"]) == b"Result confirmed"
+    assert resource["uri"].endswith(f"/api/v1/tasks/{task}/attachments/{files['evidence.txt']}/download/")
+
+    too_big = call(client, raw, "get", path=f"tasks/{task}/attachments/{files['big.txt']}/download")
+    assert too_big["isError"] and len(too_big["content"]) == 1 and "big.txt" in too_big["content"][0]["text"]

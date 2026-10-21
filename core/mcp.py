@@ -6,6 +6,7 @@ permissions, serializers and the audit trail apply exactly as they do to /api/v1
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 import re
@@ -26,6 +27,10 @@ from .models import API_PREFIX, MCP_DENIED_API_PREFIXES, AccessTokenKind
 
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
 MAX_RESULT_CHARS = 100_000
+# Base64 grows a file by a third, so a file this size still fits one result.
+MAX_FILE_BYTES = MAX_RESULT_CHARS * 3 // 4
+FILENAME_PATTERN = re.compile(r'filename="?([^";]+)"?')
+TEXT_TYPES = {"application/json", "application/xml", "application/csv"}
 PATH_PATTERN = re.compile(r"^[a-z0-9][a-z0-9/_\-.]*$")
 FORWARDED_HEADERS = (
     "HTTP_ACCEPT_LANGUAGE",
@@ -162,7 +167,9 @@ def _ignored_query(path: str, query: dict) -> list[str]:
     operation = _schema_operation(path, "get")
     if operation is None:
         return []
-    declared = {parameter["name"] for parameter in operation.get("parameters", []) if parameter["in"] == "query"}
+    declared = {
+        parameter["name"] for parameter in operation.get("parameters", []) if parameter["in"] == "query"
+    }
     return sorted(set(query) - declared - {"format"})
 
 
@@ -187,19 +194,53 @@ def _call_api(request, method: str, path: str, *, query=None, data=None) -> dict
     }
     environ.update({key: request.META[key] for key in FORWARDED_HEADERS if key in request.META})
     response = _handler().get_response(WSGIRequest(environ))
-    if response.streaming:
-        # close() would also send request_finished and close the outer request's connection.
-        for closer in response._resource_closers:
-            closer()
-        text = gettext("This resource is a file download, which MCP does not return.")
-    else:
-        text = response.content.decode(errors="replace")
+    if response.streaming or response.has_header("Content-Disposition"):
+        return _file_result(request, response, path)
+    text = response.content.decode(errors="replace")
     if len(text) > MAX_RESULT_CHARS:
         text = (
             text[:MAX_RESULT_CHARS] + "\n" + gettext("[Truncated: narrow the query or ask for another page.]")
         )
     return {
         "content": [{"type": "text", "text": f"HTTP {response.status_code}\n{text}"}],
+        "isError": response.status_code >= 400,
+    }
+
+
+def _file_result(request, response, path: str) -> dict:
+    """A download as an embedded resource, the file the person would download; a larger one is only named."""
+    content = b""
+    try:
+        for chunk in response.streaming_content if response.streaming else [response.content]:
+            content += chunk
+            if len(content) > MAX_FILE_BYTES:
+                break
+    finally:
+        # close() would also send request_finished and close the outer request's connection.
+        for closer in response._resource_closers:
+            closer()
+    mime_type = response.get("Content-Type", "application/octet-stream").split(";")[0].strip()
+    name = FILENAME_PATTERN.search(response.get("Content-Disposition", ""))
+    name = name.group(1) if name else path.rstrip("/").rpartition("/")[2]
+    status = f"HTTP {response.status_code}"
+    if len(content) > MAX_FILE_BYTES:
+        text = gettext("{name} is larger than MCP returns ({size} KB at most); download it from GovTIC.")
+        return {
+            "content": [
+                {"type": "text", "text": f"{status}\n" + text.format(name=name, size=MAX_FILE_BYTES // 1024)}
+            ],
+            "isError": True,
+        }
+    resource = {"uri": request.build_absolute_uri(path), "mimeType": mime_type}
+    if mime_type.startswith("text/") or mime_type in TEXT_TYPES:
+        resource["text"] = content.decode(errors="replace")
+    else:
+        resource["blob"] = base64.b64encode(content).decode()
+    return {
+        "content": [
+            {"type": "text", "text": f"{status}\n{name} ({mime_type}, {len(content)} bytes)"},
+            {"type": "resource", "resource": resource},
+        ],
         "isError": response.status_code >= 400,
     }
 
@@ -252,7 +293,9 @@ def _collections(request) -> dict:
     if not result["isError"]:
         index = json.loads(body)
         reachable = {
-            name: url for name, url in index.items() if not f"{API_PREFIX}{name}/".startswith(MCP_DENIED_API_PREFIXES)
+            name: url
+            for name, url in index.items()
+            if not f"{API_PREFIX}{name}/".startswith(MCP_DENIED_API_PREFIXES)
         }
         result["content"][0]["text"] = f"{status}\n{json.dumps(reachable)}"
     return result
@@ -271,7 +314,9 @@ def _call_tool(request, name: str, arguments: dict) -> dict:
             return _collections(request)
         if name == "describe_collection":
             return _describe(
-                arguments.get("collection", ""), str(arguments.get("path") or ""), allow_write=token.allow_write
+                arguments.get("collection", ""),
+                str(arguments.get("path") or ""),
+                allow_write=token.allow_write,
             )
         query = arguments.get("query") or {}
         if not isinstance(query, dict):
