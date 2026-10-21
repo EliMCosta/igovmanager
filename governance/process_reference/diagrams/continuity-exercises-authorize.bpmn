@@ -6,7 +6,7 @@
   <bpmn:process id="Process_continuity-exercises-authorize" isExecutable="false">
     <bpmn:documentation>When the result is saved, require an authorized plan action whose approved IT plan commitment covers the continuity plan as frozen, or a valid urgent authorization; otherwise refuse the result and keep the exercise planned. The completion form shows the gap beforehand.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_continuity_exercises_authorize_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

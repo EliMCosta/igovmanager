@@ -3,7 +3,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from governance.templatetags.govtic import ago, day_heading, due_hint
+from governance.templatetags.igovmanager import ago, day_heading, due_hint
 
 
 @pytest.mark.locale("en")

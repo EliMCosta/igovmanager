@@ -1,6 +1,6 @@
-# GovTIC
+# iGovManager
 
-GovTIC is an open ICT governance platform for organizations, built with Django and PostgreSQL. It connects institutional strategy, IT strategic and tactical planning, risks and assurance, portfolios, contracts, projects, and tasks, with an approved public portal and authenticated API.
+iGovManager is an open ICT governance platform for organizations, built with Django and PostgreSQL. It connects institutional strategy, IT strategic and tactical planning, risks and assurance, portfolios, contracts, projects, and tasks, with an approved public portal and authenticated API.
 
 ## Get started
 
@@ -22,4 +22,4 @@ English is canonical for maintained documentation, source messages, and fixed ro
 
 Read [contribution conventions](docs/development/contributing.md) and [testing](docs/development/testing.md). Keep secrets, institutional data, backups, and generated validation artifacts out of version control.
 
-GovTIC is licensed under [AGPL-3.0-only](LICENSE).
+iGovManager is licensed under [AGPL-3.0-only](LICENSE).

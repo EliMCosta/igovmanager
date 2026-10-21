@@ -6,7 +6,7 @@
   <bpmn:process id="Process_catalog-topology-node" isExecutable="false">
     <bpmn:documentation>Create or refresh the canonical topology node from the owning catalog record.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_catalog_topology_node_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

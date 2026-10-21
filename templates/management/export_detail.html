@@ -1,6 +1,6 @@
 {% extends "management/base.html" %}
 {% load i18n %}
-{% load govtic %}
+{% load igovmanager %}
 {% block title %}{% translate "Export" %}{% endblock %}
 {% block content %}
 <div id="export-status" {% if export.status == 'PENDING' or export.status == 'PROCESSING' %}hx-get="{% scope_link %}{% url 'management:export-detail' export.pk %}{% endscope_link %}" hx-trigger="every 2s" hx-select="#export-status" hx-swap="outerHTML"{% endif %}>

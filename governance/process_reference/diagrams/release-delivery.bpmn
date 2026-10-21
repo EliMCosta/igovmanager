@@ -42,7 +42,7 @@
       <bpmn:lane id="Lane_3" name="Acceptance owner">
         <bpmn:flowNodeRef>Activity_accept</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_4" name="GovTIC">
+      <bpmn:lane id="Lane_4" name="iGovManager">
         <bpmn:flowNodeRef>Gateway_completed</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_failure</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -560,7 +560,7 @@
       <bpmn:lane id="release-delivery-execute__Lane_1" name="Worker">
         <bpmn:flowNodeRef>release-delivery-execute__Activity_release_delivery_execute_dispatch</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="release-delivery-execute__Lane_2" name="GovTIC">
+      <bpmn:lane id="release-delivery-execute__Lane_2" name="iGovManager">
         <bpmn:flowNodeRef>release-delivery-execute__Gateway_join_result</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>release-delivery-execute__Activity_release_delivery_execute_result</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>release-delivery-execute__Gateway_executor</bpmn:flowNodeRef>
@@ -669,7 +669,7 @@
       <bpmn:lane id="release-delivery-rollback__Lane_1" name="Worker">
         <bpmn:flowNodeRef>release-delivery-rollback__Activity_release_delivery_rollback_1</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="release-delivery-rollback__Lane_2" name="GovTIC">
+      <bpmn:lane id="release-delivery-rollback__Lane_2" name="iGovManager">
         <bpmn:flowNodeRef>release-delivery-rollback__Gateway_join_answer</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>release-delivery-rollback__Gateway_answer</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -810,7 +810,7 @@
         <bpmn:flowNodeRef>release-delivery-activate__Gateway_join_resolve</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>release-delivery-activate__Activity_release_delivery_activate_resolve</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="release-delivery-activate__Lane_1" name="GovTIC">
+      <bpmn:lane id="release-delivery-activate__Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>release-delivery-activate__Gateway_join_answer</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>release-delivery-activate__Gateway_answer</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>release-delivery-activate__Gateway_join_confirm</bpmn:flowNodeRef>

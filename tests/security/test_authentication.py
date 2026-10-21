@@ -201,11 +201,11 @@ def test_enrollment_shows_matching_qr_and_manual_secret_then_unlocks_access(clie
 
     setup = client.get("/account/mfa/setup/")
     assert grouped_secret.encode() in setup.content
-    assert b"GovTIC" in setup.content
+    assert b"iGovManager" in setup.content
     provisioning_uri = totp_provisioning_uri(admin, secret)
     parsed_totp = pyotp.parse_uri(provisioning_uri)
     assert parsed_totp.secret == secret
-    assert parsed_totp.issuer == "GovTIC"
+    assert parsed_totp.issuer == "iGovManager"
     assert parsed_totp.name == admin.username
 
     with patch("core.views.qrcode.make", wraps=__import__("qrcode").make) as make_qr:

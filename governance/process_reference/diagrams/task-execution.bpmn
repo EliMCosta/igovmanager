@@ -24,7 +24,7 @@
         <bpmn:flowNodeRef>Gateway_join_complete</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_complete</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="GovTIC">
+      <bpmn:lane id="Lane_2" name="iGovManager">
         <bpmn:flowNodeRef>Activity_check</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_3" name="Worker">
@@ -49,7 +49,7 @@
       <bpmn:outgoing>Flow_17</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_assign" name="Assign or claim work" calledElement="Process_task-execution-assign">
-      <bpmn:documentation>Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it.</bpmn:documentation>
+      <bpmn:documentation>Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to. Claim an unassigned task for yourself. iGovManager locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it.</bpmn:documentation>
       <bpmn:incoming>Flow_17</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
@@ -224,7 +224,7 @@
     <bpmn:participant id="task-execution-assign__Pool" name="Assign or claim work" processRef="Process_task-execution-assign" />
   </bpmn:collaboration>
   <bpmn:process id="Process_task-execution-assign" isExecutable="false">
-    <bpmn:documentation>Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it.</bpmn:documentation>
+    <bpmn:documentation>Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to. Claim an unassigned task for yourself. iGovManager locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it.</bpmn:documentation>
     <bpmn:laneSet id="task-execution-assign__LaneSet">
       <bpmn:lane id="task-execution-assign__Lane_0" name="Task manager">
         <bpmn:flowNodeRef>task-execution-assign__Event_start</bpmn:flowNodeRef>
@@ -251,7 +251,7 @@
       <bpmn:outgoing>task-execution-assign__Flow_5</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="task-execution-assign__Activity_task_execution_assign_claim" name="Claim work from a pool">
-      <bpmn:documentation>Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant.</bpmn:documentation>
+      <bpmn:documentation>Claim an unassigned task for yourself. iGovManager locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant.</bpmn:documentation>
       <bpmn:incoming>task-execution-assign__Flow_3</bpmn:incoming>
       <bpmn:outgoing>task-execution-assign__Flow_6</bpmn:outgoing>
     </bpmn:userTask>
@@ -299,7 +299,7 @@
   <bpmn:process id="Process_task-execution-check" isExecutable="false">
     <bpmn:documentation>Check source, current state, project activation, dependencies, the project task workflow and the planning authorization gate before the task starts or completes; completion also needs its required custom fields.</bpmn:documentation>
     <bpmn:laneSet id="task-execution-check__LaneSet">
-      <bpmn:lane id="task-execution-check__Lane_0" name="GovTIC">
+      <bpmn:lane id="task-execution-check__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>task-execution-check__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>task-execution-check__Activity_task_execution_check_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>task-execution-check__Event_end</bpmn:flowNodeRef>
@@ -361,7 +361,7 @@
         <bpmn:flowNodeRef>task-execution-complete__Gateway_origin</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>task-execution-complete__Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="task-execution-complete__Lane_1" name="GovTIC">
+      <bpmn:lane id="task-execution-complete__Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>task-execution-complete__Activity_task_execution_complete_source</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>task-execution-complete__Event_end_source</bpmn:flowNodeRef>
       </bpmn:lane>

@@ -1,6 +1,6 @@
 {% extends "management/base.html" %}
 {% load i18n %}
-{% load govtic %}
+{% load igovmanager %}
 {% block title %}{% translate "Work" %} {{ job.pk }}{% endblock %}
 {% block content %}
 <div id="job-status"{% if job.status == 'PENDING' or job.status == 'RUNNING' or job.status == 'RETRY' %} hx-get="{% scope_link %}{% url 'management:job-detail' job.pk %}{% endscope_link %}" hx-trigger="every 3s" hx-select="#job-status" hx-swap="outerHTML"{% endif %}>

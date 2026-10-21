@@ -20,12 +20,22 @@ Regional defaults are neutral: `TZ` defaults to `UTC` (it was `America/Sao_Paulo
 
 For PostgreSQL major upgrades, create another project and empty volume, then use `restore SET_PATH --allow-major-upgrade`; downgrade is refused. Revalidate extensions, permissions, data, and performance before switching traffic. Never attach the new major image to the old physical volume.
 
+## Systemd unit-name migration
+
+The iGovManager rename changes the supplied user units to `igovmanager-audit.timer`, `igovmanager-backup.timer`, `igovmanager-drill.timer`, `igovmanager-monitor.timer`, `igovmanager-monitor.service` and `igovmanager-operation@.service`. Timer schedules and maintenance behavior are unchanged.
+
+Before installing them on an existing host, record which former `govtic-*` timers are enabled or active with `systemctl --user list-unit-files 'govtic-*'` and `systemctl --user list-timers --all 'govtic-*'`. Wait for any running maintenance operation to finish, then disable the installed old timers with `systemctl --user disable --now TIMER_NAME`. Copy the new units from `deploy/systemd/` and transfer any local overrides to their corresponding new unit names, including overrides for individual operation instances.
+
+Run `systemctl --user daemon-reload`, then enable only the replacement timers whose predecessors were enabled. Change enterprise backup triggers to `igovmanager-operation@backup.service` and external monitoring references to the new unit names. Remove the old unit files only after their replacements have been verified, and reload the user manager again. Do not leave both sets of timers enabled.
+
+The existing checkout and environment-file paths in the supplied units remain valid for installed hosts; adjust `WorkingDirectory`, `ExecStart` and `GOVTIC_ENV_FILE` together if using another location. The Compose project name, volumes, database identities, environment-variable names, backup-format identifiers, BPMN namespaces and process classification codes retain their compatibility contracts. Renaming the product does not move or recreate stored data.
+
 
 ## Client addresses, loopback port and fixed subnet
 
 From 2026-10-20, update the environment file before upgrading, from the [reverse proxy table](deployment.md#5-reverse-proxy-and-client-addresses):
 
-- The HTTP port is published on `HTTP_BIND`, `127.0.0.1` by default. A reverse proxy on another server needs `HTTP_BIND=SERVER_IP`, and the TLS overlay `HTTP_BIND=0.0.0.0`; without it they stop reaching GovTIC.
+- The HTTP port is published on `HTTP_BIND`, `127.0.0.1` by default. A reverse proxy on another server needs `HTTP_BIND=SERVER_IP`, and the TLS overlay `HTTP_BIND=0.0.0.0`; without it they stop reaching iGovManager.
 - Set `GOVTIC_SUBNET`, `AUTH_TRUSTED_PROXY_CIDRS` (the same value) and, with Docker and a remote proxy, `UPSTREAM_PROXY_CIDR`.
 
 Compose keeps an existing network, so the fixed subnet applies only once the network is recreated. Until then Nginx and Django do not recognise their peers and every user shares one login-throttle limit. After the upgrade, in a maintenance window (volumes are kept):

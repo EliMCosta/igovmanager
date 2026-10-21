@@ -4,9 +4,9 @@
     <bpmn:participant id="Pool" name="Return the deferred demand to triage" processRef="Process_demand-solutions-requeue" />
   </bpmn:collaboration>
   <bpmn:process id="Process_demand-solutions-requeue" isExecutable="false">
-    <bpmn:documentation>When a needs collection of a cycle covering the demand's unit opens, GovTIC returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.</bpmn:documentation>
+    <bpmn:documentation>When a needs collection of a cycle covering the demand's unit opens, iGovManager returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_demand_solutions_requeue_requeue</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_demand_solutions_requeue_requeue" name="Return the deferred demand to triage">
-      <bpmn:documentation>When a needs collection of a cycle covering the demand's unit opens, GovTIC returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.</bpmn:documentation>
+      <bpmn:documentation>When a needs collection of a cycle covering the demand's unit opens, iGovManager returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

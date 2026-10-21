@@ -85,7 +85,7 @@ def _seed_governance(context: SyntheticContext) -> None:
         singleton=1,
         defaults={
             "organization_name": "Demonstration Public Organization",
-            "institutional_description": "Complete synthetic environment for GovTIC acceptance tests.",
+            "institutional_description": "Complete synthetic environment for iGovManager acceptance tests.",
             "start_renewal_days": 180,
             "urgent_renewal_days": 120,
             "alert_days": [180, 120, 90, 60, 30],

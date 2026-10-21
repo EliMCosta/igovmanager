@@ -11,7 +11,7 @@ const secretPath = path.resolve(
 
 function token(secret) {
   return new OTPAuth.TOTP({
-    issuer: "GovTIC",
+    issuer: "iGovManager",
     label: "contingencia",
     algorithm: "SHA1",
     digits: 6,

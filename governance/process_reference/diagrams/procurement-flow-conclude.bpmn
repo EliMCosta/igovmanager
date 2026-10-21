@@ -4,9 +4,9 @@
     <bpmn:participant id="Pool" name="Mark the procurement contracted" processRef="Process_procurement-flow-conclude" />
   </bpmn:collaboration>
   <bpmn:process id="Process_procurement-flow-conclude" isExecutable="false">
-    <bpmn:documentation>After each lot decision, when no lot is open and at least one was awarded, GovTIC sets the procurement to contracted, dated by the latest award.</bpmn:documentation>
+    <bpmn:documentation>After each lot decision, when no lot is open and at least one was awarded, iGovManager sets the procurement to contracted, dated by the latest award.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_procurement_flow_conclude_conclude</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_procurement_flow_conclude_conclude" name="Mark the procurement contracted">
-      <bpmn:documentation>After each lot decision, when no lot is open and at least one was awarded, GovTIC sets the procurement to contracted, dated by the latest award.</bpmn:documentation>
+      <bpmn:documentation>After each lot decision, when no lot is open and at least one was awarded, iGovManager sets the procurement to contracted, dated by the latest award.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

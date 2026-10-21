@@ -1,2 +1,2 @@
-{% load i18n govtic %}{# Counts at zero, named once in a line instead of a figure each; a label opens its list. #}
+{% load i18n igovmanager %}{# Counts at zero, named once in a line instead of a figure each; a label opens its list. #}
 <p class="dashboard-clear"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg><span>{% translate "Nothing pending:" %} {% for item in items %}{% if item.url %}{% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.label }}</a>{% endmodule_link %}{% else %}{{ item.label }}{% endif %}{% if item.clear_detail and item.detail %} ({{ item.detail }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}.</span></p>

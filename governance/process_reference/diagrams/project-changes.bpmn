@@ -16,7 +16,7 @@
         <bpmn:flowNodeRef>Activity_reject</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="GovTIC">
+      <bpmn:lane id="Lane_2" name="iGovManager">
         <bpmn:flowNodeRef>Activity_apply</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_project_closed</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_expire</bpmn:flowNodeRef>
@@ -182,7 +182,7 @@
   <bpmn:process id="Process_project-changes-apply" isExecutable="false">
     <bpmn:documentation>Apply the approved values with the accepted schedule preview, scope to the charter, dates to the project and estimate to the cost record, then record the decision and notify the requester. A scope change needs a charter.</bpmn:documentation>
     <bpmn:laneSet id="project-changes-apply__LaneSet">
-      <bpmn:lane id="project-changes-apply__Lane_0" name="GovTIC">
+      <bpmn:lane id="project-changes-apply__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>project-changes-apply__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>project-changes-apply__Activity_project_changes_apply_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>project-changes-apply__Event_end</bpmn:flowNodeRef>
@@ -210,7 +210,7 @@
   <bpmn:process id="Process_project-changes-expire" isExecutable="false">
     <bpmn:documentation>When the project is completed or cancelled, reject its pending change requests with the reason and notify each requester.</bpmn:documentation>
     <bpmn:laneSet id="project-changes-expire__LaneSet">
-      <bpmn:lane id="project-changes-expire__Lane_0" name="GovTIC">
+      <bpmn:lane id="project-changes-expire__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>project-changes-expire__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>project-changes-expire__Activity_project_changes_expire_reject</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>project-changes-expire__Event_end</bpmn:flowNodeRef>

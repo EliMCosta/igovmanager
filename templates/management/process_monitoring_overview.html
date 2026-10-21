@@ -1,12 +1,12 @@
 {% extends "management/base.html" %}
-{% load i18n govtic analysis_scope %}
+{% load i18n igovmanager analysis_scope %}
 {% block title %}{% translate "Execution monitoring" %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Portfolio" %}</span>
     <h1 id="process-monitoring-heading">{% translate "Processes" %}</h1>
-    <p class="page-header-description">{% translate "Every GovTIC workflow, how the platform observes it and, for those you can monitor, its health in your authorized scope." %}</p>
+    <p class="page-header-description">{% translate "Every iGovManager workflow, how the platform observes it and, for those you can monitor, its health in your authorized scope." %}</p>
   </div>
 </header>
 {% include "management/_process_catalog_tabs.html" %}

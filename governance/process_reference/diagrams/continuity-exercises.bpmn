@@ -18,7 +18,7 @@
       <bpmn:lane id="Lane_1" name="Exercise executor">
         <bpmn:flowNodeRef>Activity_execute</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="GovTIC">
+      <bpmn:lane id="Lane_2" name="iGovManager">
         <bpmn:flowNodeRef>Activity_authorize</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_covered</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_targets</bpmn:flowNodeRef>
@@ -161,7 +161,7 @@
   <bpmn:process id="Process_continuity-exercises-authorize" isExecutable="false">
     <bpmn:documentation>When the result is saved, require an authorized plan action whose approved IT plan commitment covers the continuity plan as frozen, or a valid urgent authorization; otherwise refuse the result and keep the exercise planned. The completion form shows the gap beforehand.</bpmn:documentation>
     <bpmn:laneSet id="continuity-exercises-authorize__LaneSet">
-      <bpmn:lane id="continuity-exercises-authorize__Lane_0" name="GovTIC">
+      <bpmn:lane id="continuity-exercises-authorize__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>continuity-exercises-authorize__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>continuity-exercises-authorize__Activity_continuity_exercises_authorize_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>continuity-exercises-authorize__Event_end</bpmn:flowNodeRef>
@@ -217,7 +217,7 @@
   <bpmn:process id="Process_continuity-exercises-deviation" isExecutable="false">
     <bpmn:documentation>Open a service improvement owned by the exercise lead, with the corrective actions as expected result and their deadline (seven days by default). An APPROVED plan becomes REVIEW_REQUIRED and its owner is notified; the improvement task is created when the recorder may manage tasks.</bpmn:documentation>
     <bpmn:laneSet id="continuity-exercises-deviation__LaneSet">
-      <bpmn:lane id="continuity-exercises-deviation__Lane_0" name="GovTIC">
+      <bpmn:lane id="continuity-exercises-deviation__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>continuity-exercises-deviation__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>continuity-exercises-deviation__Activity_continuity_exercises_deviation_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>continuity-exercises-deviation__Event_end</bpmn:flowNodeRef>

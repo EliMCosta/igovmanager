@@ -19,7 +19,7 @@
         <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="GovTIC">
+      <bpmn:lane id="Lane_3" name="iGovManager">
         <bpmn:flowNodeRef>Event_use_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_use</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_use_end</bpmn:flowNodeRef>
@@ -41,7 +41,7 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_submit" name="Submit independent review" calledElement="Process_control-test-procedures-submit">
-      <bpmn:documentation>Select another active compliance reviewer in the program scope and submit the draft or returned revision. GovTIC creates the review responsibility task.</bpmn:documentation>
+      <bpmn:documentation>Select another active compliance reviewer in the program scope and submit the draft or returned revision. iGovManager creates the review responsibility task.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
@@ -164,7 +164,7 @@
     <bpmn:participant id="control-test-procedures-submit__Pool" name="Submit independent review" processRef="Process_control-test-procedures-submit" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-test-procedures-submit" isExecutable="false">
-    <bpmn:documentation>Select another active compliance reviewer in the program scope and submit the draft or returned revision. GovTIC creates the review responsibility task.</bpmn:documentation>
+    <bpmn:documentation>Select another active compliance reviewer in the program scope and submit the draft or returned revision. iGovManager creates the review responsibility task.</bpmn:documentation>
     <bpmn:laneSet id="control-test-procedures-submit__LaneSet">
       <bpmn:lane id="control-test-procedures-submit__Lane_0" name="Procedure author">
         <bpmn:flowNodeRef>control-test-procedures-submit__Event_start</bpmn:flowNodeRef>
@@ -177,7 +177,7 @@
       <bpmn:outgoing>control-test-procedures-submit__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="control-test-procedures-submit__Activity_control_test_procedures_submit_submit" name="Submit the procedure revision">
-      <bpmn:documentation>Select another active compliance reviewer in the program scope and submit the draft or returned revision. GovTIC creates the review responsibility task.</bpmn:documentation>
+      <bpmn:documentation>Select another active compliance reviewer in the program scope and submit the draft or returned revision. iGovManager creates the review responsibility task.</bpmn:documentation>
       <bpmn:incoming>control-test-procedures-submit__Flow_1</bpmn:incoming>
       <bpmn:outgoing>control-test-procedures-submit__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -222,7 +222,7 @@
   <bpmn:process id="Process_control-test-procedures-use" isExecutable="false">
     <bpmn:documentation>When a campaign start, the daily recurrence or an added test creates the test execution, require an active test with an approved revision and copy its procedure, expected result and revision identity into the assessment.</bpmn:documentation>
     <bpmn:laneSet id="control-test-procedures-use__LaneSet">
-      <bpmn:lane id="control-test-procedures-use__Lane_0" name="GovTIC">
+      <bpmn:lane id="control-test-procedures-use__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>control-test-procedures-use__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>control-test-procedures-use__Activity_control_test_procedures_use_snapshot</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>control-test-procedures-use__Event_end</bpmn:flowNodeRef>

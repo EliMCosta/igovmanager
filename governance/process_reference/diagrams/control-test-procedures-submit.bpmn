@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Submit independent review" processRef="Process_control-test-procedures-submit" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-test-procedures-submit" isExecutable="false">
-    <bpmn:documentation>Select another active compliance reviewer in the program scope and submit the draft or returned revision. GovTIC creates the review responsibility task.</bpmn:documentation>
+    <bpmn:documentation>Select another active compliance reviewer in the program scope and submit the draft or returned revision. iGovManager creates the review responsibility task.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Procedure author">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_control_test_procedures_submit_submit" name="Submit the procedure revision">
-      <bpmn:documentation>Select another active compliance reviewer in the program scope and submit the draft or returned revision. GovTIC creates the review responsibility task.</bpmn:documentation>
+      <bpmn:documentation>Select another active compliance reviewer in the program scope and submit the draft or returned revision. iGovManager creates the review responsibility task.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

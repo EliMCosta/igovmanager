@@ -149,7 +149,7 @@ References: [publication](../../governance/services/publication.py), [tests](../
 
 ### HU-14 — Integrate GLPI data
 
-As an integration administrator, I want to synchronize inventory and suppliers between GovTIC and GLPI. Contracts are managed only in GovTIC.
+As an integration administrator, I want to synchronize inventory and suppliers between iGovManager and GLPI. Contracts are managed only in iGovManager.
 
 - Connections define API version, direction, and interval; mappings preserve external/local identity.
 - Webhooks require valid signatures/timestamps and deduplicate repeated deliveries.

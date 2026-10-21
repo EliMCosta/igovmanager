@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Start supplier selection" processRef="Process_procurement-flow-select" />
   </bpmn:collaboration>
   <bpmn:process id="Process_procurement-flow-select" isExecutable="false">
-    <bpmn:documentation>Change the procurement status to supplier selection. GovTIC refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned.</bpmn:documentation>
+    <bpmn:documentation>Change the procurement status to supplier selection. iGovManager refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Procurement manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_procurement_flow_select_select" name="Move the procurement to supplier selection">
-      <bpmn:documentation>Change the procurement status to supplier selection. GovTIC refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned.</bpmn:documentation>
+      <bpmn:documentation>Change the procurement status to supplier selection. iGovManager refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

@@ -1,4 +1,4 @@
-{% load i18n govtic %}{# Indicators and goals of a tactical or operational objective; ``param`` is its query-string name. #}
+{% load i18n igovmanager %}{# Indicators and goals of a tactical or operational objective; ``param`` is its query-string name. #}
 <p class="text-sm mt-2">{{ node.description }}{% if node.ui_progress != None %} · {% translate "Computed progress" %} {{ node.ui_progress }}%{% endif %}
 </p>
 {% if editable %}

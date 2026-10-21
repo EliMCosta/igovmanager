@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "version": "2.5.0",
+  "version": "2.5.1",
   "verified_against": "Process lifecycle: change advisory board, critical process releases and owner adoption, 2026-10-15",
-  "classification": "GovTIC hierarchy inspired by APQC; no official PCF element mapping.",
+  "classification": "iGovManager hierarchy inspired by APQC; no official PCF element mapping.",
   "entries": [
     {
       "key": "govern-ict",
@@ -389,13 +389,13 @@
           "id": "freeze",
           "type": "serviceTask",
           "name": "Freeze approved revision",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Approved guiding revision",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "maintain_start",
@@ -894,7 +894,7 @@
       "purpose": "Freeze approved revision",
       "inputs": "Approved revision decision",
       "outputs": "Immutable current revision, superseded predecessor and realignment notices",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_freeze",
       "sources": [
         "governance/services/guiding_documents.py#approve_revision"
@@ -904,7 +904,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Approved revision decision",
           "documentation": "Ready to freeze approved revision: Approved revision decision."
         },
@@ -915,7 +915,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Immutable current revision, superseded predecessor and…",
           "documentation": "Immutable current revision, superseded predecessor and realignment notices"
         },
@@ -954,7 +954,7 @@
       "purpose": "Freeze approved revision",
       "inputs": "Approved revision decision",
       "outputs": "Immutable current revision and realignment notices",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_guiding_documents_freeze_1",
       "sources": [
         "governance/services/guiding_documents.py#approve_revision"
@@ -988,7 +988,7 @@
       "purpose": "Freeze approved revision",
       "inputs": "Approved revision and the document's previous approved revision",
       "outputs": "Previous approved revision superseded",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_guiding_documents_freeze_supersede",
       "sources": [
         "governance/services/guiding_documents.py#approve_revision"
@@ -1523,7 +1523,7 @@
       "level_label": "Activity",
       "parent": "governance-decisions",
       "operational_category": "GOVERNANCE",
-      "description": "From the decision page, choose Register as a demand. GovTIC creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand.",
+      "description": "From the decision page, choose Register as a demand. iGovManager creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand.",
       "purpose": "Register the decision as a planning demand",
       "inputs": "Decision needing planned ICT work",
       "outputs": "Planning demand linked to the decision",
@@ -1575,7 +1575,7 @@
       "level_label": "Task",
       "parent": "governance-decisions-refer",
       "operational_category": "GOVERNANCE",
-      "description": "From the decision page, choose Register as a demand. GovTIC creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand.",
+      "description": "From the decision page, choose Register as a demand. iGovManager creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand.",
       "purpose": "Register the decision as a planning demand",
       "inputs": "Visible decision without a demand",
       "outputs": "Planning demand linked to the decision",
@@ -1585,7 +1585,7 @@
         "governance/services/planning_value.py#refer_source",
         "governance/services/planning_value.py#can_refer_decision"
       ],
-      "instructions": "From the decision page, choose Register as a demand. GovTIC creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand.",
+      "instructions": "From the decision page, choose Register as a demand. iGovManager creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Decision needing planned ICT work.",
@@ -1634,13 +1634,13 @@
           "id": "join_node",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "node",
           "type": "serviceTask",
           "name": "Synchronize canonical node",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "join_edge",
@@ -1658,7 +1658,7 @@
           "id": "validate",
           "type": "serviceTask",
           "name": "Validate dependency graph",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "join_inspect",
@@ -1682,14 +1682,14 @@
           "id": "release_start",
           "type": "startEvent",
           "name": "Production release stage accepted",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "event_kind": "conditional"
         },
         {
           "id": "project",
           "type": "serviceTask",
           "name": "Apply accepted versions to the catalog",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "import_start",
@@ -1720,7 +1720,7 @@
           "id": "valid",
           "type": "exclusiveGateway",
           "name": "Relationship valid?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "remove",
@@ -2015,7 +2015,7 @@
       "purpose": "Synchronize canonical node",
       "inputs": "Saved catalog record",
       "outputs": "Canonical topology node",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_node",
       "sources": [
         "governance/services/topology.py",
@@ -2026,7 +2026,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Saved catalog record",
           "documentation": "Ready to synchronize canonical node: Saved catalog record."
         },
@@ -2037,7 +2037,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Canonical topology node",
           "documentation": "Canonical topology node"
         }
@@ -2067,7 +2067,7 @@
       "purpose": "Synchronize canonical node",
       "inputs": "Saved catalog record",
       "outputs": "Canonical topology node",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_catalog_topology_node_1",
       "sources": [
         "governance/services/topology.py",
@@ -2199,7 +2199,7 @@
       "purpose": "Validate dependency graph",
       "inputs": "Proposed relationship and current graph",
       "outputs": "Accepted relationship and closure, or rejection",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_validate",
       "sources": [
         "governance/release_signals.py#protect_catalog_edges",
@@ -2211,7 +2211,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Proposed relationship and current graph",
           "documentation": "Ready to validate dependency graph: Proposed relationship and current graph."
         },
@@ -2222,7 +2222,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Accepted relationship and closure, or rejection",
           "documentation": "Accepted relationship and closure, or rejection"
         }
@@ -2252,7 +2252,7 @@
       "purpose": "Validate dependency graph",
       "inputs": "Proposed relationship and current graph",
       "outputs": "Accepted relationship and closure, or rejection",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_catalog_topology_validate_1",
       "sources": [
         "governance/services/topology.py",
@@ -2383,7 +2383,7 @@
       "purpose": "Apply accepted versions to the catalog",
       "inputs": "Accepted production release stage",
       "outputs": "Catalog items and dependencies matching the versions",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_project",
       "sources": [
         "governance/services/bpm.py#adopt_release",
@@ -2395,14 +2395,14 @@
           "id": "start",
           "type": "startEvent",
           "name": "Accepted production release stage",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "Ready to apply accepted versions to the catalog: Accepted production release stage."
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Catalog items and dependencies matching the versions",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "Catalog items and dependencies matching the versions"
         },
         {
@@ -2435,7 +2435,7 @@
       "purpose": "Apply accepted versions to the catalog",
       "inputs": "Accepted stage and its item versions",
       "outputs": "Catalog items and dependencies matching the versions",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_catalog_topology_project_project",
       "sources": [
         "governance/services/releases.py#project_catalog",
@@ -2694,13 +2694,13 @@
           "id": "verify",
           "type": "serviceTask",
           "name": "Verify current architecture",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Verified architecture realization",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "join_scenario",
@@ -3186,7 +3186,7 @@
       "purpose": "Verify current architecture",
       "inputs": "Realization request and current target",
       "outputs": "Verified target attributes or retirement",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_verify",
       "sources": [
         "governance/services/architecture.py#realize",
@@ -3197,7 +3197,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Realization request and current target",
           "documentation": "Ready to verify current architecture: Realization request and current target."
         },
@@ -3208,7 +3208,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Verified target attributes or retirement",
           "documentation": "Verified target attributes or retirement"
         }
@@ -3238,7 +3238,7 @@
       "purpose": "Verify current architecture",
       "inputs": "Realization request and current target",
       "outputs": "Verified target attributes or retirement",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_architecture_transition_verify_1",
       "sources": [
         "governance/services/architecture.py#realize",
@@ -3303,7 +3303,7 @@
           "id": "reuse",
           "type": "exclusiveGateway",
           "name": "Equivalent approved work plan?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "review",
@@ -3321,19 +3321,19 @@
           "id": "join_freeze",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "freeze",
           "type": "serviceTask",
           "name": "Preserve foundation decision",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Approved work plan",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         }
       ],
       "flows": [
@@ -3783,7 +3783,7 @@
       "purpose": "Preserve foundation decision",
       "inputs": "Recorded preparation decision",
       "outputs": "Frozen foundation evidence",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_freeze",
       "sources": [
         "governance/services/planning.py#decide_work_plan",
@@ -3794,7 +3794,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Recorded preparation decision",
           "documentation": "Ready to preserve foundation decision: Recorded preparation decision."
         },
@@ -3805,7 +3805,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Frozen foundation evidence",
           "documentation": "Frozen foundation evidence"
         }
@@ -3835,7 +3835,7 @@
       "purpose": "Preserve foundation decision",
       "inputs": "Recorded preparation decision",
       "outputs": "Frozen foundation evidence",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_planning_foundation_freeze_1",
       "sources": [
         "governance/services/planning.py#decide_work_plan",
@@ -3900,7 +3900,7 @@
           "id": "reuse",
           "type": "exclusiveGateway",
           "name": "Equivalent approved inventory?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "review",
@@ -3918,19 +3918,19 @@
           "id": "join_freeze",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "freeze",
           "type": "serviceTask",
           "name": "Freeze inventory decision",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Approved needs inventory",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         }
       ],
       "flows": [
@@ -4643,7 +4643,7 @@
       "purpose": "Freeze inventory decision",
       "inputs": "Approved inventory",
       "outputs": "Frozen needs inventory",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_freeze",
       "sources": [
         "governance/services/planning.py#decide_inventory",
@@ -4654,7 +4654,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Approved inventory",
           "documentation": "Ready to freeze inventory decision: Approved inventory."
         },
@@ -4665,7 +4665,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Frozen needs inventory",
           "documentation": "Frozen needs inventory"
         }
@@ -4695,7 +4695,7 @@
       "purpose": "Freeze inventory decision",
       "inputs": "Approved inventory",
       "outputs": "Frozen needs inventory",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_needs_inventory_freeze_1",
       "sources": [
         "governance/services/planning.py#decide_inventory",
@@ -4773,7 +4773,7 @@
           "id": "reuse",
           "type": "exclusiveGateway",
           "name": "Equivalent approved content?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "appraise",
@@ -4815,19 +4815,19 @@
           "id": "join_freeze",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "freeze",
           "type": "serviceTask",
           "name": "Freeze revision and queue artifacts",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Approved plan revision",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "discard",
@@ -5445,7 +5445,7 @@
       "purpose": "Freeze revision and queue artifacts",
       "inputs": "Final approved revision",
       "outputs": "Effective frozen strategy and queued artifacts",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_freeze",
       "sources": [
         "governance/jobs.py#planning_generate_artifacts",
@@ -5462,7 +5462,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Final approved revision",
           "documentation": "Ready to freeze revision and queue artifacts: Final approved revision."
         },
@@ -5477,7 +5477,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Effective frozen strategy and queued artifacts",
           "documentation": "Effective frozen strategy and queued artifacts"
         }
@@ -5512,7 +5512,7 @@
       "purpose": "Freeze revision and queue artifacts",
       "inputs": "Final approved revision",
       "outputs": "Effective frozen strategy and queued artifacts",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_strategic_plan_freeze_1",
       "sources": [
         "governance/services/planning.py#decide_plan_revision",
@@ -5551,7 +5551,7 @@
       "purpose": "Realign dependent tactical plans",
       "inputs": "Approved strategic revision and dependent tactical revisions",
       "outputs": "Returned, retargeted, carried or invalidated tactical revisions",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_strategic_plan_freeze_realign",
       "sources": [
         "governance/services/planning.py#_retarget_dependent_tactical",
@@ -5598,7 +5598,7 @@
           "id": "realign_start",
           "type": "startEvent",
           "name": "New strategic revision approved",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "event_kind": "conditional"
         },
         {
@@ -5636,7 +5636,7 @@
           "id": "reuse",
           "type": "exclusiveGateway",
           "name": "Equivalent approved content?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "appraise",
@@ -5678,19 +5678,19 @@
           "id": "join_freeze",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "freeze",
           "type": "serviceTask",
           "name": "Freeze revision and queue artifacts",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Approved plan revision",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "discard",
@@ -5720,19 +5720,19 @@
           "id": "realign",
           "type": "serviceTask",
           "name": "Realign to the approved strategy",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "realigned",
           "type": "exclusiveGateway",
           "name": "Realignment outcome?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "kept",
           "type": "endEvent",
           "name": "Tactical revision stays in force",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         }
       ],
       "flows": [
@@ -6412,7 +6412,7 @@
       "purpose": "Freeze revision and queue artifacts",
       "inputs": "Final approved tactical revision",
       "outputs": "Effective frozen plan and queued artifacts",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_freeze",
       "sources": [
         "governance/jobs.py#planning_generate_artifacts",
@@ -6427,7 +6427,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Final approved tactical revision",
           "documentation": "Ready to freeze revision and queue artifacts: Final approved tactical revision."
         },
@@ -6438,7 +6438,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Effective frozen plan and queued artifacts",
           "documentation": "Effective frozen plan and queued artifacts"
         }
@@ -6468,7 +6468,7 @@
       "purpose": "Freeze revision and queue artifacts",
       "inputs": "Final approved tactical revision",
       "outputs": "Effective frozen plan and queued artifacts",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_tactical_plan_freeze_1",
       "sources": [
         "governance/services/planning.py#decide_plan_revision",
@@ -6663,19 +6663,19 @@
         {
           "id": "follow",
           "type": "serviceTask",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Follow the existing initiative"
         },
         {
           "id": "initiative_outcome",
           "type": "exclusiveGateway",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Project outcome?"
         },
         {
           "id": "requeue",
           "type": "serviceTask",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Return the deferred demand to triage"
         },
         {
@@ -7372,7 +7372,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Planned demand and requester notice",
           "documentation": "Planned demand and requester notice"
         },
@@ -8305,13 +8305,13 @@
           "id": "validate",
           "type": "serviceTask",
           "name": "Validate plan readiness",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "ready",
           "type": "exclusiveGateway",
           "name": "Plan issues resolved?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "join_allocate",
@@ -8329,19 +8329,19 @@
           "id": "authorize",
           "type": "serviceTask",
           "name": "Authorize the procurement",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "authorized",
           "type": "exclusiveGateway",
           "name": "Procurement authorized?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Assessed proposal and compatible allocations",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         }
       ],
       "flows": [
@@ -8567,7 +8567,7 @@
       "level_label": "Activity",
       "parent": "planning-assurance",
       "operational_category": "MANAGEMENT",
-      "description": "Consolidate the assessment once its issues are resolved. GovTIC refuses it while issues remain, then snapshots its definitions and marks it COMPLETE. A later change to those definitions makes it stale until it is consolidated again.",
+      "description": "Consolidate the assessment once its issues are resolved. iGovManager refuses it while issues remain, then snapshots its definitions and marks it COMPLETE. A later change to those definitions makes it stale until it is consolidated again.",
       "purpose": "Complete assessment",
       "inputs": "Assessment evidence and current source definitions",
       "outputs": "Completed current assessment",
@@ -8618,7 +8618,7 @@
       "level_label": "Task",
       "parent": "planning-assurance-complete",
       "operational_category": "MANAGEMENT",
-      "description": "Consolidate the assessment once its issues are resolved. GovTIC refuses it while issues remain, then snapshots its definitions and marks it COMPLETE. A later change to those definitions makes it stale until it is consolidated again.",
+      "description": "Consolidate the assessment once its issues are resolved. iGovManager refuses it while issues remain, then snapshots its definitions and marks it COMPLETE. A later change to those definitions makes it stale until it is consolidated again.",
       "purpose": "Complete assessment",
       "inputs": "Assessment evidence and current source definitions",
       "outputs": "Completed current assessment",
@@ -8627,7 +8627,7 @@
       "sources": [
         "governance/services/planning_assurance.py#complete_assessment"
       ],
-      "instructions": "Consolidate the assessment once its issues are resolved. GovTIC refuses it while issues remain, then snapshots its definitions and marks it COMPLETE. A later change to those definitions makes it stale until it is consolidated again.",
+      "instructions": "Consolidate the assessment once its issues are resolved. iGovManager refuses it while issues remain, then snapshots its definitions and marks it COMPLETE. A later change to those definitions makes it stale until it is consolidated again.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "A draft assessment shows no pending issues.",
@@ -8810,11 +8810,11 @@
       "level_label": "Activity",
       "parent": "planning-assurance",
       "operational_category": "MANAGEMENT",
-      "description": "When the plan revision is submitted, and again when a deliberation approves it, GovTIC checks the plan issues: a current consolidated assessment for each solution, non-negative allocations, budgets not below what contracts committed or procurements projected, appropriations, the appraisal committee and approval authority, and complete actions. Any issue refuses the step and links to the page that fixes it.",
+      "description": "When the plan revision is submitted, and again when a deliberation approves it, iGovManager checks the plan issues: a current consolidated assessment for each solution, non-negative allocations, budgets not below what contracts committed or procurements projected, appropriations, the appraisal committee and approval authority, and complete actions. Any issue refuses the step and links to the page that fixes it.",
       "purpose": "Validate plan readiness",
       "inputs": "Plan revision, its consolidated assessments, budget items and authorities",
       "outputs": "Plan readiness result",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_validate",
       "sources": [
         "governance/services/planning.py#decide_plan_revision",
@@ -8826,7 +8826,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Plan revision, its consolidated assessments, budget items and…",
           "documentation": "The plan revision is submitted, or a deliberation approves it."
         },
@@ -8837,7 +8837,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Plan readiness result",
           "documentation": "Plan readiness result"
         }
@@ -8863,18 +8863,18 @@
       "level_label": "Task",
       "parent": "planning-assurance-validate",
       "operational_category": "MANAGEMENT",
-      "description": "When the plan revision is submitted, and again when a deliberation approves it, GovTIC checks the plan issues: a current consolidated assessment for each solution, non-negative allocations, budgets not below what contracts committed or procurements projected, appropriations, the appraisal committee and approval authority, and complete actions. Any issue refuses the step and links to the page that fixes it.",
+      "description": "When the plan revision is submitted, and again when a deliberation approves it, iGovManager checks the plan issues: a current consolidated assessment for each solution, non-negative allocations, budgets not below what contracts committed or procurements projected, appropriations, the appraisal committee and approval authority, and complete actions. Any issue refuses the step and links to the page that fixes it.",
       "purpose": "Validate plan readiness",
       "inputs": "Plan revision, its consolidated assessments, budget items and authorities",
       "outputs": "Plan readiness result",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_planning_assurance_validate_1",
       "sources": [
         "governance/services/planning_assurance.py#plan_issues",
         "governance/services/planning.py#submit_plan_revision",
         "governance/services/planning.py#decide_plan_revision"
       ],
-      "instructions": "When the plan revision is submitted, and again when a deliberation approves it, GovTIC checks the plan issues: a current consolidated assessment for each solution, non-negative allocations, budgets not below what contracts committed or procurements projected, appropriations, the appraisal committee and approval authority, and complete actions. Any issue refuses the step and links to the page that fixes it.",
+      "instructions": "When the plan revision is submitted, and again when a deliberation approves it, iGovManager checks the plan issues: a current consolidated assessment for each solution, non-negative allocations, budgets not below what contracts committed or procurements projected, appropriations, the appraisal committee and approval authority, and complete actions. Any issue refuses the step and links to the page that fixes it.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "The plan revision is submitted, or a deliberation approves it.",
@@ -8899,11 +8899,11 @@
       "level_label": "Activity",
       "parent": "planning-assurance",
       "operational_category": "MANAGEMENT",
-      "description": "GovTIC checks every allocation: a current approved tactical or consolidated plan in force authorizes the action, with proven committee appraisal and final approval; the assessment is current and matches the selected option and approved scope; the action covers the need; and the budget item is not exceeded by procurements and commitments. Any issue refuses the step until the allocation or plan is corrected.",
+      "description": "iGovManager checks every allocation: a current approved tactical or consolidated plan in force authorizes the action, with proven committee appraisal and final approval; the assessment is current and matches the selected option and approved scope; the action covers the need; and the budget item is not exceeded by procurements and commitments. Any issue refuses the step until the allocation or plan is corrected.",
       "purpose": "Authorize the procurement",
       "inputs": "Procurement allocations, assessments and plan revision in force",
       "outputs": "Procurement authorization result",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_authorize",
       "sources": [
         "governance/services/planning_assurance.py#procurement_issues",
@@ -8914,7 +8914,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Procurement allocations, assessments and plan revision in force",
           "documentation": "The procurement moves to supplier selection or contracted, or a lot is awarded."
         },
@@ -8925,7 +8925,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Procurement authorization result",
           "documentation": "Procurement authorization result"
         }
@@ -8951,17 +8951,17 @@
       "level_label": "Task",
       "parent": "planning-assurance-authorize",
       "operational_category": "MANAGEMENT",
-      "description": "GovTIC checks every allocation: a current approved tactical or consolidated plan in force authorizes the action, with proven committee appraisal and final approval; the assessment is current and matches the selected option and approved scope; the action covers the need; and the budget item is not exceeded by procurements and commitments. Any issue refuses the step until the allocation or plan is corrected.",
+      "description": "iGovManager checks every allocation: a current approved tactical or consolidated plan in force authorizes the action, with proven committee appraisal and final approval; the assessment is current and matches the selected option and approved scope; the action covers the need; and the budget item is not exceeded by procurements and commitments. Any issue refuses the step until the allocation or plan is corrected.",
       "purpose": "Authorize the procurement",
       "inputs": "Procurement allocations, assessments and plan revision in force",
       "outputs": "Procurement authorization result",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_planning_assurance_authorize_1",
       "sources": [
         "governance/services/planning_assurance.py#require_procurement",
         "governance/services/planning_assurance.py#procurement_issues"
       ],
-      "instructions": "GovTIC checks every allocation: a current approved tactical or consolidated plan in force authorizes the action, with proven committee appraisal and final approval; the assessment is current and matches the selected option and approved scope; the action covers the need; and the budget item is not exceeded by procurements and commitments. Any issue refuses the step until the allocation or plan is corrected.",
+      "instructions": "iGovManager checks every allocation: a current approved tactical or consolidated plan in force authorizes the action, with proven committee appraisal and final approval; the assessment is current and matches the selected option and approved scope; the action covers the need; and the budget item is not exceeded by procurements and commitments. Any issue refuses the step until the allocation or plan is corrected.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "The procurement moves to supplier selection or contracted, or a lot is awarded.",
@@ -9570,7 +9570,7 @@
       "level_label": "Activity",
       "parent": "portfolio-programs",
       "operational_category": "MANAGEMENT",
-      "description": "Publish the comment, health and next steps on the portfolio, program or project. GovTIC snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared.",
+      "description": "Publish the comment, health and next steps on the portfolio, program or project. iGovManager snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared.",
       "purpose": "Publish management report",
       "inputs": "Reporting commentary and health assessment",
       "outputs": "Published management report",
@@ -9621,7 +9621,7 @@
       "level_label": "Task",
       "parent": "portfolio-programs-report",
       "operational_category": "MANAGEMENT",
-      "description": "Publish the comment, health and next steps on the portfolio, program or project. GovTIC snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared.",
+      "description": "Publish the comment, health and next steps on the portfolio, program or project. iGovManager snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared.",
       "purpose": "Publish management report",
       "inputs": "Reporting commentary and health assessment",
       "outputs": "Published management report",
@@ -9630,7 +9630,7 @@
       "sources": [
         "work/ppm_services.py#publish_report"
       ],
-      "instructions": "Publish the comment, health and next steps on the portfolio, program or project. GovTIC snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared.",
+      "instructions": "Publish the comment, health and next steps on the portfolio, program or project. iGovManager snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to publish management report: Reporting commentary and health assessment.",
@@ -10385,7 +10385,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Active project and activation baseline",
           "documentation": "Active project and activation baseline"
         }
@@ -10456,7 +10456,7 @@
       "purpose": "Activate eligible project",
       "inputs": "Activated project schedule",
       "outputs": "Activation baseline",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_project_delivery_activate_baseline",
       "sources": [
         "work/services.py#_activation_baseline",
@@ -10972,7 +10972,7 @@
           "id": "check",
           "type": "serviceTask",
           "name": "Validate start and dependencies",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "join_execute",
@@ -11313,7 +11313,7 @@
       "level_label": "Activity",
       "parent": "task-execution",
       "operational_category": "OPERATION",
-      "description": "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it.",
+      "description": "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to. Claim an unassigned task for yourself. iGovManager locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it.",
       "purpose": "Assign or claim work",
       "inputs": "Unassigned task and eligible participants",
       "outputs": "Accountable executor",
@@ -11426,7 +11426,7 @@
       "purpose": "Validate start and dependencies",
       "inputs": "Task state, dependencies and execution authority",
       "outputs": "Validated task transition",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_check",
       "sources": [
         "work/execution.py#require_task_start",
@@ -11438,7 +11438,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Task state, dependencies and execution authority",
           "documentation": "Ready to validate start and dependencies: Task state, dependencies and execution authority."
         },
@@ -11449,7 +11449,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Validated task transition",
           "documentation": "Validated task transition"
         }
@@ -11479,7 +11479,7 @@
       "purpose": "Validate start and dependencies",
       "inputs": "Task state, dependencies and execution authority",
       "outputs": "Validated task transition",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_task_execution_check_1",
       "sources": [
         "work/execution.py#require_task_start",
@@ -11660,7 +11660,7 @@
           "id": "end_source",
           "type": "endEvent",
           "name": "Closed derived task",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "Closed derived task"
         }
       ],
@@ -11807,20 +11807,20 @@
           "id": "project_closed",
           "type": "startEvent",
           "name": "Project completed or cancelled",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "event_kind": "conditional"
         },
         {
           "id": "autocancel",
           "type": "serviceTask",
           "name": "Cancel planned sprints with the project",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "autocancel_end",
           "type": "endEvent",
           "name": "Planned sprints cancelled",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         }
       ],
       "flows": [
@@ -12601,7 +12601,7 @@
       "purpose": "Cancel planned sprints with the project",
       "inputs": "Completed or cancelled project",
       "outputs": "Cancelled planned sprints",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_autocancel",
       "sources": [
         "work/scrum_services.py#finish_sprint",
@@ -12613,7 +12613,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Completed or cancelled project",
           "documentation": "Ready to cancel planned sprints with the project: Completed or cancelled project."
         },
@@ -12624,7 +12624,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Cancelled planned sprints",
           "documentation": "Cancelled planned sprints"
         }
@@ -12654,7 +12654,7 @@
       "purpose": "Cancel planned sprints with the project",
       "inputs": "Completed or cancelled project",
       "outputs": "Cancelled planned sprints",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_scrum_delivery_autocancel_cancel",
       "sources": [
         "work/scrum_services.py#finish_sprint",
@@ -12744,14 +12744,14 @@
           "id": "activated",
           "type": "startEvent",
           "name": "First project activation",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "event_kind": "conditional"
         },
         {
           "id": "activation",
           "type": "serviceTask",
           "name": "Record the activation baseline",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "join_end",
@@ -13250,7 +13250,7 @@
       "purpose": "Record the activation baseline",
       "inputs": "Activated project schedule",
       "outputs": "Activation baseline",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_activation",
       "sources": [
         "work/project_services.py#create_baseline",
@@ -13262,7 +13262,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Activated project schedule",
           "documentation": "Ready to record the activation baseline: First project activation."
         },
@@ -13273,7 +13273,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Activation baseline",
           "documentation": "Activation baseline"
         }
@@ -13303,7 +13303,7 @@
       "purpose": "Record the activation baseline",
       "inputs": "Activated project schedule",
       "outputs": "Activation baseline",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_project_scheduling_activation_record",
       "sources": [
         "work/project_services.py#create_baseline",
@@ -14293,19 +14293,19 @@
           "id": "join_quality",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "quality",
           "type": "exclusiveGateway",
           "name": "Observation complete?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "join_breach",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "breach",
@@ -14315,7 +14315,7 @@
           "id": "end",
           "type": "endEvent",
           "name": "Evidence projected",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         }
       ],
       "flows": [
@@ -14673,13 +14673,13 @@
           "id": "join_check",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "check",
           "type": "serviceTask",
           "name": "Check acceptance conditions",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "accept",
@@ -14691,19 +14691,19 @@
           "id": "end",
           "type": "endEvent",
           "name": "Accepted operational handover",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "ready",
           "type": "exclusiveGateway",
           "name": "Acceptance conditions met?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "gate",
           "type": "serviceTask",
           "name": "Unblock need outcome verification",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         }
       ],
       "flows": [
@@ -14901,7 +14901,7 @@
       "purpose": "Check acceptance conditions",
       "inputs": "Handover, linked task, release stage and architecture transitions",
       "outputs": "Acceptance allowed or refused",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_check",
       "sources": [
         "governance/services/planning_assurance.py#accept_handover"
@@ -14911,7 +14911,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Handover, linked task, release stage and architecture transitions",
           "documentation": "Ready to check delivery readiness: Handover and linked delivery evidence."
         },
@@ -14922,7 +14922,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Acceptance allowed or refused",
           "documentation": "Acceptance allowed or refused"
         }
@@ -14952,7 +14952,7 @@
       "purpose": "Check acceptance conditions",
       "inputs": "Handover, linked task, release stage and architecture transitions",
       "outputs": "Acceptance allowed or refused",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_service_handover_check_1",
       "sources": [
         "governance/services/planning_assurance.py#accept_handover"
@@ -15071,7 +15071,7 @@
       "purpose": "Unblock need outcome verification",
       "inputs": "Need, approved actions and accepted handovers",
       "outputs": "Outcome verification allowed",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_gate",
       "sources": [
         "governance/services/planning_assurance.py#delivery_issues",
@@ -15083,7 +15083,7 @@
           "id": "start",
           "type": "startEvent",
           "name": "Need, approved actions and accepted handovers",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "Need of a handed-over action moves to outcome verification."
         },
         {
@@ -15094,7 +15094,7 @@
           "id": "end",
           "type": "endEvent",
           "name": "Outcome verification allowed",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "Outcome verification allowed"
         }
       ],
@@ -15123,7 +15123,7 @@
       "purpose": "Unblock need outcome verification",
       "inputs": "Need, approved actions and accepted handovers",
       "outputs": "Outcome verification allowed",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_service_handover_gate_gate",
       "sources": [
         "governance/services/planning_assurance.py#delivery_issues",
@@ -15178,19 +15178,19 @@
           "id": "compare",
           "type": "serviceTask",
           "name": "Compare installed and observed versions",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "drift",
           "type": "exclusiveGateway",
           "name": "Configuration drift found?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "refer",
           "type": "serviceTask",
           "name": "Create reconciliation improvement",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "join_follow",
@@ -15450,7 +15450,7 @@
       "purpose": "Compare installed and observed versions",
       "inputs": "Observation and expected installed version",
       "outputs": "Version match or drift result",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_compare",
       "sources": [
         "governance/services/service_management.py#observe_configuration"
@@ -15460,7 +15460,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Observation and expected installed version",
           "documentation": "Ready to compare installed and observed versions: Observation and expected installed version."
         },
@@ -15471,7 +15471,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Version match or drift result",
           "documentation": "Version match or drift result"
         }
@@ -15501,7 +15501,7 @@
       "purpose": "Compare installed and observed versions",
       "inputs": "Observation and expected installed version",
       "outputs": "Version match or drift result",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_configuration_verification_compare_1",
       "sources": [
         "governance/services/service_management.py#observe_configuration"
@@ -15535,7 +15535,7 @@
       "purpose": "Create reconciliation improvement",
       "inputs": "Detected drift and observation evidence",
       "outputs": "Idempotent improvement referral",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_refer",
       "sources": [
         "governance/services/service_management.py#observe_configuration"
@@ -15545,7 +15545,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Detected drift and observation evidence",
           "documentation": "Ready to create reconciliation improvement: Detected drift and observation evidence."
         },
@@ -15556,7 +15556,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Idempotent improvement referral",
           "documentation": "Idempotent improvement referral"
         }
@@ -15586,7 +15586,7 @@
       "purpose": "Create reconciliation improvement",
       "inputs": "Detected drift and observation evidence",
       "outputs": "Idempotent improvement referral",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_configuration_verification_refer_1",
       "sources": [
         "governance/services/service_management.py#observe_configuration"
@@ -15842,7 +15842,7 @@
           "id": "policy",
           "type": "serviceTask",
           "name": "Validate and capture policy authorization",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "join_review",
@@ -15902,7 +15902,7 @@
           "id": "policy_result",
           "type": "exclusiveGateway",
           "name": "Policy outcome?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "outcome",
@@ -15914,7 +15914,7 @@
           "id": "consolidate",
           "type": "serviceTask",
           "name": "Consolidate outcome from release stages",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "join_cancel",
@@ -15932,13 +15932,13 @@
           "id": "join_review_due",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "review_due",
           "type": "exclusiveGateway",
           "name": "Post-change review required?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "postreview",
@@ -16403,7 +16403,7 @@
       "purpose": "Validate and capture policy authorization",
       "inputs": "Current approved standard policy",
       "outputs": "Policy authorization snapshot, pending decision or refusal",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_policy",
       "sources": [
         "governance/services/service_management.py#authorize_standard",
@@ -16414,7 +16414,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Current approved standard policy",
           "documentation": "Ready to validate and capture policy authorization: Current approved standard policy."
         },
@@ -16425,7 +16425,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Policy authorization snapshot, pending decision or refusal",
           "documentation": "Policy authorization snapshot, pending decision or refusal"
         }
@@ -16455,7 +16455,7 @@
       "purpose": "Validate and capture policy authorization",
       "inputs": "Current approved standard policy",
       "outputs": "Policy authorization snapshot, pending decision or refusal",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_change_control_policy_1",
       "sources": [
         "governance/services/service_management.py#authorize_standard",
@@ -16823,7 +16823,7 @@
       "purpose": "Consolidate outcome from release stages",
       "inputs": "Approved change and its required release stages",
       "outputs": "Implemented or failed change",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_consolidate",
       "sources": [
         "governance/services/service_management.py#consolidate_change"
@@ -16834,7 +16834,7 @@
           "id": "start",
           "type": "startEvent",
           "name": "Approved change and its required release stages",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "A required release stage of the change is resolved."
         },
         {
@@ -16845,7 +16845,7 @@
           "id": "end",
           "type": "endEvent",
           "name": "Implemented or failed change",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "Implemented or failed change"
         }
       ],
@@ -16874,7 +16874,7 @@
       "purpose": "Consolidate outcome from release stages",
       "inputs": "Approved change and its required release stages",
       "outputs": "Implemented or failed change",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_change_control_consolidate_consolidate",
       "sources": [
         "governance/services/service_management.py#consolidate_change"
@@ -17007,7 +17007,7 @@
           "id": "start",
           "type": "startEvent",
           "name": "Closed change and review evidence",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "Emergency, failed or reverted change closed."
         },
         {
@@ -17056,7 +17056,7 @@
       "purpose": "Verify post-change review",
       "inputs": "Change outcome and release stages",
       "outputs": "Post-change review",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_change_control_postreview_open",
       "sources": [
         "governance/services/service_management.py#ensure_change_review"
@@ -17338,7 +17338,7 @@
           "id": "completed",
           "type": "exclusiveGateway",
           "name": "Release already completed?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "join_close",
@@ -17399,7 +17399,7 @@
           "id": "failure",
           "type": "exclusiveGateway",
           "name": "Automatic rollback authorized?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "join_cancel",
@@ -18210,7 +18210,7 @@
           "id": "join_result",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "result",
@@ -18220,13 +18220,13 @@
           "id": "executor",
           "type": "exclusiveGateway",
           "name": "Executor type?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "answer",
           "type": "exclusiveGateway",
           "name": "Executor result?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "join_confirm",
@@ -18242,13 +18242,13 @@
           "id": "join_end",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Confirmed deployment result or blocked stage",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "Confirmed deployment result or blocked stage"
         }
       ],
@@ -18372,13 +18372,13 @@
           "id": "join_answer",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "answer",
           "type": "exclusiveGateway",
           "name": "Executor result?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "confirm",
@@ -19502,12 +19502,12 @@
           "id": "join_authorize",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "authorize",
           "type": "serviceTask",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Validate execution context"
         },
         {
@@ -19762,7 +19762,7 @@
       "purpose": "Validate execution context",
       "inputs": "Operation, actor and planning coverage",
       "outputs": "Validated execution context",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_authorize",
       "sources": [
         "governance/services/acquisition_execution.py#authorize"
@@ -19772,7 +19772,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Operation, actor and planning coverage",
           "documentation": "Ready to validate execution context: Operation, actor and planning coverage."
         },
@@ -19783,7 +19783,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Validated execution context",
           "documentation": "Validated execution context"
         }
@@ -19813,7 +19813,7 @@
       "purpose": "Validate execution context",
       "inputs": "Operation, actor and planning coverage",
       "outputs": "Validated execution context",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_acquisition_execution_authorize_1",
       "sources": [
         "governance/services/acquisition_execution.py#authorize"
@@ -20822,13 +20822,13 @@
         {
           "id": "freeze",
           "type": "serviceTask",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Preserve approved monitoring record"
         },
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Approved monitoring record"
         }
       ],
@@ -21229,7 +21229,7 @@
       "purpose": "Preserve approved monitoring record",
       "inputs": "Approved monitoring decision",
       "outputs": "Frozen review and deduction evidence",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_freeze",
       "sources": [
         "governance/services/oversight.py#approve_contract_review"
@@ -21239,7 +21239,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Approved monitoring decision",
           "documentation": "Ready to preserve approved monitoring record: Approved monitoring decision."
         },
@@ -21250,7 +21250,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Frozen review and deduction evidence",
           "documentation": "Frozen review and deduction evidence"
         }
@@ -21280,7 +21280,7 @@
       "purpose": "Preserve approved monitoring record",
       "inputs": "Approved monitoring decision",
       "outputs": "Frozen review and deduction evidence",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_contract_review_freeze_1",
       "sources": [
         "governance/services/oversight.py#approve_contract_review"
@@ -21565,13 +21565,13 @@
         {
           "id": "freeze",
           "type": "serviceTask",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Preserve result and follow actions"
         },
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Approved supplier evaluation"
         },
         {
@@ -22011,7 +22011,7 @@
       "purpose": "Preserve result and follow actions",
       "inputs": "Approved evaluation",
       "outputs": "Preserved result and improvement follow-up",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_freeze",
       "sources": [
         "governance/services/oversight.py#approve_supplier_evaluation"
@@ -22021,7 +22021,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Approved evaluation",
           "documentation": "Ready to preserve result and follow actions: Approved evaluation."
         },
@@ -22032,7 +22032,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Preserved result and improvement follow-up",
           "documentation": "Preserved result and improvement follow-up"
         }
@@ -22062,7 +22062,7 @@
       "purpose": "Preserve result and follow actions",
       "inputs": "Approved evaluation",
       "outputs": "Preserved result and improvement follow-up",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_supplier_evaluation_freeze_1",
       "sources": [
         "governance/services/oversight.py#approve_supplier_evaluation"
@@ -22157,19 +22157,19 @@
           "id": "join_history",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "history",
           "type": "serviceTask",
           "name": "Preserve assessment snapshot",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "route",
           "type": "exclusiveGateway",
           "name": "What does the response need?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "approval",
@@ -22851,7 +22851,7 @@
       "purpose": "Preserve assessment snapshot",
       "inputs": "Assessment and policy in effect",
       "outputs": "Risk snapshot and second-line decision task when needed",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_history",
       "sources": [
         "governance/services/risks.py#record_risk_snapshot"
@@ -22861,7 +22861,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Assessment and policy in effect",
           "documentation": "Risk registered or saved with a changed assessed field"
         },
@@ -22872,7 +22872,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Risk snapshot and second-line decision task when needed",
           "documentation": "Risk snapshot and second-line decision task when needed"
         }
@@ -22902,7 +22902,7 @@
       "purpose": "Preserve assessment snapshot",
       "inputs": "Assessment and policy in effect",
       "outputs": "Risk snapshot and second-line decision task when needed",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_risk_assessment_history_1",
       "sources": [
         "governance/services/risks.py#record_risk_snapshot"
@@ -22960,7 +22960,7 @@
           "id": "external",
           "type": "exclusiveGateway",
           "name": "External decision required?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "refer",
@@ -23157,7 +23157,7 @@
       ],
       "rules": [
         "Treatment, institutional referral and response preserve source evidence and authorized scope.",
-        "An external authority decision is recorded in GovTIC; the platform does not make that external decision.",
+        "An external authority decision is recorded in iGovManager; the platform does not make that external decision.",
         "Sending a new referral or closing the risk marks pending referrals of an earlier treatment as replaced and cancels their follow-up; closing also stops chasing the current referral, whose return can still be recorded. A closed risk is not sent for external decision. Reminders skip replaced referrals and closed risks.",
         "A risk report preview suggests departmental risks linked to external audit findings; an organizational risk manager includes the selected ones in the program.",
         "An external decision is required when the risk is flagged for it or its residual reaches the escalation threshold. Only an APPROVED return with a document for the unchanged current treatment releases treatment, monitoring and closure; a changed treatment must be sent again.",
@@ -23563,7 +23563,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Pending referrals whose return is due",
           "documentation": "Daily schedule"
         },
@@ -23574,7 +23574,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Return tasks and reminders for risk managers",
           "documentation": "Return tasks and reminders for risk managers"
         }
@@ -23604,7 +23604,7 @@
       "purpose": "Schedule follow-up reminders",
       "inputs": "Pending referrals whose return is due",
       "outputs": "Return tasks and reminders for risk managers",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_risk_treatment_alert_1",
       "sources": [
         "governance/jobs.py#grc_report_schedule",
@@ -23681,7 +23681,7 @@
           "id": "end_risk-treatment-include-finding",
           "type": "endEvent",
           "name": "Institutional risk and finding origin",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "Institutional risk and finding origin"
         }
       ],
@@ -23760,7 +23760,7 @@
       "operational_category": "GOVERNANCE",
       "description": "Linking risks to a finding includes each one whose assessment is an approved MCR deficiency, and records the finding as origin of risks already in the program.",
       "purpose": "Include a risk in the organizational program",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "instructions": "Linking risks to a finding includes each one whose assessment is an approved MCR deficiency, and records the finding as origin of risks already in the program.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
@@ -23827,7 +23827,7 @@
           "id": "validate",
           "type": "serviceTask",
           "name": "Check activation readiness",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "ready",
@@ -23845,13 +23845,13 @@
           "id": "reconcile",
           "type": "serviceTask",
           "name": "Reconcile risk/control references",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Active compliance baseline",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "discard",
@@ -24205,7 +24205,7 @@
       "purpose": "Check activation readiness",
       "inputs": "Draft baseline and parent compatibility",
       "outputs": "Readiness checklist",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_validate",
       "sources": [
         "compliance/services/programs.py#baseline_readiness"
@@ -24215,7 +24215,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Draft baseline and parent compatibility",
           "documentation": "Ready to check activation readiness: Draft baseline and parent compatibility."
         },
@@ -24226,7 +24226,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Readiness checklist",
           "documentation": "Readiness checklist"
         }
@@ -24256,7 +24256,7 @@
       "purpose": "Check activation readiness",
       "inputs": "Draft baseline and parent compatibility",
       "outputs": "Readiness checklist",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_compliance_baseline_validate_1",
       "sources": [
         "compliance/services/programs.py#baseline_readiness"
@@ -24377,7 +24377,7 @@
       "purpose": "Reconcile risk/control references",
       "inputs": "Active baseline and removed controls",
       "outputs": "Reconciled risk and control references",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_reconcile",
       "sources": [
         "compliance/services/programs.py#activate_baseline",
@@ -24389,7 +24389,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Active baseline and removed controls",
           "documentation": "Ready to reconcile risk/control references: Active baseline and removed controls."
         },
@@ -24400,7 +24400,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Reconciled risk and control references",
           "documentation": "Reconciled risk and control references"
         }
@@ -24430,7 +24430,7 @@
       "purpose": "Reconcile risk/control references",
       "inputs": "Active baseline and removed controls",
       "outputs": "Reconciled risk and control references",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_compliance_baseline_reconcile_1",
       "sources": [
         "governance/services/risks.py#reconcile_baseline_risk_controls",
@@ -24690,13 +24690,13 @@
           "id": "freeze",
           "type": "serviceTask",
           "name": "Preserve assessment and update campaign",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Approved control assessment",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "campaign_start",
@@ -25181,11 +25181,11 @@
       "level_label": "Activity",
       "parent": "control-assessment",
       "operational_category": "GOVERNANCE",
-      "description": "Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. GovTIC moves the control's next due date and completes the campaign once nothing is open.",
+      "description": "Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. iGovManager moves the control's next due date and completes the campaign once nothing is open.",
       "purpose": "Preserve assessment and update campaign",
       "inputs": "Approved assessment",
       "outputs": "Immutable assessment, finding follow-up, next due date and campaign state",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_freeze",
       "sources": [
         "compliance/services/dispositions.py#create_pending",
@@ -25198,7 +25198,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Approved assessment",
           "documentation": "Ready to preserve assessment and update campaign: Approved assessment."
         },
@@ -25209,7 +25209,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Immutable assessment, finding follow-up, next due date and…",
           "documentation": "Immutable assessment, finding follow-up, next due date and campaign state"
         }
@@ -25235,11 +25235,11 @@
       "level_label": "Task",
       "parent": "control-assessment-freeze",
       "operational_category": "GOVERNANCE",
-      "description": "Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. GovTIC moves the control's next due date and completes the campaign once nothing is open.",
+      "description": "Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. iGovManager moves the control's next due date and completes the campaign once nothing is open.",
       "purpose": "Preserve assessment and update campaign",
       "inputs": "Approved assessment",
       "outputs": "Immutable assessment, finding follow-up, next due date and campaign state",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_control_assessment_freeze_1",
       "sources": [
         "compliance/services/workflow.py#approve_assessment",
@@ -25247,7 +25247,7 @@
         "compliance/services/workflow.py#_advance_next_due",
         "compliance/services/workflow.py#_complete_if_done"
       ],
-      "instructions": "Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. GovTIC moves the control's next due date and completes the campaign once nothing is open.",
+      "instructions": "Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. iGovManager moves the control's next due date and completes the campaign once nothing is open.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Ready to preserve assessment and update campaign: Approved assessment.",
@@ -26141,19 +26141,19 @@
           "id": "confirm",
           "type": "serviceTask",
           "name": "Verify the correction in a later assessment",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "verified",
           "type": "exclusiveGateway",
           "name": "Correction verified?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Response and corrective evidence recorded",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         }
       ],
       "flows": [
@@ -26505,7 +26505,7 @@
       "purpose": "Raise the finding from the approved assessment",
       "inputs": "Approved assessment with a deficient result or failed test",
       "outputs": "Finding, pending disposition and optional first action",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_finding_response_record_raise",
       "sources": [
         "compliance/services/findings.py#sync_owner_task",
@@ -27166,7 +27166,7 @@
       "purpose": "Verify the correction in a later assessment",
       "inputs": "Controls linked to the finding and later approved assessments",
       "outputs": "Verified or not verified correction",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_confirm",
       "sources": [
         "compliance/services/findings.py#finding_next_action",
@@ -27178,7 +27178,7 @@
           "id": "start",
           "type": "startEvent",
           "name": "Controls linked to the finding and later approved assessments",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "Control assessment approved after the finding"
         },
         {
@@ -27189,7 +27189,7 @@
           "id": "end",
           "type": "endEvent",
           "name": "Verified or not verified correction",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "Verified or not verified correction"
         }
       ],
@@ -27218,7 +27218,7 @@
       "purpose": "Verify the correction in a later assessment",
       "inputs": "Controls linked to the finding and later approved assessments",
       "outputs": "Verified or not verified correction",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_finding_response_confirm_confirm",
       "sources": [
         "compliance/services/findings.py#finding_next_action",
@@ -27903,13 +27903,13 @@
           "id": "join_queue",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "queue",
           "type": "serviceTask",
           "name": "Queue report generation",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "join_generate",
@@ -28337,7 +28337,7 @@
       "purpose": "Queue report generation",
       "inputs": "Persisted report request",
       "outputs": "Generation job",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_queue",
       "sources": [
         "compliance/services/reports.py#create_rta",
@@ -28349,7 +28349,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Persisted report request",
           "documentation": "Ready to queue report generation: Persisted report request."
         },
@@ -28360,7 +28360,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Generation job",
           "documentation": "Generation job"
         }
@@ -28390,7 +28390,7 @@
       "purpose": "Queue report generation",
       "inputs": "Persisted report request",
       "outputs": "Generation job",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_compliance_reports_queue_1",
       "sources": [
         "compliance/services/reports.py#create_rta",
@@ -28756,13 +28756,13 @@
           "id": "freeze",
           "type": "serviceTask",
           "name": "Record approved plan",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Approved continuity plan",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "retire_start",
@@ -28787,14 +28787,14 @@
           "id": "revise_start",
           "type": "startEvent",
           "name": "Approved plan edited or exercise fell short",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "event_kind": "conditional"
         },
         {
           "id": "flag",
           "type": "serviceTask",
           "name": "Require renewed plan review",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "reassign_start",
@@ -29201,7 +29201,7 @@
       "purpose": "Record approved plan",
       "inputs": "Approved continuity decision",
       "outputs": "Plan available for exercise preparation",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_freeze",
       "sources": [
         "governance/services/oversight.py#approve_continuity_plan"
@@ -29211,7 +29211,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Approved continuity decision",
           "documentation": "Ready to record approved plan: Approved continuity decision."
         },
@@ -29222,7 +29222,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Plan available for exercise preparation",
           "documentation": "Plan available for exercise preparation"
         }
@@ -29252,7 +29252,7 @@
       "purpose": "Record approved plan",
       "inputs": "Approved continuity decision",
       "outputs": "Plan available for exercise preparation",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_continuity_plans_freeze_1",
       "sources": [
         "governance/services/oversight.py#approve_continuity_plan"
@@ -29340,37 +29340,37 @@
           "id": "authorize",
           "type": "serviceTask",
           "name": "Check planning coverage",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "covered",
           "type": "exclusiveGateway",
           "name": "Planning coverage valid?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "targets",
           "type": "exclusiveGateway",
           "name": "Exercise outcome?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "deviation",
           "type": "serviceTask",
           "name": "Open deviation improvement",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "join_end",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Exercise outcome and improvement evidence",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         }
       ],
       "flows": [
@@ -29614,7 +29614,7 @@
       "purpose": "Check planning coverage",
       "inputs": "Continuity plan and its IT plan commitments",
       "outputs": "Accepted or refused result",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_authorize",
       "sources": [
         "governance/services/pdca.py#require_continuity",
@@ -29626,7 +29626,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Continuity plan and its IT plan commitments",
           "documentation": "Exercise result submitted"
         },
@@ -29637,7 +29637,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Accepted or refused result",
           "documentation": "Accepted or refused result"
         }
@@ -29667,7 +29667,7 @@
       "purpose": "Check planning coverage",
       "inputs": "Continuity plan and its IT plan commitments",
       "outputs": "Accepted or refused result",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_continuity_exercises_authorize_1",
       "sources": [
         "governance/services/pdca.py#require_continuity",
@@ -29788,7 +29788,7 @@
       "purpose": "Open deviation improvement",
       "inputs": "Completed exercise and corrective actions",
       "outputs": "Service improvement and plan requiring review",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_deviation",
       "sources": [
         "governance/services/oversight.py#complete_continuity_exercise",
@@ -29800,7 +29800,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Completed exercise and corrective actions",
           "documentation": "Partial or failed exercise result recorded"
         },
@@ -29811,7 +29811,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Service improvement and plan requiring review",
           "documentation": "Service improvement and plan requiring review"
         }
@@ -29841,7 +29841,7 @@
       "purpose": "Open deviation improvement",
       "inputs": "Completed exercise and corrective actions",
       "outputs": "Service improvement and plan requiring review",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_continuity_exercises_deviation_1",
       "sources": [
         "governance/services/oversight.py#complete_continuity_exercise",
@@ -30122,13 +30122,13 @@
         {
           "id": "freeze",
           "type": "serviceTask",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Freeze approved measurement"
         },
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Approved indicator measurement"
         }
       ],
@@ -30581,7 +30581,7 @@
       "purpose": "Freeze approved measurement",
       "inputs": "Approved measurement and target",
       "outputs": "Frozen evidence and target result",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_freeze",
       "sources": [
         "governance/services/oversight.py#approve_measurement"
@@ -30591,7 +30591,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Approved measurement and target",
           "documentation": "Ready to freeze approved measurement: Approved measurement and target."
         },
@@ -30602,7 +30602,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Frozen evidence and target result",
           "documentation": "Frozen evidence and target result"
         }
@@ -30802,7 +30802,7 @@
       "purpose": "Freeze approved measurement",
       "inputs": "Approved measurement and target",
       "outputs": "Frozen evidence and target result",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_measurement_approval_freeze_1",
       "sources": [
         "governance/services/oversight.py#approve_measurement"
@@ -30895,7 +30895,7 @@
         {
           "id": "freeze",
           "type": "serviceTask",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Preserve official monitoring snapshot"
         },
         {
@@ -30914,31 +30914,31 @@
           "id": "join_end",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Approved period monitoring snapshot"
         },
         {
           "id": "cancel_start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Newer plan revision approved",
           "event_kind": "conditional"
         },
         {
           "id": "cancel",
           "type": "serviceTask",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Cancel periods of the superseded plan revision"
         },
         {
           "id": "cancel_end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Monitoring period cancelled"
         },
         {
@@ -31411,7 +31411,7 @@
       "purpose": "Preserve official monitoring snapshot",
       "inputs": "Approved period",
       "outputs": "Official monitoring snapshot",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_freeze",
       "sources": [
         "governance/services/planning.py#decide_monitoring_period"
@@ -31421,7 +31421,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Approved period",
           "documentation": "Ready to preserve official monitoring snapshot: Approved period."
         },
@@ -31432,7 +31432,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Official monitoring snapshot",
           "documentation": "Official monitoring snapshot"
         }
@@ -31462,7 +31462,7 @@
       "purpose": "Preserve official monitoring snapshot",
       "inputs": "Approved period",
       "outputs": "Official monitoring snapshot and updated objective status",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_planning_monitoring_freeze_1",
       "sources": [
         "governance/services/planning.py#decide_monitoring_period"
@@ -31531,7 +31531,7 @@
         {
           "id": "execute",
           "type": "serviceTask",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Check authorization at execution"
         },
         {
@@ -31570,20 +31570,20 @@
         {
           "id": "discard_start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Draft plan revision discarded",
           "event_kind": "conditional"
         },
         {
           "id": "discard",
           "type": "serviceTask",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Expire requests of a discarded draft"
         },
         {
           "id": "discard_end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Pending requests expired"
         }
       ],
@@ -31878,7 +31878,7 @@
       "purpose": "Check authorization at execution",
       "inputs": "Execution date and action definition",
       "outputs": "Matching valid authorization check",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_execute",
       "sources": [
         "governance/services/pdca.py#action_authorized"
@@ -31888,7 +31888,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Execution date and action definition",
           "documentation": "Ready to check authorization at execution: Execution date and action definition."
         },
@@ -31899,7 +31899,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Matching valid authorization check",
           "documentation": "Matching valid authorization check"
         }
@@ -31929,7 +31929,7 @@
       "purpose": "Check authorization at execution",
       "inputs": "Execution date and action definition",
       "outputs": "Matching valid authorization check",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_execution_authorization_execute_1",
       "sources": [
         "governance/services/pdca.py#action_authorized"
@@ -32077,7 +32077,7 @@
       "purpose": "Expire requests of a discarded draft",
       "inputs": "Discarded plan revision and its authorizations",
       "outputs": "Expired pending requests",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_discard",
       "sources": [
         "governance/services/planning.py#discard_plan_revision"
@@ -32087,7 +32087,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Discarded plan revision and its authorizations",
           "documentation": "A cycle manager discards the draft plan revision."
         },
@@ -32098,7 +32098,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Expired pending requests",
           "documentation": "Expired pending requests"
         }
@@ -32128,7 +32128,7 @@
       "purpose": "Expire requests of a discarded draft",
       "inputs": "Discarded plan revision and its authorizations",
       "outputs": "Expired pending requests",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_execution_authorization_discard_1",
       "sources": [
         "governance/services/planning.py#discard_plan_revision"
@@ -33866,14 +33866,14 @@
         {
           "id": "auto_start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Monitored deviation detected",
           "event_kind": "conditional"
         },
         {
           "id": "open",
           "type": "serviceTask",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Open improvement from a monitored deviation"
         },
         {
@@ -34514,7 +34514,7 @@
       "purpose": "Open improvement from a monitored deviation",
       "inputs": "Recorded deviation and its configured owner",
       "outputs": "Open service improvement",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_open",
       "sources": [
         "governance/services/service_management.py#continuity_improvement",
@@ -34529,7 +34529,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Recorded deviation and its configured owner",
           "documentation": "A monitored service, capacity, configuration, operation or continuity deviation is recorded."
         },
@@ -34540,7 +34540,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Open service improvement",
           "documentation": "Open service improvement"
         }
@@ -34657,7 +34657,7 @@
       "purpose": "Open improvement from a monitored deviation",
       "inputs": "Recorded deviation and its configured owner",
       "outputs": "Open service improvement",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_service_improvement_open_1",
       "sources": [
         "governance/services/service_management.py#open_improvement",
@@ -34779,13 +34779,13 @@
           "id": "publish",
           "type": "serviceTask",
           "name": "Create immutable public snapshot",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Published public snapshot",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "withdraw_start",
@@ -35217,7 +35217,7 @@
       "purpose": "Create immutable public snapshot",
       "inputs": "Approved publication snapshot",
       "outputs": "Immutable public artifact",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_publish",
       "sources": [
         "governance/services/publication.py#approve"
@@ -35227,7 +35227,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Approved publication snapshot",
           "documentation": "Ready to create immutable public snapshot: Approved publication snapshot."
         },
@@ -35238,7 +35238,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Immutable public artifact",
           "documentation": "Immutable public artifact"
         }
@@ -35268,7 +35268,7 @@
       "purpose": "Create immutable public snapshot",
       "inputs": "Approved publication snapshot",
       "outputs": "Immutable public artifact",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_publication_publish_1",
       "sources": [
         "governance/services/publication.py#approve"
@@ -35817,13 +35817,13 @@
           "id": "join_validate",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "validate",
           "type": "serviceTask",
           "name": "Validate access and segregation",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "authenticate",
@@ -35847,20 +35847,20 @@
           "id": "sync_start",
           "type": "startEvent",
           "name": "Directory sign-in or position change",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "event_kind": "conditional"
         },
         {
           "id": "sync",
           "type": "serviceTask",
           "name": "Synchronize directory and position roles",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "accepted",
           "type": "exclusiveGateway",
           "name": "Assignment accepted?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         }
       ],
       "flows": [
@@ -36225,7 +36225,7 @@
       "purpose": "Validate access and segregation",
       "inputs": "Assignment or access request and policies",
       "outputs": "Accepted assignment or segregation rejection",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_validate",
       "sources": [
         "core/access_control.py",
@@ -36238,7 +36238,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Assignment or access request and policies",
           "documentation": "Ready to validate access and segregation: Assignment or access request and policies."
         },
@@ -36249,7 +36249,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Accepted assignment or segregation rejection",
           "documentation": "Accepted assignment or segregation rejection"
         }
@@ -36279,7 +36279,7 @@
       "purpose": "Validate access and segregation",
       "inputs": "Assignment or access request and policies",
       "outputs": "Accepted assignment or segregation rejection",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_identity_access_validate_1",
       "sources": [
         "core/access_control.py",
@@ -36507,7 +36507,7 @@
       "purpose": "Synchronize directory and position roles",
       "inputs": "Directory groups or position occupancy",
       "outputs": "Synchronized automatic role assignments",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_sync",
       "sources": [
         "core/auth.py#_sync_roles",
@@ -36520,14 +36520,14 @@
           "id": "start",
           "type": "startEvent",
           "name": "Directory groups or position occupancy",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "Ready to synchronize directory and position roles: Directory groups or position occupancy."
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Synchronized automatic role assignments",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "Synchronized automatic role assignments"
         },
         {
@@ -36569,7 +36569,7 @@
       "purpose": "Synchronize directory and position roles",
       "inputs": "Directory groups and group-to-role mapping",
       "outputs": "Directory role assignments",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_identity_access_sync_directory",
       "sources": [
         "core/auth.py#_sync_roles"
@@ -36608,7 +36608,7 @@
       "purpose": "Synchronize directory and position roles",
       "inputs": "Position, occupant and default roles",
       "outputs": "Position role assignments",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_identity_access_sync_position",
       "sources": [
         "core/positions.py#sync_position_roles",
@@ -36679,20 +36679,20 @@
           "id": "apply",
           "type": "serviceTask",
           "name": "Apply validated change",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "project_closed",
           "type": "startEvent",
           "name": "Project completed or cancelled",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "event_kind": "conditional"
         },
         {
           "id": "expire",
           "type": "serviceTask",
           "name": "Reject pending requests with the project",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
@@ -36705,14 +36705,14 @@
           "id": "end_apply",
           "type": "endEvent",
           "name": "Applied baseline values and decision",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "Applied baseline values and decision"
         },
         {
           "id": "end_expire",
           "type": "endEvent",
           "name": "Rejected pending requests",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "Rejected pending requests"
         }
       ],
@@ -37091,7 +37091,7 @@
       "purpose": "Apply validated change",
       "inputs": "Approved change and schedule calculation",
       "outputs": "Applied baseline values and decision",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_apply",
       "sources": [
         "work/project_services.py#decide_change"
@@ -37101,7 +37101,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Approved change and schedule calculation",
           "documentation": "Ready to apply validated change: Approved change and schedule calculation."
         },
@@ -37112,7 +37112,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Applied baseline values and decision",
           "documentation": "Applied baseline values and decision"
         }
@@ -37142,7 +37142,7 @@
       "purpose": "Apply validated change",
       "inputs": "Approved change and schedule calculation",
       "outputs": "Applied baseline values and decision",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_project_changes_apply_1",
       "sources": [
         "work/project_services.py#decide_change"
@@ -37176,7 +37176,7 @@
       "purpose": "Reject pending requests with the project",
       "inputs": "Completed or cancelled project and its pending requests",
       "outputs": "Rejected pending requests",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_expire",
       "sources": [
         "work/services.py#transition_project"
@@ -37186,7 +37186,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Completed or cancelled project and its pending requests",
           "documentation": "Ready to reject pending requests with the project: Completed or cancelled project."
         },
@@ -37197,7 +37197,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Rejected pending requests",
           "documentation": "Rejected pending requests"
         }
@@ -37227,7 +37227,7 @@
       "purpose": "Reject pending requests with the project",
       "inputs": "Completed or cancelled project and its pending requests",
       "outputs": "Rejected pending requests",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_project_changes_expire_reject",
       "sources": [
         "work/services.py#transition_project"
@@ -38089,7 +38089,7 @@
       "purpose": "Realign to the approved strategy",
       "inputs": "Approved strategic revision and this plan's revisions",
       "outputs": "Returned, retargeted, carried or invalidated tactical revision",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_realign",
       "sources": [
         "governance/services/planning.py#_retarget_dependent_tactical",
@@ -38100,7 +38100,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Approved strategic revision and this plan's revisions",
           "documentation": "Ready to realign to the approved strategy: New strategic revision in force."
         },
@@ -38111,7 +38111,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Returned, retargeted, carried or invalidated tactical revision",
           "documentation": "Returned, retargeted, carried or invalidated tactical revision"
         }
@@ -38141,7 +38141,7 @@
       "purpose": "Realign to the approved strategy",
       "inputs": "Approved strategic revision and this plan's revisions",
       "outputs": "Returned, retargeted, carried or invalidated tactical revision",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_tactical_plan_realign_realign",
       "sources": [
         "governance/services/planning.py#_retarget_dependent_tactical",
@@ -38628,13 +38628,13 @@
           "id": "join_answer",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "answer",
           "type": "exclusiveGateway",
           "name": "Dispatch outcome?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "join_resolve",
@@ -38650,7 +38650,7 @@
           "id": "join_confirm",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "confirm",
@@ -38660,25 +38660,25 @@
           "id": "join_end",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Result recorded",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "wait_result",
           "type": "eventBasedGateway",
           "name": "Await callback or deadline",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "callback",
           "type": "intermediateCatchEvent",
           "name": "Executor callback received",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "event_kind": "message",
           "documentation": "Receive the signed callback correlated by execution_id to this activation or deactivation operation. The external executor is outside this participant."
         },
@@ -38686,7 +38686,7 @@
           "id": "deadline",
           "type": "intermediateCatchEvent",
           "name": "Operation deadline reached",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "timer": {
             "timeDate": "$operation/deadline"
           },
@@ -39008,10 +39008,10 @@
       "level_label": "Task",
       "parent": "task-execution-assign",
       "operational_category": "OPERATION",
-      "description": "Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant.",
+      "description": "Claim an unassigned task for yourself. iGovManager locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant.",
       "purpose": "Claim work from a pool",
       "actor": "Eligible pool member",
-      "instructions": "Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant.",
+      "instructions": "Claim an unassigned task for yourself. iGovManager locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Unassigned pool task and matching role or capability available.",
@@ -39181,7 +39181,7 @@
       "operational_category": "OPERATION",
       "description": "Reflect the authoritative source decision in the derived task without inventing an independent task approval.",
       "purpose": "Close a source-owned task",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "instructions": "Reflect the authoritative source decision in the derived task without inventing an independent task approval.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
@@ -39424,7 +39424,7 @@
       "purpose": "Mark covered demands planned",
       "inputs": "Approved revision and the demands its needs come from",
       "outputs": "Planned demand and requester notice",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_demand_solutions_route_mark",
       "sources": [
         "governance/services/planning_value.py#mark_plan_demands"
@@ -39491,11 +39491,11 @@
       "level_label": "Activity",
       "parent": "demand-solutions",
       "operational_category": "MANAGEMENT",
-      "description": "A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, GovTIC notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.",
+      "description": "A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, iGovManager notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.",
       "purpose": "Follow the existing initiative",
       "inputs": "Triaged demand and its linked project",
       "outputs": "Demand ready for verification or back in triage",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_follow",
       "sources": [
         "governance/services/planning_value.py#_demand_step",
@@ -39507,7 +39507,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Triaged demand and its linked project",
           "documentation": "Demand triaged to an existing initiative."
         },
@@ -39518,7 +39518,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Demand ready for verification or back in triage",
           "documentation": "Demand ready for verification or back in triage"
         }
@@ -39544,18 +39544,18 @@
       "level_label": "Task",
       "parent": "demand-solutions-follow",
       "operational_category": "MANAGEMENT",
-      "description": "A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, GovTIC notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.",
+      "description": "A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, iGovManager notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.",
       "purpose": "Follow the existing initiative",
       "inputs": "Triaged demand and its linked project",
       "outputs": "Demand ready for verification or back in triage",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_demand_solutions_follow_follow",
       "sources": [
         "governance/services/planning_value.py#initiative_ended",
         "governance/services/planning_value.py#existing_initiative_completed",
         "governance/services/planning_value.py#_demand_step"
       ],
-      "instructions": "A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, GovTIC notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.",
+      "instructions": "A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, iGovManager notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Demand triaged to an existing initiative.",
@@ -39582,11 +39582,11 @@
       "level_label": "Activity",
       "parent": "demand-solutions",
       "operational_category": "MANAGEMENT",
-      "description": "When a needs collection of a cycle covering the demand's unit opens, GovTIC returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.",
+      "description": "When a needs collection of a cycle covering the demand's unit opens, iGovManager returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.",
       "purpose": "Return the deferred demand to triage",
       "inputs": "Deferred open demand and the opened needs collection",
       "outputs": "Demand awaiting triage",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_requeue",
       "sources": [
         "governance/services/planning.py#open_need_campaign",
@@ -39598,7 +39598,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Deferred open demand and the opened needs collection",
           "documentation": "A needs collection covering the demand's unit opens."
         },
@@ -39609,7 +39609,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Demand awaiting triage",
           "documentation": "Demand awaiting triage"
         }
@@ -39635,18 +39635,18 @@
       "level_label": "Task",
       "parent": "demand-solutions-requeue",
       "operational_category": "MANAGEMENT",
-      "description": "When a needs collection of a cycle covering the demand's unit opens, GovTIC returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.",
+      "description": "When a needs collection of a cycle covering the demand's unit opens, iGovManager returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.",
       "purpose": "Return the deferred demand to triage",
       "inputs": "Deferred open demand and the opened needs collection",
       "outputs": "Demand awaiting triage",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_demand_solutions_requeue_requeue",
       "sources": [
         "governance/services/planning_value.py#return_deferred_demands",
         "governance/services/planning_value.py#notify_triage",
         "governance/services/planning.py#open_need_campaign"
       ],
-      "instructions": "When a needs collection of a cycle covering the demand's unit opens, GovTIC returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.",
+      "instructions": "When a needs collection of a cycle covering the demand's unit opens, iGovManager returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "A needs collection covering the demand's unit opens.",
@@ -40925,7 +40925,7 @@
       ],
       "rules": [
         "Execution and authorization remain in the owning domain services. Documentation does not grant access or start work.",
-        "A procurement only moves forward, from planned to preparation, supplier selection, and contracted or cancelled; supplier selection may return to preparation while no lot has an outcome, and only GovTIC marks it contracted. Concluded procurements and lots are kept as history.",
+        "A procurement only moves forward, from planned to preparation, supplier selection, and contracted or cancelled; supplier selection may return to preparation while no lot has an outcome, and only iGovManager marks it contracted. Concluded procurements and lots are kept as history.",
         "Supplier selection and every award need a current approved planning authorization. Lots, documents, participating demands and allocations are organized before supplier selection.",
         "The flow runs alongside the procurement: awards do not wait for it, and its steps may continue after the procurement is contracted."
       ],
@@ -40982,19 +40982,19 @@
         {
           "id": "conclude",
           "type": "serviceTask",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Mark the procurement contracted"
         },
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Procurement contracted"
         },
         {
           "id": "pending",
           "type": "serviceTask",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Flag the unawarded procurement on the demand"
         },
         {
@@ -41362,7 +41362,7 @@
       "level_label": "Activity",
       "parent": "procurement-flow",
       "operational_category": "MANAGEMENT",
-      "description": "From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
+      "description": "From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. iGovManager locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
       "purpose": "Start the flow on the default process",
       "inputs": "Eligible procurement and its default process",
       "outputs": "Running flow and its planned step tasks",
@@ -41415,10 +41415,10 @@
       "level_label": "Task",
       "parent": "procurement-flow-start",
       "operational_category": "MANAGEMENT",
-      "description": "From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
+      "description": "From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. iGovManager locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
       "purpose": "Start the flow on the default process",
       "actor": "Procurement manager",
-      "instructions": "From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
+      "instructions": "From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. iGovManager locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Flow requested for a procurement.",
@@ -41733,7 +41733,7 @@
       "level_label": "Activity",
       "parent": "procurement-flow",
       "operational_category": "MANAGEMENT",
-      "description": "A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. GovTIC copies the lot's classified items to the contract; every item needs a current selectable classification. Record a lot under supplier selection as failed (no acceptable bid) or deserted (no bids), or cancel an open lot of a procurement that is not concluded, with a justification.",
+      "description": "A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. iGovManager copies the lot's classified items to the contract; every item needs a current selectable classification. Record a lot under supplier selection as failed (no acceptable bid) or deserted (no bids), or cancel an open lot of a procurement that is not concluded, with a justification.",
       "purpose": "Conclude procurement lots",
       "inputs": "Selection-stage lot and eligible contract",
       "outputs": "Awarded lot or lot closed without award",
@@ -41819,10 +41819,10 @@
       "level_label": "Task",
       "parent": "procurement-flow-award",
       "operational_category": "MANAGEMENT",
-      "description": "A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. GovTIC copies the lot's classified items to the contract; every item needs a current selectable classification.",
+      "description": "A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. iGovManager copies the lot's classified items to the contract; every item needs a current selectable classification.",
       "purpose": "Conclude procurement lots",
       "actor": "Procurement manager",
-      "instructions": "A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. GovTIC copies the lot's classified items to the contract; every item needs a current selectable classification.",
+      "instructions": "A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. iGovManager copies the lot's classified items to the contract; every item needs a current selectable classification.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Open lot of a procurement in supplier selection.",
@@ -41896,7 +41896,7 @@
       "level_label": "Activity",
       "parent": "procurement-flow",
       "operational_category": "MANAGEMENT",
-      "description": "Change the procurement status to supplier selection. GovTIC refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned.",
+      "description": "Change the procurement status to supplier selection. iGovManager refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned.",
       "purpose": "Start supplier selection",
       "inputs": "Prepared procurement with lots",
       "outputs": "Procurement in supplier selection",
@@ -41949,10 +41949,10 @@
       "level_label": "Task",
       "parent": "procurement-flow-select",
       "operational_category": "MANAGEMENT",
-      "description": "Change the procurement status to supplier selection. GovTIC refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned.",
+      "description": "Change the procurement status to supplier selection. iGovManager refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned.",
       "purpose": "Start supplier selection",
       "actor": "Procurement manager",
-      "instructions": "Change the procurement status to supplier selection. GovTIC refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned.",
+      "instructions": "Change the procurement status to supplier selection. iGovManager refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Procurement prepared and authorized.",
@@ -41987,17 +41987,17 @@
       "level_label": "Activity",
       "parent": "procurement-flow",
       "operational_category": "MANAGEMENT",
-      "description": "After each lot decision, when no lot is open and at least one was awarded, GovTIC sets the procurement to contracted, dated by the latest award.",
+      "description": "After each lot decision, when no lot is open and at least one was awarded, iGovManager sets the procurement to contracted, dated by the latest award.",
       "purpose": "Mark the procurement contracted",
       "inputs": "Lot outcomes of the procurement",
       "outputs": "Contracted procurement",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_conclude",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Lot outcomes of the procurement",
           "documentation": "Lot awarded or closed without award."
         },
@@ -42008,7 +42008,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Contracted procurement",
           "documentation": "Contracted procurement"
         }
@@ -42038,10 +42038,10 @@
       "level_label": "Task",
       "parent": "procurement-flow-conclude",
       "operational_category": "MANAGEMENT",
-      "description": "After each lot decision, when no lot is open and at least one was awarded, GovTIC sets the procurement to contracted, dated by the latest award.",
+      "description": "After each lot decision, when no lot is open and at least one was awarded, iGovManager sets the procurement to contracted, dated by the latest award.",
       "purpose": "Mark the procurement contracted",
-      "actor": "GovTIC",
-      "instructions": "After each lot decision, when no lot is open and at least one was awarded, GovTIC sets the procurement to contracted, dated by the latest award.",
+      "actor": "iGovManager",
+      "instructions": "After each lot decision, when no lot is open and at least one was awarded, iGovManager sets the procurement to contracted, dated by the latest award.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Lot awarded or closed without award.",
@@ -42078,13 +42078,13 @@
       "purpose": "Flag the unawarded procurement on the demand",
       "inputs": "Procurement in supplier selection without open or awarded lots",
       "outputs": "Pending item on the demand",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_pending",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Procurement in supplier selection without open or awarded lots",
           "documentation": "Every lot ended without an award."
         },
@@ -42095,7 +42095,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Pending item on the demand",
           "documentation": "Pending item on the demand"
         }
@@ -42128,7 +42128,7 @@
       "operational_category": "MANAGEMENT",
       "description": "A procurement whose lots all failed, were deserted or were cancelled stays in supplier selection. While its demand is open or planned, the demand's next step and the procurement page ask to cancel the procurement or register a new procurement for the remaining scope.",
       "purpose": "Flag the unawarded procurement on the demand",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "instructions": "A procurement whose lots all failed, were deserted or were cancelled stays in supplier selection. While its demand is open or planned, the demand's next step and the procurement page ask to cancel the procurement or register a new procurement for the remaining scope.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
@@ -42170,7 +42170,7 @@
       "level_label": "Activity",
       "parent": "procurement-flow",
       "operational_category": "MANAGEMENT",
-      "description": "Set the procurement status to cancelled on its form. Register any remaining scope as a new procurement, which starts this process again. GovTIC cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason \"Procurement cancelled.\"",
+      "description": "Set the procurement status to cancelled on its form. Register any remaining scope as a new procurement, which starts this process again. iGovManager cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason \"Procurement cancelled.\"",
       "purpose": "Cancel the procurement",
       "inputs": "Procurement without awarded lots and a reason",
       "outputs": "Cancelled procurement, lots and flow",
@@ -42195,7 +42195,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Cancelled procurement, lots and flow",
           "documentation": "Cancelled procurement, lots and flow"
         }
@@ -42267,10 +42267,10 @@
       "level_label": "Task",
       "parent": "procurement-flow-terminate",
       "operational_category": "MANAGEMENT",
-      "description": "GovTIC cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason \"Procurement cancelled.\"",
+      "description": "iGovManager cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason \"Procurement cancelled.\"",
       "purpose": "Cancel the procurement",
-      "actor": "GovTIC",
-      "instructions": "GovTIC cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason \"Procurement cancelled.\"",
+      "actor": "iGovManager",
+      "instructions": "iGovManager cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason \"Procurement cancelled.\"",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Procurement cancelled.",
@@ -42830,7 +42830,7 @@
       "level_label": "Activity",
       "parent": "contract-renewal",
       "operational_category": "MANAGEMENT",
-      "description": "From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
+      "description": "From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. iGovManager refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
       "purpose": "Start the flow on the default process",
       "inputs": "Eligible contract and its default process",
       "outputs": "Running flow and its planned step tasks",
@@ -42883,10 +42883,10 @@
       "level_label": "Task",
       "parent": "contract-renewal-start",
       "operational_category": "MANAGEMENT",
-      "description": "From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
+      "description": "From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. iGovManager refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
       "purpose": "Start the flow on the default process",
       "actor": "Contract manager",
-      "instructions": "From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
+      "instructions": "From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. iGovManager refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Renew decision recorded inside the renewal window.",
@@ -43362,7 +43362,7 @@
       "level_label": "Activity",
       "parent": "contract-renewal",
       "operational_category": "MANAGEMENT",
-      "description": "On the contract form choose Renew, Do not renew – new procurement, or Do not renew – no new procurement, and select the approved evaluation it rests on. GovTIC refuses a changed decision before the renewal window opens, Renew once the term has ended, and any decision without an approved evaluation of this contract covering the last 12 months.",
+      "description": "On the contract form choose Renew, Do not renew – new procurement, or Do not renew – no new procurement, and select the approved evaluation it rests on. iGovManager refuses a changed decision before the renewal window opens, Renew once the term has ended, and any decision without an approved evaluation of this contract covering the last 12 months.",
       "purpose": "Record the renewal decision",
       "inputs": "Contract term and approved evaluation",
       "outputs": "Recorded renewal decision",
@@ -43414,10 +43414,10 @@
       "level_label": "Task",
       "parent": "contract-renewal-decide",
       "operational_category": "MANAGEMENT",
-      "description": "On the contract form choose Renew, Do not renew – new procurement, or Do not renew – no new procurement, and select the approved evaluation it rests on. GovTIC refuses a changed decision before the renewal window opens, Renew once the term has ended, and any decision without an approved evaluation of this contract covering the last 12 months.",
+      "description": "On the contract form choose Renew, Do not renew – new procurement, or Do not renew – no new procurement, and select the approved evaluation it rests on. iGovManager refuses a changed decision before the renewal window opens, Renew once the term has ended, and any decision without an approved evaluation of this contract covering the last 12 months.",
       "purpose": "Record the renewal decision",
       "actor": "Contract manager",
-      "instructions": "On the contract form choose Renew, Do not renew – new procurement, or Do not renew – no new procurement, and select the approved evaluation it rests on. GovTIC refuses a changed decision before the renewal window opens, Renew once the term has ended, and any decision without an approved evaluation of this contract covering the last 12 months.",
+      "instructions": "On the contract form choose Renew, Do not renew – new procurement, or Do not renew – no new procurement, and select the approved evaluation it rests on. iGovManager refuses a changed decision before the renewal window opens, Renew once the term has ended, and any decision without an approved evaluation of this contract covering the last 12 months.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Approved recent evaluation available.",
@@ -43449,7 +43449,7 @@
       "level_label": "Activity",
       "parent": "contract-renewal",
       "operational_category": "MANAGEMENT",
-      "description": "A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. GovTIC refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it. From the contract, register its demand. GovTIC creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.",
+      "description": "A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. iGovManager refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it. From the contract, register its demand. iGovManager creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.",
       "purpose": "Plan the renewal or new procurement demand",
       "inputs": "Contract with a Renew or new-procurement decision",
       "outputs": "Registered planning demand",
@@ -43541,10 +43541,10 @@
       "level_label": "Task",
       "parent": "contract-renewal-plan",
       "operational_category": "MANAGEMENT",
-      "description": "A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. GovTIC refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it.",
+      "description": "A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. iGovManager refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it.",
       "purpose": "Plan the renewal or new procurement demand",
       "actor": "Contract manager",
-      "instructions": "A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. GovTIC refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it.",
+      "instructions": "A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. iGovManager refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Renew or new-procurement decision recorded.",
@@ -43576,10 +43576,10 @@
       "level_label": "Task",
       "parent": "contract-renewal-plan",
       "operational_category": "MANAGEMENT",
-      "description": "From the contract, register its demand. GovTIC creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.",
+      "description": "From the contract, register its demand. iGovManager creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.",
       "purpose": "Plan the renewal or new procurement demand",
       "actor": "Planning manager",
-      "instructions": "From the contract, register its demand. GovTIC creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.",
+      "instructions": "From the contract, register its demand. iGovManager creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Planning request received or demand needed.",
@@ -43709,7 +43709,7 @@
       "level_label": "Activity",
       "parent": "contract-renewal",
       "operational_category": "MANAGEMENT",
-      "description": "Record the signed addendum whose end date extends the term, from the contract's next action. When an instrument extends the term, GovTIC recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.",
+      "description": "Record the signed addendum whose end date extends the term, from the contract's next action. When an instrument extends the term, iGovManager recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.",
       "purpose": "Formalize the term extension",
       "inputs": "Signed term-extension addendum",
       "outputs": "Extended term and reset renewal decision",
@@ -43734,7 +43734,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Extended term and reset renewal decision",
           "documentation": "Extended term and reset renewal decision"
         }
@@ -43804,10 +43804,10 @@
       "level_label": "Task",
       "parent": "contract-renewal-extend",
       "operational_category": "MANAGEMENT",
-      "description": "When an instrument extends the term, GovTIC recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.",
+      "description": "When an instrument extends the term, iGovManager recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.",
       "purpose": "Formalize the term extension",
-      "actor": "GovTIC",
-      "instructions": "When an instrument extends the term, GovTIC recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.",
+      "actor": "iGovManager",
+      "instructions": "When an instrument extends the term, iGovManager recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Addendum extends the term.",
@@ -44999,7 +44999,7 @@
       "level_label": "Activity",
       "parent": "financial-ledger",
       "operational_category": "MANAGEMENT",
-      "description": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. GovTIC runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown.",
+      "description": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown.",
       "purpose": "Preview and import ledger entries",
       "inputs": "Financial import file",
       "outputs": "Imported financial entries and row results",
@@ -45088,10 +45088,10 @@
       "level_label": "Task",
       "parent": "financial-ledger-import",
       "operational_category": "MANAGEMENT",
-      "description": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. GovTIC runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again.",
+      "description": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again.",
       "purpose": "Preview and import ledger entries",
       "actor": "Budget manager",
-      "instructions": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. GovTIC runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again.",
+      "instructions": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "The accounting system exported ledger entries.",
@@ -45385,7 +45385,7 @@
         {
           "id": "project",
           "type": "serviceTask",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Calculate scoped projections"
         },
         {
@@ -45601,17 +45601,17 @@
       "level_label": "Activity",
       "parent": "financial-reporting",
       "operational_category": "MANAGEMENT",
-      "description": "Use recognition accrual months for accrual, payment dates for cash and expected terms for forecasts. Procurements in progress, not yet contracted or awarded, spread their allocations for the year from their expected start. Respect contract and appropriation read scopes throughout aggregates. On the finance overview, GovTIC flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term.",
+      "description": "Use recognition accrual months for accrual, payment dates for cash and expected terms for forecasts. Procurements in progress, not yet contracted or awarded, spread their allocations for the year from their expected start. Respect contract and appropriation read scopes throughout aggregates. On the finance overview, iGovManager flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term.",
       "purpose": "Calculate scoped projections",
       "inputs": "Scoped actual entries and forecasts",
       "outputs": "Monthly projection and finance alerts",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_project",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Scoped actual entries and forecasts",
           "documentation": "Scoped actual entries and forecasts available."
         },
@@ -45626,7 +45626,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Monthly projection and finance alerts",
           "documentation": "Monthly projection and finance alerts"
         }
@@ -45664,7 +45664,7 @@
       "operational_category": "MANAGEMENT",
       "description": "Use recognition accrual months for accrual, payment dates for cash and expected terms for forecasts. Procurements in progress, not yet contracted or awarded, spread their allocations for the year from their expected start. Respect contract and appropriation read scopes throughout aggregates.",
       "purpose": "Calculate scoped projections",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "instructions": "Use recognition accrual months for accrual, payment dates for cash and expected terms for forecasts. Procurements in progress, not yet contracted or awarded, spread their allocations for the year from their expected start. Respect contract and appropriation read scopes throughout aggregates.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
@@ -45706,10 +45706,10 @@
       "level_label": "Task",
       "parent": "financial-reporting-project",
       "operational_category": "MANAGEMENT",
-      "description": "On the finance overview, GovTIC flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term.",
+      "description": "On the finance overview, iGovManager flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term.",
       "purpose": "Calculate scoped projections",
-      "actor": "GovTIC",
-      "instructions": "On the finance overview, GovTIC flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term.",
+      "actor": "iGovManager",
+      "instructions": "On the finance overview, iGovManager flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "The finance overview is opened for a fiscal year.",
@@ -45968,20 +45968,20 @@
           "id": "use_start",
           "type": "startEvent",
           "name": "Assessment created with the test",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "event_kind": "conditional"
         },
         {
           "id": "use",
           "type": "serviceTask",
           "name": "Freeze the assessed procedure",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "use_end",
           "type": "endEvent",
           "name": "Procedure snapshot in the assessment",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         }
       ],
       "flows": [
@@ -46251,7 +46251,7 @@
       "level_label": "Activity",
       "parent": "control-test-procedures",
       "operational_category": "GOVERNANCE",
-      "description": "Select another active compliance reviewer in the program scope and submit the draft or returned revision. GovTIC creates the review responsibility task.",
+      "description": "Select another active compliance reviewer in the program scope and submit the draft or returned revision. iGovManager creates the review responsibility task.",
       "purpose": "Submit independent review",
       "inputs": "Complete draft and eligible independent reviewer",
       "outputs": "REVIEW revision and assigned task",
@@ -46301,10 +46301,10 @@
       "level_label": "Task",
       "parent": "control-test-procedures-submit",
       "operational_category": "GOVERNANCE",
-      "description": "Select another active compliance reviewer in the program scope and submit the draft or returned revision. GovTIC creates the review responsibility task.",
+      "description": "Select another active compliance reviewer in the program scope and submit the draft or returned revision. iGovManager creates the review responsibility task.",
       "purpose": "Submit independent review",
       "actor": "Procedure author",
-      "instructions": "Select another active compliance reviewer in the program scope and submit the draft or returned revision. GovTIC creates the review responsibility task.",
+      "instructions": "Select another active compliance reviewer in the program scope and submit the draft or returned revision. iGovManager creates the review responsibility task.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Complete draft and eligible independent reviewer available.",
@@ -46423,13 +46423,13 @@
       "purpose": "Freeze the assessed procedure",
       "inputs": "Active test and approved procedure",
       "outputs": "Assessment procedure snapshot",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_use",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Active test and approved procedure",
           "documentation": "Assessment created with the test"
         },
@@ -46440,7 +46440,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Assessment procedure snapshot",
           "documentation": "Assessment procedure snapshot"
         }
@@ -46475,7 +46475,7 @@
       "operational_category": "GOVERNANCE",
       "description": "When a campaign start, the daily recurrence or an added test creates the test execution, require an active test with an approved revision and copy its procedure, expected result and revision identity into the assessment.",
       "purpose": "Freeze the assessed procedure",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "instructions": "When a campaign start, the daily recurrence or an added test creates the test execution, require an active test with an approved revision and copy its procedure, expected result and revision identity into the assessment.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
@@ -46538,13 +46538,13 @@
           "id": "start",
           "type": "startEvent",
           "name": "Deficient control assessment approved",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "queue",
           "type": "serviceTask",
           "name": "Assign the pending disposition",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "join_decide",
@@ -46562,13 +46562,13 @@
           "id": "apply",
           "type": "serviceTask",
           "name": "Apply the disposition result",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Work concluded",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "page_start",
@@ -46623,13 +46623,13 @@
       "purpose": "Assign the pending disposition",
       "inputs": "Finding raised by an approved assessment",
       "outputs": "Pending disposition and assigned task",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_queue",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Finding raised by an approved assessment",
           "documentation": "Deficient control assessment approved"
         },
@@ -46640,7 +46640,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Pending disposition and assigned task",
           "documentation": "Pending disposition and assigned task"
         }
@@ -46673,7 +46673,7 @@
       "operational_category": "GOVERNANCE",
       "description": "When a deficient control assessment is approved, create the pending disposition and, when the finding has an owner, assign its task to that owner and notify them. When the finding owner changes, the open task moves to the new owner. External audit findings get no pending disposition.",
       "purpose": "Create or refresh disposition responsibility",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "instructions": "When a deficient control assessment is approved, create the pending disposition and, when the finding has an owner, assign its task to that owner and notify them. When the finding owner changes, the open task moves to the new owner. External audit findings get no pending disposition.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
@@ -46795,13 +46795,13 @@
       "purpose": "Apply the disposition result",
       "inputs": "Validated disposition decision",
       "outputs": "Action or baseline lineage and closed responsibility",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_apply",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Validated disposition decision",
           "documentation": "Validated disposition decision"
         },
@@ -46813,25 +46813,25 @@
           "id": "outcome",
           "type": "exclusiveGateway",
           "name": "Recorded disposition?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end_correct",
           "type": "endEvent",
           "name": "Corrective action linked",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end_replan",
           "type": "endEvent",
           "name": "Action and draft baseline linked",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end_keep",
           "type": "endEvent",
           "name": "Control retained with rationale",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         }
       ],
       "flows": [
@@ -46878,7 +46878,7 @@
       "operational_category": "GOVERNANCE",
       "description": "For CORRECT or REPLAN link the selected or created action. For REPLAN reuse the current draft baseline or create the next one from the effective baseline. Persist the decision, close its task and record the audit transition; KEEP creates no corrective action.",
       "purpose": "Apply the recorded disposition",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "instructions": "For CORRECT or REPLAN link the selected or created action. For REPLAN reuse the current draft baseline or create the next one from the effective baseline. Persist the decision, close its task and record the audit transition; KEEP creates no corrective action.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
@@ -46955,19 +46955,19 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Audited operation recorded"
         },
         {
           "id": "collect",
           "type": "serviceTask",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Collect observed process events"
         },
         {
           "id": "collected",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Process event recorded"
         },
         {
@@ -47179,13 +47179,13 @@
       "purpose": "Collect observed process events",
       "inputs": "Supported audit transition",
       "outputs": "Recorded process event",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_collect",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Supported audit transition",
           "documentation": "Supported audit transition"
         },
@@ -47196,7 +47196,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Recorded process event",
           "documentation": "Recorded process event"
         }
@@ -47229,7 +47229,7 @@
       "operational_category": "MANAGEMENT",
       "description": "The audit observer records each supported business transition as it happens, inside the audited operation's transaction, mapped to stable process activity identifiers with event identity and source snapshots, and replays the execution at once; a replay that fails is flagged for hourly maintenance. Unmapped workflows remain outside execution instrumentation.",
       "purpose": "Ingest audited transitions",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "instructions": "The audit observer records each supported business transition as it happens, inside the audited operation's transaction, mapped to stable process activity identifiers with event identity and source snapshots, and replays the execution at once; a replay that fails is flagged for hourly maintenance. Unmapped workflows remain outside execution instrumentation.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
@@ -47965,7 +47965,7 @@
       "operational_category": "OPERATION",
       "description": "Validate the authenticated callback identity, sequence and result, while the operation is running or awaiting confirmation. Ignore duplicate or stale events and record confirmed deployment or failure against the requested items; a failure under an automatic rollback policy queues the rollback.",
       "purpose": "Start stage execution",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "instructions": "Validate the authenticated callback identity, sequence and result, while the operation is running or awaiting confirmation. Ignore duplicate or stale events and record confirmed deployment or failure against the requested items; a failure under an automatic rollback policy queues the rollback.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
@@ -50018,7 +50018,7 @@
       "purpose": "Cancel periods of the superseded plan revision",
       "inputs": "Superseded plan revision and its unfinished periods",
       "outputs": "Cancelled periods and plan measurements",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_cancel",
       "sources": [
         "governance/services/planning.py#_supersede_approved_plan_revisions"
@@ -50028,7 +50028,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Superseded plan revision and its unfinished periods",
           "documentation": "A newer plan revision is approved."
         },
@@ -50039,7 +50039,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "name": "Cancelled periods and plan measurements",
           "documentation": "Cancelled periods and plan measurements"
         }
@@ -50069,7 +50069,7 @@
       "purpose": "Cancel periods of the superseded plan revision",
       "inputs": "Superseded plan revision and its unfinished periods",
       "outputs": "Cancelled periods and plan measurements",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_planning_monitoring_cancel_1",
       "sources": [
         "governance/services/planning.py#_supersede_approved_plan_revisions"
@@ -50923,7 +50923,7 @@
       "operational_category": "OPERATION",
       "inputs": "Authenticated activation result",
       "outputs": "Confirmed availability or activation failure",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_release_delivery_activate_confirm",
       "sources": [
         "governance/services/release_activation.py#finish_activation",
@@ -51193,7 +51193,7 @@
       "purpose": "Record service observation",
       "inputs": "Recorded observations and agreement obligations",
       "outputs": "Draft measurement or reconciliation evidence",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_service_levels_observe_project",
       "sources": [
         "governance/services/service_management.py#_observation_measurement_values",
@@ -51231,7 +51231,7 @@
       "purpose": "Record service observation",
       "inputs": "Recorded observation and agreement targets",
       "outputs": "Breach improvement for the agreement owner",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_service_levels_observe_breach",
       "sources": [
         "governance/services/service_management.py#ingest_observation",
@@ -51695,7 +51695,7 @@
       "purpose": "Require renewed plan review",
       "inputs": "Approved plan and the edit or exercise result",
       "outputs": "Plan requiring review",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_flag",
       "sources": [
         "governance/management_views/continuity.py#continuity_edit",
@@ -51709,7 +51709,7 @@
           "id": "start",
           "type": "startEvent",
           "name": "Approved plan and the edit or exercise result",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "Approved plan edited or exercise fell short"
         },
         {
@@ -51720,7 +51720,7 @@
           "id": "end",
           "type": "endEvent",
           "name": "Plan requiring review",
-          "actor": "GovTIC",
+          "actor": "iGovManager",
           "documentation": "Plan requiring review"
         }
       ],
@@ -51749,7 +51749,7 @@
       "purpose": "Require renewed plan review",
       "inputs": "Approved plan and the edit or exercise result",
       "outputs": "Plan requiring review",
-      "actor": "GovTIC",
+      "actor": "iGovManager",
       "element_id": "Activity_continuity_plans_flag_flag",
       "sources": [
         "governance/management_views/continuity.py#continuity_edit",
@@ -52058,7 +52058,7 @@
           "id": "start",
           "type": "startEvent",
           "name": "Exception withdrawal or revocation requested",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end",
@@ -52071,7 +52071,7 @@
           "id": "state",
           "type": "exclusiveGateway",
           "name": "Current exception state?",
-          "actor": "GovTIC"
+          "actor": "iGovManager"
         },
         {
           "id": "end_revoke",

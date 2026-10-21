@@ -14,7 +14,7 @@
       <bpmn:lane id="Lane_1" name="Cycle coordinator">
         <bpmn:flowNodeRef>Activity_complete</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="GovTIC">
+      <bpmn:lane id="Lane_2" name="iGovManager">
         <bpmn:flowNodeRef>Activity_validate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_ready</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_authorize</bpmn:flowNodeRef>
@@ -42,12 +42,12 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_complete" name="Complete assessment" calledElement="Process_planning-assurance-complete">
-      <bpmn:documentation>Consolidate the assessment once its issues are resolved. GovTIC refuses it while issues remain, then snapshots its definitions and marks it COMPLETE. A later change to those definitions makes it stale until it is consolidated again.</bpmn:documentation>
+      <bpmn:documentation>Consolidate the assessment once its issues are resolved. iGovManager refuses it while issues remain, then snapshots its definitions and marks it COMPLETE. A later change to those definitions makes it stale until it is consolidated again.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_validate" name="Validate plan readiness" calledElement="Process_planning-assurance-validate">
-      <bpmn:documentation>When the plan revision is submitted, and again when a deliberation approves it, GovTIC checks the plan issues: a current consolidated assessment for each solution, non-negative allocations, budgets not below what contracts committed or procurements projected, appropriations, the appraisal committee and approval authority, and complete actions. Any issue refuses the step and links to the page that fixes it.</bpmn:documentation>
+      <bpmn:documentation>When the plan revision is submitted, and again when a deliberation approves it, iGovManager checks the plan issues: a current consolidated assessment for each solution, non-negative allocations, budgets not below what contracts committed or procurements projected, appropriations, the appraisal committee and approval authority, and complete actions. Any issue refuses the step and links to the page that fixes it.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
@@ -69,7 +69,7 @@
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_authorize" name="Authorize the procurement" calledElement="Process_planning-assurance-authorize">
-      <bpmn:documentation>GovTIC checks every allocation: a current approved tactical or consolidated plan in force authorizes the action, with proven committee appraisal and final approval; the assessment is current and matches the selected option and approved scope; the action covers the need; and the budget item is not exceeded by procurements and commitments. Any issue refuses the step until the allocation or plan is corrected.</bpmn:documentation>
+      <bpmn:documentation>iGovManager checks every allocation: a current approved tactical or consolidated plan in force authorizes the action, with proven committee appraisal and final approval; the assessment is current and matches the selected option and approved scope; the action covers the need; and the budget item is not exceeded by procurements and commitments. Any issue refuses the step until the allocation or plan is corrected.</bpmn:documentation>
       <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:callActivity>
@@ -136,7 +136,7 @@
     <bpmn:participant id="planning-assurance-complete__Pool" name="Complete assessment" processRef="Process_planning-assurance-complete" />
   </bpmn:collaboration>
   <bpmn:process id="Process_planning-assurance-complete" isExecutable="false">
-    <bpmn:documentation>Consolidate the assessment once its issues are resolved. GovTIC refuses it while issues remain, then snapshots its definitions and marks it COMPLETE. A later change to those definitions makes it stale until it is consolidated again.</bpmn:documentation>
+    <bpmn:documentation>Consolidate the assessment once its issues are resolved. iGovManager refuses it while issues remain, then snapshots its definitions and marks it COMPLETE. A later change to those definitions makes it stale until it is consolidated again.</bpmn:documentation>
     <bpmn:laneSet id="planning-assurance-complete__LaneSet">
       <bpmn:lane id="planning-assurance-complete__Lane_0" name="Cycle coordinator">
         <bpmn:flowNodeRef>planning-assurance-complete__Event_start</bpmn:flowNodeRef>
@@ -149,7 +149,7 @@
       <bpmn:outgoing>planning-assurance-complete__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="planning-assurance-complete__Activity_planning_assurance_complete_1" name="Complete assessment">
-      <bpmn:documentation>Consolidate the assessment once its issues are resolved. GovTIC refuses it while issues remain, then snapshots its definitions and marks it COMPLETE. A later change to those definitions makes it stale until it is consolidated again.</bpmn:documentation>
+      <bpmn:documentation>Consolidate the assessment once its issues are resolved. iGovManager refuses it while issues remain, then snapshots its definitions and marks it COMPLETE. A later change to those definitions makes it stale until it is consolidated again.</bpmn:documentation>
       <bpmn:incoming>planning-assurance-complete__Flow_1</bpmn:incoming>
       <bpmn:outgoing>planning-assurance-complete__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -217,9 +217,9 @@
     <bpmn:participant id="planning-assurance-validate__Pool" name="Validate plan readiness" processRef="Process_planning-assurance-validate" />
   </bpmn:collaboration>
   <bpmn:process id="Process_planning-assurance-validate" isExecutable="false">
-    <bpmn:documentation>When the plan revision is submitted, and again when a deliberation approves it, GovTIC checks the plan issues: a current consolidated assessment for each solution, non-negative allocations, budgets not below what contracts committed or procurements projected, appropriations, the appraisal committee and approval authority, and complete actions. Any issue refuses the step and links to the page that fixes it.</bpmn:documentation>
+    <bpmn:documentation>When the plan revision is submitted, and again when a deliberation approves it, iGovManager checks the plan issues: a current consolidated assessment for each solution, non-negative allocations, budgets not below what contracts committed or procurements projected, appropriations, the appraisal committee and approval authority, and complete actions. Any issue refuses the step and links to the page that fixes it.</bpmn:documentation>
     <bpmn:laneSet id="planning-assurance-validate__LaneSet">
-      <bpmn:lane id="planning-assurance-validate__Lane_0" name="GovTIC">
+      <bpmn:lane id="planning-assurance-validate__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>planning-assurance-validate__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>planning-assurance-validate__Activity_planning_assurance_validate_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>planning-assurance-validate__Event_end</bpmn:flowNodeRef>
@@ -230,7 +230,7 @@
       <bpmn:outgoing>planning-assurance-validate__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="planning-assurance-validate__Activity_planning_assurance_validate_1" name="Validate plan readiness">
-      <bpmn:documentation>When the plan revision is submitted, and again when a deliberation approves it, GovTIC checks the plan issues: a current consolidated assessment for each solution, non-negative allocations, budgets not below what contracts committed or procurements projected, appropriations, the appraisal committee and approval authority, and complete actions. Any issue refuses the step and links to the page that fixes it.</bpmn:documentation>
+      <bpmn:documentation>When the plan revision is submitted, and again when a deliberation approves it, iGovManager checks the plan issues: a current consolidated assessment for each solution, non-negative allocations, budgets not below what contracts committed or procurements projected, appropriations, the appraisal committee and approval authority, and complete actions. Any issue refuses the step and links to the page that fixes it.</bpmn:documentation>
       <bpmn:incoming>planning-assurance-validate__Flow_1</bpmn:incoming>
       <bpmn:outgoing>planning-assurance-validate__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -245,9 +245,9 @@
     <bpmn:participant id="planning-assurance-authorize__Pool" name="Authorize the procurement" processRef="Process_planning-assurance-authorize" />
   </bpmn:collaboration>
   <bpmn:process id="Process_planning-assurance-authorize" isExecutable="false">
-    <bpmn:documentation>GovTIC checks every allocation: a current approved tactical or consolidated plan in force authorizes the action, with proven committee appraisal and final approval; the assessment is current and matches the selected option and approved scope; the action covers the need; and the budget item is not exceeded by procurements and commitments. Any issue refuses the step until the allocation or plan is corrected.</bpmn:documentation>
+    <bpmn:documentation>iGovManager checks every allocation: a current approved tactical or consolidated plan in force authorizes the action, with proven committee appraisal and final approval; the assessment is current and matches the selected option and approved scope; the action covers the need; and the budget item is not exceeded by procurements and commitments. Any issue refuses the step until the allocation or plan is corrected.</bpmn:documentation>
     <bpmn:laneSet id="planning-assurance-authorize__LaneSet">
-      <bpmn:lane id="planning-assurance-authorize__Lane_0" name="GovTIC">
+      <bpmn:lane id="planning-assurance-authorize__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>planning-assurance-authorize__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>planning-assurance-authorize__Activity_planning_assurance_authorize_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>planning-assurance-authorize__Event_end</bpmn:flowNodeRef>
@@ -258,7 +258,7 @@
       <bpmn:outgoing>planning-assurance-authorize__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="planning-assurance-authorize__Activity_planning_assurance_authorize_1" name="Check procurement authorization">
-      <bpmn:documentation>GovTIC checks every allocation: a current approved tactical or consolidated plan in force authorizes the action, with proven committee appraisal and final approval; the assessment is current and matches the selected option and approved scope; the action covers the need; and the budget item is not exceeded by procurements and commitments. Any issue refuses the step until the allocation or plan is corrected.</bpmn:documentation>
+      <bpmn:documentation>iGovManager checks every allocation: a current approved tactical or consolidated plan in force authorizes the action, with proven committee appraisal and final approval; the assessment is current and matches the selected option and approved scope; the action covers the need; and the budget item is not exceeded by procurements and commitments. Any issue refuses the step until the allocation or plan is corrected.</bpmn:documentation>
       <bpmn:incoming>planning-assurance-authorize__Flow_1</bpmn:incoming>
       <bpmn:outgoing>planning-assurance-authorize__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

@@ -33,7 +33,7 @@ test.beforeEach(async ({ page }) => {
     <dialog data-move-dialog><form method="dialog"><p data-move-description></p><textarea required></textarea><button value="confirm">Confirm</button><button value="cancel" formnovalidate>Cancel</button></form></dialog>
     </section>
   `);
-  await page.addStyleTag({ path: "static/css/govtic.css" });
+  await page.addStyleTag({ path: "static/css/igovmanager.css" });
   await page.addStyleTag({ path: "static/css/project-workspace.css" });
   await page.evaluate(() => {
     window.moves = [];

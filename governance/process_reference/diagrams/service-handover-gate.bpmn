@@ -6,7 +6,7 @@
   <bpmn:process id="Process_service-handover-gate" isExecutable="false">
     <bpmn:documentation>When a need moves to outcome verification, refuse it while an approved action of the need under assurance restriction has no accepted operational handover.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_service_handover_gate_gate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

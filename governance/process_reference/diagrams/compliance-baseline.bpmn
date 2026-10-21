@@ -19,7 +19,7 @@
         <bpmn:flowNodeRef>Activity_archive</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_archive_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="GovTIC">
+      <bpmn:lane id="Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>Activity_validate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_reconcile</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
@@ -178,7 +178,7 @@
   <bpmn:process id="Process_compliance-baseline-validate" isExecutable="false">
     <bpmn:documentation>The draft baseline page lists each activation check with its pending count: approved normative sources, with laws, regulations and contracts classified as mandatory, at least one control, an active adopted organizational revision, decided exception requests, active owners, a valid RASCI, linked resources in the unit, target maturity, defined cadence and planning coverage. It only informs; activation enforces the same checks.</bpmn:documentation>
     <bpmn:laneSet id="compliance-baseline-validate__LaneSet">
-      <bpmn:lane id="compliance-baseline-validate__Lane_0" name="GovTIC">
+      <bpmn:lane id="compliance-baseline-validate__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>compliance-baseline-validate__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>compliance-baseline-validate__Activity_compliance_baseline_validate_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>compliance-baseline-validate__Event_end</bpmn:flowNodeRef>
@@ -234,7 +234,7 @@
   <bpmn:process id="Process_compliance-baseline-reconcile" isExecutable="false">
     <bpmn:documentation>Reconcile risk links of removed controls to the active baseline, apply the approved exceptions to running campaigns and notify the RASCI holders of their planned controls. First assessments are scheduled separately.</bpmn:documentation>
     <bpmn:laneSet id="compliance-baseline-reconcile__LaneSet">
-      <bpmn:lane id="compliance-baseline-reconcile__Lane_0" name="GovTIC">
+      <bpmn:lane id="compliance-baseline-reconcile__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>compliance-baseline-reconcile__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>compliance-baseline-reconcile__Activity_compliance_baseline_reconcile_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>compliance-baseline-reconcile__Event_end</bpmn:flowNodeRef>

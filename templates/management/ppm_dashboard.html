@@ -1,7 +1,7 @@
 {% extends "management/base.html" %}
 {% load process_cycles %}
 {% load i18n %}
-{% load i18n govtic %}{% load static %}
+{% load i18n igovmanager %}{% load static %}
 {% block title %}{{ subject|default:_("Programs and portfolios") }}{% endblock %}
 {% block content %}
 {% if planning_plan %}

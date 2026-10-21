@@ -8,7 +8,7 @@ async function setup(page, user = '1', project = '1') {
     window.govticLocale = { language: 'en-US' };
     document.body.innerHTML = `<section class="project-timeline" data-gantt-columns-user="${user}" data-gantt-columns-project="${project}"><div class="project-timeline-controls"></div><div class="project-gantt-layout"><div data-gantt-list class="project-gantt-list"><div class="project-gantt-list-heading"></div><div data-gantt-row="one" class="project-gantt-row"><button type="button" class="project-hierarchy-toggle" data-hierarchy-toggle="one" aria-expanded="true" hidden>−</button><span class="project-hierarchy-spacer" aria-hidden="true"></span><span class="project-gantt-row-copy"><span class="project-gantt-row-title">Task</span><small><span class="project-structure-label">Task</span> · Alice</small></span><button class="project-gantt-locate" aria-label="Locate Task">20% →</button></div></div><div>Timeline</div></div></section><script type="application/json" id="project-gantt-data">${JSON.stringify([{id:'one', start:'2026-09-13', end:null, progress:20, assignee_name:'Alice', status_label:'To do'}])}</script>`;
   }, { user, project });
-  await page.addStyleTag({path:'static/css/govtic.css'});
+  await page.addStyleTag({path:'static/css/igovmanager.css'});
   await page.addStyleTag({path:'static/css/project-workspace.css'});
   await page.addScriptTag({path:'static/js/gantt-columns.js'});
 }

@@ -251,13 +251,13 @@ def test_reference_detail_shows_purpose_only_when_it_adds_text(client, actors):
             "<h2>Purpose</h2>" not in response.content.decode()
         )
         assert b'aria-label="Process hierarchy"' not in response.content
-        assert response.context["breadcrumb_ancestors"][0]["label"] == "GovTIC workflows"
+        assert response.context["breadcrumb_ancestors"][0]["label"] == "iGovManager workflows"
 
 
 def test_reference_pages_search_download_and_legacy_adoption_redirect(client, actors, unit):
     client.force_login(actors[0])
     url = reverse("management:process-reference-list")
-    # Catalog readers use the one GovTIC workflow list inside the managed processes screen.
+    # Catalog readers use the one iGovManager workflow list inside the managed processes screen.
     response = client.get(url, {"q": "tactical"})
     assert response.status_code == 302
     assert response.url.startswith(reverse("management:process-list") + "?origin=platform&q=tactical")
@@ -491,7 +491,7 @@ def test_reference_diagram_labels_are_translated():
     }
     untranslated = {name for name in names if pgettext(reference.TRANSLATION_CONTEXT, name) == name}
     # Proper nouns and words spelled the same in pt-BR; extend only with such names.
-    assert untranslated <= {"GovTIC", "API", "Editor", "Executor"}
+    assert untranslated <= {"iGovManager", "API", "Editor", "Executor"}
     # Every diagram label reaches makemessages, and downloads keep the canonical English BPMN.
     assert names <= set(reference.display_strings())
     assert 'name="Prepare source and content"' in reference.diagram("guiding-documents")
@@ -504,7 +504,7 @@ def test_every_reference_text_reads_in_the_reader_language():
     untranslated = {
         text for text in reference.display_strings() if pgettext(reference.TRANSLATION_CONTEXT, text) == text
     }
-    assert untranslated <= {"GovTIC", "Editor", "Executor"}
+    assert untranslated <= {"iGovManager", "Editor", "Executor"}
 
 
 def test_process_adopted_from_a_dropped_reference_keeps_its_snapshot_without_a_dead_link(

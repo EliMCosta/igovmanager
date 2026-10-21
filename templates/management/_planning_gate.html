@@ -1,4 +1,4 @@
-{% load i18n govtic %}{% if planning_gate %}
+{% load i18n igovmanager %}{% if planning_gate %}
 <div class="ui-alert ui-alert-warning mb-4" role="status" id="planning-gate">
   <strong>{{ planning_gate.title }}</strong>
   {# A gate the next action already lists is not repeated here; an emptied list is hidden by the stylesheet.

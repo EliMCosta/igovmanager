@@ -6,7 +6,7 @@
   <bpmn:process id="Process_execution-monitoring-maintenance" isExecutable="false">
     <bpmn:documentation>Recover auditable execution evidence, reconcile projections and prepare measurements without changing business workflow state.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_collect</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_collected</bpmn:flowNodeRef>
@@ -167,7 +167,7 @@
   <bpmn:process id="Process_execution-monitoring-maintenance-collect" isExecutable="false">
     <bpmn:documentation>The audit observer records each supported business transition as it happens, inside the audited operation's transaction, mapped to stable process activity identifiers with event identity and source snapshots, and replays the execution at once; a replay that fails is flagged for hourly maintenance. Unmapped workflows remain outside execution instrumentation.</bpmn:documentation>
     <bpmn:laneSet id="execution-monitoring-maintenance-collect__LaneSet">
-      <bpmn:lane id="execution-monitoring-maintenance-collect__Lane_0" name="GovTIC">
+      <bpmn:lane id="execution-monitoring-maintenance-collect__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>execution-monitoring-maintenance-collect__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>execution-monitoring-maintenance-collect__Activity_execution_monitoring_maintenance_collect_collect</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>execution-monitoring-maintenance-collect__Event_end</bpmn:flowNodeRef>

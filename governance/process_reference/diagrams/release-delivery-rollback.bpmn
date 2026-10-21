@@ -17,7 +17,7 @@
       <bpmn:lane id="Lane_1" name="Worker">
         <bpmn:flowNodeRef>Activity_release_delivery_rollback_1</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="GovTIC">
+      <bpmn:lane id="Lane_2" name="iGovManager">
         <bpmn:flowNodeRef>Gateway_join_answer</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_answer</bpmn:flowNodeRef>
       </bpmn:lane>

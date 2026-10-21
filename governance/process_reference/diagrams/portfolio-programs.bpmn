@@ -45,7 +45,7 @@
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_report" name="Publish management report" calledElement="Process_portfolio-programs-report">
-      <bpmn:documentation>Publish the comment, health and next steps on the portfolio, program or project. GovTIC snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared.</bpmn:documentation>
+      <bpmn:documentation>Publish the comment, health and next steps on the portfolio, program or project. iGovManager snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>
@@ -227,7 +227,7 @@
     <bpmn:participant id="portfolio-programs-report__Pool" name="Publish management report" processRef="Process_portfolio-programs-report" />
   </bpmn:collaboration>
   <bpmn:process id="Process_portfolio-programs-report" isExecutable="false">
-    <bpmn:documentation>Publish the comment, health and next steps on the portfolio, program or project. GovTIC snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared.</bpmn:documentation>
+    <bpmn:documentation>Publish the comment, health and next steps on the portfolio, program or project. iGovManager snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared.</bpmn:documentation>
     <bpmn:laneSet id="portfolio-programs-report__LaneSet">
       <bpmn:lane id="portfolio-programs-report__Lane_0" name="Portfolio manager">
         <bpmn:flowNodeRef>portfolio-programs-report__Event_start</bpmn:flowNodeRef>
@@ -240,7 +240,7 @@
       <bpmn:outgoing>portfolio-programs-report__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="portfolio-programs-report__Activity_portfolio_programs_report_1" name="Publish management report">
-      <bpmn:documentation>Publish the comment, health and next steps on the portfolio, program or project. GovTIC snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared.</bpmn:documentation>
+      <bpmn:documentation>Publish the comment, health and next steps on the portfolio, program or project. iGovManager snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared.</bpmn:documentation>
       <bpmn:incoming>portfolio-programs-report__Flow_1</bpmn:incoming>
       <bpmn:outgoing>portfolio-programs-report__Flow_2</bpmn:outgoing>
     </bpmn:userTask>

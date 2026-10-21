@@ -6,7 +6,7 @@
   <bpmn:process id="Process_finding-dispositions-apply" isExecutable="false">
     <bpmn:documentation>For CORRECT or REPLAN link the selected or created action. For REPLAN reuse the current draft baseline or create the next one from the effective baseline. Persist the decision, close its task and record the audit transition; KEEP creates no corrective action.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_finding_dispositions_apply_apply</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_outcome</bpmn:flowNodeRef>

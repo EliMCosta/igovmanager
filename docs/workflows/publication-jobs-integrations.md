@@ -28,7 +28,7 @@ flowchart TB
   EndPub(("PUBLISHED"))
   TaskP6["Keep REVIEW<br/>and report error"]:::svc
   EndPerr(("Correction at source"))
-  StoreP[("GovTIC<br/>immutable public<br/>snapshot")]:::store
+  StoreP[("iGovManager<br/>immutable public<br/>snapshot")]:::store
 
   StartPub --> TaskP1 --> TaskP2 --> TaskP3 --> GwP
   GwP -->|"Return"| TaskP4 -->|"RETURNED"| TaskP1
@@ -78,7 +78,7 @@ flowchart TB
   TaskEnqA["Enqueue atomic<br/>application"]:::svc
   CallApp[["Apply import"]]:::job
   EndI(("Contracts updated<br/>or immutable catalog"))
-  StoreO[("GovTIC<br/>original CSV and<br/>rows or diff")]:::store
+  StoreO[("iGovManager<br/>original CSV and<br/>rows or diff")]:::store
 
   StartI --> GwTipo
   GwTipo -->|"Contracts"| TaskUpC --> TaskDedup
@@ -115,7 +115,7 @@ flowchart TB
 
 GLPI webhooks require valid HMAC and a timestamp within five minutes. Duplicate deliveries are acknowledged without reprocessing. Synchronization runs by connection interval or explicit request.
 
-Normalize configuration items and suppliers. Contracts are not synchronized: they are managed only in GovTIC. Existing conflicts remain until explicit reconciliation. CIs apply the external version; supplier changes compare local and external baselines and record simultaneous-change conflicts. GLPI knows only active and inactive suppliers, so a blocked supplier is compared and sent as active and its block and sanction stay local; a GLPI supplier not yet mapped links to the unmapped local supplier with the same tax identifier in the connection's tax country (a differing first content becomes a conflict), and the push skips local suppliers GLPI already lists. Authorized administrators choose the winning version and refresh baselines.
+Normalize configuration items and suppliers. Contracts are not synchronized: they are managed only in iGovManager. Existing conflicts remain until explicit reconciliation. CIs apply the external version; supplier changes compare local and external baselines and record simultaneous-change conflicts. GLPI knows only active and inactive suppliers, so a blocked supplier is compared and sent as active and its block and sanction stay local; a GLPI supplier not yet mapped links to the unmapped local supplier with the same tax identifier in the connection's tax country (a differing first content becomes a conflict), and the push skips local suppliers GLPI already lists. Authorized administrators choose the winning version and refresh baselines.
 
 Tickets, problems and changes are only read, and only when the connection has an operational unit and owner: they become read-only operational records, never local tickets or changes, and nothing is written back to GLPI. Synchronization reads them incrementally, from one hour before the start of the last complete operational read recorded in `operational_synced_at`, and retries records in error directly. Changing the connection endpoint or authentication credentials clears this cursor and cached OAuth tokens so the next run reads all history visible with the new access. Blank or unchanged secrets and webhook secret changes preserve the cursor. Listed records and direct retries, including failed attempts, consume the same item budget; supplier pushes receive only the remaining budget. A failing item type does not stop the others or the supplier push, but the run ends failed and keeps the previous `last_sync_at`. Bidirectional mode also pushes unmapped local objects through push_unmapped.
 
@@ -165,7 +165,7 @@ flowchart TB
   TaskRec["Choose local or<br/>external version"]:::user
   TaskRes["Apply choice and<br/>refresh baselines"]:::svc
   EndSyn(("SYNCED"))
-  StoreG[("GovTIC<br/>local and external<br/>baselines")]:::store
+  StoreG[("iGovManager<br/>local and external<br/>baselines")]:::store
 
   TimerS --> TaskAuth --> TaskNorm --> GwConf
   GwConf -->|"Yes"| EndSkip

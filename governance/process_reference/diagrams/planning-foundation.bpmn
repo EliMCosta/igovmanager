@@ -12,7 +12,7 @@
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_submit</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="GovTIC">
+      <bpmn:lane id="Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>Gateway_reuse</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_join_freeze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_freeze</bpmn:flowNodeRef>
@@ -215,7 +215,7 @@
   <bpmn:process id="Process_planning-foundation-freeze" isExecutable="false">
     <bpmn:documentation>Record the gate decision, or link the reused predecessor decision, and freeze the approved preparation evidence.</bpmn:documentation>
     <bpmn:laneSet id="planning-foundation-freeze__LaneSet">
-      <bpmn:lane id="planning-foundation-freeze__Lane_0" name="GovTIC">
+      <bpmn:lane id="planning-foundation-freeze__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>planning-foundation-freeze__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>planning-foundation-freeze__Activity_planning_foundation_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>planning-foundation-freeze__Event_end</bpmn:flowNodeRef>

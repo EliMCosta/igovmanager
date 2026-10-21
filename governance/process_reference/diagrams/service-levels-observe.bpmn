@@ -14,7 +14,7 @@
       <bpmn:lane id="Lane_1" name="Worker">
         <bpmn:flowNodeRef>Activity_service_levels_observe_import</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="GovTIC">
+      <bpmn:lane id="Lane_2" name="iGovManager">
         <bpmn:flowNodeRef>Activity_service_levels_observe_project</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_join_quality</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_quality</bpmn:flowNodeRef>

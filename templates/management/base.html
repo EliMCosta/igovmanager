@@ -1,5 +1,5 @@
 {% load i18n %}
-{% load static govtic i18n %}
+{% load static igovmanager i18n %}
 {% static 'img/icons.svg' as icon_sprite %}
 <!doctype html>
 {% get_current_language as current_language %}
@@ -8,11 +8,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1d4ed8">
-  <title>{% block title %}{% translate "Management" %}{% endblock %} {% translate "· GovTIC" %}</title>
+  <title>{% block title %}{% translate "Management" %}{% endblock %} {% translate "· iGovManager" %}</title>
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
   <script src="{% static 'js/theme.js' %}"></script>
   <script src="{% static 'js/sidebar-bootstrap.js' %}"></script>
-  <link rel="stylesheet" href="{% static 'css/govtic.css' %}">
+  <link rel="stylesheet" href="{% static 'css/igovmanager.css' %}">
   {{ locale_config|json_script:"locale-config" }}
   <script src="{% url 'javascript-catalog' %}"></script>
   <script src="{% static 'js/localization.js' %}"></script>
@@ -24,7 +24,7 @@
       <div class="sidebar-head">
         <a class="sidebar-brand" href="{% scope_link %}{% url 'management:index' %}{% endscope_link %}">
           {% include "_brand_mark.html" %}
-          <span><strong>{{ organization_profile.organization_name|default:"GovTIC" }}</strong><small>{% translate "Management area" %}</small></span>
+          <span><strong>{{ organization_profile.organization_name|default:"iGovManager" }}</strong><small>{% translate "Management area" %}</small></span>
         </a>
         <button class="sidebar-close" type="button" data-sidebar-dismiss aria-label="{% translate "Close menu" %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#close"></use></svg>

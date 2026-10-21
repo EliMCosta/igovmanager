@@ -17,7 +17,7 @@
         <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="GovTIC">
+      <bpmn:lane id="Lane_2" name="iGovManager">
         <bpmn:flowNodeRef>Activity_freeze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_revise_start</bpmn:flowNodeRef>
@@ -230,7 +230,7 @@
   <bpmn:process id="Process_continuity-plans-freeze" isExecutable="false">
     <bpmn:documentation>Preserve approval evidence and the last review date; exercises can then be planned on the approved plan.</bpmn:documentation>
     <bpmn:laneSet id="continuity-plans-freeze__LaneSet">
-      <bpmn:lane id="continuity-plans-freeze__Lane_0" name="GovTIC">
+      <bpmn:lane id="continuity-plans-freeze__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>continuity-plans-freeze__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>continuity-plans-freeze__Activity_continuity_plans_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>continuity-plans-freeze__Event_end</bpmn:flowNodeRef>
@@ -286,7 +286,7 @@
   <bpmn:process id="Process_continuity-plans-flag" isExecutable="false">
     <bpmn:documentation>An edit to an approved plan's recovery content or next review date, or a partial or failed exercise, changes it to REVIEW_REQUIRED, keeps the last approval for comparison, records the reason and notifies the owner. A plan past its next review date stays APPROVED and shows its owner a review-overdue item.</bpmn:documentation>
     <bpmn:laneSet id="continuity-plans-flag__LaneSet">
-      <bpmn:lane id="continuity-plans-flag__Lane_0" name="GovTIC">
+      <bpmn:lane id="continuity-plans-flag__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>continuity-plans-flag__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>continuity-plans-flag__Activity_continuity_plans_flag_flag</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>continuity-plans-flag__Event_end</bpmn:flowNodeRef>

@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n static govtic %}
+{% load i18n static igovmanager %}
 {% block title %}{{ entry.name }}{% endblock %}
 {% block content %}
 {% if legacy_reference %}
@@ -10,7 +10,7 @@
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ entry.code|record_code }} · {{ entry.level_label }}</span>
     <h1>{{ entry.name }}</h1>
-    <p><span class="ui-badge ui-tone-primary">GovTIC</span> <span class="ui-badge ui-tone-light">{% translate "Read only" %}</span></p>
+    <p><span class="ui-badge ui-tone-primary">iGovManager</span> <span class="ui-badge ui-tone-light">{% translate "Read only" %}</span></p>
     <p class="page-header-description">{{ entry.description }}</p>
   </div>
 </header>

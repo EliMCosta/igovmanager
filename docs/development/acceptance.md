@@ -23,7 +23,7 @@ An existing dataset with the same version is verified and reused. Partial data, 
 
 | Service | Default address |
 | --- | --- |
-| GovTIC | <http://127.0.0.1:8084/> |
+| iGovManager | <http://127.0.0.1:8084/> |
 | GLPI | <http://127.0.0.1:8081/> |
 | Mailpit | <http://127.0.0.1:8025/> |
 | RustFS console | <http://127.0.0.1:9001/> (`govtic-acceptance` / `govtic-rustfs-acceptance-only`) |

@@ -1,4 +1,4 @@
-{% load i18n govtic %}
+{% load i18n igovmanager %}
 {% if recorders %}
 <label class="ui-label" for="recorder-{{ gate }}">{% translate "Responsible for registering the decision" %}</label>
 <select class="ui-select mb-2" id="recorder-{{ gate }}" name="recorder" required><option value="">{% translate "Select" %}</option>{% for person in recorders %}<option value="{{ person.pk }}"{% if recorders|length == 1 %} selected{% endif %}>{{ person.get_full_name|default:person.username }}</option>{% endfor %}</select>

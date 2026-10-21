@@ -1,6 +1,6 @@
-# GovTIC technical documentation
+# iGovManager technical documentation
 
-GovTIC is a Django platform for ICT governance, planning, assurance, portfolios, and execution. These guides describe the current repository for developers, integrators, and operators. English is canonical; the application also provides translated interfaces.
+iGovManager is a Django platform for ICT governance, planning, assurance, portfolios, and execution. These guides describe the current repository for developers, integrators, and operators. English is canonical; the application also provides translated interfaces.
 
 ## Start here
 

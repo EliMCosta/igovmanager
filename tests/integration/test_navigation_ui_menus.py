@@ -24,7 +24,7 @@ from core.navigation import (
     sidebar_navigation,
 )
 from core.unit_scope import UnitOption
-from governance.templatetags.govtic import management_nav_attrs, nav_attrs
+from governance.templatetags.igovmanager import management_nav_attrs, nav_attrs
 from tests.support.client import compact_html
 from tests.support.navigation_ui import _breadcrumbs, _render_management_base, _request_for, _sidebar
 from tests.support.paths import REPO_ROOT as REPO_ROOT

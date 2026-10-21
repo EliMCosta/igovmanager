@@ -6,7 +6,7 @@
   <bpmn:process id="Process_acquisition-execution-authorize" isExecutable="false">
     <bpmn:documentation>Before each command, confirm the item is in the actor's scope and refuse lot items. Contract items need contract update permission, or contract inspection to record a receipt; action items need the planning cycle manager; need items the cycle manager or the need's requester. The operation's acquisition permission is checked in the same unit.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_acquisition_execution_authorize_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

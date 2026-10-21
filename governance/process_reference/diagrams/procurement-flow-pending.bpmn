@@ -6,7 +6,7 @@
   <bpmn:process id="Process_procurement-flow-pending" isExecutable="false">
     <bpmn:documentation>A procurement whose lots all failed, were deserted or were cancelled stays in supplier selection. While its demand is open or planned, the demand's next step and the procurement page ask to cancel the procurement or register a new procurement for the remaining scope.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_procurement_flow_pending_pending</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

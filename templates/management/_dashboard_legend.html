@@ -1,4 +1,4 @@
-{% load govtic %}{# A chart's key: each count beside its label. A category without records stays, muted and without a link. #}
+{% load igovmanager %}{# A chart's key: each count beside its label. A category without records stays, muted and without a link. #}
 <ul class="dashboard-legend{% if legend_class %} {{ legend_class }}{% endif %}">
   {% for segment in segments %}
     <li{% if not segment.count %} class="is-zero"{% endif %}><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span>{% if segment.count %}{% module_link segment.url %}<a href="{% scope_link %}{{ segment.url }}{% endscope_link %}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a>{% endmodule_link %}{% else %}<span>{{ segment.label }}</span><strong>0</strong>{% endif %}</li>

@@ -235,7 +235,7 @@ class Operations:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as exc:
-                raise RuntimeError("Another GovTIC maintenance operation is active") from exc
+                raise RuntimeError("Another iGovManager maintenance operation is active") from exc
             yield
 
     def configuration(self, destination):

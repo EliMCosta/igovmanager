@@ -1026,7 +1026,7 @@ def alert_overdue(*, now: datetime | None = None) -> dict:
 
 
 def _linking_processes(queryset=None):
-    """(unit id, owner, workflow keys) of organizational processes supported by GovTIC workflows."""
+    """(unit id, owner, workflow keys) of organizational processes supported by iGovManager workflows."""
     from governance.models import ITProcess
 
     queryset = ITProcess.objects.all() if queryset is None else queryset

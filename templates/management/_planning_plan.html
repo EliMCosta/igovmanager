@@ -1,4 +1,4 @@
-{% load i18n govtic %}
+{% load i18n igovmanager %}
 {% if can_view_restricted %}
 <p class="mb-4">
   <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-assurance' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Architecture, solutions and approval requirements" %}</a>

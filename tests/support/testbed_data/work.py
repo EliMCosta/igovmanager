@@ -418,7 +418,7 @@ def _seed_scrum_software(context: SyntheticContext) -> None:
     diego = context.users["diego.arquiteto"]
     katia = context.users["katia.tic"]
     govtic = Product.objects.create(
-        name="GovTIC",
+        name="iGovManager",
         description="Plataforma integrada de governança, planejamento, gestão e conformidade.",
         purpose="Dar rastreabilidade às decisões e à execução das iniciativas públicas.",
         expected_results="Projetos, contratos, riscos e controles acompanhados em fluxos auditáveis.",
@@ -429,8 +429,8 @@ def _seed_scrum_software(context: SyntheticContext) -> None:
     project = create_project(
         actor=admin,
         code="GOVTIC-DEV",
-        title="Desenvolvimento do GovTIC",
-        description="Desenvolver o GovTIC incrementalmente: autenticação, fluxos de solicitações, notificações e acompanhamento de serviços.",
+        title="Desenvolvimento do iGovManager",
+        description="Desenvolver o iGovManager incrementalmente: autenticação, fluxos de solicitações, notificações e acompanhamento de serviços.",
         manager=bruno,
         manager_role="SCRUM_MASTER",
         products=[govtic],
@@ -572,7 +572,7 @@ def _seed_scrum_software(context: SyntheticContext) -> None:
             kind="backlog",
             values={
                 "title": title,
-                "description": f"Incremento do GovTIC: {title.lower()}.",
+                "description": f"Incremento do iGovManager: {title.lower()}.",
                 "acceptance_criteria": criteria,
                 # Estimates feed Sprint commitment, burndown and velocity.
                 "story_points": story_points[title],
@@ -642,7 +642,7 @@ def _seed_scrum_software(context: SyntheticContext) -> None:
         assignee=bruno,
         structure_type="MILESTONE",
         parent=deliveries[-1].delivery,
-        title="Aceite da versão integrada do GovTIC",
+        title="Aceite da versão integrada do iGovManager",
         start_date=context.today + timedelta(days=40),
         due_date=context.today + timedelta(days=40),
         description="Revisão do incremento com o responsável pelo produto.",
@@ -667,7 +667,7 @@ def _seed_scrum_software(context: SyntheticContext) -> None:
         delivery=deliveries[1].delivery,
         estimated="60000.00",
         actual="18000.00",
-        scope="Desenvolver e validar incrementos do GovTIC priorizados no backlog, com sprints de duas semanas.",
+        scope="Desenvolver e validar incrementos do iGovManager priorizados no backlog, com sprints de duas semanas.",
         risk_title="API de protocolo indisponível na homologação",
         risk_response="Validar o contrato da API na Sprint 3 e reservar apoio da equipe de integração antes da Sprint 4.",
     )

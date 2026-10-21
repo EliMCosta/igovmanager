@@ -25,7 +25,7 @@
         <bpmn:flowNodeRef>Activity_close</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="GovTIC">
+      <bpmn:lane id="Lane_2" name="iGovManager">
         <bpmn:flowNodeRef>Gateway_join_history</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_history</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_route</bpmn:flowNodeRef>
@@ -353,7 +353,7 @@
   <bpmn:process id="Process_risk-assessment-history" isExecutable="false">
     <bpmn:documentation>Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.</bpmn:documentation>
     <bpmn:laneSet id="risk-assessment-history__LaneSet">
-      <bpmn:lane id="risk-assessment-history__Lane_0" name="GovTIC">
+      <bpmn:lane id="risk-assessment-history__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>risk-assessment-history__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>risk-assessment-history__Activity_risk_assessment_history_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>risk-assessment-history__Event_end</bpmn:flowNodeRef>

@@ -54,7 +54,7 @@ fi
 podman-compose --env-file "$env_file" -f compose.testbed.yml up -d
 
 port=":$TESTBED_HTTPS_PORT"; [ "$TESTBED_HTTPS_PORT" = 443 ] && port=""
-echo "GovTIC testbed: https://${TESTBED_HOST}${port}/"
+echo "iGovManager testbed: https://${TESTBED_HOST}${port}/"
 echo "admin.local: ${TESTBED_PASSWORD}"
 i=1
 for p in $(echo "$TESTBED_PASSWORDS" | tr , ' '); do

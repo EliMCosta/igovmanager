@@ -6,7 +6,7 @@
   <bpmn:process id="Process_contract-review-freeze" isExecutable="false">
     <bpmn:documentation>Freeze the approved review and its measurement and deduction evidence.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_contract_review_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

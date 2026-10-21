@@ -107,10 +107,10 @@ def compare(directory):
         for row in diagnostics
     )
     (directory / "comparison.html").write_text(
-        "<!doctype html><meta charset=utf-8><title>GovTIC capacity comparison</title>"
+        "<!doctype html><meta charset=utf-8><title>iGovManager capacity comparison</title>"
         "<style>body{font:16px system-ui;margin:2rem}table{border-collapse:collapse}"
         "th,td{padding:.6rem;border:1px solid #ccc;text-align:left}pre{white-space:pre-wrap}</style>"
-        "<h1>GovTIC capacity comparison</h1><p>" + html.escape(report["status"]) + "</p>"
+        "<h1>iGovManager capacity comparison</h1><p>" + html.escape(report["status"]) + "</p>"
         "<p>Short runs are diagnostics and cannot qualify a configuration. Latencies are p95 milliseconds.</p>"
         "<table><thead><tr><th>Run</th><th>Users</th><th>Reads</th><th>Writes</th>"
         "<th>Reports</th><th>Targets</th></tr></thead><tbody>" + table_rows + "</tbody></table>"

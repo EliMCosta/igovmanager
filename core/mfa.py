@@ -13,7 +13,7 @@ MFA_ENROLLMENT_NEXT_SESSION_KEY = "_govtic_mfa_enrollment_next"
 MFA_ENROLLMENT_SECRET_SESSION_KEY = "_govtic_mfa_enrollment_secret"
 MFA_VERIFIED_USER_SESSION_KEY = "_govtic_mfa_verified_user_id"
 MFA_VERIFIED_USER_REQUEST_ATTR = "_govtic_deferred_mfa_verified_user_id"
-TOTP_ISSUER = "GovTIC"
+TOTP_ISSUER = "iGovManager"
 
 
 def requires_totp(user: Any) -> bool:

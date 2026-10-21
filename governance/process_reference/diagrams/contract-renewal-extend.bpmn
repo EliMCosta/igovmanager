@@ -4,13 +4,13 @@
     <bpmn:participant id="Pool" name="Formalize the term extension" processRef="Process_contract-renewal-extend" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-extend" isExecutable="false">
-    <bpmn:documentation>Record the signed addendum whose end date extends the term, from the contract's next action. When an instrument extends the term, GovTIC recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.</bpmn:documentation>
+    <bpmn:documentation>Record the signed addendum whose end date extends the term, from the contract's next action. When an instrument extends the term, iGovManager recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Contract inspector">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_contract_renewal_extend_addendum</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="GovTIC">
+      <bpmn:lane id="Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>Activity_contract_renewal_extend_reset</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -25,7 +25,7 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:serviceTask id="Activity_contract_renewal_extend_reset" name="Start the next renewal cycle">
-      <bpmn:documentation>When an instrument extends the term, GovTIC recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.</bpmn:documentation>
+      <bpmn:documentation>When an instrument extends the term, iGovManager recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:serviceTask>

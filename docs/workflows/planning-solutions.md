@@ -1,8 +1,8 @@
 # From needs to verified results
 
-GovTIC keeps one solution decision per plan revision. A solution can cover accepted needs from several units. It owns alternatives, a proportional technical assessment, the selected alternative and the decision rationale. Actions are derived from that decision and contribute to measurable goals. Selection precedes action creation; approval and execution authorization remain separate decisions.
+iGovManager keeps one solution decision per plan revision. A solution can cover accepted needs from several units. It owns alternatives, a proportional technical assessment, the selected alternative and the decision rationale. Actions are derived from that decision and contribute to measurable goals. Selection precedes action creation; approval and execution authorization remain separate decisions.
 
-Planning identifies suitable solutions, establishes measurable goals and plans potentially shared actions. The revision-owned entity is a GovTIC implementation choice.
+Planning identifies suitable solutions, establishes measurable goals and plans potentially shared actions. The revision-owned entity is an iGovManager implementation choice.
 
 | Stage | Deliverable and consolidation condition |
 | --- | --- |

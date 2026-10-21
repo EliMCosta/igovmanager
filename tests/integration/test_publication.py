@@ -54,7 +54,7 @@ from governance.services.publication import (
     submit_for_review,
     withdraw,
 )
-from governance.templatetags.govtic import record_code
+from governance.templatetags.igovmanager import record_code
 from tests.support.access_tokens import mcp_key, rpc
 from tests.support.client import refused_post
 from tests.support.grc_governance import _catalog as _catalog

@@ -6,7 +6,7 @@
   <bpmn:process id="Process_needs-inventory-freeze" isExecutable="false">
     <bpmn:documentation>Preserve the approved or reused inventory decision as the cycle's current base for subsequent plans and retain source need lineage.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_needs_inventory_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

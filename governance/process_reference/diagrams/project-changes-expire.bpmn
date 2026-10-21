@@ -6,7 +6,7 @@
   <bpmn:process id="Process_project-changes-expire" isExecutable="false">
     <bpmn:documentation>When the project is completed or cancelled, reject its pending change requests with the reason and notify each requester.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_project_changes_expire_reject</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

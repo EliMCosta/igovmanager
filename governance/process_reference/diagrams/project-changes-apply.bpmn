@@ -6,7 +6,7 @@
   <bpmn:process id="Process_project-changes-apply" isExecutable="false">
     <bpmn:documentation>Apply the approved values with the accepted schedule preview, scope to the charter, dates to the project and estimate to the cost record, then record the decision and notify the requester. A scope change needs a charter.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_project_changes_apply_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

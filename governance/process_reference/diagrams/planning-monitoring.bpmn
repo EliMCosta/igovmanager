@@ -25,7 +25,7 @@
       <bpmn:lane id="Lane_3" name="Planning manager">
         <bpmn:flowNodeRef>Activity_reassign</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_4" name="GovTIC">
+      <bpmn:lane id="Lane_4" name="iGovManager">
         <bpmn:flowNodeRef>Activity_freeze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_join_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
@@ -266,7 +266,7 @@
   <bpmn:process id="Process_planning-monitoring-freeze" isExecutable="false">
     <bpmn:documentation>On approval, keep the snapshot frozen at submission as the official report, approve the period's plan measurements and update each objective's status and progress unless a later period already did. A return sends the plan measurements back as returned.</bpmn:documentation>
     <bpmn:laneSet id="planning-monitoring-freeze__LaneSet">
-      <bpmn:lane id="planning-monitoring-freeze__Lane_0" name="GovTIC">
+      <bpmn:lane id="planning-monitoring-freeze__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>planning-monitoring-freeze__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>planning-monitoring-freeze__Activity_planning_monitoring_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>planning-monitoring-freeze__Event_end</bpmn:flowNodeRef>
@@ -406,7 +406,7 @@
   <bpmn:process id="Process_planning-monitoring-cancel" isExecutable="false">
     <bpmn:documentation>When a newer revision of the plan is approved, a legacy plan is registered, or a new strategic revision no longer holds a dependent tactical plan, the approved revision is superseded: its open, in-review and returned periods become CANCELLED and their unfinished plan measurements are cancelled.</bpmn:documentation>
     <bpmn:laneSet id="planning-monitoring-cancel__LaneSet">
-      <bpmn:lane id="planning-monitoring-cancel__Lane_0" name="GovTIC">
+      <bpmn:lane id="planning-monitoring-cancel__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>planning-monitoring-cancel__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>planning-monitoring-cancel__Activity_planning_monitoring_cancel_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>planning-monitoring-cancel__Event_end</bpmn:flowNodeRef>

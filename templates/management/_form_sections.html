@@ -1,4 +1,4 @@
-{% load govtic %}
+{% load igovmanager %}
 {% if not layout %}{% form_layout form form_sections as layout %}{% endif %}
 {% for field in layout.hidden_fields %}{{ field }}{% endfor %}
 {% for group in layout.sections %}

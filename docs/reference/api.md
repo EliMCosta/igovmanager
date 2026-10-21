@@ -35,7 +35,7 @@ An administrator who manages users (global `settings.users.manage`) creates a se
 - belongs to the administrator who created it. Ownership cannot be transferred, and only the owner issues its tokens. Any user administrator can revoke a token or deactivate the account. If deactivation is refused (open tasks, an occupied position, open projects), the account's tokens are revoked anyway;
 - can do only what its role assignments allow. Assign roles from the account page (**Manage roles**), granting the least the integration needs.
 
-A token is shown once, when issued, and expires after 30, 90, 180 or 365 days. Tokens are read-only unless **Allow changes** was ticked when issuing them. GovTIC stores only a SHA-256 fingerprint of the secret, plus its public key id, last use time and address.
+A token is shown once, when issued, and expires after 30, 90, 180 or 365 days. Tokens are read-only unless **Allow changes** was ticked when issuing them. iGovManager stores only a SHA-256 fingerprint of the secret, plus its public key id, last use time and address.
 
 ```bash
 curl -H "Authorization: Bearer gtc_sa_<key id>_<secret>" https://govtic.example/api/v1/

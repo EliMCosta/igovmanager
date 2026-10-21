@@ -2,7 +2,7 @@
 
 [Architecture](README.md) · [User stories](user-stories.md) · [Workflows](../workflows/README.md)
 
-| Term | Meaning in GovTIC |
+| Term | Meaning in iGovManager |
 | --- | --- |
 | ICT / TIC | Information and communication technology; TIC is retained in institutional terminology and Portuguese translations. |
 | PEI | Institutional strategic plan ("organizational plan" in the interface), represented through guiding documents and versioned institutional objectives. |
@@ -54,7 +54,7 @@
 | Topology | Canonical nodes/edges and derived reachability used to describe dependencies and impact. |
 | Publication | Editorial review of content leading to an immutable public snapshot, separate from editing the source. |
 | Durable job | Database-backed asynchronous work with a lease, attempts, result, retry state, and optional deduplication key. |
-| Release | A governed package of versions/stages; distinguish this business domain from deploying a new GovTIC application image. |
+| Release | A governed package of versions/stages; distinguish this business domain from deploying a new iGovManager application image. |
 | ADR | Architecture decision record: context, accepted decision, consequences, and later supersession. |
 | Acceptance environment | Disposable seeded PostgreSQL/LDAP/GLPI/mail/storage stack for integration and browser verification. |
 | Plan action | A plan commitment aligned to exactly one strategic, tactical or operational objective; executed by projects, standalone activities, routines, or a combination. Goal is optional. |

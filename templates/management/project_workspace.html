@@ -1,6 +1,6 @@
 {% extends "management/base.html" %}
 {% load i18n %}
-{% load i18n govtic %}
+{% load i18n igovmanager %}
 {% load static %}
 {% block title %}{{ project.code }} · {% if tab == 'team' %}{% translate "Team" %}{% elif tab == 'history' %}{% translate "History" %}{% elif tab == 'management' %}{% translate "Management" %}{% elif tab == 'kanban' %}{% translate "Kanban" %}{% elif tab == 'gantt' %}{% translate "Gantt" %}{% else %}{% translate "Scope and tasks" %}{% endif %}{% endblock %}
 {% load release_links %}

@@ -1,4 +1,4 @@
-{% load i18n govtic %}
+{% load i18n igovmanager %}
 <details class="panel"{% if reviews|length <= 5 %} open{% endif %}>
   <summary>{% translate "Verified results" %} ({{ reviews|length }})</summary>
   {% for review in reviews %}

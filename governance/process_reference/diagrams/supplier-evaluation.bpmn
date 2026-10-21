@@ -29,7 +29,7 @@
         <bpmn:flowNodeRef>Activity_complete</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_complete_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_4" name="GovTIC">
+      <bpmn:lane id="Lane_4" name="iGovManager">
         <bpmn:flowNodeRef>Activity_freeze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -245,7 +245,7 @@
   <bpmn:process id="Process_supplier-evaluation-freeze" isExecutable="false">
     <bpmn:documentation>Retain the approved evaluation; improvement-plan completion remains an explicit subsequent action.</bpmn:documentation>
     <bpmn:laneSet id="supplier-evaluation-freeze__LaneSet">
-      <bpmn:lane id="supplier-evaluation-freeze__Lane_0" name="GovTIC">
+      <bpmn:lane id="supplier-evaluation-freeze__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>supplier-evaluation-freeze__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>supplier-evaluation-freeze__Activity_supplier_evaluation_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>supplier-evaluation-freeze__Event_end</bpmn:flowNodeRef>

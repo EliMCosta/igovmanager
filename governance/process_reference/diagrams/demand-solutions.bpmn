@@ -42,7 +42,7 @@
         <bpmn:flowNodeRef>Gateway_join_handoff</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_handoff</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_4" name="GovTIC">
+      <bpmn:lane id="Lane_4" name="iGovManager">
         <bpmn:flowNodeRef>Activity_follow</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_initiative_outcome</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_requeue</bpmn:flowNodeRef>
@@ -190,7 +190,7 @@
       <bpmn:incoming>Flow_27</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:callActivity id="Activity_follow" name="Follow the existing initiative" calledElement="Process_demand-solutions-follow">
-      <bpmn:documentation>A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, GovTIC notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.</bpmn:documentation>
+      <bpmn:documentation>A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, iGovManager notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.</bpmn:documentation>
       <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:callActivity>
@@ -201,7 +201,7 @@
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_requeue" name="Return the deferred demand to triage" calledElement="Process_demand-solutions-requeue">
-      <bpmn:documentation>When a needs collection of a cycle covering the demand's unit opens, GovTIC returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.</bpmn:documentation>
+      <bpmn:documentation>When a needs collection of a cycle covering the demand's unit opens, iGovManager returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.</bpmn:documentation>
       <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:outgoing>Flow_12</bpmn:outgoing>
     </bpmn:callActivity>
@@ -395,7 +395,7 @@
         <bpmn:flowNodeRef>demand-solutions-route__Activity_demand_solutions_route_approve</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>demand-solutions-route__Gateway_decision</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="demand-solutions-route__Lane_3" name="GovTIC">
+      <bpmn:lane id="demand-solutions-route__Lane_3" name="iGovManager">
         <bpmn:flowNodeRef>demand-solutions-route__Activity_demand_solutions_route_mark</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>demand-solutions-route__Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -763,9 +763,9 @@
     <bpmn:participant id="demand-solutions-follow__Pool" name="Follow the existing initiative" processRef="Process_demand-solutions-follow" />
   </bpmn:collaboration>
   <bpmn:process id="Process_demand-solutions-follow" isExecutable="false">
-    <bpmn:documentation>A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, GovTIC notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.</bpmn:documentation>
+    <bpmn:documentation>A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, iGovManager notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.</bpmn:documentation>
     <bpmn:laneSet id="demand-solutions-follow__LaneSet">
-      <bpmn:lane id="demand-solutions-follow__Lane_0" name="GovTIC">
+      <bpmn:lane id="demand-solutions-follow__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>demand-solutions-follow__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>demand-solutions-follow__Activity_demand_solutions_follow_follow</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>demand-solutions-follow__Event_end</bpmn:flowNodeRef>
@@ -776,7 +776,7 @@
       <bpmn:outgoing>demand-solutions-follow__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="demand-solutions-follow__Activity_demand_solutions_follow_follow" name="Follow the existing initiative">
-      <bpmn:documentation>A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, GovTIC notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.</bpmn:documentation>
+      <bpmn:documentation>A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, iGovManager notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.</bpmn:documentation>
       <bpmn:incoming>demand-solutions-follow__Flow_1</bpmn:incoming>
       <bpmn:outgoing>demand-solutions-follow__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -791,9 +791,9 @@
     <bpmn:participant id="demand-solutions-requeue__Pool" name="Return the deferred demand to triage" processRef="Process_demand-solutions-requeue" />
   </bpmn:collaboration>
   <bpmn:process id="Process_demand-solutions-requeue" isExecutable="false">
-    <bpmn:documentation>When a needs collection of a cycle covering the demand's unit opens, GovTIC returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.</bpmn:documentation>
+    <bpmn:documentation>When a needs collection of a cycle covering the demand's unit opens, iGovManager returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.</bpmn:documentation>
     <bpmn:laneSet id="demand-solutions-requeue__LaneSet">
-      <bpmn:lane id="demand-solutions-requeue__Lane_0" name="GovTIC">
+      <bpmn:lane id="demand-solutions-requeue__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>demand-solutions-requeue__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>demand-solutions-requeue__Activity_demand_solutions_requeue_requeue</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>demand-solutions-requeue__Event_end</bpmn:flowNodeRef>
@@ -804,7 +804,7 @@
       <bpmn:outgoing>demand-solutions-requeue__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="demand-solutions-requeue__Activity_demand_solutions_requeue_requeue" name="Return the deferred demand to triage">
-      <bpmn:documentation>When a needs collection of a cycle covering the demand's unit opens, GovTIC returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.</bpmn:documentation>
+      <bpmn:documentation>When a needs collection of a cycle covering the demand's unit opens, iGovManager returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.</bpmn:documentation>
       <bpmn:incoming>demand-solutions-requeue__Flow_1</bpmn:incoming>
       <bpmn:outgoing>demand-solutions-requeue__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

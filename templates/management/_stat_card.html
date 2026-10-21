@@ -1,4 +1,4 @@
-{% load govtic %}{# One stat card: label, value and optional detail; only a tone (attention, danger) colours it. #}
+{% load igovmanager %}{# One stat card: label, value and optional detail; only a tone (attention, danger) colours it. #}
 <article class="metric-card compact{% if tone == 'attention' %} metric-attention{% elif tone == 'danger' %} metric-danger{% endif %}"{% if state %} data-metric-state="{{ state }}"{% endif %}>
   <div class="metric-card-top">
     {% if label_url %}{% module_link label_url %}<a href="{% scope_link %}{{ label_url }}{% endscope_link %}">{{ label }}</a>{% endmodule_link %}{% else %}<span>{{ label }}</span>{% endif %}

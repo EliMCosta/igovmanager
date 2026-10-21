@@ -1,13 +1,13 @@
 {
-  "name": "govtic-assets",
+  "name": "igovmanager-assets",
   "private": true,
   "scripts": {
     "build": "node frontend/build.mjs && npm run build:css",
     "test:acceptance": "playwright test --config tests/acceptance/playwright.config.js --project=chromium",
     "test:acceptance:compliance": "playwright test --config tests/acceptance/playwright.config.js compliance.spec.js --project=chromium",
     "test:acceptance:all": "playwright test --config tests/acceptance/playwright.config.js",
-    "build:css": "tailwindcss -i frontend/app.css -o static/css/govtic.css --minify",
-    "watch:css": "tailwindcss -i frontend/app.css -o static/css/govtic.css --watch"
+    "build:css": "tailwindcss -i frontend/app.css -o static/css/igovmanager.css --minify",
+    "watch:css": "tailwindcss -i frontend/app.css -o static/css/igovmanager.css --watch"
   },
   "dependencies": {
     "@bpmn-io/properties-panel": "3.55.0",

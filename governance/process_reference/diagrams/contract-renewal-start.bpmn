@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Start the flow on the default process" processRef="Process_contract-renewal-start" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-start" isExecutable="false">
-    <bpmn:documentation>From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
+    <bpmn:documentation>From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. iGovManager refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Contract manager">
         <bpmn:flowNodeRef>Event_begin</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_contract_renewal_start_start" name="Start the default process">
-      <bpmn:documentation>From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
+      <bpmn:documentation>From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. iGovManager refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

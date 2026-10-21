@@ -201,7 +201,7 @@
         <bpmn:flowNodeRef>project-delivery-activate__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>project-delivery-activate__Activity_project_delivery_activate_1</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="project-delivery-activate__Lane_1" name="GovTIC">
+      <bpmn:lane id="project-delivery-activate__Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>project-delivery-activate__Activity_project_delivery_activate_baseline</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>project-delivery-activate__Event_end</bpmn:flowNodeRef>
       </bpmn:lane>

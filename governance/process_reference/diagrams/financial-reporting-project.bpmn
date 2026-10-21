@@ -4,9 +4,9 @@
     <bpmn:participant id="Pool" name="Calculate scoped projections" processRef="Process_financial-reporting-project" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-reporting-project" isExecutable="false">
-    <bpmn:documentation>Use recognition accrual months for accrual, payment dates for cash and expected terms for forecasts. Procurements in progress, not yet contracted or awarded, spread their allocations for the year from their expected start. Respect contract and appropriation read scopes throughout aggregates. On the finance overview, GovTIC flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term.</bpmn:documentation>
+    <bpmn:documentation>Use recognition accrual months for accrual, payment dates for cash and expected terms for forecasts. Procurements in progress, not yet contracted or awarded, spread their allocations for the year from their expected start. Respect contract and appropriation read scopes throughout aggregates. On the finance overview, iGovManager flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_financial_reporting_project_project</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_financial_reporting_project_alerts</bpmn:flowNodeRef>
@@ -23,7 +23,7 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:serviceTask id="Activity_financial_reporting_project_alerts" name="Raise finance alerts">
-      <bpmn:documentation>On the finance overview, GovTIC flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term.</bpmn:documentation>
+      <bpmn:documentation>On the finance overview, iGovManager flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:serviceTask>

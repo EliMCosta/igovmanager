@@ -1,4 +1,4 @@
-"""Versioned descriptions of the workflows implemented by GovTIC."""
+"""Versioned descriptions of the workflows implemented by iGovManager."""
 
 import html
 import json

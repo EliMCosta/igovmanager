@@ -13,7 +13,7 @@
         <bpmn:flowNodeRef>Gateway_task_needed</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_assign</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="GovTIC">
+      <bpmn:lane id="Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>Event_auto_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_open</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -306,7 +306,7 @@
   <bpmn:process id="Process_service-improvement-open" isExecutable="false">
     <bpmn:documentation>Open an improvement once per source for its owner when a service observation breaches its agreement, a capacity metric reaches its threshold or forecast, a configuration observation drifts, operational records reach a rule's occurrence count, or a continuity exercise ends partial or failed or misses its RTO or RPO.</bpmn:documentation>
     <bpmn:laneSet id="service-improvement-open__LaneSet">
-      <bpmn:lane id="service-improvement-open__Lane_0" name="GovTIC">
+      <bpmn:lane id="service-improvement-open__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>service-improvement-open__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>service-improvement-open__Activity_service_improvement_open_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>service-improvement-open__Event_end</bpmn:flowNodeRef>

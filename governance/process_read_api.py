@@ -76,7 +76,7 @@ class ConnectorRead(BasePermission):
 @extend_schema_view(
     list=extend_schema(
         operation_id="api_v1_portfolio_processes_monitoring_list",
-        description="Every GovTIC workflow (and executable process) the monitoring page shows this person: how "
+        description="Every iGovManager workflow (and executable process) the monitoring page shows this person: how "
         "it is observed and, where they may see it, its health and figures for the period.",
         parameters=[
             OpenApiParameter(
@@ -435,7 +435,7 @@ def _ref(row) -> dict:
 @extend_schema_view(
     list=extend_schema(
         operation_id="api_v1_portfolio_processes_reference_list",
-        description="The GovTIC workflows (platform processes) this person may consult, with their group and "
+        description="The iGovManager workflows (platform processes) this person may consult, with their group and "
         "category. Readers of the process catalog get its platform section, which has no category filter.",
         parameters=[
             OpenApiParameter("q", str, description="Search workflows"),
@@ -444,7 +444,7 @@ def _ref(row) -> dict:
         responses=OpenApiTypes.OBJECT,
     ),
     retrieve=extend_schema(
-        description="A GovTIC workflow's documentation as its page shows it: purpose, inputs and outputs, "
+        description="An iGovManager workflow's documentation as its page shows it: purpose, inputs and outputs, "
         "activities and tasks, rules, decisions, measures, related processes, the screens where the work is "
         "done, and the organizational processes it supports.",
         responses=OpenApiTypes.OBJECT,

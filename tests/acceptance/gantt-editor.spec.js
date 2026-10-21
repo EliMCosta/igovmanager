@@ -43,7 +43,7 @@ async function setup(page, overrides = {}, edit = true) {
     <script type="application/json" id="project-calendar-data">[{"date":"2026-09-14","working":false}]</script>
     <script type="application/json" id="project-gantt-editor-data">${JSON.stringify(data)}</script></section>`);
   await page.addStyleTag({ path: "static/vendor/frappe-gantt.css" });
-  await page.addStyleTag({ path: "static/css/govtic.css" });
+  await page.addStyleTag({ path: "static/css/igovmanager.css" });
   await page.addStyleTag({ path: "static/css/project-workspace.css" });
   await page.addScriptTag({ path: "static/vendor/frappe-gantt.umd.js" });
   await page.addScriptTag({ path: "static/js/gantt-dependencies.js" });

@@ -6,7 +6,7 @@
   <bpmn:process id="Process_planning-foundation-freeze" isExecutable="false">
     <bpmn:documentation>Record the gate decision, or link the reused predecessor decision, and freeze the approved preparation evidence.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_planning_foundation_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

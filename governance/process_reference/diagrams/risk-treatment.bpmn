@@ -14,7 +14,7 @@
         <bpmn:flowNodeRef>Activity_follow</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="GovTIC">
+      <bpmn:lane id="Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>Gateway_external</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_2" name="Risk manager">
@@ -267,7 +267,7 @@
   <bpmn:process id="Process_risk-treatment-alert" isExecutable="false">
     <bpmn:documentation>With the daily GRC report scheduling, each pending referral of an open risk whose expected return date has arrived becomes a task for the unit's risk managers other than the sender, who are reminded once.</bpmn:documentation>
     <bpmn:laneSet id="risk-treatment-alert__LaneSet">
-      <bpmn:lane id="risk-treatment-alert__Lane_0" name="GovTIC">
+      <bpmn:lane id="risk-treatment-alert__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>risk-treatment-alert__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>risk-treatment-alert__Activity_risk_treatment_alert_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>risk-treatment-alert__Event_end</bpmn:flowNodeRef>
@@ -301,7 +301,7 @@
         <bpmn:flowNodeRef>risk-treatment-include__Activity_risk_treatment_include_manual</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>risk-treatment-include__Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="risk-treatment-include__Lane_1" name="GovTIC">
+      <bpmn:lane id="risk-treatment-include__Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>risk-treatment-include__Activity_risk_treatment_include_finding</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>risk-treatment-include__Event_end_risk-treatment-include-finding</bpmn:flowNodeRef>
       </bpmn:lane>

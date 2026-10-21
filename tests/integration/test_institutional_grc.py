@@ -15,7 +15,7 @@ from core.models import Notification, NotificationSeverity, Role, RoleAssignment
 from governance.models import GRCReport, ReferenceValue, RiskManagementProgram
 from governance.services import grc_reports as reports
 from governance.services import institutional_risks as risks
-from governance.templatetags.govtic import record_code
+from governance.templatetags.igovmanager import record_code
 from tests.support import compliance as compliance_cases
 from tests.support.compliance import configured_baseline as configured_baseline
 from tests.support.institutional_grc import failed_assessment as failed_assessment
@@ -834,7 +834,7 @@ def test_mitigation_outcome_quotes_the_action_in_the_reader_language(grc_case, u
 def test_mitigation_assignee_is_told_and_reads_the_treatment_without_its_documents(
     grc_case, unit, user_factory, client
 ):
-    from governance.templatetags.govtic import person_label
+    from governance.templatetags.igovmanager import person_label
 
     owner, *_, risk = grc_case
     grant_work_management(owner)
@@ -988,7 +988,7 @@ def test_a_refused_finish_leaves_neither_the_evidence_row_nor_its_file(
 def test_mitigation_start_waiting_for_the_external_decision_names_the_risk_owner(
     grc_case, unit, user_factory
 ):
-    from governance.templatetags.govtic import person_label
+    from governance.templatetags.igovmanager import person_label
     from work.services import transition_task
 
     owner, assignee, risk, task = _mitigation_for_outsider(
@@ -2121,7 +2121,7 @@ def test_report_suggestions_show_the_highest_residuals_first_and_say_when_cut(gr
 
 
 def test_report_suggestions_flag_what_cannot_enter_and_include_the_rest(grc_case, client, unit, user_factory):
-    from governance.templatetags.govtic import person_label
+    from governance.templatetags.igovmanager import person_label
 
     owner, _, baseline, _, _ = grc_case
     report = report_for(grc_case)
@@ -2167,7 +2167,7 @@ def test_report_form_warns_that_the_decision_reference_restricts_its_readers(grc
 
 
 def test_mitigation_assignee_meets_no_dead_links_or_refused_buttons(grc_case, unit, user_factory, client):
-    from governance.templatetags.govtic import person_label
+    from governance.templatetags.igovmanager import person_label
 
     owner, assignee, risk, task = _mitigation_for_outsider(
         grc_case, unit, user_factory, external_decision_required=True

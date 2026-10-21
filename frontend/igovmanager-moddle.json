@@ -1,5 +1,5 @@
 {
-  "name": "GovTIC",
+  "name": "iGovManager",
   "prefix": "govtic",
   "uri": "https://govtic.org/schema/bpmn/1.0",
   "xml": { "tagAlias": "lowerCase" },

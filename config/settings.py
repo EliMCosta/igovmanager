@@ -282,7 +282,7 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "core.api.exception_handler",
 }
 SPECTACULAR_SETTINGS = {
-    "TITLE": "GovTIC API",
+    "TITLE": "iGovManager API",
     "DESCRIPTION": "Authenticated API for the Open ICT Governance Platform",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,

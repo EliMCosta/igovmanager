@@ -313,7 +313,7 @@ def process_list(request: HttpRequest) -> HttpResponse:
     )
     available = queryset.all()
     origin = request.GET.get("origin", "").strip()
-    origins = [("platform", gettext("GovTIC")), ("organization", gettext("Organization"))]
+    origins = [("platform", gettext("iGovManager")), ("organization", gettext("Organization"))]
     if origin not in {"", "platform", "organization"}:
         raise Http404
     if origin == "platform":

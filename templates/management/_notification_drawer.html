@@ -1,5 +1,5 @@
 {% load i18n %}
-{% load static govtic %}
+{% load static igovmanager %}
 <span id="notification-pill-wrap" hx-swap-oob="innerHTML">{% if unread_count %}<span class="notification-pill" aria-hidden="true">{% if unread_count > 99 %}99+{% else %}{{ unread_count }}{% endif %}</span>{% endif %}</span>
 <div id="notification-drawer-list" class="notification-drawer-list">
   {% if unread_count %}

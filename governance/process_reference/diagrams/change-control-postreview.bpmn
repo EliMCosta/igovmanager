@@ -6,7 +6,7 @@
   <bpmn:process id="Process_change-control-postreview" isExecutable="false">
     <bpmn:documentation>Open one post-change review for an emergency change, a FAILED change or a change with a failed or reverted stage, due on the change review date or in two days, and notify the change reviewers other than its owner. A holder of change review authority other than the change owner records the verification evidence once the change is IMPLEMENTED, FAILED or CANCELLED.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_change_control_postreview_open</bpmn:flowNodeRef>
       </bpmn:lane>

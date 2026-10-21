@@ -10,7 +10,7 @@
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="GovTIC">
+      <bpmn:lane id="Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>Gateway_join_check</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_check</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
@@ -108,7 +108,7 @@
   <bpmn:process id="Process_service-handover-check" isExecutable="false">
     <bpmn:documentation>On acceptance, check that the linked task is DONE, the linked release stage is ACCEPTED and every architecture transition of the action is realized. Otherwise acceptance is refused until that work is completed.</bpmn:documentation>
     <bpmn:laneSet id="service-handover-check__LaneSet">
-      <bpmn:lane id="service-handover-check__Lane_0" name="GovTIC">
+      <bpmn:lane id="service-handover-check__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>service-handover-check__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>service-handover-check__Activity_service_handover_check_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>service-handover-check__Event_end</bpmn:flowNodeRef>
@@ -164,7 +164,7 @@
   <bpmn:process id="Process_service-handover-gate" isExecutable="false">
     <bpmn:documentation>When a need moves to outcome verification, refuse it while an approved action of the need under assurance restriction has no accepted operational handover.</bpmn:documentation>
     <bpmn:laneSet id="service-handover-gate__LaneSet">
-      <bpmn:lane id="service-handover-gate__Lane_0" name="GovTIC">
+      <bpmn:lane id="service-handover-gate__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>service-handover-gate__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>service-handover-gate__Activity_service_handover_gate_gate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>service-handover-gate__Event_end</bpmn:flowNodeRef>

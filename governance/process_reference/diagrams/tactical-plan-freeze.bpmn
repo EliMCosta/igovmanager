@@ -6,7 +6,7 @@
   <bpmn:process id="Process_tactical-plan-freeze" isExecutable="false">
     <bpmn:documentation>Freeze the approved or reused revision, supersede the prior revision in force and cancel its open monitoring periods; open the new monitoring periods, mark the demands it covers as planned and queue internal and public artifacts.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_tactical_plan_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

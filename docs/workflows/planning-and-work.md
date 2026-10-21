@@ -66,7 +66,7 @@ flowchart TB
   TaskFreeze["Freeze snapshots and<br/>SHA-256; replace previous revision"]:::svc
   JobPDF[["Generate internal<br/>and public PDFs"]]:::job
   EndP(("Plan approved"))
-  StoreP[("GovTIC<br/>immutable lineage and decisions")]:::store
+  StoreP[("iGovManager<br/>immutable lineage and decisions")]:::store
 
   StartP --> TaskPrep --> Gate1
   Gate1 -->|"Return"| TaskPrep

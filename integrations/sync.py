@@ -324,7 +324,7 @@ def sync_external_item(
                 mapping,
                 current_local,
                 written_shared,
-                gettext("GLPI did not persist in all shared fields sent by GovTIC."),
+                gettext("GLPI did not persist in all shared fields sent by iGovManager."),
             )
         return _mark_synced(mapping, written_external)
     if mapping.state == SyncState.ERROR:
@@ -380,7 +380,7 @@ def _create_mapping_for_local(
             mapping,
             projected_local,
             written_shared,
-            gettext("GLPI did not persist in all fields of the new record sent by GovTIC."),
+            gettext("GLPI did not persist in all fields of the new record sent by iGovManager."),
         )
     return _mark_synced(mapping, written_external)
 

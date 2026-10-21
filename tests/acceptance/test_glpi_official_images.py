@@ -73,7 +73,7 @@ def test_complete_sync_against_official_glpi_image(version):
             client.create(
                 "Supplier",
                 {
-                    "name": f"GovTIC Supplier {version} {suffix}",
+                    "name": f"iGovManager Supplier {version} {suffix}",
                     "comment": f"Trade name {suffix}",
                     "registration_number": _cnpj(
                         "123456780001" if version == GLPIVersion.V10 else "123456790001"
@@ -82,7 +82,9 @@ def test_complete_sync_against_official_glpi_image(version):
                 },
             )
         )
-        computer_id = _created_id(client.create("Computer", {"name": f"GovTIC Computer {version} {suffix}"}))
+        computer_id = _created_id(
+            client.create("Computer", {"name": f"iGovManager Computer {version} {suffix}"})
+        )
 
         supplier_mapping = sync_external_item(
             connection,

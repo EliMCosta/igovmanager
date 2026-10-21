@@ -22,7 +22,7 @@
         <bpmn:flowNodeRef>Activity_demand_solutions_route_approve</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="GovTIC">
+      <bpmn:lane id="Lane_3" name="iGovManager">
         <bpmn:flowNodeRef>Activity_demand_solutions_route_mark</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>

@@ -851,7 +851,7 @@ def test_legacy_plan_is_immutable_publishable_and_not_monitored(unit, user_facto
         "start_date": start,
         "end_date": _future_year(start, 3),
         "next_review": start + timedelta(days=300),
-        "presentation": "Plan approved before adopting GovTIC.",
+        "presentation": "Plan approved before adopting iGovManager.",
         "introduction": "Historical record without retroactive structure.",
         "reference": "ATA-HISTORICAL",
         "decided_on": start,

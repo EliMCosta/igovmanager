@@ -58,7 +58,7 @@ def seed_execution_examples(context):
             **common,
             "code": "DEMO-PROGRAMA",
             "title": "Programa de atendimento digital e governança",
-            "description": "Coordena a modernização, a capacitação e o desenvolvimento do GovTIC.",
+            "description": "Coordena a modernização, a capacitação e o desenvolvimento do iGovManager.",
             "objective": "Entregar atendimento simples e gestão pública com evidências.",
         },
     )

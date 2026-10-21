@@ -14,7 +14,7 @@
       <bpmn:lane id="Lane_1" name="Planning manager">
         <bpmn:flowNodeRef>Activity_submit</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="GovTIC">
+      <bpmn:lane id="Lane_2" name="iGovManager">
         <bpmn:flowNodeRef>Gateway_reuse</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_join_freeze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_freeze</bpmn:flowNodeRef>
@@ -280,7 +280,7 @@
   <bpmn:process id="Process_needs-inventory-freeze" isExecutable="false">
     <bpmn:documentation>Preserve the approved or reused inventory decision as the cycle's current base for subsequent plans and retain source need lineage.</bpmn:documentation>
     <bpmn:laneSet id="needs-inventory-freeze__LaneSet">
-      <bpmn:lane id="needs-inventory-freeze__Lane_0" name="GovTIC">
+      <bpmn:lane id="needs-inventory-freeze__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>needs-inventory-freeze__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>needs-inventory-freeze__Activity_needs_inventory_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>needs-inventory-freeze__Event_end</bpmn:flowNodeRef>

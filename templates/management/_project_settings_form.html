@@ -1,4 +1,4 @@
-{% load i18n govtic %}
+{% load i18n igovmanager %}
 <div class="panel form-panel">
   {% comment %}A response that asks to confirm the schedule lands on its preview (R11-PLAN-02).{% endcomment %}
   <form method="post" action="{{ request.get_full_path }}#schedule-preview" novalidate data-track-unsaved>

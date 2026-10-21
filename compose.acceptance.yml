@@ -36,7 +36,7 @@ x-app-environment: &app_environment
   SMTP_HOST: mailpit
   SMTP_PORT: "1025"
   SMTP_USE_TLS: "false"
-  DEFAULT_FROM_EMAIL: GovTIC Acceptance <govtic@govtic.local>
+  DEFAULT_FROM_EMAIL: iGovManager Acceptance <govtic@govtic.local>
   PUBLIC_CACHE_SECONDS: "60"
   JOB_POLL_SECONDS: "0.25"
   JOB_LOCK_TIMEOUT_SECONDS: "60"
@@ -98,7 +98,7 @@ services:
     image: docker.io/osixia/openldap:1.5.0@sha256:18742e9c449c9c1afe129d3f2f3ee15fb34cc43e5f940a20f3399728f41d7c28
     command: ["--copy-service"]
     environment:
-      LDAP_ORGANISATION: GovTIC Acceptance
+      LDAP_ORGANISATION: iGovManager Acceptance
       LDAP_DOMAIN: govtic.local
       LDAP_ADMIN_PASSWORD: govtic-ldap-admin
       LDAP_TLS: "false"

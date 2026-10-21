@@ -17,7 +17,7 @@
         <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_rejected</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="GovTIC">
+      <bpmn:lane id="Lane_2" name="iGovManager">
         <bpmn:flowNodeRef>Activity_execute</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_discard_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_discard</bpmn:flowNodeRef>
@@ -177,7 +177,7 @@
   <bpmn:process id="Process_execution-authorization-execute" isExecutable="false">
     <bpmn:documentation>Gated work starts only if the action is executable on that date and covered by an approved plan revision in force or, while its revision is draft, returned, in appraisal or in review, by an approved authorization matching the action definition whose regularization date has not passed.</bpmn:documentation>
     <bpmn:laneSet id="execution-authorization-execute__LaneSet">
-      <bpmn:lane id="execution-authorization-execute__Lane_0" name="GovTIC">
+      <bpmn:lane id="execution-authorization-execute__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>execution-authorization-execute__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>execution-authorization-execute__Activity_execution_authorization_execute_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>execution-authorization-execute__Event_end</bpmn:flowNodeRef>
@@ -268,7 +268,7 @@
   <bpmn:process id="Process_execution-authorization-discard" isExecutable="false">
     <bpmn:documentation>When a cycle manager discards the draft or returned plan revision, its pending requests become EXPIRED and their decision tasks close. Approved authorizations remain as evidence but stop authorizing work and raising regularization alerts.</bpmn:documentation>
     <bpmn:laneSet id="execution-authorization-discard__LaneSet">
-      <bpmn:lane id="execution-authorization-discard__Lane_0" name="GovTIC">
+      <bpmn:lane id="execution-authorization-discard__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>execution-authorization-discard__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>execution-authorization-discard__Activity_execution_authorization_discard_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>execution-authorization-discard__Event_end</bpmn:flowNodeRef>

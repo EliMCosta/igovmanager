@@ -4,9 +4,9 @@
 
 ## Trust boundaries
 
-Clients enter through a controlled HTTPS ingress and GovTIC Nginx. Only public snapshots may be cached; authenticated pages, API responses, health checks, and private files must not be exposed through public caching. Web and worker use a restricted PostgreSQL runtime role; deployment/restore uses the owner role separately. LDAP, GLPI, SMTP, release executors, telemetry collection, and backup storage are distinct external trust boundaries.
+Clients enter through a controlled HTTPS ingress and iGovManager Nginx. Only public snapshots may be cached; authenticated pages, API responses, health checks, and private files must not be exposed through public caching. Web and worker use a restricted PostgreSQL runtime role; deployment/restore uses the owner role separately. LDAP, GLPI, SMTP, release executors, telemetry collection, and backup storage are distinct external trust boundaries.
 
-The upstream proxy must overwrite `X-Forwarded-Proto`, append `X-Forwarded-For`, and be the only source allowed to reach the published HTTP port. GovTIC Nginx restores the client address from `X-Forwarded-For` only for peers in `GOVTIC_SUBNET` or `UPSTREAM_PROXY_CIDR`; Django reads the resulting `X-Real-IP` only from `AUTH_TRUSTED_PROXY_CIDRS`. Neither authenticates `X-Forwarded-Proto`, so restricting the port is essential. See [reverse proxy](../operations/deployment.md#5-reverse-proxy-and-client-addresses).
+The upstream proxy must overwrite `X-Forwarded-Proto`, append `X-Forwarded-For`, and be the only source allowed to reach the published HTTP port. iGovManager Nginx restores the client address from `X-Forwarded-For` only for peers in `GOVTIC_SUBNET` or `UPSTREAM_PROXY_CIDR`; Django reads the resulting `X-Real-IP` only from `AUTH_TRUSTED_PROXY_CIDRS`. Neither authenticates `X-Forwarded-Proto`, so restricting the port is essential. See [reverse proxy](../operations/deployment.md#5-reverse-proxy-and-client-addresses).
 
 ## Identity, sessions, and authorization
 

@@ -6,7 +6,7 @@
   <bpmn:process id="Process_scrum-delivery-autocancel" isExecutable="false">
     <bpmn:documentation>When the project is completed or cancelled, cancel its planned sprints and return their items to the backlog. An active sprint blocks project closure until it is closed or cancelled.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_scrum_delivery_autocancel_cancel</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

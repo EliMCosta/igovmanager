@@ -4,13 +4,13 @@
     <bpmn:participant id="Pool" name="Cancel the procurement" processRef="Process_procurement-flow-terminate" />
   </bpmn:collaboration>
   <bpmn:process id="Process_procurement-flow-terminate" isExecutable="false">
-    <bpmn:documentation>Set the procurement status to cancelled on its form. Register any remaining scope as a new procurement, which starts this process again. GovTIC cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason "Procurement cancelled."</bpmn:documentation>
+    <bpmn:documentation>Set the procurement status to cancelled on its form. Register any remaining scope as a new procurement, which starts this process again. iGovManager cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason "Procurement cancelled."</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Procurement manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_procurement_flow_terminate_cancel</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="GovTIC">
+      <bpmn:lane id="Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>Activity_procurement_flow_terminate_cascade</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -25,7 +25,7 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:serviceTask id="Activity_procurement_flow_terminate_cascade" name="Cancel open lots and the running flow">
-      <bpmn:documentation>GovTIC cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason "Procurement cancelled."</bpmn:documentation>
+      <bpmn:documentation>iGovManager cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason "Procurement cancelled."</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:serviceTask>

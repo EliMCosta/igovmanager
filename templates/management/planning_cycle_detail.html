@@ -1,6 +1,6 @@
 {% extends "management/base.html" %}
 {% load i18n static %}
-{% load govtic %}
+{% load igovmanager %}
 {% block title %}{% if focused_plan %}{{ focused_plan.code }}{% else %}{{ cycle.code }}{% endif %} {% translate "— Planning" %}{% endblock %}
 {% block content %}
 {% static 'img/icons.svg' as icon_sprite %}

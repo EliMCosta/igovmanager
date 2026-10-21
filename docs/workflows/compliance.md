@@ -28,7 +28,7 @@ flowchart TB
   TaskB7["Report missing requirements<br/>and keep DRAFT"]:::svc
   TaskB8["Activate, replace revision,<br/>and record hash"]:::user
   EndB(("Program ACTIVE"))
-  StoreB[("GovTIC<br/>baseline and hash")]:::store
+  StoreB[("iGovManager<br/>baseline and hash")]:::store
 
   StartB --> TaskB1 --> TaskB2 --> GwB
   GwB -->|"Yes"| TaskB3 --> TaskB4
@@ -88,7 +88,7 @@ flowchart TB
   GwA4{"All APPROVED?"}
   EndCamp(("Campaign COMPLETED"))
   EndAval(("Assessment completed;<br/>campaign continues"))
-  StoreA[("GovTIC<br/>control snapshot")]:::store
+  StoreA[("iGovManager<br/>control snapshot")]:::store
 
   StartA --> TaskA1 --> TaskA2 --> TaskA3 --> TaskA4 --> GwA1
   TaskA2 --- StoreA
@@ -143,7 +143,7 @@ flowchart TB
   TimerAud{{"Diligence or<br/>response deadline"}}:::timer
   TaskEsc["Notify owner and escalate<br/>to second line if overdue"]:::svc
   EndEsc(("Alert sent"))
-  StoreAud[("GovTIC")]:::store
+  StoreAud[("iGovManager")]:::store
 
   StartEng --> TaskEng --> StartDil
   StartDil --> TaskDil --> TaskDilR --> TaskDilV --> EndDil

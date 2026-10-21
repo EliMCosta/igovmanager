@@ -6,7 +6,7 @@
   <bpmn:process id="Process_planning-monitoring-cancel" isExecutable="false">
     <bpmn:documentation>When a newer revision of the plan is approved, a legacy plan is registered, or a new strategic revision no longer holds a dependent tactical plan, the approved revision is superseded: its open, in-review and returned periods become CANCELLED and their unfinished plan measurements are cancelled.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_planning_monitoring_cancel_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

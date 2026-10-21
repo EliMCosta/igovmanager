@@ -4,7 +4,7 @@
 
 ## 1. Objective
 
-Elevate the GovTIC frontend to the visual and interaction quality of commercial GRC/work-management platforms, without changing the architecture: server-rendered Django templates, HTMX for partial updates, vendored JS only (no CDN per CSP), Tailwind v4 build (`frontend/*.css` → `static/css/govtic.css`), capability-driven UI gating, pt-BR/es i18n, WCAG 2.2 AA baseline.
+Elevate the GovTIC frontend to the visual and interaction quality of commercial GRC/work-management platforms, without changing the architecture: server-rendered Django templates, HTMX for partial updates, vendored JS only (no CDN per CSP), Tailwind v4 build (`frontend/*.css` → `static/css/igovmanager.css`), capability-driven UI gating, pt-BR/es i18n, WCAG 2.2 AA baseline.
 
 **Design thesis:** calm, dense, trustworthy enterprise workspace — restrained chrome, readable information density, clear workspace/navigation/context regions (Product/Workspace mode + Data/Dashboard mode per frontend-design skill).
 

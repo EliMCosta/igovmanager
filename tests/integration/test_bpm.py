@@ -18,7 +18,7 @@ from core.models import AccessRole, AuditEvent, Capability, OrganizationUnit, Ro
 from governance import models as m
 from governance.bpm_views import cycle_decision_form
 from governance.services import bpm
-from governance.templatetags.govtic import person_label
+from governance.templatetags.igovmanager import person_label
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import approve as approve
 from tests.support.bpm import designed as designed

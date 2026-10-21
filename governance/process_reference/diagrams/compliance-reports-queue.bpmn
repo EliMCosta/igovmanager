@@ -6,7 +6,7 @@
   <bpmn:process id="Process_compliance-reports-queue" isExecutable="false">
     <bpmn:documentation>Persist the export or RTA request and enqueue its generation job; validating a GRC report enqueues its single generation job.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_compliance_reports_queue_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

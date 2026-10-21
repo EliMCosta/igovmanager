@@ -893,7 +893,7 @@ def test_process_context_creation_and_filters(client, unit, other_unit, user_fac
     ]
     assert b'aria-label="Process hierarchy"' not in response.content
     assert response.context["can_edit"]
-    # One GovTIC workflow list: the two sections never add their counts together.
+    # One iGovManager workflow list: the two sections never add their counts together.
     both = client.get(reverse("management:process-list"))
     assert both.context["filter_total"] is None
     assert b"None" not in both.content and b"filter-result-count" not in both.content

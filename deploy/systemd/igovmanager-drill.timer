@@ -1,0 +1,10 @@
+[Unit]
+Description=Monthly iGovManager isolated restoration drill
+
+[Timer]
+OnCalendar=*-*-01 06:00:00
+Persistent=true
+Unit=igovmanager-operation@drill.service
+
+[Install]
+WantedBy=timers.target

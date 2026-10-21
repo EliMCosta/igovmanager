@@ -23,7 +23,7 @@ from governance.forms import (
     SupplierForm,
     TopologyEdgeForm,
 )
-from governance.templatetags.govtic import form_field_classes
+from governance.templatetags.igovmanager import form_field_classes
 
 pytestmark = pytest.mark.locale("pt-br")
 

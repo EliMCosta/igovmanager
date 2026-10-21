@@ -260,7 +260,7 @@
         <bpmn:flowNodeRef>control-exception-close__Activity_control_exception_close_revoke</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>control-exception-close__Event_end_revoke</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="control-exception-close__Lane_2" name="GovTIC">
+      <bpmn:lane id="control-exception-close__Lane_2" name="iGovManager">
         <bpmn:flowNodeRef>control-exception-close__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>control-exception-close__Gateway_state</bpmn:flowNodeRef>
       </bpmn:lane>

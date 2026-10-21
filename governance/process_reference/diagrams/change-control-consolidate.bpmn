@@ -6,7 +6,7 @@
   <bpmn:process id="Process_change-control-consolidate" isExecutable="false">
     <bpmn:documentation>After a stage acceptance, confirmed result or activation, an APPROVED change whose required stages are all ACCEPTED, FAILED or ROLLED_BACK becomes IMPLEMENTED when all are accepted and FAILED otherwise.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_change_control_consolidate_consolidate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

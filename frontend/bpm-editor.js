@@ -14,7 +14,7 @@ import './bpm-editor.css';
 import BpmnFactory from 'bpmn-js/lib/features/modeling/BpmnFactory';
 import { graphToBpmn } from './process-diagram-builder';
 import ExecutionProperties from './bpm-properties';
-import govtic from './govtic-moddle.json';
+import govtic from './igovmanager-moddle.json';
 
 const root = document.querySelector('[data-bpm-editor]');
 if (root) {

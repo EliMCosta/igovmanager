@@ -10,7 +10,7 @@
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_observe</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="GovTIC">
+      <bpmn:lane id="Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>Activity_compare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_drift</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_refer</bpmn:flowNodeRef>
@@ -138,7 +138,7 @@
   <bpmn:process id="Process_configuration-verification-compare" isExecutable="false">
     <bpmn:documentation>Lock the deployment state and compare the observed version with the expected installed version.</bpmn:documentation>
     <bpmn:laneSet id="configuration-verification-compare__LaneSet">
-      <bpmn:lane id="configuration-verification-compare__Lane_0" name="GovTIC">
+      <bpmn:lane id="configuration-verification-compare__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>configuration-verification-compare__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>configuration-verification-compare__Activity_configuration_verification_compare_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>configuration-verification-compare__Event_end</bpmn:flowNodeRef>
@@ -166,7 +166,7 @@
   <bpmn:process id="Process_configuration-verification-refer" isExecutable="false">
     <bpmn:documentation>Open one service improvement per drifting observation, keyed by the observation (source key configuration:&lt;observation&gt;), owned by the observation owner and due in two days. The owner is notified.</bpmn:documentation>
     <bpmn:laneSet id="configuration-verification-refer__LaneSet">
-      <bpmn:lane id="configuration-verification-refer__Lane_0" name="GovTIC">
+      <bpmn:lane id="configuration-verification-refer__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>configuration-verification-refer__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>configuration-verification-refer__Activity_configuration_verification_refer_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>configuration-verification-refer__Event_end</bpmn:flowNodeRef>

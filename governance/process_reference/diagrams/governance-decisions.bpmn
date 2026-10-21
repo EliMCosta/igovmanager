@@ -59,7 +59,7 @@
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_refer" name="Register the decision as a planning demand" calledElement="Process_governance-decisions-refer">
-      <bpmn:documentation>From the decision page, choose Register as a demand. GovTIC creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand.</bpmn:documentation>
+      <bpmn:documentation>From the decision page, choose Register as a demand. iGovManager creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>
@@ -205,7 +205,7 @@
     <bpmn:participant id="governance-decisions-refer__Pool" name="Register the decision as a planning demand" processRef="Process_governance-decisions-refer" />
   </bpmn:collaboration>
   <bpmn:process id="Process_governance-decisions-refer" isExecutable="false">
-    <bpmn:documentation>From the decision page, choose Register as a demand. GovTIC creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand.</bpmn:documentation>
+    <bpmn:documentation>From the decision page, choose Register as a demand. iGovManager creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand.</bpmn:documentation>
     <bpmn:laneSet id="governance-decisions-refer__LaneSet">
       <bpmn:lane id="governance-decisions-refer__Lane_0" name="Planning manager or contributor">
         <bpmn:flowNodeRef>governance-decisions-refer__Event_start</bpmn:flowNodeRef>
@@ -222,7 +222,7 @@
       <bpmn:incoming>governance-decisions-refer__Flow_2</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:userTask id="governance-decisions-refer__Activity_governance_decisions_refer_refer" name="Register the decision as a planning demand">
-      <bpmn:documentation>From the decision page, choose Register as a demand. GovTIC creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand.</bpmn:documentation>
+      <bpmn:documentation>From the decision page, choose Register as a demand. iGovManager creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand.</bpmn:documentation>
       <bpmn:incoming>governance-decisions-refer__Flow_1</bpmn:incoming>
       <bpmn:outgoing>governance-decisions-refer__Flow_2</bpmn:outgoing>
     </bpmn:userTask>

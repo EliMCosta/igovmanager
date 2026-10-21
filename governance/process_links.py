@@ -17,7 +17,7 @@ def validate_workflow_keys(value):
         or any(not isinstance(key, str) or key not in allowed for key in value)
         or len(value) != len(set(value))
     ):
-        raise ValidationError(gettext("Select valid GovTIC workflows without duplicates."))
+        raise ValidationError(gettext("Select valid iGovManager workflows without duplicates."))
 
 
 def linked_process_ids(queryset, key):

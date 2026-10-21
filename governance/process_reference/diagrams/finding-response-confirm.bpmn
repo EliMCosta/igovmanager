@@ -6,7 +6,7 @@
   <bpmn:process id="Process_finding-response-confirm" isExecutable="false">
     <bpmn:documentation>For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified for further correction. With all actions done and no later assessment, the finding awaits verification; without linked controls it cannot be verified.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_finding_response_confirm_confirm</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

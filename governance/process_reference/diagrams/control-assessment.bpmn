@@ -18,7 +18,7 @@
         <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="GovTIC">
+      <bpmn:lane id="Lane_2" name="iGovManager">
         <bpmn:flowNodeRef>Activity_freeze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -72,7 +72,7 @@
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_freeze" name="Preserve assessment and update campaign" calledElement="Process_control-assessment-freeze">
-      <bpmn:documentation>Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. GovTIC moves the control's next due date and completes the campaign once nothing is open.</bpmn:documentation>
+      <bpmn:documentation>Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. iGovManager moves the control's next due date and completes the campaign once nothing is open.</bpmn:documentation>
       <bpmn:incoming>Flow_9</bpmn:incoming>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:callActivity>
@@ -216,9 +216,9 @@
     <bpmn:participant id="control-assessment-freeze__Pool" name="Preserve assessment and update campaign" processRef="Process_control-assessment-freeze" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-assessment-freeze" isExecutable="false">
-    <bpmn:documentation>Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. GovTIC moves the control's next due date and completes the campaign once nothing is open.</bpmn:documentation>
+    <bpmn:documentation>Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. iGovManager moves the control's next due date and completes the campaign once nothing is open.</bpmn:documentation>
     <bpmn:laneSet id="control-assessment-freeze__LaneSet">
-      <bpmn:lane id="control-assessment-freeze__Lane_0" name="GovTIC">
+      <bpmn:lane id="control-assessment-freeze__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>control-assessment-freeze__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>control-assessment-freeze__Activity_control_assessment_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>control-assessment-freeze__Event_end</bpmn:flowNodeRef>
@@ -229,7 +229,7 @@
       <bpmn:outgoing>control-assessment-freeze__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="control-assessment-freeze__Activity_control_assessment_freeze_1" name="Preserve assessment and update campaign">
-      <bpmn:documentation>Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. GovTIC moves the control's next due date and completes the campaign once nothing is open.</bpmn:documentation>
+      <bpmn:documentation>Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. iGovManager moves the control's next due date and completes the campaign once nothing is open.</bpmn:documentation>
       <bpmn:incoming>control-assessment-freeze__Flow_1</bpmn:incoming>
       <bpmn:outgoing>control-assessment-freeze__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

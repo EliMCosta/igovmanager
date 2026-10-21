@@ -4,7 +4,7 @@ const { loadTranslations } = require("./helpers");
 
 test.beforeEach(async ({ page }) => loadTranslations(page));
 const taskURL = "http://workspace.test/manage/tasks/11111111-1111-1111-1111-111111111111/";
-const styles = ["static/css/govtic.css", "static/css/project-workspace.css"].map(path => fs.readFileSync(path, "utf8")).join("\n");
+const styles = ["static/css/igovmanager.css", "static/css/project-workspace.css"].map(path => fs.readFileSync(path, "utf8")).join("\n");
 const scripts = ["static/js/project-workspace.js", "static/js/project-task-dialog.js"].map(path => fs.readFileSync(path, "utf8")).join("\n");
 async function setup(page) {
   await page.route("http://workspace.test/project/", route => route.fulfill({ contentType: "text/html; charset=utf-8", body: `<!doctype html><meta charset="utf-8"><style>${styles}

@@ -1,1 +1,1 @@
-{% load i18n govtic %}{% if entry.reversal_of_id %} <span class="text-sm text-muted" title="{% translate "Reverses this entry" %}">↶ {{ entry.reversal_of.reference|record_code }}</span>{% endif %}
+{% load i18n igovmanager %}{% if entry.reversal_of_id %} <span class="text-sm text-muted" title="{% translate "Reverses this entry" %}">↶ {{ entry.reversal_of.reference|record_code }}</span>{% endif %}

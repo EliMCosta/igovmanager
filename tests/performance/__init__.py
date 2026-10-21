@@ -1,1 +1,1 @@
-"""Opt-in benchmarks for a disposable GovTIC deployment."""
+"""Opt-in benchmarks for a disposable iGovManager deployment."""

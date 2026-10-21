@@ -15,7 +15,7 @@ function required_environment(string $name, string $default): string
 
 $appToken = required_environment('GLPI10_E2E_APP_TOKEN', 'govtic-e2e-app-token');
 $userToken = required_environment('GLPI10_E2E_USER_TOKEN', 'govtic-e2e-user-token');
-$clientName = '[ACE] GovTIC acceptance client';
+$clientName = '[ACE] iGovManager acceptance client';
 $now = date('Y-m-d H:i:s');
 
 Config::setConfigurationValues('core', [

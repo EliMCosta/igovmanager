@@ -6,7 +6,7 @@
   <bpmn:process id="Process_configuration-verification-refer" isExecutable="false">
     <bpmn:documentation>Open one service improvement per drifting observation, keyed by the observation (source key configuration:&lt;observation&gt;), owned by the observation owner and due in two days. The owner is notified.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_configuration_verification_refer_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

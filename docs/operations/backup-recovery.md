@@ -4,7 +4,7 @@
 
 Backups are off by default. Set `BACKUP_ENABLED=true` and `BACKUP_CONFIG_PATHS` in the environment file to enable recovery sets and drills (recommended for production); until then `backup` and `drill` refuse to run. Upgrades always capture their [rollback set](releases.md#upgrades-and-rollback).
 
-GovTIC produces consistent, verified recovery sets on the host. Enterprise backup software (Commvault, Veeam, NetBackup, Bacula, or equivalent) protects them off-host. GovTIC owns application consistency and restoration. The backup platform owns transport, encryption, retention, immutability, verification, and credentials.
+iGovManager produces consistent, verified recovery sets on the host. Enterprise backup software (Commvault, Veeam, NetBackup, Bacula, or equivalent) protects them off-host. iGovManager owns application consistency and restoration. The backup platform owns transport, encryption, retention, immutability, verification, and credentials.
 
 ## Recovery sets
 
@@ -43,7 +43,7 @@ Configure a file-system subclient/job on the host:
 - **Pre-process script:** run as root by the backup agent, so a failed capture fails the backup job:
 
   ```bash
-  systemctl --user -M govtic@ start govtic-operation@backup.service
+  systemctl --user -M govtic@ start igovmanager-operation@backup.service
   ```
 
   Replace `govtic` with the container-owning account. `start` blocks until the one-shot unit ends and exits non-zero on failure. Set the pre-process timeout to at least the unit's four hours.
@@ -52,9 +52,9 @@ Configure a file-system subclient/job on the host:
 - **Immutable/WORM storage** and a secondary copy outside the host's failure domain, so a compromised application host cannot delete recovery points.
 - **Retention** of at least 14 daily, eight weekly, and 12 monthly copies. Keep rollback sets until explicitly retired.
 - **Periodic data verification** jobs on the backup storage.
-- **Credentials and key custody** held by the backup platform, never on the application host or in GovTIC configuration.
+- **Credentials and key custody** held by the backup platform, never on the application host or in iGovManager configuration.
 
-Without an enterprise backup platform, enable `govtic-backup.timer` (daily at 02:00, see [scheduling](observability.md#scheduling)) and copy `BACKUP_DIR/sets` and `BACKUP_DIR/rollback` off the host, encrypted, with retention as above. A set that stays only on the application host is not a backup.
+Without an enterprise backup platform, enable `igovmanager-backup.timer` (daily at 02:00, see [scheduling](observability.md#scheduling)) and copy `BACKUP_DIR/sets` and `BACKUP_DIR/rollback` off the host, encrypted, with retention as above. A set that stays only on the application host is not a backup.
 
 ## Restore
 

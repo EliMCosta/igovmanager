@@ -23,7 +23,7 @@
       <bpmn:lane id="Lane_2" name="Authorized reassigner">
         <bpmn:flowNodeRef>Activity_reassign</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="GovTIC">
+      <bpmn:lane id="Lane_3" name="iGovManager">
         <bpmn:flowNodeRef>Activity_freeze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -210,7 +210,7 @@
   <bpmn:process id="Process_contract-review-freeze" isExecutable="false">
     <bpmn:documentation>Freeze the approved review and its measurement and deduction evidence.</bpmn:documentation>
     <bpmn:laneSet id="contract-review-freeze__LaneSet">
-      <bpmn:lane id="contract-review-freeze__Lane_0" name="GovTIC">
+      <bpmn:lane id="contract-review-freeze__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>contract-review-freeze__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>contract-review-freeze__Activity_contract_review_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>contract-review-freeze__Event_end</bpmn:flowNodeRef>

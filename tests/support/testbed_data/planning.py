@@ -261,7 +261,7 @@ def _seed_planning(context: SyntheticContext) -> None:
         end_date=context.today + timedelta(days=185),
         next_review=context.today + timedelta(days=30),
         presentation="Planejamento consolidado voltado à confiabilidade dos serviços.",
-        introduction="Revisão aprovada para executar a modernização do atendimento digital e desenvolver o GovTIC.",
+        introduction="Revisão aprovada para executar a modernização do atendimento digital e desenvolver o iGovManager.",
         terms_and_abbreviations="TIC — Tecnologia da Informação e Comunicação.",
         narrative_visibility=PlanningVisibility.PUBLIC,
         created_by=bruno,

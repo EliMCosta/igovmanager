@@ -6,7 +6,7 @@
   <bpmn:process id="Process_guiding-documents-freeze" isExecutable="false">
     <bpmn:documentation>Mark the revision APPROVED and immutable, make it the document's current revision and notify the submitter. For an institutional plan, notify the owners of planning cycles that used an earlier revision that realignment is pending; the cycles themselves are not changed. Move any other APPROVED revision of the same document to SUPERSEDED. It stays in the revision history and can still be downloaded, but is no longer current.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_guiding_documents_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

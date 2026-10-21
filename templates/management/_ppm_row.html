@@ -1,4 +1,4 @@
-{% load i18n govtic %}
+{% load i18n igovmanager %}
 <tr>
   <td>
     <a href="{% scope_link %}{{ row.url }}{% endscope_link %}"><strong>{{ row.code|record_code }}</strong> — {{ row.title }}</a>{% if row.shared %}<small class="block text-muted">{% translate "Shared project" %}</small>{% endif %}

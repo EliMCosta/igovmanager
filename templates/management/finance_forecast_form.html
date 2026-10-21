@@ -1,5 +1,5 @@
 {% extends "management/form.html" %}
-{% load i18n govtic %}
+{% load i18n igovmanager %}
 {% block content %}{{ block.super }}
 {% if can_delete %}<form method="post" action="{% scope_link %}{% url 'management:finance-forecast-delete' forecast.pk %}{% endscope_link %}" class="mt-4">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><button class="ui-button ui-button-destructive" type="submit" data-confirm="{% translate "Remove this record?" %}">{% if forecast.contract_id %}{% translate "Remove adjustment" %}{% else %}{% translate "Remove forecast" %}{% endif %}</button></form>{% endif %}
 {% endblock %}

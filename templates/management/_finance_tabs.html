@@ -1,4 +1,4 @@
-{% load i18n govtic %}<nav class="ui-tabs ui-tabs-line mb-4" aria-label="{% translate 'Budget and finance' %}">
+{% load i18n igovmanager %}<nav class="ui-tabs ui-tabs-line mb-4" aria-label="{% translate 'Budget and finance' %}">
   {% url 'management:finance' as overview_url %}{% url 'management:finance-appropriation-list' as appropriations_url %}{% url 'management:finance-entry-list' as entries_url %}{% url 'management:finance-accrual' as accrual_url %}{% url 'management:finance-cash' as cash_url %}{% url 'management:finance-carryover' as carryover_url %}
   <a class="ui-tab{% if finance_tab == 'overview' %} active{% endif %}"{% if finance_tab == 'overview' %} aria-current="page"{% endif %} href="{% scope_link %}{{ overview_url }}?year={{ year }}{% endscope_link %}">{% translate "Overview" %}</a>
   <a class="ui-tab{% if finance_tab == 'appropriations' %} active{% endif %}"{% if finance_tab == 'appropriations' %} aria-current="page"{% endif %} href="{% scope_link %}{{ appropriations_url }}?year={{ year }}{% endscope_link %}">{% translate "Appropriations" %}</a>

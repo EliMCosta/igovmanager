@@ -1,5 +1,5 @@
 [Unit]
-Description=GovTIC operational metrics and HTTPS probe
+Description=iGovManager %i operation
 Wants=network-online.target
 After=network-online.target
 
@@ -7,6 +7,7 @@ After=network-online.target
 Type=oneshot
 WorkingDirectory=/opt/govtic
 Environment=GOVTIC_ENV_FILE=/etc/govtic/production.env
-ExecStart=/opt/govtic/.venv/bin/python -m deploy.monitor
+ExecStart=/opt/govtic/.venv/bin/python -m deploy.operations %i
 UMask=0077
-TimeoutStartSec=90s
+TimeoutStartSec=4h
+TimeoutStopSec=30s

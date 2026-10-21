@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily iGovManager recovery set (when no enterprise backup scheduler runs it)
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+Unit=igovmanager-operation@backup.service
+
+[Install]
+WantedBy=timers.target

@@ -21,7 +21,7 @@
         <bpmn:flowNodeRef>Activity_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_cancel</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="GovTIC">
+      <bpmn:lane id="Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>Activity_conclude</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_pending</bpmn:flowNodeRef>
@@ -54,7 +54,7 @@
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_select" name="Start supplier selection" calledElement="Process_procurement-flow-select">
-      <bpmn:documentation>Change the procurement status to supplier selection. GovTIC refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned.</bpmn:documentation>
+      <bpmn:documentation>Change the procurement status to supplier selection. iGovManager refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>
@@ -65,7 +65,7 @@
       <bpmn:outgoing>Flow_23</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_award" name="Conclude procurement lots" calledElement="Process_procurement-flow-award">
-      <bpmn:documentation>A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. GovTIC copies the lot's classified items to the contract; every item needs a current selectable classification. Record a lot under supplier selection as failed (no acceptable bid) or deserted (no bids), or cancel an open lot of a procurement that is not concluded, with a justification.</bpmn:documentation>
+      <bpmn:documentation>A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. iGovManager copies the lot's classified items to the contract; every item needs a current selectable classification. Record a lot under supplier selection as failed (no acceptable bid) or deserted (no bids), or cancel an open lot of a procurement that is not concluded, with a justification.</bpmn:documentation>
       <bpmn:incoming>Flow_23</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:callActivity>
@@ -77,7 +77,7 @@
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_conclude" name="Mark the procurement contracted" calledElement="Process_procurement-flow-conclude">
-      <bpmn:documentation>After each lot decision, when no lot is open and at least one was awarded, GovTIC sets the procurement to contracted, dated by the latest award.</bpmn:documentation>
+      <bpmn:documentation>After each lot decision, when no lot is open and at least one was awarded, iGovManager sets the procurement to contracted, dated by the latest award.</bpmn:documentation>
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:callActivity>
@@ -97,7 +97,7 @@
       <bpmn:outgoing>Flow_24</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_terminate" name="Cancel the procurement" calledElement="Process_procurement-flow-terminate">
-      <bpmn:documentation>Set the procurement status to cancelled on its form. Register any remaining scope as a new procurement, which starts this process again. GovTIC cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason "Procurement cancelled."</bpmn:documentation>
+      <bpmn:documentation>Set the procurement status to cancelled on its form. Register any remaining scope as a new procurement, which starts this process again. iGovManager cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason "Procurement cancelled."</bpmn:documentation>
       <bpmn:incoming>Flow_24</bpmn:incoming>
       <bpmn:outgoing>Flow_12</bpmn:outgoing>
     </bpmn:callActivity>
@@ -113,7 +113,7 @@
       </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_start" name="Start the flow on the default process" calledElement="Process_procurement-flow-start">
-      <bpmn:documentation>From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
+      <bpmn:documentation>From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. iGovManager locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
       <bpmn:incoming>Flow_13</bpmn:incoming>
       <bpmn:outgoing>Flow_14</bpmn:outgoing>
     </bpmn:callActivity>
@@ -246,7 +246,7 @@
     <bpmn:participant id="procurement-flow-start__Pool" name="Start the flow on the default process" processRef="Process_procurement-flow-start" />
   </bpmn:collaboration>
   <bpmn:process id="Process_procurement-flow-start" isExecutable="false">
-    <bpmn:documentation>From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
+    <bpmn:documentation>From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. iGovManager locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
     <bpmn:laneSet id="procurement-flow-start__LaneSet">
       <bpmn:lane id="procurement-flow-start__Lane_0" name="Procurement manager">
         <bpmn:flowNodeRef>procurement-flow-start__Event_begin</bpmn:flowNodeRef>
@@ -259,7 +259,7 @@
       <bpmn:outgoing>procurement-flow-start__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="procurement-flow-start__Activity_procurement_flow_start_start" name="Start the default process">
-      <bpmn:documentation>From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
+      <bpmn:documentation>From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. iGovManager locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
       <bpmn:incoming>procurement-flow-start__Flow_1</bpmn:incoming>
       <bpmn:outgoing>procurement-flow-start__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -358,7 +358,7 @@
     <bpmn:participant id="procurement-flow-award__Pool" name="Conclude procurement lots" processRef="Process_procurement-flow-award" />
   </bpmn:collaboration>
   <bpmn:process id="Process_procurement-flow-award" isExecutable="false">
-    <bpmn:documentation>A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. GovTIC copies the lot's classified items to the contract; every item needs a current selectable classification. Record a lot under supplier selection as failed (no acceptable bid) or deserted (no bids), or cancel an open lot of a procurement that is not concluded, with a justification.</bpmn:documentation>
+    <bpmn:documentation>A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. iGovManager copies the lot's classified items to the contract; every item needs a current selectable classification. Record a lot under supplier selection as failed (no acceptable bid) or deserted (no bids), or cancel an open lot of a procurement that is not concluded, with a justification.</bpmn:documentation>
     <bpmn:laneSet id="procurement-flow-award__LaneSet">
       <bpmn:lane id="procurement-flow-award__Lane_0" name="Procurement manager">
         <bpmn:flowNodeRef>procurement-flow-award__Event_start</bpmn:flowNodeRef>
@@ -374,7 +374,7 @@
       <bpmn:outgoing>procurement-flow-award__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="procurement-flow-award__Activity_procurement_flow_award_award" name="Award a lot to a contract">
-      <bpmn:documentation>A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. GovTIC copies the lot's classified items to the contract; every item needs a current selectable classification.</bpmn:documentation>
+      <bpmn:documentation>A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. iGovManager copies the lot's classified items to the contract; every item needs a current selectable classification.</bpmn:documentation>
       <bpmn:incoming>procurement-flow-award__Flow_2</bpmn:incoming>
       <bpmn:outgoing>procurement-flow-award__Flow_4</bpmn:outgoing>
     </bpmn:userTask>
@@ -411,7 +411,7 @@
     <bpmn:participant id="procurement-flow-select__Pool" name="Start supplier selection" processRef="Process_procurement-flow-select" />
   </bpmn:collaboration>
   <bpmn:process id="Process_procurement-flow-select" isExecutable="false">
-    <bpmn:documentation>Change the procurement status to supplier selection. GovTIC refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned.</bpmn:documentation>
+    <bpmn:documentation>Change the procurement status to supplier selection. iGovManager refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned.</bpmn:documentation>
     <bpmn:laneSet id="procurement-flow-select__LaneSet">
       <bpmn:lane id="procurement-flow-select__Lane_0" name="Procurement manager">
         <bpmn:flowNodeRef>procurement-flow-select__Event_start</bpmn:flowNodeRef>
@@ -424,7 +424,7 @@
       <bpmn:outgoing>procurement-flow-select__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="procurement-flow-select__Activity_procurement_flow_select_select" name="Move the procurement to supplier selection">
-      <bpmn:documentation>Change the procurement status to supplier selection. GovTIC refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned.</bpmn:documentation>
+      <bpmn:documentation>Change the procurement status to supplier selection. iGovManager refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned.</bpmn:documentation>
       <bpmn:incoming>procurement-flow-select__Flow_1</bpmn:incoming>
       <bpmn:outgoing>procurement-flow-select__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -439,9 +439,9 @@
     <bpmn:participant id="procurement-flow-conclude__Pool" name="Mark the procurement contracted" processRef="Process_procurement-flow-conclude" />
   </bpmn:collaboration>
   <bpmn:process id="Process_procurement-flow-conclude" isExecutable="false">
-    <bpmn:documentation>After each lot decision, when no lot is open and at least one was awarded, GovTIC sets the procurement to contracted, dated by the latest award.</bpmn:documentation>
+    <bpmn:documentation>After each lot decision, when no lot is open and at least one was awarded, iGovManager sets the procurement to contracted, dated by the latest award.</bpmn:documentation>
     <bpmn:laneSet id="procurement-flow-conclude__LaneSet">
-      <bpmn:lane id="procurement-flow-conclude__Lane_0" name="GovTIC">
+      <bpmn:lane id="procurement-flow-conclude__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>procurement-flow-conclude__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>procurement-flow-conclude__Activity_procurement_flow_conclude_conclude</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>procurement-flow-conclude__Event_end</bpmn:flowNodeRef>
@@ -452,7 +452,7 @@
       <bpmn:outgoing>procurement-flow-conclude__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="procurement-flow-conclude__Activity_procurement_flow_conclude_conclude" name="Mark the procurement contracted">
-      <bpmn:documentation>After each lot decision, when no lot is open and at least one was awarded, GovTIC sets the procurement to contracted, dated by the latest award.</bpmn:documentation>
+      <bpmn:documentation>After each lot decision, when no lot is open and at least one was awarded, iGovManager sets the procurement to contracted, dated by the latest award.</bpmn:documentation>
       <bpmn:incoming>procurement-flow-conclude__Flow_1</bpmn:incoming>
       <bpmn:outgoing>procurement-flow-conclude__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -469,7 +469,7 @@
   <bpmn:process id="Process_procurement-flow-pending" isExecutable="false">
     <bpmn:documentation>A procurement whose lots all failed, were deserted or were cancelled stays in supplier selection. While its demand is open or planned, the demand's next step and the procurement page ask to cancel the procurement or register a new procurement for the remaining scope.</bpmn:documentation>
     <bpmn:laneSet id="procurement-flow-pending__LaneSet">
-      <bpmn:lane id="procurement-flow-pending__Lane_0" name="GovTIC">
+      <bpmn:lane id="procurement-flow-pending__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>procurement-flow-pending__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>procurement-flow-pending__Activity_procurement_flow_pending_pending</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>procurement-flow-pending__Event_end</bpmn:flowNodeRef>
@@ -495,13 +495,13 @@
     <bpmn:participant id="procurement-flow-terminate__Pool" name="Cancel the procurement" processRef="Process_procurement-flow-terminate" />
   </bpmn:collaboration>
   <bpmn:process id="Process_procurement-flow-terminate" isExecutable="false">
-    <bpmn:documentation>Set the procurement status to cancelled on its form. Register any remaining scope as a new procurement, which starts this process again. GovTIC cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason "Procurement cancelled."</bpmn:documentation>
+    <bpmn:documentation>Set the procurement status to cancelled on its form. Register any remaining scope as a new procurement, which starts this process again. iGovManager cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason "Procurement cancelled."</bpmn:documentation>
     <bpmn:laneSet id="procurement-flow-terminate__LaneSet">
       <bpmn:lane id="procurement-flow-terminate__Lane_0" name="Procurement manager">
         <bpmn:flowNodeRef>procurement-flow-terminate__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>procurement-flow-terminate__Activity_procurement_flow_terminate_cancel</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="procurement-flow-terminate__Lane_1" name="GovTIC">
+      <bpmn:lane id="procurement-flow-terminate__Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>procurement-flow-terminate__Activity_procurement_flow_terminate_cascade</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>procurement-flow-terminate__Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -516,7 +516,7 @@
       <bpmn:outgoing>procurement-flow-terminate__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:serviceTask id="procurement-flow-terminate__Activity_procurement_flow_terminate_cascade" name="Cancel open lots and the running flow">
-      <bpmn:documentation>GovTIC cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason "Procurement cancelled."</bpmn:documentation>
+      <bpmn:documentation>iGovManager cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason "Procurement cancelled."</bpmn:documentation>
       <bpmn:incoming>procurement-flow-terminate__Flow_2</bpmn:incoming>
       <bpmn:outgoing>procurement-flow-terminate__Flow_3</bpmn:outgoing>
     </bpmn:serviceTask>

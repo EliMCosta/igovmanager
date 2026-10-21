@@ -6,7 +6,7 @@
   <bpmn:process id="Process_planning-monitoring-freeze" isExecutable="false">
     <bpmn:documentation>On approval, keep the snapshot frozen at submission as the official report, approve the period's plan measurements and update each objective's status and progress unless a later period already did. A return sends the plan measurements back as returned.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_planning_monitoring_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

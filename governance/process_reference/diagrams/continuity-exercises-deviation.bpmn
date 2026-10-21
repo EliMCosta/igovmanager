@@ -6,7 +6,7 @@
   <bpmn:process id="Process_continuity-exercises-deviation" isExecutable="false">
     <bpmn:documentation>Open a service improvement owned by the exercise lead, with the corrective actions as expected result and their deadline (seven days by default). An APPROVED plan becomes REVIEW_REQUIRED and its owner is notified; the improvement task is created when the recorder may manage tasks.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_continuity_exercises_deviation_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

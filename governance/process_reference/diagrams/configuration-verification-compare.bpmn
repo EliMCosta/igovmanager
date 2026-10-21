@@ -6,7 +6,7 @@
   <bpmn:process id="Process_configuration-verification-compare" isExecutable="false">
     <bpmn:documentation>Lock the deployment state and compare the observed version with the expected installed version.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_configuration_verification_compare_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

@@ -6,7 +6,7 @@
   <bpmn:process id="Process_finding-dispositions" isExecutable="false">
     <bpmn:documentation>Decide whether a finding requires correction, baseline replanning or justified retention of the existing control.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_queue</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_apply</bpmn:flowNodeRef>
@@ -67,7 +67,7 @@
   <bpmn:process id="Process_finding-dispositions-queue" isExecutable="false">
     <bpmn:documentation>When a deficient control assessment is approved, create the pending disposition and, when the finding has an owner, assign its task to that owner and notify them. When the finding owner changes, the open task moves to the new owner. External audit findings get no pending disposition.</bpmn:documentation>
     <bpmn:laneSet id="finding-dispositions-queue__LaneSet">
-      <bpmn:lane id="finding-dispositions-queue__Lane_0" name="GovTIC">
+      <bpmn:lane id="finding-dispositions-queue__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>finding-dispositions-queue__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>finding-dispositions-queue__Activity_finding_dispositions_queue_queue</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>finding-dispositions-queue__Event_end</bpmn:flowNodeRef>
@@ -123,7 +123,7 @@
   <bpmn:process id="Process_finding-dispositions-apply" isExecutable="false">
     <bpmn:documentation>For CORRECT or REPLAN link the selected or created action. For REPLAN reuse the current draft baseline or create the next one from the effective baseline. Persist the decision, close its task and record the audit transition; KEEP creates no corrective action.</bpmn:documentation>
     <bpmn:laneSet id="finding-dispositions-apply__LaneSet">
-      <bpmn:lane id="finding-dispositions-apply__Lane_0" name="GovTIC">
+      <bpmn:lane id="finding-dispositions-apply__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>finding-dispositions-apply__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>finding-dispositions-apply__Activity_finding_dispositions_apply_apply</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>finding-dispositions-apply__Gateway_outcome</bpmn:flowNodeRef>

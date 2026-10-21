@@ -93,7 +93,7 @@ def protected_resource_metadata(request: HttpRequest) -> JsonResponse:
             "resource": _mcp_url(request),
             "authorization_servers": [_origin(request)],
             "bearer_methods_supported": ["header"],
-            "resource_name": "GovTIC",
+            "resource_name": "iGovManager",
         }
     )
 

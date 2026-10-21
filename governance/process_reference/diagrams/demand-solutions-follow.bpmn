@@ -4,9 +4,9 @@
     <bpmn:participant id="Pool" name="Follow the existing initiative" processRef="Process_demand-solutions-follow" />
   </bpmn:collaboration>
   <bpmn:process id="Process_demand-solutions-follow" isExecutable="false">
-    <bpmn:documentation>A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, GovTIC notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.</bpmn:documentation>
+    <bpmn:documentation>A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, iGovManager notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_demand_solutions_follow_follow</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_demand_solutions_follow_follow" name="Follow the existing initiative">
-      <bpmn:documentation>A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, GovTIC notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.</bpmn:documentation>
+      <bpmn:documentation>A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, iGovManager notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

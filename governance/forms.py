@@ -1014,10 +1014,10 @@ class ITProcessForm(StyledModelForm):
     )
     workflow_keys = forms.MultipleChoiceField(
         required=False,
-        label=gettext_lazy("Supporting GovTIC workflows (association)"),
+        label=gettext_lazy("Supporting iGovManager workflows (association)"),
         widget=forms.CheckboxSelectMultiple,
         help_text=gettext_lazy(
-            "Select the workflows that support this organizational process. Leave blank for processes performed outside GovTIC."
+            "Select the workflows that support this organizational process. Leave blank for processes performed outside iGovManager."
         ),
     )
     field_labels = {
@@ -1042,7 +1042,7 @@ class ITProcessForm(StyledModelForm):
         ),
         "apqc_version": gettext_lazy("Enter the version of the selected PCF edition."),
         "apqc_element_id": gettext_lazy(
-            "Enter the five-digit reference ID, not the dotted hierarchy number. Verify the mapping against the selected PCF; GovTIC does not verify taxonomy membership."
+            "Enter the five-digit reference ID, not the dotted hierarchy number. Verify the mapping against the selected PCF; iGovManager does not verify taxonomy membership."
         ),
         "rpo_hours": gettext_lazy("Enter the maximum data loss, in hours, the process tolerates."),
         "rto_hours": gettext_lazy("Enter the maximum time, in hours, to restore the process."),

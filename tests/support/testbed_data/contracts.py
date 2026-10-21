@@ -69,7 +69,7 @@ def _seed_contracts(context: SyntheticContext):
             -280,
             75,
             "780000.00",
-            "Sustentação dos serviços e desenvolvimento do GovTIC",
+            "Sustentação dos serviços e desenvolvimento do iGovManager",
             "TIC",
         ),
         (

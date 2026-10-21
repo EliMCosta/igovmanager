@@ -14,7 +14,7 @@
         <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="GovTIC">
+      <bpmn:lane id="Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>Gateway_join_validate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_validate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_sync_start</bpmn:flowNodeRef>
@@ -174,7 +174,7 @@
   <bpmn:process id="Process_identity-access-validate" isExecutable="false">
     <bpmn:documentation>Check every role assignment against the active segregation of duties rules and its unit scope; the administrator role is global only. A conflicting manual assignment is not saved; a conflicting directory or position synchronization is rolled back until the mapping, rule or position is corrected.</bpmn:documentation>
     <bpmn:laneSet id="identity-access-validate__LaneSet">
-      <bpmn:lane id="identity-access-validate__Lane_0" name="GovTIC">
+      <bpmn:lane id="identity-access-validate__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>identity-access-validate__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>identity-access-validate__Activity_identity_access_validate_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>identity-access-validate__Event_end</bpmn:flowNodeRef>
@@ -258,7 +258,7 @@
   <bpmn:process id="Process_identity-access-sync" isExecutable="false">
     <bpmn:documentation>At each directory sign-in, map the user's groups to roles and units through the configured mapping, create missing directory assignments and remove those no longer mapped. When a position is saved, occupied or vacated, give its occupant the position's default roles in its unit and remove position-granted roles the person no longer holds.</bpmn:documentation>
     <bpmn:laneSet id="identity-access-sync__LaneSet">
-      <bpmn:lane id="identity-access-sync__Lane_0" name="GovTIC">
+      <bpmn:lane id="identity-access-sync__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>identity-access-sync__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>identity-access-sync__Event_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>identity-access-sync__Activity_identity_access_sync_directory</bpmn:flowNodeRef>

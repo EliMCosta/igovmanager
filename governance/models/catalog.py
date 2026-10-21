@@ -457,7 +457,7 @@ class ITProcess(TimeStampedUUIDModel):
         default=list,
         blank=True,
         validators=[validate_workflow_keys],
-        verbose_name=gettext_lazy("Supporting GovTIC workflows"),
+        verbose_name=gettext_lazy("Supporting iGovManager workflows"),
     )
     reference_key = models.CharField(max_length=100, blank=True, default="", editable=False)
     reference_version = models.CharField(max_length=40, blank=True, default="", editable=False)

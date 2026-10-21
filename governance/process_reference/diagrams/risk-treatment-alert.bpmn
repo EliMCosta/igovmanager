@@ -6,7 +6,7 @@
   <bpmn:process id="Process_risk-treatment-alert" isExecutable="false">
     <bpmn:documentation>With the daily GRC report scheduling, each pending referral of an open risk whose expected return date has arrived becomes a task for the unit's risk managers other than the sender, who are reminded once.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_risk_treatment_alert_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

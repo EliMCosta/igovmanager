@@ -10,7 +10,7 @@
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_catalog</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="GovTIC">
+      <bpmn:lane id="Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>Gateway_join_node</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_node</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_validate</bpmn:flowNodeRef>
@@ -194,7 +194,7 @@
   <bpmn:process id="Process_catalog-topology-node" isExecutable="false">
     <bpmn:documentation>Create or refresh the canonical topology node from the owning catalog record.</bpmn:documentation>
     <bpmn:laneSet id="catalog-topology-node__LaneSet">
-      <bpmn:lane id="catalog-topology-node__Lane_0" name="GovTIC">
+      <bpmn:lane id="catalog-topology-node__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>catalog-topology-node__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>catalog-topology-node__Activity_catalog_topology_node_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>catalog-topology-node__Event_end</bpmn:flowNodeRef>
@@ -250,7 +250,7 @@
   <bpmn:process id="Process_catalog-topology-validate" isExecutable="false">
     <bpmn:documentation>Reject self-relations, endpoint kinds the relationship does not allow, cycles, and dependency changes of version-controlled items; a rejected relationship is not saved and must be corrected. Maintain the transitive closure for accepted relationships.</bpmn:documentation>
     <bpmn:laneSet id="catalog-topology-validate__LaneSet">
-      <bpmn:lane id="catalog-topology-validate__Lane_0" name="GovTIC">
+      <bpmn:lane id="catalog-topology-validate__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>catalog-topology-validate__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>catalog-topology-validate__Activity_catalog_topology_validate_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>catalog-topology-validate__Event_end</bpmn:flowNodeRef>
@@ -306,7 +306,7 @@
   <bpmn:process id="Process_catalog-topology-project" isExecutable="false">
     <bpmn:documentation>When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one. A process version instead becomes the operational baseline of its process, bringing a planned process into force.</bpmn:documentation>
     <bpmn:laneSet id="catalog-topology-project__LaneSet">
-      <bpmn:lane id="catalog-topology-project__Lane_0" name="GovTIC">
+      <bpmn:lane id="catalog-topology-project__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>catalog-topology-project__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>catalog-topology-project__Event_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>catalog-topology-project__Activity_catalog_topology_project_project</bpmn:flowNodeRef>

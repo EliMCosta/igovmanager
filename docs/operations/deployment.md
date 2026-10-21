@@ -61,7 +61,7 @@ Create the emergency administrator ([commands](../reference/commands.md#emergenc
 
 ## 5. Reverse proxy and client addresses
 
-The GovTIC `proxy` service (Nginx) serves static files, caches the public portal and applies rate limits. The institutional reverse proxy terminates TLS in front of it and must:
+The iGovManager `proxy` service (Nginx) serves static files, caches the public portal and applies rate limits. The institutional reverse proxy terminates TLS in front of it and must:
 
 - redirect HTTP to HTTPS;
 - forward the public `Host`;
@@ -84,7 +84,7 @@ server {
 }
 ```
 
-GovTIC Nginx takes the client address from `X-Forwarded-For` when the connection comes from the Compose subnet (`GOVTIC_SUBNET`) or from `UPSTREAM_PROXY_CIDR`. Its limits, its access log (`client` field) and the `X-Real-IP` used by the login throttle then see each user separately. Django trusts `X-Real-IP` only from `AUTH_TRUSTED_PROXY_CIDRS`, which must equal `GOVTIC_SUBNET`.
+iGovManager Nginx takes the client address from `X-Forwarded-For` when the connection comes from the Compose subnet (`GOVTIC_SUBNET`) or from `UPSTREAM_PROXY_CIDR`. Its limits, its access log (`client` field) and the `X-Real-IP` used by the login throttle then see each user separately. Django trusts `X-Real-IP` only from `AUTH_TRUSTED_PROXY_CIDRS`, which must equal `GOVTIC_SUBNET`.
 
 | Proxy location | Settings |
 | --- | --- |
@@ -92,15 +92,15 @@ GovTIC Nginx takes the client address from `X-Forwarded-For` when the connection
 | Another server, rootless Podman | `HTTP_BIND=SERVER_IP` and a host firewall rule that admits only the proxy to `HTTP_PORT`. The port forwarder hides the source address, so the firewall is what prevents forged headers. |
 | Another server, Docker | As above, plus `UPSTREAM_PROXY_CIDR=PROXY_IP/32`, since Docker keeps the proxy's own address. Docker's published ports bypass ufw/firewalld input rules; filter in the `DOCKER-USER` chain. |
 
-Traffic between the proxy and GovTIC is plain HTTP and must stay on a controlled network. Web and database ports are never published.
+Traffic between the proxy and iGovManager is plain HTTP and must stay on a controlled network. Web and database ports are never published.
 
-Without an institutional proxy, GovTIC Nginx can terminate TLS itself: set `COMPOSE_FILE=compose.yml:compose.tls.yml`, `HTTP_BIND=0.0.0.0`, `HTTP_PORT=80`, `HTTPS_PORT=443`, `TLS_CERT_PATH` and `TLS_KEY_PATH`. Rootless Podman needs `net.ipv4.ip_unprivileged_port_start=80` to publish them.
+Without an institutional proxy, iGovManager Nginx can terminate TLS itself: set `COMPOSE_FILE=compose.yml:compose.tls.yml`, `HTTP_BIND=0.0.0.0`, `HTTP_PORT=80`, `HTTPS_PORT=443`, `TLS_CERT_PATH` and `TLS_KEY_PATH`. Rootless Podman needs `net.ipv4.ip_unprivileged_port_start=80` to publish them.
 
 ## 6. Scheduling and backups
 
 Install the systemd user units and enable linger ([scheduling](observability.md#scheduling)). The daily audit check always runs; the minute monitor only with an OTLP collector. Configure an external HTTPS probe of `/account/ready/`.
 
-Backups are off by default (`BACKUP_ENABLED=false`) and recommended for production. To enable them, set `BACKUP_ENABLED=true`, `BACKUP_CONFIG_PATHS` and `BACKUP_DIR`, then enable the monthly drill timer and either `govtic-backup.timer` or the enterprise backup platform's trigger. Recovery sets must be copied off the host ([backup and recovery](backup-recovery.md)). Upgrades capture a rollback set in `BACKUP_DIR` either way.
+Backups are off by default (`BACKUP_ENABLED=false`) and recommended for production. To enable them, set `BACKUP_ENABLED=true`, `BACKUP_CONFIG_PATHS` and `BACKUP_DIR`, then enable the monthly drill timer and either `igovmanager-backup.timer` or the enterprise backup platform's trigger. Recovery sets must be copied off the host ([backup and recovery](backup-recovery.md)). Upgrades capture a rollback set in `BACKUP_DIR` either way.
 
 ## 7. Homologation
 
@@ -123,7 +123,7 @@ Run from the users' network:
 - [ ] Two users on different machines show different `client` addresses in `logs proxy`.
 - [ ] `HTTP_PORT` is unreachable from any host other than the reverse proxy.
 - [ ] With backups enabled: the first set is complete, has been copied off the host, and one restore drill succeeded.
-- [ ] Timers are listed by `systemctl --user list-timers 'govtic-*'`, and the external probe alerts someone.
+- [ ] Timers are listed by `systemctl --user list-timers 'igovmanager-*'`, and the external probe alerts someone.
 
 ## Capacity
 

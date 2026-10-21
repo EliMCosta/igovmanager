@@ -40,7 +40,7 @@ FORWARDED_HEADERS = (
     "HTTP_X_REAL_IP",
 )
 INSTRUCTIONS = (
-    "GovTIC exposes its REST API (/api/v1/) as tools. Start with list_collections, use "
+    "iGovManager exposes its REST API (/api/v1/) as tools. Start with list_collections, use "
     "describe_collection to learn a collection's fields, filters and actions, then call get. "
     "Lists are paginated: pass page=N in the query. You act as {name} (username {username}, user id "
     "{id}), who created the key, with their permissions. To draft processes, describe "
@@ -225,7 +225,7 @@ def _file_result(request, response, path: str) -> dict:
     name = name.group(1) if name else path.rstrip("/").rpartition("/")[2]
     status = f"HTTP {response.status_code}"
     if len(content) > MAX_FILE_BYTES:
-        text = gettext("{name} is larger than MCP returns ({size} KB at most); download it from GovTIC.")
+        text = gettext("{name} is larger than MCP returns ({size} KB at most); download it from iGovManager.")
         return {
             "content": [
                 {"type": "text", "text": f"{status}\n" + text.format(name=name, size=MAX_FILE_BYTES // 1024)}
@@ -383,7 +383,7 @@ def mcp_endpoint(request):
             {
                 "protocolVersion": requested if requested in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0],
                 "capabilities": {"tools": {"listChanged": False}},
-                "serverInfo": {"name": "govtic", "title": "GovTIC", "version": "1.0"},
+                "serverInfo": {"name": "igovmanager", "title": "iGovManager", "version": "1.0"},
                 "instructions": INSTRUCTIONS.format(
                     name=token.user.get_full_name() or token.user.username,
                     username=token.user.username,

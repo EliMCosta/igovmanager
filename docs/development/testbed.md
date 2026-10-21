@@ -1,4 +1,4 @@
-# Testbed: demonstração fictícia do GovTIC
+# Testbed: demonstração fictícia do iGovManager
 
 Stack Podman para 1–5 testers em uma VM, com PostgreSQL, web, worker, nginx e Caddy. A demo cobre os módulos da aplicação sem LDAP, GLPI, catálogo privado, armazenamento externo ou servidor de e-mail. O [ambiente de aceitação](acceptance.md) continua separado e atende testes automatizados de integrações.
 
@@ -68,11 +68,11 @@ O script imprime as credenciais locais. As senhas das personas são individuais 
 
 ## Cenários disponíveis
 
-A carga conecta duas iniciativas: **Desenvolvimento do GovTIC** e **Modernização do Atendimento Digital**.
+A carga conecta duas iniciativas: **Desenvolvimento do iGovManager** e **Modernização do Atendimento Digital**.
 
 - Governança: comitê, plano institucional, política aprovada, padrão devolvido, decisões, arquitetura atual e cenário futuro.
 - Planejamento: ciclo consolidado com necessidade priorizada, solução avaliada, plano aprovado, orçamento, capacidade, riscos, compromissos de controles/continuidade, monitoramento aprovado com desvios e revisão em elaboração.
-- Portfólio: portal, barramento, aplicação de protocolo, cluster, produtos GovTIC e Portal de Serviços Digitais, processos e topologia conectados.
+- Portfólio: portal, barramento, aplicação de protocolo, cluster, produtos iGovManager e Portal de Serviços Digitais, processos e topologia conectados.
 - Trabalho: portfólio institucional vinculado ao plano, programa com os três projetos e relatos executivos com próxima ação; rotina semanal com ocorrência concluída e próxima ocorrência; fluxo sequencial de renovação em execução; melhoria BPM com modelo atual aprovado e desenho futuro em elaboração. Projeto tradicional de modernização, projeto de capacitação com Kanban habilitado e projeto Scrum `GOVTIC-DEV`; EAP, dependências, marcos, custos, riscos, sprints concluída/ativa/futuras, tarefas em estados diferentes e evidências.
 - Contratos: seis contratos fictícios importados pelo fluxo CSV real, com responsáveis, aditivo, empenho, liquidação, pagamento, renovação, encerramento, planejamento e suspensão. A sanção fictícia de um fornecedor é posterior à formalização e demonstra a necessidade de substituição.
 - Aquisições: catálogo publicado, item planejado, fornecimento formalizado, teto contratual, recebimento e aceite. O valor atual do contrato vem do instrumento vigente; não é a soma dos instrumentos históricos.

@@ -376,7 +376,7 @@ def test_api_rejects_inactive_governance_bodies(client, unit, user_factory):
             "document": str(document.pk),
             "title": "Invalid policy",
             "summary": "Summary",
-            "issuer": "GovTIC",
+            "issuer": "iGovManager",
             "semver": "0.1.0-alpha.1",
             "reference": "POL-INACTIVE-BODY-1",
             "approval_body": str(body.pk),

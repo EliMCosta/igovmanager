@@ -33,7 +33,7 @@ from governance.services.imports import (
     stage_csv,
     stage_import_batch,
 )
-from governance.templatetags.govtic import status_class
+from governance.templatetags.igovmanager import status_class
 
 
 @pytest.mark.django_db

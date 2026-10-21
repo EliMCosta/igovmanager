@@ -449,8 +449,8 @@ def test_email_subject_gets_organization_prefix_and_body_gets_footer(user_factor
     jobs.send_notification_email({"notification_id": str(notification.pk)})
 
     sent = mailoutbox[0]
-    assert sent.subject == "[GovTIC] Notice"
-    assert "You received this message because of your role in GovTIC." in sent.body
+    assert sent.subject == "[iGovManager] Notice"
+    assert "You received this message because of your role in iGovManager." in sent.body
     assert sent.body.endswith("\nhttps://govtic.example/manage/notifications/")
 
 

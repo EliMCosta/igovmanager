@@ -23,7 +23,7 @@
       <bpmn:lane id="Lane_2" name="Authorized reassigner">
         <bpmn:flowNodeRef>Activity_reassign</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="GovTIC">
+      <bpmn:lane id="Lane_3" name="iGovManager">
         <bpmn:flowNodeRef>Activity_freeze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -217,7 +217,7 @@
   <bpmn:process id="Process_measurement-approval-freeze" isExecutable="false">
     <bpmn:documentation>Calculate the target result and preserve the approved evidence for monitoring.</bpmn:documentation>
     <bpmn:laneSet id="measurement-approval-freeze__LaneSet">
-      <bpmn:lane id="measurement-approval-freeze__Lane_0" name="GovTIC">
+      <bpmn:lane id="measurement-approval-freeze__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>measurement-approval-freeze__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>measurement-approval-freeze__Activity_measurement_approval_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>measurement-approval-freeze__Event_end</bpmn:flowNodeRef>

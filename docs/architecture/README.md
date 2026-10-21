@@ -6,12 +6,12 @@ Read this overview first, then [glossary](glossary.md), [user stories](user-stor
 
 ## Overview
 
-GovTIC is a modular Django monolith. The same image runs two independent processes: the web server and asynchronous worker. PostgreSQL is the production source of truth. Nginx runs as a separate Compose service, serves static assets, and caches only public portal responses. It receives HTTP from a corporate TLS terminator or terminates HTTPS itself with the optional TLS overlay. Its connection to Django/Gunicorn uses HTTP in both cases.
+iGovManager is a modular Django monolith. The same image runs two independent processes: the web server and asynchronous worker. PostgreSQL is the production source of truth. Nginx runs as a separate Compose service, serves static assets, and caches only public portal responses. It receives HTTP from a corporate TLS terminator or terminates HTTPS itself with the optional TLS overlay. Its connection to Django/Gunicorn uses HTTP in both cases.
 
 ```mermaid
 flowchart LR
     U[Users and API clients] --> E[HTTPS entry point]
-    E --> N[GovTIC Nginx]
+    E --> N[iGovManager Nginx]
     N -->|HTTP port 8000| W[Django / Gunicorn web]
     W --> P[(PostgreSQL)]
     K[Django worker] --> P
@@ -25,18 +25,18 @@ There is no external broker: jobs, attempts, locks, and results live in PostgreS
 
 ## Deployment and network boundaries
 
-The HTTPS entry point above is either the corporate reverse proxy or the GovTIC Nginx itself. It is a logical boundary, not an additional required service.
+The HTTPS entry point above is either the corporate reverse proxy or the iGovManager Nginx itself. It is a logical boundary, not an additional required service.
 
 | Deployment | Request path | Compose files and certificate owner |
 | --- | --- | --- |
-| Corporate TLS termination | Client → HTTPS corporate proxy → HTTP GovTIC Nginx → HTTP Gunicorn. | `compose.yml`; the corporate proxy holds the certificate. |
-| Local TLS termination | Client → HTTPS GovTIC Nginx → HTTP Gunicorn. | `compose.yml:compose.tls.yml`; the certificate and key are mounted into `proxy`. |
+| Corporate TLS termination | Client → HTTPS corporate proxy → HTTP iGovManager Nginx → HTTP Gunicorn. | `compose.yml`; the corporate proxy holds the certificate. |
+| Local TLS termination | Client → HTTPS iGovManager Nginx → HTTP Gunicorn. | `compose.yml:compose.tls.yml`; the certificate and key are mounted into `proxy`. |
 
 The corporate option fits installations that already centralize certificates and routing. Keep the application Nginx service for static files, cache, and route policies; it can remain in the same Compose project as the application.
 
 `compose.yml` runs `proxy`, `web`, `worker`, and `postgres`, plus an `operations` profile containing `maintenance` for administrative commands. Only `proxy` publishes host ports. Its HTTP mapping defaults to host `8084` → container `8080`; the TLS overlay adds host `443` → container `8443` and redirects the HTTP listener to HTTPS. `HTTP_PORT` and `HTTPS_PORT` configure host ports; `.env.example` selects HTTP port `80`. Gunicorn listens on `8000` and PostgreSQL on `5432` within the Compose network, without published host ports.
 
-With corporate termination, restrict the GovTIC HTTP port to the corporate proxy through host/network controls. The base mapping does not restrict the listening host interface. This HTTP hop carries unencrypted application traffic and requires a controlled server network. The corporate proxy must preserve the public host and set trustworthy forwarding headers; Django still uses secure session/CSRF cookies because the original client connection is HTTPS.
+With corporate termination, restrict the iGovManager HTTP port to the corporate proxy through host/network controls. The base mapping does not restrict the listening host interface. This HTTP hop carries unencrypted application traffic and requires a controlled server network. The corporate proxy must preserve the public host and set trustworthy forwarding headers; Django still uses secure session/CSRF cookies because the original client connection is HTTPS.
 
 The supplied Nginx configuration preserves `X-Forwarded-Proto: https` and restores the client address from the reverse proxy's `X-Forwarded-For` (peers in `GOVTIC_SUBNET` or `UPSTREAM_PROXY_CIDR`), so request limits and the `X-Real-IP` used by authentication throttling apply per user. `AUTH_TRUSTED_PROXY_CIDRS` controls the application's use of `X-Real-IP`; it does not authenticate `X-Forwarded-Proto`. See [reverse proxy](../operations/deployment.md#5-reverse-proxy-and-client-addresses) for configuration and validation.
 
@@ -150,7 +150,7 @@ Only approved, non-withdrawn snapshots are public. Each stores checksum, revisio
 
 GLPI 10 uses App-Token, User-Token, and legacy API sessions. GLPI 11 uses configured OAuth and the pinned `v2.3` API. Connections may be read-only or bidirectional. Simultaneous local/external edits become explicit conflicts; reconciliation chooses one side. Webhooks require HMAC-SHA-256 and a timestamp within five minutes, and are deduplicated before enqueueing.
 
-GLPI remains the transactional ticket source. GovTIC indicators and performance reviews consume consolidated governance measurements and evidence rather than replicating tickets for calculation. Change assessments retain the GLPI reference and the impact snapshot used for the decision.
+GLPI remains the transactional ticket source. iGovManager indicators and performance reviews consume consolidated governance measurements and evidence rather than replicating tickets for calculation. Change assessments retain the GLPI reference and the impact snapshot used for the decision.
 
 Measurement creators cannot approve their own measurements; approved measurements are immutable. Approved contract execution monitoring records freeze measurements, deductions, and acceptance recommendations. Change requesters/assessors cannot decide the same change. Editing approved continuity plans returns them to review. Supplier assessors cannot approve their own assessments. Referenced list values can be disabled while historical references remain intact.
 

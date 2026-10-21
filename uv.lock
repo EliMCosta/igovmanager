@@ -796,7 +796,7 @@ wheels = [
 ]
 
 [[package]]
-name = "govtic"
+name = "igovmanager"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

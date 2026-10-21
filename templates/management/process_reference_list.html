@@ -1,16 +1,16 @@
 {% extends "management/base.html" %}
-{% load i18n govtic %}
-{% block title %}{% translate "GovTIC workflows" %}{% endblock %}
+{% load i18n igovmanager %}
+{% block title %}{% translate "iGovManager workflows" %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Workflow documentation" %}</span>
-    <h1>{% translate "GovTIC workflows" %}</h1>
+    <h1>{% translate "iGovManager workflows" %}</h1>
     <p>{% translate "Consult the steps, responsibilities and rules of the platform's features. Using each feature follows its configured workflow." %}</p>
   </div>
 </header>
 {% feature_workflows %}
-<p class="text-muted mb-4">{% translate "Category → Process group → Process → Activity → Task" %} · {% translate "GovTIC reference" %} {{ reference_version }}</p>
+<p class="text-muted mb-4">{% translate "Category → Process group → Process → Activity → Task" %} · {% translate "iGovManager reference" %} {{ reference_version }}</p>
 {% include "management/_list_filters.html" %}
 {% regroup groups by category.key as categories_grouped %}
 {% for category_group in categories_grouped %}

@@ -12,7 +12,7 @@ from governance import models as m
 from governance.services import pdca
 from governance.services.planning_workspace import cycle_url
 from governance.services.risk_planning import coverage, planning_managers
-from governance.templatetags.govtic import planning_relations
+from governance.templatetags.igovmanager import planning_relations
 from tests.support import compliance as compliance_cases
 from tests.support import planning_workspace as cases
 from tests.support.pdca import approve

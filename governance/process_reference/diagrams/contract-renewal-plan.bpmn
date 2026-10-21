@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Plan the renewal or new procurement demand" processRef="Process_contract-renewal-plan" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-plan" isExecutable="false">
-    <bpmn:documentation>A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. GovTIC refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it. From the contract, register its demand. GovTIC creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.</bpmn:documentation>
+    <bpmn:documentation>A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. iGovManager refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it. From the contract, register its demand. iGovManager creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Planning manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -28,7 +28,7 @@
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="Activity_contract_renewal_plan_request" name="Request the demand from planning">
-      <bpmn:documentation>A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. GovTIC refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it.</bpmn:documentation>
+      <bpmn:documentation>A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. iGovManager refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:userTask>
@@ -39,7 +39,7 @@
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="Activity_contract_renewal_plan_register" name="Register the renewal or new procurement demand">
-      <bpmn:documentation>From the contract, register its demand. GovTIC creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.</bpmn:documentation>
+      <bpmn:documentation>From the contract, register its demand. iGovManager creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.</bpmn:documentation>
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:userTask>

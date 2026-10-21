@@ -60,7 +60,7 @@
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_import" name="Preview and import ledger entries" calledElement="Process_financial-ledger-import">
-      <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. GovTIC runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown.</bpmn:documentation>
+      <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown.</bpmn:documentation>
       <bpmn:incoming>Flow_13</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:callActivity>
@@ -300,7 +300,7 @@
     <bpmn:participant id="financial-ledger-import__Pool" name="Preview and import ledger entries" processRef="Process_financial-ledger-import" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-ledger-import" isExecutable="false">
-    <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. GovTIC runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown.</bpmn:documentation>
+    <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown.</bpmn:documentation>
     <bpmn:laneSet id="financial-ledger-import__LaneSet">
       <bpmn:lane id="financial-ledger-import__Lane_0" name="Budget manager">
         <bpmn:flowNodeRef>financial-ledger-import__Event_start</bpmn:flowNodeRef>
@@ -322,7 +322,7 @@
       <bpmn:outgoing>financial-ledger-import__Flow_6</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="financial-ledger-import__Activity_financial_ledger_import_preview" name="Validate financial import">
-      <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. GovTIC runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again.</bpmn:documentation>
+      <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again.</bpmn:documentation>
       <bpmn:incoming>financial-ledger-import__Flow_6</bpmn:incoming>
       <bpmn:outgoing>financial-ledger-import__Flow_2</bpmn:outgoing>
     </bpmn:userTask>

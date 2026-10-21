@@ -1,5 +1,5 @@
 {% load i18n %}
-{% load static govtic %}
+{% load static igovmanager %}
 {% static 'img/icons.svg' as guidance_sprite %}
 {% if field.is_hidden %}{{ field }}{% else %}
 {% with form=field.form presentation=field|field_presentation %}

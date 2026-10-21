@@ -114,7 +114,7 @@ def send_notification_email(payload: dict) -> dict:
     # Stored links are app paths; mail clients need the public origin. urljoin keeps absolute links.
     link = urljoin(settings.GOVTIC_PUBLIC_URL, notification.link) if notification.link else ""
     notifications_url = urljoin(settings.GOVTIC_PUBLIC_URL, reverse("management:notification-list"))
-    organization_name = organization_settings().organization_name or "GovTIC"
+    organization_name = organization_settings().organization_name or "iGovManager"
     with organization_locale(language=user_language(notification.recipient)):
         subject = gettext("[%(organization_name)s] %(title)s") % {
             "organization_name": organization_name,
@@ -155,7 +155,7 @@ def send_notification_digests(payload: dict) -> dict:
         .order_by("created_at")
     ):
         pending[notification.recipient].append(notification)
-    organization_name = organization_settings().organization_name or "GovTIC"
+    organization_name = organization_settings().organization_name or "iGovManager"
     notifications_url = urljoin(settings.GOVTIC_PUBLIC_URL, reverse("management:notification-list"))
     sent = 0
     failures = []

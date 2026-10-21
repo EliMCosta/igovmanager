@@ -50,7 +50,7 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_decide" name="Record the renewal decision" calledElement="Process_contract-renewal-decide">
-      <bpmn:documentation>On the contract form choose Renew, Do not renew – new procurement, or Do not renew – no new procurement, and select the approved evaluation it rests on. GovTIC refuses a changed decision before the renewal window opens, Renew once the term has ended, and any decision without an approved evaluation of this contract covering the last 12 months.</bpmn:documentation>
+      <bpmn:documentation>On the contract form choose Renew, Do not renew – new procurement, or Do not renew – no new procurement, and select the approved evaluation it rests on. iGovManager refuses a changed decision before the renewal window opens, Renew once the term has ended, and any decision without an approved evaluation of this contract covering the last 12 months.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
@@ -62,7 +62,7 @@
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_plan" name="Plan the renewal or new procurement demand" calledElement="Process_contract-renewal-plan">
-      <bpmn:documentation>A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. GovTIC refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it. From the contract, register its demand. GovTIC creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.</bpmn:documentation>
+      <bpmn:documentation>A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. iGovManager refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it. From the contract, register its demand. iGovManager creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.</bpmn:documentation>
       <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:callActivity>
@@ -81,7 +81,7 @@
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_start" name="Start the flow on the default process" calledElement="Process_contract-renewal-start">
-      <bpmn:documentation>From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
+      <bpmn:documentation>From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. iGovManager refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:callActivity>
@@ -130,7 +130,7 @@
       <bpmn:outgoing>Flow_23</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_extend" name="Formalize the term extension" calledElement="Process_contract-renewal-extend">
-      <bpmn:documentation>Record the signed addendum whose end date extends the term, from the contract's next action. When an instrument extends the term, GovTIC recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.</bpmn:documentation>
+      <bpmn:documentation>Record the signed addendum whose end date extends the term, from the contract's next action. When an instrument extends the term, iGovManager recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.</bpmn:documentation>
       <bpmn:incoming>Flow_23</bpmn:incoming>
       <bpmn:outgoing>Flow_19</bpmn:outgoing>
     </bpmn:callActivity>
@@ -232,7 +232,7 @@
     <bpmn:participant id="contract-renewal-start__Pool" name="Start the flow on the default process" processRef="Process_contract-renewal-start" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-start" isExecutable="false">
-    <bpmn:documentation>From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
+    <bpmn:documentation>From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. iGovManager refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
     <bpmn:laneSet id="contract-renewal-start__LaneSet">
       <bpmn:lane id="contract-renewal-start__Lane_0" name="Contract manager">
         <bpmn:flowNodeRef>contract-renewal-start__Event_begin</bpmn:flowNodeRef>
@@ -245,7 +245,7 @@
       <bpmn:outgoing>contract-renewal-start__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="contract-renewal-start__Activity_contract_renewal_start_start" name="Start the default process">
-      <bpmn:documentation>From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
+      <bpmn:documentation>From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. iGovManager refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish.</bpmn:documentation>
       <bpmn:incoming>contract-renewal-start__Flow_1</bpmn:incoming>
       <bpmn:outgoing>contract-renewal-start__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -397,7 +397,7 @@
     <bpmn:participant id="contract-renewal-decide__Pool" name="Record the renewal decision" processRef="Process_contract-renewal-decide" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-decide" isExecutable="false">
-    <bpmn:documentation>On the contract form choose Renew, Do not renew – new procurement, or Do not renew – no new procurement, and select the approved evaluation it rests on. GovTIC refuses a changed decision before the renewal window opens, Renew once the term has ended, and any decision without an approved evaluation of this contract covering the last 12 months.</bpmn:documentation>
+    <bpmn:documentation>On the contract form choose Renew, Do not renew – new procurement, or Do not renew – no new procurement, and select the approved evaluation it rests on. iGovManager refuses a changed decision before the renewal window opens, Renew once the term has ended, and any decision without an approved evaluation of this contract covering the last 12 months.</bpmn:documentation>
     <bpmn:laneSet id="contract-renewal-decide__LaneSet">
       <bpmn:lane id="contract-renewal-decide__Lane_0" name="Contract manager">
         <bpmn:flowNodeRef>contract-renewal-decide__Event_start</bpmn:flowNodeRef>
@@ -410,7 +410,7 @@
       <bpmn:outgoing>contract-renewal-decide__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="contract-renewal-decide__Activity_contract_renewal_decide_decide" name="Record the renewal decision">
-      <bpmn:documentation>On the contract form choose Renew, Do not renew – new procurement, or Do not renew – no new procurement, and select the approved evaluation it rests on. GovTIC refuses a changed decision before the renewal window opens, Renew once the term has ended, and any decision without an approved evaluation of this contract covering the last 12 months.</bpmn:documentation>
+      <bpmn:documentation>On the contract form choose Renew, Do not renew – new procurement, or Do not renew – no new procurement, and select the approved evaluation it rests on. iGovManager refuses a changed decision before the renewal window opens, Renew once the term has ended, and any decision without an approved evaluation of this contract covering the last 12 months.</bpmn:documentation>
       <bpmn:incoming>contract-renewal-decide__Flow_1</bpmn:incoming>
       <bpmn:outgoing>contract-renewal-decide__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -425,7 +425,7 @@
     <bpmn:participant id="contract-renewal-plan__Pool" name="Plan the renewal or new procurement demand" processRef="Process_contract-renewal-plan" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-plan" isExecutable="false">
-    <bpmn:documentation>A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. GovTIC refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it. From the contract, register its demand. GovTIC creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.</bpmn:documentation>
+    <bpmn:documentation>A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. iGovManager refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it. From the contract, register its demand. iGovManager creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.</bpmn:documentation>
     <bpmn:laneSet id="contract-renewal-plan__LaneSet">
       <bpmn:lane id="contract-renewal-plan__Lane_0" name="Planning manager">
         <bpmn:flowNodeRef>contract-renewal-plan__Event_start</bpmn:flowNodeRef>
@@ -449,7 +449,7 @@
       <bpmn:outgoing>contract-renewal-plan__Flow_3</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="contract-renewal-plan__Activity_contract_renewal_plan_request" name="Request the demand from planning">
-      <bpmn:documentation>A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. GovTIC refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it.</bpmn:documentation>
+      <bpmn:documentation>A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. iGovManager refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it.</bpmn:documentation>
       <bpmn:incoming>contract-renewal-plan__Flow_2</bpmn:incoming>
       <bpmn:outgoing>contract-renewal-plan__Flow_4</bpmn:outgoing>
     </bpmn:userTask>
@@ -460,7 +460,7 @@
       <bpmn:outgoing>contract-renewal-plan__Flow_6</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="contract-renewal-plan__Activity_contract_renewal_plan_register" name="Register the renewal or new procurement demand">
-      <bpmn:documentation>From the contract, register its demand. GovTIC creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.</bpmn:documentation>
+      <bpmn:documentation>From the contract, register its demand. iGovManager creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.</bpmn:documentation>
       <bpmn:incoming>contract-renewal-plan__Flow_6</bpmn:incoming>
       <bpmn:outgoing>contract-renewal-plan__Flow_5</bpmn:outgoing>
     </bpmn:userTask>
@@ -511,13 +511,13 @@
     <bpmn:participant id="contract-renewal-extend__Pool" name="Formalize the term extension" processRef="Process_contract-renewal-extend" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-extend" isExecutable="false">
-    <bpmn:documentation>Record the signed addendum whose end date extends the term, from the contract's next action. When an instrument extends the term, GovTIC recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.</bpmn:documentation>
+    <bpmn:documentation>Record the signed addendum whose end date extends the term, from the contract's next action. When an instrument extends the term, iGovManager recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.</bpmn:documentation>
     <bpmn:laneSet id="contract-renewal-extend__LaneSet">
       <bpmn:lane id="contract-renewal-extend__Lane_0" name="Contract inspector">
         <bpmn:flowNodeRef>contract-renewal-extend__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>contract-renewal-extend__Activity_contract_renewal_extend_addendum</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="contract-renewal-extend__Lane_1" name="GovTIC">
+      <bpmn:lane id="contract-renewal-extend__Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>contract-renewal-extend__Activity_contract_renewal_extend_reset</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>contract-renewal-extend__Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -532,7 +532,7 @@
       <bpmn:outgoing>contract-renewal-extend__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:serviceTask id="contract-renewal-extend__Activity_contract_renewal_extend_reset" name="Start the next renewal cycle">
-      <bpmn:documentation>When an instrument extends the term, GovTIC recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.</bpmn:documentation>
+      <bpmn:documentation>When an instrument extends the term, iGovManager recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.</bpmn:documentation>
       <bpmn:incoming>contract-renewal-extend__Flow_2</bpmn:incoming>
       <bpmn:outgoing>contract-renewal-extend__Flow_3</bpmn:outgoing>
     </bpmn:serviceTask>

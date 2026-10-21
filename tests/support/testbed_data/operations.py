@@ -228,7 +228,7 @@ def _releases(context):
     actor = context.users[SEED_OPERATOR_USERNAME]
     version = releases.create_version(
         actor=context.users["diego.arquiteto"],
-        target=m.Product.objects.get(name="GovTIC"),
+        target=m.Product.objects.get(name="iGovManager"),
         label="1.0.0",
         notes="Versão fictícia com autenticação e acompanhamento de solicitações.",
     )
@@ -244,7 +244,7 @@ def _releases(context):
     )
     release = Release.objects.create(
         code="DEMO-REL-001",
-        title="GovTIC — preparação da versão integrada",
+        title="iGovManager — preparação da versão integrada",
         unit=context.units["TIC"],
         owner=context.users["diego.arquiteto"],
         justification="Disponibilizar os incrementos aceitos em ambiente de homologação.",

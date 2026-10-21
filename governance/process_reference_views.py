@@ -175,7 +175,7 @@ def catalog_reader(actor):
 
 
 def can_read_reference(actor) -> bool:
-    """Who opens the GovTIC workflows: whoever is allowed the documentation of at least one entry."""
+    """Who opens the iGovManager workflows: whoever is allowed the documentation of at least one entry."""
     return any(documentation_allowed(actor, row) for row in reference.entries().values())
 
 
@@ -223,7 +223,7 @@ def catalog(request):
         raise PermissionDenied
     query = request.GET.get("q", "").strip()
     if catalog_reader(request.user):
-        # One GovTIC workflow list: the section inside Managed processes (it has no category filter).
+        # One iGovManager workflow list: the section inside Managed processes (it has no category filter).
         params = {"origin": "platform", **({"q": query} if query else {})}
         return redirect(scope_url(request, f"{reverse('management:process-list')}?{urlencode(params)}"))
     groups, category_choices, query, category_key = catalog_groups(request.user, request.GET)
@@ -294,7 +294,7 @@ def detail_context(request, key, legacy_key=None) -> dict:
     ancestors = [reference.localized(row) for row in reference.ancestors(key)]
     return {
         "breadcrumb_ancestors": [
-            {"label": _("GovTIC workflows"), "url": list_url},
+            {"label": _("iGovManager workflows"), "url": list_url},
             *(
                 {
                     "label": row["name"],

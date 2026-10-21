@@ -6,7 +6,7 @@
   <bpmn:process id="Process_change-control-policy" isExecutable="false">
     <bpmn:documentation>For a STANDARD change with a policy, submit it with the policy approver as reviewer and check the policy: approved and active, same unit, validity and review date, window, independent authority, evidence, scope, risk, duration, conflicts and usage limit. An ineligible change is refused and stays editable. An AUTOMATIC policy captures the authorization and approves; an OBSERVE policy records eligibility and leaves the change awaiting the policy approver's decision.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_change_control_policy_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

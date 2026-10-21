@@ -1656,7 +1656,7 @@ def in_force_q(field: str = "plan_revision") -> models.Q:
 
 
 class ICTPlanOrigin(models.TextChoices):
-    NATIVE = "NATIVE", gettext_lazy("Prepared in GovTIC")
+    NATIVE = "NATIVE", gettext_lazy("Prepared in iGovManager")
     LEGACY = "LEGACY", gettext_lazy("Imported history")
 
 

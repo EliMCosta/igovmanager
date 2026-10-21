@@ -1,1 +1,1 @@
-{% load i18n govtic %}<span class="ui-badge ui-tone-{{ instance.state|status_class }}">{{ instance.get_state_display }}</span>{% if instance.is_test %} <span class="ui-badge ui-tone-warning">{% translate "Test" %}</span>{% endif %}
+{% load i18n igovmanager %}<span class="ui-badge ui-tone-{{ instance.state|status_class }}">{{ instance.get_state_display }}</span>{% if instance.is_test %} <span class="ui-badge ui-tone-warning">{% translate "Test" %}</span>{% endif %}

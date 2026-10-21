@@ -1,4 +1,4 @@
-{% load i18n static govtic %}{# One notification, in the drawer or on the list page (pass older: "date" or "time"); unread ones carry a dot and a check that marks them read. #}
+{% load i18n static igovmanager %}{# One notification, in the drawer or on the list page (pass older: "date" or "time"); unread ones carry a dot and a check that marks them read. #}
 <article class="notification-entry{% if not item.read_at %} is-unread{% endif %}">
   <div class="notification-entry-copy">
     <p class="notification-entry-meta"><span class="ui-badge ui-tone-{{ item.severity|status_class }}">{{ item.get_severity_display }}</span><time datetime="{{ item.created_at|date:'c' }}" title="{{ item.created_at|date:'SHORT_DATETIME_FORMAT' }}">{{ item.created_at|ago:older }}</time></p>

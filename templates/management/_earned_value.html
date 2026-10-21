@@ -1,4 +1,4 @@
-{% load i18n govtic %}
+{% load i18n igovmanager %}
 <section class="mb-4" aria-labelledby="earned-value-title">
   <h3 id="earned-value-title" class="text-base">{% translate "Earned value" %}</h3>
   <p class="small text-muted">{% blocktranslate with day=ev.status_date|date:"SHORT_DATE_FORMAT" %}Status date {{ day }}.{% endblocktranslate %} {% if ev.baseline %}{% blocktranslate with title=ev.baseline.title %}Planned value follows the baseline “{{ title }}”.{% endblocktranslate %}{% else %}{% translate "No baseline registered: planned value follows the current schedule." %}{% endif %}

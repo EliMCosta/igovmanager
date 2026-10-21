@@ -343,7 +343,7 @@ def test_revision_differences_list_added_and_removed_items_and_a_first_version(p
 def test_breadcrumb_keeps_a_same_label_parent_that_links_elsewhere(planning_case):
     from types import SimpleNamespace
 
-    from governance.templatetags.govtic import management_breadcrumbs
+    from governance.templatetags.igovmanager import management_breadcrumbs
 
     _, _, cycle, *_ = planning_case
     parent = {

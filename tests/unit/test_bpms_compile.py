@@ -566,7 +566,7 @@ def test_bpmn_js_reads_the_govtic_extension():
     script = (
         f"import {{ BpmnModdle }} from {json.dumps(MODDLE.as_uri())};"
         "import { readFileSync } from 'node:fs';"
-        f"const govtic = JSON.parse(readFileSync({json.dumps(str(ROOT / 'frontend/govtic-moddle.json'))}));"
+        f"const govtic = JSON.parse(readFileSync({json.dumps(str(ROOT / 'frontend/igovmanager-moddle.json'))}));"
         "let xml = ''; for await (const chunk of process.stdin) xml += chunk;"
         "const { rootElement, warnings } = await new BpmnModdle({ govtic }).fromXML(xml);"
         "const model = rootElement.rootElements[0];"

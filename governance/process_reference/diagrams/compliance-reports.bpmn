@@ -26,7 +26,7 @@
         <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="GovTIC">
+      <bpmn:lane id="Lane_3" name="iGovManager">
         <bpmn:flowNodeRef>Gateway_join_queue</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_queue</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -272,7 +272,7 @@
   <bpmn:process id="Process_compliance-reports-queue" isExecutable="false">
     <bpmn:documentation>Persist the export or RTA request and enqueue its generation job; validating a GRC report enqueues its single generation job.</bpmn:documentation>
     <bpmn:laneSet id="compliance-reports-queue__LaneSet">
-      <bpmn:lane id="compliance-reports-queue__Lane_0" name="GovTIC">
+      <bpmn:lane id="compliance-reports-queue__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>compliance-reports-queue__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>compliance-reports-queue__Activity_compliance_reports_queue_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>compliance-reports-queue__Event_end</bpmn:flowNodeRef>

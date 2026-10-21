@@ -24,7 +24,7 @@
       <bpmn:lane id="Lane_1" name="Project team">
         <bpmn:flowNodeRef>Activity_execute</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="GovTIC">
+      <bpmn:lane id="Lane_2" name="iGovManager">
         <bpmn:flowNodeRef>Event_project_closed</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_autocancel</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_autocancel_end</bpmn:flowNodeRef>
@@ -343,7 +343,7 @@
   <bpmn:process id="Process_scrum-delivery-autocancel" isExecutable="false">
     <bpmn:documentation>When the project is completed or cancelled, cancel its planned sprints and return their items to the backlog. An active sprint blocks project closure until it is closed or cancelled.</bpmn:documentation>
     <bpmn:laneSet id="scrum-delivery-autocancel__LaneSet">
-      <bpmn:lane id="scrum-delivery-autocancel__Lane_0" name="GovTIC">
+      <bpmn:lane id="scrum-delivery-autocancel__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>scrum-delivery-autocancel__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>scrum-delivery-autocancel__Activity_scrum_delivery_autocancel_cancel</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>scrum-delivery-autocancel__Event_end</bpmn:flowNodeRef>

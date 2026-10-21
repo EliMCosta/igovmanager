@@ -1,4 +1,4 @@
-{% load i18n govtic %}
+{% load i18n igovmanager %}
 {% for item in items %}
   <div class="control-chip" data-control-chip="{{ item.id }}">
     <input type="hidden" name="{{ field_name }}" value="{{ item.id }}"><span><strong>{{ item.code|record_code }}</strong> — {{ item.title }}<small>{{ item.domain }}{% if item.owner %} {% translate "· Initial owner / executor:" %} {{ item.owner }}{% endif %}</small></span><button type="button" aria-label="{% blocktranslate with value0=item.code %}Remove {{ value0 }}{% endblocktranslate %}" data-control-remove>{% translate "×" %}</button>

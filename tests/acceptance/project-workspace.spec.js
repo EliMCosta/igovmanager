@@ -193,7 +193,7 @@ test("Kanban fits the viewport, scrolls by column, and restores expansion", asyn
       <div class="project-view-toolbar"><h2>Task board</h2><button data-project-expand aria-label="Expand board" hidden><span data-action-label>Expand board</span></button><span data-project-expand-message></span></div>
       <div class="project-board" data-project-board>${["To do", "Done"].map(label => `<section class="project-column project-status-todo"><header class="project-column-heading"><h3>${label}</h3></header><div class="project-column-cards" tabindex="0">${Array.from({ length: 15 }, (_, index) => `<article class="project-card"><h4>Task ${index}</h4><p>Task description</p></article>`).join("")}</div></section>`).join("")}</div>
     </section></main>`);
-  for (const path of ["static/css/govtic.css", "static/css/project-workspace.css"]) await page.addStyleTag({ path });
+  for (const path of ["static/css/igovmanager.css", "static/css/project-workspace.css"]) await page.addStyleTag({ path });
   await page.addScriptTag({ path: "static/js/project-workspace.js" });
   const viewport = page.locator("[data-project-viewport]");
   const cards = page.locator(".project-column-cards").first();

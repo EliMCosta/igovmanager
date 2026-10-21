@@ -6,7 +6,7 @@
   <bpmn:process id="Process_architecture-transition-verify" isExecutable="false">
     <bpmn:documentation>Validate realization scope, apply target attributes and verify the resulting element; retirement also requires the canonical resource to be retired.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_architecture_transition_verify_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

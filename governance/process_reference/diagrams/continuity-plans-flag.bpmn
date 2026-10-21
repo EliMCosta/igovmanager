@@ -6,7 +6,7 @@
   <bpmn:process id="Process_continuity-plans-flag" isExecutable="false">
     <bpmn:documentation>An edit to an approved plan's recovery content or next review date, or a partial or failed exercise, changes it to REVIEW_REQUIRED, keeps the last approval for comparison, records the reason and notifies the owner. A plan past its next review date stays APPROVED and shows its owner a review-overdue item.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_continuity_plans_flag_flag</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

@@ -1,4 +1,4 @@
-{% load i18n govtic l10n %}{% get_current_language as LANGUAGE_CODE %}{% localize off %}<!doctype html>
+{% load i18n igovmanager l10n %}{% get_current_language as LANGUAGE_CODE %}{% localize off %}<!doctype html>
 <html lang="{{ LANGUAGE_CODE }}">
 <head>
 <meta charset="utf-8">
@@ -84,7 +84,7 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
 </head>
 <body>
 {% if interactive %}<div class="topbar">{% endif %}<header class="report-header">
-  <div class="brand">{% translate "GovTIC · IT management" %}</div>
+  <div class="brand">{% translate "iGovManager · IT management" %}</div>
   <h1>{% translate "Contract management report" %}</h1>
   <div class="meta">
     <span class="scope">{% translate "Analysis scope" %}: {{ report.scope_label }} · {% translate "Reference date" %}: {{ report.today|localized_date }}</span><span>{% translate "Generated at" %}: {{ report.generated_at|localized_date }}</span><span>{% translate "Restricted report on ICT contracts" %}</span>

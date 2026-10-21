@@ -6,7 +6,7 @@
   <bpmn:process id="Process_measurement-approval-freeze" isExecutable="false">
     <bpmn:documentation>Calculate the target result and preserve the approved evidence for monitoring.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_measurement_approval_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

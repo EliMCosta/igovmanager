@@ -261,7 +261,7 @@ def refer_to_change(*, actor, record, change):
 
 def queue_change_update(change):
     for record in OperationalRecord.objects.filter(change=change):
-        content = f"GovTIC {change.external_reference}: {change.status}\n{settings.RELEASE_CALLBACK_BASE_URL.rstrip('/')}{reverse('management:change-detail', args=[change.pk])}"
+        content = f"iGovManager {change.external_reference}: {change.status}\n{settings.RELEASE_CALLBACK_BASE_URL.rstrip('/')}{reverse('management:change-detail', args=[change.pk])}"
         key = digest(
             {
                 "record": str(record.pk),

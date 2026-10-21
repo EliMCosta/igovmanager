@@ -26,7 +26,7 @@ from core.forms import picker_label
 from core.models import Role
 from governance.models import ExportFormat, PlanningRisk, RiskStatus
 from governance.services.exports import generate_export, request_export
-from governance.templatetags.govtic import person_label, render_field
+from governance.templatetags.igovmanager import person_label, render_field
 from tests.support.compliance import _passive_pdf_bytes
 from tests.support.risk_governance import create_risk
 

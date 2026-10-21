@@ -284,7 +284,7 @@ def import_project(*, actor, project, content) -> dict:
                 raise ValidationError(
                     gettext(
                         "Resource %(resource)s matches more than one project member. "
-                        "Use the resource code from a GovTIC export."
+                        "Use the resource code from an iGovManager export."
                     )
                     % {"resource": row["resource"]}
                 )

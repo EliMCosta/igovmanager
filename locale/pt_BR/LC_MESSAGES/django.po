@@ -6,7 +6,7 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version:  GovTIC\n"
+"Project-Id-Version:  iGovManager\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-10-01 21:47-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
@@ -8932,11 +8932,11 @@ msgstr "Informe a versão da edição do PCF selecionada."
 
 msgid ""
 "Enter the five-digit reference ID, not the dotted hierarchy number. Verify "
-"the mapping against the selected PCF; GovTIC does not verify taxonomy "
+"the mapping against the selected PCF; iGovManager does not verify taxonomy "
 "membership."
 msgstr ""
 "Informe o ID de referência com cinco dígitos, não o número hierárquico com "
-"pontos. Confira o mapeamento no PCF selecionado; o GovTIC não verifica se o "
+"pontos. Confira o mapeamento no PCF selecionado; o iGovManager não verifica se o "
 "elemento pertence à taxonomia."
 
 msgid "Inform the maximum data loss tolerated by the process in hours."
@@ -21040,16 +21040,16 @@ msgstr ""
 "O registro local divergiu, mas a conexão está configurada como somente "
 "leitura."
 
-msgid "GLPI did not persist in all shared fields sent by GovTIC."
+msgid "GLPI did not persist in all shared fields sent by iGovManager."
 msgstr ""
-"O GLPI não persistiu todos os campos compartilhados enviados pelo GovTIC."
+"O GLPI não persistiu todos os campos compartilhados enviados pelo iGovManager."
 
 msgid "GLPI did not return the identifier of the created record."
 msgstr "O GLPI não retornou o identificador do registro criado."
 
-msgid "GLPI did not persist in all fields of the new record sent by GovTIC."
+msgid "GLPI did not persist in all fields of the new record sent by iGovManager."
 msgstr ""
-"O GLPI não persistiu todos os campos do novo registro enviado pelo GovTIC."
+"O GLPI não persistiu todos os campos do novo registro enviado pelo iGovManager."
 
 msgid "The GLPI shipment exceeded the total budget for synchronization."
 msgstr "O envio GLPI excedeu o orçamento total da sincronização."
@@ -21086,8 +21086,8 @@ msgstr "Webhook expirado."
 msgid "The payload must be a JSON object."
 msgstr "O payload deve ser um objeto JSON."
 
-msgid "Unauthorized access · GovTIC"
-msgstr "Acesso não autorizado · GovTIC"
+msgid "Unauthorized access · iGovManager"
+msgstr "Acesso não autorizado · iGovManager"
 
 msgid "Error 403"
 msgstr "Erro 403"
@@ -21108,8 +21108,8 @@ msgstr "Entrar"
 msgid "Go to the public portal"
 msgstr "Ir ao portal público"
 
-msgid "Page not found · GovTIC"
-msgstr "Página não encontrada · GovTIC"
+msgid "Page not found · iGovManager"
+msgstr "Página não encontrada · iGovManager"
 
 msgid "Error 404"
 msgstr "Erro 404"
@@ -21125,8 +21125,8 @@ msgstr ""
 msgid "Go to home page"
 msgstr "Ir para a página inicial"
 
-msgid "Temporary unavailability · GovTIC"
-msgstr "Indisponibilidade temporária · GovTIC"
+msgid "Temporary unavailability · iGovManager"
+msgstr "Indisponibilidade temporária · iGovManager"
 
 msgid "Error 500"
 msgstr "Erro 500"
@@ -24677,8 +24677,8 @@ msgstr "Documentação"
 msgid "Workflow documentation"
 msgstr "Documentação do fluxo de trabalho"
 
-msgid "GovTIC reference"
-msgstr "Referência do GovTIC"
+msgid "iGovManager reference"
+msgstr "Referência do iGovManager"
 
 msgid "View current platform reference"
 msgstr "Ver a referência atual da plataforma"
@@ -25922,8 +25922,8 @@ msgstr ""
 "conteúdo e ligado ao registro anterior. Esse encadeamento permite verificar "
 "alterações na sequência de eventos."
 
-msgid "· GovTIC"
-msgstr "· GovTIC"
+msgid "· iGovManager"
+msgstr "· iGovManager"
 
 msgid "Management menu"
 msgstr "Menu da gestão"
@@ -27052,10 +27052,10 @@ msgid "Help Center"
 msgstr "Central de ajuda"
 
 msgid ""
-"Learn how to perform the main flows of GovTIC. Choose a subject to look at "
+"Learn how to perform the main flows of iGovManager. Choose a subject to look at "
 "step by step."
 msgstr ""
-"Aprenda a realizar os principais fluxos do GovTIC. Escolha um assunto para "
+"Aprenda a realizar os principais fluxos do iGovManager. Escolha um assunto para "
 "consultar o passo a passo."
 
 msgid "Flow index"
@@ -27837,11 +27837,11 @@ msgstr "Se não puder decidir:"
 
 msgid ""
 "check out the stage and segregation between request, evaluation and "
-"decision.The decision in GovTIC does not replace the operational monitoring "
+"decision.The decision in iGovManager does not replace the operational monitoring "
 "of the call in GLPI."
 msgstr ""
 "confira a etapa e a segregação entre solicitação, avaliação e decisão. A "
-"decisão no GovTIC não substitui o acompanhamento operacional do chamado no "
+"decisão no iGovManager não substitui o acompanhamento operacional do chamado no "
 "GLPI."
 
 msgid ""
@@ -30626,10 +30626,10 @@ msgid "Managed copies in your scope"
 msgstr "Cópias gerenciadas no seu escopo"
 
 msgid ""
-"Explore the processes implemented by GovTIC, then adopt them into your unit "
+"Explore the processes implemented by iGovManager, then adopt them into your unit "
 "to assign responsibility and monitor performance."
 msgstr ""
-"Explore os processos implementados pelo GovTIC e adote-os na sua unidade "
+"Explore os processos implementados pelo iGovManager e adote-os na sua unidade "
 "para definir responsáveis e monitorar o desempenho."
 
 msgid "Category → Process group → Process → Activity → Task"
@@ -32717,8 +32717,8 @@ msgstr ""
 msgid "Manual key"
 msgstr "Chave manual"
 
-msgid "Issuer: GovTIC · Account:"
-msgstr "Emissor: GovTIC · Conta:"
+msgid "Issuer: iGovManager · Account:"
+msgstr "Emissor: iGovManager · Conta:"
 
 msgid "Confirm and continue"
 msgstr "Confirmar e continuar"
@@ -36400,8 +36400,8 @@ msgid "Resource %(resource)s is not an active project member."
 msgstr "O recurso %(resource)s não é um integrante ativo do projeto."
 
 #, python-format
-msgid "Resource %(resource)s matches more than one project member. Use the resource code from a GovTIC export."
-msgstr "O recurso %(resource)s corresponde a mais de um integrante do projeto. Use o código do recurso de uma exportação do GovTIC."
+msgid "Resource %(resource)s matches more than one project member. Use the resource code from an iGovManager export."
+msgstr "O recurso %(resource)s corresponde a mais de um integrante do projeto. Use o código do recurso de uma exportação do iGovManager."
 
 msgid "Prepare"
 msgstr "Preparar"
@@ -37641,8 +37641,8 @@ msgid "Ready to freeze approved revision: Approved revision decision."
 msgstr "Pronto para congelar revisão aprovada: Decisão de revisão aprovada."
 
 msgctxt "process reference"
-msgid "GovTIC"
-msgstr "GovTIC"
+msgid "iGovManager"
+msgstr "iGovManager"
 
 msgctxt "process reference"
 msgid "Approved revision decision. The documented actor must have the applicable authority in the source record scope."
@@ -39800,8 +39800,8 @@ msgid "Work origin?"
 msgstr "Qual é a origem do trabalho?"
 
 msgctxt "process reference"
-msgid "Select an eligible executor using the source-authorized reassignment action. Retain the reassignment reason; assigning another person requires reassignment authority. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Use the return-to-pool action with a justification. Source-owned assignment rules continue to apply."
-msgstr "Selecione um executor elegível usando a ação de reatribuição autorizada pela origem. Mantenha o motivo da reatribuição; atribuir a outra pessoa exige autoridade de reatribuição. Assuma para si uma tarefa sem responsável. O GovTIC bloqueia a tarefa e verifica a elegibilidade na fila; uma assunção concorrente não pode substituir quem assumiu com sucesso. Use a ação de devolver à fila com uma justificativa. As regras de atribuição da origem continuam valendo."
+msgid "Select an eligible executor using the source-authorized reassignment action. Retain the reassignment reason; assigning another person requires reassignment authority. Claim an unassigned task for yourself. iGovManager locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Use the return-to-pool action with a justification. Source-owned assignment rules continue to apply."
+msgstr "Selecione um executor elegível usando a ação de reatribuição autorizada pela origem. Mantenha o motivo da reatribuição; atribuir a outra pessoa exige autoridade de reatribuição. Assuma para si uma tarefa sem responsável. O iGovManager bloqueia a tarefa e verifica a elegibilidade na fila; uma assunção concorrente não pode substituir quem assumiu com sucesso. Use a ação de devolver à fila com uma justificativa. As regras de atribuição da origem continuam valendo."
 
 msgctxt "process reference"
 msgid "Unassigned task and eligible participants"
@@ -42681,8 +42681,8 @@ msgid "Treatment, institutional referral and response preserve source evidence a
 msgstr "O tratamento, o encaminhamento institucional e a resposta preservam a evidência de origem e o escopo autorizado."
 
 msgctxt "process reference"
-msgid "An external authority decision is recorded in GovTIC; the platform does not make that external decision."
-msgstr "A decisão de uma autoridade externa é registrada no GovTIC; a plataforma não toma essa decisão externa."
+msgid "An external authority decision is recorded in iGovManager; the platform does not make that external decision."
+msgstr "A decisão de uma autoridade externa é registrada no iGovManager; a plataforma não toma essa decisão externa."
 
 msgctxt "process reference"
 msgid "Institutional referral needed?: Yes → Refer to institutional authority; No → Follow treatment and reassess."
@@ -43425,8 +43425,8 @@ msgid "Response decision?"
 msgstr "Decisão sobre a resposta?"
 
 msgctxt "process reference"
-msgid "Send the approved response through the external channel and record dispatch evidence in GovTIC."
-msgstr "Enviar a resposta aprovada pelo canal externo e registrar a evidência do envio no GovTIC."
+msgid "Send the approved response through the external channel and record dispatch evidence in iGovManager."
+msgstr "Enviar a resposta aprovada pelo canal externo e registrar a evidência do envio no iGovManager."
 
 msgctxt "process reference"
 msgid "Approved response and external dispatch"
@@ -46501,8 +46501,8 @@ msgid "Claim work from a pool"
 msgstr "Assumir trabalho da fila de tarefas"
 
 msgctxt "process reference"
-msgid "Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant."
-msgstr "Assumir para si uma tarefa não atribuída. O GovTIC bloqueia a tarefa e verifica a elegibilidade para a fila; uma tentativa simultânea não pode substituir quem assumiu com sucesso."
+msgid "Claim an unassigned task for yourself. iGovManager locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant."
+msgstr "Assumir para si uma tarefa não atribuída. O iGovManager bloqueia a tarefa e verifica a elegibilidade para a fila; uma tentativa simultânea não pode substituir quem assumiu com sucesso."
 
 msgctxt "process reference"
 msgid "Unassigned pool task and matching role or capability"
@@ -47309,8 +47309,8 @@ msgid "Eligible business record. Retain the source record and supporting evidenc
 msgstr "Registro de negócio elegível. Mantenha o registro de origem e a evidência de apoio."
 
 msgctxt "process reference"
-msgid "Select an active matching template and target date. GovTIC locks the subject, prevents concurrent running flows and copies every saved step into a real task with frozen predecessor codes and baseline dates."
-msgstr "Selecionar um modelo ativo correspondente e a data-alvo. O GovTIC bloqueia o assunto, impede fluxos simultâneos em execução e copia cada etapa salva para uma tarefa real, com códigos de predecessoras e datas de linha de base congelados."
+msgid "Select an active matching template and target date. iGovManager locks the subject, prevents concurrent running flows and copies every saved step into a real task with frozen predecessor codes and baseline dates."
+msgstr "Selecionar um modelo ativo correspondente e a data-alvo. O iGovManager bloqueia o assunto, impede fluxos simultâneos em execução e copia cada etapa salva para uma tarefa real, com códigos de predecessoras e datas de linha de base congelados."
 
 msgctxt "process reference"
 msgid "Eligible procurement and its default process"
@@ -48157,8 +48157,8 @@ msgid "Attributable draft revision. Retain the source record and supporting evid
 msgstr "Revisão em rascunho atribuível. Mantenha o registro de origem e a evidência de apoio."
 
 msgctxt "process reference"
-msgid "Select another active compliance reviewer in the program scope and submit the draft or returned revision. GovTIC creates the review responsibility task."
-msgstr "Selecionar outro revisor de conformidade ativo no escopo do programa e enviar o rascunho ou a revisão devolvida. O GovTIC cria a tarefa de responsabilidade de revisão."
+msgid "Select another active compliance reviewer in the program scope and submit the draft or returned revision. iGovManager creates the review responsibility task."
+msgstr "Selecionar outro revisor de conformidade ativo no escopo do programa e enviar o rascunho ou a revisão devolvida. O iGovManager cria a tarefa de responsabilidade de revisão."
 
 msgctxt "process reference"
 msgid "Complete draft and eligible independent reviewer"
@@ -51591,8 +51591,8 @@ msgid_plural "jobs"
 msgstr[0] "trabalho"
 msgstr[1] "trabalhos"
 
-msgid "Prepared in GovTIC"
-msgstr "Elaborado no GovTIC"
+msgid "Prepared in iGovManager"
+msgstr "Elaborado no iGovManager"
 
 msgid "Imported history"
 msgstr "Histórico importado"
@@ -53199,8 +53199,8 @@ msgstr "Encerrar programa"
 msgid "Create baseline"
 msgstr "Criar linha de base"
 
-msgid "GovTIC · IT management"
-msgstr "GovTIC · Gestão de TI"
+msgid "iGovManager · IT management"
+msgstr "iGovManager · Gestão de TI"
 
 msgid "Generated by the open platform for ICT governance."
 msgstr "Gerado pela Plataforma Aberta de Governança de TIC."
@@ -53985,23 +53985,23 @@ msgstr "Nenhuma exceção de calendário cadastrada."
 msgid "The default working week applies: Monday to Friday. Add an exception only when a date follows a different rule."
 msgstr "Vale a semana de trabalho padrão: segunda a sexta-feira. Adicione uma exceção apenas quando uma data seguir uma regra diferente."
 
-msgid "Supporting GovTIC workflows"
-msgstr "Fluxos do GovTIC que apoiam o processo"
+msgid "Supporting iGovManager workflows"
+msgstr "Fluxos do iGovManager que apoiam o processo"
 
 msgid "Organizational processes"
 msgstr "Processos da organização"
 
-msgid "GovTIC workflows"
-msgstr "Fluxos do GovTIC"
+msgid "iGovManager workflows"
+msgstr "Fluxos do iGovManager"
 
-msgid "Select valid GovTIC workflows without duplicates."
-msgstr "Selecione fluxos válidos do GovTIC, sem duplicações."
+msgid "Select valid iGovManager workflows without duplicates."
+msgstr "Selecione fluxos válidos do iGovManager, sem duplicações."
 
-msgid "Select the workflows that support this organizational process. Leave blank for processes performed outside GovTIC."
-msgstr "Selecione os fluxos que apoiam este processo da organização. Deixe em branco para processos realizados fora do GovTIC."
+msgid "Select the workflows that support this organizational process. Leave blank for processes performed outside iGovManager."
+msgstr "Selecione os fluxos que apoiam este processo da organização. Deixe em branco para processos realizados fora do iGovManager."
 
-msgid "Manage the organization's processes, responsibilities and indicators, including work performed outside GovTIC."
-msgstr "Gerencie os processos da organização, seus responsáveis e indicadores, incluindo o trabalho realizado fora do GovTIC."
+msgid "Manage the organization's processes, responsibilities and indicators, including work performed outside iGovManager."
+msgstr "Gerencie os processos da organização, seus responsáveis e indicadores, incluindo o trabalho realizado fora do iGovManager."
 
 msgid "Edit links"
 msgstr "Editar vínculos"
@@ -54009,8 +54009,8 @@ msgstr "Editar vínculos"
 msgid "These workflows support this organizational process. Operations follow the rules configured in each module."
 msgstr "Estes fluxos apoiam este processo da organização. As operações seguem as regras configuradas em cada módulo."
 
-msgid "No GovTIC workflow linked. This process can be performed outside the platform."
-msgstr "Nenhum fluxo do GovTIC vinculado. Este processo pode ser realizado fora da plataforma."
+msgid "No iGovManager workflow linked. This process can be performed outside the platform."
+msgstr "Nenhum fluxo do iGovManager vinculado. Este processo pode ser realizado fora da plataforma."
 
 msgid "Consult the steps, responsibilities and rules of the platform's features. Using each feature follows its configured workflow."
 msgstr "Consulte as etapas, responsabilidades e regras das funcionalidades da plataforma. O uso de cada funcionalidade segue seu fluxo configurado."
@@ -54042,14 +54042,14 @@ msgstr "Nenhum indicador de processo da organização está vinculado aqui."
 msgid "Link this workflow to an organizational process and create its indicators to track approved results."
 msgstr "Vincule este fluxo a um processo da organização e crie seus indicadores para acompanhar os resultados aprovados."
 
-msgid "Consult GovTIC workflows and manage the processes registered by your organization."
-msgstr "Consulte os fluxos do GovTIC e gerencie os processos cadastrados pela sua organização."
+msgid "Consult iGovManager workflows and manage the processes registered by your organization."
+msgstr "Consulte os fluxos do iGovManager e gerencie os processos cadastrados pela sua organização."
 
-msgid "GovTIC processes"
-msgstr "Processos do GovTIC"
+msgid "iGovManager processes"
+msgstr "Processos do iGovManager"
 
-msgid "Available to all units. Defined by GovTIC; read only."
-msgstr "Disponíveis para todas as unidades. Definidos pelo GovTIC; somente leitura."
+msgid "Available to all units. Defined by iGovManager; read only."
+msgstr "Disponíveis para todas as unidades. Definidos pelo iGovManager; somente leitura."
 
 msgid "This delivery already has a destination. Add another delivery instead."
 msgstr "Esta entrega já tem um destino. Adicione outra entrega."
@@ -57525,8 +57525,8 @@ msgid "Saved draft assessment with its dimensions and linked evidence."
 msgstr "Avaliação em rascunho salva, com suas dimensões e evidências vinculadas."
 
 msgctxt "process reference"
-msgid "Consolidate the assessment once its issues are resolved. GovTIC refuses it while issues remain, then snapshots its definitions and marks it COMPLETE. A later change to those definitions makes it stale until it is consolidated again."
-msgstr "Consolide a avaliação quando suas pendências estiverem resolvidas. O GovTIC recusa enquanto houver pendências; depois registra um retrato das definições e a marca como COMPLETE. Uma mudança posterior nessas definições a deixa desatualizada até ser consolidada de novo."
+msgid "Consolidate the assessment once its issues are resolved. iGovManager refuses it while issues remain, then snapshots its definitions and marks it COMPLETE. A later change to those definitions makes it stale until it is consolidated again."
+msgstr "Consolide a avaliação quando suas pendências estiverem resolvidas. O iGovManager recusa enquanto houver pendências; depois registra um retrato das definições e a marca como COMPLETE. Uma mudança posterior nessas definições a deixa desatualizada até ser consolidada de novo."
 
 msgctxt "process reference"
 msgid "A draft assessment shows no pending issues."
@@ -57601,8 +57601,8 @@ msgid "The allocation no longer appears on the procurement page."
 msgstr "A alocação não aparece mais na página da contratação."
 
 msgctxt "process reference"
-msgid "When the plan revision is submitted, and again when a deliberation approves it, GovTIC checks the plan issues: a current consolidated assessment for each solution, non-negative allocations, budgets not below what contracts committed or procurements projected, appropriations, the appraisal committee and approval authority, and complete actions. Any issue refuses the step and links to the page that fixes it."
-msgstr "Na submissão da revisão do plano, e de novo quando uma deliberação a aprova, o GovTIC verifica as pendências do plano: avaliação consolidada atual para cada solução, alocações não negativas, orçamentos não inferiores ao empenhado por contratos ou projetado por contratações, dotações, comitê de apreciação e autoridade aprovadora, e ações completas. Qualquer pendência recusa a etapa e aponta para a página que a corrige."
+msgid "When the plan revision is submitted, and again when a deliberation approves it, iGovManager checks the plan issues: a current consolidated assessment for each solution, non-negative allocations, budgets not below what contracts committed or procurements projected, appropriations, the appraisal committee and approval authority, and complete actions. Any issue refuses the step and links to the page that fixes it."
+msgstr "Na submissão da revisão do plano, e de novo quando uma deliberação a aprova, o iGovManager verifica as pendências do plano: avaliação consolidada atual para cada solução, alocações não negativas, orçamentos não inferiores ao empenhado por contratos ou projetado por contratações, dotações, comitê de apreciação e autoridade aprovadora, e ações completas. Qualquer pendência recusa a etapa e aponta para a página que a corrige."
 
 msgctxt "process reference"
 msgid "Plan revision, its consolidated assessments, budget items and authorities"
@@ -57621,8 +57621,8 @@ msgid "Submission or approval accepted without plan issues, or the listed issues
 msgstr "Submissão ou aprovação aceita sem pendências do plano, ou as pendências listadas."
 
 msgctxt "process reference"
-msgid "GovTIC checks every allocation: a current approved tactical or consolidated plan in force authorizes the action, with proven committee appraisal and final approval; the assessment is current and matches the selected option and approved scope; the action covers the need; and the budget item is not exceeded by procurements and commitments. Any issue refuses the step until the allocation or plan is corrected."
-msgstr "O GovTIC verifica cada alocação: um plano tático ou consolidado aprovado e vigente autoriza a ação, com apreciação do comitê e aprovação final comprovadas; a avaliação está atual e corresponde à opção selecionada e ao escopo aprovado; a ação cobre a necessidade; e o item orçamentário não é excedido por contratações e empenhos. Qualquer pendência recusa a etapa até que a alocação ou o plano seja corrigido."
+msgid "iGovManager checks every allocation: a current approved tactical or consolidated plan in force authorizes the action, with proven committee appraisal and final approval; the assessment is current and matches the selected option and approved scope; the action covers the need; and the budget item is not exceeded by procurements and commitments. Any issue refuses the step until the allocation or plan is corrected."
+msgstr "O iGovManager verifica cada alocação: um plano tático ou consolidado aprovado e vigente autoriza a ação, com apreciação do comitê e aprovação final comprovadas; a avaliação está atual e corresponde à opção selecionada e ao escopo aprovado; a ação cobre a necessidade; e o item orçamentário não é excedido por contratações e empenhos. Qualquer pendência recusa a etapa até que a alocação ou o plano seja corrigido."
 
 msgctxt "process reference"
 msgid "Procurement allocations, assessments and plan revision in force"
@@ -57809,8 +57809,8 @@ msgid "No record is created; the figures reviewed are captured with the next pub
 msgstr "Nenhum registro é criado; os números revisados são capturados no próximo relatório publicado."
 
 msgctxt "process reference"
-msgid "Publish the comment, health and next steps on the portfolio, program or project. GovTIC snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared."
-msgstr "Publique o comentário, a saúde e os próximos passos no portfólio, programa ou projeto. O GovTIC registra um retrato do progresso, das entregas, do trabalho em atraso, do desvio de término e dos custos, para que relatórios posteriores possam ser comparados."
+msgid "Publish the comment, health and next steps on the portfolio, program or project. iGovManager snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared."
+msgstr "Publique o comentário, a saúde e os próximos passos no portfólio, programa ou projeto. O iGovManager registra um retrato do progresso, das entregas, do trabalho em atraso, do desvio de término e dos custos, para que relatórios posteriores possam ser comparados."
 
 msgctxt "process reference"
 msgid "You are the group's named manager or its creator and hold program or portfolio management \"update\" in its unit. For a project, the project's management authority applies."
@@ -58085,8 +58085,8 @@ msgid "Original entry and correction evidence. Contract entries: contract inspec
 msgstr "Lançamento original e evidência da correção. Lançamentos de contrato: fiscalização de contratos ou gestão orçamentária \"create\" na unidade do contrato. Despesas sem contrato: gestão orçamentária \"create\" na unidade da dotação."
 
 msgctxt "process reference"
-msgid "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. GovTIC runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown."
-msgstr "Carregue o CSV em UTF-8 de empenhos, liquidações, pagamentos e estornos; ajustes só são registrados em tela. O GovTIC aplica as regras do razão a cada linha, mostra o resultado de cada uma e não grava nada. Se uma linha for rejeitada, corrija o arquivo e gere a prévia de novo. Confirme o arquivo revisado. Cada linha é gravada de novo pelas regras do razão e o arquivo só é mantido quando todas passam; caso contrário, nada é importado e os erros das linhas são exibidos."
+msgid "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown."
+msgstr "Carregue o CSV em UTF-8 de empenhos, liquidações, pagamentos e estornos; ajustes só são registrados em tela. O iGovManager aplica as regras do razão a cada linha, mostra o resultado de cada uma e não grava nada. Se uma linha for rejeitada, corrija o arquivo e gere a prévia de novo. Confirme o arquivo revisado. Cada linha é gravada de novo pelas regras do razão e o arquivo só é mantido quando todas passam; caso contrário, nada é importado e os erros das linhas são exibidos."
 
 msgctxt "process reference"
 msgid "The accounting system exported ledger entries."
@@ -58105,8 +58105,8 @@ msgid "Rows rejected"
 msgstr "Linhas rejeitadas"
 
 msgctxt "process reference"
-msgid "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. GovTIC runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again."
-msgstr "Carregue o CSV em UTF-8 de empenhos, liquidações, pagamentos e estornos; ajustes só são registrados em tela. O GovTIC aplica as regras do razão a cada linha, mostra o resultado de cada uma e não grava nada. Se uma linha for rejeitada, corrija o arquivo e gere a prévia de novo."
+msgid "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again."
+msgstr "Carregue o CSV em UTF-8 de empenhos, liquidações, pagamentos e estornos; ajustes só são registrados em tela. O iGovManager aplica as regras do razão a cada linha, mostra o resultado de cada uma e não grava nada. Se uma linha for rejeitada, corrija o arquivo e gere a prévia de novo."
 
 msgctxt "process reference"
 msgid "Financial import file. Budget management \"import\". Contract rows also need contract inspection or budget management \"create\" in the contract unit; other rows budget management \"create\" in the appropriation unit."
@@ -58217,8 +58217,8 @@ msgid "The projection no longer shows the forecast; a removed contract month adj
 msgstr "A projeção não mostra mais a previsão; um ajuste mensal de contrato removido volta a dar lugar ao valor gerado."
 
 msgctxt "process reference"
-msgid "Use recognition accrual months for accrual, payment dates for cash and expected terms for forecasts. Procurements in progress, not yet contracted or awarded, spread their allocations for the year from their expected start. Respect contract and appropriation read scopes throughout aggregates. On the finance overview, GovTIC flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term."
-msgstr "Usar os meses de competência da liquidação para a competência, as datas de pagamento para o caixa e os prazos previstos para as previsões. As contratações em andamento, ainda não contratadas nem adjudicadas, distribuem as alocações do ano a partir do início previsto. Respeitar os escopos de leitura de contratos e dotações em todos os agregados. Na visão geral financeira, o GovTIC sinaliza dotações planejadas acima do valor autorizado, contratos cuja competência prevista no ano excede o empenho e valores liquidados com pagamento em atraso após o prazo de pagamento."
+msgid "Use recognition accrual months for accrual, payment dates for cash and expected terms for forecasts. Procurements in progress, not yet contracted or awarded, spread their allocations for the year from their expected start. Respect contract and appropriation read scopes throughout aggregates. On the finance overview, iGovManager flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term."
+msgstr "Usar os meses de competência da liquidação para a competência, as datas de pagamento para o caixa e os prazos previstos para as previsões. As contratações em andamento, ainda não contratadas nem adjudicadas, distribuem as alocações do ano a partir do início previsto. Respeitar os escopos de leitura de contratos e dotações em todos os agregados. Na visão geral financeira, o iGovManager sinaliza dotações planejadas acima do valor autorizado, contratos cuja competência prevista no ano excede o empenho e valores liquidados com pagamento em atraso após o prazo de pagamento."
 
 msgctxt "process reference"
 msgid "Monthly projection and finance alerts"
@@ -58241,8 +58241,8 @@ msgid "Monthly projection by contract, expense without a contract and procuremen
 msgstr "Projeção mensal por contrato, despesa sem contrato e contratação."
 
 msgctxt "process reference"
-msgid "On the finance overview, GovTIC flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term."
-msgstr "Na visão geral financeira, o GovTIC sinaliza dotações planejadas acima do valor autorizado, contratos cuja competência prevista no ano excede o empenho e valores liquidados com pagamento em atraso após o prazo de pagamento."
+msgid "On the finance overview, iGovManager flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term."
+msgstr "Na visão geral financeira, o iGovManager sinaliza dotações planejadas acima do valor autorizado, contratos cuja competência prevista no ano excede o empenho e valores liquidados com pagamento em atraso após o prazo de pagamento."
 
 msgctxt "process reference"
 msgid "Appropriations, contract commitments and projected accrual"
@@ -58621,8 +58621,8 @@ msgid "Stays closed"
 msgstr "Permanece encerrada"
 
 msgctxt "process reference"
-msgid "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it."
-msgstr "Selecione um executor elegível usando a ação de reatribuição; um motivo opcional fica no histórico de atribuição. Atribuir a outra pessoa exige autoridade de reatribuição, ou ter iniciado o fluxo do registro a que a etapa pertence. Assumir para si uma tarefa não atribuída. O GovTIC bloqueia a tarefa e verifica a elegibilidade para a fila; uma tentativa simultânea não pode substituir quem assumiu com sucesso. Devolva a tarefa à fila de tarefas com justificativa, antes ou durante a execução; ela volta para A fazer, sem responsável, e pode ser assumida ou atribuída de novo. Seu responsável ou alguém com autoridade de reatribuição pode devolvê-la."
+msgid "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the record's flow the step belongs to. Claim an unassigned task for yourself. iGovManager locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it."
+msgstr "Selecione um executor elegível usando a ação de reatribuição; um motivo opcional fica no histórico de atribuição. Atribuir a outra pessoa exige autoridade de reatribuição, ou ter iniciado o fluxo do registro a que a etapa pertence. Assumir para si uma tarefa não atribuída. O iGovManager bloqueia a tarefa e verifica a elegibilidade para a fila; uma tentativa simultânea não pode substituir quem assumiu com sucesso. Devolva a tarefa à fila de tarefas com justificativa, antes ou durante a execução; ela volta para A fazer, sem responsável, e pode ser assumida ou atribuída de novo. Seu responsável ou alguém com autoridade de reatribuição pode devolvê-la."
 
 msgctxt "process reference"
 msgid "Check source, current state, project activation, dependencies, the project task workflow and the planning authorization gate before the task starts or completes; completion also needs its required custom fields."
@@ -62581,8 +62581,8 @@ msgid "A cancelled decision cannot be reopened or edited."
 msgstr "Uma decisão cancelada não pode ser reaberta nem editada."
 
 msgctxt "process reference"
-msgid "From the decision page, choose Register as a demand. GovTIC creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand."
-msgstr "Na página da decisão, escolha Registrar como demanda. O GovTIC cria uma demanda de planejamento na unidade da decisão com o título, o texto e o responsável da decisão, ou abre a demanda já registrada para ela; complete o que faltar na demanda."
+msgid "From the decision page, choose Register as a demand. iGovManager creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand."
+msgstr "Na página da decisão, escolha Registrar como demanda. O iGovManager cria uma demanda de planejamento na unidade da decisão com o título, o texto e o responsável da decisão, ou abre a demanda já registrada para ela; complete o que faltar na demanda."
 
 msgctxt "process reference"
 msgid "Decision needing planned ICT work"
@@ -63893,8 +63893,8 @@ msgid "The authorization limits the procurement to the approved scope; a catalog
 msgstr "A autorização limita a contratação ao escopo aprovado; um catálogo que já atende à necessidade bloqueia contratação duplicada."
 
 msgctxt "process reference"
-msgid "From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish."
-msgstr "No painel de fluxo da contratação, confirme a data-alvo, por padrão o fim da vigência do contrato que a demanda renova. Roda o processo padrão de contratação: salvo se a instituição marcar outro, o processo que a plataforma fornece na unidade raiz, cujas etapas genéricas a instituição adapta na página do processo. O GovTIC bloqueia a contratação, recusa contratação cancelada, fora da linha de unidades do processo ou com um segundo fluxo em andamento, e torna cada etapa uma tarefa real datada pela projeção, que se abre quando suas predecessoras terminam."
+msgid "From the procurement's flow panel, confirm the target date, by default the term end of the contract the demand renews. The procurement's default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. iGovManager locks the procurement, refuses a cancelled procurement, one outside the process's unit line or a second running flow, and makes every step a real task dated by the projection, each opening when its predecessors finish."
+msgstr "No painel de fluxo da contratação, confirme a data-alvo, por padrão o fim da vigência do contrato que a demanda renova. Roda o processo padrão de contratação: salvo se a instituição marcar outro, o processo que a plataforma fornece na unidade raiz, cujas etapas genéricas a instituição adapta na página do processo. O iGovManager bloqueia a contratação, recusa contratação cancelada, fora da linha de unidades do processo ou com um segundo fluxo em andamento, e torna cada etapa uma tarefa real datada pela projeção, que se abre quando suas predecessoras terminam."
 
 msgctxt "process reference"
 msgid "Flow requested for a procurement."
@@ -63929,8 +63929,8 @@ msgid "Running flow and cancellation reason; planning management update permissi
 msgstr "Fluxo em andamento e motivo do cancelamento; permissão de atualização na gestão do planejamento na unidade da demanda principal."
 
 msgctxt "process reference"
-msgid "A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. GovTIC copies the lot's classified items to the contract; every item needs a current selectable classification. Record a lot under supplier selection as failed (no acceptable bid) or deserted (no bids), or cancel an open lot of a procurement that is not concluded, with a justification."
-msgstr "Um gestor de planejamento da unidade da demanda principal, ou um gestor de contrato de uma unidade de adjudicação, escolhe um contrato ativo das unidades das demandas ou das unidades abaixo delas cujo fornecedor não esteja bloqueado e registra a justificativa e uma data de adjudicação não futura. O GovTIC copia os itens classificados do lote para o contrato; cada item precisa de classificação vigente selecionável. Registre um lote em seleção do fornecedor como fracassado (sem proposta aceitável) ou deserto (sem propostas), ou cancele um lote aberto de contratação não concluída, com justificativa."
+msgid "A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. iGovManager copies the lot's classified items to the contract; every item needs a current selectable classification. Record a lot under supplier selection as failed (no acceptable bid) or deserted (no bids), or cancel an open lot of a procurement that is not concluded, with a justification."
+msgstr "Um gestor de planejamento da unidade da demanda principal, ou um gestor de contrato de uma unidade de adjudicação, escolhe um contrato ativo das unidades das demandas ou das unidades abaixo delas cujo fornecedor não esteja bloqueado e registra a justificativa e uma data de adjudicação não futura. O iGovManager copia os itens classificados do lote para o contrato; cada item precisa de classificação vigente selecionável. Registre um lote em seleção do fornecedor como fracassado (sem proposta aceitável) ou deserto (sem propostas), ou cancele um lote aberto de contratação não concluída, com justificativa."
 
 msgctxt "process reference"
 msgid "Awarded lot or lot closed without award"
@@ -63941,8 +63941,8 @@ msgid "Procurement in supplier selection."
 msgstr "Contratação em seleção do fornecedor."
 
 msgctxt "process reference"
-msgid "A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. GovTIC copies the lot's classified items to the contract; every item needs a current selectable classification."
-msgstr "Um gestor de planejamento da unidade da demanda principal, ou um gestor de contrato de uma unidade de adjudicação, escolhe um contrato ativo das unidades das demandas ou das unidades abaixo delas cujo fornecedor não esteja bloqueado e registra a justificativa e uma data de adjudicação não futura. O GovTIC copia os itens classificados do lote para o contrato; cada item precisa de classificação vigente selecionável."
+msgid "A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. iGovManager copies the lot's classified items to the contract; every item needs a current selectable classification."
+msgstr "Um gestor de planejamento da unidade da demanda principal, ou um gestor de contrato de uma unidade de adjudicação, escolhe um contrato ativo das unidades das demandas ou das unidades abaixo delas cujo fornecedor não esteja bloqueado e registra a justificativa e uma data de adjudicação não futura. O iGovManager copia os itens classificados do lote para o contrato; cada item precisa de classificação vigente selecionável."
 
 msgctxt "process reference"
 msgid "Open lot of a procurement in supplier selection."
@@ -63973,8 +63973,8 @@ msgid "Lot outcome, justification and audit event."
 msgstr "Resultado do lote, justificativa e evento de auditoria."
 
 msgctxt "process reference"
-msgid "Change the procurement status to supplier selection. GovTIC refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails."
-msgstr "Altere a situação da contratação para seleção do fornecedor. O GovTIC recusa sem ao menos um lote, sem o estudo técnico preliminar e o termo de referência quando os documentos da contratação são exigidos, ou quando a verificação da autorização do planejamento falha."
+msgid "Change the procurement status to supplier selection. iGovManager refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails."
+msgstr "Altere a situação da contratação para seleção do fornecedor. O iGovManager recusa sem ao menos um lote, sem o estudo técnico preliminar e o termo de referência quando os documentos da contratação são exigidos, ou quando a verificação da autorização do planejamento falha."
 
 msgctxt "process reference"
 msgid "Prepared procurement with lots"
@@ -64005,8 +64005,8 @@ msgid "Lots, allocations and participating demands are frozen from supplier sele
 msgstr "Lotes, alocações e demandas participantes ficam congelados a partir da seleção do fornecedor."
 
 msgctxt "process reference"
-msgid "After each lot decision, when no lot is open and at least one was awarded, GovTIC sets the procurement to contracted, dated by the latest award."
-msgstr "Após cada decisão de lote, quando nenhum lote está aberto e ao menos um foi adjudicado, o GovTIC marca a contratação como contratada, datada pela última adjudicação."
+msgid "After each lot decision, when no lot is open and at least one was awarded, iGovManager sets the procurement to contracted, dated by the latest award."
+msgstr "Após cada decisão de lote, quando nenhum lote está aberto e ao menos um foi adjudicado, o iGovManager marca a contratação como contratada, datada pela última adjudicação."
 
 msgctxt "process reference"
 msgid "Lot outcomes of the procurement"
@@ -64061,8 +64061,8 @@ msgid "The procurement is not cancelled automatically; a planning manager decide
 msgstr "A contratação não é cancelada automaticamente; um gestor de planejamento decide."
 
 msgctxt "process reference"
-msgid "Set the procurement status to cancelled on its form. Register any remaining scope as a new procurement, which starts this process again. GovTIC cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason \"Procurement cancelled.\""
-msgstr "Altere a situação da contratação para cancelada no formulário. Registre o escopo restante como nova contratação, que inicia este processo de novo. O GovTIC cancela cada lote aberto, registrando cada um na trilha de auditoria, e cancela o fluxo em andamento da contratação e as tarefas abertas das etapas com o motivo \"Contratação cancelada.\""
+msgid "Set the procurement status to cancelled on its form. Register any remaining scope as a new procurement, which starts this process again. iGovManager cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason \"Procurement cancelled.\""
+msgstr "Altere a situação da contratação para cancelada no formulário. Registre o escopo restante como nova contratação, que inicia este processo de novo. O iGovManager cancela cada lote aberto, registrando cada um na trilha de auditoria, e cancela o fluxo em andamento da contratação e as tarefas abertas das etapas com o motivo \"Contratação cancelada.\""
 
 msgctxt "process reference"
 msgid "Procurement without awarded lots and a reason"
@@ -64105,8 +64105,8 @@ msgid "A procurement with an awarded lot cannot be cancelled."
 msgstr "Uma contratação com lote adjudicado não pode ser cancelada."
 
 msgctxt "process reference"
-msgid "GovTIC cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason \"Procurement cancelled.\""
-msgstr "O GovTIC cancela cada lote aberto, registrando cada um na trilha de auditoria, e cancela o fluxo em andamento da contratação e as tarefas abertas das etapas com o motivo \"Contratação cancelada.\""
+msgid "iGovManager cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason \"Procurement cancelled.\""
+msgstr "O iGovManager cancela cada lote aberto, registrando cada um na trilha de auditoria, e cancela o fluxo em andamento da contratação e as tarefas abertas das etapas com o motivo \"Contratação cancelada.\""
 
 msgctxt "process reference"
 msgid "Cancelled lots and flow"
@@ -64277,8 +64277,8 @@ msgid "Approved recent evaluation available for the decision."
 msgstr "Avaliação recente aprovada disponível para a decisão."
 
 msgctxt "process reference"
-msgid "From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. GovTIC refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish."
-msgstr "No painel de fluxo do contrato, confirme a data-alvo, por padrão o fim da vigência. Roda o processo padrão de renovação de contrato: salvo se a instituição marcar outro, o processo que a plataforma fornece na unidade raiz, cujas etapas genéricas a instituição adapta na página do processo. O GovTIC recusa contrato fora da linha de unidades do processo, com um segundo fluxo em andamento ou com renovação já concluída para a vigência atual, marca o contrato como em renovação ao definir a data de início da renovação e torna cada etapa uma tarefa real datada pela projeção, que se abre quando suas predecessoras terminam."
+msgid "From the contract's flow panel, confirm the target date, by default the term end. The contract renewal default process runs: unless the institution marks another one, the process the platform ships in the root unit, whose generic steps the institution adapts on the process page. iGovManager refuses a contract outside the process's unit line, a second running flow or a renewal already completed for the current contract term, marks the contract as renewing by setting its renewal start date, and makes every step a real task dated by the projection, each opening when its predecessors finish."
+msgstr "No painel de fluxo do contrato, confirme a data-alvo, por padrão o fim da vigência. Roda o processo padrão de renovação de contrato: salvo se a instituição marcar outro, o processo que a plataforma fornece na unidade raiz, cujas etapas genéricas a instituição adapta na página do processo. O iGovManager recusa contrato fora da linha de unidades do processo, com um segundo fluxo em andamento ou com renovação já concluída para a vigência atual, marca o contrato como em renovação ao definir a data de início da renovação e torna cada etapa uma tarefa real datada pela projeção, que se abre quando suas predecessoras terminam."
 
 msgctxt "process reference"
 msgid "Renew decision recorded inside the renewal window."
@@ -64377,8 +64377,8 @@ msgid "Contracts with a running renewal flow get no start alert."
 msgstr "Contratos com fluxo de renovação em andamento não recebem alerta de início."
 
 msgctxt "process reference"
-msgid "On the contract form choose Renew, Do not renew – new procurement, or Do not renew – no new procurement, and select the approved evaluation it rests on. GovTIC refuses a changed decision before the renewal window opens, Renew once the term has ended, and any decision without an approved evaluation of this contract covering the last 12 months."
-msgstr "No formulário do contrato escolha Renovar, Não renovar – nova contratação ou Não renovar – sem nova contratação e selecione a avaliação aprovada em que a decisão se apoia. O GovTIC recusa decisão alterada antes da abertura da janela de renovação, Renovar depois do fim da vigência e qualquer decisão sem avaliação aprovada deste contrato cobrindo os últimos 12 meses."
+msgid "On the contract form choose Renew, Do not renew – new procurement, or Do not renew – no new procurement, and select the approved evaluation it rests on. iGovManager refuses a changed decision before the renewal window opens, Renew once the term has ended, and any decision without an approved evaluation of this contract covering the last 12 months."
+msgstr "No formulário do contrato escolha Renovar, Não renovar – nova contratação ou Não renovar – sem nova contratação e selecione a avaliação aprovada em que a decisão se apoia. O iGovManager recusa decisão alterada antes da abertura da janela de renovação, Renovar depois do fim da vigência e qualquer decisão sem avaliação aprovada deste contrato cobrindo os últimos 12 meses."
 
 msgctxt "process reference"
 msgid "Contract term and approved evaluation"
@@ -64405,8 +64405,8 @@ msgid "Only an undecided or Renew contract gets latest-start alerts; a decision 
 msgstr "Só contratos sem decisão ou com decisão Renovar recebem alertas de último início; a decisão de não renovar sem nova contratação também suspende os alertas de vigência até o fim da vigência."
 
 msgctxt "process reference"
-msgid "A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. GovTIC refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it. From the contract, register its demand. GovTIC creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process."
-msgstr "Um gestor de contrato sem acesso ao planejamento pede aos gestores de planejamento da unidade a demanda de renovação ou de nova contratação; o pedido também está disponível após a decisão Renovar. O GovTIC recusa quando já há demanda aberta para o contrato, o planejamento já foi solicitado para esta vigência ou nenhum gestor de planejamento pode registrá-la. A partir do contrato, registre sua demanda. O GovTIC cria uma demanda de contratação cuja justificativa registra o fim da vigência, o valor atual e a decisão de renovação, envia-a para triagem, atende à solicitação ao planejamento e avisa os gestores do contrato. Uma nova contratação segue então o processo de contratação."
+msgid "A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. iGovManager refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it. From the contract, register its demand. iGovManager creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process."
+msgstr "Um gestor de contrato sem acesso ao planejamento pede aos gestores de planejamento da unidade a demanda de renovação ou de nova contratação; o pedido também está disponível após a decisão Renovar. O iGovManager recusa quando já há demanda aberta para o contrato, o planejamento já foi solicitado para esta vigência ou nenhum gestor de planejamento pode registrá-la. A partir do contrato, registre sua demanda. O iGovManager cria uma demanda de contratação cuja justificativa registra o fim da vigência, o valor atual e a decisão de renovação, envia-a para triagem, atende à solicitação ao planejamento e avisa os gestores do contrato. Uma nova contratação segue então o processo de contratação."
 
 msgctxt "process reference"
 msgid "Contract with a Renew or new-procurement decision"
@@ -64437,8 +64437,8 @@ msgid "Register the renewal or new procurement demand"
 msgstr "Registrar a demanda de renovação ou de nova contratação"
 
 msgctxt "process reference"
-msgid "A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. GovTIC refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it."
-msgstr "Um gestor de contrato sem acesso ao planejamento pede aos gestores de planejamento da unidade a demanda de renovação ou de nova contratação; o pedido também está disponível após a decisão Renovar. O GovTIC recusa quando já há demanda aberta para o contrato, o planejamento já foi solicitado para esta vigência ou nenhum gestor de planejamento pode registrá-la."
+msgid "A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. iGovManager refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it."
+msgstr "Um gestor de contrato sem acesso ao planejamento pede aos gestores de planejamento da unidade a demanda de renovação ou de nova contratação; o pedido também está disponível após a decisão Renovar. O iGovManager recusa quando já há demanda aberta para o contrato, o planejamento já foi solicitado para esta vigência ou nenhum gestor de planejamento pode registrá-la."
 
 msgctxt "process reference"
 msgid "Planning request"
@@ -64457,8 +64457,8 @@ msgid "One request per contract term."
 msgstr "Uma solicitação por vigência do contrato."
 
 msgctxt "process reference"
-msgid "From the contract, register its demand. GovTIC creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process."
-msgstr "A partir do contrato, registre sua demanda. O GovTIC cria uma demanda de contratação cuja justificativa registra o fim da vigência, o valor atual e a decisão de renovação, envia-a para triagem, atende à solicitação ao planejamento e avisa os gestores do contrato. Uma nova contratação segue então o processo de contratação."
+msgid "From the contract, register its demand. iGovManager creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process."
+msgstr "A partir do contrato, registre sua demanda. O iGovManager cria uma demanda de contratação cuja justificativa registra o fim da vigência, o valor atual e a decisão de renovação, envia-a para triagem, atende à solicitação ao planejamento e avisa os gestores do contrato. Uma nova contratação segue então o processo de contratação."
 
 msgctxt "process reference"
 msgid "Planning request received or demand needed."
@@ -64489,8 +64489,8 @@ msgid "An earlier renewal start date recorded by hand is kept."
 msgstr "Uma data de início da renovação registrada antes à mão é mantida."
 
 msgctxt "process reference"
-msgid "Record the signed addendum whose end date extends the term, from the contract's next action. When an instrument extends the term, GovTIC recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle."
-msgstr "Registre o aditivo assinado cuja data final prorroga a vigência, a partir da próxima ação do contrato. Quando um instrumento prorroga a vigência, o GovTIC recalcula vigência e valor e reinicia a decisão de renovação, sua avaliação e a data de início da renovação, para que a próxima janela comece um novo ciclo."
+msgid "Record the signed addendum whose end date extends the term, from the contract's next action. When an instrument extends the term, iGovManager recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle."
+msgstr "Registre o aditivo assinado cuja data final prorroga a vigência, a partir da próxima ação do contrato. Quando um instrumento prorroga a vigência, o iGovManager recalcula vigência e valor e reinicia a decisão de renovação, sua avaliação e a data de início da renovação, para que a próxima janela comece um novo ciclo."
 
 msgctxt "process reference"
 msgid "Signed term-extension addendum"
@@ -64529,8 +64529,8 @@ msgid "The term follows the original instrument and its addenda; administrative 
 msgstr "A vigência segue o instrumento original e seus aditivos; apostilamentos não a alteram."
 
 msgctxt "process reference"
-msgid "When an instrument extends the term, GovTIC recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle."
-msgstr "Quando um instrumento prorroga a vigência, o GovTIC recalcula vigência e valor e reinicia a decisão de renovação, sua avaliação e a data de início da renovação, para que a próxima janela comece um novo ciclo."
+msgid "When an instrument extends the term, iGovManager recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle."
+msgstr "Quando um instrumento prorroga a vigência, o iGovManager recalcula vigência e valor e reinicia a decisão de renovação, sua avaliação e a data de início da renovação, para que a próxima janela comece um novo ciclo."
 
 msgctxt "process reference"
 msgid "Addendum extends the term."
@@ -66589,8 +66589,8 @@ msgid "APPROVE or RETURN transition with notes; executor notified."
 msgstr "Transição APPROVE ou RETURN com notas; executor notificado."
 
 msgctxt "process reference"
-msgid "Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. GovTIC moves the control's next due date and completes the campaign once nothing is open."
-msgstr "A aprovação torna a avaliação imutável. Um resultado parcial ou não conforme ou um teste com falha cria o achado para o responsável pelo controle, com sua tarefa e a disposição pendente, vincula os riscos da avaliação e, quando o revisor pode coordenar achados, uma primeira ação. O GovTIC move a próxima data de vencimento do controle e conclui a campanha quando nada mais está aberto."
+msgid "Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. iGovManager moves the control's next due date and completes the campaign once nothing is open."
+msgstr "A aprovação torna a avaliação imutável. Um resultado parcial ou não conforme ou um teste com falha cria o achado para o responsável pelo controle, com sua tarefa e a disposição pendente, vincula os riscos da avaliação e, quando o revisor pode coordenar achados, uma primeira ação. O iGovManager move a próxima data de vencimento do controle e conclui a campanha quando nada mais está aberto."
 
 msgctxt "process reference"
 msgid "Immutable assessment, finding follow-up, next due date and campaign state"
@@ -67121,12 +67121,12 @@ msgid "After functional acceptance request activation for the supported external
 msgstr "Após o aceite funcional, solicitar a ativação no destino externo compatível. A instalação, por si só, não estabelece a disponibilidade. Aplicar o resultado da ativação ou desativação à disponibilidade: uma ativação confirmada torna a etapa disponível e conclui a implantação quando toda etapa obrigatória está ACEITA e nenhuma operação está pendente, registrando o evento de conclusão; uma desativação confirmada devolve a etapa a IMPLANTADA e reabre uma implantação concluída; uma falha restaura o estado anterior da etapa. Com autoridade de reversão de implantações e um motivo, solicitar a desativação de uma etapa ACEITA com ativação externa cujas versões instalada e disponível ainda correspondem a ela. Quando nenhum resultado do executor chegou no prazo ou o envio falhou, registrar se a ativação ou desativação deu certo ou falhou, com evidência."
 
 msgctxt "process reference"
-msgid "A procurement only moves forward, from planned to preparation, supplier selection, and contracted or cancelled; supplier selection may return to preparation while no lot has an outcome, and only GovTIC marks it contracted. Concluded procurements and lots are kept as history."
-msgstr "A contratação só avança, de planejada a preparação, seleção do fornecedor e contratada ou cancelada; a seleção do fornecedor pode voltar à preparação enquanto nenhum lote tiver desfecho, e só o GovTIC a marca como contratada. Contratações e lotes concluídos ficam como histórico."
+msgid "A procurement only moves forward, from planned to preparation, supplier selection, and contracted or cancelled; supplier selection may return to preparation while no lot has an outcome, and only iGovManager marks it contracted. Concluded procurements and lots are kept as history."
+msgstr "A contratação só avança, de planejada a preparação, seleção do fornecedor e contratada ou cancelada; a seleção do fornecedor pode voltar à preparação enquanto nenhum lote tiver desfecho, e só o iGovManager a marca como contratada. Contratações e lotes concluídos ficam como histórico."
 
 msgctxt "process reference"
-msgid "Change the procurement status to supplier selection. GovTIC refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned."
-msgstr "Altere a situação da contratação para seleção do fornecedor. O GovTIC recusa sem ao menos um lote, sem o estudo técnico preliminar e o termo de referência quando os documentos da contratação são exigidos, ou quando a verificação da autorização do planejamento falha. Um edital republicado pode devolver a contratação à preparação enquanto nenhum lote tiver desfecho; ela nunca volta a planejada."
+msgid "Change the procurement status to supplier selection. iGovManager refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails. A republished notice may return the procurement to preparation while no lot has an outcome; it never returns to planned."
+msgstr "Altere a situação da contratação para seleção do fornecedor. O iGovManager recusa sem ao menos um lote, sem o estudo técnico preliminar e o termo de referência quando os documentos da contratação são exigidos, ou quando a verificação da autorização do planejamento falha. Um edital republicado pode devolver a contratação à preparação enquanto nenhum lote tiver desfecho; ela nunca volta a planejada."
 
 msgid "A procurement moves forward only; cancel it to stop or register a new one."
 msgstr "A contratação só avança; cancele-a para encerrar ou registre uma nova."
@@ -67270,8 +67270,8 @@ msgid "With a reason, mark the demand ready for outcome verification once an app
 msgstr "Com motivo, marque a demanda como pronta para verificação do resultado quando uma ação de plano aprovada a cobrir, o encaminhamento ao serviço estiver concluído com evidência de transição ou o projeto da sua iniciativa existente estiver concluído; antes, toda transição operacional de suas ações aprovadas deve estar aceita."
 
 msgctxt "process reference"
-msgid "A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, GovTIC notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified."
-msgstr "Uma demanda encaminhada a uma iniciativa existente acompanha o seu projeto: o próximo passo da demanda indica o projeto e o seu gerente. Quando o projeto é concluído, o GovTIC avisa o responsável pela demanda, que a marca como pronta para verificação; quando é cancelado, a demanda volta à triagem e o seu responsável é avisado."
+msgid "A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, iGovManager notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified."
+msgstr "Uma demanda encaminhada a uma iniciativa existente acompanha o seu projeto: o próximo passo da demanda indica o projeto e o seu gerente. Quando o projeto é concluído, o iGovManager avisa o responsável pela demanda, que a marca como pronta para verificação; quando é cancelado, a demanda volta à triagem e o seu responsável é avisado."
 
 msgctxt "process reference"
 msgid "Triaged demand and its linked project"
@@ -67298,8 +67298,8 @@ msgid "The demand follows the project it was triaged to; it is never closed auto
 msgstr "A demanda acompanha o projeto ao qual foi encaminhada; ela nunca é encerrada automaticamente."
 
 msgctxt "process reference"
-msgid "When a needs collection of a cycle covering the demand's unit opens, GovTIC returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection."
-msgstr "Quando abre uma coleta de necessidades de um ciclo que cobre a unidade da demanda, o GovTIC devolve cada demanda aberta adiada à triagem e avisa os gestores de planejamento da unidade. Até lá, o próximo passo da demanda informa que ela aguarda essa coleta."
+msgid "When a needs collection of a cycle covering the demand's unit opens, iGovManager returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection."
+msgstr "Quando abre uma coleta de necessidades de um ciclo que cobre a unidade da demanda, o iGovManager devolve cada demanda aberta adiada à triagem e avisa os gestores de planejamento da unidade. Até lá, o próximo passo da demanda informa que ela aguarda essa coleta."
 
 msgctxt "process reference"
 msgid "Deferred open demand and the opened needs collection"
@@ -67776,8 +67776,8 @@ msgstr "\"%(name)s\" está pronta e expira em %(expires)s."
 msgid "This is the only time the key is shown."
 msgstr "Esta é a única vez que a chave é exibida."
 
-msgid "GovTIC keeps only a fingerprint of it. Store it in a password or secret manager; never in code, chat or tickets. If you lose it, revoke it and create a new one."
-msgstr "O GovTIC guarda apenas uma impressão digital dela. Guarde-a em um gerenciador de senhas ou de segredos; nunca em código, chat ou chamados. Se perdê-la, revogue-a e crie outra."
+msgid "iGovManager keeps only a fingerprint of it. Store it in a password or secret manager; never in code, chat or tickets. If you lose it, revoke it and create a new one."
+msgstr "O iGovManager guarda apenas uma impressão digital dela. Guarde-a em um gerenciador de senhas ou de segredos; nunca em código, chat ou chamados. Se perdê-la, revogue-a e crie outra."
 
 msgid "Copy"
 msgstr "Copiar"
@@ -67878,8 +67878,8 @@ msgstr "Revogar"
 msgid "No active MCP keys."
 msgstr "Nenhuma chave MCP ativa."
 
-msgid "Connect AI assistants such as Claude, Cursor or VS Code to GovTIC. A key acts with your permissions: whatever you cannot see or do, the assistant cannot either."
-msgstr "Conecte assistentes de IA como Claude, Cursor ou VS Code ao GovTIC. A chave age com as suas permissões: o que você não pode ver ou fazer, o assistente também não pode."
+msgid "Connect AI assistants such as Claude, Cursor or VS Code to iGovManager. A key acts with your permissions: whatever you cannot see or do, the assistant cannot either."
+msgstr "Conecte assistentes de IA como Claude, Cursor ou VS Code ao iGovManager. A chave age com as suas permissões: o que você não pode ver ou fazer, o assistente também não pode."
 
 msgid "MCP access is turned off for the organization. Ask an administrator to enable it in Settings, API and MCP access. Existing keys do not work while it is off."
 msgstr "O acesso MCP está desligado para a organização. Peça a um administrador que o ligue em Configurações, Acesso por API e MCP. As chaves existentes não funcionam enquanto ele estiver desligado."
@@ -68005,8 +68005,8 @@ msgid "Connect an AI assistant"
 msgstr "Conectar um assistente de IA"
 
 #, python-format
-msgid "\"%(name)s\" asks to use GovTIC with your permissions. The access is sent to %(host)s."
-msgstr "\"%(name)s\" pede para usar o GovTIC com as suas permissões. O acesso é enviado para %(host)s."
+msgid "\"%(name)s\" asks to use iGovManager with your permissions. The access is sent to %(host)s."
+msgstr "\"%(name)s\" pede para usar o iGovManager com as suas permissões. O acesso é enviado para %(host)s."
 
 msgid "This creates a key in My MCP keys. Revoke it there to disconnect the assistant."
 msgstr "Isto cria uma chave em Minhas chaves MCP. Revogue-a lá para desconectar o assistente."
@@ -68160,8 +68160,8 @@ msgstr "Sem desvio"
 msgid "Nothing observed yet"
 msgstr "Nada observado ainda"
 
-msgid "Every GovTIC workflow, how the platform observes it and, for those you can monitor, its health in your authorized scope."
-msgstr "Todos os fluxos GovTIC, como a plataforma os observa e, para os que você pode monitorar, sua situação no seu escopo autorizado."
+msgid "Every iGovManager workflow, how the platform observes it and, for those you can monitor, its health in your authorized scope."
+msgstr "Todos os fluxos iGovManager, como a plataforma os observa e, para os que você pode monitorar, sua situação no seu escopo autorizado."
 
 msgid "Workflow panel"
 msgstr "Painel de fluxos"
@@ -71566,8 +71566,8 @@ msgstr "Disponibilidade para projetos alterada"
 msgid "Process step"
 msgstr "Etapa de processo"
 
-msgid "Supporting GovTIC workflows (association)"
-msgstr "Fluxos do GovTIC que apoiam o processo (associação)"
+msgid "Supporting iGovManager workflows (association)"
+msgstr "Fluxos do iGovManager que apoiam o processo (associação)"
 
 msgid ""
 "Runs of the organization's processes in this project. Their steps are "
@@ -72214,8 +72214,8 @@ msgstr "Parâmetros de consulta ignorados, que não são filtros deste caminho: 
 msgid "Separate the field from its value with an operator, as in %(example)s."
 msgstr "Separe o campo do valor com um operador, como em %(example)s."
 
-msgid "{name} is larger than MCP returns ({size} KB at most); download it from GovTIC."
-msgstr "{name} é maior do que o MCP retorna ({size} KB no máximo); baixe-o no GovTIC."
+msgid "{name} is larger than MCP returns ({size} KB at most); download it from iGovManager."
+msgstr "{name} é maior do que o MCP retorna ({size} KB no máximo); baixe-o no iGovManager."
 
 msgctxt "finding status"
 msgid "Open"

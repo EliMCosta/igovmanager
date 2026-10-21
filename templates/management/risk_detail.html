@@ -1,6 +1,6 @@
 {% extends "management/base.html" %}
 {% load i18n %}
-{% load govtic static %}{% block title %}{{ risk.code }}{% endblock %}{% block content %}
+{% load igovmanager static %}{% block title %}{{ risk.code }}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ risk.code|record_code }} · {{ risk.category.display_label }}</span>

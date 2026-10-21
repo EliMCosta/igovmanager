@@ -6,7 +6,7 @@
   <bpmn:process id="Process_publication-publish" isExecutable="false">
     <bpmn:documentation>Publish the approved content as the next snapshot revision, retire the previously current snapshot, and preserve content and source integrity.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_publication_publish_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

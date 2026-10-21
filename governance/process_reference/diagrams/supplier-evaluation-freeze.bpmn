@@ -6,7 +6,7 @@
   <bpmn:process id="Process_supplier-evaluation-freeze" isExecutable="false">
     <bpmn:documentation>Retain the approved evaluation; improvement-plan completion remains an explicit subsequent action.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_supplier_evaluation_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

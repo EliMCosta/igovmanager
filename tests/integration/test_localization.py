@@ -816,7 +816,7 @@ BANNED_MSGIDS = {
     "Financial releases",
     "Update Frame",
     "Lock down the execution of this task?",
-    "Elaborated on GovTIC",
+    "Elaborated on iGovManager",
     "Use your own attribution and back-to-row actions.",
     "Change us, scopes and relationships.",
     "No fonts mapped.",
@@ -914,7 +914,7 @@ UNCATALOGUED_LITERALS = {
     # Pre-existing: Django's own validation messages and three texts without a catalog entry yet.
     "Planning team",
     "File attached",
-    "GovTIC",
+    "iGovManager",
     "Select a valid choice. That choice is not one of the available choices.",
     "Select a valid choice. %(value)s is not one of the available choices.",
     "This field is required.",

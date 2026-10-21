@@ -1,4 +1,4 @@
-{% load i18n govtic %}
+{% load i18n igovmanager %}
 {# The overview shows the posture beside its risk matrix. #}
 {% if not in_overview %}<div class="mb-4">{% include "management/_dashboard_compliance_chart.html" with chart=compliance_dashboard.chart %}</div>{% endif %}
 <div class="dashboard-kpis mb-4">

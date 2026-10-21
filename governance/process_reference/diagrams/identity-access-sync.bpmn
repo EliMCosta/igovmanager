@@ -6,7 +6,7 @@
   <bpmn:process id="Process_identity-access-sync" isExecutable="false">
     <bpmn:documentation>At each directory sign-in, map the user's groups to roles and units through the configured mapping, create missing directory assignments and remove those no longer mapped. When a position is saved, occupied or vacated, give its occupant the position's default roles in its unit and remove position-granted roles the person no longer holds.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_identity_access_sync_directory</bpmn:flowNodeRef>

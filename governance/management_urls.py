@@ -1355,7 +1355,7 @@ urlpatterns = [
         process_reference_views.catalog,
         name="process-reference-list",
         item="processes",
-        label=gettext_lazy("GovTIC workflows"),
+        label=gettext_lazy("iGovManager workflows"),
         list_destination=True,
     ),
     nav_path(
@@ -1363,14 +1363,14 @@ urlpatterns = [
         process_reference_views.snapshot_download,
         name="process-reference-snapshot",
         item="processes",
-        label=gettext_lazy("GovTIC workflows"),
+        label=gettext_lazy("iGovManager workflows"),
     ),
     nav_path(
         "portfolio/processes/reference/<slug:key>/",
         process_reference_views.detail,
         name="process-reference-detail",
         item="processes",
-        label=gettext_lazy("GovTIC workflows"),
+        label=gettext_lazy("iGovManager workflows"),
         label_source="entry.name",
     ),
     nav_path(
@@ -1378,14 +1378,14 @@ urlpatterns = [
         process_reference_views.adopt,
         name="process-reference-adopt",
         item="processes",
-        label=gettext_lazy("GovTIC workflows"),
+        label=gettext_lazy("iGovManager workflows"),
     ),
     nav_path(
         "portfolio/processes/reference/<slug:key>/diagram/",
         process_reference_views.download,
         name="process-reference-diagram",
         item="processes",
-        label=gettext_lazy("GovTIC workflows"),
+        label=gettext_lazy("iGovManager workflows"),
     ),
     nav_path(
         "portfolio/processes/monitoring/",

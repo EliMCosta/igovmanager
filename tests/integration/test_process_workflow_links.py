@@ -41,7 +41,7 @@ def test_create_and_edit_links_without_copying_workflows(client, actors, unit):
     assert process.reference_key == "" and process.reference_snapshot == {}
     assert not process.bpm_cycles.exists()
     response = client.get(response.url)
-    assert b"Supporting GovTIC workflows" in response.content
+    assert b"Supporting iGovManager workflows" in response.content
     assert reference.get("measurement-approval")["name"].encode() in response.content
     response = client.get(reverse("management:process-reference-detail", args=["measurement-approval"]))
     assert list(response.context["linked_processes"]) == [process]
@@ -136,11 +136,11 @@ def test_organizational_process_labels_are_translated(client, actors):
     client.force_login(actors[0])
     response = client.get(reverse("management:process-list"), HTTP_ACCEPT_LANGUAGE="pt-br")
     assert "Processos gerenciados" in response.content.decode()
-    assert "Fluxos do GovTIC" in response.content.decode()
+    assert "Fluxos do iGovManager" in response.content.decode()
     assert "Somente leitura" in response.content.decode()
     assert "Fluxos de trabalho da plataforma" not in response.content.decode()
     response = client.get(reverse("management:process-create"), HTTP_ACCEPT_LANGUAGE="pt-br")
-    assert "Fluxos do GovTIC que apoiam o processo" in response.content.decode()
+    assert "Fluxos do iGovManager que apoiam o processo" in response.content.decode()
 
 
 def test_platform_processes_are_automatic_grouped_and_read_only(client, actors):

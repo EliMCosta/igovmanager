@@ -1,4 +1,4 @@
-{% load i18n govtic %}
+{% load i18n igovmanager %}
 <div class="workflow-controls">
   {% if workflow.is_in_review and workflow.reviewer %}
     <span class="workflow-assignee">{% blocktranslate with person=workflow.reviewer|person_label %}Waiting for {{ person }}{% endblocktranslate %}</span>

@@ -1,4 +1,4 @@
-{% load i18n govtic %}
+{% load i18n igovmanager %}
 {% if decision_summary %}
 <section class="panel mb-4" aria-labelledby="decision-summary-heading" data-decision-summary>
   <h2 id="decision-summary-heading">{{ decision_summary.title|default:_("What you are approving") }}</h2>

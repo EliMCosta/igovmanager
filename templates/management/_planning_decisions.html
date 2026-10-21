@@ -1,4 +1,4 @@
-{% load i18n govtic %}
+{% load i18n igovmanager %}
 {% for decision in decisions %}{% if not decision_gate or decision.gate == decision_gate %}
 <article class="version-row">
   <strong>{{ decision.get_gate_display }} · {% if decision.outcome == 'RETURNED' %}{% translate "Returned" context "decision outcome" %}{% else %}{% translate "Approved" context "decision outcome" %}{% endif %}</strong>

@@ -360,7 +360,7 @@ def test_time_limit_and_titles_mid_sentence_render_in_portuguese():
     from django.template import Context, Template
 
     html = Template(
-        '{% load i18n govtic %}{{ 40 }}{% translate "% · time limit" %} · {% translate "Add" %} {{ swot|lowerfirst }}'
+        '{% load i18n igovmanager %}{{ 40 }}{% translate "% · time limit" %} · {% translate "Add" %} {{ swot|lowerfirst }}'
     ).render(Context({"swot": gettext("SWOT analysis")}))
     assert html == "40% · prazo · Adicionar análise SWOT"
 

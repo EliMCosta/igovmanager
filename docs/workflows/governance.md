@@ -4,7 +4,7 @@
 
 ## 1. Catalogs and topology
 
-Canonical nodes are maintained by signals; a closed contract's node is inactive, and a blocked supplier's node stays active (only an inactive supplier's is not). Typed relationships must remain acyclic. Graph, matrix, and impact queries use the same topology. Actors are service architects, contract managers, GovTIC, and authenticated readers.
+Canonical nodes are maintained by signals; a closed contract's node is inactive, and a blocked supplier's node stays active (only an inactive supplier's is not). Typed relationships must remain acyclic. Graph, matrix, and impact queries use the same topology. Actors are service architects, contract managers, iGovManager, and authenticated readers.
 
 Relationship types include depends on, composed of, supported by, hosted on, and supplied by. GLPI configuration items also become nodes; process/service relationships can originate in process editing. Edges require visible nodes and write authority over both endpoints, including cross-unit relationships.
 
@@ -25,7 +25,7 @@ flowchart TB
   TaskOk["Save edge and<br/>update transitive<br/>closure"]:::svc
   TaskNo["Report inconsistency<br/>and retain editing"]:::svc
   EndRel(("Graph updated"))
-  StoreC[("GovTIC<br/>nodes, edges, and<br/>transitive closure")]:::store
+  StoreC[("iGovManager<br/>nodes, edges, and<br/>transitive closure")]:::store
 
   StartA --> TaskSvc --> TaskNode
   StartB --> TaskCtr --> TaskNode
@@ -85,7 +85,7 @@ flowchart TB
   TaskApr["Approve revision"]:::user
   TaskAtv["Validate hash and content,<br/>mark APPROVED, and<br/>replace previous revision"]:::svc
   EndN(("Revision APPROVED"))
-  StoreN[("GovTIC<br/>source, content_hash,<br/>objectives or SCF mapping")]:::store
+  StoreN[("iGovManager<br/>source, content_hash,<br/>objectives or SCF mapping")]:::store
 
   StartN --> TaskInst --> TaskFonte --> GwTipo
   GwTipo -->|"Yes"| TaskOEI --> TaskSub
@@ -219,7 +219,7 @@ flowchart TB
   TaskM5["Approve measurement"]:::user
   TaskM6["Freeze measurement,<br/>target, direction, and frequency"]:::svc
   EndM(("APPROVED"))
-  StoreM[("GovTIC")]:::store
+  StoreM[("iGovManager")]:::store
 
   StartM --> TaskM1 --> TaskM2 --> TaskM3 --> GwM
   GwM -->|"Return"| TaskM4 -->|"RETURNED"| TaskM1
@@ -240,7 +240,7 @@ flowchart TB
   TaskF4["Return with reason"]:::user
   TaskF5["Approve and generate<br/>immutable calculation record"]:::user
   EndF(("APPROVED"))
-  StoreF[("GovTIC<br/>calculation record")]:::store
+  StoreF[("iGovManager<br/>calculation record")]:::store
 
   StartF --> TaskF1 --> TaskF2 --> TaskF3 --> GwF
   GwF -->|"Return"| TaskF4 -->|"RETURNED"| TaskF1
@@ -251,7 +251,7 @@ flowchart TB
 
 ## 5. Change assessment and decisions
 
-Changes are registered in GovTIC with a GLPI reference, impact snapshot, designated reviewer, return path, and implemented/failed closure. Actors are change managers, the system, and independent decision-makers.
+Changes are registered in iGovManager with a GLPI reference, impact snapshot, designated reviewer, return path, and implemented/failed closure. Actors are change managers, the system, and independent decision-makers.
 
 GLPI Change webhooks do not create assessments. Scope is editable only in DRAFT or RETURNED. Requester, assessor, and owner cannot decide their own change.
 
@@ -277,7 +277,7 @@ flowchart TB
   GwRes{"Outcome"}
   EndImpl(("IMPLEMENTED"))
   EndFail(("FAILED"))
-  StoreMud[("GovTIC<br/>impact snapshot")]:::store
+  StoreMud[("iGovManager<br/>impact snapshot")]:::store
 
   StartMud --> TaskReg --> TaskSol --> TaskBlast --> TaskConf --> TaskSnap --> TaskDec --> GwMud
   TaskSnap --- StoreMud
@@ -290,7 +290,7 @@ flowchart TB
 
 ### Release stage executors
 
-A stage runs through its executor. An automated executor is an HTTPS endpoint with a shared secret: GovTIC queues the dispatch and applies the signed callback. A manual executor has no endpoint. Starting its stage records the operation as awaiting confirmation, and people deploy outside the system. An operator with the execution permission then confirms success or failure with evidence, who performed it and when. A deployment date must fall within the authorized window. The scheduler never starts manual stages. Rollback follows the same path, and a failed manual deployment under a change policy with `automatic_rollback` creates a manual rollback that also awaits confirmation.
+A stage runs through its executor. An automated executor is an HTTPS endpoint with a shared secret: iGovManager queues the dispatch and applies the signed callback. A manual executor has no endpoint. Starting its stage records the operation as awaiting confirmation, and people deploy outside the system. An operator with the execution permission then confirms success or failure with evidence, who performed it and when. A deployment date must fall within the authorized window. The scheduler never starts manual stages. Rollback follows the same path, and a failed manual deployment under a change policy with `automatic_rollback` creates a manual rollback that also awaits confirmation.
 
 Executors are configured by holders of `operation.release_executors.manage` or of the integration configuration permission `settings.integrations.manage`, which the Administrator holds. Governance managers and service architects read executors to pick one for a stage.
 

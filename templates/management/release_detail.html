@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n govtic %}
+{% load i18n igovmanager %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 {% if kind != "documents" %}{% include "management/_catalog_version_heading.html" %}{% endif %}

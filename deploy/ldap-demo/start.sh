@@ -13,7 +13,7 @@ if ! podman inspect --type container govtic-ldap >/dev/null 2>&1 \
   podman rm -f govtic-ldap >/dev/null 2>&1 || true
   podman run -d --name govtic-ldap \
     -p 127.0.0.1:10389:389 \
-    -e LDAP_ORGANISATION='GovTIC Demo' \
+    -e LDAP_ORGANISATION='iGovManager Demo' \
     -e LDAP_DOMAIN=govtic.local \
     -e LDAP_ADMIN_PASSWORD='govtic-ldap-admin' \
     -e LDAP_TLS=false \

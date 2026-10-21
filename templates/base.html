@@ -1,5 +1,5 @@
 {% load i18n %}
-{% load static govtic i18n %}
+{% load static igovmanager i18n %}
 {% static 'img/icons.svg' as icon_sprite %}
 <!doctype html>
 {% get_current_language as current_language %}
@@ -12,7 +12,7 @@
   <title>{% block title %}{% translate "ICT governance" %}{% endblock %}</title>
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
   <script src="{% static 'js/theme.js' %}"></script>
-  <link rel="stylesheet" href="{% static 'css/govtic.css' %}">
+  <link rel="stylesheet" href="{% static 'css/igovmanager.css' %}">
   {{ locale_config|json_script:"locale-config" }}
   <script src="{% url 'javascript-catalog' %}"></script>
   <script src="{% static 'js/localization.js' %}"></script>
@@ -30,7 +30,7 @@
       <div class="page-container">
         <a {% nav_attrs 'home' base_class='public-brand flex items-center gap-2' %} href="{% url 'public:home' %}">
           {% include "_brand_mark.html" %}
-          <span><strong>{{ organization.organization_name|default:"GovTIC" }}</strong><small>{% translate "Governance and transparency" %}</small></span>
+          <span><strong>{{ organization.organization_name|default:"iGovManager" }}</strong><small>{% translate "Governance and transparency" %}</small></span>
         </a>
         <div class="public-header-tools">
           <a class="ui-button public-management-link" href="{% url 'management:index' %}" title="{% translate "Management area" %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg><span class="max-sm:sr-only">{% translate "Management area" %}</span></a>
@@ -61,7 +61,7 @@
     <div class="page-container flex flex-wrap items-center justify-between gap-4">
       <div class="footer-brand">
         {% include "_brand_mark.html" %}
-        <span><strong>{{ organization.organization_name|default:"GovTIC" }}</strong><br>{% translate "Open governance platform" %}</span>
+        <span><strong>{{ organization.organization_name|default:"iGovManager" }}</strong><br>{% translate "Open governance platform" %}</span>
       </div>
       <div class="footer-meta">
         <a href="{% url 'public:services' %}">{% translate "Service catalog" %}</a>

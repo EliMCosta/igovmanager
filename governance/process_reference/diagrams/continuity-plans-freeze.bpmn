@@ -6,7 +6,7 @@
   <bpmn:process id="Process_continuity-plans-freeze" isExecutable="false">
     <bpmn:documentation>Preserve approval evidence and the last review date; exercises can then be planned on the approved plan.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_continuity_plans_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

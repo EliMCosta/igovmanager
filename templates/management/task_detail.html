@@ -1,5 +1,5 @@
 {% extends task_dialog_base|default:"management/base.html" %}
-{% load i18n govtic static %}
+{% load i18n igovmanager static %}
 {% block title %}{{ task.display_title }}{% endblock %}
 {% block content %}
 {% if planning_link_required %}
