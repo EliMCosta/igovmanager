@@ -11,18 +11,18 @@
     <div class="detail-header-meta">
       {% if focused_plan %}<span class="ui-badge ui-tone-info">{{ focused_plan.get_kind_display|capfirst }}</span>{% endif %}
       {% if revision %}<span class="ui-badge ui-tone-{{ revision.state|status_class }}">{{ revision.get_state_display }}</span>
-      <span class="ui-chip">{% translate "Version" %} {{ revision.revision }}</span>
+      <span class="ui-chip">{% translate "Revision" %} {{ revision.revision }}</span>
       <span class="ui-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#calendar"></use></svg>{{ revision.start_date|date:"SHORT_DATE_FORMAT" }} – {{ revision.end_date|date:"SHORT_DATE_FORMAT" }}</span>
-      {% elif foundation %}<span class="ui-chip">{% translate "Preparation and diagnosis · version" %} {{ foundation.revision }} · {{ foundation.get_state_display }}</span>
+      {% elif foundation %}<span class="ui-chip">{% translate "Preparation and diagnosis · revision" %} {{ foundation.revision }} · {{ foundation.get_state_display }}</span>
       {% else %}<span class="ui-chip">{% translate "Start preparing to draw up the plan." %}</span>{% endif %}
       <span class="ui-chip">{% if focused_plan.unit %}{{ focused_plan.unit.code }}{% elif cycle.scope == 'INSTITUTIONAL' %}{% translate "Organization-wide" %}{% else %}{{ cycle.get_scope_display }}{% endif %}</span>
       <span class="ui-chip"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ cycle.owner.get_full_name|default:cycle.owner.username|initials }}</span>{{ cycle.owner.get_full_name|default:cycle.owner.username }}</span>
-      {% if linked_strategy_url %}<a class="ui-chip" href="{% scope_link %}{{ linked_strategy_url }}{% endscope_link %}">{% translate "Aligned strategy" %}: {{ revision.strategic_plan_revision.plan.code|record_code }} · {% translate "Version" %} {{ revision.strategic_plan_revision.revision }}{% if revision.strategic_plan_revision.state == 'SUPERSEDED' %} ({% translate "since superseded" %}){% endif %}</a>{% endif %}
+      {% if linked_strategy_url %}<a class="ui-chip" href="{% scope_link %}{{ linked_strategy_url }}{% endscope_link %}">{% translate "Aligned strategy" %}: {{ revision.strategic_plan_revision.plan.code|record_code }} · {% translate "Revision" %} {{ revision.strategic_plan_revision.revision }}{% if revision.strategic_plan_revision.state == 'SUPERSEDED' %} ({% translate "since superseded" %}){% endif %}</a>{% endif %}
     </div>
   </div>
   <div class="page-header-actions">
     {% if revisions|length > 1 %}<form method="get" class="flex gap-2 items-end">{% scope_fields %}{% for key,value in list_filters %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}<input type="hidden" name="tab" value="plan"><input type="hidden" name="section" value="{{ section }}">
-      <label for="planning-revision" class="sr-only">{% translate "Plan and business version" %}</label><select class="ui-select" id="planning-revision" name="revision"><option value="">{% translate "Draft or current revision" %}</option>{% for item in revisions %}<option value="{{ item.pk }}"{% if revision.pk == item.pk %} selected{% endif %}>{% translate "Version" %} {{ item.revision }} · {{ item.get_state_display }}</option>{% endfor %}</select>
+      <label for="planning-revision" class="sr-only">{% translate "Plan revision" %}</label><select class="ui-select" id="planning-revision" name="revision"><option value="">{% translate "Draft or current revision" %}</option>{% for item in revisions %}<option value="{{ item.pk }}"{% if revision.pk == item.pk %} selected{% endif %}>{% translate "Revision" %} {{ item.revision }} · {{ item.get_state_display }}</option>{% endfor %}</select>
       <button class="ui-button ui-button-secondary">{% translate "Open revision" %}</button>
     </form>{% endif %}
     <div class="flex gap-2" data-action-menu="{% translate "More cycle actions" %}">
@@ -43,9 +43,9 @@
 {% if open_draft_url %}
 <p class="ui-alert ui-alert-info">{% translate "A draft revision is in progress for this plan." %} <a href="{% scope_link %}{{ open_draft_url }}{% endscope_link %}">{% translate "Open draft revision" %}</a></p>
 {% endif %}
-{% if revision %}{% include "management/_context_help.html" with label=_("Business version") text=_("The business version identifies this revision. A suffix such as alpha or beta describes its version stage; approval status is recorded separately.") only %}{% endif %}
+{% if revision %}{% include "management/_context_help.html" with label=_("Plan revision") text=_("The revision number identifies the plan content and its approval history. A new draft replaces the current approved revision only after approval.") only %}{% endif %}
 {% if revision.predecessor_id %}
-<p class="ui-alert ui-alert-info">{% translate "Revision based on" %} {% translate "Version" %} {{ revision.predecessor.revision }} · {% translate "Changing the preparation repeats its three approvals; changing the diagnosis repeats the inventory and plan approvals. Unchanged content can reuse the previous decision." %}</p>
+<p class="ui-alert ui-alert-info">{% translate "Based on revision" %} {{ revision.predecessor.revision }} · {% translate "Changing the preparation repeats its three approvals; changing the diagnosis repeats the inventory and plan approvals. Unchanged content can reuse the previous decision." %}</p>
 {% endif %}
 <nav data-context-tabs class="ui-tabs ui-tabs-line planning-phase-tabs mb-4" aria-label="{% translate "Planning phases" %}">
   {% for key,label,url in phase_links %}{% module_link url hide %}<a class="ui-tab{% if tab == key %} active{% endif %}"{% if tab == key %} aria-current="page"{% endif %} href="{% scope_link %}{{ url }}{% endscope_link %}">{% if current_phase == key %}<strong>{{ label }}</strong>{% else %}{{ label }}{% endif %}</a>{% endmodule_link %}{% endfor %}
@@ -131,10 +131,10 @@
     <section class="panel">
       <h2>{{ plan.code|record_code }}</h2>
       {% include "management/_planning_portfolio.html" %}{% if plan.current_revision %}
-      <p>{% translate "Version" %} {{ plan.current_revision.revision }} {% translate "approved · next revision" %} {{ plan.current_revision.next_review|date:"SHORT_DATE_FORMAT" }}</p>
+      <p>{% translate "Revision" %} {{ plan.current_revision.revision }} {% translate "approved · next revision" %} {{ plan.current_revision.next_review|date:"SHORT_DATE_FORMAT" }}</p>
       {% elif plan.out_of_force %}{% include "management/_planning_out_of_force.html" %}
       {% else %}
-      <p>{% translate "No version approved." %}</p>
+      <p>{% translate "No approved revision." %}</p>
       {% endif %}{% if can_manage and foundation.state == 'READY' and not plan.has_open_revision %}
       <div class="grid grid-cols-12 gap-4" data-revision-paths>
         {% if plan.current_revision %}<div class="col-span-12 md:col-span-6">

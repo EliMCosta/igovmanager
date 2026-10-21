@@ -1,5 +1,6 @@
 {% load i18n %}
-{% if catalog_can_read %}<section class="panel mb-4"><h2>{% translate "Version availability" %}</h2>
+{% if catalog_can_read %}<section class="panel mb-4"><h2>{% translate "Availability by environment and audience" %}</h2>
+<p class="ui-hint">{% translate "A version's approval, availability and activation are recorded separately." %}</p>
 <div data-scroll-region class="ui-table-scroll">
   <table class="ui-table">
     <thead>
@@ -22,7 +23,7 @@
 </tr>
 {% empty %}
 <tr>
-  <td colspan="3">{% translate "No confirmed version availability." %}</td>
+  <td colspan="3">{% if catalog_is_guiding_document %}{% translate "No release version availability registered by environment and audience. Document revisions are listed separately below." %}{% else %}{% translate "No release version availability registered by environment and audience." %}{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody></table></div></section>{% endif %}

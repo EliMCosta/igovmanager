@@ -9,7 +9,7 @@
     <h1>{% translate "Commitments and PDCA" %}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ revision.state|status_class }}">{{ revision.get_state_display }}</span>
-      <span class="ui-chip">{% translate "Version" %} {{ revision.revision }}</span>
+      <span class="ui-chip">{% translate "Revision" %} {{ revision.revision }}</span>
       <span class="ui-chip">{% blocktranslate with start=revision.start_date|date:"SHORT_DATE_FORMAT" end=revision.end_date|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</span>
     </div>
   </div>

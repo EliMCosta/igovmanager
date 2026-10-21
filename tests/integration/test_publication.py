@@ -223,7 +223,7 @@ def test_publication_without_a_version_is_numbered_on_approval(client, contract,
     assert (snapshot.semver, snapshot.revision) == ("0.1.0-alpha.1", 1)
     client.force_login(editor)
     page = client.get(reverse("management:publication-detail", args=[publication.pk])).content.decode()
-    assert "Version 1" in page
+    assert "Editorial version 1" in page
     assert "0.1.0-alpha.1" not in page
 
 

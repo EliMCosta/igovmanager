@@ -1,17 +1,18 @@
 {% extends "management/base.html" %}
 {% load i18n %}
-{% block title %}{{ catalog_item }} · {% translate "Versions" %}{% endblock %}
+{% block title %}{{ catalog_item }} · {{ catalog_versions_label }}{% endblock %}
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ catalog_type }}</span>
     <h1>{{ catalog_item }}</h1>
   </div>
-  {% if catalog_create_url %}<div class="page-header-actions"><a class="ui-button ui-button-primary" href="{% scope_link %}{{ catalog_create_url }}{% endscope_link %}">{% translate "New version" %}</a></div>{% endif %}
+  {% if catalog_create_url %}<div class="page-header-actions"><a class="ui-button ui-button-primary" href="{% scope_link %}{{ catalog_create_url }}{% endscope_link %}">{{ catalog_create_version_label }}</a></div>{% endif %}
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_catalog_version_tabs.html" %}
-<section class="panel"><h2>{% translate "Versions" %}</h2>
+<section class="panel"><h2>{{ catalog_versions_label }}</h2>
+{% if catalog_is_guiding_document %}<p>{% translate "Release versions link a document revision to the release workflow. Approving a document revision does not create a release version automatically." %}</p>{% else %}<p>{% translate "These versions belong to the release workflow. Their approval, availability and activation are recorded separately." %}</p>{% endif %}
 <div data-scroll-region class="ui-table-scroll">
   <table class="ui-table">
     <thead>
@@ -34,7 +35,7 @@
 </tr>
 {% empty %}
 <tr>
-  <td colspan="4">{% translate "No versions yet." %}</td>
+  <td colspan="4">{% translate "No release versions registered." %}{% if catalog_is_guiding_document %} <a href="{% scope_link %}{{ catalog_overview_url }}{% endscope_link %}">{% translate "View document revisions in Overview." %}</a>{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody></table></div>

@@ -91,9 +91,10 @@
     <details class="panel">
       <summary class="text-base mb-0">{% translate "Publication history (" %}{{ publication.snapshots.count }})</summary>
       <div class="mt-4">
+        <p class="ui-hint">{% translate "Editorial versions record publications on the public portal. Their numbering is independent of document revisions and release versions." %}</p>
         {% for snapshot in publication.snapshots.all|semver_order %}
         <div class="version-row">
-          <strong>{% translate "Version" %} {{ snapshot.revision }}</strong><span>{{ snapshot.published_at|date:"SHORT_DATETIME_FORMAT" }} · {{ snapshot.approved_by|person_label }}</span>{% if snapshot.withdrawn_at %}<small>{% translate "Withdrawal in" %} {{ snapshot.withdrawn_at|date:"SHORT_DATETIME_FORMAT" }}</small>{% else %}<small class="text-success">{% translate "Current public version" %}</small>{% endif %}
+          <strong>{% translate "Editorial version" %} {{ snapshot.revision }}</strong><span>{{ snapshot.published_at|date:"SHORT_DATETIME_FORMAT" }} · {{ snapshot.approved_by|person_label }}</span>{% if snapshot.withdrawn_at %}<small>{% translate "Withdrawal in" %} {{ snapshot.withdrawn_at|date:"SHORT_DATETIME_FORMAT" }}</small>{% else %}<small class="text-success">{% translate "Current public version" %}</small>{% endif %}
         </div>
         {% empty %}
         <p>{% translate "No published version." %}</p>

@@ -483,7 +483,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     assert commitment.pk in {item.pk for item in indicator_page.context["commitments"]}
     # Revisions of the same plan read apart (IND-17).
     revision = commitment.plan_revision
-    assert f"Version {revision.revision} · {revision.get_state_display()}" in indicator_page.content.decode()
+    assert f"Revision {revision.revision} · {revision.get_state_display()}" in indicator_page.content.decode()
 
     client.force_login(outsider)
     assert (

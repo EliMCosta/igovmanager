@@ -57,7 +57,7 @@ def test_plan_deliberation_lists_differences_from_the_version_in_force(planning_
     html = client.get(reverse("management:planning-plan-decide", args=[successor.pk])).content.decode()
 
     assert "What you are approving" in html
-    assert f"Differences from version {revision.revision} in force" in html
+    assert f"Differences from revision {revision.revision} in force" in html
     # What changed in the action, old → new (R11-PLAN-03).
     from core.localization import format_date
 
@@ -72,7 +72,7 @@ def test_plan_deliberation_lists_differences_from_the_version_in_force(planning_
     # Out of force, the compared version is no longer called in force.
     m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=None)
     html = client.get(reverse("management:planning-plan-decide", args=[successor.pk])).content.decode()
-    assert f"Differences from version {revision.revision}</h3>" in html
+    assert f"Differences from revision {revision.revision}</h3>" in html
 
 
 def test_inventory_deliberation_shows_the_needs_and_returns_to_its_version(planning_case, client):

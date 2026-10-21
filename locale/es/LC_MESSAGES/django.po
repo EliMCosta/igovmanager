@@ -71650,3 +71650,84 @@ msgstr "Cerrado"
 
 msgid "Only tasks without a project can be linked to a plan action. Link the task's project to the action instead."
 msgstr "Solo las tareas sin proyecto pueden vincularse a una acción del plan. Vincule el proyecto de la tarea a la acción."
+
+msgid "Release versions"
+msgstr "Versiones para liberación"
+
+msgid "New release version"
+msgstr "Nueva versión para liberación"
+
+msgid "Release versions link a document revision to the release workflow. Approving a document revision does not create a release version automatically."
+msgstr "Las versiones para liberación vinculan una revisión documental al flujo de liberación. Aprobar una revisión documental no crea automáticamente una versión para liberación."
+
+msgid "No release versions registered."
+msgstr "Ninguna versión para liberación registrada."
+
+msgid "View document revisions in Overview."
+msgstr "Consulte las revisiones del documento en Vista general."
+
+msgid "Availability by environment and audience"
+msgstr "Disponibilidad por entorno y público"
+
+msgid "No release version availability registered by environment and audience. Document revisions are listed separately below."
+msgstr "Ninguna disponibilidad de versión para liberación registrada por entorno y público. Las revisiones del documento se enumeran por separado a continuación."
+
+msgid "A version's approval, availability and activation are recorded separately."
+msgstr "La aprobación, la disponibilidad y la activación de una versión se registran por separado."
+
+msgid "No release version availability registered by environment and audience."
+msgstr "Ninguna disponibilidad de versión para liberación registrada por entorno y público."
+
+msgid "These versions belong to the release workflow. Their approval, availability and activation are recorded separately."
+msgstr "Estas versiones pertenecen al flujo de liberación. La aprobación, la disponibilidad y la activación se registran por separado."
+
+msgid "Edit release version"
+msgstr "Editar versión para liberación"
+
+msgid "Editorial versions record publications on the public portal. Their numbering is independent of document revisions and release versions."
+msgstr "Las versiones editoriales registran las publicaciones en el portal público. Su numeración es independiente de las revisiones documentales y de las versiones para liberación."
+
+msgid "Preparation and diagnosis · revision"
+msgstr "Preparación y diagnóstico · revisión"
+
+msgid "The revision number identifies the plan content and its approval history. A new draft replaces the current approved revision only after approval."
+msgstr "El número de revisión identifica el contenido del plan y su historial de aprobación. Un nuevo borrador sustituye la revisión aprobada actual solo después de su aprobación."
+
+msgid "Based on revision"
+msgstr "Basada en la revisión"
+
+msgid "No approved revision."
+msgstr "Ninguna revisión aprobada."
+
+msgid "No revision in force until this draft is approved."
+msgstr "Ninguna revisión en vigor hasta que se apruebe este borrador."
+
+msgid "No revision in force since the strategy changed: open its draft."
+msgstr "Ninguna revisión en vigor desde el cambio de estrategia: abra su borrador."
+
+msgid "Open the revision under deliberation"
+msgstr "Abrir la revisión en deliberación"
+
+msgid "Revision %(revision)s of the work plan."
+msgstr "Revisión %(revision)s del plan de trabajo."
+
+msgid "Revision %(revision)s of the needs inventory."
+msgstr "Revisión %(revision)s del inventario de necesidades."
+
+msgid "Differences from revision %(revision)s in force"
+msgstr "Diferencias respecto a la revisión %(revision)s en vigor"
+
+msgid "Differences from revision %(revision)s"
+msgstr "Diferencias respecto a la revisión %(revision)s"
+
+msgid "Content of the first revision"
+msgstr "Contenido de la primera revisión"
+
+msgid "The plan revision identifies the approved content. The editorial version identifies its publication on this portal."
+msgstr "La revisión del plan identifica el contenido aprobado. La versión editorial identifica su publicación en este portal."
+
+msgid "Submit new response revision"
+msgstr "Enviar nueva revisión de la respuesta"
+
+msgid "Source publication date"
+msgstr "Fecha de publicación en origen"

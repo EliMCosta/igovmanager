@@ -5,7 +5,7 @@
 {% if kind != "documents" %}{% include "management/_catalog_version_heading.html" %}{% endif %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% if kind == "documents" %}{{ catalog_type }}{% elif catalog_item %}{% translate "Versions" %}{% else %}{% translate "Releases" %}{% endif %}</span>
+    <span class="page-header-eyebrow">{% if kind == "documents" %}{{ catalog_type }}{% elif catalog_item %}{{ catalog_versions_label }}{% else %}{% translate "Releases" %}{% endif %}</span>
     <h1>{{ title }}</h1>
   </div>
   <div class="page-header-actions">

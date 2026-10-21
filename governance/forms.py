@@ -2461,7 +2461,10 @@ class GuidingDocumentRevisionForm(StyledModelForm):
         },
     )
 
-    field_labels = {"file": gettext_lazy("PDF file")}
+    field_labels = {
+        "file": gettext_lazy("PDF file"),
+        "published_on": gettext_lazy("Source publication date"),
+    }
     field_descriptions = {
         "file": gettext_lazy("Select a PDF without active content, with a maximum of 20 MiB."),
     }

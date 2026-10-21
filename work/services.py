@@ -1400,8 +1400,8 @@ def mitigation_wait(task: Task, *, lock: bool = False):
     return awaiting_decision(risk) if treatment_issues(risk) else None
 
 
-def _require_mitigation_decision(task: Task) -> None:
-    if wait := mitigation_wait(task, lock=True):
+def _require_mitigation_decision(task: Task, *, lock: bool = True) -> None:
+    if wait := mitigation_wait(task, lock=lock):
         raise ValidationError(wait)
 
 
@@ -1425,12 +1425,14 @@ def prepare_task_transition(
     dependencies=None,
     grouped=None,
     authorized=False,
+    lock=True,
 ):
     """Validate and change an in-memory task; persistence belongs to the caller.
 
     ``authorized``: the caller decided that ``actor`` may make this move (a process moving the task its
     instance is about, whoever holds it): the actor's permission and executor checks give way, every rule of
-    the task's workflow stays."""
+    the task's workflow stays. ``lock=False`` is only for displaying options on a copy: execution
+    callers keep the default and validate the current mitigation decision under lock."""
     action = action.strip().casefold()
     justification = justification.strip()
     from .task_workflow import ACTIONS, resolve_target
@@ -1454,7 +1456,7 @@ def prepare_task_transition(
             authorized=authorized,
         )
         if target in {"IN_PROGRESS", "DONE"}:
-            _require_mitigation_decision(task)
+            _require_mitigation_decision(task, lock=lock)
         if target == "DONE":
             require_completion_note(task, justification)
             _require_custom_values(task)
@@ -1509,7 +1511,7 @@ def prepare_task_transition(
     cycle_start = execution_start(task)
     cycle_unstarted = execution_not_started(task)
     if action in {"start", "done"}:
-        _require_mitigation_decision(task)
+        _require_mitigation_decision(task, lock=lock)
     if action == "done":
         # The source asks what was done (a mitigation action): the note reaches its owner.
         require_completion_note(task, justification)

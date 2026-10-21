@@ -768,7 +768,7 @@ def version_edit(request, pk=None):
         request,
         "management/form.html",
         {
-            "title": gettext("Edit version") if pk else gettext("New version"),
+            "title": gettext("Edit release version") if pk else gettext("New release version"),
             "form": form,
             **(
                 {"cancel_url": detail_url("releases", release)}

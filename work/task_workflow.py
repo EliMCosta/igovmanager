@@ -242,7 +242,9 @@ def _local_transition_options(actor, task):
         reason = ""
         try:
             # A placeholder reason: whether one is needed is reported apart, in reason_required.
-            prepare_task_transition(actor=actor, task=copy.copy(task), action=action, justification="-")
+            prepare_task_transition(
+                actor=actor, task=copy.copy(task), action=action, justification="-", lock=False
+            )
         except (ValidationError, PermissionDenied) as exc:
             reason = " ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
         result.append(

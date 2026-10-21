@@ -330,12 +330,12 @@ def test_a_tactical_plan_taken_out_of_force_by_the_strategy_leads_to_its_draft(c
     # Its card and its plan tab say why and lead to the draft, not to the inventory (R9-PLAN-05).
     for tab in ("overview", "plan"):
         html = client.get(cycle_url(cycle, tab, plan=plan)).content.decode()
-        assert "No version in force since the strategy changed: open its draft." in html
+        assert "No revision in force since the strategy changed: open its draft." in html
         assert f'href="{create}?' in html and "After you approve the inventory" not in html
     # Inside the open draft, the card only says what brings the plan back (R10-PLAN-03).
     create_plan_revision(plan, manager)
     html = client.get(cycle_url(cycle, "overview", plan=plan)).content.decode()
-    assert "No version in force until this draft is approved." in html
+    assert "No revision in force until this draft is approved." in html
     assert "Open tactical draft" not in html
 
 
@@ -805,8 +805,8 @@ def test_list_shows_and_filters_the_version_in_force_beside_its_draft(client, se
         assert f"revision={approved.pk}" in strategy.current_url
         assert f"revision={draft.pk}" in strategy.working_url
     page = result.content.decode()
-    assert f"In force: approved · Version {approved.revision}" in page
-    assert f"In preparation: draft · Version {draft.revision}" in page
+    assert f"In force: approved · Revision {approved.revision}" in page
+    assert f"In preparation: draft · Revision {draft.revision}" in page
 
 
 def test_a_demand_covered_only_by_the_strategy_asks_to_detail_its_solution(separate_case):

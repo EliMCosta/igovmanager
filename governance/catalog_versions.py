@@ -65,9 +65,14 @@ def item_context(request, field, item, *, version_screen=False):
         require_modules(request, "releases")
         if not can_read:
             raise PermissionDenied
+    is_guiding_document = field == "guiding_document"
+    versions_label = gettext("Release versions")
     context = {
         "catalog_item": item,
         "catalog_type": TARGETS[field][1],
+        "catalog_is_guiding_document": is_guiding_document,
+        "catalog_versions_label": versions_label,
+        "catalog_create_version_label": gettext("New release version"),
         "catalog_overview_url": url,
         "catalog_versions_url": url + "?tab=versions",
         "catalog_tab": active,
@@ -85,7 +90,7 @@ def item_context(request, field, item, *, version_screen=False):
         request.catalog_navigation_match = resolve(url)
         request.catalog_breadcrumbs = [
             {"label": str(item), "url": url},
-            {"label": gettext("Versions"), "url": context["catalog_versions_url"]},
+            {"label": versions_label, "url": context["catalog_versions_url"]},
         ]
     if active == "versions" and not version_screen:
         versions = (

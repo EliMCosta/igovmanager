@@ -142,7 +142,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
         await area('Overview');
         const card = page.locator('section.panel').filter({has:page.getByRole('heading',{name:kind === 'STRATEGIC' ? data.code+'-STRAT' : kind === 'TACTICAL' ? data.code+'-TACT' : data.code+'-STRAT-TACT',exact:true})});
         // A plan never approved is drafted from the next action; its card offers no "Draft a new revision".
-        await expect(card.getByText('No version approved.',{exact:true})).toBeVisible();
+        await expect(card.getByText('No approved revision.',{exact:true})).toBeVisible();
         await expect(card.getByRole('link',{name:'Draft a new revision',exact:true})).toHaveCount(0);
         await link('Draft the plan');
         if (kind === 'TACTICAL') await pick('strategic_plan_revision',{index:1});

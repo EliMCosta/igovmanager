@@ -19,6 +19,10 @@ Keep generated schema files outside versioned documentation. Treat changes to pa
 
 Current verification limitation (2026-09-22): the authenticated schema endpoint returned HTTP 500 for a freshly enrolled local administrator because an `InstitutionalObjective` queryset was filtered by nonexistent `unit_id`. Command-line generation above succeeded. Use the generated file for inspection until the application defect is repaired; loading the Swagger page alone does not prove that it can load its schema. See [troubleshooting](../operations/troubleshooting.md#test-infrastructure).
 
+## Compliance evidence
+
+`POST /api/v1/management/compliance/evidence/` accepts `application/json` and form data for evidence by URL, and `multipart/form-data` for uploaded files. Supply `title`, `url` (or a multipart `file`) and exactly one parent: `assessment` or `finding_action`. Assessment evidence also accepts `description`, `test_execution`, `erl_code`, `shared_with_descendants`, `supersedes` and `valid_until`. The endpoint applies the same scope, executor, workflow and file validation for every supported content type. Invalid JSON file values return HTTP 400; files must be uploaded with multipart. See the [MCP link-evidence example](mcp.md#adding-compliance-evidence-by-link).
+
 ## Authentication and CSRF
 
 REST accepts two credentials: a browser session (below) for people, and a bearer token of a **service account** for other systems. There is no password, Basic or JWT login for the API.

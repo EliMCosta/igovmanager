@@ -2064,7 +2064,7 @@ def planning_foundation_decide(request: HttpRequest, pk, gate: str) -> HttpRespo
         "preparation" if gate == "work" else "needs",
         foundation=foundation,
     )
-    summary = {"links": [{"url": parent_url, "label": gettext("Open the version under deliberation")}]}
+    summary = {"links": [{"url": parent_url, "label": gettext("Open the revision under deliberation")}]}
     if gate == "inventory":
         from governance.services.planning_workspace import inventory_summary
 
@@ -2114,9 +2114,9 @@ def planning_foundation_decide(request: HttpRequest, pk, gate: str) -> HttpRespo
             "form": form,
             "title": gettext_lazy("Register deliberation"),
             "description": (
-                gettext("Version %(revision)s of the work plan.")
+                gettext("Revision %(revision)s of the work plan.")
                 if gate == "work"
-                else gettext("Version %(revision)s of the needs inventory.")
+                else gettext("Revision %(revision)s of the needs inventory.")
             )
             % {"revision": foundation.revision},
             "decision_summary": summary,
@@ -2362,13 +2362,13 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
         "facts": counts,
         # "In force" only while it is: a strategic approval can take it out of force (R11-PLAN-03).
         "changes_title": (
-            gettext("Differences from version %(revision)s in force")
+            gettext("Differences from revision %(revision)s in force")
             if revision.plan.current_revision_id == revision.predecessor_id
-            else gettext("Differences from version %(revision)s")
+            else gettext("Differences from revision %(revision)s")
         )
         % {"revision": revision.predecessor.revision}
         if revision.predecessor_id
-        else gettext("Content of the first version"),
+        else gettext("Content of the first revision"),
         "changes": revision_differences(revision, request.user),
         "no_changes": gettext("No action, solution or capacity changed."),
         "links": [

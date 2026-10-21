@@ -802,7 +802,7 @@
     "work/services.py#create_task": "b4e00838038aa5e21fcc4070558c409fd2f5f7998adf8c866f4691fe435b2b6b",
     "work/services.py#emit_deadline_alerts": "27f8f4f651c476cbf4dfd238b5e47d2ad1b1b4ef01ab6948f03624e8b66449d9",
     "work/services.py#log_time": "7f3a32ec18ecc480f3be91a8e611b0bcd3582e566e2f0fc7aec5e6b512ea54e7",
-    "work/services.py#prepare_task_transition": "f9ad3311e69a83881104d0c6b824ebde9447442a542c4847887add12217c985a",
+    "work/services.py#prepare_task_transition": "d8d8e37f93dd004e0e8ff3eae88293b624521f79ab348dff2c427246e6f2ce69",
     "work/services.py#return_task_to_pool": "79363232037bc564f27fab396b9c9daab3a4d50582f49c7c195051f9e1c707aa",
     "work/services.py#toggle_checklist_item": "76cb8ba739096e429a06244761b1102792f03337299493334aa491fd4c2d0f79",
     "work/services.py#transition_task": "7dbacdeea5c412b5a3bdcbe6990d342fe88b3ebc998ec59f297cf95547c0431d",

@@ -72219,3 +72219,84 @@ msgstr "Encerrado"
 
 msgid "Only tasks without a project can be linked to a plan action. Link the task's project to the action instead."
 msgstr "Só tarefas sem projeto podem ser vinculadas a uma ação do plano. Vincule o projeto da tarefa à ação."
+
+msgid "Release versions"
+msgstr "Versões para liberação"
+
+msgid "New release version"
+msgstr "Nova versão para liberação"
+
+msgid "Release versions link a document revision to the release workflow. Approving a document revision does not create a release version automatically."
+msgstr "As versões para liberação vinculam uma revisão documental ao fluxo de liberação. Aprovar uma revisão documental não cria automaticamente uma versão para liberação."
+
+msgid "No release versions registered."
+msgstr "Nenhuma versão para liberação cadastrada."
+
+msgid "View document revisions in Overview."
+msgstr "Consulte as revisões do documento na Visão geral."
+
+msgid "Availability by environment and audience"
+msgstr "Disponibilidade por ambiente e público"
+
+msgid "No release version availability registered by environment and audience. Document revisions are listed separately below."
+msgstr "Nenhuma disponibilização de versão para liberação registrada por ambiente e público. As revisões do documento são listadas separadamente abaixo."
+
+msgid "A version's approval, availability and activation are recorded separately."
+msgstr "A aprovação, a disponibilidade e a ativação de uma versão são registradas separadamente."
+
+msgid "No release version availability registered by environment and audience."
+msgstr "Nenhuma disponibilização de versão para liberação registrada por ambiente e público."
+
+msgid "These versions belong to the release workflow. Their approval, availability and activation are recorded separately."
+msgstr "Estas versões pertencem ao fluxo de liberação. A aprovação, a disponibilidade e a ativação são registradas separadamente."
+
+msgid "Edit release version"
+msgstr "Editar versão para liberação"
+
+msgid "Editorial versions record publications on the public portal. Their numbering is independent of document revisions and release versions."
+msgstr "As versões editoriais registram as publicações no portal público. Sua numeração é independente das revisões documentais e das versões para liberação."
+
+msgid "Preparation and diagnosis · revision"
+msgstr "Preparação e diagnóstico · revisão"
+
+msgid "The revision number identifies the plan content and its approval history. A new draft replaces the current approved revision only after approval."
+msgstr "O número da revisão identifica o conteúdo do plano e seu histórico de aprovação. Um novo rascunho substitui a revisão aprovada atual somente após sua aprovação."
+
+msgid "Based on revision"
+msgstr "Baseada na revisão"
+
+msgid "No approved revision."
+msgstr "Nenhuma revisão aprovada."
+
+msgid "No revision in force until this draft is approved."
+msgstr "Nenhuma revisão em vigor até a aprovação deste rascunho."
+
+msgid "No revision in force since the strategy changed: open its draft."
+msgstr "Nenhuma revisão em vigor desde a alteração da estratégia: abra o rascunho."
+
+msgid "Open the revision under deliberation"
+msgstr "Abrir a revisão em deliberação"
+
+msgid "Revision %(revision)s of the work plan."
+msgstr "Revisão %(revision)s do plano de trabalho."
+
+msgid "Revision %(revision)s of the needs inventory."
+msgstr "Revisão %(revision)s do inventário de necessidades."
+
+msgid "Differences from revision %(revision)s in force"
+msgstr "Diferenças em relação à revisão %(revision)s em vigor"
+
+msgid "Differences from revision %(revision)s"
+msgstr "Diferenças em relação à revisão %(revision)s"
+
+msgid "Content of the first revision"
+msgstr "Conteúdo da primeira revisão"
+
+msgid "The plan revision identifies the approved content. The editorial version identifies its publication on this portal."
+msgstr "A revisão do plano identifica o conteúdo aprovado. A versão editorial identifica sua publicação neste portal."
+
+msgid "Submit new response revision"
+msgstr "Submeter nova revisão da resposta"
+
+msgid "Source publication date"
+msgstr "Data de publicação na origem"
