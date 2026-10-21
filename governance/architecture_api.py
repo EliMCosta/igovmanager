@@ -6,7 +6,9 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import decorators, mixins, permissions, response, serializers, viewsets
 
+from core.unit_scope import authorization_only
 from governance import models as m
+from governance.architecture_views import check_read, graph_data, matrices_data
 from governance.planning_value_api import run
 from governance.scoped_serializers import redact_relations, scope_relation_fields
 from governance.services import architecture as arch
@@ -267,3 +269,103 @@ class PlanningOperationalHandoverViewSet(RecordViewSet):
     def accept(self, request, pk=None):
         item = run(assurance.accept_handover, request.user, self.get_object())
         return response.Response(self.get_serializer(item).data)
+
+
+class ArchitectureRead(permissions.BasePermission):
+    """The read check of the architecture graph and matrices pages (architecture_views.check_read)."""
+
+    def has_permission(self, request, view):
+        if not (request.user and request.user.is_authenticated):
+            return False
+        check_read(request.user)
+        return True
+
+
+def element_ref(element):
+    return {"id": str(element.pk), "title": element.title, "kind": element.kind}
+
+
+def relation_row(relation):
+    return {
+        "id": str(relation.pk),
+        "source": element_ref(relation.source),
+        "kind": relation.kind,
+        "kind_label": relation.get_kind_display(),
+        "target": element_ref(relation.target),
+    }
+
+
+class ArchitectureGraphViewSet(viewsets.ViewSet):
+    """The verified enterprise graph of the matrices page: nodes and edges, as the page draws them."""
+
+    permission_classes = [ArchitectureRead]
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    def list(self, request):
+        # The page applies no analysis scope, only the reader's authorization.
+        with authorization_only(request.user):
+            return response.Response(graph_data(request.user))
+
+
+class ArchitectureMatricesViewSet(viewsets.ViewSet):
+    """The tables of the matrices page: hierarchy, coverage, data flows, overlaps and relationships."""
+
+    permission_classes = [ArchitectureRead]
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    def list(self, request):
+        with authorization_only(request.user):
+            data = matrices_data(request.user)
+            relations = list(data["relations"])
+        coverage = {
+            key: [
+                {
+                    "capability": {
+                        **element_ref(row["capability"]),
+                        "authoritative_source": row["capability"].authoritative_source,
+                    },
+                    "process": element_ref(row["process"]),
+                    "resources": [element_ref(item) for item in row["resources"]],
+                }
+                for row in data[key]
+            ]
+            for key in ("coverage", "public_services")
+        }
+        return response.Response(
+            {
+                "pending": data["repository"]["pending"],
+                "elements": [
+                    {
+                        **element_ref(element),
+                        "kind_label": element.get_kind_display(),
+                        "parent": (
+                            element_ref(element.visible_parent)
+                            if isinstance(element.visible_parent, m.ArchitectureElement)
+                            else None
+                        ),
+                        # The page names a parent outside the reader's scope only as "Restricted".
+                        "parent_restricted": bool(element.parent_id)
+                        and not isinstance(element.visible_parent, m.ArchitectureElement),
+                    }
+                    for element in data["elements"]
+                ],
+                **coverage,
+                "data_flows": [relation_row(row) for row in data["data_flows"]],
+                "duplicates": [
+                    {
+                        "process": element_ref(row["process"]),
+                        "resources": [element_ref(item) for item in row["resources"]],
+                    }
+                    for row in data["duplicates"]
+                ],
+                "relations": [
+                    {
+                        **relation_row(row),
+                        "rationale": row.rationale,
+                        "state": row.state,
+                        "state_label": row.get_state_display(),
+                    }
+                    for row in relations
+                ],
+            }
+        )

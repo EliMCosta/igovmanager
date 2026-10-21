@@ -16,6 +16,8 @@ API_MODULES = {
             "ArchitectureSnapshotViewSet",
             "ArchitectureScenarioViewSet",
             "ArchitectureTransitionViewSet",
+            "ArchitectureGraphViewSet",
+            "ArchitectureMatricesViewSet",
         )
     },
     "governance.architecture_api.PlanningProcurementAllocationViewSet": (
@@ -146,6 +148,7 @@ API_MODULES = {
     "governance.api.ReferenceValueViewSet": (),
     "governance.api.TopologyNodeViewSet": ("topology",),
     "governance.api.TopologyEdgeViewSet": ("topology",),
+    "governance.topology_api.TopologyMatrixViewSet": ("topology",),
     "governance.api.PublicationViewSet": ("publications-register",),
     "governance.api.ImportBatchViewSet": ("imports",),
     "governance.api.PlanningNeedDispositionViewSet": ("planning-cycles",),

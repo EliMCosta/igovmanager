@@ -1,6 +1,5 @@
 from core.api import Router
 from governance import acquisition_api, architecture_api
-from governance.operations_api import AuditEventViewSet
 from governance.api import (
     AccessRoleViewSet,
     ApplicationViewSet,
@@ -92,6 +91,7 @@ from governance.grc_api import (
     RiskProgramViewSet,
     RiskReferralViewSet,
 )
+from governance.operations_api import AuditEventViewSet
 from governance.pdca_api import (
     PlanningAnnexViewSet,
     PlanningAuthorizationViewSet,
@@ -103,6 +103,7 @@ from governance.pdca_api import (
 )
 from governance.planning_value_api import VIEWSETS as VALUE_VIEWSETS
 from governance.service_management_api import VIEWSETS
+from governance.topology_api import TopologyMatrixViewSet
 
 router = Router()
 router.include_root_view = False
@@ -131,6 +132,12 @@ for architecture_route, architecture_view, architecture_basename in (
         "governance/architecture/transitions",
         architecture_api.ArchitectureTransitionViewSet,
         "architecture-transitions",
+    ),
+    ("governance/architecture/graph", architecture_api.ArchitectureGraphViewSet, "architecture-graph"),
+    (
+        "governance/architecture/matrices",
+        architecture_api.ArchitectureMatricesViewSet,
+        "architecture-matrices",
     ),
     (
         "management/planning/solution-assessments",
@@ -290,6 +297,7 @@ router.register("settings/units", OrganizationUnitViewSet)
 router.register("settings/job-positions", JobPositionViewSet)
 router.register("settings/lists", ReferenceValueViewSet)
 router.register("management/topology/inventory", TopologyNodeViewSet)
+router.register("management/topology/matrix", TopologyMatrixViewSet, basename="topology-matrix")
 router.register("management/topology/relationships", TopologyEdgeViewSet)
 router.register("operation/publications", PublicationViewSet)
 router.register("operation/imports", ImportBatchViewSet)

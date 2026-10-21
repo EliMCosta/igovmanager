@@ -240,25 +240,25 @@ def topology_graph(request: HttpRequest, pk) -> JsonResponse:
     return JsonResponse(graph_payload(node, max_depth=depth, visible_nodes=nodes))
 
 
+def filter_topology_matrix(user, params) -> tuple[dict, dict]:
+    """The consumer x dependency matrix as its page builds it; the page and its API share it."""
+    filters = {
+        "consumer_query": params.get("consumer", "").strip(),
+        "dependency_query": params.get("dependency", "").strip(),
+        "dependency_kind": params.get("kind", "").strip(),
+    }
+    return dependency_matrix(scoped_topology_nodes(user), **filters), filters
+
+
 @login_required
 def topology_matrix(request: HttpRequest) -> HttpResponse:
-    consumer_query = request.GET.get("consumer", "").strip()
-    dependency_query = request.GET.get("dependency", "").strip()
-    dependency_kind = request.GET.get("kind", "").strip()
-    matrix = dependency_matrix(
-        scoped_topology_nodes(request.user),
-        consumer_query=consumer_query,
-        dependency_query=dependency_query,
-        dependency_kind=dependency_kind,
-    )
+    matrix, filters = filter_topology_matrix(request.user, request.GET)
     return render(
         request,
         "management/topology_matrix.html",
         {
             "matrix": matrix,
-            "consumer_query": consumer_query,
-            "dependency_query": dependency_query,
-            "dependency_kind": dependency_kind,
+            **filters,
             "dependency_kinds": (
                 (NodeKind.CI, gettext("Configuration item")),
                 (NodeKind.CONTRACT, gettext("Contract")),

@@ -463,14 +463,13 @@ def import_records(request):
     )
 
 
-@login_required
-def matrices(request):
-    check_read(request.user)
-    repository = service.repository(request.user)
+def matrices_data(actor):
+    """What the matrices page renders, in the actor's scope; the page and its API share it."""
+    repository = service.repository(actor)
     relations = [
         row
         for row in service.with_definitions(
-            service.visible(request.user, m.ArchitectureRelation).filter(state="VERIFIED")
+            service.visible(actor, m.ArchitectureRelation).filter(state="VERIFIED")
         )
         if service.is_current(row)
     ]
@@ -494,7 +493,7 @@ def matrices(request):
         if row.kind == "SUPPORTED_BY" and len(supported[row.source_id]) > 1
     ]
     duplicates = list({row["process"].pk: row for row in duplicates}.values())
-    elements = list(service.visible(request.user, m.ArchitectureElement).select_related("parent"))
+    elements = list(service.visible(actor, m.ArchitectureElement).select_related("parent"))
     visible_ids = {element.pk for element in elements}
     for element in elements:
         element.visible_parent = (
@@ -502,57 +501,59 @@ def matrices(request):
             if element.parent_id in visible_ids
             else (_("Restricted") if element.parent_id else "")
         )
+    return {
+        "repository": repository,
+        "coverage": coverage,
+        "public_services": public_services,
+        "duplicates": duplicates,
+        "data_flows": [row for row in relations if row.kind in {"USES", "PRODUCES"}],
+        "relations": service.visible(actor, m.ArchitectureRelation).select_related("source", "target"),
+        "elements": elements,
+    }
+
+
+@login_required
+def matrices(request):
+    check_read(request.user)
     return render(
         request,
         "management/architecture_matrices.html",
-        {
-            "title": _("Architecture coverage and dependencies"),
-            "repository": repository,
-            "coverage": coverage,
-            "public_services": public_services,
-            "duplicates": duplicates,
-            "data_flows": [row for row in relations if row.kind in {"USES", "PRODUCES"}],
-            "relations": service.visible(request.user, m.ArchitectureRelation).select_related(
-                "source", "target"
-            ),
-            "elements": elements,
-        },
+        {"title": _("Architecture coverage and dependencies"), **matrices_data(request.user)},
     )
+
+
+def graph_data(actor):
+    """The verified graph the matrices page draws: up to 500 current elements and their current relations."""
+    rows = list(
+        service.with_definitions(service.visible(actor, m.ArchitectureElement).filter(state="VERIFIED"))[:501]
+    )
+    elements = [row for row in rows[:500] if service.is_current(row)]
+    ids = {row.pk for row in elements}
+    edges = service.with_definitions(
+        service.visible(actor, m.ArchitectureRelation).filter(
+            source_id__in=ids, target_id__in=ids, state="VERIFIED"
+        )
+    )
+    return {
+        "nodes": [{"data": {"id": str(row.pk), "label": row.title, "kind": row.kind}} for row in elements],
+        "edges": [
+            {
+                "data": {
+                    "id": str(row.pk),
+                    "source": str(row.source_id),
+                    "target": str(row.target_id),
+                    "label": row.get_kind_display(),
+                }
+            }
+            for row in edges
+            if service.is_current(row)
+        ],
+        "truncated": len(rows) > 500,
+        "scope_limited": True,
+    }
 
 
 @login_required
 def graph(request):
     check_read(request.user)
-    rows = list(
-        service.with_definitions(
-            service.visible(request.user, m.ArchitectureElement).filter(state="VERIFIED")
-        )[:501]
-    )
-    elements = [row for row in rows[:500] if service.is_current(row)]
-    ids = {row.pk for row in elements}
-    edges = service.with_definitions(
-        service.visible(request.user, m.ArchitectureRelation).filter(
-            source_id__in=ids, target_id__in=ids, state="VERIFIED"
-        )
-    )
-    return JsonResponse(
-        {
-            "nodes": [
-                {"data": {"id": str(row.pk), "label": row.title, "kind": row.kind}} for row in elements
-            ],
-            "edges": [
-                {
-                    "data": {
-                        "id": str(row.pk),
-                        "source": str(row.source_id),
-                        "target": str(row.target_id),
-                        "label": row.get_kind_display(),
-                    }
-                }
-                for row in edges
-                if service.is_current(row)
-            ],
-            "truncated": len(rows) > 500,
-            "scope_limited": True,
-        }
-    )
+    return JsonResponse(graph_data(request.user))
