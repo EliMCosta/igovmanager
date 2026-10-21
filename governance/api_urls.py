@@ -115,6 +115,7 @@ from governance.pdca_api import (
 from governance.planning_value_api import VIEWSETS as VALUE_VIEWSETS
 from governance.process_read_api import (
     ProcessConnectorViewSet,
+    ProcessExecutionViewSet,
     ProcessMonitoringViewSet,
     ProcessReferenceViewSet,
 )
@@ -207,6 +208,7 @@ router.register("portfolio/configuration-items", ConfigurationItemViewSet)
 router.register("portfolio/processes/monitoring", ProcessMonitoringViewSet, basename="process-monitoring")
 router.register("portfolio/processes/connectors", ProcessConnectorViewSet, basename="process-connector")
 router.register("portfolio/processes/reference", ProcessReferenceViewSet, basename="process-reference")
+router.register("portfolio/processes/executions", ProcessExecutionViewSet, basename="process-execution")
 router.register("portfolio/processes/instances", ProcessInstanceViewSet, basename="process-instance")
 router.register("portfolio/processes/incidents", ProcessIncidentViewSet, basename="process-incident")
 router.register("portfolio/processes", ITProcessViewSet)

@@ -418,7 +418,7 @@ def _improvement(user, key, summary, started) -> dict | None:
     }
 
 
-def _volume_page(request, key, entry):
+def _volume_data(request, key, entry) -> dict:
     start, end, form = _period(request)
     volume = monitoring.volume(monitoring.operations(request.user, key), start, end)
     counted = {tally.task for tally in monitoring.BY_PROCESS[key].tallies}
@@ -437,35 +437,29 @@ def _volume_page(request, key, entry):
         for node, count in per_activity.items()
         if count and node in nodes
     }
-    snapshot = reference.localized(reference.snapshot(key))
-    return render(
-        request,
-        "management/process_monitoring_volume.html",
-        {
-            "reference_tab": "monitoring",
-            **_catalog_access(request),
-            "monitoring_tab": "overview",
-            "counted_by_volume": True,
-            "entry": entry,
-            "key": key,
-            "volume": volume,
-            "tasks": tasks,
-            "chart": _chart(volume["series"], "count"),
-            "editor_config": {"xml": snapshot.get("xml", ""), "editable": False, "overlays": overlays},
-            "period_form": form,
-            "start": start,
-            "end": end,
-            **monitoring.freshness(),
-        },
-    )
+    return {
+        "counted_by_volume": True,
+        "entry": entry,
+        "key": key,
+        "volume": volume,
+        "tasks": tasks,
+        "chart": _chart(volume["series"], "count"),
+        "overlays": overlays,
+        "period_form": form,
+        "start": start,
+        "end": end,
+        **monitoring.freshness(),
+    }
 
 
-@monitoring_read_required
-def process(request: HttpRequest, key: str) -> HttpResponse:
+def process_data(request, key) -> tuple[dict, dict]:
+    """A monitored workflow's page data, counted by volume or by executions, for whoever reads its executions
+    (404 for an unknown key, 403 otherwise); the page and its API share it. Returns ``monitoring.source`` and
+    the data; the diagram itself is left to the page, which draws ``overlays`` on it."""
     found = _require_process(request, key)
     entry = found["entry"]
     if monitoring.counted_by_volume(key):
-        return _volume_page(request, key, entry)
+        return found, _volume_data(request, key, entry)
     start, end, form = _period(request)
     queryset = monitoring.executions(request.user, key)
     engine_scope = None
@@ -505,37 +499,52 @@ def process(request: HttpRequest, key: str) -> HttpResponse:
     }
     today = timezone.localdate()
     last_month = today.replace(day=1) - timedelta(days=1)
+    return found, {
+        "counted_by_volume": False,
+        "entry": entry,
+        "key": key,
+        "summary": summary,
+        "engine_scope": engine_scope,
+        "stays": stays,
+        # Beside the diagram, as text: its badges are not readable by everyone (R3-PROC-10).
+        "waiting": [row for row in stays if row["queue"]],
+        "series": series,
+        "completed_chart": _chart(series, "completed"),
+        "cycle_chart": _chart(series, "median", target=cycle_target),
+        "institutional": institutional,
+        "measure_choices": OperationalMeasure.choices,
+        "default_period": (last_month.replace(day=1), last_month),
+        "rework_definition": monitoring.instrumented(key).rework_definition,
+        "target_fields": target_fields,
+        "can_set_targets": monitoring.can_set_targets(request.user),
+        "improvement": _improvement(request.user, key, summary, end <= today),
+        "definition": definition,
+        "overlays": overlays,
+        "period_form": form,
+        "start": start,
+        "end": end,
+        "unobserved": monitoring.unobserved(request.user, key).count(),
+        **monitoring.freshness(),
+    }
+
+
+@monitoring_read_required
+def process(request: HttpRequest, key: str) -> HttpResponse:
+    found, data = process_data(request, key)
+    if data["counted_by_volume"]:
+        template = "management/process_monitoring_volume.html"
+        xml = reference.localized(reference.snapshot(key)).get("xml", "")
+    else:
+        template, xml = "management/process_monitoring_detail.html", found["diagram"]()
     return render(
         request,
-        "management/process_monitoring_detail.html",
+        template,
         {
             "reference_tab": "monitoring",
             **_catalog_access(request),
             "monitoring_tab": "overview",
-            "entry": entry,
-            "key": key,
-            "summary": summary,
-            "engine_scope": engine_scope,
-            "stays": stays,
-            # Beside the diagram, as text: its badges are not readable by everyone (R3-PROC-10).
-            "waiting": [row for row in stays if row["queue"]],
-            "series": series,
-            "completed_chart": _chart(series, "completed"),
-            "cycle_chart": _chart(series, "median", target=cycle_target),
-            "institutional": institutional,
-            "measure_choices": OperationalMeasure.choices,
-            "default_period": (last_month.replace(day=1), last_month),
-            "rework_definition": monitoring.instrumented(key).rework_definition,
-            "target_fields": target_fields,
-            "can_set_targets": monitoring.can_set_targets(request.user),
-            "improvement": _improvement(request.user, key, summary, end <= today),
-            "definition": definition,
-            "editor_config": {"xml": found["diagram"](), "editable": False, "overlays": overlays},
-            "period_form": form,
-            "start": start,
-            "end": end,
-            "unobserved": monitoring.unobserved(request.user, key).count(),
-            **monitoring.freshness(),
+            **data,
+            "editor_config": {"xml": xml, "editable": False, "overlays": data["overlays"]},
         },
     )
 
@@ -543,10 +552,12 @@ def process(request: HttpRequest, key: str) -> HttpResponse:
 FILTER_STATES = {state.value for state in ExecutionState}
 
 
-@monitoring_read_required
-def execution_list(request: HttpRequest, key: str) -> HttpResponse:
+def execution_list_data(request, key) -> dict:
+    """A workflow's executions filtered as its executions page filters them, newest activity first, for whoever
+    reads them (404 for an unknown or volume-counted key, 403 otherwise); the page and its API share it.
+    Returns the queryset, the applied filters, the activities a case can wait in, the engine scope (executable
+    processes), the measure drill, if any, and the activity names."""
     found = _require_process(request, key)
-    entry = found["entry"]
     if monitoring.counted_by_volume(key):
         raise Http404  # no cases to list
     queryset = monitoring.executions(request.user, key).select_related("unit")
@@ -585,15 +596,42 @@ def execution_list(request: HttpRequest, key: str) -> HttpResponse:
         # The population is computed inside the already authorized queryset.
         drill = monitoring.compute(queryset, measure, start, end, target=monitoring.targets(key).get(""))
         queryset = queryset.filter(pk__in=drill["population"])
-    page = _page(request, queryset.order_by("-last_event_at", "pk"))
+    return {
+        "entry": found["entry"],
+        "executions": queryset.order_by("-last_event_at", "pk"),
+        "filters": filters,
+        "waiting": waiting,
+        "engine_scope": engine_scope,
+        "measure": measure,
+        "drill": drill,
+        "names": names,
+    }
+
+
+def with_current_activity(executions, names):
+    """``executions`` (a page of them), each with ``current``: the name of the activity it is in now."""
     active = dict(
-        (occurrence_execution, activity)
-        for occurrence_execution, activity in ProcessExecution.objects.filter(pk__in=[e.pk for e in page])
+        ProcessExecution.objects.filter(pk__in=[execution.pk for execution in executions])
         .filter(occurrences__exited_at__isnull=True)
         .values_list("pk", "occurrences__activity")
     )
-    for execution in page:
+    for execution in executions:
         execution.current = names.get(active.get(execution.pk, ""), "")
+    return executions
+
+
+@monitoring_read_required
+def execution_list(request: HttpRequest, key: str) -> HttpResponse:
+    data = execution_list_data(request, key)
+    filters, waiting, engine_scope, drill = (
+        data["filters"],
+        data["waiting"],
+        data["engine_scope"],
+        data["drill"],
+    )
+    measure, entry = data["measure"], data["entry"]
+    page = _page(request, data["executions"])
+    with_current_activity(page, data["names"])
     controls = [
         search_filter("q", gettext("Record"), filters.get("q", "")),
         choice_filter("state", gettext("Status"), filters.get("state", ""), ExecutionState.choices),
@@ -703,8 +741,8 @@ class CorrectionForm(forms.Form):
     reason = forms.CharField(label=_("Reason"), max_length=500, widget=forms.Textarea(attrs={"rows": 2}))
 
 
-@monitoring_read_required
-def execution_detail(request: HttpRequest, pk) -> HttpResponse:
+def execution_detail_data(request, pk) -> dict:
+    """An execution's page data (404 unless the user reads it); the page and its API share it."""
     execution = _readable_execution(request.user, pk)
     found = monitoring.source(execution.process_key)
     if found is None:
@@ -728,6 +766,22 @@ def execution_detail(request: HttpRequest, pk) -> HttpResponse:
     for occurrence in occurrences:
         occurrence.name = names.get(occurrence.activity, occurrence.activity)
     can_read_audit = has_action_capability(request.user, CapabilityCode.AUDIT_VIEW, "read", unit_id="")
+    return {
+        "entry": found["entry"],
+        "key": execution.process_key,
+        "execution": execution,
+        "events": events,
+        "occurrences": occurrences,
+        "source_url": _source_url(execution),
+        "can_correct": monitoring.can_correct(request.user, execution),
+        "can_read_audit": can_read_audit,
+        "definition_changed": bool(steps)
+        and execution.definition.catalog_version != reference.catalog()["version"],
+    }
+
+
+@monitoring_read_required
+def execution_detail(request: HttpRequest, pk) -> HttpResponse:
     return render(
         request,
         "management/process_execution_detail.html",
@@ -735,17 +789,8 @@ def execution_detail(request: HttpRequest, pk) -> HttpResponse:
             "reference_tab": "monitoring",
             **_catalog_access(request),
             "monitoring_tab": "executions",
-            "entry": found["entry"],
-            "key": execution.process_key,
-            "execution": execution,
-            "events": events,
-            "occurrences": occurrences,
-            "source_url": _source_url(execution),
-            "can_correct": monitoring.can_correct(request.user, execution),
-            "can_read_audit": can_read_audit,
+            **execution_detail_data(request, pk),
             "correction_form": CorrectionForm(),
-            "definition_changed": bool(steps)
-            and execution.definition.catalog_version != reference.catalog()["version"],
         },
     )
 

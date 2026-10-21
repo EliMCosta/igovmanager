@@ -79,6 +79,7 @@ API_MODULES = {
     "governance.process_read_api.ProcessMonitoringViewSet": ("processes",),
     "governance.process_read_api.ProcessConnectorViewSet": ("processes",),
     "governance.process_read_api.ProcessReferenceViewSet": (),
+    "governance.process_read_api.ProcessExecutionViewSet": ("processes",),
     "governance.api.SupplierViewSet": ("suppliers",),
     "governance.api.ContractViewSet": ("contracts-register",),
     "governance.api.InstrumentViewSet": ("contracts-register",),
