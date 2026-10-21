@@ -1,15 +1,21 @@
-"""API for budget and finance: appropriations, movements, forecasts and expenses without a contract."""
+"""API for budget and finance: appropriations, movements, forecasts, expenses without a contract, and the
+accrual, cash and carried-over reports."""
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
-from django.utils.translation import gettext
-from rest_framework import serializers
+from django.utils.translation import gettext, gettext_lazy
+from drf_spectacular.openapi import AutoSchema
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
+from rest_framework import serializers, viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import SAFE_METHODS
+from rest_framework.response import Response
 
+from core.api import navigation_read
 from core.models import CapabilityCode
 from core.permissions import authorized_queryset, has_action_capability
 from governance.api import ScopedModelViewSet, _request_action
+from governance.management_views.finance import finance_year, readable_contracts
 from governance.models import (
     BudgetAppropriation,
     BudgetMovement,
@@ -209,3 +215,127 @@ class DirectEntryViewSet(_AppropriationScoped):
 
     def perform_destroy(self, instance):
         raise serializers.ValidationError(gettext(RECORDED_ENTRY_MESSAGE))
+
+
+# Reports: the accrual, cash and carried-over pages, answering whoever reads those pages.
+
+# The page's legend; "pending" (past month awaiting recognition) is a flag of its own.
+CELL_KIND_LABELS = {
+    "actual": gettext_lazy("actual"),
+    "override": gettext_lazy("adjusted month"),
+    "generated": gettext_lazy("forecast"),
+}
+
+
+class _ReportSchema(AutoSchema):
+    """A report is one object, though it answers its collection's list route."""
+
+    def _is_list_view(self, serializer=None) -> bool:
+        return False
+
+
+YEAR_PARAMETER = OpenApiParameter(
+    "year", int, description="Fiscal year, 2000 to 2100; the current one by default"
+)
+
+
+class ProjectionCellSerializer(serializers.Serializer):
+    month = serializers.DateField()
+    value = serializers.CharField()
+    kind = serializers.CharField(help_text="actual, override (adjusted month), generated (forecast) or empty")
+    kind_label = serializers.SerializerMethodField()
+    pending = serializers.BooleanField(help_text="Past month awaiting recognition")
+
+    def get_kind_label(self, cell) -> str:
+        return str(CELL_KIND_LABELS.get(cell["kind"], ""))
+
+
+class ProjectionRowSerializer(serializers.Serializer):
+    label = serializers.CharField()
+    contract = serializers.SerializerMethodField(help_text="The contract, when the reader can open it")
+    cells = ProjectionCellSerializer(many=True)
+    total = serializers.CharField()
+
+    def get_contract(self, row) -> str | None:
+        readable = row["group"] == "contract" and row["object"].pk in self.context["readable_contracts"]
+        return str(row["object"].pk) if readable else None
+
+
+class ProjectionGroupSerializer(serializers.Serializer):
+    group = serializers.CharField(help_text="contract, direct or pipeline")
+    label = serializers.CharField()
+    rows = ProjectionRowSerializer(many=True)
+
+
+class ProjectionSerializer(serializers.Serializer):
+    year = serializers.IntegerField()
+    basis = serializers.CharField()
+    months = serializers.ListField(child=serializers.DateField())
+    groups = ProjectionGroupSerializer(many=True)
+    totals = serializers.ListField(child=serializers.CharField())
+    cumulative = serializers.ListField(child=serializers.CharField())
+    total = serializers.CharField()
+
+
+@extend_schema_view(list=extend_schema(parameters=[YEAR_PARAMETER], responses=ProjectionSerializer))
+class FinanceAccrualViewSet(viewsets.GenericViewSet):
+    """The projected accrual budget of a fiscal year, as its page shows it."""
+
+    basis = finance.ACCRUAL
+    permission_classes = [navigation_read("finance")]
+    # The page reads every unit the reader may read: no analysis scope, no pages.
+    filter_backends = []
+    pagination_class = None
+    schema = _ReportSchema()
+
+    def list(self, request):
+        year = finance_year(request.query_params)
+        data = finance.projection(request.user, year, self.basis)
+        groups = [{"group": group, "label": label, "rows": rows} for group, label, rows in data["groups"]]
+        report = {**data, "year": year, "basis": self.basis, "groups": groups}
+        context = {"readable_contracts": readable_contracts(request.user)}
+        return Response(ProjectionSerializer(report, context=context).data)
+
+
+class FinanceCashViewSet(FinanceAccrualViewSet):
+    """The projected cash flow of a fiscal year, as its page shows it."""
+
+    basis = finance.CASH
+
+
+class CarriedOverAmountsSerializer(serializers.Serializer):
+    opening = serializers.CharField(help_text="Opening balance")
+    recognized = serializers.CharField(help_text="Of which recognized")
+    unrecognized = serializers.CharField(help_text="Of which not recognized")
+    settled = serializers.CharField(help_text="Recognized in the year")
+    paid = serializers.CharField(help_text="Paid in the year")
+    cancelled = serializers.CharField(help_text="Cancelled in the year")
+    closing = serializers.CharField(help_text="Closing balance")
+
+
+class CarriedOverRowSerializer(CarriedOverAmountsSerializer):
+    fiscal_year = serializers.IntegerField()
+    label = serializers.CharField(help_text="Contract or supplier")
+    contract = serializers.UUIDField(source="contract_id", allow_null=True)
+
+
+class CarriedOverSerializer(serializers.Serializer):
+    year = serializers.IntegerField()
+    rows = CarriedOverRowSerializer(many=True)
+    totals = CarriedOverAmountsSerializer()
+
+
+@extend_schema_view(list=extend_schema(parameters=[YEAR_PARAMETER], responses=CarriedOverSerializer))
+class FinanceCarriedOverViewSet(viewsets.GenericViewSet):
+    """Commitments of earlier fiscal years still unpaid on 1 January, as their page shows them."""
+
+    permission_classes = [navigation_read("finance")]
+    filter_backends = []
+    pagination_class = None
+    schema = _ReportSchema()
+
+    def list(self, request):
+        year = finance_year(request.query_params)
+        rows = finance.carried_over(request.user, year)
+        report = {"year": year, "rows": rows, "totals": finance.carried_over_totals(rows)}
+        return Response(CarriedOverSerializer(report).data)

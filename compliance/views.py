@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import timedelta
+from types import SimpleNamespace
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -357,23 +358,21 @@ def _external_audit_diligence_for_user(request, pk):
     )
 
 
-@compliance_access
-def effective_control_list(request: HttpRequest) -> HttpResponse:
-    from core.unit_scope import remember_collection
+def filter_effective_controls(user, params) -> tuple:
+    """The effective controls filtered as their page filters them; invalid values are dropped, not refused.
 
-    controls = ProgramControl.objects.filter(
-        baseline__current_for_programs__in=authorized_programs(request.user)
-    )
-    remember_collection(controls, "baseline__program__unit_id", "unit")
-    posture = compliance_posture(scoped_programs(request.user))
+    Returns the rows (with their result label), the posture they come from and the cleaned values. The page
+    and the API share it so they list the same controls.
+    """
+    posture = compliance_posture(scoped_programs(user))
     rows = posture["rows"]
-    query = request.GET.get("q", "").strip()
-    evaluation = request.GET.get("evaluation", "").strip()
-    result = request.GET.get("result", "").strip()
-    classification = request.GET.get("classification", "").strip()
-    source = request.GET.get("source", "").strip()
-    issue = request.GET.get("issue", "").strip()
-    maturity = request.GET.get("maturity", "").strip()
+    query = params.get("q", "").strip()
+    evaluation = params.get("evaluation", "").strip()
+    result = params.get("result", "").strip()
+    classification = params.get("classification", "").strip()
+    source = params.get("source", "").strip()
+    issue = params.get("issue", "").strip()
+    maturity = params.get("maturity", "").strip()
 
     if evaluation not in {"", "evaluated", "pending"}:
         evaluation = ""
@@ -449,6 +448,37 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
     result_labels = dict(ConformityResult.choices)
     for row in rows:
         row["result_label"] = result_labels.get(row["result"], gettext("Not evaluated"))
+    cleaned = SimpleNamespace(
+        query=query,
+        evaluation=evaluation,
+        result=result,
+        classification=classification,
+        source=source,
+        issue=issue,
+        maturity=maturity,
+        available_sources=available_sources,
+    )
+    return rows, posture, cleaned
+
+
+@compliance_access
+def effective_control_list(request: HttpRequest) -> HttpResponse:
+    from core.unit_scope import remember_collection
+
+    controls = ProgramControl.objects.filter(
+        baseline__current_for_programs__in=authorized_programs(request.user)
+    )
+    remember_collection(controls, "baseline__program__unit_id", "unit")
+    rows, posture, cleaned = filter_effective_controls(request.user, request.GET)
+    query, evaluation, result = cleaned.query, cleaned.evaluation, cleaned.result
+    classification, source, issue, maturity = (
+        cleaned.classification,
+        cleaned.source,
+        cleaned.issue,
+        cleaned.maturity,
+    )
+    available_sources = cleaned.available_sources
+    result_labels = dict(ConformityResult.choices)
     page = _page(request, rows)
     applied_filters = [
         label
@@ -530,37 +560,101 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
 @compliance_access
 def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse:
     """Open findings and diligences; with ``decisions``, the decisions waiting for the user instead."""
-    today = timezone.localdate()
-    tracking_type = request.GET.get("type", "").strip()
-    deadline = request.GET.get("deadline", "").strip()
-    query = request.GET.get("q", "").strip()
-    focus = "decision" if decisions else request.GET.get("focus", "").strip()
-    if focus == "decision" and not decisions:
+    if not decisions and request.GET.get("focus", "").strip() == "decision":
         # The decisions have their own page under the dashboard; older links keep working.
         params = request.GET.copy()
         params.pop("focus")
         return redirect(
             reverse("compliance:awaiting-decision-list") + (f"?{params.urlencode()}" if params else "")
         )
+    rows, cleaned = filter_tracking_rows(request.user, request.GET, decisions=decisions)
+    request.analysis_count_sources = cleaned.count_sources
+    query, tracking_type, deadline, focus = (
+        cleaned.query,
+        cleaned.tracking_type,
+        cleaned.deadline,
+        cleaned.focus,
+    )
+    type_labels = {
+        "finding": gettext("findings"),
+        "internal-finding": gettext("internal findings"),
+        "external-finding": gettext("external findings"),
+        "external-diligence": gettext("external audit requests"),
+    }
+    deadline_labels = {
+        "response-overdue": gettext("responses to overdue findings"),
+        "remediation-overdue": gettext("Actions for overdue findings"),
+        "diligence-overdue": gettext("overdue audit requests"),
+    }
+    applied_filters = [
+        gettext("open"),
+        *[
+            label
+            for label in [
+                gettext("awaiting my decision") if focus else None,
+                type_labels.get(tracking_type),
+                deadline_labels.get(deadline),
+                gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
+            ]
+            if label
+        ],
+    ]
+    page = _page(request, rows)
+    return render(
+        request,
+        "compliance/tracking_list.html",
+        {
+            "page": page,
+            "total": len(rows),
+            "query": query,
+            "tracking_type": tracking_type,
+            "deadline": deadline,
+            "focus": focus,
+            "type_choices": [
+                ("finding", gettext("All findings")),
+                ("internal-finding", gettext("Internal finding")),
+                ("external-finding", gettext("External finding")),
+                ("external-diligence", gettext("External audit request")),
+            ],
+            "deadline_choices": [
+                ("response-overdue", gettext("Overdue finding responses")),
+                ("remediation-overdue", gettext("Overdue finding actions")),
+                ("diligence-overdue", gettext("Overdue audit requests")),
+            ],
+            "applied_filters": applied_filters,
+        },
+    )
+
+
+def filter_tracking_rows(user, params, *, decisions: bool = False) -> tuple:
+    """The pending items as their page lists them: open findings and diligences, or with ``decisions`` the
+    decisions waiting for the user; invalid filter values are dropped, not refused.
+
+    Returns the sorted rows and the cleaned values (query, type, deadline, focus and the authorized
+    sources the analysis counts). The page and the API share it so they list the same items.
+    """
+    today = timezone.localdate()
+    tracking_type = params.get("type", "").strip()
+    deadline = params.get("deadline", "").strip()
+    query = params.get("q", "").strip()
+    focus = "decision" if decisions else ""
     allowed_types = {"", "finding", "internal-finding", "external-finding", "external-diligence"}
     allowed_deadlines = {"", "response-overdue", "remediation-overdue", "diligence-overdue"}
     if tracking_type not in allowed_types:
         tracking_type = ""
     if deadline not in allowed_deadlines:
         deadline = ""
-    if focus != "decision":
-        focus = ""
-    elif tracking_type or deadline:
+    if focus:
         # The decision list has its own rows; the finding and diligence filters do not apply.
         tracking_type = deadline = ""
 
     from core.unit_scope import authorization_only
 
-    with authorization_only(request.user):
-        authorized_findings = pending_finding_followups(scoped_findings(request.user))
-        authorized_diligences = scoped_external_audit_diligences(request.user)
+    with authorization_only(user):
+        authorized_findings = pending_finding_followups(scoped_findings(user))
+        authorized_diligences = scoped_external_audit_diligences(user)
     findings = (
-        apply_active_unit_scope(authorized_findings, request.user, "program__unit_id")
+        apply_active_unit_scope(authorized_findings, user, "program__unit_id")
         .select_related("assessment__program_control")
         .prefetch_related("responses", "risks", "related_controls", "actions")
     )
@@ -571,11 +665,11 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
             ExternalAuditDiligenceStatus.UNDER_REVIEW,
         }
     )
-    request.analysis_count_sources = [
+    count_sources = [
         (authorized_findings, "program__unit_id"),
         (authorized_diligences, "engagement__program__unit_id"),
     ]
-    diligences = apply_active_unit_scope(authorized_diligences, request.user, "engagement__program__unit_id")
+    diligences = apply_active_unit_scope(authorized_diligences, user, "engagement__program__unit_id")
     if query:
         finding_query = (
             Q(reference__icontains=query) | Q(title__icontains=query) | Q(program__code__icontains=query)
@@ -677,64 +771,19 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
             }
         )
     if focus:
-        sources = decision_sources(request.user)
-        request.analysis_count_sources = [(queryset, field) for queryset, field, _ in sources]
+        sources = decision_sources(user)
+        count_sources = [(queryset, field) for queryset, field, _ in sources]
         rows = [
             row
             for queryset, field, build in sources
-            for row in map(build, apply_active_unit_scope(queryset, request.user, field))
+            for row in map(build, apply_active_unit_scope(queryset, user, field))
             if query.casefold() in f"{row['reference']} {row['title']} {row['program'].code}".casefold()
         ]
     rows.sort(key=tracking_sort_key)
-    type_labels = {
-        "finding": gettext("findings"),
-        "internal-finding": gettext("internal findings"),
-        "external-finding": gettext("external findings"),
-        "external-diligence": gettext("external audit requests"),
-    }
-    deadline_labels = {
-        "response-overdue": gettext("responses to overdue findings"),
-        "remediation-overdue": gettext("Actions for overdue findings"),
-        "diligence-overdue": gettext("overdue audit requests"),
-    }
-    applied_filters = [
-        gettext("open"),
-        *[
-            label
-            for label in [
-                gettext("awaiting my decision") if focus else None,
-                type_labels.get(tracking_type),
-                deadline_labels.get(deadline),
-                gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
-            ]
-            if label
-        ],
-    ]
-    page = _page(request, rows)
-    return render(
-        request,
-        "compliance/tracking_list.html",
-        {
-            "page": page,
-            "total": len(rows),
-            "query": query,
-            "tracking_type": tracking_type,
-            "deadline": deadline,
-            "focus": focus,
-            "type_choices": [
-                ("finding", gettext("All findings")),
-                ("internal-finding", gettext("Internal finding")),
-                ("external-finding", gettext("External finding")),
-                ("external-diligence", gettext("External audit request")),
-            ],
-            "deadline_choices": [
-                ("response-overdue", gettext("Overdue finding responses")),
-                ("remediation-overdue", gettext("Overdue finding actions")),
-                ("diligence-overdue", gettext("Overdue audit requests")),
-            ],
-            "applied_filters": applied_filters,
-        },
+    cleaned = SimpleNamespace(
+        query=query, tracking_type=tracking_type, deadline=deadline, focus=focus, count_sources=count_sources
     )
+    return rows, cleaned
 
 
 @compliance_access

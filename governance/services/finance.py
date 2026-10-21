@@ -808,6 +808,14 @@ def carried_over(user, year: int) -> list[dict]:
     return rows
 
 
+CARRIED_OVER_AMOUNTS = ("opening", "recognized", "unrecognized", "settled", "paid", "cancelled", "closing")
+
+
+def carried_over_totals(rows) -> dict:
+    """The footer of the carried-over commitments: each amount column added up."""
+    return {key: sum((row[key] for row in rows), ZERO) for key in CARRIED_OVER_AMOUNTS}
+
+
 def early_execution_warning(entry) -> str | None:
     """A recognized obligation or payment dated before every commitment of its fiscal year for the same payee is
     recorded (a regularization), but the monthly views then show it before what it executes."""

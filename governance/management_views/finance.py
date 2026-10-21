@@ -49,8 +49,9 @@ BUDGET = CapabilityCode.BUDGET_MANAGE
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-def _year(request: HttpRequest) -> int:
-    value = request.GET.get("year", "")
+def finance_year(params) -> int:
+    """The fiscal year a finance page reads: ?year= from 2000 to 2100, otherwise the current one."""
+    value = params.get("year", "")
     return (
         int(value)
         if value.isascii() and value.isdigit() and 2000 <= int(value) <= 2100
@@ -76,7 +77,7 @@ def _context(request, year: int, tab: str, **extra) -> dict:
     return {"year": year, "finance_tab": tab, "year_choices": _year_choices(request.user, year), **extra}
 
 
-def _readable_contracts(user) -> set:
+def readable_contracts(user) -> set:
     """Contracts the user can open: finance readers see more entries than contract_detail lets them open."""
     return set(scope_queryset(Contract.objects.all(), user).values_list("pk", flat=True))
 
@@ -92,7 +93,7 @@ def _safe_next(request, fallback: str) -> str:
 
 @navigation_read_required("finance")
 def overview(request: HttpRequest) -> HttpResponse:
-    year = _year(request)
+    year = finance_year(request.GET)
     rows = finance.appropriation_rows(finance.appropriations_for(request.user).filter(fiscal_year=year))
     # Contract entries recorded without an appropriation stay out of the rows above.
     unassigned = finance.entries_for(request.user).filter(fiscal_year=year, appropriation__isnull=True)
@@ -113,7 +114,7 @@ def overview(request: HttpRequest) -> HttpResponse:
             "overview",
             totals=finance.position_totals(rows),
             alerts=finance.alerts(request.user, year),
-            readable_contract_ids=_readable_contracts(request.user),
+            readable_contract_ids=readable_contracts(request.user),
             has_appropriations=bool(rows),
             without_appropriation=without_appropriation if any(without_appropriation.values()) else None,
         ),
@@ -125,7 +126,7 @@ APPROPRIATION_SORT_FIELDS = {"code": "code", "name": "name", "unit": "unit__code
 
 @navigation_read_required("finance")
 def appropriation_list(request: HttpRequest) -> HttpResponse:
-    year = _year(request)
+    year = finance_year(request.GET)
     query = request.GET.get("q", "").strip()
     appropriations = finance.appropriations_for(request.user).filter(fiscal_year=year)
     if query:
@@ -211,7 +212,7 @@ def appropriation_edit(request: HttpRequest, pk=None) -> HttpResponse:
     if not _can(request.user, action):
         raise PermissionDenied
     form = BudgetAppropriationForm(
-        request.POST or None, instance=appropriation, initial={"fiscal_year": _year(request)}
+        request.POST or None, instance=appropriation, initial={"fiscal_year": finance_year(request.GET)}
     )
     _limit_form_units(form, request.user, BUDGET, action=action)
     if request.method == "POST" and form.is_valid():
@@ -270,7 +271,7 @@ def movement_create(request: HttpRequest, pk) -> HttpResponse:
 def export_appropriations(request: HttpRequest) -> HttpResponse:
     if not _can(request.user, "export"):
         raise PermissionDenied
-    year = _year(request)
+    year = finance_year(request.GET)
     rows = finance.appropriation_rows(
         finance.appropriations_for(request.user, "export").filter(fiscal_year=year)
     )
@@ -432,7 +433,7 @@ def entry_list(request: HttpRequest) -> HttpResponse:
             int(year) if year.isascii() and year.isdigit() else current,
             "entries",
             page=page,
-            readable_contract_ids=_readable_contracts(request.user),
+            readable_contract_ids=readable_contracts(request.user),
             hidden_action_ids=hidden_action_ids(request.user),
             can_create=_can(request.user, "create"),
             can_update=_can(request.user, "update"),
@@ -535,7 +536,7 @@ def entry_import(request: HttpRequest) -> HttpResponse:
 
 @navigation_read_required("finance")
 def projection(request: HttpRequest, basis: str) -> HttpResponse:
-    year = _year(request)
+    year = finance_year(request.GET)
     return render(
         request,
         "management/finance_projection.html",
@@ -546,7 +547,7 @@ def projection(request: HttpRequest, basis: str) -> HttpResponse:
             basis=basis,
             data=finance.projection(request.user, year, basis),
             current_month=finance.current_month(),
-            readable_contract_ids=_readable_contracts(request.user),
+            readable_contract_ids=readable_contracts(request.user),
             payment_term=finance.organization_settings().payment_term_days,
             # Adjusting a month creates its forecast.
             can_adjust=_can(request.user, "create"),
@@ -559,7 +560,7 @@ def projection(request: HttpRequest, basis: str) -> HttpResponse:
 def export_projection(request: HttpRequest) -> HttpResponse:
     if not _can(request.user, "export"):
         raise PermissionDenied
-    year = _year(request)
+    year = finance_year(request.GET)
     basis = finance.CASH if request.GET.get("basis") == finance.CASH else finance.ACCRUAL
     # The rows the user may export, not only read, as the other finance exports do.
     data = finance.projection(request.user, year, basis, "export")
@@ -618,9 +619,8 @@ def _projection_units(rows) -> list[str]:
 
 @navigation_read_required("finance")
 def carryover(request: HttpRequest) -> HttpResponse:
-    year = _year(request)
+    year = finance_year(request.GET)
     rows = finance.carried_over(request.user, year)
-    keys = ("opening", "recognized", "unrecognized", "settled", "paid", "cancelled", "closing")
     return render(
         request,
         "management/finance_carryover.html",
@@ -629,7 +629,7 @@ def carryover(request: HttpRequest) -> HttpResponse:
             year,
             "carryover",
             rows=rows,
-            totals={key: sum((row[key] for row in rows), finance.ZERO) for key in keys},
+            totals=finance.carried_over_totals(rows),
         ),
     )
 
@@ -728,7 +728,7 @@ def contract_schedule_context(request: HttpRequest, contract: Contract) -> dict 
     """The contract detail's monthly schedule, for readers of budget and finance while the module is on."""
     if not availability_for_request(request).enabled("finance"):
         return None
-    year = _year(request)
+    year = finance_year(request.GET)
     schedule = finance.contract_finance(contract, request.user, year)
     if schedule is None:
         return None

@@ -255,8 +255,8 @@ def _guiding_document_for_user(request, pk, *, action=None):
     return get_object_or_404(_scoped_guiding_document_records(queryset, request.user), pk=pk)
 
 
-@login_required
-def control_search(request: HttpRequest) -> HttpResponse:
+def can_search_controls(request) -> bool:
+    """Who reads the control search: compliance readers, or guiding-document readers, with their module on."""
     available = availability_for_request(request)
     compliance_read = available.enabled("compliance") and can_access_compliance(request.user)
     document_read = available.enabled("guiding_documents") and has_action_capability(
@@ -264,21 +264,22 @@ def control_search(request: HttpRequest) -> HttpResponse:
         CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
         "read",
     )
-    if not (compliance_read or document_read):
-        raise PermissionDenied
+    return compliance_read or document_read
 
-    release_id = request.GET.get("release") or request.GET.get("catalog_release")
+
+def search_controls(params) -> tuple:
+    """The release's current controls matching ?q=, in catalog order; no release when ?release= names none.
+
+    The page and the API share it so they find the same controls.
+    """
+    release_id = params.get("release") or params.get("catalog_release")
     try:
         release = SCFCatalogRelease.objects.filter(pk=release_id).first() if release_id else None
     except (ValidationError, ValueError):
         release = None
     if release is None:
-        return render(
-            request,
-            "management/_control_search_results.html",
-            {"missing_release": True},
-        )
-    query = request.GET.get("q", "").strip()
+        return None, "", SCFControl.objects.none()
+    query = params.get("q", "").strip()
     controls = SCFControl.objects.filter(release=release, deprecated=False).select_related("domain")
     if query:
         controls = controls.filter(
@@ -287,7 +288,21 @@ def control_search(request: HttpRequest) -> HttpResponse:
             | Q(domain__name__icontains=query)
             | Q(domain__code__icontains=query)
         )
-    page = Paginator(controls.order_by("source_order", "code"), PAGE_SIZE).get_page(request.GET.get("page"))
+    return release, query, controls.order_by("source_order", "code")
+
+
+@login_required
+def control_search(request: HttpRequest) -> HttpResponse:
+    if not can_search_controls(request):
+        raise PermissionDenied
+    release, query, controls = search_controls(request.GET)
+    if release is None:
+        return render(
+            request,
+            "management/_control_search_results.html",
+            {"missing_release": True},
+        )
+    page = Paginator(controls, PAGE_SIZE).get_page(request.GET.get("page"))
     selected = set(request.GET.getlist("controls") + request.GET.getlist("control"))
     for item in page.object_list:
         item.selected = str(item.pk) in selected

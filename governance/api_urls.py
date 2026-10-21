@@ -1,3 +1,4 @@
+from compliance.worklist_api import ControlSearchViewSet
 from core.api import Router
 from governance import acquisition_api, architecture_api
 from governance.api import (
@@ -83,6 +84,9 @@ from governance.finance_api import (
     BudgetAppropriationViewSet,
     BudgetMovementViewSet,
     DirectEntryViewSet,
+    FinanceAccrualViewSet,
+    FinanceCarriedOverViewSet,
+    FinanceCashViewSet,
     FinancialForecastViewSet,
 )
 from governance.grc_api import (
@@ -214,6 +218,10 @@ router.register("management/finance/appropriations", BudgetAppropriationViewSet)
 router.register("management/finance/movements", BudgetMovementViewSet)
 router.register("management/finance/forecasts", FinancialForecastViewSet)
 router.register("management/finance/entries", DirectEntryViewSet, basename="finance-direct-entry")
+router.register("management/finance/accrual", FinanceAccrualViewSet, basename="finance-accrual")
+router.register("management/finance/cash", FinanceCashViewSet, basename="finance-cash")
+router.register("management/finance/carried-over", FinanceCarriedOverViewSet, basename="finance-carryover")
+router.register("governance/controls/search", ControlSearchViewSet, basename="control-search")
 router.register("portfolio/contracts/obligations", ContractObligationViewSet)
 router.register("portfolio/contracts/performance-reviews", ContractPerformanceReviewViewSet)
 router.register("portfolio/contracts", ContractViewSet)
