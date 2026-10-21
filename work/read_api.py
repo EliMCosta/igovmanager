@@ -74,7 +74,7 @@ def overdue_start_rows(user) -> list[dict]:
 class FlowRunViewSet(viewsets.GenericViewSet):
     serializer_class = FlowRunSerializer
 
-    def list(self, request):
+    def list(self, request, *args, **kwargs):
         instances, _selected = filter_flow_runs(request.user, request.query_params)
         page = self.paginate_queryset(instances)
         response = self.get_paginated_response(self.get_serializer(flows.views(page), many=True).data)
@@ -108,6 +108,6 @@ class TaskAssigneeViewSet(viewsets.GenericViewSet):
     serializer_class = AssigneeSerializer
     filter_backends = []  # the options follow the task's unit, not the analysis scope
 
-    def list(self, request):
+    def list(self, request, *args, **kwargs):
         page = self.paginate_queryset(assignee_options(request.user, request.query_params))
         return self.get_paginated_response(self.get_serializer(page, many=True).data)

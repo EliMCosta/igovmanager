@@ -28,7 +28,7 @@ class TopologyMatrixViewSet(viewsets.ViewSet):
         ],
         responses={200: OpenApiTypes.OBJECT},
     )
-    def list(self, request):
+    def list(self, request, *args, **kwargs):
         matrix, _filters = filter_topology_matrix(request.user, request.query_params)
         return response.Response(
             {

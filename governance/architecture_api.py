@@ -301,7 +301,7 @@ class ArchitectureGraphViewSet(viewsets.ViewSet):
     permission_classes = [ArchitectureRead]
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
-    def list(self, request):
+    def list(self, request, *args, **kwargs):
         # The page applies no analysis scope, only the reader's authorization.
         with authorization_only(request.user):
             return response.Response(graph_data(request.user))
@@ -313,7 +313,7 @@ class ArchitectureMatricesViewSet(viewsets.ViewSet):
     permission_classes = [ArchitectureRead]
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
-    def list(self, request):
+    def list(self, request, *args, **kwargs):
         with authorization_only(request.user):
             data = matrices_data(request.user)
             relations = list(data["relations"])

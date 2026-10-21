@@ -45,7 +45,7 @@ class _RowsViewSet(viewsets.GenericViewSet):
     def rows(self, request) -> list:
         raise NotImplementedError
 
-    def list(self, request):
+    def list(self, request, *args, **kwargs):
         page = self.paginate_queryset(self.rows(request))
         return self.get_paginated_response(self.get_serializer(page, many=True).data)
 

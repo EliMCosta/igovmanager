@@ -12,6 +12,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.urls import NoReverseMatch, reverse
+from django.utils.text import capfirst
 from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 # Whole codes whose last word alone would mislead.
@@ -368,7 +369,20 @@ def _record_label(record) -> str:
     if isinstance(record, get_user_model()):
         return picker_label(record)
     # A task's stored title is in the language of whoever generated it; the trail reads in the reader's.
-    return str(record.display_title) if record._meta.label_lower == "work.task" else str(record)
+    label = str(record.display_title) if record._meta.label_lower == "work.task" else str(record)
+    if label != models.Model.__str__(record):
+        return label
+    # No name of its own ("TaskComment object (…)"): a naming field, else the record it belongs to.
+    for name in ("title", "name", "code", "label"):
+        if isinstance(value := getattr(record, name, None), str) and value.strip():
+            return value.strip()[:120]
+    user_model = get_user_model()
+    for field in record._meta.concrete_fields:
+        if field.many_to_one and field.related_model is not user_model:
+            parent = getattr(record, field.name, None)
+            if parent is not None:
+                return f"{capfirst(record._meta.verbose_name)} · {_record_label(parent)}"
+    return label
 
 
 def _field_display(field, value) -> str:

@@ -262,3 +262,27 @@ def test_audit_summary_resolves_the_record_name_for_several_ids(client, unit, us
     )
     html = response.content.decode()
     assert "Summary Supplier" in html and f"{supplier.pk} +1" not in html and "+1" in html
+
+
+def test_records_without_a_name_of_their_own_are_named_after_their_record(unit, user_factory):
+    from types import SimpleNamespace
+
+    from governance.services.audit_presentation import object_names
+    from tests.support.work import grant_work_management
+    from work.models import TaskFollower
+    from work.services import add_comment, create_task
+
+    owner = user_factory(role=None)
+    grant_work_management(owner, unit=unit)
+    task = create_task(actor=owner, title="Quarterly review", unit=unit, assignee=owner)
+    comment = add_comment(actor=owner, task=task, body="Looks fine")
+    follower = TaskFollower.objects.get(task=task, user=owner)
+    names = object_names(
+        [
+            SimpleNamespace(object_type="work.taskcomment", object_id=str(comment.pk)),
+            SimpleNamespace(object_type="work.taskfollower", object_id=str(follower.pk)),
+        ]
+    )
+    assert names[("work.taskcomment", str(comment.pk))].endswith("· Quarterly review")
+    assert names[("work.taskfollower", str(follower.pk))].endswith("· Quarterly review")
+    assert "object (" not in " ".join(names.values())

@@ -486,7 +486,7 @@ class GlobalSearchViewSet(viewsets.ViewSet):
         parameters=[OpenApiParameter("q", str, description="3 to 100 characters")],
         responses=SearchResultsSerializer,
     )
-    def list(self, request):
+    def list(self, request, *args, **kwargs):
         from governance.services.global_search import search_records
 
         return response.Response({"results": search_records(request, request.query_params.get("q", ""))})

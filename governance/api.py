@@ -1925,7 +1925,8 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
     @decorators.action(
         detail=True,
         methods=["get"],
-        url_path=r"spreadsheets/(?P<kind>[a-z-]+)\.xlsx",
+        # Any kind reaches the page's view, which refuses an unknown one with 404.
+        url_path=r"spreadsheets/(?P<kind>[^/.]+)\.xlsx",
         permission_classes=[IsAuthenticated],
     )
     def spreadsheet(self, request, pk=None, kind=None):

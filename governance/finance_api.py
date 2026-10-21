@@ -300,7 +300,7 @@ class FinanceAccrualViewSet(viewsets.GenericViewSet):
     pagination_class = None
     schema = _ReportSchema()
 
-    def list(self, request):
+    def list(self, request, *args, **kwargs):
         year = finance_year(request.query_params)
         data = finance.projection(request.user, year, self.basis)
         groups = [{"group": group, "label": label, "rows": rows} for group, label, rows in data["groups"]]
@@ -346,7 +346,7 @@ class FinanceCarriedOverViewSet(viewsets.GenericViewSet):
     pagination_class = None
     schema = _ReportSchema()
 
-    def list(self, request):
+    def list(self, request, *args, **kwargs):
         year = finance_year(request.query_params)
         rows = finance.carried_over(request.user, year)
         report = {"year": year, "rows": rows, "totals": finance.carried_over_totals(rows)}
@@ -364,7 +364,7 @@ class FinanceProjectionExportViewSet(viewsets.ViewSet):
 
     permission_classes = [IsAuthenticated]
 
-    def list(self, request):
+    def list(self, request, *args, **kwargs):
         from governance.management_views.finance import export_projection
 
         return export_projection(request._request)

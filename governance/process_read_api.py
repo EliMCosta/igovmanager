@@ -100,7 +100,7 @@ class ProcessMonitoringViewSet(viewsets.GenericViewSet):
     lookup_field = "key"
     lookup_value_regex = r"[-a-zA-Z0-9_:]+"  # catalog keys, and itprocess:<id> for executable processes
 
-    def list(self, request):
+    def list(self, request, *args, **kwargs):
         data = overview_data(request)
         rows = [
             {
@@ -144,7 +144,7 @@ class ProcessMonitoringViewSet(viewsets.GenericViewSet):
         parameters=[*PERIOD_PARAMETERS, *ENGINE_PARAMETERS, *SCOPE_PARAMETERS],
         responses=OpenApiTypes.OBJECT,
     )
-    def retrieve(self, request, key=None):
+    def retrieve(self, request, key=None, **kwargs):
         _found, data = process_data(request, key)
         head = {
             "key": key,
@@ -325,7 +325,7 @@ class ProcessExecutionViewSet(viewsets.GenericViewSet):
     permission_classes = [MonitoringRead]
     lookup_value_regex = r"[0-9a-fA-F-]{36}"
 
-    def retrieve(self, request, pk=None):
+    def retrieve(self, request, pk=None, **kwargs):
         data = execution_detail_data(request, pk)
         execution = data["execution"]
         return Response(
@@ -454,7 +454,7 @@ class ProcessReferenceViewSet(viewsets.GenericViewSet):
     lookup_field = "key"
     lookup_value_regex = r"[-a-zA-Z0-9_]+"
 
-    def list(self, request):
+    def list(self, request, *args, **kwargs):
         if not can_read_reference(request.user):
             raise PermissionDenied
         if catalog_reader(request.user):  # the page sends them to the platform section of the process list
@@ -483,7 +483,7 @@ class ProcessReferenceViewSet(viewsets.GenericViewSet):
 
         return download(request._request, key)
 
-    def retrieve(self, request, key=None):
+    def retrieve(self, request, key=None, **kwargs):
         legacy_key = None
         if legacy := reference.catalog().get("legacy_references", {}).get(key):
             # The page redirects a former composite task to the activity that documents it now.
