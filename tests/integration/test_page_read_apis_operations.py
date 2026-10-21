@@ -85,7 +85,14 @@ def test_exports_read_like_their_pages(client, user_factory):
     ]
     status, export = call(client, raw, "get", path=f"operation/exports/{mine.pk}")
     assert status == "HTTP 200" and export["status_label"] == "Ready"
-    assert export["download_url"] == reverse("management:export-download", args=[mine.pk])
+    assert export["download_url"] == reverse("export-download", args=[mine.pk])
+    path = export["download_url"].removeprefix("/api/v1/")
+    download = rpc(client, raw, "tools/call", {"name": "get", "arguments": {"path": path}}).json()["result"]
+    mine.refresh_from_db()
+    assert (
+        not download["isError"] and download["content"][1]["resource"]["text"] == bytes(mine.content).decode()
+    )
+    assert mine.downloaded_at is not None
     assert call(client, raw, "get", path=f"operation/exports/{theirs.pk}")[0] == "HTTP 403"
 
     _key, reader = mcp_key(user_factory(role=Role.VIEWER))

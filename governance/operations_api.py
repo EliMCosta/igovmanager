@@ -276,7 +276,7 @@ class JobViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class ExportSerializer(serializers.ModelSerializer):
-    """An export as the exports page and its page show it; the file itself downloads from download_url."""
+    """An export as the exports page and its page show it; the file downloads from download_url (the API's)."""
 
     resource_label = serializers.CharField(read_only=True)
     format_label = serializers.CharField(source="get_format_display", read_only=True)
@@ -318,7 +318,7 @@ class ExportSerializer(serializers.ModelSerializer):
         return (export.parameters or {}).get("excluded_count") or 0
 
     def get_download_url(self, export) -> str:
-        return reverse("management:export-download", args=[export.pk]) if export.available else ""
+        return reverse("export-download", args=[export.pk]) if export.available else ""
 
 
 @extend_schema_view(
@@ -346,6 +346,14 @@ class ExportViewSet(viewsets.ReadOnlyModelViewSet):
         if not can_open_export(self.request.user, export):
             raise PermissionDenied
         return export
+
+    @extend_schema(responses={(200, "application/octet-stream"): OpenApiTypes.BINARY})
+    @decorators.action(detail=True, methods=["get"])
+    def download(self, request, pk=None):
+        """The file, through the page's own download: the same checks, expiry and download record."""
+        from governance.management_views.operations import export_download
+
+        return export_download(request._request, pk)
 
 
 class InstitutionalPageSerializer(serializers.ModelSerializer):
