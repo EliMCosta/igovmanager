@@ -127,6 +127,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await (await control('category')).selectOption({ index: 1 });
       await (await control('unit')).selectOption(data.unit);
       await (await control('owner')).selectOption(data.owner);
+      await (await control('define_steps')).uncheck();
       await (await control('workflow_keys')).and(page.locator('[value="measurement-approval"]')).check();
       for (const width of [1440, 768, 390]) {
         await page.setViewportSize({ width, height: 1000 });
@@ -134,8 +135,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       }
       await page.setViewportSize({ width: 1440, height: 1000 });
       await page.locator('.form-actions-sticky button[type=submit]').click();
-      // A new process opens on its steps editor; its page is one link away.
-      await page.getByRole('link', { name: 'Back to process', exact: true }).click();
+      // Without "Define steps now" no light steps cycle opens: the measurement below starts the improvement.
       await expect(page.getByRole('heading', { name: 'Organizational measurements', exact: true })).toBeVisible();
       await expect(page.locator('#supporting-workflows').getByRole('link', { name: /Record and approve indicator measurements/ })).toBeVisible();
       for (const width of [1440, 768, 390]) {
@@ -148,7 +148,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(page.getByRole('link', { name: 'Edit', exact: true })).toBeVisible();
       await page.getByRole('link', { name: 'Edit', exact: true }).click();
       await expect(await control('name')).toHaveValue('Organizational measurements');
-      await go(data.list);
+      await go(`${data.list}?lifecycle=`);
       await expect(page.getByRole('link', { name: 'Organizational measurements', exact: true })).toBeVisible();
       await expect(page.locator('[data-platform-process]')).toHaveCount(54);
       for (const width of [1440, 390]) {

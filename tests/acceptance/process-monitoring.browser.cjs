@@ -41,7 +41,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(page.locator('[name=readiness_area]')).toHaveValue('TRAINING');
     await page.locator('[name=mode]').selectOption('create');
     await page.locator('.form-actions-sticky button[type=submit]').click();
-    await expect(page.getByRole('heading', { name: 'Operational readiness', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Operational readiness \(\d+\)$/ })).toBeVisible();
     await page.screenshot({ path: `${data.artifacts}/origin-and-readiness.png`, fullPage: true });
     await page.setViewportSize({ width: 390, height: 1000 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
