@@ -222,11 +222,48 @@ def evaluate_project_transition(
     return warnings
 
 
+# Outside projects these moves need a reason (work.services.prepare_task_transition).
+LOCAL_REASON_ACTIONS = {"wait", "block", "cancel", "reopen"}
+
+
+def _local_transition_options(actor, task):
+    """The moves of a task outside projects, each tried on a copy as transition_task would try it."""
+    import copy
+
+    from work.adapters import completion_note_required
+
+    from .models import TaskStatus
+    from .services import prepare_task_transition
+
+    result = []
+    for action, target in ACTIONS.items():
+        if target == task.status:
+            continue
+        reason = ""
+        try:
+            # A placeholder reason: whether one is needed is reported apart, in reason_required.
+            prepare_task_transition(actor=actor, task=copy.copy(task), action=action, justification="-")
+        except (ValidationError, PermissionDenied) as exc:
+            reason = " ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
+        result.append(
+            {
+                "target_status": target,
+                "label": str(TaskStatus(target).label),
+                "allowed": not reason,
+                "reason_required": action in LOCAL_REASON_ACTIONS
+                or (action == "done" and completion_note_required(task)),
+                "reason": reason,
+                "warnings": [],
+            }
+        )
+    return result
+
+
 def transition_options(actor, task, grouped=None, dependencies=None, *, facts=None):
     from .models import TaskStatus
 
     if not task.project_id:
-        return []
+        return _local_transition_options(actor, task)
     checks = _PresentationChecks()
     # Validate once for this display batch; mutation evaluation always validates live policy.
     if facts is None or task.project_id not in facts.validated_policies:

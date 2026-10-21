@@ -46,6 +46,14 @@ OPERATORS = {
     "~": "icontains",
     "!~": "icontains",
 }
+# What an API client needs to write a query, from the grammar itself (OpenAPI description of ?query=).
+SYNTAX = (
+    "Conditions joined by AND/OR, grouped with parentheses, negated with NOT, then ORDER BY <field> [ASC|DESC]. "
+    f"Fields: {', '.join(FIELDS)}, cf.<custom field key>. Operators: {' '.join(OPERATORS)}, IN (...), NOT IN (...), "
+    "IS EMPTY, IS NOT EMPTY; ~ means contains. Quote text with spaces. Dates: YYYY-MM-DD or today±N; "
+    "assignee = me is the caller. Example: assignee = me AND status IN (TODO, IN_PROGRESS) AND due <= today+7 "
+    'AND title ~ "report" ORDER BY due.'
+)
 TOKEN = re.compile(
     r"""\s*(?:
         (?P<string>"(?:[^"\\]|\\.)*")

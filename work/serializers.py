@@ -453,7 +453,12 @@ class TaskSerializer(serializers.ModelSerializer):
             return []
         batch = self.context.get("task_batch")
         if batch is not None:
-            return transition_options(request.user, obj, batch.grouped, facts=batch.facts)
+            # ponytail: a list skips tasks outside projects (~40 ms each to try every move); one task's GET has them.
+            return (
+                transition_options(request.user, obj, batch.grouped, facts=batch.facts)
+                if obj.project_id
+                else []
+            )
         return transition_options(request.user, obj)
 
     def get_warnings(self, obj) -> list[str]:

@@ -629,3 +629,23 @@ def test_execute_only_assignee_completes_checklist_comments_and_finishes(client,
         add_checklist_item(actor=executor, task=task, title="Executors don't plan")
     task = transition_task(actor=executor, task=task, action="done")
     assert task.status == "DONE"
+
+
+def test_a_task_outside_projects_lists_its_moves_with_reasons(client, unit, user_factory):
+    from work.services import add_checklist_item
+
+    owner = user_factory(role=None)
+    grant_work_management(owner, unit=unit)
+    task = create_task(actor=owner, title="Local work", unit=unit, assignee=owner)
+    add_checklist_item(actor=owner, task=task, title="Check")
+    client.force_login(owner)
+    moves = {
+        move["target_status"]: move for move in client.get(f"/api/v1/tasks/{task.pk}/").json()["transitions"]
+    }
+    assert moves["IN_PROGRESS"]["allowed"] and not moves["IN_PROGRESS"]["reason_required"]
+    assert not moves["DONE"]["allowed"] and moves["DONE"]["reason"] == gettext(
+        "Complete all items in the checklist."
+    )
+    assert moves["BLOCKED"]["reason_required"] and "TODO" not in moves  # its current status
+    task.refresh_from_db()
+    assert task.status == "TODO"  # trying the moves changed nothing

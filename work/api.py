@@ -14,6 +14,7 @@ from core.audit import audit_request_id, audit_source
 from core.models import AuditEvent, CapabilityCode
 from core.permissions import apply_active_unit_scope, has_action_capability
 
+from . import task_query
 from .models import (
     Project,
     ProjectTemplate,
@@ -252,7 +253,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             OpenApiParameter(
                 "query",
                 str,
-                description="Task query, e.g. status = IN_PROGRESS AND due < today+7 ORDER BY due. See work.task_query.",
+                description=task_query.SYNTAX,
             )
         ]
     )

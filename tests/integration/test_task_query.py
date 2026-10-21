@@ -56,6 +56,9 @@ def test_queries_filter_order_and_reject_unknown_fields(project_setup, client): 
             compile_query(bad, actor)
     with pytest.raises(ValidationError, match='title ~ "docs"'):
         compile_query("title:docs", actor)
+    from work.task_query import SYNTAX
+
+    compile_query(SYNTAX.rsplit("Example: ", 1)[1].removesuffix("."), actor)  # the documented example compiles
 
     client.force_login(actor)
     url = reverse("management:task-list")

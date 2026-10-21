@@ -1239,7 +1239,8 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "flow_completed_next": None if flow_next_steps else completed_flow_next(task, request.user),
         "is_following": task.followers.filter(user=request.user).exists(),
         "assignment_form": TaskAssignmentForm(initial={"assignee": task.assignee}, task=task),
-        "transitions": transition_options(request.user, task),
+        # Only a project task's page lists its moves (_task_transitions.html).
+        "transitions": transition_options(request.user, task) if task.project_id else [],
         "pending_predecessors": [
             dep.predecessor
             for dep in pending_dependencies(task)

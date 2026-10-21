@@ -360,3 +360,14 @@ def test_unknown_api_path_answers_with_the_json_error_envelope(client, user_fact
     assert response["Content-Type"] == "application/json"
     assert response.json()["error"]["status"] == 404
     assert client.get("/manage/no-such-page/").headers["Content-Type"].startswith("text/html")
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("pt-br")
+def test_a_missing_record_answers_in_the_readers_language(client, user_factory):
+    import uuid
+
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER))
+    response = client.get(f"/api/v1/portfolio/suppliers/{uuid.uuid4()}/")
+    assert response.status_code == 404
+    assert response.json()["error"]["detail"] == {"detail": "Não encontrado."}

@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import re
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models.deletion import ProtectedError
+from django.http import Http404
 from django.utils.translation import gettext_lazy
-from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.exceptions import APIException, NotFound, ValidationError
 from rest_framework.filters import BaseFilterBackend
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
@@ -31,6 +34,9 @@ def navigation_read(key: str) -> type[BasePermission]:
     return NavigationRead
 
 
+GENERIC_NOT_FOUND = re.compile(r"No .+ matches the given query\.")
+
+
 class ProtectedDeletionConflict(APIException):
     status_code = 409
     default_detail = gettext_lazy("This record has protected links and cannot be deleted.")
@@ -46,6 +52,9 @@ def exception_handler(exc, context):
         exc = ProtectedDeletionConflict()
     if isinstance(exc, DjangoValidationError):
         exc = ValidationError(exc.message_dict if hasattr(exc, "message_dict") else exc.messages)
+    if isinstance(exc, Http404) and GENERIC_NOT_FOUND.fullmatch(str(exc)):
+        # get_object_or_404's English "No <Model> matches the given query.": the reader's language instead.
+        exc = NotFound()
     response = drf_exception_handler(exc, context)
     if response is not None:
         request = context.get("request")
