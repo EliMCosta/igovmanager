@@ -153,9 +153,9 @@ def test_topology_matrix_answers_the_page_rows_in_the_readers_scope(client, unit
     )
     assert [row["label"] for row in scoped["services"]] == ["SERVICE_OUTSIDE"]
 
-    # The page only asks for sign-in: without topology access both answer an empty matrix.
+    # Without topology read anywhere the page, the inventory and the API refuse, as the topology page does.
     stranger = user_factory(role=None)
     client.force_login(stranger)
-    assert not client.get(reverse("management:topology-matrix")).context["matrix"]["services"]
-    status, empty = get(client, stranger, "management/topology/matrix")
-    assert status == "HTTP 200" and empty["services"] == empty["processes"] == []
+    assert client.get(reverse("management:topology-matrix")).status_code == 403
+    assert client.get(reverse("management:topology-inventory-list")).status_code == 403
+    assert get(client, stranger, "management/topology/matrix")[0] == "HTTP 403"

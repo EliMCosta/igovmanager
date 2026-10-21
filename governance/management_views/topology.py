@@ -162,7 +162,7 @@ def topology(request: HttpRequest) -> HttpResponse:
     )
 
 
-@login_required
+@navigation_read_required("topology")
 def topology_inventory_list(request: HttpRequest) -> HttpResponse:
     inventory_type = request.GET.get("type", "nodes").strip()
     query = request.GET.get("q", "").strip()
@@ -250,7 +250,7 @@ def filter_topology_matrix(user, params) -> tuple[dict, dict]:
     return dependency_matrix(scoped_topology_nodes(user), **filters), filters
 
 
-@login_required
+@navigation_read_required("topology")
 def topology_matrix(request: HttpRequest) -> HttpResponse:
     matrix, filters = filter_topology_matrix(request.user, request.GET)
     return render(

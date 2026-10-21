@@ -2,8 +2,9 @@
 
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
-from rest_framework import decorators, permissions, response, viewsets
+from rest_framework import decorators, response, viewsets
 
+from core.api import navigation_read
 from governance.management_views.topology import filter_topology_matrix
 
 
@@ -14,8 +15,8 @@ def node_ref(node):
 class TopologyMatrixViewSet(viewsets.ViewSet):
     """Rows are processes and business services, columns CIs and contracts; a cell is a transitive dependency."""
 
-    # The page only asks for sign-in; the reader's topology scope decides which nodes appear.
-    permission_classes = [permissions.IsAuthenticated]
+    # The page's read rule; within it, the reader's topology scope decides which nodes appear.
+    permission_classes = [navigation_read("topology")]
 
     @extend_schema(
         parameters=[
