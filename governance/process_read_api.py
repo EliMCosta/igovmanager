@@ -7,7 +7,7 @@ from django.utils.translation import gettext_lazy as _
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import decorators, serializers, viewsets
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
 from governance import process_reference as reference
@@ -472,6 +472,16 @@ class ProcessReferenceViewSet(viewsets.GenericViewSet):
             for process in group["processes"]
         ]
         return Response({"version": reference.catalog()["version"], "count": len(rows), "results": rows})
+
+    @extend_schema(responses={200: OpenApiTypes.STR})
+    @decorators.action(
+        detail=True, methods=["get"], url_path=r"diagram", permission_classes=[IsAuthenticated]
+    )
+    def diagram(self, request, key=None):
+        """The page's own download: its checks and its file."""
+        from governance.process_reference_views import download
+
+        return download(request._request, key)
 
     def retrieve(self, request, key=None):
         legacy_key = None

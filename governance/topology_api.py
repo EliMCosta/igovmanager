@@ -2,7 +2,7 @@
 
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
-from rest_framework import permissions, response, viewsets
+from rest_framework import decorators, permissions, response, viewsets
 
 from governance.management_views.topology import filter_topology_matrix
 
@@ -40,3 +40,18 @@ class TopologyMatrixViewSet(viewsets.ViewSet):
                 "truncated": matrix["truncated"],
             }
         )
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("consumer", str),
+            OpenApiParameter("dependency", str),
+            OpenApiParameter("kind", str, enum=["CI", "CONTRACT"]),
+        ],
+        responses={200: OpenApiTypes.BINARY},
+    )
+    @decorators.action(detail=False, methods=["get"], url_path=r"export\.csv")
+    def export(self, request):
+        """The page's own CSV export: its checks and its file."""
+        from governance.management_views.topology import topology_matrix_export
+
+        return topology_matrix_export(request._request)

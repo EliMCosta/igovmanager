@@ -22,6 +22,7 @@ from drf_spectacular.utils import (
 from rest_framework import decorators, permissions, response, serializers, status, viewsets
 from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.permissions import IsAuthenticated
 
 from core.models import (
     AccessRole,
@@ -926,6 +927,16 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
             }
             raise refusals.get(exc.code, StartBlocked)(exc.messages[0]) from exc
         return response.Response(result, status=status.HTTP_202_ACCEPTED)
+
+    @extend_schema(responses={200: OpenApiTypes.STR}, operation_id="portfolio_processes_snapshot_diagram")
+    @decorators.action(
+        detail=True, methods=["get"], url_path=r"reference/diagram", permission_classes=[IsAuthenticated]
+    )
+    def reference_diagram(self, request, pk=None):
+        """The page's own download: its checks and its file."""
+        from governance.process_reference_views import snapshot_download
+
+        return snapshot_download(request._request, pk)
 
 
 class StartBlocked(APIException):
@@ -1909,6 +1920,33 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
             reason=_request_reason(request),
         )
         return response.Response({"id": artifact.pk, "state": artifact.state})
+
+    @extend_schema(responses={200: OpenApiTypes.BINARY})
+    @decorators.action(
+        detail=True,
+        methods=["get"],
+        url_path=r"spreadsheets/(?P<kind>[a-z-]+)\.xlsx",
+        permission_classes=[IsAuthenticated],
+    )
+    def spreadsheet(self, request, pk=None, kind=None):
+        """The page's own download: its checks and its file."""
+        from governance.management_views.planning import planning_revision_spreadsheet
+
+        return planning_revision_spreadsheet(request._request, revision_pk=pk, kind=kind)
+
+
+class PlanningArtifactViewSet(viewsets.GenericViewSet):
+    """A plan revision's artifact file, through its page's own download: its checks and its file."""
+
+    queryset = PlanningArtifact.objects.none()
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: OpenApiTypes.BINARY})
+    @decorators.action(detail=True, methods=["get"])
+    def download(self, request, pk=None):
+        from governance.management_views.planning import planning_artifact_download
+
+        return planning_artifact_download(request._request, pk)
 
 
 class PlanningNeedViewSet(viewsets.ModelViewSet):
@@ -4455,6 +4493,16 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(publication).data)
+
+    @extend_schema(responses={200: OpenApiTypes.BINARY})
+    @decorators.action(
+        detail=True, methods=["get"], url_path=r"plan-preview\.pdf", permission_classes=[IsAuthenticated]
+    )
+    def plan_preview(self, request, pk=None):
+        """The page's own download: its checks and its file."""
+        from governance.management_views.publications import publication_plan_preview_download
+
+        return publication_plan_preview_download(request._request, pk)
 
 
 class ImportBatchViewSet(viewsets.ReadOnlyModelViewSet):

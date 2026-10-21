@@ -36,6 +36,7 @@ from governance.api import (
     OrganizationUnitViewSet,
     PerformanceIndicatorViewSet,
     PlanningActionViewSet,
+    PlanningArtifactViewSet,
     PlanningBudgetItemViewSet,
     PlanningCapabilityAssessmentViewSet,
     PlanningCriticalSuccessFactorViewSet,
@@ -87,6 +88,7 @@ from governance.finance_api import (
     FinanceAccrualViewSet,
     FinanceCarriedOverViewSet,
     FinanceCashViewSet,
+    FinanceProjectionExportViewSet,
     FinancialForecastViewSet,
 )
 from governance.grc_api import (
@@ -183,6 +185,10 @@ for resource, viewset in VIEWSETS.items():
         f"management/service-management/{resource}", viewset, basename=f"service-management-{resource}"
     )
 router.register("operation/audit", AuditEventViewSet, basename="audit-event")
+router.register("management/planning/artifacts", PlanningArtifactViewSet, basename="planning-artifact")
+router.register(
+    "management/finance/projection.xlsx", FinanceProjectionExportViewSet, basename="finance-projection-export"
+)
 router.register("operation/queue", JobViewSet, basename="job")
 router.register("operation/exports", ExportViewSet, basename="export")
 router.register("operation/pages", InstitutionalPageViewSet, basename="institutional-page")

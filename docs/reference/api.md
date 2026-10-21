@@ -128,6 +128,8 @@ Every management page a person reads has an API at the same path, answering exac
 - Compliance and finance: `management/compliance/tracking/`, `.../decisions/`, `.../effective-controls/`, `management/finance/accrual/`, `.../cash/`, `.../carried-over/` and `governance/controls/search/`.
 - Architecture and topology: `governance/architecture/graph/`, `governance/architecture/matrices/` and `management/topology/matrix/`.
 
+Page downloads are at the page's path too: `management/planning/artifacts/<id>/download/`, `management/planning/revisions/<id>/spreadsheets/<kind>.xlsx/`, `operation/publications/<id>/plan-preview.pdf/`, `portfolio/processes/reference/<key>/diagram/`, `portfolio/processes/<id>/reference/diagram/`, `management/finance/appropriations/export.xlsx/`, `management/finance/projection.xlsx/` and `management/topology/matrix/export.csv/`, each through its page's own download and checks.
+
 Overview dashboards summarize records these and the other collections already return, and have no API of their own.
 
 ## Recurring work and action execution

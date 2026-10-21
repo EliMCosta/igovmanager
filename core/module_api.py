@@ -124,6 +124,8 @@ API_MODULES = {
     "governance.api.PlanningPriorityCriterionViewSet": ("planning-cycles",),
     "governance.api.ICTPlanViewSet": ("planning-cycles",),
     "governance.api.ICTPlanRevisionViewSet": ("planning-cycles",),
+    "governance.api.PlanningArtifactViewSet": ("planning-cycles",),
+    "governance.finance_api.FinanceProjectionExportViewSet": ("finance",),
     "governance.api.PlanningNeedViewSet": ("planning-cycles",),
     "governance.api.ICTStrategicObjectiveViewSet": ("planning-objectives",),
     "governance.api.PlanningActionViewSet": ("planning-cycles",),

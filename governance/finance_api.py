@@ -5,10 +5,11 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
 from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.openapi import AutoSchema
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
-from rest_framework import serializers, viewsets
+from rest_framework import decorators, serializers, viewsets
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import SAFE_METHODS
+from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
 from rest_framework.response import Response
 
 from core.api import navigation_read
@@ -149,6 +150,17 @@ class BudgetAppropriationViewSet(ScopedModelViewSet):
     http_method_names = ["get", "post", "put", "patch", "head", "options"]  # retire instead of delete
     queryset = BudgetAppropriation.objects.select_related("unit")
     serializer_class = BudgetAppropriationSerializer
+
+    @extend_schema(responses={200: OpenApiTypes.BINARY}, parameters=[OpenApiParameter("year", int)])
+    @decorators.action(
+        detail=False, methods=["get"], url_path=r"export\.xlsx", permission_classes=[IsAuthenticated]
+    )
+    def export(self, request):
+        """The page's own download: its checks and its file."""
+        from governance.management_views.finance import export_appropriations
+
+        return export_appropriations(request._request)
+
     write_roles = (BUDGET,)
 
 
@@ -339,3 +351,20 @@ class FinanceCarriedOverViewSet(viewsets.GenericViewSet):
         rows = finance.carried_over(request.user, year)
         report = {"year": year, "rows": rows, "totals": finance.carried_over_totals(rows)}
         return Response(CarriedOverSerializer(report).data)
+
+
+@extend_schema_view(
+    list=extend_schema(
+        parameters=[YEAR_PARAMETER, OpenApiParameter("basis", str, enum=["accrual", "cash"])],
+        responses={200: OpenApiTypes.BINARY},
+    )
+)
+class FinanceProjectionExportViewSet(viewsets.ViewSet):
+    """The projection spreadsheet of its page: the page's own download, its checks and its file."""
+
+    permission_classes = [IsAuthenticated]
+
+    def list(self, request):
+        from governance.management_views.finance import export_projection
+
+        return export_projection(request._request)
