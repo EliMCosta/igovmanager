@@ -3,6 +3,8 @@
 from django.utils.translation import gettext_lazy as _
 
 from compliance.models import (
+    LEGACY_ASSESSMENT_STATES,
+    AssessmentState,
     BaselineRevision,
     ControlAssessment,
     ControlException,
@@ -34,14 +36,20 @@ CONTROL_ASSESSMENT = StateFlow(
     process_key="control-assessment",
     model=ControlAssessment,
     activities={
-        "RASCUNHO": "prepare",
-        "EM_EXECUCAO": "prepare",
-        "DEVOLVIDA": "prepare",
-        "SUBMETIDA": "review",
+        AssessmentState.DRAFT: "prepare",
+        AssessmentState.IN_PROGRESS: "prepare",
+        AssessmentState.RETURNED: "prepare",
+        AssessmentState.SUBMITTED: "review",
     },
-    ends={"APROVADA": ("APPROVED", "freeze"), "REMOVIDA": ("CANCELLED", "campaign")},
-    start=frozenset({"RASCUNHO"}),
-    rework=frozenset({"DEVOLVIDA"}),
+    ends={
+        AssessmentState.APPROVED: ("APPROVED", "freeze"),
+        AssessmentState.REMOVED: ("CANCELLED", "campaign"),
+    },
+    start=frozenset({AssessmentState.DRAFT}),
+    rework=frozenset({AssessmentState.RETURNED}),
+    # Audit snapshots and process events recorded before the codes were renamed keep the old ones.
+    legacy=LEGACY_ASSESSMENT_STATES,
+    mapping_version=2,
     responsible={"prepare": "executor", "review": "reviewer"},
     unit_field="campaign__program__unit_id",
     roles=COMPLIANCE_ROLES,

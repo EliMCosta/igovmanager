@@ -262,12 +262,20 @@ def workspace(request, pk):
 
 def _labelled_evidence(evidence):
     """Copies of the evidence rows with readable labels instead of stored codes."""
-    from compliance.models import AssessmentState, ConformityResult
+    from compliance.models import (
+        LEGACY_ASSESSMENT_STATES,
+        LEGACY_CONFORMITY_RESULTS,
+        AssessmentState,
+        ConformityResult,
+    )
     from governance.models.oversight import ExerciseOutcome
 
     states, results, outcomes = (
         dict(choices.choices) for choices in (AssessmentState, ConformityResult, ExerciseOutcome)
     )
+    # A period frozen before the compliance codes were renamed keeps the old ones in its snapshot.
+    states |= {old: states[new] for old, new in LEGACY_ASSESSMENT_STATES.items()}
+    results |= {old: results[new] for old, new in LEGACY_CONFORMITY_RESULTS.items()}
     return [
         {
             **row,

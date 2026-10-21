@@ -17,7 +17,7 @@ pytestmark = pytest.mark.django_db
 
 def _later_assessment(manager, first, result):
     ControlAssessment.objects.filter(pk=first.pk).update(
-        state="APROVADA", result="NAO_CONFORME", approved_at=timezone.now() - timedelta(days=1)
+        state="APPROVED", result="NONCONFORMING", approved_at=timezone.now() - timedelta(days=1)
     )
     type(first.campaign).objects.filter(pk=first.campaign_id).update(status="COMPLETED")
     today = timezone.localdate()
@@ -29,12 +29,12 @@ def _later_assessment(manager, first, result):
         actor=manager,
     ).assessments.get()
     ControlAssessment.objects.filter(pk=second.pk).update(
-        state="APROVADA", result=result, approved_at=timezone.now() + timedelta(seconds=5)
+        state="APPROVED", result=result, approved_at=timezone.now() + timedelta(seconds=5)
     )
     return second
 
 
-@pytest.mark.parametrize("result,state", [("CONFORME", "verified"), ("PARCIAL", "not_verified")])
+@pytest.mark.parametrize("result,state", [("CONFORMS", "verified"), ("PARTIAL", "not_verified")])
 def test_later_assessment_verifies_a_finding(client, catalog_factory, user_factory, unit, result, state):
     manager, _campaign_obj, first = running_campaign(catalog_factory, user_factory, unit)
     finding = ComplianceFinding.objects.create(
@@ -63,7 +63,7 @@ def test_not_applicable_does_not_verify(catalog_factory, user_factory, unit):
     finding = ComplianceFinding.objects.create(
         program=first.campaign.program, assessment=first, title="Weak passwords", description="D"
     )
-    _later_assessment(manager, first, "NAO_APLICAVEL")
+    _later_assessment(manager, first, "NOT_APPLICABLE")
     assert finding_verifications([finding])[finding.pk]["state"] is None
 
 
@@ -85,7 +85,7 @@ def test_verified_finding_offers_no_extension_triage_or_deadline_change(
         owner=manager,
         remediation_due_date=due,
     )
-    _later_assessment(manager, first, "CONFORME")
+    _later_assessment(manager, first, "CONFORMS")
     client.force_login(manager)
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk])).text
     for name in ("compliance:finding-deadline-extension-request", "compliance:finding-link-risks"):
@@ -156,7 +156,7 @@ def test_verified_external_finding_keeps_its_unsent_reply_open(client, catalog_f
         remediation_due_date=today + timedelta(days=30),
     )
     finding.related_controls.add(first.program_control.control)
-    _later_assessment(manager, first, "CONFORME")
+    _later_assessment(manager, first, "CONFORMS")
     client.force_login(manager)
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
     # The reply to the audit is still owed: its owner, deadline and extension stay available.
@@ -192,7 +192,7 @@ def test_verified_unowned_finding_still_takes_its_owner(client, catalog_factory,
     finding = ComplianceFinding.objects.create(
         program=first.campaign.program, assessment=first, title="Weak passwords", description="D"
     )
-    _later_assessment(manager, first, "CONFORME")
+    _later_assessment(manager, first, "CONFORMS")
     client.force_login(user_factory(role=Role.COMPLIANCE_MANAGER))
     detail = reverse("compliance:finding-detail", args=[finding.pk])
     edit = reverse("compliance:finding-edit", args=[finding.pk])
@@ -272,7 +272,7 @@ def test_verified_finding_still_lists_the_dispatch_and_hides_the_frozen_triage_t
     FindingResponse.objects.create(
         finding=finding, revision=1, response_text="R", status="APPROVED", prepared_by=manager
     )
-    _later_assessment(manager, first, "CONFORME")
+    _later_assessment(manager, first, "CONFORMS")
     verification = finding_verifications([finding])[finding.pk]
     action = finding_next_action(finding, verification)
     assert [str(item) for item in action["pending"]] == [
@@ -328,7 +328,7 @@ def test_external_finding_without_controls_asks_to_link_them_and_hides_assessmen
 def test_tracking_list_names_the_verified_finding(client, catalog_factory, user_factory, unit):
     manager, _campaign_obj, first = running_campaign(catalog_factory, user_factory, unit)
     finding = _external_finding(manager, first)
-    _later_assessment(manager, first, "CONFORME")
+    _later_assessment(manager, first, "CONFORMS")
     client.force_login(manager)
     rows = client.get(reverse("compliance:tracking-list")).context["page"]
     assert [row["status"] for row in rows if row["url"].endswith(str(finding.pk) + "/")] == ["Verified"]

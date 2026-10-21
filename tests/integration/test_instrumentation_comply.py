@@ -56,7 +56,7 @@ def test_baseline_procedure_assessment_and_disposition_are_observed(catalog_fact
     assert _visits(procedure) == [("draft", revision.author_id), ("review", revision.reviewer_id)]
 
     reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
-    assessment.result, assessment.actual_maturity, assessment.justification = "NAO_CONFORME", 0, "Gap"
+    assessment.result, assessment.actual_maturity, assessment.justification = "NONCONFORMING", 0, "Gap"
     assessment.save()
     assessment.test_runs.update(result="PASS")
     submit_assessment(assessment, manager)

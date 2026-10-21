@@ -81,7 +81,7 @@ def finding_case(local_baseline, user_factory):
     run = assessment.test_runs.get()
     run.result = "FAIL"
     run.save()
-    assessment.result = "NAO_CONFORME"
+    assessment.result = "NONCONFORMING"
     assessment.actual_maturity = 1
     assessment.justification = "Control without evidence of operation."
     assessment.save()

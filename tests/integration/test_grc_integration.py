@@ -236,7 +236,7 @@ def test_failed_tests_block_conformity_on_submission_and_approval(local_baseline
     run = assessment.test_runs.get()
     # Include legacy inconclusive records, which may still exist in historical data.
     type(run).objects.filter(pk=run.pk).update(result=result)
-    assessment.result = "CONFORME"
+    assessment.result = "CONFORMS"
     assessment.actual_maturity = 3
     assessment.save()
     EvidenceArtifact.objects.create(
@@ -257,7 +257,7 @@ def test_failed_tests_block_conformity_on_submission_and_approval(local_baseline
         approve_assessment(assessment, reviewer)
     ControlTestExecution.objects.filter(pk=run.pk).update(result="PASS")
     approve_assessment(assessment, reviewer)
-    assert effective_control_rows([baseline.program])[0]["result"] == "CONFORME"
+    assert effective_control_rows([baseline.program])[0]["result"] == "CONFORMS"
 
 
 @pytest.mark.parametrize("score,days", [(25, 40), (12, 40), (6, 0), (6, -1)])
@@ -697,7 +697,7 @@ def test_accepting_risk_does_not_resolve_finding_or_change_conformity(finding_ca
     finding.refresh_from_db()
     finding.assessment.refresh_from_db()
     assert not hasattr(finding, "status")
-    assert finding.assessment.result == "NAO_CONFORME"
+    assert finding.assessment.result == "NONCONFORMING"
     assert finding.assessment.state == AssessmentState.APPROVED
 
 

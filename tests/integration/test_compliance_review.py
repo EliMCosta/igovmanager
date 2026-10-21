@@ -164,7 +164,7 @@ def test_cancelled_campaign_rejects_an_execution_already_in_flight(
             if operation == "assessment":
                 return client.patch(
                     f"/api/v1/management/compliance/assessments/{assessment.pk}/",
-                    {"result": "NAO_CONFORME", "actual_maturity": 1},
+                    {"result": "NONCONFORMING", "actual_maturity": 1},
                     content_type="application/json",
                 ).status_code
             if operation == "test":
@@ -185,7 +185,7 @@ def test_cancelled_campaign_rejects_an_execution_already_in_flight(
             return client.post(
                 f"/manage/management/compliance/assessments/{assessment.pk}/execute/",
                 {
-                    "result": "NAO_CONFORME",
+                    "result": "NONCONFORMING",
                     "actual_maturity": 1,
                     "justification": "Late save",
                     "tests-TOTAL_FORMS": "1",
@@ -347,7 +347,7 @@ def test_assessment_review_buttons_respect_the_designated_reviewer(
     from compliance.services.workflow import submit_assessment
 
     assessment, executor, reviewer = execution_case
-    assessment.result = "NAO_CONFORME"
+    assessment.result = "NONCONFORMING"
     assessment.actual_maturity = 1
     assessment.justification = "Failure identified in testing."
     assessment.save()
@@ -375,7 +375,7 @@ def test_assessment_execution_displays_missing_formset_errors_without_saving(cli
     assessment, executor, _ = execution_case
     client.force_login(executor)
     url = f"/manage/management/compliance/assessments/{assessment.pk}/execute/"
-    response = client.post(url, {"result": "NAO_CONFORME", "actual_maturity": 1})
+    response = client.post(url, {"result": "NONCONFORMING", "actual_maturity": 1})
     assert response.status_code == 200
     errors = response.context["formset"].non_form_errors()
     assert errors

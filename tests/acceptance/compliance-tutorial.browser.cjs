@@ -42,7 +42,7 @@ const { chromium, expect } = require('@playwright/test');
   }
   async function evaluate(passed) {
     await link('Perform assessment').click();
-    await fields({ result: passed ? 'CONFORME' : 'PARCIAL', actual_maturity: passed ? '3' : '2',
+    await fields({ result: passed ? 'CONFORMS' : 'PARTIAL', actual_maturity: passed ? '3' : '2',
       justification: passed ? 'New sample: ten authorized accounts, no excess permissions.' : 'Two of the ten sampled accounts have excess permissions.',
       'tests-0-result': passed ? 'PASS' : 'FAIL', 'tests-0-notes': passed ? '10/10 accounts authorized.' : '8/10 accounts authorized; two require correction.' });
     if (!passed) await fields({ risks: setup.risk });

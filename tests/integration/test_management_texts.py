@@ -143,7 +143,7 @@ def test_pdca_evidence_labels_and_single_month_periods():
     rows = _labelled_evidence(
         [
             {
-                "assessments": [{"state": "APROVADA", "result": "NAO_CONFORME"}, {}],
+                "assessments": [{"state": "APPROVED", "result": "NONCONFORMING"}, {}],
                 "exercises": [{"outcome": "PLANNED"}],
             }
         ]

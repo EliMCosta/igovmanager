@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
+from compliance.models import AssessmentState
 from core.list_filters import PAGE_SIZE
 from core.models import AuditEvent, CapabilityCode
 from core.permissions import has_action_capability
@@ -62,7 +63,7 @@ def institutional_program(request):
 
     triage = (
         risks.visible_risks(request.user)
-        .filter(program__isnull=True, compliance_findings__assessment__state="APROVADA")
+        .filter(program__isnull=True, compliance_findings__assessment__state=AssessmentState.APPROVED)
         .filter(
             ~Q(compliance_findings__assessment__snapshot__has_key="classification")
             | Q(compliance_findings__assessment__snapshot__classification=None)

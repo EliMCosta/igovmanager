@@ -499,7 +499,7 @@ def status_class(value: str) -> str:
             "REJECTED",
             "REVOKED",
             "NONCOMPLIANT",
-            "NAO_CONFORME",
+            "NONCONFORMING",
         ]
     ):
         return "danger"
@@ -515,10 +515,6 @@ def status_class(value: str) -> str:
             "AT_RISK",
             "ASSESSED",
             "PARTIAL",
-            "PARCIAL",
-            "EM_REMEDIACAO",
-            "AGUARDANDO_VERIFICACAO",
-            "DEVOLVIDA",
             "RETURNED",
         ]
     ):
@@ -539,8 +535,7 @@ def status_class(value: str) -> str:
             "COMPLIANT",
             "MET",
             "SUCCESS",
-            "CONFORME",
-            "APROVADA",
+            "CONFORMS",
         ]
     ):
         return "success"

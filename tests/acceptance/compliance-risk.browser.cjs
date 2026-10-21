@@ -125,7 +125,7 @@ async function a11y(screen) {
 }
 async function evaluate(passed) {
   await link('Perform assessment').click();
-  await fields({result:passed?'CONFORME':'PARCIAL',actual_maturity:passed?'3':'2',justification:passed?'New sample: ten releases approved after the correction.':'V09/V10 lack a checklist and security approval.', 'tests-0-result':passed?'PASS':'FAIL','tests-0-notes':passed?'10/10 releases with checklist and approval.':'8/10 releases compliant; V09/V10 need correction.'});
+  await fields({result:passed?'CONFORMS':'PARTIAL',actual_maturity:passed?'3':'2',justification:passed?'New sample: ten releases approved after the correction.':'V09/V10 lack a checklist and security approval.', 'tests-0-result':passed?'PASS':'FAIL','tests-0-notes':passed?'10/10 releases with checklist and approval.':'8/10 releases compliant; V09/V10 need correction.'});
   if(!passed) await fields({risks:setup.risk});
   await page.getByText('Add evidence',{exact:true}).click();
   await fields({'evidence-title':passed?'New SSDP sample':'Initial SSDP sample'});

@@ -31,7 +31,7 @@ def test_removing_every_assessment_cancels_the_campaign(client, catalog_factory,
     client.post(reverse("compliance:assessment-remove", args=[assessment.pk]), {"reason": "Out of scope"})
     assessment.refresh_from_db()
     campaign.refresh_from_db()
-    assert (assessment.state, assessment.removal_reason) == ("REMOVIDA", "Out of scope")
+    assert (assessment.state, assessment.removal_reason) == ("REMOVED", "Out of scope")
     assert campaign.status == "CANCELLED" and campaign.cancellation_reason
     from compliance.services.workflow import reassign_assessment_executor
 
@@ -52,7 +52,7 @@ def test_approved_exception_takes_the_control_out_of_running_campaigns(catalog_f
     )
     decide_exception(exception, decider, approve=True, notes="Ok")
     assessment.refresh_from_db()
-    assert assessment.state == "REMOVIDA"
+    assert assessment.state == "REMOVED"
     assert assessment.removal_reason
 
 
@@ -66,7 +66,7 @@ def test_submitter_cannot_review_after_the_executor_is_reassigned(catalog_factor
     )
 
     manager, campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
-    assessment.result, assessment.actual_maturity, assessment.justification = "NAO_CONFORME", 0, "Gap"
+    assessment.result, assessment.actual_maturity, assessment.justification = "NONCONFORMING", 0, "Gap"
     assessment.save()
     assessment.test_runs.update(result="PASS")
     submit_assessment(assessment, manager)
@@ -143,11 +143,11 @@ def test_exception_on_a_draft_row_takes_effect_when_the_baseline_is_activated(
     )
     decide_exception(exception, user_factory(role=Role.COMPLIANCE_MANAGER), approve=True, notes="Ok")
     assessment.refresh_from_db()
-    assert assessment.state != "REMOVIDA"
+    assert assessment.state != "REMOVED"
     plan_execution(baseline=draft)
     activate_baseline(draft, manager)
     assessment.refresh_from_db()
-    assert assessment.state == "REMOVIDA"
+    assert assessment.state == "REMOVED"
 
 
 def test_reassign_page_offers_only_eligible_people_and_reassigns_the_executor(

@@ -39,7 +39,7 @@ def _two_assessments(catalog_factory, user_factory, unit):
         valid_until=today + timedelta(days=200),
     )
     type(first).objects.filter(pk=first.pk).update(
-        state=AssessmentState.APPROVED, result="CONFORME", approved_by=manager, approved_at=timezone.now()
+        state=AssessmentState.APPROVED, result="CONFORMS", approved_by=manager, approved_at=timezone.now()
     )
     type(first.campaign).objects.filter(pk=first.campaign_id).update(status="COMPLETED")
     second = start_campaign(
@@ -117,7 +117,7 @@ def test_expired_evidence_does_not_support_a_conforming_result(catalog_factory, 
 
     manager, evidence, second = _two_assessments(catalog_factory, user_factory, unit)
     copy = reuse_evidence(actor=manager, assessment=second, source=evidence)
-    second.result = "CONFORME"
+    second.result = "CONFORMS"
     EvidenceArtifact.objects.filter(pk=copy.pk).update(valid_until=timezone.localdate() - timedelta(days=1))
     with_expired = assessment_submission_issues(second)
     EvidenceArtifact.objects.filter(pk=copy.pk).update(valid_until=None)

@@ -73,7 +73,7 @@ def failed_assessment(case, classification="MCR"):
     )
     a = campaign.assessments.get()
     a.snapshot["classification"] = classification
-    a.result, a.actual_maturity, a.justification = "NAO_CONFORME", 0, "Confirmed failure"
+    a.result, a.actual_maturity, a.justification = "NONCONFORMING", 0, "Confirmed failure"
     a.save()
     a.risks.add(risk)
     run = a.test_runs.get()

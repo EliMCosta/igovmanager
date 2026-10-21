@@ -86,6 +86,8 @@ class StateFlow:
     # actor -> queryset of the records the domain lets them read, or None when unit scope suffices.
     visible: Callable | None = None
     mapping_version: int = 1
+    # stored state code before a rename -> current code: old audit snapshots and recorded events keep it.
+    legacy: dict[str, str] = field(default_factory=dict)
 
     @property
     def subject_type(self) -> str:
@@ -124,6 +126,10 @@ class StateFlow:
                 end=outcome,
                 path=path.get(None, "") if isinstance(path, dict) else path,
             )
+        for old, new in self.legacy.items():
+            for prefix in ("", "REOPEN_", "START_"):
+                if f"{prefix}{new}" in steps:
+                    steps[f"{prefix}{old}"] = steps[f"{prefix}{new}"]
         return steps
 
     @cached_property
@@ -143,8 +149,12 @@ class StateFlow:
         value = snapshot.get(name) if name else None
         return int(value) if value else None
 
+    def _current(self, snapshot: dict) -> dict:
+        state = snapshot.get(self.state_field)
+        return {**snapshot, self.state_field: self.legacy[state]} if state in self.legacy else snapshot
+
     def classify(self, event) -> Fact | None:
-        before, after = event.before or {}, event.after or {}
+        before, after = self._current(event.before or {}), self._current(event.after or {})
         if event.action == "CREATE":
             state = after.get(self.state_field)
             if state in self.start and matches(after, self.where):

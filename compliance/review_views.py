@@ -8,7 +8,13 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
-from compliance.models import BaselineRevision, BaselineState, ControlTest, ControlTestRevision
+from compliance.models import (
+    AssessmentState,
+    BaselineRevision,
+    BaselineState,
+    ControlTest,
+    ControlTestRevision,
+)
 from compliance.permissions import (
     can_create_finding_action,
     can_export_program,
@@ -173,7 +179,7 @@ def finding_disposition(request, pk):
 @require_POST
 @transaction.atomic
 def request_rta(request, pk):
-    a = get_object_or_404(scoped_assessments(request.user), pk=pk, state="APROVADA")
+    a = get_object_or_404(scoped_assessments(request.user), pk=pk, state=AssessmentState.APPROVED)
     if not can_export_program(request.user, a.campaign.program):
         raise PermissionDenied
     from compliance.services.reports import create_rta

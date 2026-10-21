@@ -187,7 +187,7 @@ else:
     assert all(row["task__status"] == "DONE" for row in result["risk"]["mitigations"])
     assert result["new_revision"][0]["state"] == "APPROVED"
     assert result["baseline"][0]["state"] == "ACTIVE"
-    assert [row["result"] for row in result["assessments"]].count("CONFORME") == 1
+    assert [row["result"] for row in result["assessments"]].count("CONFORMS") == 1
     assert all(row["state"] == AssessmentState.APPROVED for row in result["assessments"])
     assert all(row["status"] == "READY" for row in result["reports"])
     assert all(row["generation_state"] == "READY" for row in result["grc_reports"])

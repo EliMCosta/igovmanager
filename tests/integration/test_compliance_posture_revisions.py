@@ -36,7 +36,7 @@ def _approved_under_first_revision(catalog_factory, user_factory, unit):
     assessment = campaign.assessments.get()
     type(assessment).objects.filter(pk=assessment.pk).update(
         state=AssessmentState.APPROVED,
-        result="CONFORME",
+        result="CONFORMS",
         actual_maturity=3,
         approved_by=manager,
         approved_at=timezone.now(),
@@ -70,7 +70,7 @@ def test_posture_keeps_results_approved_under_an_earlier_revision(catalog_factor
     [row] = effective_control_rows([program])
     assert row["assessment"].pk == assessment.pk
     assert row["assessed_revision"] == 1
-    assert row["result"] == "CONFORME"
+    assert row["result"] == "CONFORMS"
     posture = compliance_posture([program])
     assert posture["evaluated_count"] + posture["retest_due_count"] == 1
 
@@ -103,7 +103,7 @@ def test_report_and_latest_approved_list_survive_a_new_revision(client, catalog_
     ).assessments.get()
     type(retest).objects.filter(pk=retest.pk).update(
         state=AssessmentState.APPROVED,
-        result="PARCIAL",
+        result="PARTIAL",
         actual_maturity=2,
         approved_by=manager,
         approved_at=timezone.now() + timedelta(seconds=1),
@@ -153,7 +153,7 @@ def test_newest_approval_wins_even_when_its_campaign_ran_under_the_earlier_revis
     ).assessments.get()
     type(r2).objects.filter(pk=r2.pk).update(
         state=AssessmentState.APPROVED,
-        result="PARCIAL",
+        result="PARTIAL",
         actual_maturity=2,
         approved_by=reviewer,
         approved_at=timezone.now() - timedelta(hours=1),
@@ -206,7 +206,7 @@ def test_unit_central_control_follows_the_parent_retest_cycle(catalog_factory, u
         program=parent, name="Retest", starts_on=today, due_date=today + timedelta(days=5), actor=manager
     ).assessments.get()
     type(assessment).objects.filter(pk=assessment.pk).update(
-        state=AssessmentState.APPROVED, result="CONFORME", actual_maturity=3, approved_at=timezone.now()
+        state=AssessmentState.APPROVED, result="CONFORMS", actual_maturity=3, approved_at=timezone.now()
     )
     _advance_next_due(assessment, today)  # as approve_assessment does
 

@@ -138,7 +138,7 @@ test("assessments require tests and valid evidence, freeze submission, and expor
   await expect(page.getByRole("button", { name: "Submit evaluation", exact: true })).toBeDisabled();
   await expect(page.locator(".workflow-next-action")).toContainText("overall result");
   await page.getByRole("link", { name: "Perform assessment", exact: true }).click();
-  await page.locator('#id_result').selectOption("CONFORME");
+  await page.locator('#id_result').selectOption("CONFORMS");
   await page.locator('[name="actual_maturity"][value="3"]').check();
   await page.locator('#id_justification').fill("Sample verified in the browser.");
   for (const field of await page.locator('select[name$="-result"]').all()) await field.selectOption("PASS");

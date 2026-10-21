@@ -139,7 +139,7 @@ def test_risk_summary_preserves_the_direct_control_metric_and_findings(grc_case,
     from compliance.models import AssessmentState
 
     assert finding.visible_assessments[0].state == AssessmentState.APPROVED
-    assert finding.visible_assessments[0].result == "NAO_CONFORME"
+    assert finding.visible_assessments[0].result == "NONCONFORMING"
     # The aggregate must not reveal even the result/state of a later assessment outside access.
     from compliance.models import ControlAssessment
 

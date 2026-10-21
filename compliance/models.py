@@ -1198,12 +1198,12 @@ class AssessmentCampaign(TimeStampedUUIDModel):
 
 
 class AssessmentState(models.TextChoices):
-    DRAFT = "RASCUNHO", gettext_lazy("Draft")
-    IN_PROGRESS = "EM_EXECUCAO", gettext_lazy("Running")
-    SUBMITTED = "SUBMETIDA", gettext_lazy("Submitted")
-    RETURNED = "DEVOLVIDA", gettext_lazy("Returned")
-    APPROVED = "APROVADA", gettext_lazy("Approved")
-    REMOVED = "REMOVIDA", gettext_lazy("Removed from campaign")
+    DRAFT = "DRAFT", gettext_lazy("Draft")
+    IN_PROGRESS = "IN_PROGRESS", gettext_lazy("Running")
+    SUBMITTED = "SUBMITTED", gettext_lazy("Submitted")
+    RETURNED = "RETURNED", gettext_lazy("Returned")
+    APPROVED = "APPROVED", gettext_lazy("Approved")
+    REMOVED = "REMOVED", gettext_lazy("Removed from campaign")
 
 
 # Assessments no longer open: approved, or taken out of their campaign with a reason.
@@ -1216,10 +1216,28 @@ ASSESSMENT_EXECUTOR_STATES = (AssessmentState.DRAFT, AssessmentState.IN_PROGRESS
 
 
 class ConformityResult(models.TextChoices):
-    CONFORMS = "CONFORME", gettext_lazy("Compliant")
-    PARTIAL = "PARCIAL", gettext_lazy("Partially compliant")
-    NONCONFORMING = "NAO_CONFORME", gettext_lazy("Not conforming")
-    NOT_APPLICABLE = "NAO_APLICAVEL", gettext_lazy("Not applicable")
+    CONFORMS = "CONFORMS", gettext_lazy("Compliant")
+    PARTIAL = "PARTIAL", gettext_lazy("Partially compliant")
+    NONCONFORMING = "NONCONFORMING", gettext_lazy("Not conforming")
+    NOT_APPLICABLE = "NOT_APPLICABLE", gettext_lazy("Not applicable")
+
+
+# The codes stored before compliance 0003 renamed them (Portuguese). The rows were converted; frozen records
+# keep them: audit trail snapshots, submitted PDCA period snapshots and recorded process events.
+LEGACY_ASSESSMENT_STATES = {
+    "RASCUNHO": AssessmentState.DRAFT,
+    "EM_EXECUCAO": AssessmentState.IN_PROGRESS,
+    "SUBMETIDA": AssessmentState.SUBMITTED,
+    "DEVOLVIDA": AssessmentState.RETURNED,
+    "APROVADA": AssessmentState.APPROVED,
+    "REMOVIDA": AssessmentState.REMOVED,
+}
+LEGACY_CONFORMITY_RESULTS = {
+    "CONFORME": ConformityResult.CONFORMS,
+    "PARCIAL": ConformityResult.PARTIAL,
+    "NAO_CONFORME": ConformityResult.NONCONFORMING,
+    "NAO_APLICAVEL": ConformityResult.NOT_APPLICABLE,
+}
 
 
 class ControlAssessment(TimeStampedUUIDModel):

@@ -385,12 +385,24 @@ def _record_label(record) -> str:
     return label
 
 
+def _legacy_codes() -> dict:
+    """Choice codes renamed since: older audit snapshots keep them, and still read as their label."""
+    from compliance.models import LEGACY_ASSESSMENT_STATES, LEGACY_CONFORMITY_RESULTS
+
+    return {
+        ("compliance.controlassessment", "state"): LEGACY_ASSESSMENT_STATES,
+        ("compliance.controlassessment", "result"): LEGACY_CONFORMITY_RESULTS,
+    }
+
+
 def _field_display(field, value) -> str:
     """A stored audit value as the record's page shows it: linked record, choice label, local date."""
     from core.localization import display_value, format_date
 
     if field is None or value is None or value == "":
         return _display(value)
+    if legacy := _legacy_codes().get((field.model._meta.label_lower, field.name)):
+        value = legacy.get(value, value)
     if (
         field.model._meta.label_lower == "governance.risktreatmentreferral"
         and field.name == "treatment_snapshot"

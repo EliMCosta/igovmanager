@@ -303,7 +303,7 @@ def test_an_assessment_asks_its_executor_then_its_reviewer_and_settles_through_t
         reviewer=reviewer,
     )
     assessment = campaign.assessments.get()
-    assessment.result, assessment.actual_maturity, assessment.justification = "NAO_CONFORME", 0, "Failed"
+    assessment.result, assessment.actual_maturity, assessment.justification = "NONCONFORMING", 0, "Failed"
     assessment.save()
     assessment.test_runs.update(result="FAIL")
     assessment.risks.add(risk)

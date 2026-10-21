@@ -343,12 +343,12 @@ def risk_rows(report):
 
 
 def performance_rows(report):
-    from compliance.models import ComplianceFinding, ControlAssessment
+    from compliance.models import AssessmentState, ComplianceFinding, ControlAssessment
     from core.forms import person_label
 
     assessments = ControlAssessment.objects.filter(
         campaign__program__unit_id=report.unit_id,
-        state="APROVADA",
+        state=AssessmentState.APPROVED,
         approved_at__date__range=(report.period_start, min(report.period_end, report.as_of)),
     ).select_related("program_control__control", "executor")
     for a in assessments:

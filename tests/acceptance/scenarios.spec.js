@@ -493,7 +493,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
     "patch",
     `/api/v1/management/compliance/assessments/${assessment.id}/`,
     {
-      result: "NAO_CONFORME",
+      result: "NONCONFORMING",
       actual_maturity: 1,
       justification:
         "The acceptance test found incomplete execution of the control.",
@@ -518,7 +518,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
     `/api/v1/management/compliance/assessments/${assessment.id}/submit/`,
     {},
   );
-  expect(submitted.state).toBe("SUBMETIDA");
+  expect(submitted.state).toBe("SUBMITTED");
   const csrf = await csrfToken(page);
   const selfApproval = await page.request.post(
     `/api/v1/management/compliance/assessments/${assessment.id}/approve/`,
@@ -537,7 +537,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
     `/api/v1/management/compliance/assessments/${assessment.id}/return/`,
     { notes: "Complement the sample justification." },
   );
-  expect(returned.state).toBe("DEVOLVIDA");
+  expect(returned.state).toBe("RETURNED");
   await resetSession(page);
   await login(page, "diego.arquiteto");
   await apiMutation(
@@ -554,7 +554,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
     `/api/v1/management/compliance/assessments/${assessment.id}/approve/`,
     { notes: "Nonconformity confirmed and routed for treatment." },
   );
-  expect(approved.state).toBe("APROVADA");
+  expect(approved.state).toBe("APPROVED");
 });
 
 test("second line, inspectors, and auditors view results and private attachments", async ({

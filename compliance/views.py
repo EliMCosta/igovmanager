@@ -56,6 +56,8 @@ from compliance.forms import (
 )
 from compliance.models import (
     CLOSED_ASSESSMENT_STATES,
+    LEGACY_ASSESSMENT_STATES,
+    LEGACY_CONFORMITY_RESULTS,
     AssessmentCampaign,
     AssessmentState,
     BaselineDirectControl,
@@ -377,6 +379,7 @@ def filter_effective_controls(user, params) -> tuple:
 
     if evaluation not in {"", "evaluated", "pending"}:
         evaluation = ""
+    result = LEGACY_CONFORMITY_RESULTS.get(result, result)  # links saved before the English codes
     if result not in {"", *ConformityResult.values, "attention"}:
         result = ""
     if classification not in {"", *RequirementClass.values}:
@@ -2085,6 +2088,7 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
     state = request.GET.get("state", "").strip()
     focus = request.GET.get("focus", "").strip()
     campaign_id = request.GET.get("campaign", "").strip()
+    state = LEGACY_ASSESSMENT_STATES.get(state, state)  # links saved before the English codes
     if state not in {"", *AssessmentState.values}:
         state = ""
     if focus not in {"", "open", "overdue", "latest-approved", "mine", "review"}:

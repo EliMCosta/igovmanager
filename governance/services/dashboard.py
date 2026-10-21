@@ -34,6 +34,7 @@ from compliance.models import (
     CampaignStatus,
     ComplianceFinding,
     ComplianceProgram,
+    ConformityResult,
     ControlAssessment,
     ExternalAuditDiligenceStatus,
     FindingSeverity,
@@ -1557,6 +1558,9 @@ def _dashboard_kpis(
     supplier_queryset,
 ):
     """Headline indicators for the selected unit."""
+    attention = (
+        compliance_results[ConformityResult.PARTIAL] + compliance_results[ConformityResult.NONCONFORMING]
+    )
     kpis = [
         {
             "label": gettext("Objectives needing attention"),
@@ -1607,17 +1611,15 @@ def _dashboard_kpis(
                 ngettext(
                     "{value0} result needs attention",
                     "{value0} results need attention",
-                    compliance_results["PARCIAL"] + compliance_results["NAO_CONFORME"],
-                ).format(value0=f"{compliance_results['PARCIAL'] + compliance_results['NAO_CONFORME']}")
+                    attention,
+                ).format(value0=f"{attention}")
                 if compliance_state == "ready"
                 else gettext("No effective controls")
                 if compliance_state == "empty"
                 else gettext("Unauthorized module")
             ),
             "icon": "check-circle",
-            "tone": "attention"
-            if compliance_results["PARCIAL"] or compliance_results["NAO_CONFORME"]
-            else "default",
+            "tone": "attention" if attention else "default",
             "url": reverse("compliance:program-list"),
             "value_url": _filtered_url("compliance:effective-control-list", evaluation="evaluated"),
             "detail_url": _filtered_url("compliance:effective-control-list", result="attention"),

@@ -77,16 +77,16 @@
                 {% module_link row.evaluated_url %}<a href="{% scope_link %}{{ row.evaluated_url }}{% endscope_link %}" aria-label="{% blocktranslate with value0=row.evaluated value1=row.total value2=row.name %}View {{ value0 }} of {{ value1 }} assessed controls in class {{ value2 }}{% endblocktranslate %}">{{ row.evaluated }} {% translate "of" %} {{ row.total }}</a>{% endmodule_link %}
               </td>
               <td data-label="{% translate "Compliant" %}">
-                {% module_link row.result_urls.CONFORME %}<a href="{% scope_link %}{{ row.result_urls.CONFORME }}{% endscope_link %}">{{ row.results.CONFORME|default:0 }}</a>{% endmodule_link %}
+                {% module_link row.result_urls.CONFORMS %}<a href="{% scope_link %}{{ row.result_urls.CONFORMS }}{% endscope_link %}">{{ row.results.CONFORMS|default:0 }}</a>{% endmodule_link %}
               </td>
               <td data-label="{% translate "Partial" %}">
-                {% module_link row.result_urls.PARCIAL %}<a href="{% scope_link %}{{ row.result_urls.PARCIAL }}{% endscope_link %}">{{ row.results.PARCIAL|default:0 }}</a>{% endmodule_link %}
+                {% module_link row.result_urls.PARTIAL %}<a href="{% scope_link %}{{ row.result_urls.PARTIAL }}{% endscope_link %}">{{ row.results.PARTIAL|default:0 }}</a>{% endmodule_link %}
               </td>
               <td data-label="{% translate "Not conforming" %}">
-                {% module_link row.result_urls.NAO_CONFORME %}<a href="{% scope_link %}{{ row.result_urls.NAO_CONFORME }}{% endscope_link %}">{{ row.results.NAO_CONFORME|default:0 }}</a>{% endmodule_link %}
+                {% module_link row.result_urls.NONCONFORMING %}<a href="{% scope_link %}{{ row.result_urls.NONCONFORMING }}{% endscope_link %}">{{ row.results.NONCONFORMING|default:0 }}</a>{% endmodule_link %}
               </td>
               <td data-label="{% translate "N/A" %}">
-                {% module_link row.result_urls.NAO_APLICAVEL %}<a href="{% scope_link %}{{ row.result_urls.NAO_APLICAVEL }}{% endscope_link %}">{{ row.results.NAO_APLICAVEL|default:0 }}</a>{% endmodule_link %}
+                {% module_link row.result_urls.NOT_APPLICABLE %}<a href="{% scope_link %}{{ row.result_urls.NOT_APPLICABLE }}{% endscope_link %}">{{ row.results.NOT_APPLICABLE|default:0 }}</a>{% endmodule_link %}
               </td>
             </tr>
             {% empty %}
@@ -124,16 +124,16 @@
                 {% module_link row.evaluated_url %}<a href="{% scope_link %}{{ row.evaluated_url }}{% endscope_link %}" aria-label="{% blocktranslate with value0=row.evaluated value1=row.total value2=row.name %}View {{ value0 }} of {{ value1 }} assessed controls from source {{ value2 }}{% endblocktranslate %}">{{ row.evaluated }} {% translate "of" %} {{ row.total }}</a>{% endmodule_link %}
               </td>
               <td data-label="{% translate "Compliant" %}">
-                {% module_link row.result_urls.CONFORME %}<a href="{% scope_link %}{{ row.result_urls.CONFORME }}{% endscope_link %}">{{ row.results.CONFORME|default:0 }}</a>{% endmodule_link %}
+                {% module_link row.result_urls.CONFORMS %}<a href="{% scope_link %}{{ row.result_urls.CONFORMS }}{% endscope_link %}">{{ row.results.CONFORMS|default:0 }}</a>{% endmodule_link %}
               </td>
               <td data-label="{% translate "Partial" %}">
-                {% module_link row.result_urls.PARCIAL %}<a href="{% scope_link %}{{ row.result_urls.PARCIAL }}{% endscope_link %}">{{ row.results.PARCIAL|default:0 }}</a>{% endmodule_link %}
+                {% module_link row.result_urls.PARTIAL %}<a href="{% scope_link %}{{ row.result_urls.PARTIAL }}{% endscope_link %}">{{ row.results.PARTIAL|default:0 }}</a>{% endmodule_link %}
               </td>
               <td data-label="{% translate "Not conforming" %}">
-                {% module_link row.result_urls.NAO_CONFORME %}<a href="{% scope_link %}{{ row.result_urls.NAO_CONFORME }}{% endscope_link %}">{{ row.results.NAO_CONFORME|default:0 }}</a>{% endmodule_link %}
+                {% module_link row.result_urls.NONCONFORMING %}<a href="{% scope_link %}{{ row.result_urls.NONCONFORMING }}{% endscope_link %}">{{ row.results.NONCONFORMING|default:0 }}</a>{% endmodule_link %}
               </td>
               <td data-label="{% translate "N/A" %}">
-                {% module_link row.result_urls.NAO_APLICAVEL %}<a href="{% scope_link %}{{ row.result_urls.NAO_APLICAVEL }}{% endscope_link %}">{{ row.results.NAO_APLICAVEL|default:0 }}</a>{% endmodule_link %}
+                {% module_link row.result_urls.NOT_APPLICABLE %}<a href="{% scope_link %}{{ row.result_urls.NOT_APPLICABLE }}{% endscope_link %}">{{ row.results.NOT_APPLICABLE|default:0 }}</a>{% endmodule_link %}
               </td>
             </tr>
             {% empty %}
