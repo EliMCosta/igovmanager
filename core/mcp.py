@@ -31,7 +31,8 @@ MAX_RESULT_CHARS = 100_000
 MAX_FILE_BYTES = MAX_RESULT_CHARS * 3 // 4
 FILENAME_PATTERN = re.compile(r'filename="?([^";]+)"?')
 TEXT_TYPES = {"application/json", "application/xml", "application/csv"}
-PATH_PATTERN = re.compile(r"^[a-z0-9][a-z0-9/_\-.]*$")
+# ":" only below the collection, for keys such as itprocess:<uuid>; the collection stays plain.
+PATH_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_\-.]*(/[a-z0-9_\-.:]*)*$")
 FORWARDED_HEADERS = (
     "HTTP_ACCEPT_LANGUAGE",
     "HTTP_X_FORWARDED_PROTO",

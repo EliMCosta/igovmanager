@@ -64,7 +64,10 @@ def test_an_oversized_description_stays_json_and_is_described_path_by_path(clien
     assert list(one["paths"]) == ["/api/v1/portfolio/suppliers/{id}/"] and "Supplier" in one["schemas"]
 
 
-@pytest.mark.parametrize("path", ["settings/users", "integrations/glpi", "../admin", "Tasks"])
+@pytest.mark.parametrize(
+    "path",
+    ["settings/users", "integrations/glpi", "../admin", "Tasks", "settings:users", "integrations:glpi/x"],
+)
 def test_settings_integrations_and_odd_paths_are_refused(client, user_factory, path):
     _key, raw = mcp_key(user_factory(role=Role.ADMIN), allow_write=True)
     assert call(client, raw, "get", path=path)["isError"]
@@ -146,3 +149,10 @@ def test_downloads_come_back_as_embedded_files_up_to_the_result_size(
 
     too_big = call(client, raw, "get", path=f"tasks/{task}/attachments/{files['big.txt']}/download")
     assert too_big["isError"] and len(too_big["content"]) == 1 and "big.txt" in too_big["content"][0]["text"]
+
+
+def test_a_record_key_with_a_colon_reaches_the_api():
+    from core.mcp import _api_path
+
+    key = "portfolio/processes/monitoring/itprocess:6c9e3fd3-7693-4995-b51f-e0c674459b00"
+    assert _api_path(key) == f"/api/v1/{key}/"
