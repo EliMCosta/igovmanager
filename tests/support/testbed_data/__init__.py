@@ -110,7 +110,7 @@ PERSONAS = (
         (
             (Role.SERVICE_ARCHITECT, "TIC"),
             (Role.CONTRACT_MANAGER, "TIC"),
-            (Role.EDITOR, None),
+            (Role.EDITOR, "TIC"),
             (Role.VIEWER, "TIC"),
         ),
     ),
