@@ -1,10 +1,12 @@
 """Page downloads through the API at the page's path: MCP returns the file the person downloads, or the same refusal."""
 
 import base64
+import io
 import uuid
 
 import pytest
 from django.urls import reverse
+from openpyxl import load_workbook
 
 from core.models import Role
 from governance import process_reference as reference
@@ -14,6 +16,12 @@ from tests.support.planning_workspace import planning_case as _planning_case
 
 planning_case = _planning_case
 pytestmark = pytest.mark.django_db
+
+
+def cells(workbook: bytes) -> list:
+    """A spreadsheet's values: each generation stamps its own creation time, so the bytes differ."""
+    book = load_workbook(io.BytesIO(workbook), read_only=True)
+    return [list(sheet.iter_rows(values_only=True)) for sheet in book.worksheets]
 
 
 def same_as_page(client, user, page_url, **query):
@@ -30,9 +38,8 @@ def same_as_page(client, user, page_url, **query):
     if page.status_code == 200:
         body = b"".join(page.streaming_content) if page.streaming else page.content
         resource = content[1]["resource"]
-        assert (
-            resource["text"].encode() if "text" in resource else base64.b64decode(resource["blob"])
-        ) == body
+        received = resource["text"].encode() if "text" in resource else base64.b64decode(resource["blob"])
+        assert cells(received) == cells(body) if body.startswith(b"PK") else received == body
     return page.status_code
 
 
