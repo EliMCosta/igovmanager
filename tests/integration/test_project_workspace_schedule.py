@@ -610,6 +610,7 @@ def test_dates_and_estimated_hours_change_in_one_update(project_setup):
 
     actor, project = project_setup
     task = task_for(actor, project, "Estimate and move")
-    due = task.due_date + timedelta(days=1)
+    # The next working day: a weekend due date would move to a working day and fail on some calendar days.
+    due = WorkCalendar(project).add(task.due_date, 1)
     updated = update_task(actor=actor, task=task, due_date=due, estimated_hours=Decimal("5.00"))
     assert (updated.due_date, updated.estimated_hours) == (due, Decimal("5.00"))

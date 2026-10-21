@@ -1921,7 +1921,17 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
         )
         return response.Response({"id": artifact.pk, "state": artifact.state})
 
-    @extend_schema(responses={200: OpenApiTypes.BINARY})
+    @extend_schema(
+        responses={200: OpenApiTypes.BINARY},
+        parameters=[
+            OpenApiParameter(
+                "kind",
+                str,
+                OpenApiParameter.PATH,
+                enum=["inventory", "actions", "personnel", "budget", "risks"],
+            )
+        ],
+    )
     @decorators.action(
         detail=True,
         methods=["get"],
