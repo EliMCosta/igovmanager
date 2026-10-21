@@ -119,6 +119,17 @@ behavior is kept, regardless of the web preference. Details and mutations remain
 independent of the scope. Invalid parameters return HTTP 400.
 Veja o [contrato de análise organizacional](../workflows/organizational-analysis.md).
 
+## Pages without records of their own
+
+Every management page a person reads has an API at the same path, answering exactly whom the page answers, with its filters and data (MCP reads them the same way):
+
+- Operation: `operation/audit/` (the audit trail, with `q`, `source`, `date_from`, `date_to`, `object`, `type`; each event's field changes and metadata), `operation/queue/` (jobs; `retry/`), `operation/exports/` (`download/`), `operation/pages/`, `notifications/` (`read/`, `read-all/`) and `search/`.
+- Work and processes: `tasks/flows/`, `tasks/assignees/` (the people a person may assign, to resolve user ids), `portfolio/processes/monitoring/` with `<key>/` and `<key>/executions/`, `portfolio/processes/executions/<id>/`, `portfolio/processes/connectors/` and `portfolio/processes/reference/`.
+- Compliance and finance: `management/compliance/tracking/`, `.../decisions/`, `.../effective-controls/`, `management/finance/accrual/`, `.../cash/`, `.../carried-over/` and `governance/controls/search/`.
+- Architecture and topology: `governance/architecture/graph/`, `governance/architecture/matrices/` and `management/topology/matrix/`.
+
+Overview dashboards summarize records these and the other collections already return, and have no API of their own.
+
 ## Recurring work and action execution
 
 See [Flexible execution](../workflows/flexible-execution.md) for endpoints, authorization, calendar semantics, job metrics, failure recovery and migration safeguards.
