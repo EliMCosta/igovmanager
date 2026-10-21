@@ -129,13 +129,14 @@ def flow_cancel(request, flow_type, subject_id):
     return redirect(flow_type.url(subject))
 
 
-@login_required
-def flow_run_list(request):
-    instances = flows.visible_instances(request.user)
+def filter_flow_runs(user, params):
+    """The record flow runs ``user`` sees, filtered as the Flows page filters them (unknown values are
+    dropped); the page and its API share it. Returns the ordered queryset and the selected values."""
+    instances = flows.visible_instances(user)
     selected = {
-        "flow_type": request.GET.get("flow_type", ""),
-        "state": request.GET.get("state", FlowRunState.RUNNING),
-        "schedule": request.GET.get("schedule", ""),
+        "flow_type": params.get("flow_type", ""),
+        "state": params.get("state", FlowRunState.RUNNING),
+        "schedule": params.get("schedule", ""),
     }
     if selected["flow_type"] in flow_types():
         instances = instances.filter(context=selected["flow_type"])
@@ -147,6 +148,12 @@ def flow_run_list(request):
     instances = instances.select_related("process", "deployment", "unit").order_by(
         F("projected_end").asc(nulls_last=True), "pk"
     )
+    return instances, selected
+
+
+@login_required
+def flow_run_list(request):
+    instances, selected = filter_flow_runs(request.user, request.GET)
     page = Paginator(instances, PAGE_SIZE).get_page(request.GET.get("page"))
     page.object_list = flows.views(page.object_list)
     types = [(code, item.label) for code, item in sorted(flow_types().items())]

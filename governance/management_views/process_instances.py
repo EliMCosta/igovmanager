@@ -295,9 +295,7 @@ def instance_list(request: HttpRequest) -> HttpResponse:
             "titles": bool(operated),  # the operators of a listed instance read its title
             "can_read_catalog": True,
             "reference_tab": "instances",
-            "can_manage_connectors": has_action_capability(
-                request.user, CapabilityCode.PROCESSES_MANAGE, "update", unit_id=""
-            ),
+            "can_manage_connectors": can_manage_connectors(request.user),
             **list_filter_context(
                 clear_url=reverse("management:process-instance-list"),
                 total=page.paginator.count,
@@ -735,6 +733,11 @@ def incident_resolve(request: HttpRequest, pk) -> HttpResponse:
 manage_connectors = global_capabilities_required(CapabilityCode.PROCESSES_MANAGE, action="update")
 
 
+def can_manage_connectors(user) -> bool:
+    """The rule of ``manage_connectors``: process managers with institution-wide reach."""
+    return has_action_capability(user, CapabilityCode.PROCESSES_MANAGE, "update", unit_id="")
+
+
 class ProcessConnectorForm(StyledModelForm):
     """The secret is shown once, generated, when the connector is created; then written, never shown: left
     blank on edit, the current one stays."""
@@ -777,19 +780,25 @@ class ProcessConnectorForm(StyledModelForm):
         return self.cleaned_data["secret"] or self.instance.secret
 
 
-@manage_connectors
-def connector_list(request: HttpRequest) -> HttpResponse:
-    values = {key: request.GET.get(key, "").strip() for key in ("q", "status")}
+def filter_connectors(params):
+    """Connectors filtered as their page filters them; the page and its API share it."""
+    values = {key: params.get(key, "").strip() for key in ("q", "status")}
     statuses = [("enabled", gettext("Enabled")), ("disabled", gettext("Disabled"))]
-    controls = [
-        search_filter("q", gettext("Code or name"), values["q"]),
-        choice_filter("status", gettext("Status"), values["status"], statuses),
-    ]
     connectors = ProcessConnector.objects.select_related("unit")
     if values["q"]:
         connectors = connectors.filter(Q(code__icontains=values["q"]) | Q(name__icontains=values["q"]))
     if values["status"] in dict(statuses):
         connectors = connectors.filter(enabled=values["status"] == "enabled")
+    return connectors, values, statuses
+
+
+@manage_connectors
+def connector_list(request: HttpRequest) -> HttpResponse:
+    connectors, values, statuses = filter_connectors(request.GET)
+    controls = [
+        search_filter("q", gettext("Code or name"), values["q"]),
+        choice_filter("status", gettext("Status"), values["status"], statuses),
+    ]
     page = _page(request, connectors)
     return render(
         request,

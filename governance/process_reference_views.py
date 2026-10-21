@@ -174,17 +174,16 @@ def catalog_reader(actor):
     return can_read_navigation(actor, "processes") and current_availability().enabled("processes")
 
 
-@login_required
-@require_http_methods(["GET", "HEAD"])
-def catalog(request):
-    if not any(documentation_allowed(request.user, row) for row in reference.entries().values()):
-        raise PermissionDenied
-    query = request.GET.get("q", "").strip()
-    if catalog_reader(request.user):
-        # One GovTIC workflow list: the section inside Managed processes (it has no category filter).
-        params = {"origin": "platform", **({"q": query} if query else {})}
-        return redirect(scope_url(request, f"{reverse('management:process-list')}?{urlencode(params)}"))
-    category_key = request.GET.get("category", "")
+def can_read_reference(actor) -> bool:
+    """Who opens the GovTIC workflows: whoever is allowed the documentation of at least one entry."""
+    return any(documentation_allowed(actor, row) for row in reference.entries().values())
+
+
+def catalog_groups(actor, params) -> tuple[list, list, str, str]:
+    """The workflows of the catalog page for a reader outside the process catalog, filtered as the page
+    filters them: the groups, the category choices, the query and the category. The page and its API share it."""
+    query = params.get("q", "").strip()
+    category_key = params.get("category", "")
     groups = []
     categories = [reference.localized(row) for row in reference.children("")]
     for category in categories:
@@ -195,7 +194,7 @@ def catalog(request):
             processes = [
                 row
                 for row in processes
-                if documentation_allowed(request.user, row)
+                if documentation_allowed(actor, row)
                 and (
                     not query
                     or query.casefold()
@@ -214,6 +213,20 @@ def catalog(request):
             if processes:
                 groups.append({"category": category, "group": group, "processes": processes})
     category_choices = [(row["key"], f"{row['code']} · {row['name']}") for row in categories]
+    return groups, category_choices, query, category_key
+
+
+@login_required
+@require_http_methods(["GET", "HEAD"])
+def catalog(request):
+    if not can_read_reference(request.user):
+        raise PermissionDenied
+    query = request.GET.get("q", "").strip()
+    if catalog_reader(request.user):
+        # One GovTIC workflow list: the section inside Managed processes (it has no category filter).
+        params = {"origin": "platform", **({"q": query} if query else {})}
+        return redirect(scope_url(request, f"{reverse('management:process-list')}?{urlencode(params)}"))
+    groups, category_choices, query, category_key = catalog_groups(request.user, request.GET)
     process_count = sum(len(group["processes"]) for group in groups)
     return render(
         request,
@@ -256,12 +269,19 @@ def detail(request, key):
                 reverse("management:process-reference-detail", args=[legacy["activity"]]) + f"?legacy={key}",
             )
         )
+    context = detail_context(request, key, request.GET.get("legacy"))
+    return render(request, "management/process_reference_detail.html", context)
+
+
+def detail_context(request, key, legacy_key=None) -> dict:
+    """What a workflow's page shows its reader (404 for an unknown key, 403 for who is not allowed its
+    documentation); the page and its API share it."""
     entry_or_404(key)
     entry = reference.snapshot(key)
     if not documentation_allowed(request.user, entry):
         raise PermissionDenied
     visible = bpm.processes(request.user)
-    legacy = reference.catalog().get("legacy_references", {}).get(request.GET.get("legacy"))
+    legacy = reference.catalog().get("legacy_references", {}).get(legacy_key)
     if legacy and legacy["activity"] != key:
         legacy = None
     if legacy:
@@ -272,38 +292,34 @@ def detail(request, key):
         else reverse("management:process-reference-list")
     )
     ancestors = [reference.localized(row) for row in reference.ancestors(key)]
-    return render(
-        request,
-        "management/process_reference_detail.html",
-        {
-            "breadcrumb_ancestors": [
-                {"label": _("GovTIC workflows"), "url": list_url},
-                *(
-                    {
-                        "label": row["name"],
-                        "url": reverse("management:process-reference-detail", args=[row["key"]]),
-                    }
-                    for row in ancestors
-                ),
-            ],
-            **document_context(entry, request),
-            "entry": reference.localized(entry),
-            "legacy_reference": legacy,
-            "ancestors": ancestors,
-            "children": [
-                reference.localized(row)
-                for row in reference.children(key)
-                if documentation_allowed(request.user, row)
-            ],
-            "reference_tab": True,
-            "linked_processes": visible.filter(pk__in=linked_process_ids(visible, key)),
-            "execution_monitoring_key": key
-            if key in readable_processes(request.user)
-            and current_availability().route_enabled("management:process-monitoring-detail")
-            else "",
-            "counted_by_volume": counted_by_volume(key),
-        },
-    )
+    return {
+        "breadcrumb_ancestors": [
+            {"label": _("GovTIC workflows"), "url": list_url},
+            *(
+                {
+                    "label": row["name"],
+                    "url": reverse("management:process-reference-detail", args=[row["key"]]),
+                }
+                for row in ancestors
+            ),
+        ],
+        **document_context(entry, request),
+        "entry": reference.localized(entry),
+        "legacy_reference": legacy,
+        "ancestors": ancestors,
+        "children": [
+            reference.localized(row)
+            for row in reference.children(key)
+            if documentation_allowed(request.user, row)
+        ],
+        "reference_tab": True,
+        "linked_processes": visible.filter(pk__in=linked_process_ids(visible, key)),
+        "execution_monitoring_key": key
+        if key in readable_processes(request.user)
+        and current_availability().route_enabled("management:process-monitoring-detail")
+        else "",
+        "counted_by_volume": counted_by_volume(key),
+    }
 
 
 @login_required

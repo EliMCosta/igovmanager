@@ -965,19 +965,25 @@ def _closed_pools(user) -> tuple[int, list[str]]:
     )
 
 
+def assignee_options(user, params):
+    """The people ``user`` may assign a new task for these choices (unit, required role and capability,
+    project); the assignee options page and its API share it. Who may not create tasks is refused."""
+    if not has_action_capability(user, CapabilityCode.TASKS_MANAGE, "create"):
+        raise PermissionDenied
+    projects = project_queryset_for_user(user, detail=True)
+    project_id = selected_pk(projects, params.get("project"))
+    return assignee_candidates(
+        unit=params.get("unit"),
+        required_role=params.get("required_role"),
+        required_capability=params.get("required_capability"),
+        project=projects.filter(pk=project_id).first(),
+    )
+
+
 @login_required
 def task_assignee_options(request: HttpRequest) -> HttpResponse:
     """Assignee options for the new-task form after its unit or requirements change."""
-    if not has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "create"):
-        raise PermissionDenied
-    projects = project_queryset_for_user(request.user, detail=True)
-    project_id = selected_pk(projects, request.GET.get("project"))
-    users = assignee_candidates(
-        unit=request.GET.get("unit"),
-        required_role=request.GET.get("required_role"),
-        required_capability=request.GET.get("required_capability"),
-        project=projects.filter(pk=project_id).first(),
-    )
+    users = assignee_options(request.user, request.GET)
     return render(
         request,
         "management/_assignee_options.html",

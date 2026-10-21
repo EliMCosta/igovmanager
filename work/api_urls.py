@@ -8,6 +8,7 @@ from .api import (
     TaskViewSet,
 )
 from .ppm_api import ConsolidatedViewSet, PortfolioViewSet, ProgramViewSet
+from .read_api import FlowRunViewSet, TaskAssigneeViewSet
 from .routine_api import RoutineViewSet
 
 router = Router()
@@ -20,6 +21,8 @@ router.register("portfolio/projects", ProjectViewSet, basename="project")
 router.register("tasks/pool-policies", TaskPoolPolicyViewSet, basename="task-pool-policy")
 router.register("tasks/routines", RoutineViewSet, basename="routine")
 router.register("tasks/templates", TaskTemplateViewSet, basename="task-template")
+router.register("tasks/flows", FlowRunViewSet, basename="flow-run")
+router.register("tasks/assignees", TaskAssigneeViewSet, basename="task-assignee")
 router.register("tasks", TaskViewSet, basename="task")
 
 urlpatterns = router.urls

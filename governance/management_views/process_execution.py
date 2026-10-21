@@ -64,15 +64,16 @@ class PeriodForm(forms.Form):
         return data
 
 
-def monitoring_read_required(view):
+def can_read_monitoring(user) -> bool:
     """Catalog readers, or readers of at least one instrumented workflow's records."""
+    return bool(can_read_navigation(user, "processes") or monitoring.readable_processes(user))
 
+
+def monitoring_read_required(view):
     @login_required
     @wraps(view)
     def wrapped(request, *args, **kwargs):
-        if not (
-            can_read_navigation(request.user, "processes") or monitoring.readable_processes(request.user)
-        ):
+        if not can_read_monitoring(request.user):
             raise PermissionDenied
         return view(request, *args, **kwargs)
 
@@ -211,9 +212,9 @@ def _engine_scope(request, key, queryset):
     }
 
 
-@monitoring_read_required
-def overview(request: HttpRequest) -> HttpResponse:
-    """Every catalog workflow by category: how it is observed and, where the reader may see it, its health."""
+def overview_data(request) -> dict:
+    """Every catalog workflow by category: how it is observed and, where the reader may see it, its health,
+    filtered as the monitoring page filters it; the page and its API share it."""
     start, end, form = _period(request)
     figures = monitoring.panel(request.user, start, end)
     owners = monitoring.owners(request.user)
@@ -279,26 +280,29 @@ def overview(request: HttpRequest) -> HttpResponse:
         grouped.setdefault(row["category"]["key"], {"category": row["category"], "rows": []})["rows"].append(
             row
         )
+    return {
+        "groups": list(grouped.values()),
+        "categories": categories,
+        "health_choices": HEALTH,
+        "filters": filters,
+        "attention": sum(row["health"] == "attention" for row in rows),
+        "matrix_counts": {
+            status: sum(row["status"] == status for row in matrix)
+            for status in ("INSTRUMENTED", "VOLUME", "PARTIAL", "PENDING")
+        },
+        "period_form": form,
+        "start": start,
+        "end": end,
+        **monitoring.freshness(),
+    }
+
+
+@monitoring_read_required
+def overview(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "management/process_monitoring_overview.html",
-        {
-            "reference_tab": "monitoring",
-            **_catalog_access(request),
-            "groups": list(grouped.values()),
-            "categories": categories,
-            "health_choices": HEALTH,
-            "filters": filters,
-            "attention": sum(row["health"] == "attention" for row in rows),
-            "matrix_counts": {
-                status: sum(row["status"] == status for row in matrix)
-                for status in ("INSTRUMENTED", "VOLUME", "PARTIAL", "PENDING")
-            },
-            "period_form": form,
-            "start": start,
-            "end": end,
-            **monitoring.freshness(),
-        },
+        {"reference_tab": "monitoring", **_catalog_access(request), **overview_data(request)},
     )
 
 

@@ -109,6 +109,11 @@ from governance.pdca_api import (
     PlanningReviewViewSet,
 )
 from governance.planning_value_api import VIEWSETS as VALUE_VIEWSETS
+from governance.process_read_api import (
+    ProcessConnectorViewSet,
+    ProcessMonitoringViewSet,
+    ProcessReferenceViewSet,
+)
 from governance.service_management_api import VIEWSETS
 from governance.topology_api import TopologyMatrixViewSet
 
@@ -194,6 +199,10 @@ router.register("portfolio/services", ServiceViewSet)
 router.register("portfolio/products", ProductViewSet)
 router.register("portfolio/applications", ApplicationViewSet)
 router.register("portfolio/configuration-items", ConfigurationItemViewSet)
+# Before portfolio/processes, whose detail route would take "monitoring" or "reference" for an id.
+router.register("portfolio/processes/monitoring", ProcessMonitoringViewSet, basename="process-monitoring")
+router.register("portfolio/processes/connectors", ProcessConnectorViewSet, basename="process-connector")
+router.register("portfolio/processes/reference", ProcessReferenceViewSet, basename="process-reference")
 router.register("portfolio/processes/instances", ProcessInstanceViewSet, basename="process-instance")
 router.register("portfolio/processes/incidents", ProcessIncidentViewSet, basename="process-incident")
 router.register("portfolio/processes", ITProcessViewSet)
