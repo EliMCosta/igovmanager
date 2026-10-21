@@ -55,6 +55,7 @@ from governance.services.publication import (
     withdraw,
 )
 from governance.templatetags.govtic import record_code
+from tests.support.access_tokens import mcp_key, rpc
 from tests.support.client import refused_post
 from tests.support.grc_governance import _catalog as _catalog
 from tests.support.grc_governance import _draft_revision as _draft_revision
@@ -317,6 +318,53 @@ def test_old_snapshot_remains_public_and_can_be_withdrawn_during_a_new_draft(
     approve(publication, publisher)
     client.logout()
     assert b"Changed operational object" in client.get(url).content
+
+
+@pytest.mark.django_db
+def test_readers_see_only_the_published_version_while_editorial_roles_see_drafts(
+    client, contract, unit, user_factory
+):
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    auditor = user_factory(role=Role.AUDITOR)
+    reader = user_factory(role=Role.VIEWER)
+    publication = prepare_draft(contract, editor)
+    detail = reverse("management:publication-detail", args=[publication.pk])
+    api = f"/api/v1/operation/publications/{publication.pk}/"
+
+    def reader_mcp_status():
+        _key, raw = mcp_key(reader)
+        arguments = {"path": f"operation/publications/{publication.pk}"}
+        result = rpc(client, raw, "tools/call", {"name": "get", "arguments": arguments}).json()["result"]
+        return result["content"][0]["text"].partition("\n")[0]
+
+    # A draft never published: hidden from the reader on the page, the API and MCP.
+    assert not scoped_publications(reader).filter(pk=publication.pk).exists()
+    client.force_login(reader)
+    assert client.get(detail).status_code == 404
+    assert client.get(api).status_code == 404
+    assert reader_mcp_status() == "HTTP 404"
+    for person in (editor, publisher, auditor):
+        assert scoped_publications(person).filter(pk=publication.pk).exists()
+        client.force_login(person)
+        assert "draft_payload" in client.get(api).json()
+
+    # Published, then reopened as a draft: the reader keeps the published version only.
+    submit_for_review(publication, editor, publisher)
+    approve(publication, publisher)
+    contract.object = "Changed operational object"
+    contract.save()
+    publication = prepare_draft(contract, editor)
+    assert publication.state == PublicationState.DRAFT
+    client.force_login(reader)
+    data = client.get(api).json()
+    assert data["snapshots"] and not {"draft_payload", "returned_payload", "reviewer"} & set(data)
+    page = client.get(detail)
+    assert page.status_code == 200
+    assert "Changed operational object" not in page.content.decode()
+    assert "Differences to the current version" not in page.content.decode()
+    client.force_login(editor)
+    assert "Changed operational object" in client.get(detail).content.decode()
 
 
 @pytest.mark.django_db

@@ -47,6 +47,7 @@ from governance.models import (
     PlanningTemplate,
     Publication,
     PublicationResource,
+    PublishedSnapshot,
     Service,
     ServiceType,
     Supplier,
@@ -499,6 +500,12 @@ def test_publications_respect_subtree_and_authorization(user_factory, scope_tree
     )
     user = user_factory(role=Role.VIEWER, unit=scope_tree["tic"])
     bind(user, scope_tree["root"])
+    # A reader sees published versions only: drafts stay with who prepares, reviews or audits.
+    assert not scoped_publications(user).exists()
+    for key, publication in publications.items():
+        PublishedSnapshot.objects.create(
+            publication=publication, revision=1, slug=key, title=key, payload={}, approved_by=author
+        )
     assert set(scoped_publications(user)) == {publications["tic"], publications["leaf"]}
     admin = user_factory(role=Role.EDITOR)
     bind(admin, scope_tree["root"])

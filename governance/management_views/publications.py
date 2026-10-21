@@ -60,6 +60,7 @@ from governance.models import (
 from governance.services.publication import (
     approve,
     can_prepare_resource,
+    can_see_publication_drafts,
     has_publication_capability,
     is_publication_administrator,
     prepare_draft,
@@ -618,6 +619,8 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
     current_snapshot = publication.snapshots.filter(withdrawn_at__isnull=True).order_by("-revision").first()
     current_payload = current_snapshot.payload if current_snapshot else {}
     source, source_url, source_changed = _publication_source(publication)
+    # A reader without draft rights sees the published version only (scoped_publications keeps no other).
+    sees_drafts = can_see_publication_drafts(request.user, publication)
     latest = publication.snapshots.order_by("-published_at").first()
     model = RESOURCE_MODELS.get(publication.resource_type)
     models = (model, REVISION_MODELS.get(publication.resource_type))
@@ -625,7 +628,7 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
         current_payload, publication.draft_payload, *models, resource_type=publication.resource_type
     )
     # A return belongs to the review cycle it interrupted, not to a later publication.
-    show_return = bool(
+    show_return = sees_drafts and bool(
         publication.return_reason
         and publication.state not in {PublicationState.PUBLISHED, PublicationState.WITHDRAWN}
         and (latest is None or not publication.returned_at or publication.returned_at > latest.published_at)
@@ -644,9 +647,11 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
             "form": form,
             "workflow": workflow,
             "current_snapshot": current_snapshot,
+            "sees_drafts": sees_drafts,
+            "preview_payload": publication.draft_payload if sees_drafts else current_payload,
             "payload_diff": payload_diff,
             "source_url": source_url,
-            "source_changed": source_changed,
+            "source_changed": sees_drafts and source_changed,
             # Under review the draft is frozen; the reviewer returns it instead.
             "can_update_draft": source_changed
             and publication.state != PublicationState.REVIEW

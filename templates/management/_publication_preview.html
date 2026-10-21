@@ -3,7 +3,7 @@
 <article class="public-preview" aria-label="{% translate "Prior to public presentation" %}">
   <span class="eyebrow text-primary">{{ publication.get_resource_type_display }}</span>
   <h2>{{ publication.title }}</h2>
-  {% with payload=publication.draft_payload %}
+  {% with payload=preview_payload %}
     {% if publication.resource_type == 'SERVICE' %}
       <span class="service-type">{{ payload.service_type|snapshot_label:"ServiceType" }}</span>
       <p class="lead detail-prose">{{ payload.description }}</p>

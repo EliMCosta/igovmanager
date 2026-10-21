@@ -8,6 +8,8 @@ Editors prepare allowlisted public fields; designated publishers independently r
 
 Resources include services, processes, suppliers, contracts, pages, guiding documents, and ICT plans; indicator publication remains disabled. Only the designated publisher decides; authorized administrators may reassign. Withdrawal has no separate request queue. Revoking a guiding document also withdraws its snapshot with the document manager recorded as actor.
 
+Drafts, returns and reviews are visible only to people who prepare, review or audit publications, or manage pages, in the publication's unit. Other readers of the register (pages, API and MCP) see only publications with a current public version, and see that version rather than a draft in progress. Read reaches the units below an assignment, but draft visibility does not, except for auditors.
+
 ```mermaid
 flowchart TB
   classDef user fill:#e8f0fe,stroke:#1565c0

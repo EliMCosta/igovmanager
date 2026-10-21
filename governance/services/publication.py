@@ -16,7 +16,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.audit import json_value
 from core.models import CapabilityCode, NotificationSeverity
-from core.permissions import globally_scoped, has_action_capability, permitted_unit_ids
+from core.permissions import CapabilityGrants, globally_scoped, has_action_capability, permitted_unit_ids
 from core.review import (
     notify,
     record_transition,
@@ -216,10 +216,51 @@ def publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
     return _publications_for_units(user, unit_ids, scope, planning_cycles=planning_cycles)
 
 
+NOT_LOADED = object()
+
+# Who prepares, reviews, manages pages or audits sees drafts; other readers see what is published.
+PUBLICATION_DRAFT_ACTIONS = (
+    (CapabilityCode.PUBLICATIONS_PREPARE, "update"),
+    (CapabilityCode.PUBLICATIONS_REVIEW, "review"),
+    (CapabilityCode.PAGES_MANAGE, "update"),
+    (CapabilityCode.AUDIT_VIEW, "read"),
+)
+
+
+def publication_draft_unit_ids(user) -> set[str] | None:
+    """The units whose publication drafts ``user`` sees; None means every unit."""
+    grants = CapabilityGrants(user)
+    units = set()
+    for capability, action in PUBLICATION_DRAFT_ACTIONS:
+        allowed = grants.units(capability, action)
+        if allowed is None:
+            return None
+        units |= allowed
+    return units
+
+
+def can_see_publication_drafts(user, publication: Publication, *, units=NOT_LOADED) -> bool:
+    """The list's rule for one publication; ``units`` reuses publication_draft_unit_ids(user)."""
+    units = publication_draft_unit_ids(user) if units is NOT_LOADED else units
+    return units is None or (
+        bool(units)
+        and Publication.objects.filter(_publication_resources(units, None), pk=publication.pk).exists()
+    )
+
+
 def _publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
     queryset = Publication.objects.all()
+    if (drafts := publication_draft_unit_ids(user)) is not None:
+        queryset = queryset.filter(
+            Q(pk__in=PublishedSnapshot.objects.filter(withdrawn_at__isnull=True).values("publication_id"))
+            | _publication_resources(drafts, None)
+        )
     if unit_ids is None and scope is None:
         return queryset
+    return queryset.filter(_publication_resources(unit_ids, scope))
+
+
+def _publication_resources(unit_ids, scope) -> Q:
     resources = Q(pk__in=[])
     for resource_type, model in _PUBLICATION_UNIT_MODELS.items():
         source = model.objects.all()
@@ -259,7 +300,7 @@ def _publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
             suppliers = suppliers_for_units(unit_ids, None)
             resources |= Q(resource_type=PublicationResource.SUPPLIER, resource_id__in=suppliers.values("pk"))
             resources |= Q(resource_type=PublicationResource.PAGE)
-    return queryset.filter(resources)
+    return resources
 
 
 def resource_payload(

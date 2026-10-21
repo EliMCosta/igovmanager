@@ -528,7 +528,9 @@ def test_plan_editorial_preview_shows_public_content_and_pdf():
             }
         },
     )
-    html = render_to_string("management/_publication_preview.html", {"publication": pub})
+    html = render_to_string(
+        "management/_publication_preview.html", {"publication": pub, "preview_payload": pub.draft_payload}
+    )
     assert "PUBLIC_CONTENT_TO_REVIEW" in html
     assert "Public objective" in html
     assert reverse("management:publication-plan-preview-download", args=[pub.pk]) in html

@@ -1365,6 +1365,35 @@ class SnapshotSerializer(serializers.ModelSerializer):
 
 class PublicationSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
     snapshots = SnapshotSerializer(many=True, read_only=True)
+    # Without draft rights a reader gets the published version (its snapshots), not the draft.
+    DRAFT_FIELDS = (
+        "draft_semver",
+        "draft_payload",
+        "submitted_by",
+        "submitted_at",
+        "reviewer",
+        "returned_by",
+        "returned_at",
+        "return_reason",
+        "returned_payload",
+    )
+
+    def to_representation(self, instance):
+        from governance.services.publication import can_see_publication_drafts, publication_draft_unit_ids
+
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        if request is None:
+            return data
+        # Once per list: who sees drafts everywhere or nowhere needs no query per row.
+        context = self.context
+        if "publication_draft_units" not in context:
+            context["publication_draft_units"] = publication_draft_unit_ids(request.user)
+        units = context["publication_draft_units"]
+        if not can_see_publication_drafts(request.user, instance, units=units):
+            for name in self.DRAFT_FIELDS:
+                data.pop(name, None)
+        return data
 
     class Meta:
         model = Publication
