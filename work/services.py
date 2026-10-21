@@ -1068,7 +1068,6 @@ def create_task(
     return task
 
 
-@transaction.atomic
 def may_edit_task(actor, task: Task) -> bool:
     """Whether update_task lets ``actor`` make some edit to ``task``: its custom values as executor, a process
     step's dates as project manager, or its fields with edit permission. Asked before validating an edit, so
@@ -1083,6 +1082,7 @@ def may_edit_task(actor, task: Task) -> bool:
     ) and (self_owned or can_manage_task(actor, task))
 
 
+@transaction.atomic
 def update_task(*, actor, task: Task, **changes) -> Task:
     lock_graph()
     task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
