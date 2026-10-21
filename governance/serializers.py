@@ -1078,6 +1078,8 @@ class ITProcessSerializer(LifecycleFieldMixin, ValidatedModelSerializer):
 
     @transaction.atomic
     def create(self, validated_data):
+        # As on the page: a new process is planned unless it is registered as already active.
+        validated_data.setdefault("lifecycle", Lifecycle.PLANNED)
         process = super().create(validated_data)
         services = [] if self.validated_services is serializers.empty else self.validated_services
         set_process_services(

@@ -40,6 +40,7 @@ from governance.services.topology import (
     process_services,
     set_process_services,
 )
+from tests.support.access_tokens import mcp_key, rpc
 from tests.support.client import without_analysis, without_analysis_html
 from tests.support.governance_oversight import join_change_board
 from tests.support.it_processes import governance_objective as governance_objective
@@ -385,6 +386,40 @@ def test_process_api_enforces_cross_unit_write_scope_and_preserves_hidden_edges(
     assert response.status_code == 200
     assert response.json()["services"] == []
     assert process_services(process).get() == service
+
+
+@pytest.mark.django_db
+def test_new_processes_start_planned_on_the_api_and_mcp_unless_registered_active(client, unit, user_factory):
+    architect = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    payload = {
+        "name": "Request management",
+        "description": "Process created through the API.",
+        "purpose": "Fulfil requests.",
+        "category": str(reference(ReferenceValueKind.PROCESS_CATEGORY, "OPERATION").pk),
+        "unit": str(unit.pk),
+        "owner": architect.pk,
+        "criticality": Criticality.MEDIUM,
+        "inputs": "Request.",
+        "outputs": "Fulfilment.",
+        "next_review": (timezone.localdate() + timedelta(days=90)).isoformat(),
+    }
+    client.force_login(architect)
+    assert client.get(reverse("management:process-create")).context["form"]["lifecycle"].initial == "PLANNED"
+    for code, extra in (("PRC-PLANNED", {}), ("PRC-ACTIVE", {"lifecycle": Lifecycle.ACTIVE})):
+        response = client.post(
+            "/api/v1/portfolio/processes/",
+            {**payload, "code": code, **extra},
+            content_type="application/json",
+        )
+        assert response.status_code == 201, response.json()
+    assert ITProcess.objects.get(code="PRC-PLANNED").lifecycle == Lifecycle.PLANNED
+    assert ITProcess.objects.get(code="PRC-ACTIVE").lifecycle == Lifecycle.ACTIVE
+
+    _key, raw = mcp_key(architect, allow_write=True)
+    arguments = {"method": "POST", "path": "portfolio/processes", "data": {**payload, "code": "PRC-MCP"}}
+    result = rpc(client, raw, "tools/call", {"name": "write", "arguments": arguments}).json()["result"]
+    assert not result["isError"], result
+    assert ITProcess.objects.get(code="PRC-MCP").lifecycle == Lifecycle.PLANNED
 
 
 @pytest.mark.django_db

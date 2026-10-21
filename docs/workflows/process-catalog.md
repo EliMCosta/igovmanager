@@ -167,7 +167,7 @@ Configure institutional indicator targets using Add indicator, record evidence a
 
 ### Process lifecycle
 
-A process uses the shared lifecycle: planned, active, suspended, retiring, retired. The stage changes only through the lifecycle action of the process page or the `lifecycle` API action. The edit form and API updates don't write it, and the API refuses to delete a process. A new process is planned, or active when it records a process that already operates.
+A process uses the shared lifecycle: planned, active, suspended, retiring, retired. The stage changes only through the lifecycle action of the process page or the `lifecycle` API action. The edit form and API updates don't write it, and the API refuses to delete a process. A new process is planned, or active when it records a process that already operates; the page, the API and MCP create it planned unless active is chosen explicitly.
 
 - **Into force.** A planned process becomes active only when a version is adopted. Adopting a later version keeps the process active.
 - **Suspension.** Moving between active and suspended needs a reason.
