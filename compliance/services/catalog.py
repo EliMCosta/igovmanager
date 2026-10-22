@@ -130,11 +130,18 @@ def _csv_rows(reader):
             ) from exc
 
 
-def _required_index(headers: list[str], expected: str) -> int:
+def _optional_index(headers: list[str], expected: str) -> int | None:
     expected_key = _header_key(expected)
     for index, header in enumerate(headers):
         if _header_key(header) == expected_key:
             return index
+    return None
+
+
+def _required_index(headers: list[str], expected: str) -> int:
+    index = _optional_index(headers, expected)
+    if index is not None:
+        return index
     raise CatalogParseError(gettext("Compulsory column absent: {value0}.").format(value0=f"{expected}"))
 
 
@@ -255,8 +262,8 @@ def parse_scf_csv(content: bytes) -> ParsedCatalog:
     profile_indexes = list(range(community_index + 1, external_start))
     external_indexes = list(range(external_start, minimum_requirements_index))
 
-    risk_summary_index = _required_index(headers, "Risk Threat Summary")
-    threat_summary_index = _required_index(headers, "Control Threat Summary")
+    risk_summary_index = _optional_index(headers, "Risk Threat Summary")
+    threat_summary_index = _optional_index(headers, "Control Threat Summary")
     risk_indexes = [
         index for index, header in enumerate(headers) if _header_key(header).startswith("risk r-")
     ]
@@ -394,15 +401,15 @@ def parse_scf_csv(content: bytes) -> ParsedCatalog:
             for index in threat_indexes
             if row[index].strip() and _lines(headers[index])
         ]
-        risk_summary = set(_unique_lines(row[risk_summary_index]))
-        threat_summary = set(_unique_lines(row[threat_summary_index]))
-        if risk_summary != set(risk_codes):
+        if risk_summary_index is not None and set(_unique_lines(row[risk_summary_index])) != set(risk_codes):
             warnings.append(
                 gettext(
                     "Row {value0} ({value1}): risk summary differs from individual columns; the individual columns were preserved."
                 ).format(value0=row_number, value1=code)
             )
-        if threat_summary != set(threat_codes):
+        if threat_summary_index is not None and set(_unique_lines(row[threat_summary_index])) != set(
+            threat_codes
+        ):
             warnings.append(
                 gettext(
                     "Row {value0} ({value1}): threat summary differs from individual columns; the individual columns were preserved."

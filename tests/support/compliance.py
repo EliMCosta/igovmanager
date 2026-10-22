@@ -40,7 +40,7 @@ def _passive_pdf_bytes() -> bytes:
     return output.getvalue()
 
 
-def synthetic_scf_csv(*, duplicate=False, bad_cadence=False) -> bytes:
+def synthetic_scf_csv(*, duplicate=False, bad_cadence=False, omit_columns=()) -> bytes:
     headers = [
         "SCF Domain",
         "SCF Control",
@@ -117,9 +117,13 @@ def synthetic_scf_csv(*, duplicate=False, bad_cadence=False) -> bytes:
 
     output = io.StringIO(newline="")
     writer = csv.writer(output)
-    writer.writerow(headers)
-    writer.writerow(row("GOV-01", "Governance", "" if bad_cadence else "Annual"))
-    writer.writerow(row("GOV-01" if duplicate else "GOV-01.1", "Subcontrol", "Quarterly"))
+    included_indexes = [index for index, header in enumerate(headers) if header not in omit_columns]
+    for values in (
+        headers,
+        row("GOV-01", "Governance", "" if bad_cadence else "Annual"),
+        row("GOV-01" if duplicate else "GOV-01.1", "Subcontrol", "Quarterly"),
+    ):
+        writer.writerow([values[index] for index in included_indexes])
     return ("\ufeff" + output.getvalue()).encode()
 
 

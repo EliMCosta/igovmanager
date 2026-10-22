@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import csv
+import io
 from datetime import timedelta
 
 import pytest
@@ -119,6 +121,48 @@ def test_parser_supports_bom_multiline_dynamic_sources_and_hierarchy():
         parse_scf_csv(synthetic_scf_csv() + b'"unterminated record')
 
 
+@pytest.mark.parametrize(
+    "omitted_columns",
+    [
+        ("Risk Threat Summary",),
+        ("Control Threat Summary",),
+        ("Risk Threat Summary", "Control Threat Summary"),
+    ],
+)
+def test_parser_accepts_missing_risk_and_threat_summaries(omitted_columns):
+    expected = parse_scf_csv(synthetic_scf_csv())
+    parsed = parse_scf_csv(synthetic_scf_csv(omit_columns=omitted_columns))
+
+    assert parsed == expected
+
+
+@pytest.mark.parametrize(
+    ("summary_header", "omitted_header", "warning"),
+    [
+        ("Risk Threat Summary", "Control Threat Summary", "risk summary differs"),
+        ("Control Threat Summary", "Risk Threat Summary", "threat summary differs"),
+    ],
+)
+def test_parser_checks_a_present_summary_when_the_other_is_missing(summary_header, omitted_header, warning):
+    content = synthetic_scf_csv(omit_columns=(omitted_header,))
+    rows = list(csv.reader(io.StringIO(content.decode("utf-8-sig"), newline="")))
+    rows[1][rows[0].index(summary_header)] = "unmatched reference"
+    output = io.StringIO(newline="")
+    csv.writer(output).writerows(rows)
+
+    parsed = parse_scf_csv(output.getvalue().encode())
+
+    assert len(parsed.warnings) == 1
+    assert warning in parsed.warnings[0]
+    assert parsed.controls[0].risk_codes == ["Risk R-01"]
+    assert parsed.controls[0].threat_codes == ["Threat MT-01"]
+
+
+def test_parser_still_requires_control_identity_columns():
+    with pytest.raises(CatalogParseError, match="Compulsory column absent: SCF #"):
+        parse_scf_csv(synthetic_scf_csv(omit_columns=("SCF #",)))
+
+
 @pytest.mark.external
 def test_provided_scf_2026_2_has_expected_totals():
     source = ARTIFACTS / "fixtures/scf-2026-2.csv"
@@ -134,9 +178,10 @@ def test_provided_scf_2026_2_has_expected_totals():
 
 
 @pytest.mark.django_db
-def test_catalog_import_rolls_back_and_confirmation_is_idempotent(user_factory, monkeypatch):
+@pytest.mark.parametrize("omitted_columns", [(), ("Risk Threat Summary", "Control Threat Summary")])
+def test_catalog_import_rolls_back_and_confirmation_is_idempotent(user_factory, monkeypatch, omitted_columns):
     user = user_factory(role=Role.ADMIN)
-    batch = create_catalog_import(synthetic_scf_csv(), "scf.csv", user)
+    batch = create_catalog_import(synthetic_scf_csv(omit_columns=omitted_columns), "scf.csv", user)
     batch = stage_catalog_import(batch)
     assert batch.status == "VALIDATED"
     original = catalog_service._bulk_create_catalog
@@ -156,6 +201,9 @@ def test_catalog_import_rolls_back_and_confirmation_is_idempotent(user_factory, 
     release = confirm_catalog_import(batch)
     assert release.controls.count() == 2
     assert release.reference_sources.filter(kind=ReferenceSourceKind.EXTERNAL).count() == 1
+    for control in release.controls.all():
+        assert list(control.risk_references.values_list("code", flat=True)) == ["Risk R-01"]
+        assert list(control.threat_references.values_list("code", flat=True)) == ["Threat MT-01"]
     assert confirm_catalog_import(batch).pk == release.pk
     assert AuditEvent.objects.filter(action="SCF_CATALOG_IMPORTED").count() == 1
 
