@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
+from time import perf_counter
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
 from django.conf import settings
@@ -174,6 +175,8 @@ class RequestContextMiddleware:
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
+        started = perf_counter()
+        response = None
         try:
             request_id = uuid.UUID(request.headers.get("X-Request-ID", ""))
         except (ValueError, TypeError):
@@ -212,6 +215,18 @@ class RequestContextMiddleware:
             response["X-Request-ID"] = str(request_id)
             return response
         finally:
+            match = getattr(request, "resolver_match", None)
+            if request.method == "POST" and (
+                request.path.startswith("/api/v1/management/planning/")
+                or (match and match.url_name in {"planning-plan-decide", "planning-foundation-action"})
+            ):
+                from .telemetry import record_timing
+
+                record_timing(
+                    "planning.response",
+                    started,
+                    outcome="success" if response is not None and response.status_code < 400 else "error",
+                )
             audit_actor_id.reset(actor_token)
             audit_request_id.reset(request_token)
             audit_source.reset(source_token)

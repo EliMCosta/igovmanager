@@ -419,7 +419,9 @@ def test_proposing_a_demand_suggests_the_next_free_campaign_code(client, plannin
     assert form["campaign"].initial == campaign
 
 
-def test_verify_demand_gives_owner_a_task_due_at_latest_review(planning_case):
+def test_verify_demand_gives_owner_a_task_due_at_latest_review(
+    planning_case, django_capture_on_commit_callbacks
+):
     from work.models import Task
 
     actor, _, _, _, need, revision, action = planning_case
@@ -427,7 +429,8 @@ def test_verify_demand_gives_owner_a_task_due_at_latest_review(planning_case):
     m.PlanningNeed.objects.filter(pk=need.pk).update(inventory_item=item)
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
     item.state = "VERIFY"
-    item.save()
+    with django_capture_on_commit_callbacks(execute=True):
+        item.save()
     # The demand also had a triage task while open; the verification task is the owner's.
     task = Task.objects.get(source_type="governance", source_object_id=str(item.pk), assignee__isnull=False)
     assert task.assignee_id == actor.pk
@@ -445,7 +448,8 @@ def test_verify_demand_gives_owner_a_task_due_at_latest_review(planning_case):
     )
     m.IndicatorMeasurement.objects.filter(pk=measurement.pk).update(state="APPROVED")
     next_review = timezone.localdate() + timedelta(days=30)
-    value.review_result(actor, item, measurement, "PARTIAL", "Progress but incomplete", next_review)
+    with django_capture_on_commit_callbacks(execute=True):
+        value.review_result(actor, item, measurement, "PARTIAL", "Progress but incomplete", next_review)
     item.refresh_from_db()
     assert item.state == "VERIFY"
     task.refresh_from_db()

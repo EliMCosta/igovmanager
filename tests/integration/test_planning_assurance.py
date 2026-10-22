@@ -1024,14 +1024,17 @@ def test_a_deliberation_form_marks_its_pdf_or_url_evidence_once(planning_case, c
 
 
 @pytest.mark.locale("en")
-def test_a_follower_sync_leaves_the_decider_task_and_its_history_alone(planning_case):
+def test_a_follower_sync_leaves_the_decider_task_and_its_history_alone(
+    planning_case, django_capture_on_commit_callbacks
+):
     from work.models import Task, TaskKind
     from work.reconciliation import reconcile_responsibilities
 
     manager, approver, *_ = planning_case
     revision, _ = prepared(planning_case)
     reconcile_responsibilities({manager.pk})
-    planning.submit_plan_revision(revision, manager, approver)
+    with django_capture_on_commit_callbacks(execute=True):
+        planning.submit_plan_revision(revision, manager, approver)
 
     # Each request syncs its own users: the coordinator only follows what the recorder decides.
     for users in ({approver.pk}, {manager.pk}, {approver.pk}, {manager.pk}):

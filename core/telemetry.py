@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import contextvars
+import logging
 import os
 from contextlib import contextmanager
+from functools import wraps
+from time import perf_counter
 from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
@@ -12,8 +15,24 @@ from opentelemetry import metrics, trace
 from opentelemetry.propagate import extract, inject
 
 job_id = contextvars.ContextVar("job_id", default="")
+job_attempt = contextvars.ContextVar("job_attempt", default=None)
 _initialized_pid = None
 _providers = []
+logger = logging.getLogger(__name__)
+TIMED_OPERATIONS = frozenset(
+    {
+        "planning.approval",
+        "planning.approval.transaction",
+        "planning.approval.lock.architecture",
+        "planning.approval.lock.graph",
+        "planning.approval.monitoring_periods",
+        "planning.approval.demands",
+        "planning.consolidation",
+        "planning.consolidation.transaction",
+        "planning.response",
+        "work.reconcile.after_commit",
+    }
+)
 _SAFE_ATTRIBUTES = {
     "http.request.method",
     "http.method",
@@ -32,6 +51,91 @@ _SAFE_ATTRIBUTES = {
     "request.id",
     "error.type",
 }
+
+
+def record_timing(operation, started, *, request_id=None, outcome="success"):
+    """Export bounded operation names and elapsed time, never source data or URLs."""
+    from core.audit import audit_request_id
+
+    if operation not in TIMED_OPERATIONS:
+        raise ValueError("Unknown timed operation")
+    logger.info(
+        "Operation completed",
+        extra={
+            "timing_operation": operation,
+            "duration_ms": round((perf_counter() - started) * 1000, 3),
+            "operation_outcome": outcome,
+            "timing_request_id": request_id if request_id is not None else audit_request_id.get(),
+        },
+    )
+
+
+@contextmanager
+def timed_operation(operation):
+    from core.audit import audit_request_id
+
+    if operation not in TIMED_OPERATIONS:
+        raise ValueError("Unknown timed operation")
+    request_id = audit_request_id.get()
+    outcome = "success"
+    started = perf_counter()
+    with trace.get_tracer("govtic.operations").start_as_current_span(
+        operation,
+        attributes={"operation.name": operation, "request.id": str(request_id or "")},
+        record_exception=False,
+        set_status_on_exception=False,
+    ) as span:
+        try:
+            yield
+        except BaseException:
+            outcome = "error"
+            span.set_status(trace.StatusCode.ERROR)
+            raise
+        finally:
+            span.set_attribute("operation.outcome", outcome)
+            record_timing(operation, started, request_id=request_id, outcome=outcome)
+
+
+def timed_transaction(operation):
+    """Time the service including callbacks, and its interval through the commit hook.
+
+    As with atomic(), an existing caller transaction remains the commit boundary.
+    The first hook registered here records commit time before this service's sync.
+    """
+    from django.db import transaction
+
+    if f"{operation}.transaction" not in TIMED_OPERATIONS:
+        raise ValueError("Unknown timed transaction")
+
+    def decorate(function):
+        @wraps(function)
+        def run(*args, **kwargs):
+            from core.audit import audit_request_id
+
+            with timed_operation(operation):
+                started = perf_counter()
+                request_id = audit_request_id.get()
+                finished = False
+
+                def committed():
+                    nonlocal finished
+                    finished = True
+                    record_timing(f"{operation}.transaction", started, request_id=request_id)
+
+                try:
+                    with transaction.atomic():
+                        transaction.on_commit(committed)
+                        return function(*args, **kwargs)
+                except BaseException:
+                    if not finished:
+                        record_timing(
+                            f"{operation}.transaction", started, request_id=request_id, outcome="error"
+                        )
+                    raise
+
+        return run
+
+    return decorate
 
 
 def validate_configuration():
@@ -96,8 +200,14 @@ class SafeSpanExporter:
         sanitized = []
         for span in spans:
             attributes = {
-                key: value for key, value in (span.attributes or {}).items() if key in _SAFE_ATTRIBUTES
+                key: value
+                for key, value in (span.attributes or {}).items()
+                if key in _SAFE_ATTRIBUTES or key in {"operation.name", "operation.outcome"}
             }
+            if attributes.get("operation.name") not in TIMED_OPERATIONS:
+                attributes.pop("operation.name", None)
+            if attributes.get("operation.outcome") not in {"success", "error"}:
+                attributes.pop("operation.outcome", None)
             scope = span.instrumentation_scope.name if span.instrumentation_scope else ""
             if "psycopg" in scope:
                 name = "database.query"
@@ -105,6 +215,8 @@ class SafeSpanExporter:
                 name = "http.client"
             elif "django" in scope:
                 name = str(attributes.get("http.route", "http.server"))
+            elif "operation.name" in attributes:
+                name = attributes["operation.name"]
             else:
                 name = "background.job" if "job.type" in attributes else "application.operation"
             sanitized.append(
@@ -230,6 +342,7 @@ def job_context(job):
 
     tokens = [
         (job_id, job_id.set(str(job.pk))),
+        (job_attempt, job_attempt.set((job.pk, job.attempts, job.locked_at, job.locked_by))),
         (audit_actor_id, audit_actor_id.set(job.actor_id)),
         (audit_request_id, audit_request_id.set(job.request_id)),
         (audit_source, audit_source.set("WORKER")),

@@ -206,14 +206,29 @@ _deferred_rollups = ContextVar("deferred_rollups", default=None)
 @contextmanager
 def deferred_rollup():
     """Roll each project up once on exit, not after every task save of a bulk schedule write."""
-    pending = {}
+    parent = _deferred_rollups.get()
+    pending = {} if parent is None else parent
+    before = pending.copy()
     token = _deferred_rollups.set(pending)
     try:
         yield
+    except BaseException:
+        pending.clear()
+        pending.update(before)
+        raise
     finally:
         _deferred_rollups.reset(token)
-    for project in pending.values():
-        rollup(project)
+    if parent is None:
+        for project in list(pending.values()):
+            rollup(project)
+
+
+def flush_rollup(project):
+    """Materialize a hierarchy before a gate that reads its derived status/dates."""
+    pending = _deferred_rollups.get()
+    if pending is not None:
+        pending.pop(project.pk, None)
+    rollup(project)
 
 
 def defer_rollup(project):

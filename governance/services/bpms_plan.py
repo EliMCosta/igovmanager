@@ -205,14 +205,20 @@ def context_start_alerts(*, today=None):
 
 def schedule_reprojection(instance_id):
     """Reprojects once the saving transaction commits; the daily job catches a failure up."""
+    from core.transaction_batches import TransactionBatch
 
-    def run():
-        try:
-            reproject(instance_id)
-        except Exception:
-            logger.exception("Process instance reprojection failed: %s", instance_id)
+    def run(instance_ids):
+        for pk in sorted(instance_ids, key=str):
+            try:
+                reproject(pk)
+            except Exception:
+                logger.exception("Process instance reprojection failed: %s", pk)
 
-    transaction.on_commit(run)
+    connection = transaction.get_connection()
+    batch = getattr(connection, "_bpms_pending_reprojections", None)
+    if batch is None or not batch.pending:
+        batch = connection._bpms_pending_reprojections = TransactionBatch(run)
+    batch.add({instance_id})
 
 
 def reproject_all():

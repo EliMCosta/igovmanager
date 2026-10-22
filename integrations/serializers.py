@@ -98,7 +98,7 @@ class GLPIConnectionSerializer(serializers.ModelSerializer):
 class ExternalMappingSerializer(serializers.ModelSerializer):
     class Meta:
         model = ExternalMapping
-        fields = "__all__"
+        exclude = ["reconciliation"]
         read_only_fields = [
             "id",
             "created_at",

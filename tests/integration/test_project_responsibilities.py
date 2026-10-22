@@ -323,7 +323,9 @@ def test_task_execution_does_not_extend_to_other_members_or_read_only_managers(p
         transition_task(actor=manager, task=task, action="block", justification="No permission")
 
 
-def test_returned_plan_draft_is_the_cycle_owners_task(planning_case, user_factory):
+def test_returned_plan_draft_is_the_cycle_owners_task(
+    planning_case, user_factory, django_capture_on_commit_callbacks
+):
     from datetime import timedelta
 
     from django.utils import timezone
@@ -350,13 +352,15 @@ def test_returned_plan_draft_is_the_cycle_owners_task(planning_case, user_factor
             .get()
         )
 
-    submit_plan_revision(revision, member, approver)
-    decide_plan_revision(
-        revision,
-        approver,
-        **{**_decision("RET-1"), "outcome": PlanningDecisionOutcome.RETURNED},
-        expected_state="APPRAISAL",
-    )
+    with django_capture_on_commit_callbacks(execute=True):
+        submit_plan_revision(revision, member, approver)
+    with django_capture_on_commit_callbacks(execute=True):
+        decide_plan_revision(
+            revision,
+            approver,
+            **{**_decision("RET-1"), "outcome": PlanningDecisionOutcome.RETURNED},
+            expected_state="APPRAISAL",
+        )
 
     # Right after the return, with no other sync: not a closed planning pool, the coordinator's task.
     task = open_task(revision)
@@ -392,7 +396,8 @@ def test_returned_plan_draft_is_the_cycle_owners_task(planning_case, user_factor
     )
     period.refresh_from_db()
     period.lessons_learned = "Track supplier lead times."
-    period.save()
+    with django_capture_on_commit_callbacks(execute=True):
+        period.save()
     assert open_task(period).assignee == manager
 
 

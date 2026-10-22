@@ -72,7 +72,7 @@ from .permissions import (
     project_objective_queryset,
     user_meets_task_requirement,
 )
-from .project_services import lock_graph
+from .project_services import deferred_rollup, lock_graph
 
 # A handle never ends with a dot, so "@ana.silva." at the end of a sentence mentions "ana.silva".
 MENTION_RE = re.compile(r"(?<![\w@])@([\w.@+-]{0,149}[\w@+-])", re.UNICODE)
@@ -643,6 +643,7 @@ def _cancel_open_project_tasks(*, actor, project: Project, justification: str) -
 
 
 @transaction.atomic
+@deferred_rollup()
 def transition_project(
     *,
     actor,
@@ -687,7 +688,7 @@ def transition_project(
         resume_for_project(project, actor)
     if target_status in TERMINAL_PROJECT_STATUSES:
         # Empty structural records have no executable work to close separately.
-        from .project_services import rollup
+        from .project_services import flush_rollup
         from .scrum_services import finish_sprint
 
         empty_packages = project.tasks.select_for_update(of=("self",)).filter(
@@ -707,7 +708,7 @@ def transition_project(
                 gettext_lazy("Empty package closed with the project."),
                 metadata={"from": previous_status, "to": package.status},
             )
-        rollup(project)
+        flush_rollup(project)
         for sprint in project.sprints.select_for_update().filter(state="PLANNED"):
             finish_sprint(
                 sprint,

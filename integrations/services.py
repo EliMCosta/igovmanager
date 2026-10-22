@@ -9,7 +9,7 @@ from core.admission import AdmissionLimited
 from core.audit import audit_request_id, audit_source
 from core.models import AuditEvent, BackgroundJob
 from integrations.glpi import client_for, close_client
-from integrations.models import ExternalMapping, GLPIConnection, SyncDirection, SyncState
+from integrations.models import GLPIConnection, SyncDirection, SyncState
 
 
 def test_connection(connection, *, actor) -> None:
@@ -67,10 +67,9 @@ def check_sync_admission(connection):
 
 @transaction.atomic
 def request_mapping_reconciliation(mapping, *, choice):
-    from governance.services.execution_authority import require_source_execution
+    from integrations.reconciliation import locked_mapping, reserve_resolution
 
-    mapping = ExternalMapping.objects.select_for_update().get(pk=mapping.pk)
-    require_source_execution(mapping)
+    mapping = locked_mapping(mapping.pk)
     if mapping.state != SyncState.CONFLICT or choice not in {"local", "external"}:
         raise ValidationError(
             gettext("Report local or external for a conflict mapping."), code="invalid_choice"
@@ -79,10 +78,11 @@ def request_mapping_reconciliation(mapping, *, choice):
         raise ValidationError(gettext("The connection is disabled."), code="disabled")
     if choice == "local" and mapping.connection.direction != SyncDirection.BIDIRECTIONAL:
         raise ValidationError(gettext("Read-only connections cannot send data to GLPI."), code="read_only")
+    intent = reserve_resolution(mapping, choice)
     job, _ = BackgroundJob.enqueue(
         "glpi.reconcile_mapping",
-        {"mapping_id": str(mapping.pk), "choice": choice},
-        unique_key=f"glpi-reconcile:{mapping.pk}:{mapping.updated_at.isoformat()}:{choice}",
+        {"mapping_id": str(mapping.pk), "choice": choice, "resolution_id": intent["id"]},
+        unique_key=f"glpi-reconcile:{mapping.pk}:{intent['id']}",
         priority=15,
     )
     return job

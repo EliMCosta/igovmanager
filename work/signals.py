@@ -78,6 +78,23 @@ OPERATION_ACTIVE_STATES = {
 }
 
 
+def _mapping_intent_only(label, update_fields):
+    return (
+        label == "integrations.externalmapping"
+        and update_fields is not None
+        and set(update_fields) <= {"reconciliation", "updated_at"}
+    )
+
+
+# These sources are saved repeatedly by one planning operation. Materialize their
+# final responsibilities once the enclosing transaction has committed.
+PLANNING_COMMIT_SOURCES = {
+    "governance.ictplanrevision",
+    "governance.planningmonitoringperiod",
+    "governance.planningdemand",
+}
+
+
 def _open_tasks():
     return Task.objects.exclude(status__in=TERMINAL_TASK_STATUSES)
 
@@ -155,6 +172,8 @@ def capture_source_users(sender, instance, raw=False, **kwargs):
     if raw:
         return
     label = instance._meta.label_lower
+    if _mapping_intent_only(label, kwargs.get("update_fields")):
+        return
     if label in OPERATION_ACTIVE_STATES:
         field, _active_state = OPERATION_ACTIVE_STATES[label]
         previous_state = None
@@ -202,6 +221,18 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
     if raw:
         return
     label = instance._meta.label_lower
+    update_fields = kwargs.get("update_fields")
+    if _mapping_intent_only(label, update_fields):
+        # Private send/readback metadata changes no operational task. Its save is
+        # still audited, without rebuilding the whole operational inbox.
+        return
+    if (
+        label == "governance.planningneed"
+        and update_fields is not None
+        and set(update_fields) <= {"manual_rank", "rank_override_reason", "updated_at"}
+    ):
+        # Classification is audited normally, but none of these fields changes a task.
+        return
     if label in RESPONSIBILITY_SOURCE_MODELS:
         user_ids = set(getattr(instance, "_work_source_user_ids", set()))
         user_ids.update(_related_user_ids(instance))
@@ -258,6 +289,15 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
             user_ids.add(cycle.owner_id)
             user_ids.update(cycle.team_memberships.filter(active=True).values_list("user_id", flat=True))
         if user_ids:
+            from .reconciliation import defer_responsibilities
+
+            if defer_responsibilities(user_ids):
+                return
+            if label in PLANNING_COMMIT_SOURCES:
+                from .reconciliation import reconcile_after_commit
+
+                reconcile_after_commit(user_ids)
+                return
             from .reconciliation import reconcile_responsibilities
 
             if reconcile_responsibilities(user_ids)["failures"]:

@@ -641,6 +641,7 @@ def _workflow_task_candidates(
     *,
     selected_unit,
     unit_ids: set[str] | None,
+    period_owner_cache=None,
 ) -> list[dict]:
     candidates: list[dict] = []
 
@@ -1240,7 +1241,15 @@ def _workflow_task_candidates(
             | Q(plan_revision__plan__cycle__covered_units__in=resolve_unit_scope(selected_unit).unit_ids)
         )
     for period in owner_periods.distinct():
-        if user.pk not in owners_with_missing_updates(period):
+        # The expensive calculation depends on the period, not its reader. Share
+        # only within this reconciliation pass; authorization remains per person.
+        if period_owner_cache is None:
+            owners = owners_with_missing_updates(period)
+        else:
+            if period.pk not in period_owner_cache:
+                period_owner_cache[period.pk] = owners_with_missing_updates(period)
+            owners = period_owner_cache[period.pk]
+        if user.pk not in owners:
             continue
         append(
             source=period,
@@ -1618,6 +1627,7 @@ def collect_open_responsibilities(
     raw_kind: str = "",
     *,
     include_internal: bool = False,
+    period_owner_cache=None,
 ) -> dict:
     today = timezone.localdate()
     horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
@@ -1993,6 +2003,7 @@ def collect_open_responsibilities(
             user,
             selected_unit=selected_unit,
             unit_ids=unit_ids,
+            period_owner_cache=period_owner_cache,
         )
     )
     from work.source_adapters import DOMAIN_CAPABILITIES

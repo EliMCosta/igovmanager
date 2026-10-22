@@ -119,7 +119,7 @@ def test_shared_changes_on_both_sides_create_conflict_and_require_reconciliation
     assert mapping.conflict == {}
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("choice", ["local", "external"])
 def test_reconciliation_preserves_changes_made_after_conflict(glpi_connection, choice):
     glpi_connection.direction = SyncDirection.BIDIRECTIONAL
@@ -306,7 +306,9 @@ def test_glpi_api_preserves_secrets_and_requires_safe_explicit_reconciliation(
     assert accepted.status_code == 202
     assert BackgroundJob.objects.filter(
         job_type="glpi.reconcile_mapping",
-        payload={"mapping_id": str(mapping.pk), "choice": "external"},
+        payload__mapping_id=str(mapping.pk),
+        payload__choice="external",
+        payload__resolution_id=ExternalMapping.objects.get(pk=mapping.pk).reconciliation["id"],
     ).exists()
 
 

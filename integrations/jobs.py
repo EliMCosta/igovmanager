@@ -5,7 +5,7 @@ import time
 from datetime import timedelta
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext
@@ -266,13 +266,37 @@ def process_webhook(payload: dict) -> dict:
 
 @job_handler("glpi.reconcile_mapping")
 def reconcile_mapping_job(payload: dict) -> dict:
+    from core.audit import audit_actor_id
+
     mapping = ExternalMapping.objects.select_related("connection").get(pk=payload["mapping_id"])
+    resolution_id = payload.get("resolution_id")
+
+    def superseded(current):
+        return {"mapping_id": str(current.pk), "state": current.state, "superseded": True}
+
+    def obsolete(current):
+        intent = current.reconciliation
+        if resolution_id:
+            return intent.get("id") != resolution_id
+        return bool(intent.get("id")) and (
+            intent["choice"] != payload["choice"] or intent["actor_id"] != audit_actor_id.get()
+        )
+
+    intent = mapping.reconciliation
+    if obsolete(mapping):
+        return superseded(mapping)
+    if not resolution_id and intent.get("id"):
+        # A legacy job may recover its own committed send, not a newer actor's decision.
+        resolution_id = intent["id"]
     if not mapping.connection.enabled:
         raise ValidationError(gettext("The connection is disabled."))
     client = client_for(mapping.connection)
     try:
-        mapping = reconcile_mapping(mapping, payload["choice"], client)
-    except ValidationError:
+        mapping = reconcile_mapping(mapping, payload["choice"], client, resolution_id=resolution_id)
+    except (PermissionDenied, ValidationError):
+        current = ExternalMapping.objects.get(pk=mapping.pk)
+        if obsolete(current):
+            return superseded(current)
         raise
     finally:
         close_client(client)

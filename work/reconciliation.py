@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.urls import reverse
 from django.utils.text import format_lazy
@@ -11,8 +14,10 @@ from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import CatalogImportStatus, SCFCatalogImport
 from core.localization import organization_locale
-from core.models import BackgroundJob, JobStatus
+from core.models import AuditEvent, BackgroundJob, JobStatus
 from core.permissions import unit_tree_scope
+from core.telemetry import timed_operation
+from core.transaction_batches import TransactionBatch
 from governance.models import ImportBatch, ImportStatus
 from governance.services.responsibilities import collect_open_responsibilities
 from integrations.models import ExternalMapping, SyncState
@@ -56,8 +61,32 @@ def _priority_for_urgency(urgency: int, own: str | None = None) -> str:
 def _candidate_records(users) -> tuple[dict[str, list[dict]], dict[int, set[str]]]:
     grouped: dict[str, list[dict]] = defaultdict(list)
     active_by_user: dict[int, set[str]] = defaultdict(set)
+    period_owner_cache = {}
+    generation = None
     for user in users:
-        context = collect_open_responsibilities(user, include_internal=True)
+        # The append-only chain serializes committed source changes. Don't reuse
+        # an earlier reader's period owners across a concurrent audited change.
+        # This is not a cache of grants or a snapshot of the whole worker pass.
+        if len(users) > 1:
+            latest = AuditEvent.objects.order_by("-pk").values_list("pk", flat=True).first()
+            if latest != generation:
+                period_owner_cache.clear()
+                generation = latest
+        context = collect_open_responsibilities(
+            user, include_internal=True, period_owner_cache=period_owner_cache
+        )
+        if len(users) > 1:
+            latest = AuditEvent.objects.order_by("-pk").values_list("pk", flat=True).first()
+            if latest != generation:
+                # A transfer can commit after the pre-check but before a cache
+                # read. Discard that reader's candidates before stale-task cleanup.
+                # Retry once with an empty cache, restoring an uncached reader's
+                # semantics without starving under continuous concurrent writes.
+                period_owner_cache.clear()
+                generation = latest
+                context = collect_open_responsibilities(
+                    user, include_internal=True, period_owner_cache=period_owner_cache
+                )
         for item in context["tasks"]:
             candidate = {**item, "_candidate_user_id": user.pk}
             grouped[item["_key"]].append(candidate)
@@ -98,6 +127,46 @@ def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, in
         return _reconcile_responsibilities(user_ids)
 
 
+_responsibility_batch = ContextVar("responsibility_batch", default=None)
+
+
+def defer_responsibilities(user_ids):
+    """Collect only inside an explicitly atomic business operation."""
+    batch = _responsibility_batch.get()
+    if batch is None:
+        return False
+    batch.add({pk for pk in user_ids if pk}, after_commit=False)
+    return True
+
+
+@contextmanager
+def deferred_responsibilities():
+    """Reconcile the final sources before committing, with savepoint-aware intents."""
+    if not transaction.get_connection().in_atomic_block:
+        raise RuntimeError("deferred_responsibilities requires an atomic transaction")
+    if _responsibility_batch.get() is not None:
+        yield
+        return
+
+    def flush(users):
+        if reconcile_responsibilities(users)["failures"]:
+            raise ValidationError(gettext("Task synchronization failed."))
+
+    batch = TransactionBatch(flush)
+    token = _responsibility_batch.set(batch)
+    try:
+        yield
+    except BaseException:
+        batch.discard()
+        raise
+    finally:
+        _responsibility_batch.reset(token)
+    try:
+        batch.finish()
+    finally:
+        batch.discard()
+
+
 def reconcile_after_commit(user_ids) -> None:
     """Sync these users' tasks once the source change commits, outside the locks it holds.
 
@@ -108,34 +177,29 @@ def reconcile_after_commit(user_ids) -> None:
     ids = {pk for pk in user_ids if pk}
     if not ids:
         return
+    if defer_responsibilities(ids):
+        return
     connection = transaction.get_connection()
     pending = getattr(connection, "_work_pending_reconciliation", None)
-    # Relies on run_on_commit entries being (savepoint ids, callback, robust): callback at index 1 (Django 5.x).
-    if (
-        pending
-        and not pending["ran"]
-        and any(entry[1] is pending["run"] for entry in connection.run_on_commit)
-    ):
-        pending["users"].update(ids)
+    if pending and pending.pending:
+        pending.add(ids)
         return
 
-    def run():
+    def run(users):
         from .signals import _retry_reconciliation
 
-        pending["ran"] = True
         try:
-            failed = reconcile_responsibilities(set(pending["users"]))["failures"]
+            with timed_operation("work.reconcile.after_commit"):
+                failed = reconcile_responsibilities(users)["failures"]
         except Exception:
             # The source change is committed; a later run retries the tasks.
-            logger.exception(
-                "Task synchronization after commit failed for users %s.", sorted(pending["users"])
-            )
+            logger.exception("Task synchronization after commit failed for users %s.", sorted(users))
             failed = True
         if failed:
             _retry_reconciliation("after-commit")
 
-    pending = connection._work_pending_reconciliation = {"run": run, "users": ids, "ran": False}
-    transaction.on_commit(run)
+    pending = connection._work_pending_reconciliation = TransactionBatch(run)
+    pending.add(ids)
 
 
 def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:

@@ -192,6 +192,8 @@ class ExternalMapping(TimeStampedUUIDModel):
         default=dict, blank=True, verbose_name=gettext_lazy("Baseline external")
     )
     conflict = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Conflict"))
+    # Durable decision/readback state; deliberately absent from public serializers.
+    reconciliation = models.JSONField(default=dict, db_default={}, blank=True, editable=False)
     last_error = models.TextField(blank=True, verbose_name=gettext_lazy("Last error"))
     last_synced_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Last synced at"))
 

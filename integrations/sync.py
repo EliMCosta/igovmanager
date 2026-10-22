@@ -436,16 +436,47 @@ def push_unmapped(
     return created, failed, unmapped_errors
 
 
-@transaction.atomic
-def reconcile_mapping(mapping: ExternalMapping, choice: str, client: BaseGLPIClient) -> ExternalMapping:
-    from governance.services.execution_authority import require_source_execution
+def reconcile_mapping(
+    mapping: ExternalMapping, choice: str, client: BaseGLPIClient, *, resolution_id=None
+) -> ExternalMapping:
+    if choice == "local":
+        from integrations.reconciliation import reconcile_local
 
-    require_source_execution(mapping)
-    mapping = (
-        ExternalMapping.objects.select_for_update(of=("self",))
-        .select_related("connection")
-        .get(pk=mapping.pk)
+        return reconcile_local(mapping, client, resolution_id=resolution_id)
+    with transaction.atomic():
+        return _reconcile_external(mapping, choice, resolution_id=resolution_id)
+
+
+def _reconcile_external(mapping, choice, *, resolution_id=None):
+    from integrations.reconciliation import (
+        _review,
+        authorize,
+        connection_version,
+        locked_mapping,
+        mapping_version,
     )
+
+    mapping = locked_mapping(mapping.pk)
+    intent = mapping.reconciliation
+    if resolution_id:
+        if intent.get("id") != resolution_id:
+            raise ValidationError(gettext("The conciliation decision is no longer current."))
+        authorize(intent)
+        if intent.get("phase") in {"completed", "review"}:
+            return mapping
+    if intent.get("phase") in {"prepared", "sending"} and intent["choice"] != choice:
+        raise ValidationError(gettext("A conciliation decision is already pending for this mapping."))
+    if intent.get("phase") in {"prepared", "sending"}:
+        authorize(intent)
+        if (
+            mapping_version(mapping) != intent["mapping_version"]
+            or connection_version(mapping.connection) != intent["connection_version"]
+        ):
+            return _review(
+                mapping,
+                intent,
+                gettext("The source or connection changed. Review the versions and choose again."),
+            )
     if not mapping.connection.enabled:
         raise ValidationError(gettext("The connection is disabled."))
     if mapping.state != SyncState.CONFLICT or choice not in {"local", "external"}:
@@ -461,6 +492,10 @@ def reconcile_mapping(mapping: ExternalMapping, choice: str, client: BaseGLPICli
         )
     current_local = _project_local(local_payload(mapping), previous_local)
     if current_local != previous_local:
+        if intent:
+            intent["phase"] = "review"
+            mapping.reconciliation = intent
+            mapping.save(update_fields=["reconciliation", "updated_at"])
         return _mark_conflict(
             mapping,
             current_local,
@@ -471,28 +506,7 @@ def reconcile_mapping(mapping: ExternalMapping, choice: str, client: BaseGLPICli
         )
     if choice == "external":
         apply_external(mapping, selected)
+        if intent:
+            intent["phase"] = "completed"
+            mapping.reconciliation = intent
         return _mark_synced(mapping, selected)
-    if mapping.connection.direction != SyncDirection.BIDIRECTIONAL:
-        raise ValidationError(gettext("Choosing the local version requires a bidirectional connection."))
-    client.update(
-        mapping.external_type,
-        mapping.external_id,
-        to_glpi_payload(mapping, selected),
-    )
-    written_item = client.get(mapping.external_type, mapping.external_id)
-    written_external = normalize_external(
-        mapping.entity_type,
-        mapping.external_type,
-        written_item,
-        mapping.external_id,
-        tax_country=mapping.connection.supplier_tax_country,
-    )
-    written_shared = _shared_external(mapping.entity_type, written_external)
-    if written_shared != selected:
-        return _mark_conflict(
-            mapping,
-            selected,
-            written_shared,
-            gettext("The GLPI did not persist in the local version chosen in the conciliation."),
-        )
-    return _mark_synced(mapping, written_external)

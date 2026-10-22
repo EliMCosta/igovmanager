@@ -536,7 +536,7 @@ def test_the_disabled_open_collection_hint_leads_to_the_work_plan_approval(clien
 
 
 def test_done_improvement_awaits_a_monitor_review_task_settled_on_verification(
-    planning_case, catalog_factory, client
+    planning_case, catalog_factory, client, django_capture_on_commit_callbacks
 ):
     from work.models import TERMINAL_TASK_STATUSES, Task
     from work.services import transition_task
@@ -570,7 +570,8 @@ def test_done_improvement_awaits_a_monitor_review_task_settled_on_verification(
 
     # Approval hands the done improvement to the independent monitor (not its owner) at once.
     period.state = "APPROVED"
-    period.save()
+    with django_capture_on_commit_callbacks(execute=True):
+        period.save()
     review_task = review_tasks.get()
     assert review_task.assignee_id == approver.pk
     client.force_login(manager)

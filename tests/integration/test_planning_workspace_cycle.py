@@ -749,7 +749,9 @@ def test_superseding_approved_plan_revision_enqueues_work_reconcile(unit, user_f
 
 
 @pytest.mark.django_db
-def test_appraisal_assigns_the_recorder_and_notifies_the_final_recorder(planning_case, user_factory):
+def test_appraisal_assigns_the_recorder_and_notifies_the_final_recorder(
+    planning_case, user_factory, django_capture_on_commit_callbacks
+):
     manager, approver, _, _, _, revision, _ = planning_case
     final_chair = user_factory(superuser=True)
     RoleAssignment.objects.create(user=final_chair, role_id=Role.GOVERNANCE_MANAGER, unit=None)
@@ -759,7 +761,8 @@ def test_appraisal_assigns_the_recorder_and_notifies_the_final_recorder(planning
     type(revision.plan).objects.filter(pk=revision.plan_id).update(
         approval_body=final_body, approval_body_customized=True
     )
-    submit_plan_revision(revision, manager, approver)
+    with django_capture_on_commit_callbacks(execute=True):
+        submit_plan_revision(revision, manager, approver)
 
     task = Task.objects.get(source_type="governance", source_object_id=str(revision.pk))
     assert (task.assignee, task.kind, task.status) == (approver, "REVIEW", "TODO")
@@ -767,7 +770,8 @@ def test_appraisal_assigns_the_recorder_and_notifies_the_final_recorder(planning
     appraise = Notification.objects.get(recipient=approver, about=about)
     assert appraise.severity == NotificationSeverity.ACTION and appraise.read_at is None
 
-    decide_plan_revision(revision, approver, **_decision("COM-APPRAISAL"), expected_state="APPRAISAL")
+    with django_capture_on_commit_callbacks(execute=True):
+        decide_plan_revision(revision, approver, **_decision("COM-APPRAISAL"), expected_state="APPRAISAL")
 
     task.refresh_from_db()
     assert (task.assignee, task.kind, task.status) == (final_chair, "REVIEW", "TODO")
@@ -784,7 +788,8 @@ def test_appraisal_assigns_the_recorder_and_notifies_the_final_recorder(planning
     with translation.override("en"):
         assert appraised.display_title == f"Draft appraised — awaiting final approval: {revision.plan.code}"
 
-    decide_plan_revision(revision, final_chair, **_decision("FINAL"), expected_state="REVIEW")
+    with django_capture_on_commit_callbacks(execute=True):
+        decide_plan_revision(revision, final_chair, **_decision("FINAL"), expected_state="REVIEW")
 
     approve.refresh_from_db()
     assert approve.read_at is not None
@@ -889,12 +894,15 @@ def test_overdue_action_and_milestone_alert_once_across_daily_runs(planning_case
 
 
 @pytest.mark.django_db
-def test_only_the_submitter_withdraws_a_revision_in_deliberation(client, planning_case, user_factory):
+def test_only_the_submitter_withdraws_a_revision_in_deliberation(
+    client, planning_case, user_factory, django_capture_on_commit_callbacks
+):
     manager, approver, cycle, _, _, revision, _ = planning_case
     colleague = user_factory(superuser=True)
     RoleAssignment.objects.create(user=colleague, role_id=Role.GOVERNANCE_MANAGER, unit=None)
     add_team_member(cycle, colleague)
-    submit_plan_revision(revision, manager, approver)
+    with django_capture_on_commit_callbacks(execute=True):
+        submit_plan_revision(revision, manager, approver)
     approvals = reverse("management:planning-cycle-detail", args=[cycle.pk])
     params = {"tab": "plan", "section": "approvals", "revision": revision.pk}
     withdraw_url = reverse("management:planning-plan-withdraw", args=[revision.pk])
@@ -912,7 +920,8 @@ def test_only_the_submitter_withdraws_a_revision_in_deliberation(client, plannin
 
     client.force_login(manager)
     assert withdraw_url in client.get(approvals, params).content.decode()
-    assert client.post(withdraw_url, {"reason": "Adjust goals"}).status_code == 302
+    with django_capture_on_commit_callbacks(execute=True):
+        assert client.post(withdraw_url, {"reason": "Adjust goals"}).status_code == 302
     revision.refresh_from_db()
     assert (revision.state, revision.decision_recorder) == (ICTPlanRevisionState.DRAFT, None)
     assert AuditEvent.objects.filter(

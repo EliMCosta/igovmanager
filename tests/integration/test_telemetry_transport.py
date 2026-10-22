@@ -80,7 +80,7 @@ assert Client().get("/export/?token=do-not-export").status_code == 200
 with trace.get_tracer("test").start_as_current_span("do-not-export") as span:
     span.set_attribute("db.statement", "SELECT do-not-export")
     logging.getLogger("test").error("do-not-export")
-metrics.get_meter("test").create_counter("test.operations").add(1)
+metrics.get_meter("test").create_counter("test.operations").add(1, {"operation.name": "do-not-export", "operation.outcome": "do-not-export"})
 shutdown()
 """
     env = {key: value for key, value in os.environ.items() if not key.startswith("OTEL_")}

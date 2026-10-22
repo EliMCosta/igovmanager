@@ -4,6 +4,7 @@ import json
 import logging
 import os
 from datetime import UTC, datetime
+from uuid import UUID
 
 from opentelemetry import trace
 
@@ -11,7 +12,7 @@ from .audit import audit_request_id
 
 
 def safe_record(record):
-    from .telemetry import job_id
+    from .telemetry import TIMED_OPERATIONS, job_id
 
     span = trace.get_current_span().get_span_context()
     # Free-form messages/arguments and exception text can contain credentials or
@@ -33,6 +34,12 @@ def safe_record(record):
     for name in SECURITY_FIELDS:
         if hasattr(record, name):
             result[name] = getattr(record, name)
+    if getattr(record, "timing_operation", None) in TIMED_OPERATIONS:
+        result["operation"] = record.timing_operation
+        result["duration_ms"] = record.duration_ms
+        result["outcome"] = record.operation_outcome
+        if isinstance(getattr(record, "timing_request_id", None), UUID):
+            result["request_id"] = str(record.timing_request_id)
     if record.exc_info and record.exc_info[0]:
         result["exception_type"] = record.exc_info[0].__name__
     return result

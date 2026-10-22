@@ -78,6 +78,7 @@ def django_capture_on_commit_callbacks(django_capture_on_commit_callbacks):
     @contextmanager
     def capture(*args, **kwargs):
         transaction.get_connection()._work_pending_reconciliation = None
+        transaction.get_connection()._bpms_pending_reprojections = None
         with django_capture_on_commit_callbacks(*args, **kwargs) as callbacks:
             yield callbacks
 

@@ -15,7 +15,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import Count, F, Max, OuterRef, Prefetch, Q, Subquery, Sum
+from django.db.models import F, Max, OuterRef, Prefetch, Q, Subquery, Sum
 from django.db.models.deletion import ProtectedError
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -33,6 +33,7 @@ from core.permissions import (
     permitted_unit_ids,
 )
 from core.review import notify, record_transition, request_subject, settle_requests
+from core.telemetry import timed_operation, timed_transaction
 from governance.models import (
     Contract,
     GuidingDocumentRevisionState,
@@ -2879,7 +2880,7 @@ def override_need_rank(
     return need
 
 
-@transaction.atomic
+@timed_transaction("planning.consolidation")
 def consolidate_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCampaign:
     campaign = (
         PlanningNeedCampaign.objects.select_for_update(of=("self",))
@@ -2892,14 +2893,14 @@ def consolidate_need_campaign(campaign: PlanningNeedCampaign, actor) -> Planning
     if campaign.needs.filter(state__in=[PlanningNeedState.SUBMITTED, PlanningNeedState.RETURNED]).exists():
         raise ValidationError(gettext("Solve all outstanding needs before consolidating."))
     criteria = _validate_criteria(campaign.foundation)
-    accepted = campaign.needs.filter(state=PlanningNeedState.ACCEPTED)
-    if not accepted.exists():
-        raise ValidationError(gettext("The inventory needs to have at least one accepted need."))
-    unscored = sorted(
-        need.code
-        for need in accepted.annotate(score_count=Count("scores"))
-        if need.score_count != len(criteria)
+    accepted = list(
+        campaign.needs.filter(state=PlanningNeedState.ACCEPTED).prefetch_related(
+            Prefetch("scores", queryset=PlanningNeedScore.objects.select_related("criterion"))
+        )
     )
+    if not accepted:
+        raise ValidationError(gettext("The inventory needs to have at least one accepted need."))
+    unscored = sorted(need.code for need in accepted if len(need.scores.all()) != len(criteria))
     if unscored:
         raise ValidationError(
             gettext("These needs don't have all their scores yet: {value0}.").format(
@@ -4324,7 +4325,7 @@ def _announce_action_windows(revision: ICTPlanRevision) -> None:
             )
 
 
-@transaction.atomic
+@timed_transaction("planning.approval")
 def decide_plan_revision(
     revision: ICTPlanRevision,
     actor,
@@ -4341,8 +4342,10 @@ def decide_plan_revision(
 
     # Architecture lock first, as in submit/withdraw (their source saves take the graph lock later);
     # an approval settles coverage requests, so the graph lock precedes every row and the audit lock.
-    architecture.lock()
-    lock_graph()
+    with timed_operation("planning.approval.lock.architecture"):
+        architecture.lock()
+    with timed_operation("planning.approval.lock.graph"):
+        lock_graph()
     revision = (
         ICTPlanRevision.objects.select_for_update(of=("self",))
         .select_related(
@@ -4470,8 +4473,10 @@ def decide_plan_revision(
         revision.plan.current_revision = revision
         revision.plan.save(update_fields=["current_revision", "updated_at"])
         _queue_plan_artifacts(revision)
-        create_monitoring_periods(revision)
-        mark_plan_demands(revision)
+        with timed_operation("planning.approval.monitoring_periods"):
+            create_monitoring_periods(revision)
+        with timed_operation("planning.approval.demands"):
+            mark_plan_demands(revision)
         _announce_action_windows(revision)
         _retarget_dependent_tactical(revision, actor)
         from governance.services.risk_planning import settle_coverage_requests
@@ -6302,87 +6307,91 @@ def clone_annual_cycle(
     coordinated=False,
 ) -> tuple[PlanningFoundationRevision, list[ICTPlanRevision]]:
     from governance.services import architecture
+    from work.reconciliation import deferred_responsibilities
 
-    architecture.lock()
-    cycle = (
-        PlanningCycle.objects.select_for_update(of=("self",))
-        .select_related(
-            "current_foundation",
-            "template",
+    with deferred_responsibilities():
+        architecture.lock()
+        cycle = (
+            PlanningCycle.objects.select_for_update(of=("self",))
+            .select_related(
+                "current_foundation",
+                "template",
+            )
+            .get(pk=cycle.pk)
         )
-        .get(pk=cycle.pk)
-    )
-    ensure_cycle_manager(actor, cycle, action="create")
-    source = cycle.current_foundation
-    if source is None or source.state != PlanningFoundationState.READY:
-        raise ValidationError(gettext("The cycle needs an approved basis to start the annual review."))
-    if annual_review_in_progress(cycle):
-        raise ValidationError(gettext("The cycle already has an annual review in progress."))
-    today = timezone.localdate()
-    campaign_starts_on = campaign_starts_on or today
-    campaign_ends_on = campaign_ends_on or today + timedelta(days=30)
-    if campaign_ends_on < campaign_starts_on:
-        raise ValidationError(gettext("The end of the campaign cannot precede the beginning."))
-    foundation = _clone_foundation(
-        source,
-        actor,
-        campaign_starts_on=campaign_starts_on,
-        campaign_ends_on=campaign_ends_on,
-    )
-    campaign = getattr(foundation, "need_campaign", None)
-    need_by_key = {
-        (str(item.unit_id), item.code): item
-        for item in (campaign.needs.all() if campaign else PlanningNeed.objects.none())
-    }
-    revisions = []
-    plans = list(cycle.plans.select_related("current_revision").order_by("kind"))
-    if not coordinated:
-        plans = [p for p in plans if p.kind in {ICTPlanKind.STRATEGIC, ICTPlanKind.CONSOLIDATED}]
-    for plan in plans:
-        if pending := plan.revisions.filter(state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"]).first():
-            raise ValidationError(revision_in_progress_message(pending))
-        predecessor = plan.current_revision
-        if predecessor is None or predecessor.origin == ICTPlanOrigin.LEGACY:
-            continue
-        next_review = min(
-            predecessor.end_date,
-            _add_months(
-                predecessor.next_review,
-                min(12, cycle.template.maximum_review_interval_months),
-            ),
+        ensure_cycle_manager(actor, cycle, action="create")
+        source = cycle.current_foundation
+        if source is None or source.state != PlanningFoundationState.READY:
+            raise ValidationError(gettext("The cycle needs an approved basis to start the annual review."))
+        if annual_review_in_progress(cycle):
+            raise ValidationError(gettext("The cycle already has an annual review in progress."))
+        today = timezone.localdate()
+        campaign_starts_on = campaign_starts_on or today
+        campaign_ends_on = campaign_ends_on or today + timedelta(days=30)
+        if campaign_ends_on < campaign_starts_on:
+            raise ValidationError(gettext("The end of the campaign cannot precede the beginning."))
+        foundation = _clone_foundation(
+            source,
+            actor,
+            campaign_starts_on=campaign_starts_on,
+            campaign_ends_on=campaign_ends_on,
         )
-        revision = ICTPlanRevision.objects.create(
-            plan=plan,
-            foundation=foundation,
-            revision=next_revision_number(plan.revisions),
-            origin=ICTPlanOrigin.NATIVE,
-            predecessor=predecessor,
-            # The strategy in force, even when the in-force tactical revision still follows a superseded one.
-            strategic_plan_revision=(
-                predecessor.strategic_plan_revision
-                and predecessor.strategic_plan_revision.plan.current_revision
-            ),
-            start_date=predecessor.start_date,
-            end_date=predecessor.end_date,
-            next_review=next_review,
-            presentation=predecessor.presentation,
-            introduction=predecessor.introduction,
-            terms_and_abbreviations=predecessor.terms_and_abbreviations,
-            narrative_visibility=predecessor.narrative_visibility,
-            no_personnel_reason=predecessor.no_personnel_reason,
-            no_budget_reason=predecessor.no_budget_reason,
-            created_by=actor,
+        campaign = getattr(foundation, "need_campaign", None)
+        need_by_key = {
+            (str(item.unit_id), item.code): item
+            for item in (campaign.needs.all() if campaign else PlanningNeed.objects.none())
+        }
+        revisions = []
+        plans = list(cycle.plans.select_related("current_revision").order_by("kind"))
+        if not coordinated:
+            plans = [p for p in plans if p.kind in {ICTPlanKind.STRATEGIC, ICTPlanKind.CONSOLIDATED}]
+        for plan in plans:
+            if pending := plan.revisions.filter(
+                state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"]
+            ).first():
+                raise ValidationError(revision_in_progress_message(pending))
+            predecessor = plan.current_revision
+            if predecessor is None or predecessor.origin == ICTPlanOrigin.LEGACY:
+                continue
+            next_review = min(
+                predecessor.end_date,
+                _add_months(
+                    predecessor.next_review,
+                    min(12, cycle.template.maximum_review_interval_months),
+                ),
+            )
+            revision = ICTPlanRevision.objects.create(
+                plan=plan,
+                foundation=foundation,
+                revision=next_revision_number(plan.revisions),
+                origin=ICTPlanOrigin.NATIVE,
+                predecessor=predecessor,
+                # The strategy in force, even when the in-force tactical revision still follows a superseded one.
+                strategic_plan_revision=(
+                    predecessor.strategic_plan_revision
+                    and predecessor.strategic_plan_revision.plan.current_revision
+                ),
+                start_date=predecessor.start_date,
+                end_date=predecessor.end_date,
+                next_review=next_review,
+                presentation=predecessor.presentation,
+                introduction=predecessor.introduction,
+                terms_and_abbreviations=predecessor.terms_and_abbreviations,
+                narrative_visibility=predecessor.narrative_visibility,
+                no_personnel_reason=predecessor.no_personnel_reason,
+                no_budget_reason=predecessor.no_budget_reason,
+                created_by=actor,
+            )
+            _clone_plan_contents(predecessor, revision, need_by_key=need_by_key, actor=actor)
+            _carry_execution_links(revision, actor)
+            revisions.append(revision)
+        record_transition(
+            foundation,
+            actor,
+            "PLANNING_ANNUAL_CLONE",
+            metadata={"plan_revision_ids": [str(item.pk) for item in revisions]},
         )
-        _clone_plan_contents(predecessor, revision, need_by_key=need_by_key, actor=actor)
-        _carry_execution_links(revision, actor)
-        revisions.append(revision)
-    record_transition(
-        foundation,
-        actor,
-        "PLANNING_ANNUAL_CLONE",
-        metadata={"plan_revision_ids": [str(item.pk) for item in revisions]},
-    )
-    return foundation, revisions
+        return foundation, revisions
 
 
 def schedule_planning_alerts() -> dict[str, int]:
