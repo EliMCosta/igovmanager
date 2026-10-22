@@ -698,7 +698,9 @@ def command_palette_destinations(
     """Flatten the permitted sidebar navigation, and the tabs of its GRC areas, into quick-navigation entries."""
     destinations = []
     for item in pinned:
-        destinations.append({"label": str(item["label"]), "url": item["url"], "section": "", "icon": item["icon"]})
+        destinations.append(
+            {"label": str(item["label"]), "url": item["url"], "section": "", "icon": item["icon"]}
+        )
     for section in sections:
         for item in section["items"]:
             icon = item["icon"] or section["icon"]
@@ -715,7 +717,12 @@ def command_palette_destinations(
             for tab in _visible_links(tabs, allows=allows, availability=availability, compliance_access=True):
                 # Under its own name too when the menu entry opens it (the compliance dashboard).
                 destinations.append(
-                    {"label": str(tab["label"]), "url": tab["url"], "section": str(item["label"]), "icon": icon}
+                    {
+                        "label": str(tab["label"]),
+                        "url": tab["url"],
+                        "section": str(item["label"]),
+                        "icon": icon,
+                    }
                 )
                 for route in PALETTE_PAGES.get(tab["key"], ()):
                     url = reverse(route)
@@ -735,7 +742,9 @@ def command_palette_destinations(
         )
     for key, icon in (("notifications", "bell"), ("help", "help"), ("my-access", "lock")):
         item = ITEMS[key]
-        destinations.append({"label": str(item.label), "url": reverse(item.url_name), "section": "", "icon": icon})
+        destinations.append(
+            {"label": str(item.label), "url": reverse(item.url_name), "section": "", "icon": icon}
+        )
     return destinations
 
 
@@ -756,10 +765,30 @@ def command_palette_actions(*, allows=_allow_all, availability=None) -> list[dic
             label = ROUTES[("management", route)].current_label
             actions.append({"label": str(label), "url": url, "section": section, "icon": "plus"})
     return actions + [
-        {"label": gettext("Change analysis scope"), "action": "scope", "section": section, "icon": "organization"},
-        {"label": gettext("Switch to light theme"), "action": "theme:light", "section": section, "icon": "sun"},
-        {"label": gettext("Switch to dark theme"), "action": "theme:dark", "section": section, "icon": "moon"},
-        {"label": gettext("Use the system theme"), "action": "theme:system", "section": section, "icon": "monitor"},
+        {
+            "label": gettext("Change analysis scope"),
+            "action": "scope",
+            "section": section,
+            "icon": "organization",
+        },
+        {
+            "label": gettext("Switch to light theme"),
+            "action": "theme:light",
+            "section": section,
+            "icon": "sun",
+        },
+        {
+            "label": gettext("Switch to dark theme"),
+            "action": "theme:dark",
+            "section": section,
+            "icon": "moon",
+        },
+        {
+            "label": gettext("Use the system theme"),
+            "action": "theme:system",
+            "section": section,
+            "icon": "monitor",
+        },
     ]
 
 

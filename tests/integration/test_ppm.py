@@ -500,7 +500,9 @@ def test_relation_api_and_unsupported_subject_types(ppm, client):
         content_type="application/json",
     )
     assert response.status_code == 201, response.content
-    response = client.get(f"/api/v1/portfolio/portfolio-management/program/{program.pk}/management-relationships/")
+    response = client.get(
+        f"/api/v1/portfolio/portfolio-management/program/{program.pk}/management-relationships/"
+    )
     assert len(response.json()) == 1
     assert (
         client.get(

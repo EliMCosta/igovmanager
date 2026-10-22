@@ -52,7 +52,6 @@ from .serializers import (
     TaskTemplateSerializer,
 )
 from .services import (
-    may_edit_task,
     TaskClaimConflict,
     add_attachment,
     add_checklist_item,
@@ -65,6 +64,7 @@ from .services import (
     create_task,
     edit_checklist_item,
     follow_task,
+    may_edit_task,
     move_checklist_item,
     remove_attachment,
     remove_checklist_item,

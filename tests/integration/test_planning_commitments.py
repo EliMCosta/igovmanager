@@ -417,7 +417,8 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     approve_contract_review(contract_review, approver)
     client.force_login(contract_reviewer)
     assert (
-        client.get(f"/api/v1/portfolio/contracts/performance-reviews/{contract_review.pk}/").status_code == 404
+        client.get(f"/api/v1/portfolio/contracts/performance-reviews/{contract_review.pk}/").status_code
+        == 404
     )
     contract_page = client.get(institutional_url(reverse("management:contract-detail", args=[contract.pk])))
     assert contract_page.status_code == 200

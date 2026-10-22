@@ -153,7 +153,9 @@ def test_supplier_registry_is_common_but_contracts_and_topology_stay_in_scope(
 
     suppliers = client.get("/api/v1/portfolio/suppliers/").json()["results"]
     assert {item["legal_name"] for item in suppliers} == {"TIC supplier", "ADM supplier"}
-    graph = client.get(f"/api/v1/management/topology/inventory/{visible_service.topology_node.pk}/graph/").json()
+    graph = client.get(
+        f"/api/v1/management/topology/inventory/{visible_service.topology_node.pk}/graph/"
+    ).json()
     graph_ids = {item["data"]["id"] for item in graph["nodes"]}
     assert str(visible_service.topology_node.pk) in graph_ids
     assert str(hidden_service.topology_node.pk) not in graph_ids

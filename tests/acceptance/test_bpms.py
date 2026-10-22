@@ -138,7 +138,9 @@ def test_bpms_browser(actors, process, client, live_server):
     approve(owner, reviewer, cycle.revisions.get(purpose="AS_IS"))
     to_be = cycle.revisions.get(purpose="TO_BE")
     # Its other path ends with a manual task that the user task can be separated from.
-    to_be = bpm.save_revision(owner, to_be, xml=model(owner, template, form, archive=True), version=to_be.version)
+    to_be = bpm.save_revision(
+        owner, to_be, xml=model(owner, template, form, archive=True), version=to_be.version
+    )
 
     client.force_login(owner)
     artifacts = Path("/tmp/govtic-bpms-browser")

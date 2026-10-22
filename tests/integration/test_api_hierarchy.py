@@ -87,7 +87,9 @@ def test_api_collections_mirror_management_pages():
     for name in set(api_collections()):
         path = reverse(name).removeprefix("/api/v1/").rstrip("/")
         module = path.rpartition("/")[0]
-        assert has_management_pages(path, routes) or ("/" in module and has_management_pages(module, routes)), path
+        assert has_management_pages(path, routes) or (
+            "/" in module and has_management_pages(module, routes)
+        ), path
 
 
 def test_api_collections_close_with_the_modules_of_their_mirrored_pages():

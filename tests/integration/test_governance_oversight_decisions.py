@@ -587,11 +587,15 @@ def test_decision_owner_must_be_active_and_read_the_decision_unit(
     from governance.models import GovernanceBody, GovernanceDecision
 
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
-    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit if invalid_owner == "other_unit" else unit)
+    owner = user_factory(
+        role=Role.GOVERNANCE_MANAGER, unit=other_unit if invalid_owner == "other_unit" else unit
+    )
     if invalid_owner == "inactive":
         owner.is_active = False
         owner.save(update_fields=["is_active"])
-    body = GovernanceBody.objects.create(code="OWN", name="Owner check", unit=unit, mandate="Check", chair=manager)
+    body = GovernanceBody.objects.create(
+        code="OWN", name="Owner check", unit=unit, mandate="Check", chair=manager
+    )
     payload = {
         "reference": "OWN-1",
         "title": "Owner check",

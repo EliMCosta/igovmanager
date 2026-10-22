@@ -49,7 +49,9 @@ def test_notification_links_and_recipient_isolated_bulk_read(client, user_factor
     page = reverse("management:notification-list") + "?read=unread&page=2"
     assert without_analysis(client.post(endpoint, {"next": page}).url) == page
     for unsafe in ("https://evil.example/", reverse("management:task-list")):
-        assert without_analysis(client.post(endpoint, {"next": unsafe}).url) == reverse("management:notification-list")
+        assert without_analysis(client.post(endpoint, {"next": unsafe}).url) == reverse(
+            "management:notification-list"
+        )
     drawer = client.post(endpoint, HTTP_HX_REQUEST="true")
     assert drawer.status_code == 200 and 'id="notification-drawer-list"' in drawer.content.decode()
 
