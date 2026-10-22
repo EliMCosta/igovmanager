@@ -1579,6 +1579,12 @@ dd {
   max-width: 70ch;
 }
 
+/* The wrapper is only the htmx swap target for the badge. As a grid item it
+   would take a row of its own and push the bell above the topbar centreline. */
+.notification-link #notification-pill-wrap {
+  display: contents;
+}
+
 .notification-pill {
   position: absolute;
   top: -.35rem;
