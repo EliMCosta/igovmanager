@@ -19,13 +19,12 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from core.audit import audit_actor_id, digest
-from core.models import BackgroundJob, CapabilityCode, JobStatus
+from core.models import BackgroundJob, CapabilityCode, JobStatus, lock_task_graph
 from core.permissions import has_action_capability, read_capability_snapshot
 from core.telemetry import job_attempt
 from governance.services.execution_authority import require_source_execution
 from integrations.glpi import GLPIError
 from integrations.models import ExternalMapping, SyncDirection, SyncState
-from work.project_services import lock_graph
 
 _ACTIVE = {"prepared", "sending"}
 _portable_locks = WeakValueDictionary()
@@ -79,7 +78,7 @@ def mapping_version(mapping):
 
 def locked_mapping(pk):
     """Caller is atomic; graph must precede both mapping and source task rows."""
-    lock_graph()
+    lock_task_graph()
     mapping = ExternalMapping.objects.select_for_update(of=("self",)).select_related("connection").get(pk=pk)
     require_source_execution(mapping)
     return mapping

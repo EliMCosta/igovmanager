@@ -235,7 +235,11 @@ def _publication_source(publication):
     return resource, url, changed
 
 
-PUBLICATION_SORT_FIELDS = {"title": "title", "status": "state", "updated": "updated_at"}
+PUBLICATION_SORT_FIELDS = {
+    "title": "display_title",
+    "status": "display_state",
+    "updated": "display_updated_at",
+}
 
 
 @navigation_read_required("publications")
@@ -246,9 +250,9 @@ def publication_list(request: HttpRequest) -> HttpResponse:
     if state not in {"", *PublicationState.values}:
         state = ""
     if state:
-        queryset = queryset.filter(state=state)
+        queryset = queryset.filter(display_state=state)
     if query:
-        queryset = queryset.filter(title__icontains=query)
+        queryset = queryset.filter(display_title__icontains=query)
     queryset = apply_sort(queryset, request, PUBLICATION_SORT_FIELDS)
     page = _page(request, queryset)
     filters = list_filter_context(
@@ -648,6 +652,11 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
             "workflow": workflow,
             "current_snapshot": current_snapshot,
             "sees_drafts": sees_drafts,
+            "preview_title": publication.title
+            if sees_drafts
+            else current_snapshot.title
+            if current_snapshot
+            else "",
             "preview_payload": publication.draft_payload if sees_drafts else current_payload,
             "payload_diff": payload_diff,
             "source_url": source_url,

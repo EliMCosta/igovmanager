@@ -1,10 +1,16 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from datetime import timedelta
+from threading import Event
+from time import monotonic, sleep
 from unittest.mock import Mock, patch
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import connection as db
+from django.db import connections, transaction
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -17,6 +23,8 @@ from core.models import (
     RoleAssignment,
 )
 from governance.models import Supplier, TopologyNode
+from integrations import sync
+from integrations.jobs import _sync_item, process_webhook
 from integrations.models import (
     ExternalEntityType,
     ExternalMapping,
@@ -24,6 +32,8 @@ from integrations.models import (
     GLPIVersion,
     SyncDirection,
     SyncState,
+    WebhookEvent,
+    WebhookState,
 )
 from integrations.sync import reconcile_mapping, sync_external_item
 
@@ -192,6 +202,193 @@ def test_bidirectional_write_is_read_back_before_baseline_advances(glpi_connecti
     assert mapping.baseline_external["trade_name"] == "Updated trade name"
     remote.update.assert_called_once()
     remote.get.assert_called_once_with("Supplier", "7")
+
+
+class _SupplierPeer:
+    def __init__(self):
+        self.item = {"id": 7, "name": "Initial", "registration_number": "11222333000181"}
+        self.updates = 0
+        self.on_get = lambda: None
+
+    def update(self, item_type, external_id, payload):
+        self.updates += 1
+        self.item.update(payload)
+
+    def get(self, item_type, external_id):
+        self.on_get()
+        return deepcopy(self.item)
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    "edit_timing",
+    ["after_commit", pytest.param("during_apply", marks=pytest.mark.postgres)],
+)
+def test_webhook_preserves_a_local_edit_after_applying_external_changes(glpi_connection, edit_timing):
+    glpi_connection.direction = SyncDirection.BIDIRECTIONAL
+    glpi_connection.save()
+    peer = _SupplierPeer()
+    mapping = sync_external_item(glpi_connection, peer, "SUPPLIER", "Supplier", deepcopy(peer.item))
+    peer.item["name"] = "Remote edit"
+    event = WebhookEvent.objects.create(
+        connection=glpi_connection,
+        delivery_id="supplier-edit",
+        payload={"itemtype": "Supplier", "id": 7},
+    )
+    apply_external = sync.apply_external
+    editor_started = Event()
+    editor_pids = []
+    edits = []
+
+    def edit_local():
+        try:
+            if edit_timing == "during_apply":
+                with connections["default"].cursor() as cursor:
+                    cursor.execute("SELECT pg_backend_pid()")
+                    editor_pids.append(cursor.fetchone()[0])
+            editor_started.set()
+            supplier = Supplier.objects.get(pk=mapping.local_id)
+            supplier.legal_name = "Local edit"
+            supplier.save()
+        finally:
+            connections["default"].close()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+
+        def apply_with_concurrent_edit(*args, **kwargs):
+            item = apply_external(*args, **kwargs)
+            if edit_timing == "after_commit":
+                # Portable interleaving: edit as soon as the transaction holding the row ends.
+                transaction.on_commit(lambda: pool.submit(edit_local).result(timeout=20))
+            else:
+                # On PostgreSQL, start a real writer while the webhook still owns the row lock.
+                edit = pool.submit(edit_local)
+                edits.append(edit)
+                assert editor_started.wait(timeout=10)
+                deadline = monotonic() + 10
+                while not edit.done():
+                    with db.cursor() as cursor:
+                        cursor.execute("SELECT pg_backend_pid() = ANY(pg_blocking_pids(%s))", editor_pids)
+                        if cursor.fetchone()[0]:
+                            break
+                    assert monotonic() < deadline, "Concurrent edit neither committed nor blocked"
+                    sleep(0.01)
+            return item
+
+        with (
+            patch("integrations.jobs.client_for", return_value=peer),
+            patch("integrations.jobs.close_client"),
+            patch.object(sync, "apply_external", side_effect=apply_with_concurrent_edit),
+        ):
+            process_webhook({"event_id": event.pk})
+        for edit in edits:
+            edit.result(timeout=20)
+
+    event.refresh_from_db()
+    mapping.refresh_from_db()
+    assert event.state == WebhookState.PROCESSED
+    assert Supplier.objects.get(pk=mapping.local_id).legal_name == "Local edit"
+    assert mapping.state == SyncState.SYNCED
+    assert mapping.baseline_local["legal_name"] == mapping.baseline_external["legal_name"] == "Remote edit"
+    assert _sync_item(glpi_connection, peer, "SUPPLIER", "Supplier", "7", deepcopy(peer.item), peer)
+    mapping.refresh_from_db()
+    assert mapping.state == SyncState.SYNCED
+    assert mapping.baseline_local == mapping.baseline_external
+    assert mapping.baseline_local["legal_name"] == peer.item["name"] == "Local edit"
+    assert peer.updates == 1
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("edit_during", ["readback", "finalization"])
+def test_normal_sync_does_not_acknowledge_an_unsent_local_edit(glpi_connection, edit_during):
+    glpi_connection.direction = SyncDirection.BIDIRECTIONAL
+    glpi_connection.save()
+    peer = _SupplierPeer()
+    mapping = sync_external_item(glpi_connection, peer, "SUPPLIER", "Supplier", peer.item)
+    supplier = Supplier.objects.get(pk=mapping.local_id)
+    supplier.legal_name = "First edit"
+    supplier.save()
+
+    def edit_again():
+        supplier.legal_name = "Second edit"
+        supplier.save()
+
+    mark_synced = ExternalMapping.mark_synced
+
+    def edit_before_saving_baselines(instance, local, external):
+        edit_again()
+        mark_synced(instance, local, external)
+
+    if edit_during == "readback":
+        peer.on_get = edit_again
+    with patch.object(
+        ExternalMapping,
+        "mark_synced",
+        edit_before_saving_baselines if edit_during == "finalization" else mark_synced,
+    ):
+        mapping = sync_external_item(glpi_connection, peer, "SUPPLIER", "Supplier", deepcopy(peer.item))
+    peer.on_get = lambda: None
+    assert peer.item["name"] == "First edit"
+    assert mapping.baseline_local["legal_name"] != "Second edit"
+    if edit_during == "readback":
+        assert mapping.state == SyncState.CONFLICT
+        assert mapping.conflict["local"]["legal_name"] == "Second edit"
+        assert mapping.conflict["external"]["legal_name"] == "First edit"
+        reconcile_mapping(mapping, "local", peer)
+    else:
+        # Even an edit after the final check still differs from the confirmed baseline.
+        sync_external_item(glpi_connection, peer, "SUPPLIER", "Supplier", deepcopy(peer.item))
+    supplier.refresh_from_db()
+    mapping.refresh_from_db()
+    assert mapping.state == SyncState.SYNCED
+    assert mapping.baseline_local == mapping.baseline_external
+    assert peer.item["name"] == supplier.legal_name == "Second edit"
+    assert peer.updates == 2
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_poll_preserves_an_edit_committed_on_another_connection_during_readback(glpi_connection):
+    glpi_connection.direction = SyncDirection.BIDIRECTIONAL
+    glpi_connection.save()
+    peer = _SupplierPeer()
+    assert _sync_item(glpi_connection, peer, "SUPPLIER", "Supplier", "7", deepcopy(peer.item), peer)
+    mapping = glpi_connection.mappings.get(external_id="7")
+    supplier = Supplier.objects.get(pk=mapping.local_id)
+    supplier.legal_name = "First edit"
+    supplier.save()
+    with db.cursor() as cursor:
+        cursor.execute("SELECT pg_backend_pid()")
+        poll_pid = cursor.fetchone()[0]
+
+    def concurrent_edit():
+        try:
+            with connections["default"].cursor() as cursor:
+                cursor.execute("SELECT pg_backend_pid()")
+                editor_pid = cursor.fetchone()[0]
+            editable = Supplier.objects.get(pk=supplier.pk)
+            editable.legal_name = "Second edit"
+            editable.save()
+            assert editor_pid != poll_pid
+        finally:
+            connections["default"].close()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        peer.on_get = lambda: pool.submit(concurrent_edit).result(timeout=20)
+        assert _sync_item(glpi_connection, peer, "SUPPLIER", "Supplier", "7", deepcopy(peer.item), peer)
+    peer.on_get = lambda: None
+    assert _sync_item(glpi_connection, peer, "SUPPLIER", "Supplier", "7", deepcopy(peer.item), peer)
+    mapping.refresh_from_db()
+    supplier.refresh_from_db()
+    assert supplier.legal_name == "Second edit" and peer.item["name"] == "First edit"
+    assert mapping.state == SyncState.CONFLICT
+    assert mapping.conflict["local"]["legal_name"] == supplier.legal_name
+    assert mapping.conflict["external"]["legal_name"] == peer.item["name"]
+    assert mapping.baseline_local["legal_name"] == "Initial"
+    reconcile_mapping(mapping, "local", peer)
+    mapping.refresh_from_db()
+    assert mapping.state == SyncState.SYNCED
+    assert peer.item["name"] == "Second edit"
 
 
 @pytest.mark.django_db

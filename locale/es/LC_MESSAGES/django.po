@@ -71731,3 +71731,21 @@ msgstr "Enviar nueva revisión de la respuesta"
 
 msgid "Source publication date"
 msgstr "Fecha de publicación en origen"
+
+msgid "Task synchronization failed."
+msgstr "Falló la sincronización de tareas."
+
+msgid "The local record changed during synchronization. Review the versions and choose again."
+msgstr "El registro local cambió durante la sincronización. Revise las versiones y elija de nuevo."
+
+msgid "Revoked and expired"
+msgstr "Revocadas y caducadas"
+
+msgid "No active keys."
+msgstr "No hay claves activas."
+
+msgid "No revoked or expired keys."
+msgstr "No hay claves revocadas ni caducadas."
+
+msgid "Revoked and expired keys appear here."
+msgstr "Las claves revocadas y caducadas aparecen aquí."

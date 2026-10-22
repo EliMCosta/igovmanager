@@ -520,7 +520,7 @@ def test_contract_performance_review_form_rejects_month_mismatch_and_reuse(revie
 def test_plan_editorial_preview_shows_public_content_and_pdf():
     pub = m.Publication(
         resource_type="PLAN",
-        title="ICT plan",
+        title="Private draft title",
         draft_payload={
             "content": {
                 "plan": {"presentation": "PUBLIC_CONTENT_TO_REVIEW"},
@@ -529,11 +529,27 @@ def test_plan_editorial_preview_shows_public_content_and_pdf():
         },
     )
     html = render_to_string(
-        "management/_publication_preview.html", {"publication": pub, "preview_payload": pub.draft_payload}
+        "management/_publication_preview.html",
+        {"publication": pub, "preview_title": "ICT plan", "preview_payload": pub.draft_payload},
     )
+    assert "<h2>ICT plan</h2>" in html
+    assert pub.title not in html
     assert "PUBLIC_CONTENT_TO_REVIEW" in html
     assert "Public objective" in html
     assert reverse("management:publication-plan-preview-download", args=[pub.pk]) in html
+
+
+@pytest.mark.parametrize("drafts_visible", [True, False, None])
+def test_plan_history_uses_explicit_publication_presentation(drafts_visible):
+    publication = m.Publication(resource_type="PLAN", title="Private draft title", state="DRAFT")
+    publication.display_title = "Visible plan title"
+    if drafts_visible is not None:
+        publication.drafts_visible = drafts_visible
+    html = render_to_string("management/_planning_history.html", {"publications": [publication]})
+    assert publication.display_title in html
+    assert publication.title not in html
+    assert (" · Draft" in html) is (drafts_visible is True)
+    assert (" · Published" in html) is (drafts_visible is False)
 
 
 @pytest.mark.parametrize("kind", ["instrument", "assignment", "financial", "obligation"])

@@ -199,9 +199,23 @@ def _apply_observed_external(mapping: ExternalMapping, external: dict, raw: dict
     return item
 
 
-def _mark_synced(mapping: ExternalMapping, external: dict) -> ExternalMapping:
+def _mark_synced(
+    mapping: ExternalMapping, external: dict, *, confirmed_local: dict | None = None
+) -> ExternalMapping:
     shared_external = _shared_external(mapping.entity_type, external)
     local = _project_local(local_payload(mapping), shared_external)
+    if confirmed_local is not None:
+        if local != confirmed_local:
+            return _mark_conflict(
+                mapping,
+                local,
+                shared_external,
+                gettext(
+                    "The local record changed during synchronization. Review the versions and choose again."
+                ),
+            )
+        # A later edit must still differ from the baseline, even if it commits after this check.
+        local = confirmed_local
     mapping.mark_synced(local, shared_external)
     return mapping
 
@@ -326,7 +340,7 @@ def sync_external_item(
                 written_shared,
                 gettext("GLPI did not persist in all shared fields sent by iGovManager."),
             )
-        return _mark_synced(mapping, written_external)
+        return _mark_synced(mapping, written_external, confirmed_local=current_local)
     if mapping.state == SyncState.ERROR:
         mapping.state, mapping.last_error = SyncState.SYNCED, ""
         mapping.save(update_fields=["state", "last_error", "updated_at"])
@@ -374,7 +388,7 @@ def _create_mapping_for_local(
         entity_type, item_type, written_item, external_id, tax_country=connection.supplier_tax_country
     )
     written_shared = _shared_external(entity_type, written_external)
-    projected_local = _project_local(local_payload(mapping), written_shared)
+    projected_local = _project_local(local, written_shared)
     if written_shared != projected_local:
         return _mark_conflict(
             mapping,
@@ -382,7 +396,7 @@ def _create_mapping_for_local(
             written_shared,
             gettext("GLPI did not persist in all fields of the new record sent by iGovManager."),
         )
-    return _mark_synced(mapping, written_external)
+    return _mark_synced(mapping, written_external, confirmed_local=projected_local)
 
 
 def push_unmapped(

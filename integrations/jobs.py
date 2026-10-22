@@ -240,13 +240,15 @@ def process_webhook(payload: dict) -> dict:
         )
         incoming = read_client.get(item_type, external_id)
         incoming = {**incoming, "id": incoming.get("id") or external_id}
-        mapping = sync_external_item(
-            event.connection,
-            client,
-            entity_type,
-            item_type,
-            incoming,
-        )
+        # Keep an applied supplier update locked until its synchronization baseline is recorded.
+        with transaction.atomic():
+            mapping = sync_external_item(
+                event.connection,
+                client,
+                entity_type,
+                item_type,
+                incoming,
+            )
     except Exception as exc:
         event.state = WebhookState.FAILED
         event.error = str(exc)[:8000]

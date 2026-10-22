@@ -3750,7 +3750,7 @@ urlpatterns = [
         name="publication-detail",
         item="publications",
         label=gettext_lazy("Publication"),
-        label_source="publication.title",
+        label_source="publication.display_title",
     ),
     nav_path(
         "operation/publications/<uuid:pk>/send/",

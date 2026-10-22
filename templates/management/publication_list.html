@@ -26,14 +26,14 @@
       {% for item in page %}
       <tr>
         <td>
-          {% module_link "management:publication-detail" %}<a href="{% scope_link %}{% url 'management:publication-detail' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}
+          {% module_link "management:publication-detail" %}<a href="{% scope_link %}{% url 'management:publication-detail' item.pk %}{% endscope_link %}">{{ item.display_title }}</a>{% endmodule_link %}
         </td>
         <td>{{ item.get_resource_type_display }}</td>
         <td>
-          <span class="ui-badge ui-tone-{{ item.state|status_class }}">{{ item.get_state_display }}</span>
+          <span class="ui-badge ui-tone-{{ item.display_state|status_class }}">{% if item.drafts_visible %}{{ item.get_state_display }}{% else %}{% translate "Published" %}{% endif %}</span>
         </td>
-        <td>{{ item.updated_by|person_label }}</td>
-        <td class="ui-cell-numeric">{{ item.updated_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+        <td>{% if item.drafts_visible %}{{ item.updated_by|person_label }}{% else %}—{% endif %}</td>
+        <td class="ui-cell-numeric">{{ item.display_updated_at|date:"SHORT_DATETIME_FORMAT" }}</td>
       </tr>
       {% empty %}
       <tr>

@@ -72316,3 +72316,9 @@ msgstr "Submeter nova revisão da resposta"
 
 msgid "Source publication date"
 msgstr "Data de publicação na origem"
+
+msgid "Task synchronization failed."
+msgstr "Falha na sincronização de tarefas."
+
+msgid "The local record changed during synchronization. Review the versions and choose again."
+msgstr "O registro local mudou durante a sincronização. Revise as versões e escolha novamente."

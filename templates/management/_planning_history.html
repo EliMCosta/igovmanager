@@ -1,9 +1,10 @@
 {% load i18n semantic_versions igovmanager %}
+{# publications must come from scoped_publications(user), including display_title and drafts_visible. #}
 <section class="panel mb-4">
   <h2>{% translate "Editorial status" %}</h2>
   {% for publication in publications %}
   <div class="version-row">
-    {% module_link "management:publication-detail" %}<a href="{% scope_link %}{% url 'management:publication-detail' publication.pk %}{% endscope_link %}">{{ publication.title }}</a>{% endmodule_link %} · {{ publication.get_state_display }}<p>{% translate "Open the publication to check the public preview and follow the editorial review." %}</p>
+    {% module_link "management:publication-detail" %}<a href="{% scope_link %}{% url 'management:publication-detail' publication.pk %}{% endscope_link %}">{{ publication.display_title }}</a>{% endmodule_link %}{% if publication.drafts_visible == True %} · {{ publication.get_state_display }}{% elif publication.drafts_visible == False %} · {% translate "Published" %}{% endif %}<p>{% translate "Open the publication to check the public preview and follow the editorial review." %}</p>
   </div>
   {% empty %}
   <p>{% translate "No publication available in your scope. Prepare the publication from an approved plan." %}</p>

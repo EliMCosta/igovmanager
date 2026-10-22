@@ -25,6 +25,7 @@ from governance.models import (
     InstitutionalPage,
     InstrumentType,
     PerformanceIndicator,
+    PlanningScope,
     Publication,
     PublicationResource,
     PublicationState,
@@ -46,6 +47,7 @@ from governance.services.oversight import approve_measurement, submit_measuremen
 from governance.services.publication import (
     approve,
     can_prepare_resource,
+    can_see_publication_drafts,
     prepare_draft,
     publication_unit_ids,
     resource_payload,
@@ -59,6 +61,7 @@ from tests.support.access_tokens import mcp_key, rpc
 from tests.support.client import refused_post
 from tests.support.grc_governance import _catalog as _catalog
 from tests.support.grc_governance import _draft_revision as _draft_revision
+from tests.support.planning import _cycle
 from tests.support.planning_helpers import plan_execution as plan_execution
 
 
@@ -193,12 +196,17 @@ def test_public_portal_hides_internal_renewal_status(client, contract, unit, use
     editor = user_factory(role=Role.EDITOR, unit=unit)
     publisher = user_factory(role=Role.PUBLISHER, unit=unit)
     publication = prepare_draft(contract, editor)
-    submit_for_review(publication, editor, publisher)
-    snapshot = approve(publication, publisher)
-    # Snapshots published before the status was withheld still carry it.
-    PublishedSnapshot.objects.filter(pk=snapshot.pk).update(
-        payload={**snapshot.payload, "renewal_state": "Renewal decision overdue"}
+    # Insert historical content as published; immutable snapshots cannot be edited to seed a fixture.
+    snapshot = PublishedSnapshot.objects.create(
+        publication=publication,
+        revision=1,
+        slug=publication.slug,
+        title=publication.title,
+        payload={**publication.draft_payload, "renewal_state": "Renewal decision overdue"},
+        approved_by=publisher,
     )
+    publication.state = PublicationState.PUBLISHED
+    publication.save(update_fields=["state", "updated_at"])
 
     pages = [
         client.get(reverse("public:home")).content.decode(),
@@ -365,6 +373,202 @@ def test_readers_see_only_the_published_version_while_editorial_roles_see_drafts
     assert "Differences to the current version" not in page.content.decode()
     client.force_login(editor)
     assert "Changed operational object" in client.get(detail).content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("unit_editor", [False, True])
+def test_institutional_drafts_require_global_editorial_rights(client, unit, user_factory, unit_editor):
+    author = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER)
+    editor = user_factory(role=Role.EDITOR)
+    publisher = user_factory(role=Role.PUBLISHER)
+    release, control = _catalog(author, "institutional-draft")
+    document = GuidingDocument.objects.create(
+        code="INSTITUTIONAL-POLICY", kind="POLICY", owner=author, visibility="PUBLISHABLE"
+    )
+    revision = _draft_revision(document, release, control, author, title="Institutional draft title")
+    submit_guiding_document_revision(revision, author, reviewer)
+    approve_guiding_document_revision(revision, reviewer)
+    publication = prepare_draft(document, editor)
+    role = AccessRole.objects.create(code="SCOPED_PUBLICATION_READER", name="Scoped publication reader")
+    codes = ["publication.content.read"]
+    if unit_editor:
+        codes.append("publication.content.update")
+    role.capabilities.add(*Capability.objects.filter(code__in=codes))
+    reader = user_factory(role=role, unit=unit)
+    detail = reverse("management:publication-detail", args=[publication.pk])
+    api = f"/api/v1/operation/publications/{publication.pk}/"
+
+    assert not can_prepare_resource(reader, document)
+    assert not can_see_publication_drafts(reader, publication)
+    assert can_see_publication_drafts(editor, publication)
+    assert not scoped_publications(reader).filter(pk=publication.pk).exists()
+    client.force_login(reader)
+    assert client.get(detail).status_code == client.get(api).status_code == 404
+    assert (
+        publication.title
+        not in client.get(
+            reverse("management:publication-list"), {"scope_content": "institutional"}
+        ).content.decode()
+    )
+    _key, raw = mcp_key(reader)
+    result = rpc(
+        client,
+        raw,
+        "tools/call",
+        {"name": "get", "arguments": {"path": f"operation/publications/{publication.pk}"}},
+    )
+    assert result.json()["result"]["content"][0]["text"].startswith("HTTP 404")
+
+    submit_for_review(publication, editor, publisher)
+    snapshot = approve(publication, publisher)
+    # Ordinary institutional reads remain available after approval, without draft fields.
+    data = client.get(api).json()
+    assert data["title"] == snapshot.title and "draft_payload" not in data
+    assert client.get(detail).status_code == 200
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("scope", [PlanningScope.INSTITUTIONAL, PlanningScope.SELECTED_UNITS])
+def test_plan_drafts_require_editorial_access_to_the_entire_scope(unit, other_unit, user_factory, scope):
+    editor = user_factory(role=Role.EDITOR)
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    cycle = _cycle(
+        mode="CONSOLIDATED",
+        manager=manager,
+        approver=approver,
+        unit=unit if scope == PlanningScope.SELECTED_UNITS else None,
+        units=(other_unit,) if scope == PlanningScope.SELECTED_UNITS else (),
+    )
+    plan = cycle.plans.get()
+    publication = Publication.objects.create(
+        resource_type="PLAN",
+        resource_id=plan.pk,
+        slug="scope-plan",
+        title="Plan draft",
+        created_by=editor,
+        updated_by=editor,
+    )
+    scoped_editor = user_factory(role=Role.EDITOR, unit=unit)
+    reader = user_factory(role=Role.VIEWER, unit=unit)
+    assert not can_see_publication_drafts(scoped_editor, publication)
+    assert not scoped_publications(scoped_editor).filter(pk=publication.pk).exists()
+    assert not scoped_publications(reader).filter(pk=publication.pk).exists()
+    assert scoped_publications(editor).filter(pk=publication.pk).exists()
+    RoleAssignment.objects.create(user=scoped_editor, role=Role.EDITOR, unit=other_unit)
+    full_scope = scope == PlanningScope.SELECTED_UNITS
+    assert can_see_publication_drafts(scoped_editor, publication) == full_scope
+    assert scoped_publications(scoped_editor).filter(pk=publication.pk).exists() == full_scope
+    PublishedSnapshot.objects.create(
+        publication=publication,
+        revision=1,
+        slug=publication.slug,
+        title="Approved plan",
+        payload={},
+        approved_by=approver,
+    )
+    assert scoped_publications(reader).filter(pk=publication.pk).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "state", [PublicationState.DRAFT, PublicationState.REVIEW, PublicationState.RETURNED]
+)
+def test_readers_use_the_approved_title_for_display_search_and_ordering(client, user_factory, state):
+    editor = user_factory(role=Role.EDITOR)
+    publisher = user_factory(role=Role.PUBLISHER)
+    source = InstitutionalPage.objects.create(
+        title="Zebra approved page", slug="approved-title", summary="Approved summary", body="Approved body"
+    )
+    publication = prepare_draft(source, editor)
+    submit_for_review(publication, editor, publisher)
+    snapshot = approve(publication, publisher)
+    publication = prepare_draft(source, editor)
+    detail = reverse("management:publication-detail", args=[publication.pk])
+    listing = reverse("management:publication-list")
+
+    def get_list(**params):
+        return client.get(listing, {"scope_content": "institutional", **params})
+
+    api = f"/api/v1/operation/publications/{publication.pk}/"
+    private_title = "Aardvark private editorial title"
+    client.force_login(editor)
+    assert client.post(detail, {"title": private_title}).status_code == 302
+    publication.refresh_from_db()
+    if state != PublicationState.DRAFT:
+        submit_for_review(publication, editor, publisher)
+    if state == PublicationState.RETURNED:
+        return_for_revision(publication, publisher, reason="Please revise the title")
+    other_source = InstitutionalPage.objects.create(
+        title="Middle approved page", slug="middle-title", body="Public"
+    )
+    other = prepare_draft(other_source, editor)
+    submit_for_review(other, editor, publisher)
+    approve(other, publisher)
+
+    reader = user_factory(role=Role.VIEWER)
+    client.force_login(reader)
+    data = client.get(api).json()
+    assert data["title"] == snapshot.title
+    assert data["state"] == PublicationState.PUBLISHED
+    assert "updated_by" not in data and "draft_payload" not in data
+    assert data["updated_at"] == data["snapshots"][0]["published_at"]
+    for response in (client.get(detail), get_list()):
+        content = response.content.decode()
+        assert snapshot.title in content and private_title not in content
+    assert get_list(q="Aardvark").context["page"].paginator.count == 0
+    assert get_list(q="Zebra").context["page"].paginator.count == 1
+    assert get_list(state="DRAFT").context["page"].paginator.count == 0
+    assert get_list(state="PUBLISHED").context["page"].paginator.count == 2
+    for params in ({}, {"sort": "title"}):
+        assert [item.pk for item in get_list(**params).context["page"]] == [other.pk, publication.pk]
+    overview = client.get(reverse("management:operation-overview"))
+    assert overview.status_code == 200 and private_title not in overview.content.decode()
+    assert not overview.context["priorities"]
+    _key, raw = mcp_key(reader)
+    result = rpc(
+        client,
+        raw,
+        "tools/call",
+        {"name": "get", "arguments": {"path": f"operation/publications/{publication.pk}"}},
+    )
+    content = result.json()["result"]["content"][0]["text"]
+    assert snapshot.title in content and private_title not in content
+    client.force_login(editor)
+    assert client.get(api).json()["title"] == private_title
+    assert private_title in client.get(detail).content.decode()
+    assert get_list(q="Aardvark").context["page"].paginator.count == 1
+    assert [item.pk for item in get_list(sort="title").context["page"]] == [
+        publication.pk,
+        other.pk,
+    ]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("prefetch", [False, True])
+def test_serialization_rechecks_snapshot_liveness_after_withdrawal(user_factory, prefetch):
+    from governance.serializers import PublicationSerializer
+
+    editor = user_factory(role=Role.EDITOR)
+    publisher = user_factory(role=Role.PUBLISHER)
+    reader = user_factory(role=Role.VIEWER)
+    source = InstitutionalPage.objects.create(title="Approved page", slug="withdrawn-page", body="Public")
+    publication = prepare_draft(source, editor)
+    submit_for_review(publication, editor, publisher)
+    snapshot = approve(publication, publisher)
+    publication = prepare_draft(source, editor)
+    publication.title = "Private draft title"
+    publication.save(update_fields=["title", "updated_at"])
+    queryset = scoped_publications(reader)
+    if prefetch:
+        queryset = queryset.prefetch_related("snapshots")
+    selected = queryset.get(pk=publication.pk)
+    withdraw(publication, publisher, reason="Remove the current public version")
+    data = PublicationSerializer(selected, context={"request": SimpleNamespace(user=reader)}).data
+    assert not {"title", "slug", "state", "updated_at"} & data.keys()
+    assert data["snapshots"][0]["title"] == snapshot.title
+    assert publication.title not in str(data)
 
 
 @pytest.mark.django_db

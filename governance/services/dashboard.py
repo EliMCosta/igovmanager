@@ -2246,7 +2246,7 @@ def _operation_overview(user, raw_unit):
         user, "publications"
     ):
         publications = scoped_publications(user)
-        counts = dict(publications.values_list("state").annotate(total=Count("pk")))
+        counts = dict(publications.order_by().values_list("display_state").annotate(total=Count("pk")))
         charts["publications"] = _status_donut(
             counts,
             PublicationState.choices,
@@ -2281,7 +2281,7 @@ def _operation_overview(user, raw_unit):
             }
         )
         for publication in publications.filter(
-            state__in=[PublicationState.REVIEW, PublicationState.RETURNED]
+            display_state__in=[PublicationState.REVIEW, PublicationState.RETURNED]
         ).order_by("updated_at", "pk")[:SCOPE_PRIORITY_LIMIT]:
             priorities.append(
                 {

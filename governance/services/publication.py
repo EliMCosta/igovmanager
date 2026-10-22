@@ -8,14 +8,14 @@ from uuid import UUID
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Max, Q
+from django.db.models import Case, F, Max, OuterRef, Q, Subquery, Value, When
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy, slugify
 from django.utils.translation import gettext, gettext_lazy
 
 from core.audit import json_value
-from core.models import CapabilityCode, NotificationSeverity
+from core.models import CapabilityCode, NotificationSeverity, OrganizationUnit
 from core.permissions import CapabilityGrants, globally_scoped, has_action_capability, permitted_unit_ids
 from core.review import (
     notify,
@@ -244,17 +244,54 @@ def can_see_publication_drafts(user, publication: Publication, *, units=NOT_LOAD
     units = publication_draft_unit_ids(user) if units is NOT_LOADED else units
     return units is None or (
         bool(units)
-        and Publication.objects.filter(_publication_resources(units, None), pk=publication.pk).exists()
+        and Publication.objects.filter(_publication_draft_resources(units), pk=publication.pk).exists()
     )
+
+
+def _publication_draft_resources(unit_ids) -> Q:
+    """Editorial access must cover the whole source; institutional reads grant no draft access."""
+    resources = Q(pk__in=[])
+    if not unit_ids:
+        return resources
+    for resource_type, model in _PUBLICATION_UNIT_MODELS.items():
+        sources = model.objects.filter(unit_id__in=unit_ids)
+        resources |= Q(resource_type=resource_type, resource_id__in=sources.values("pk"))
+    for model in (Application, ConfigurationItem):
+        sources = model.objects.filter(unit_id__in=unit_ids)
+        resources |= Q(resource_type=PublicationResource.SERVICE, resource_id__in=sources.values("pk"))
+    plans = ICTPlan.objects.filter(
+        cycle__scope=PlanningScope.SELECTED_UNITS, cycle__covered_units__in=unit_ids
+    ).exclude(cycle__covered_units__in=OrganizationUnit.objects.exclude(pk__in=unit_ids))
+    return resources | Q(resource_type=PublicationResource.PLAN, resource_id__in=plans.values("pk"))
 
 
 def _publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
     queryset = Publication.objects.all()
-    if (drafts := publication_draft_unit_ids(user)) is not None:
+    drafts = publication_draft_unit_ids(user)
+    draft_resources = _publication_draft_resources(drafts)
+    if drafts is not None:
         queryset = queryset.filter(
             Q(pk__in=PublishedSnapshot.objects.filter(withdrawn_at__isnull=True).values("publication_id"))
-            | _publication_resources(drafts, None)
+            | draft_resources
         )
+    snapshot = PublishedSnapshot.objects.filter(
+        publication_id=OuterRef("pk"), withdrawn_at__isnull=True
+    ).order_by("-revision")
+    queryset = queryset.annotate(
+        drafts_visible=Value(True)
+        if drafts is None
+        else Case(When(draft_resources, then=Value(True)), default=Value(False)),
+        display_title=Case(
+            When(drafts_visible=True, then=F("title")), default=Subquery(snapshot.values("title")[:1])
+        ),
+        display_state=Case(
+            When(drafts_visible=True, then=F("state")), default=Value(PublicationState.PUBLISHED)
+        ),
+        display_updated_at=Case(
+            When(drafts_visible=True, then=F("updated_at")),
+            default=Subquery(snapshot.values("published_at")[:1]),
+        ),
+    ).order_by("resource_type", "display_title", "pk")
     if unit_ids is None and scope is None:
         return queryset
     return queryset.filter(_publication_resources(unit_ids, scope))

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import Mock, patch
 
 import pytest
 from django.urls import reverse
@@ -1960,14 +1961,16 @@ def test_a_contract_save_that_changes_nothing_a_task_reads_queues_no_reconciliat
     manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
     ContractAssignment.objects.create(contract=contract, role="MANAGER", name="Mgr", user=manager)
     contract.refresh_from_db()
-    with django_capture_on_commit_callbacks() as callbacks:
-        contract.notes = "Only a note."
-        contract.save()
-    assert callbacks == []
-    with django_capture_on_commit_callbacks() as callbacks:
-        contract.current_end_date = timezone.localdate() + timedelta(days=30)
-        contract.save()
-    assert len(callbacks) == 1
+    run = Mock(return_value={"failures": 0})
+    with patch("work.reconciliation.reconcile_responsibilities", run):
+        with django_capture_on_commit_callbacks(execute=True):
+            contract.notes = "Only a note."
+            contract.save()
+        run.assert_not_called()
+        with django_capture_on_commit_callbacks(execute=True):
+            contract.current_end_date = timezone.localdate() + timedelta(days=30)
+            contract.save()
+        run.assert_called_once()
 
 
 @pytest.mark.django_db
@@ -1987,9 +1990,11 @@ def test_only_ledger_entries_a_task_reads_queue_a_reconciliation(
     _dated_contract(contract, 100)
     financial_entry(contract, "COMMITMENT", "100", "NE-0")
     financial_entry(contract, "SETTLEMENT", "100", "NL-0")
-    with django_capture_on_commit_callbacks() as callbacks:
-        financial_entry(contract, entry_type, "10", "REF-1")
-    assert len(callbacks) == queued
+    run = Mock(return_value={"failures": 0})
+    with patch("work.reconciliation.reconcile_responsibilities", run):
+        with django_capture_on_commit_callbacks(execute=True):
+            financial_entry(contract, entry_type, "10", "REF-1")
+    assert run.call_count == queued
 
 
 def _expiring_contracts(unit, supplier, count, *, start=0):

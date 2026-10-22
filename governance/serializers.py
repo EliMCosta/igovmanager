@@ -109,6 +109,7 @@ from governance.models import (
     PlanningVisibility,
     Product,
     Publication,
+    PublicationState,
     PublishedSnapshot,
     ReferenceValue,
     RiskPolicy,
@@ -1367,6 +1368,11 @@ class PublicationSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
     snapshots = SnapshotSerializer(many=True, read_only=True)
     # Without draft rights a reader gets the published version (its snapshots), not the draft.
     DRAFT_FIELDS = (
+        "title",
+        "slug",
+        "state",
+        "updated_at",
+        "updated_by",
         "draft_semver",
         "draft_payload",
         "submitted_by",
@@ -1391,8 +1397,21 @@ class PublicationSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
             context["publication_draft_units"] = publication_draft_unit_ids(request.user)
         units = context["publication_draft_units"]
         if not can_see_publication_drafts(request.user, instance, units=units):
+            # Fail closed if the current snapshot was withdrawn after this row was selected.
             for name in self.DRAFT_FIELDS:
                 data.pop(name, None)
+            current = next((snapshot for snapshot in data["snapshots"] if not snapshot["withdrawn_at"]), None)
+            # Prefetched content is immutable, but its withdrawal status can change before serialization.
+            if (
+                current
+                and PublishedSnapshot.objects.filter(pk=current["id"], withdrawn_at__isnull=True).exists()
+            ):
+                data.update(
+                    title=current["title"],
+                    slug=current["slug"],
+                    state=PublicationState.PUBLISHED,
+                    updated_at=current["published_at"],
+                )
         return data
 
     class Meta:

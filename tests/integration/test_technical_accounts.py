@@ -99,7 +99,7 @@ def test_settings_form_shows_the_flag(client, user_factory, flag):
 
 
 def test_flagged_planning_manager_still_gets_the_triage_task_opened_and_closed_with_the_demand(
-    planning_case, user_factory
+    planning_case, user_factory, django_capture_on_commit_callbacks
 ):
     from governance import models as m
     from governance.services import planning_assurance
@@ -110,17 +110,19 @@ def test_flagged_planning_manager_still_gets_the_triage_task_opened_and_closed_w
     # Every planning manager of the unit is a technical account: only the capability rule gives them the task.
     for account in eligible_users({need.unit_id}, capability=CapabilityCode.PLANNING_MANAGE, action="update"):
         _flag(account)
-    item = m.PlanningDemand.objects.create(
-        unit=need.unit,
-        owner=user_factory(role=None),
-        requester=user_factory(role=None),
-        title="Untriaged demand",
-        category=need.category,
-        description="Slow service",
-        justification="Citizen access",
-        expected_outcome="Faster service",
-    )
+    with django_capture_on_commit_callbacks(execute=True):
+        item = m.PlanningDemand.objects.create(
+            unit=need.unit,
+            owner=user_factory(role=None),
+            requester=user_factory(role=None),
+            title="Untriaged demand",
+            category=need.category,
+            description="Slow service",
+            justification="Citizen access",
+            expected_outcome="Faster service",
+        )
     tasks = Task.objects.filter(source_key__endswith=f"planning-demand-triage:{item.pk}")
     assert tasks.exclude(status__in=TERMINAL_TASK_STATUSES).exists()
-    planning_assurance.triage(manager, item, "DEFERRED", "Next budget year")
+    with django_capture_on_commit_callbacks(execute=True):
+        planning_assurance.triage(manager, item, "DEFERRED", "Next budget year")
     assert not tasks.exclude(status__in=TERMINAL_TASK_STATUSES).exists()

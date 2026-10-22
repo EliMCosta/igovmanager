@@ -145,7 +145,7 @@ def _grant_legacy_capability(role, capability) -> None:
     role.capabilities.add(*Capability.objects.filter(code__in=granular_codes_for_capability(capability)))
 
 
-def _cycle(*, mode: str, manager, approver, unit=None, suffix: str = "A") -> PlanningCycle:
+def _cycle(*, mode: str, manager, approver, unit=None, units=(), suffix: str = "A") -> PlanningCycle:
     from governance.models import RiskPolicy
 
     RiskPolicy.objects.get_or_create(
@@ -166,7 +166,7 @@ def _cycle(*, mode: str, manager, approver, unit=None, suffix: str = "A") -> Pla
         code=f"PLAN-{suffix}",
         title=f"IT planning {suffix}",
         mode=mode,
-        scope=PlanningScope.SELECTED_UNITS if unit else PlanningScope.INSTITUTIONAL,
+        scope=PlanningScope.SELECTED_UNITS if unit or units else PlanningScope.INSTITUTIONAL,
         template=PlanningTemplate.objects.get_or_create(
             code="STANDARD", defaults={"name": "Standard IT planning", "is_default": True}
         )[0],
@@ -180,6 +180,8 @@ def _cycle(*, mode: str, manager, approver, unit=None, suffix: str = "A") -> Pla
     )
     if unit:
         cycle.covered_units.add(unit)
+    if units:
+        cycle.covered_units.add(*units)
     initialize_cycle(cycle, manager)
     cycle.plans.update(approval_body=body)
     return cycle

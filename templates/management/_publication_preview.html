@@ -1,8 +1,9 @@
 {% load i18n %}
 {% load igovmanager %}
+{# The caller must select preview_title and preview_payload for the viewer's publication rights. #}
 <article class="public-preview" aria-label="{% translate "Prior to public presentation" %}">
   <span class="eyebrow text-primary">{{ publication.get_resource_type_display }}</span>
-  <h2>{{ publication.title }}</h2>
+  <h2>{{ preview_title }}</h2>
   {% with payload=preview_payload %}
     {% if publication.resource_type == 'SERVICE' %}
       <span class="service-type">{{ payload.service_type|snapshot_label:"ServiceType" }}</span>

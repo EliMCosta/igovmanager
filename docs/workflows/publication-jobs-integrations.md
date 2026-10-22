@@ -10,6 +10,8 @@ Resources include services, processes, suppliers, contracts, pages, guiding docu
 
 Drafts, returns and reviews are visible only to people who prepare, review or audit publications, or manage pages, in the publication's unit. Other readers of the register (pages, API and MCP) see only publications with a current public version, and see that version rather than a draft in progress. Read reaches the units below an assignment, but draft visibility does not, except for auditors.
 
+Institutional drafts require global editorial or audit authority; a plan draft requires coverage of every unit in its scope. Readers see the approved snapshot's title, publication status and publication time, including in searches and sorting. Reopening a publication does not disclose its new title or current editor before approval.
+
 ```mermaid
 flowchart TB
   classDef user fill:#e8f0fe,stroke:#1565c0
@@ -116,6 +118,10 @@ flowchart TB
 GLPI webhooks require valid HMAC and a timestamp within five minutes. Duplicate deliveries are acknowledged without reprocessing. Synchronization runs by connection interval or explicit request.
 
 Normalize configuration items and suppliers. Contracts are not synchronized: they are managed only in iGovManager. Existing conflicts remain until explicit reconciliation. CIs apply the external version; supplier changes compare local and external baselines and record simultaneous-change conflicts. GLPI knows only active and inactive suppliers, so a blocked supplier is compared and sent as active and its block and sanction stay local; a GLPI supplier not yet mapped links to the unmapped local supplier with the same tax identifier in the connection's tax country (a differing first content becomes a conflict), and the push skips local suppliers GLPI already lists. Authorized administrators choose the winning version and refresh baselines.
+
+Outgoing supplier baselines advance only to values confirmed by GLPI readback. If the local record changes during the request, synchronization preserves the newer local version as a conflict for reconciliation. An edit committed after that check still differs from the confirmed baseline and is detected by the next synchronization.
+
+Incoming supplier changes from a webhook and their baselines commit together. A local edit that follows the applied update remains detectable by the next synchronization.
 
 Tickets, problems and changes are only read, and only when the connection has an operational unit and owner: they become read-only operational records, never local tickets or changes, and nothing is written back to GLPI. Synchronization reads them incrementally, from one hour before the start of the last complete operational read recorded in `operational_synced_at`, and retries records in error directly. Changing the connection endpoint or authentication credentials clears this cursor and cached OAuth tokens so the next run reads all history visible with the new access. Blank or unchanged secrets and webhook secret changes preserve the cursor. Listed records and direct retries, including failed attempts, consume the same item budget; supplier pushes receive only the remaining budget. A failing item type does not stop the others or the supplier push, but the run ends failed and keeps the previous `last_sync_at`. Bidirectional mode also pushes unmapped local objects through push_unmapped.
 
