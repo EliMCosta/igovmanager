@@ -71749,3 +71749,39 @@ msgstr "No hay claves revocadas ni caducadas."
 
 msgid "Revoked and expired keys appear here."
 msgstr "Las claves revocadas y caducadas aparecen aquí."
+
+#: templates/_session_lifetime.html
+msgid "Session security"
+msgstr "Seguridad de la sesión"
+
+#: templates/_session_lifetime.html
+msgid "Your session will expire in less than two minutes. Save your changes or continue editing."
+msgstr "Su sesión caducará en menos de dos minutos. Guarde los cambios o continúe editando."
+
+#: templates/_session_lifetime.html
+msgid "The eight-hour session limit is approaching. Save your changes and sign in again."
+msgstr "Se acerca el límite de ocho horas de la sesión. Guarde los cambios e inicie sesión de nuevo."
+
+#: templates/_session_lifetime.html
+msgid "Your session expired. Your work remains in this tab. Sign in again in another tab using the same account, then check your session here."
+msgstr "Su sesión caducó. Su trabajo permanece en esta pestaña. Inicie sesión de nuevo en otra pestaña con la misma cuenta y luego verifique su sesión aquí."
+
+#: templates/_session_lifetime.html
+msgid "Unable to confirm your session. Check your connection and try again."
+msgstr "No se pudo confirmar su sesión. Compruebe su conexión e inténtelo de nuevo."
+
+#: templates/_session_lifetime.html
+msgid "A different account is signed in. Sign in with the original account to continue editing here."
+msgstr "Hay otra cuenta conectada. Inicie sesión con la cuenta original para continuar editando aquí."
+
+#: templates/_session_lifetime.html
+msgid "Return to form"
+msgstr "Volver al formulario"
+
+#: templates/_session_lifetime.html
+msgid "Sign in in another tab"
+msgstr "Iniciar sesión en otra pestaña"
+
+#: templates/_session_lifetime.html
+msgid "Check session"
+msgstr "Verificar sesión"

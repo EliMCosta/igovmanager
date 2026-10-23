@@ -1,0 +1,105 @@
+(() => {
+  "use strict";
+  const element = document.getElementById("session-lifetime");
+  if (!element) return;
+  const config = JSON.parse(element.textContent);
+  const dialog = document.getElementById("session-dialog");
+  const find = name => dialog.querySelector(`[data-session-${name}]`);
+  let idle = Date.now() + config.idle * 1000;
+  let absolute = Date.now() + config.absolute * 1000;
+  let expired = false;
+  let pending = null;
+  let lastActivity = 0;
+  let dismissedUntil = 0;
+  const allowedSubmissions = new WeakSet();
+  const open = () => { if (!dialog.open) dialog.showModal(); };
+  const close = () => { if (dialog.open) dialog.close(); };
+  const render = () => {
+    const now = Date.now();
+    expired ||= Math.min(idle, absolute) <= now;
+    const absoluteWarning = absolute - now <= config.warning * 1000;
+    find("warning").hidden = expired || absoluteWarning;
+    find("absolute").hidden = expired || !absoluteWarning;
+    find("expired").hidden = !expired;
+    find("continue").hidden = expired || absoluteWarning;
+    find("dismiss").hidden = expired;
+    find("login").hidden = !expired && !absoluteWarning;
+    find("check").hidden = !expired && !absoluteWarning;
+    if (expired || (Math.min(idle, absolute) - now <= config.warning * 1000 && now >= dismissedUntil)) open();
+  };
+  const requestStatus = async (activity) => {
+    try {
+      const response = await fetch(config.url, {
+        method: activity ? "POST" : "GET", credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(10000),
+        headers: activity ? {"X-CSRFToken": config.csrf} : {},
+      });
+      if (response.status === 401 || response.status === 403) {
+        expired = true; render(); return false;
+      }
+      if (!response.ok || response.redirected) throw new Error("Session check failed");
+      const state = await response.json();
+      if (state.user !== config.user) {
+        expired = true; find("account").hidden = false; render(); return false;
+      }
+      idle = Date.now() + state.idle * 1000;
+      absolute = Date.now() + state.absolute * 1000;
+      config.csrf = state.csrf;
+      // Login rotates CSRF. Keep existing form values, files and editor state in memory.
+      document.querySelectorAll('input[name="csrfmiddlewaretoken"]').forEach(input => { input.value = state.csrf; });
+      expired = false;
+      find("error").hidden = true; find("account").hidden = true;
+      if (activity) lastActivity = Date.now();
+      if (Math.min(idle, absolute) - Date.now() > config.warning * 1000) close();
+      render();
+      return true;
+    } catch {
+      find("error").hidden = false; open(); return false;
+    }
+  };
+  const status = (activity = false) => {
+    if (!pending) pending = requestStatus(activity).finally(() => { pending = null; });
+    return pending;
+  };
+  // Seed CSRF from the server; no credentials or form contents go into browser storage.
+  config.csrf = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
+  for (const name of ["pointerdown", "keydown", "input", "wheel", "touchmove"]) {
+    document.addEventListener(name, event => {
+      if (!event.isTrusted || expired || dialog.contains(event.target)) return;
+      if (Date.now() - lastActivity >= 60000) void status(true);
+    }, {capture: true, passive: true});
+  }
+  find("continue").addEventListener("click", async () => {
+    if (await status(true)) { dismissedUntil = 0; close(); }
+  });
+  find("check").addEventListener("click", () => { void status(); });
+  find("dismiss").addEventListener("click", () => { dismissedUntil = Date.now() + 30000; close(); });
+  dialog.addEventListener("cancel", event => {
+    if (expired) event.preventDefault();
+    else dismissedUntil = Date.now() + 30000;
+  });
+  // Check before navigation so an expired native POST cannot discard the open form.
+  document.addEventListener("submit", async event => {
+    const form = event.target;
+    if (form.method === "dialog") return;
+    if (allowedSubmissions.has(form)) { allowedSubmissions.delete(form); return; }
+    event.preventDefault(); event.stopImmediatePropagation();
+    if (expired) { render(); return; }
+    if (await status(true)) {
+      allowedSubmissions.add(form);
+      form.requestSubmit(event.submitter);
+    }
+  }, true);
+  document.addEventListener("htmx:beforeOnLoad", event => {
+    const xhr = event.detail.xhr;
+    const target = xhr.getResponseHeader("HX-Redirect");
+    if (xhr.getResponseHeader("X-Session-Expired") || (target && new URL(target, location.href).pathname === new URL(find("login").href).pathname)) {
+      event.preventDefault(); expired = true; render();
+    }
+  });
+  window.addEventListener("focus", () => { void status(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) void status(); });
+  setInterval(render, 1000);
+  setInterval(() => { if (!document.hidden) void status(); }, 30000);
+  void status();
+  render();
+})();

@@ -88,11 +88,12 @@ MIDDLEWARE = [
     "core.health.HealthMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "core.middleware.NulQueryMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
+    "core.sessions.BrowserSessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "core.middleware.AccessTokenMiddleware",
+    "core.sessions.SessionLifetimeMiddleware",
     "django.middleware.http.ConditionalGetMiddleware",
     "core.middleware.OrganizationLocaleMiddleware",
     "core.middleware.RequestContextMiddleware",
@@ -120,6 +121,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "core.context_processors.navigation_context",
                 "core.context_processors.localization_context",
+                "core.sessions.session_context",
             ],
         },
     }
@@ -211,6 +213,12 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "management:index"
 LOGOUT_REDIRECT_URL = "public:home"
+# Browser sessions expire on the server; background polling must not renew them.
+SESSION_IDLE_TIMEOUT = 30 * 60
+SESSION_ABSOLUTE_TIMEOUT = 8 * 60 * 60
+SESSION_WARNING_SECONDS = 2 * 60
+SESSION_COOKIE_AGE = SESSION_IDLE_TIMEOUT
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"

@@ -72594,3 +72594,39 @@ msgstr "Selecione uma ação que não tenha sido cancelada."
 msgctxt "process reference"
 msgid "Record a rationale. CORRECT or REPLAN requires an existing non-cancelled action of this finding or a new action with title, owner and deadline. Revalidate the owner and selected action when confirming. REPLAN additionally requires program-management authority; KEEP retains the control with justification without accepting risk or proving conformity. The finding page offers the analysis while no decision exists; verified correction does not waive this obligation."
 msgstr "Registre uma justificativa. CORRECT ou REPLAN exige uma ação não cancelada deste achado ou uma nova ação com título, responsável e prazo. Revalide o responsável e a ação selecionada na confirmação. REPLAN também exige permissão de gestão do programa; KEEP mantém o controle com justificativa, sem aceitar o risco nem comprovar conformidade. A página do achado oferece a análise enquanto não houver decisão; a correção verificada não dispensa essa obrigação."
+
+#: templates/_session_lifetime.html
+msgid "Session security"
+msgstr "Segurança da sessão"
+
+#: templates/_session_lifetime.html
+msgid "Your session will expire in less than two minutes. Save your changes or continue editing."
+msgstr "Sua sessão expirará em menos de dois minutos. Salve as alterações ou continue editando."
+
+#: templates/_session_lifetime.html
+msgid "The eight-hour session limit is approaching. Save your changes and sign in again."
+msgstr "O limite de oito horas da sessão está próximo. Salve as alterações e entre novamente."
+
+#: templates/_session_lifetime.html
+msgid "Your session expired. Your work remains in this tab. Sign in again in another tab using the same account, then check your session here."
+msgstr "Sua sessão expirou. Seu trabalho permanece nesta aba. Entre novamente em outra aba com a mesma conta e depois verifique sua sessão aqui."
+
+#: templates/_session_lifetime.html
+msgid "Unable to confirm your session. Check your connection and try again."
+msgstr "Não foi possível confirmar sua sessão. Verifique a conexão e tente novamente."
+
+#: templates/_session_lifetime.html
+msgid "A different account is signed in. Sign in with the original account to continue editing here."
+msgstr "Outra conta está conectada. Entre com a conta original para continuar editando aqui."
+
+#: templates/_session_lifetime.html
+msgid "Return to form"
+msgstr "Voltar ao formulário"
+
+#: templates/_session_lifetime.html
+msgid "Sign in in another tab"
+msgstr "Entrar em outra aba"
+
+#: templates/_session_lifetime.html
+msgid "Check session"
+msgstr "Verificar sessão"

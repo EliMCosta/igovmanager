@@ -1,0 +1,4 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/session-lifetime.css' %}">{% endblock %}
+{% block extrabody %}{{ block.super }}{% include "_session_lifetime.html" %}{% endblock %}

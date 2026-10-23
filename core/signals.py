@@ -86,6 +86,9 @@ def _request_metadata(request) -> dict[str, str]:
 
 @receiver(user_logged_in)
 def audit_login(sender, request, user, **kwargs) -> None:
+    from .sessions import start_session
+
+    start_session(request)
     apply_deferred_totp_verification(request, user)
     AuditEvent.append(
         action="AUTH_LOGIN",

@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .health import live, ready
+from .sessions import session_status
 from .views import (
     LoginView,
     LogoutView,
@@ -13,6 +14,7 @@ from .views import (
 )
 
 urlpatterns = [
+    path("session/", session_status, name="session-status"),
     path("csrf/", csrf_token, name="csrf-token"),
     path("language/", set_language, name="set-language"),
     path("preferences/", set_display_preferences, name="set-display-preferences"),

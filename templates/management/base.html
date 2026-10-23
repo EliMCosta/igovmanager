@@ -13,6 +13,7 @@
   <script src="{% static 'js/theme.js' %}"></script>
   <script src="{% static 'js/sidebar-bootstrap.js' %}"></script>
   <link rel="stylesheet" href="{% static 'css/igovmanager.css' %}">
+  <link rel="stylesheet" href="{% static 'css/session-lifetime.css' %}">
   {{ locale_config|json_script:"locale-config" }}
   <script src="{% url 'javascript-catalog' %}"></script>
   <script src="{% static 'js/localization.js' %}"></script>
@@ -220,6 +221,7 @@
   <script src="{% static 'js/action-ui.js' %}"></script>
   <script src="{% static 'js/dialog.js' %}"></script>
   <script src="{% static 'js/app.js' %}"></script>
+  {% include "_session_lifetime.html" %}
   <script src="{% static 'js/analysis-scope.js' %}"></script>
   <script src="{% static 'js/command-palette.js' %}"></script>
   <script src="{% static 'js/semver.js' %}" defer></script>

@@ -270,6 +270,7 @@ class TotpEnforcementMiddleware:
     @staticmethod
     def _allowed_path(request: HttpRequest) -> bool:
         return request.path in {
+            reverse("session-status"),
             reverse("health"),
             reverse("set-language"),
             reverse("javascript-catalog"),

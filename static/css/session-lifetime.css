@@ -1,0 +1,8 @@
+.session-dialog { width: min(36rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--gov-border, #bbb); border-radius: .75rem; color: var(--gov-text, #222); background: var(--gov-surface, #fff); }
+.session-dialog::backdrop { background: rgb(16 20 27 / 45%); }
+.session-dialog .ui-dialog-header, .session-dialog .ui-dialog-body, .session-dialog .ui-dialog-footer { padding: 1rem 1.5rem; }
+.session-dialog h2, .session-dialog p { margin: 0; }
+.session-dialog p + p { margin-top: 1rem; }
+.session-dialog .ui-dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.session-dialog :is(button, a) { min-height: 44px; }
+.session-dialog [hidden] { display: none !important; }

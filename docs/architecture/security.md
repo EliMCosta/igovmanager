@@ -34,6 +34,21 @@ GLPI and release destinations use configured origin allowlists, URL/DNS validati
 
 Production startup checks configuration, database privileges, pending migrations, storage access, and telemetry requirements. Failed restore/upgrade leaves maintenance active instead of reopening partially replaced state. See [recovery](../operations/backup-recovery.md) and [production checks](../../core/management/commands/production_check.py).
 
+## Browser sessions
+
+Browser sessions expire after 30 minutes without user activity and at most eight hours after login,
+including Django administration and REST requests authenticated by session cookies. Login initializes
+both clocks; preference writes cannot extend the absolute limit. Existing sessions without these clocks
+require a new login when this policy is first deployed. Browser cookies are nonpersistent, but server
+expiration remains authoritative because browsers can restore cookies after closing.
+
+Background GET requests (including HTMX polling, API reads and session checks) do not renew inactivity.
+Navigation, CSRF-validated mutations and explicit browser interactions while editing renew only the idle
+clock. The interface warns two minutes before expiration. Expiration retains form values and selected
+files in the open tab, prevents submission, and offers login in another tab; the original account must
+return before editing resumes. No form contents are copied into browser storage. Bearer tokens retain
+their separate expiry and revocation policy.
+
 ## Responding to suspected compromise
 
 Restrict ingress and preserve audit, restricted logs, image identity, and recovery manifests. Record affected identities, integrations, data, and timeframe; use the organization's incident channel without putting secrets in repository issues. Rotate affected credentials using the corresponding runbook, invalidate compromised sessions, and validate integrity and recovery before reopening service. Dependency scans and static analysis are described in [testing](../development/testing.md); their results do not prove the absence of vulnerabilities.

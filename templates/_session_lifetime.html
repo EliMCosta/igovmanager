@@ -1,0 +1,25 @@
+{% load i18n static %}
+{% if session_lifetime %}
+{{ session_lifetime|json_script:"session-lifetime" }}
+<dialog class="ui-dialog session-dialog" id="session-dialog" aria-labelledby="session-title" aria-describedby="session-description" data-dialog-persistent>
+  <div class="ui-dialog-header">
+    <h2 id="session-title">{% translate "Session security" %}</h2>
+  </div>
+  <div class="ui-dialog-body">
+    <p id="session-description">
+      <span data-session-warning>{% translate "Your session will expire in less than two minutes. Save your changes or continue editing." %}</span>
+      <span data-session-absolute hidden>{% translate "The eight-hour session limit is approaching. Save your changes and sign in again." %}</span>
+      <span data-session-expired hidden>{% translate "Your session expired. Your work remains in this tab. Sign in again in another tab using the same account, then check your session here." %}</span>
+    </p>
+    <p data-session-error role="status" hidden>{% translate "Unable to confirm your session. Check your connection and try again." %}</p>
+    <p data-session-account role="alert" hidden>{% translate "A different account is signed in. Sign in with the original account to continue editing here." %}</p>
+  </div>
+  <div class="ui-dialog-footer">
+    <button class="ui-button" type="button" data-session-dismiss>{% translate "Return to form" %}</button>
+    <a class="ui-button" href="{% url 'login' %}" target="_blank" rel="noopener" data-session-login hidden>{% translate "Sign in in another tab" %}</a>
+    <button class="ui-button ui-button-primary" type="button" data-session-check hidden>{% translate "Check session" %}</button>
+    <button class="ui-button ui-button-primary" type="button" data-session-continue>{% translate "Continue editing" %}</button>
+  </div>
+</dialog>
+<script src="{% static 'js/session-lifetime.js' %}"></script>
+{% endif %}
