@@ -9,6 +9,8 @@ from compliance.lifecycle import archived
 from compliance.models import CLOSED_ACTION_STATUSES, CLOSED_ASSESSMENT_STATES, ControlAssessment
 from compliance.permissions import can_execute_program, can_manage_program
 from compliance.services.procedures import approved_tests
+from core.models import CapabilityCode, Role
+from core.permissions import has_action_capability, has_role
 
 
 def control_readiness(item, *, on_date=None, busy=None):
@@ -104,6 +106,29 @@ def assessment_guidance(assessment, user, *, include_pending=True):
         else ""
     )
     return result
+
+
+def assessment_roles(assessment, user, *, guidance, scope_roles):
+    """Describe the reader's relationships; reuse scope lookups within this page only."""
+    unit_id = str(assessment.campaign.program.unit_id or "")
+    if unit_id not in scope_roles:
+        scope_roles[unit_id] = (
+            has_action_capability(user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "update", unit_id=unit_id),
+            has_role(user, Role.AUDITOR, unit_id=unit_id),
+        )
+    manager, auditor = scope_roles[unit_id]
+    roles = []
+    if assessment.executor_id == user.pk:
+        roles.append(gettext("Executor"))
+    if assessment.reviewer_id == user.pk or (
+        assessment.reviewer_id is None and assessment.state == "SUBMITTED" and guidance["can_act"]
+    ):
+        roles.append(gettext("Reviewer"))
+    if manager:
+        roles.append(gettext("Program manager"))
+    if auditor:
+        roles.append(gettext("Auditor"))
+    return roles or [gettext("Reader")]
 
 
 def finding_guidance(finding, user, *, verification=None, decides=None):

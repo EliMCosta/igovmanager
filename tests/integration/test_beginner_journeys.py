@@ -23,13 +23,17 @@ def case(catalog_factory, user_factory, unit):
     "actor,expected",
     [("manager", "draft"), ("reviewer", "submitted"), ("auditor", None), ("other_reviewer", None)],
 )
-def test_campaign_my_turn_uses_the_real_action_gates(client, case, actor, expected):
+def test_campaign_pending_rows_show_roles_and_real_action_gates(client, case, actor, expected):
     client.force_login(getattr(case, actor))
     page = client.get(reverse("compliance:campaign-detail", args=[case.campaign.pk]), {"assessments": "mine"})
     assert page.status_code == 200
-    assert [item.pk for item in page.context["visible_assessments"]] == (
+    assert [item.pk for item in page.context["visible_assessments"] if item.guidance["can_act"]] == (
         [getattr(case, expected).pk] if expected else []
     )
+    assert len(page.context["visible_assessments"]) == 2
+    assert page.context["assessment_selection"] == "pending"
+    assert all(key != "mine" for key, _, _ in page.context["assessment_filters"])
+    assert "Your role:" in page.text
     assert page.context["progress"]["total"] == 3
     assert page.context["progress"]["approved"] == 1
     assert page.context["next_action"]["can_act"] is bool(expected)
@@ -55,7 +59,7 @@ def test_campaign_defaults_to_pending_and_keeps_history_and_scope(client, case):
         for tag, attrs in Elements(page.text).elements
         if tag == "a" and "assessments=" in attrs.get("href", "")
     ]
-    assert len(links) == 3
+    assert len(links) == 2
 
 
 def test_archived_campaign_defaults_to_history_and_exposes_no_execution(client, case):
@@ -67,11 +71,13 @@ def test_archived_campaign_defaults_to_history_and_exposes_no_execution(client, 
     assert not page.context["can_manage"]
 
 
-def test_my_turn_excludes_submitter_even_if_executor_changes(client, case):
+def test_pending_actions_exclude_submitter_even_if_executor_changes(client, case):
     ControlAssessment.objects.filter(pk=case.submitted.pk).update(executor=case.reviewer, reviewer=None)
     client.force_login(case.manager)
     page = client.get(reverse("compliance:campaign-detail", args=[case.campaign.pk]), {"assessments": "mine"})
-    assert [item.pk for item in page.context["visible_assessments"]] == [case.draft.pk]
+    assert [item.pk for item in page.context["visible_assessments"] if item.guidance["can_act"]] == [
+        case.draft.pk
+    ]
 
 
 def test_risk_search_preserves_server_scope_and_existing_closed_links(case):

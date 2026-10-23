@@ -174,7 +174,7 @@
   "contract-administration": {
     "governance/jobs.py#import_contract_batch": "65fb803e201394eca7fbebfbbd08bbbb264e8852404a0092e1c683e7a1d0bf4f",
     "governance/jobs.py#stage_contract_import": "51f9c64226f1c4b30d7f0e4243859df75d9d87cfefb70cae4b2a61404a90c477",
-    "governance/management_views/contracts.py": "5f1e87c91bbcfad5ce4632469d58ab8e90b2311a4b9c0d33dab74ac918a60301",
+    "governance/management_views/contracts.py": "751cb2e6b321951c782926cdf2305ececf94e9f25f901b9e8aabd92fcf119954",
     "governance/management_views/contracts.py#assignment_create": "157f55747c0e81b471c9c4cac2528665ee369e4cd26e5bce85a9044efeb82d4a",
     "governance/management_views/contracts.py#contract_create": "012cc668c9de47c6a711a92c2ded4cb12aeb3877f21ba230ba617ccb8b87c75d",
     "governance/management_views/contracts.py#contract_edit": "405da9f180f3e4cb3c5997e27b87aef9dc47a0788ecdabcbe5ac8420267c2488",

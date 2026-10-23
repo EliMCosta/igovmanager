@@ -521,7 +521,9 @@ def test_list_does_not_offer_execution_for_locked_assessments(client, assessment
     for campaign_status, state in cases:
         type(assessment).objects.filter(pk=assessment.pk).update(state=state)
         type(assessment.campaign).objects.filter(pk=assessment.campaign_id).update(status=campaign_status)
-        response = client.get(institutional_url(reverse("compliance:assessment-list")))
+        response = client.get(
+            institutional_url(reverse("compliance:assessment-list")), {"assessments": "all"}
+        )
         assert response.status_code == 200
         assert f'href="{execute_url}"' not in without_analysis_html(response.text)
         assert (

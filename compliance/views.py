@@ -56,6 +56,7 @@ from compliance.forms import (
 )
 from compliance.lifecycle import archive_filter, archive_filter_control, archive_impact, operational
 from compliance.models import (
+    ASSESSMENT_EXECUTOR_STATES,
     CLOSED_ASSESSMENT_STATES,
     LEGACY_ASSESSMENT_STATES,
     LEGACY_CONFORMITY_RESULTS,
@@ -2075,11 +2076,15 @@ def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
     counts = Counter(item.state for item in assessments)
     in_scope = len(assessments) - counts[AssessmentState.REMOVED]
     # Reuse the detail page's action gates, including independent review and archival.
-    from compliance.services.journey import assessment_guidance
+    from compliance.services.journey import assessment_guidance, assessment_roles
 
     pending = [item for item in assessments if item.state not in CLOSED_ASSESSMENT_STATES]
+    scope_roles = {}
     for item in assessments:
         item.guidance = assessment_guidance(item, request.user, include_pending=False)
+        item.user_roles = assessment_roles(
+            item, request.user, guidance=item.guidance, scope_roles=scope_roles
+        )
     pending.sort(
         key=lambda item: (not item.guidance["can_act"], item.due_date, item.program_control.control.code)
     )
@@ -2090,9 +2095,9 @@ def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
         else "all"
     )
     selection = request.GET.get("assessments", default_selection)
-    if selection not in {"pending", "mine", "all"}:
+    if selection not in {"pending", "all"}:
         selection = default_selection
-    visible_assessments = {"pending": pending, "mine": mine, "all": assessments}[selection]
+    visible_assessments = {"pending": pending, "all": assessments}[selection]
     next_action = (
         mine[0].guidance if mine else {**campaign_next_action(campaign, assessments), "can_act": False}
     )
@@ -2123,7 +2128,6 @@ def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
             "assessment_selection": selection,
             "assessment_filters": [
                 ("pending", gettext("Pending control assessments"), len(pending)),
-                ("mine", gettext("My turn"), len(mine)),
                 ("all", gettext("All assessments and history"), len(assessments)),
             ],
             "progress": progress,
@@ -2216,8 +2220,69 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
         and program.status != ProgramStatus.ARCHIVED
         and program.current_baseline.state == BaselineState.ACTIVE
     ]
-    queryset = apply_sort(queryset, request, ASSESSMENT_SORT_FIELDS)
-    page = _page(request, queryset)
+    from compliance.services.journey import assessment_guidance, assessment_roles
+
+    # Keep actionable membership in SQL; project guidance only for the rendered page.
+    pending = (
+        queryset.filter(campaign__status=CampaignStatus.ACTIVE)
+        .exclude(campaign__program__status=ProgramStatus.ARCHIVED)
+        .exclude(state__in=CLOSED_ASSESSMENT_STATES)
+    )
+    executable_programs = [
+        program.pk
+        for program in ComplianceProgram.objects.filter(pk__in=pending.values("campaign__program_id"))
+        if can_execute_program(request.user, program)
+    ]
+    mine = pending.filter(
+        Q(
+            executor=request.user,
+            state__in=ASSESSMENT_EXECUTOR_STATES,
+            campaign__program_id__in=executable_programs,
+        )
+        | Q(pk__in=review_queue_assessments(request.user).values("pk"))
+    )
+    first = mine.order_by("due_date", "program_control__control__code", "pk").first()
+    guidance = {}
+    next_action = None
+    if first:
+        guidance[first.pk] = assessment_guidance(first, request.user, include_pending=False)
+        next_action = {
+            **guidance[first.pk],
+            "action": f"{first.campaign.program.code} / {first.program_control.control.code} · {guidance[first.pk]['action']}",
+        }
+    selected_campaign = next((item for item in visible_campaigns if str(item.pk) == campaign_id), None)
+    default_selection = (
+        "all"
+        if focus
+        or state
+        or request.GET.get("program_archived") == "true"
+        or request.GET.get("status") == "ARCHIVED"
+        or (selected_campaign and selected_campaign.status != CampaignStatus.ACTIVE)
+        else "pending"
+    )
+    history_filter = (
+        state in CLOSED_ASSESSMENT_STATES
+        or focus == "latest-approved"
+        or request.GET.get("program_archived") == "true"
+        or (selected_campaign and selected_campaign.status != CampaignStatus.ACTIVE)
+    )
+    # A submitted filter form carries its source inbox separately from an explicit tab.
+    # Choosing a historical criterion opens history even when submitted from Pending.
+    selection = request.GET.get("assessments")
+    if selection is None:
+        selection = "all" if history_filter else request.GET.get("assessment_inbox", default_selection)
+    if selection not in {"pending", "all"}:
+        selection = default_selection
+    selected = {"pending": pending, "all": queryset}[selection]
+    selected = apply_sort(selected, request, ASSESSMENT_SORT_FIELDS)
+    if selection != "all" and request.GET.get("sort", "").removeprefix("-") not in ASSESSMENT_SORT_FIELDS:
+        selected = selected.order_by(
+            Case(When(pk__in=mine.values("pk"), then=Value(0)), default=Value(1)),
+            "due_date",
+            "program_control__control__code",
+            "pk",
+        )
+    page = _page(request, selected)
     focus_labels = {
         "open": gettext("open assessments in running campaigns"),
         "overdue": gettext("Overdue assessments in running campaigns"),
@@ -2225,12 +2290,20 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
         "mine": gettext("my open assessments"),
         "review": gettext("awaiting my review"),
     }
+    scope_roles = {}
     for assessment in page:
         assessment.can_execute = can_execute_assessment(request.user, assessment)
+        assessment.guidance = guidance.get(assessment.pk) or assessment_guidance(
+            assessment, request.user, include_pending=False
+        )
+        assessment.user_roles = assessment_roles(
+            assessment, request.user, guidance=assessment.guidance, scope_roles=scope_roles
+        )
     filters = list_filter_context(
-        clear_url=reverse("compliance:assessment-list"),
+        clear_url=f"{reverse('compliance:assessment-list')}?assessments={selection}",
         total=page.paginator.count,
         filter_id="assessment-filters",
+        hidden={"assessment_inbox": selection},
         controls=[
             archive_filter_control(request.GET),
             search_filter(
@@ -2250,7 +2323,7 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
                     ("overdue", gettext("Overdue in running campaigns")),
                     ("latest-approved", gettext("Last approved by control")),
                 ],
-                empty_label=gettext("Full history"),
+                empty_label=gettext("All"),
             ),
             choice_filter(
                 "state",
@@ -2289,6 +2362,13 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
         "compliance/assessment_list.html",
         {
             "assessments": page,
+            "assessment_selection": selection,
+            "assessment_filters": [
+                ("pending", gettext("Pending control assessments"), pending.count()),
+                ("all", gettext("All assessments and history"), queryset.count()),
+            ],
+            "next_action": next_action,
+            "workflow_steps": ASSESSMENT_STEPS,
             "page": page,
             "query": query,
             "state": state,

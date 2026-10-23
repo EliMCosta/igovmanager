@@ -20,3 +20,7 @@ See the [planning, compliance and risk usability follow-up — 2026-10-23](usabi
 See the [beginner workflow simplification — 2026-10-23](beginner-journeys-2026-10-23.md) for focused planning tasks, campaign queues and searchable risk links, with browser evidence.
 
 See the [review and confirmed repairs — 2026-10-23](beginner-journeys-review-2026-10-23.md) for need-destination visibility, search state and enlarged-text corrections.
+
+See the [extended beginner journeys — 2026-10-23](extended-beginner-journeys-2026-10-23.md) for the global assessment inbox, visible process incidents, contract monitoring history and searchable control links, with real workflow and browser validation.
+
+See the [extended journey review and repairs — 2026-10-23](extended-beginner-journeys-review-2026-10-23.md) for historical filters, assessment pagination, monitoring labels and enlarged active filters, with repeat browser validation.

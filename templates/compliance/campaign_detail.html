@@ -94,6 +94,7 @@
       <tr>
         <td data-label="{% translate "Control" %}">
           {% module_link "compliance:assessment-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}">{{ item.program_control.control.code|record_code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}
+          {% include "compliance/_assessment_roles.html" %}
         </td>
         <td data-label="{% translate "Next step" %}">{{ item.guidance.action }}</td>
         <td data-label="{% translate "Next in charge" %}">{{ item.guidance.responsible|default:"—" }}</td>
@@ -118,7 +119,7 @@
       </tr>
       {% empty %}
       <tr>
-        <td colspan="7">{% if assessment_selection == 'mine' %}{% translate "No assessments need your action now. Check pending assessments to see who acts next." %}{% elif assessment_selection == 'pending' %}{% translate "No pending assessments. Open all assessments and history to consult the results." %}{% else %}{% translate "No reviews in this campaign." %}{% endif %}</td>
+        <td colspan="7">{% if assessment_selection == 'pending' %}{% translate "No pending assessments. Open all assessments and history to consult the results." %}{% else %}{% translate "No reviews in this campaign." %}{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

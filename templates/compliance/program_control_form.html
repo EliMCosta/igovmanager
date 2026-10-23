@@ -10,8 +10,8 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<div class="grid grid-cols-12 gap-4">
-  <div class="col-span-12 xl:col-span-7">
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-4 control-configuration">
+  <div class="col-span-1 xl:col-span-7">
     <section class="panel">
       <h2>{% translate "Control settings" %}</h2>
       <form method="post" novalidate>{% csrf_token %}{% include "management/_form_errors.html" %}{% include "management/_form_sections.html" %}
@@ -21,7 +21,7 @@
       </form>
     </section>
   </div>
-<div class="col-span-12 xl:col-span-5">
+<div class="col-span-1 xl:col-span-5">
   <section class="panel">
     <h2>{% translate "RASCI matrix" %} {% include "management/_context_help.html" with label=_("RASCI") text=_("Matrix of responsibilities: R executes; A responds to the result; S supports; C is consulted; I is informed.") only %}
     </h2>

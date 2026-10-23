@@ -17,8 +17,12 @@
 
 <div class="workflow-hint" role="note">
   <strong>{% translate "Assessments are not created one by one." %}</strong>
-  {% translate "Campaigns create one assessment per selected control. Use “Perform test” on the ones you are responsible for, and select a control to see its criteria and results." %}
+  {% translate "Campaigns create one assessment per selected control. Pending assessments show your role, the next step and the available actions. Open a control to see its criteria and results." %}
 </div>
+{% if next_action %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}
+<nav class="ui-tabs ui-tabs-pills mb-4 flex-wrap" aria-label="{% translate 'Filter assessments' %}">
+  {% for key,label,count in assessment_filters %}<a class="ui-tab{% if assessment_selection == key %} active{% endif %}"{% if assessment_selection == key %} aria-current="page"{% endif %} href="{% scope_link %}{% querystring assessments=key assessment_inbox=None page=None %}{% endscope_link %}">{{ label }} ({{ count }})</a>{% endfor %}
+</nav>
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="compliance-assessment-list-heading">
@@ -27,6 +31,7 @@
         {% sort_header "control" _("Control") %}
         <th>{% translate "Campaign" %}</th>
         {% sort_header "executor" _("Assessor") %}{% sort_header "due" _("Deadline") "ui-cell-numeric" %}
+        <th>{% translate "Next step" %}</th>
         <th>{% translate "Result" %}</th>
         {% sort_header "status" _("Status") %}
         <th class="ui-cell-actions">{% translate "Actions" %}</th>
@@ -37,20 +42,22 @@
         <tr>
           <td data-label="{% translate "Control" %}">
             {% module_link "compliance:assessment-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}"><strong class="block">{{ item.program_control.control.code|record_code }}</strong>{{ item.program_control.control.title }}</a>{% endmodule_link %}
+            {% include "compliance/_assessment_roles.html" %}
           </td>
           <td data-label="{% translate "Campaign" %}">{{ item.campaign.name }}</td>
           <td data-label="{% translate "Assessor" %}">{{ item.executor|person_label }}</td>
           <td data-label="{% translate "Deadline" %}" class="ui-cell-numeric">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}{% if item.overdue %}{{ item.due_date|due_hint }}{% endif %}</td>
+          <td data-label="{% translate "Next step" %}">{{ item.guidance.action }}<small class="block text-muted">{% translate "Next in charge:" %} {{ item.guidance.responsible|default:"—" }}</small></td>
           <td data-label="{% translate "Result" %}">{{ item.get_result_display|default:"—" }}</td>
           <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.state|status_class }}">{{ item|archive_status:item.get_state_display }}</span></td>
           <td data-label="{% translate "Actions" %}" class="ui-cell-actions">
-            {% if item.can_execute %}{% module_link "compliance:assessment-execute" hide %}<a class="ui-button ui-button-small ui-button-primary" href="{% scope_link %}{% url 'compliance:assessment-execute' item.pk %}{% endscope_link %}" aria-label="{% blocktranslate with value0=item.program_control.control.code %}Run test for {{ value0 }}{% endblocktranslate %}">{% translate "Perform test" %}</a>{% endmodule_link %}{% else %}<span class="text-muted">—</span>{% endif %}
+            {% if item.guidance.can_act %}{% module_link item.guidance.action_url hide %}<a class="ui-button ui-button-small ui-button-primary" href="{% scope_link %}{{ item.guidance.action_url }}{% endscope_link %}" aria-label="{% if item.state == 'SUBMITTED' %}{% blocktranslate with value0=item.program_control.control.code %}Review assessment for {{ value0 }}{% endblocktranslate %}{% else %}{% blocktranslate with value0=item.program_control.control.code %}Run test for {{ value0 }}{% endblocktranslate %}{% endif %}">{% if item.state == 'SUBMITTED' %}{% translate "Review assessment" %}{% else %}{% translate "Perform test" %}{% endif %}</a>{% endmodule_link %}{% else %}<span class="text-muted">—</span>{% endif %}
           </td>
         </tr>
       {% empty %}
       <tr>
-        <td colspan="7">
-          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No visible evaluation.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No visible evaluation.") variant="compact" %}{% endif %}
+        <td colspan="8">
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No visible evaluation.") filtered=True variant="compact" %}{% elif assessment_selection == 'pending' %}{% include "management/_empty_state.html" with icon="inbox" title=_("No pending assessments. Open all assessments and history to consult the results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No visible evaluation.") variant="compact" %}{% endif %}
         </td>
       </tr>
       {% endfor %}

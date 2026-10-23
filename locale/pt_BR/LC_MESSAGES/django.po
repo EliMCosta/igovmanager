@@ -73007,3 +73007,43 @@ msgstr "Consulte os resultados e o histórico desta campanha."
 #: templates/compliance/campaign_detail.html
 msgid "Next step"
 msgstr "Próxima etapa"
+
+#: templates/management/process_instance_detail.html templates/management/contract_detail.html compliance/forms.py
+msgid "No open incidents."
+msgstr "Nenhum incidente aberto."
+
+#: templates/management/process_instance_detail.html templates/management/contract_detail.html compliance/forms.py
+msgid "Resolved incidents"
+msgstr "Incidentes resolvidos"
+
+#: templates/management/process_instance_detail.html templates/management/contract_detail.html compliance/forms.py
+msgid "Monitoring history"
+msgstr "Histórico de acompanhamentos"
+
+#: templates/management/process_instance_detail.html templates/management/contract_detail.html compliance/forms.py
+msgid "Start with pending monitoring records. Other records are kept in history below."
+msgstr "Comece pelos acompanhamentos pendentes. Os demais registros ficam no histórico abaixo."
+
+#: templates/management/process_instance_detail.html templates/management/contract_detail.html compliance/forms.py
+msgid "Search by code or name. Selected items stay visible while you search. Use Ctrl (Command on Mac) to select more than one item."
+msgstr "Pesquise por código ou nome. Os itens selecionados permanecem visíveis durante a busca. Use Ctrl (Command no Mac) para selecionar mais de um item."
+
+#: templates/management/_contract_monitoring_table.html
+msgid "No pending monitoring records."
+msgstr "Nenhum acompanhamento pendente."
+
+#: templates/compliance/assessment_list.html
+msgid "Campaigns create one assessment per selected control. Pending assessments show your role, the next step and the available actions. Open a control to see its criteria and results."
+msgstr "As campanhas criam uma avaliação por controle selecionado. As avaliações pendentes mostram seu papel, a próxima etapa e as ações disponíveis. Abra um controle para consultar seus critérios e resultados."
+
+#: templates/compliance/assessment_list.html
+msgid "Review assessment for %(value0)s"
+msgstr "Revisar avaliação de %(value0)s"
+
+#: templates/compliance/_assessment_roles.html
+msgid "Your role:"
+msgstr "Seu papel:"
+
+#: compliance/services/journey.py
+msgid "Program manager"
+msgstr "Gestor do programa"

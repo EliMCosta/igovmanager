@@ -390,6 +390,14 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
     mark_fully_reversed(ledger)
     for review in performance_reviews:
         review.unrecognized = max(review.accepted_amount - recognized.get(review.pk, Decimal("0")), 0)
+        review.needs_attention = (
+            not contract.is_closed
+            and review.state in {MeasurementState.DRAFT, MeasurementState.RETURNED, MeasurementState.REVIEW}
+        ) or (
+            review.state == MeasurementState.APPROVED
+            and review.recommendation != "REJECT"
+            and review.unrecognized > 0
+        )
     # Each instrument restates the global value: show what it changed from the previous one.
     previous = None
     for item in instruments_in_value_order(contract.instruments.all()):
@@ -438,6 +446,10 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "supplier_evaluations": supplier_evaluations[:10],
             "more_supplier_evaluations": len(supplier_evaluations) > 10,
             "performance_reviews": performance_reviews,
+            "pending_performance_reviews": [item for item in performance_reviews if item.needs_attention],
+            "historical_performance_reviews": [
+                item for item in performance_reviews if not item.needs_attention
+            ],
             "next_action": contract_next_action(contract, request.user),
             # The decision belongs to its window, until it is recorded.
             "renewal_decision_due": contract.renewal_state in {RenewalState.START, RenewalState.URGENT},

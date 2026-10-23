@@ -389,6 +389,22 @@ class ProgramControlForm(ComplianceStyledForm):
             self.fields["services"].queryset = self.fields["services"].queryset.filter(unit_id=unit_id)
             self.fields["processes"].queryset = self.fields["processes"].queryset.filter(unit_id=unit_id)
             self.fields["contracts"].queryset = self.fields["contracts"].queryset.filter(unit_id=unit_id)
+        for name in (
+            "owner",
+            "services",
+            "products",
+            "applications",
+            "configuration_items",
+            "processes",
+            "contracts",
+        ):
+            self.fields[name].widget.attrs["data-searchable"] = "true"
+            if isinstance(self.fields[name].widget, forms.SelectMultiple):
+                self.fields[name].widget.attrs["size"] = 6
+                self.fields[name].help_text = gettext(
+                    "Search by code or name. Selected items stay visible while you search. "
+                    "Use Ctrl (Command on Mac) to select more than one item."
+                )
         from governance.services.portfolio import hide_retired_choices
 
         hide_retired_choices(self)
