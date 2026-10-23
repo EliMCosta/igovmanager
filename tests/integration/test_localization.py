@@ -772,10 +772,54 @@ def test_task_activity_description_follows_reader(unit, user_factory):
 
 def test_pt_br_and_es_catalogs_translate_the_same_msgids():
     with Path("locale/pt_BR/LC_MESSAGES/django.po").open("rb") as source:
-        pt_ids = {message.id for message in read_po(source, abort_invalid=True) if message.id}
+        pt_ids = {
+            (message.context, message.id) for message in read_po(source, abort_invalid=True) if message.id
+        }
     with Path("locale/es/LC_MESSAGES/django.po").open("rb") as source:
-        es_ids = {message.id for message in read_po(source, abort_invalid=True) if message.id}
+        es_ids = {
+            (message.context, message.id) for message in read_po(source, abort_invalid=True) if message.id
+        }
     assert pt_ids == es_ids
+
+
+@pytest.mark.parametrize(
+    "language,active_keys,pending_item,pending_items,assignment,archived_status",
+    [
+        (
+            "pt-br",
+            "Ativas",
+            "1 pendência",
+            "{count} pendências",
+            "Defina um executor ativo e autorizado para CTRL-1.",
+            "Situação no arquivamento: ACTIVE",
+        ),
+        (
+            "es",
+            "Activas",
+            "1 asunto pendiente",
+            "{count} asuntos pendientes",
+            "Asigne un ejecutor activo y autorizado para CTRL-1.",
+            "Estado al archivar: ACTIVE",
+        ),
+    ],
+)
+def test_planning_and_compliance_translations_preserve_parameters_and_context(
+    language, active_keys, pending_item, pending_items, assignment, archived_status
+):
+    with translation.override(language):
+        assert translation.pgettext("MCP keys", "Active") == active_keys
+        for count in (0, 1, 2):
+            translated = translation.ngettext("%(counter)s pending item", "%(counter)s pending items", count)
+            assert translated % {"counter": count} == (
+                pending_item if count == 1 else pending_items.format(count=count)
+            )
+        assert (
+            translation.gettext("Assign an active, eligible executor for {control}.").format(control="CTRL-1")
+            == assignment
+        )
+        assert (
+            translation.gettext("Status at archiving: %(status)s") % {"status": "ACTIVE"} == archived_status
+        )
 
 
 BANNED_MSGIDS = {

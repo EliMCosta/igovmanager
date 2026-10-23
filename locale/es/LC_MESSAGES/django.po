@@ -72083,3 +72083,504 @@ msgstr "Fuera de su ámbito de acceso"
 
 msgid "SLA attainment is the share of active indicator weights whose linked measurements all meet the target. It is not the measured availability. Missing measurements do not establish a measured zero."
 msgstr "El cumplimiento del IMR es la proporción de los pesos de los indicadores activos cuyas mediciones vinculadas alcanzaron íntegramente la meta. No es la disponibilidad medida. La ausencia de mediciones no demuestra un resultado cero."
+
+msgctxt "MCP keys"
+msgid "Active"
+msgstr "Activas"
+
+#: compliance/lifecycle.py
+#: templates/compliance/_archive_notice.html
+msgid "Read only — program archived."
+msgstr "Solo consulta — programa archivado."
+
+#: compliance/lifecycle.py
+#: templates/compliance/_archive_notice.html
+msgid "These records are preserved for consultation and are no longer operational work."
+msgstr "Estos registros se conservan para consulta y ya no forman parte del trabajo activo."
+
+#: compliance/lifecycle.py
+#: templates/compliance/_archive_notice.html
+#, python-format
+msgid "Status at archiving: %(status)s"
+msgstr "Estado al archivar: %(status)s"
+
+#: compliance/lifecycle.py
+#: templates/compliance/_archive_notice.html
+msgid "All programs"
+msgstr "Todos los programas"
+
+#: compliance/lifecycle.py
+#: templates/compliance/_archive_notice.html
+msgid "Archiving freezes this program and its records for consultation, preserving their last status. Unit programs remain independent."
+msgstr "El archivo deja este programa y sus registros disponibles solo para consulta, conservando su último estado. Los programas de las unidades siguen siendo independientes."
+
+#: compliance/lifecycle.py
+#: templates/compliance/_archive_notice.html
+msgid "The program and its records will become read only. Their historical status will be preserved."
+msgstr "El programa y sus registros estarán disponibles solo para consulta. Se conservará su estado histórico."
+
+#: compliance/lifecycle.py
+#: templates/compliance/_archive_notice.html
+msgid "Exception requests"
+msgstr "Solicitudes de excepción"
+
+#: compliance/lifecycle.py
+#: templates/compliance/_archive_notice.html
+msgid "Procedure reviews"
+msgstr "Revisiones de procedimientos"
+
+msgid "A reuse requires the original approved context."
+msgstr "La reutilización requiere el contexto original aprobado."
+
+msgid "Activation checklist"
+msgstr "Requisitos para la activación"
+
+msgid "Active revision"
+msgstr "Revisión activa"
+
+msgid "Arrange correction verification"
+msgstr "Organizar la verificación de la corrección"
+
+msgid "Assess now"
+msgstr "Evaluar ahora"
+
+msgid "Assessments"
+msgstr "Evaluaciones"
+
+#, python-brace-format
+msgid "Assign an active, eligible executor for {control}."
+msgstr "Asigne un ejecutor activo y autorizado para {control}."
+
+msgid "Awaiting planning authorization."
+msgstr "A la espera de la autorización de planificación."
+
+msgid "Completing actions does not verify correction. Verification does not waive risk linkage or an external response."
+msgstr "Completar las acciones no demuestra la corrección. La verificación no exime de vincular los riesgos ni de dar una respuesta externa."
+
+msgid "Continue preparation"
+msgstr "Continuar la preparación"
+
+msgid "Control readiness and impediments"
+msgstr "Preparación de los controles e impedimentos"
+
+msgid "Controls ready to assess"
+msgstr "Controles listos para evaluar"
+
+msgid "Correct and verify"
+msgstr "Corregir y verificar"
+
+msgid "Correction and outstanding obligations"
+msgstr "Corrección y obligaciones pendientes"
+
+msgid "Correction verification"
+msgstr "Verificación de la corrección"
+
+msgid "Correction verified"
+msgstr "Corrección verificada"
+
+msgid "Correction verified; follow-up complete"
+msgstr "Corrección verificada; seguimiento sin asuntos pendientes"
+
+msgid "Corrective measures decision"
+msgstr "Decisión sobre medidas correctivas"
+
+msgid "Current operations"
+msgstr "Operación actual"
+
+msgid "Decide the corrective measures and planning adjustment"
+msgstr "Definir las medidas correctivas y los ajustes en la planificación"
+
+msgid "Each selected control needs an approved, compatible procedure and an eligible executor. Controls already in a running campaign are left out."
+msgstr "Cada control seleccionado necesita un procedimiento aprobado y compatible y un ejecutor autorizado. Los controles ya incluidos en una campaña en curso quedan excluidos."
+
+msgid "Existing action"
+msgstr "Acción existente"
+
+msgid "External response"
+msgstr "Respuesta externa"
+
+msgid "Follow-up complete"
+msgstr "Seguimiento sin asuntos pendientes"
+
+msgid "Follow-up pending"
+msgstr "Seguimiento pendiente"
+
+msgid "Link the related controls"
+msgstr "Vincular los controles relacionados"
+
+msgid "Linked"
+msgstr "Vinculado"
+
+msgid "My work"
+msgstr "Mi trabajo"
+
+msgid "No open actions"
+msgstr "No hay acciones pendientes"
+
+msgid "No revision in preparation."
+msgstr "No hay ninguna revisión en preparación."
+
+msgid "Open actions"
+msgstr "Acciones pendientes"
+
+msgid "Original approval"
+msgstr "Aprobación original"
+
+msgid "Original approval and reuse are separate events. Compatibility is checked again before assessment."
+msgstr "La aprobación original y la reutilización son eventos distintos. La compatibilidad se comprueba de nuevo antes de la evaluación."
+
+msgid "Planning coverage is expired or incompatible. Review it on the active baseline."
+msgstr "La cobertura de planificación ha vencido o es incompatible. Revísela en la línea base activa."
+
+msgid "Planning coverage is missing. Request regularization on the active baseline."
+msgstr "Falta cobertura de planificación. Solicite su regularización en la línea base activa."
+
+msgid "Preparation and current operations are independent. Activating a revision does not schedule assessments."
+msgstr "La preparación y la operación actual son independientes. Activar una revisión no programa evaluaciones."
+
+msgid "Prepare and activate the first baseline to start assessments."
+msgstr "Prepare y active la primera línea base de controles para iniciar las evaluaciones."
+
+msgid "Prepare and send the external response"
+msgstr "Preparar y enviar la respuesta externa"
+
+msgid "Prepare, assess and follow up"
+msgstr "Preparar, evaluar y hacer seguimiento"
+
+msgid "Preserve procedure reuse history."
+msgstr "Conserve el historial de reutilización del procedimiento."
+
+#, python-brace-format
+msgid "Procedures requiring independent review: {count}."
+msgstr "Procedimientos que requieren revisión independiente: {count}."
+
+msgid "Procedures with reuse history"
+msgstr "Procedimientos con historial de reutilización"
+
+msgid "Read-only access. Program management coordinates the next steps."
+msgstr "Acceso de solo consulta. La gestión del programa coordina los siguientes pasos."
+
+msgid "Ready to assess"
+msgstr "Listo para evaluar"
+
+msgid "Recorded"
+msgstr "Registrada"
+
+msgid "Recurring controls without a date"
+msgstr "Controles recurrentes sin fecha"
+
+msgid "Reused by"
+msgstr "Reutilizado por"
+
+msgid "Revision in preparation"
+msgstr "Revisión en preparación"
+
+msgid "The correction of this finding is verified: its action deadline no longer changes; the audit reply stays open."
+msgstr "La corrección de este hallazgo ha sido verificada: su plazo de corrección ya no se puede modificar; la respuesta a la auditoría sigue pendiente."
+
+msgid "The correction of this finding is verified: its remediation deadline no longer changes; outstanding administrative work remains actionable."
+msgstr "La corrección de este hallazgo ha sido verificada: su plazo de corrección ya no se puede modificar; las obligaciones administrativas pendientes aún se pueden resolver."
+
+msgid "Use an existing action or define its owner and deadline. Keeping the plan does not accept risk or prove conformity."
+msgstr "Use una acción existente o defina su responsable y plazo. Mantener la planificación no implica aceptar el riesgo ni demuestra conformidad."
+
+msgid "Assessed by the organizational program"
+msgstr "Evaluado por el programa institucional"
+
+msgid "Assign an active control owner"
+msgstr "Asigne un responsable activo al control"
+
+msgid "Approve a compatible test procedure"
+msgstr "Apruebe un procedimiento de prueba compatible"
+
+msgid "Assign an eligible executor"
+msgstr "Asigne un ejecutor autorizado"
+
+msgid "Already in a running campaign"
+msgstr "Ya incluido en una campaña en curso"
+
+msgid "Open my tasks"
+msgstr "Abrir mis tareas"
+
+msgid "Reassessment in progress"
+msgstr "Reevaluación en curso"
+
+msgid "Awaiting reassessment execution and independent review"
+msgstr "A la espera de la ejecución de la reevaluación y de la revisión independiente"
+
+msgid "Assessment executors and reviewers"
+msgstr "Ejecutores y revisores de la evaluación"
+
+msgid "Campaign eligibility preview"
+msgstr "Vista previa de elegibilidad de la campaña"
+
+msgid "Preview the selection before creating the campaign. Eligibility is checked again on confirmation."
+msgstr "Revise la selección antes de crear la campaña. La elegibilidad se comprobará de nuevo al confirmar."
+
+msgid "Preview selection"
+msgstr "Revisar selección"
+
+msgid "Waiting for Program managers"
+msgstr "A la espera de los gestores del programa"
+
+msgid "Preparation sections"
+msgstr "Etapas de preparación"
+
+msgid "Scope and sources"
+msgstr "Alcance y fuentes"
+
+msgid "Responsibilities and configuration"
+msgstr "Responsables y configuración"
+
+msgid "Select an action that has not been cancelled."
+msgstr "Seleccione una acción que no haya sido cancelada."
+
+#: templates/management/_planning_progress.html:3
+msgid "Revision roadmap"
+msgstr "Guía de la revisión"
+
+#: templates/management/_planning_progress.html:5
+#: templates/management/_planning_progress.html:7
+#: templates/management/_planning_progress.html:9
+msgid "Follow deliberation"
+msgstr "Seguir la deliberación"
+
+#: templates/management/_planning_progress.html:19
+msgid "Resolve these items before submitting. Start with the first applicable item; each link opens the place to resolve it."
+msgstr "Resuelva estos asuntos pendientes antes de presentar el plan. Empiece por el primer asunto aplicable; cada enlace abre el lugar donde resolverlo."
+
+#: templates/management/_planning_progress.html:22
+msgid "More pending items"
+msgstr "Más asuntos pendientes"
+
+#: templates/management/_planning_progress.html:11
+msgid "No content issues found. Review the plan and select an eligible decision recorder before submitting."
+msgstr "No se encontraron asuntos de contenido pendientes. Revise el plan y seleccione una persona autorizada para registrar la deliberación antes de presentarlo."
+
+#: templates/management/_planning_progress.html:11
+msgid "Open plan review"
+msgstr "Abrir la revisión del plan"
+
+#: templates/management/_planning_progress.html:12
+msgid "This revision is read-only. Approved content and its decisions stay in history."
+msgstr "Esta revisión es de solo consulta. El contenido aprobado y sus decisiones permanecen en el historial."
+
+#: templates/management/_planning_progress.html:16
+msgid "Complete preparation, then the needs inventory, before drafting the plan."
+msgstr "Complete la preparación y, después, el inventario de necesidades antes de elaborar el borrador del plan."
+
+#: templates/management/_planning_progress.html:24
+msgid "Planning shortcuts"
+msgstr "Atajos de planificación"
+
+#: templates/management/_planning_progress.html:24
+#, python-format
+msgid "Go to %(label)s"
+msgstr "Ir a %(label)s"
+
+#: templates/management/_grc_dependencies.html:3
+msgid "How planning, compliance and risks connect"
+msgstr "Cómo se conectan la planificación, la conformidad y los riesgos"
+
+#: templates/management/_grc_dependencies.html:5
+msgid "Link the risk and control commitment to an action in an editable plan revision. Obtain the required deliberations; a draft link alone does not authorize execution."
+msgstr "Vincule el riesgo y el compromiso de control a una acción en una revisión editable del plan. Obtenga las deliberaciones exigidas; el vínculo en un borrador por sí solo no autoriza la ejecución."
+
+#: templates/management/_grc_dependencies.html:6
+msgid "A baseline is the versioned set of controls. Configure responsibilities and approved test procedures, activate the baseline with valid planning coverage, then create a campaign. Activation alone does not schedule assessments."
+msgstr "Una línea base es el conjunto versionado de controles. Configure las responsabilidades y los procedimientos de prueba aprobados, active la línea base con cobertura de planificación válida y, después, cree una campaña. La activación por sí sola no programa evaluaciones."
+
+#: templates/management/_grc_dependencies.html:7
+msgid "Define the treatment and mitigation actions before requesting an external decision, when required. Planning approval and the external decision are separate requirements. Complete the actions, verify the control again and reassess residual risk before closing it with justification."
+msgstr "Defina el tratamiento y las acciones de mitigación antes de solicitar una decisión externa, cuando sea obligatoria. La aprobación de la planificación y la decisión externa son requisitos distintos. Complete las acciones, verifique de nuevo el control y reevalúe el riesgo residual antes de cerrar el riesgo con una justificación."
+
+#: templates/management/_grc_dependencies.html:9
+msgid "The plan coordinator handles planning coverage; the control executor provides evidence; the independent second line reviews the assessment. The risk owner coordinates treatment, and a different risk manager records the external return."
+msgstr "La coordinación del plan se encarga de la cobertura de planificación; el ejecutor del control aporta las evidencias; la segunda línea independiente revisa la evaluación. El responsable del riesgo coordina el tratamiento y otro gestor de riesgos registra la respuesta externa."
+
+#: templates/grc/treatment.html:17
+msgid "Before executing the treatment"
+msgstr "Antes de ejecutar el tratamiento"
+
+#: templates/grc/treatment.html:18
+msgid "First define the treatment and its actions. Confirm planning coverage and, when required, obtain the external decision on that same treatment. Only then start execution."
+msgstr "Primero defina el tratamiento y sus acciones. Confirme la cobertura de planificación y, cuando sea obligatoria, obtenga la decisión externa sobre ese mismo tratamiento. Solo entonces inicie la ejecución."
+
+#: templates/grc/treatment.html:19
+msgid "Treatment coordinated by:"
+msgstr "Coordinación del tratamiento:"
+
+#: templates/grc/treatment.html:20
+msgid "Check planning coverage and responsible parties"
+msgstr "Consultar la cobertura de planificación y los responsables"
+
+#: templates/grc/treatment.html:42
+#: templates/management/form.html:30
+msgid "Changes to the treatment or its actions require an external decision on the updated treatment before execution. If it has already been sent, submit it again. Planning approval does not renew that decision."
+msgstr "Los cambios en el tratamiento o en sus acciones requieren una decisión externa sobre el tratamiento actualizado antes de su ejecución. Si ya se ha enviado, preséntelo de nuevo. La aprobación de la planificación no renueva esa decisión."
+
+#: templates/grc/treatment.html:35
+msgid "When an external decision is required, cancelling this action requires a new decision on the updated treatment before execution."
+msgstr "Cuando se exige una decisión externa, cancelar esta acción requiere una nueva decisión sobre el tratamiento actualizado antes de su ejecución."
+
+#: templates/management/_planning_progress.html:20
+#, python-format
+msgid "%(counter)s pending item"
+msgid_plural "%(counter)s pending items"
+msgstr[0] "%(counter)s asunto pendiente"
+msgstr[1] "%(counter)s asuntos pendientes"
+
+#: templates/management/_planning_progress.html:15
+msgid "Start drafting the plan"
+msgstr "Iniciar la elaboración del plan"
+
+#: templates/compliance/campaign_detail.html
+#: templates/management/_planning_progress.html
+#: templates/management/_planning_plan.html
+#: templates/management/_form_field.html
+#: compliance/forms.py
+#: compliance/views.py
+msgid "Start here"
+msgstr "Empiece aquí"
+
+#: templates/compliance/campaign_detail.html
+#: templates/management/_planning_progress.html
+#: templates/management/_planning_plan.html
+#: templates/management/_form_field.html
+#: compliance/forms.py
+#: compliance/views.py
+msgid "Open pending item"
+msgstr "Abrir asunto pendiente"
+
+#: templates/compliance/campaign_detail.html
+#: templates/management/_planning_progress.html
+#: templates/management/_planning_plan.html
+#: templates/management/_form_field.html
+#: compliance/forms.py
+#: compliance/views.py
+msgid "Additional plan options"
+msgstr "Otras opciones del plan"
+
+#: templates/compliance/campaign_detail.html
+#: templates/management/_planning_progress.html
+#: templates/management/_planning_plan.html
+#: templates/management/_form_field.html
+#: compliance/forms.py
+#: compliance/views.py
+msgid "My turn"
+msgstr "Mi turno"
+
+#: templates/compliance/campaign_detail.html
+#: templates/management/_planning_progress.html
+#: templates/management/_planning_plan.html
+#: templates/management/_form_field.html
+#: compliance/forms.py
+#: compliance/views.py
+msgid "All assessments and history"
+msgstr "Todas las evaluaciones y el historial"
+
+#: templates/compliance/campaign_detail.html
+#: templates/management/_planning_progress.html
+#: templates/management/_planning_plan.html
+#: templates/management/_form_field.html
+#: compliance/forms.py
+#: compliance/views.py
+msgid "Campaign administration"
+msgstr "Administrar campaña"
+
+#: templates/compliance/campaign_detail.html
+#: templates/management/_planning_progress.html
+#: templates/management/_planning_plan.html
+#: templates/management/_form_field.html
+#: compliance/forms.py
+#: compliance/views.py
+msgid "Start with a pending assessment. The next step and responsible person are shown on each row."
+msgstr "Empiece por una evaluación pendiente. Cada fila muestra la siguiente etapa y la persona que debe actuar."
+
+#: templates/compliance/campaign_detail.html
+#: templates/management/_planning_progress.html
+#: templates/management/_planning_plan.html
+#: templates/management/_form_field.html
+#: compliance/forms.py
+#: compliance/views.py
+msgid "Filter assessments"
+msgstr "Filtrar evaluaciones"
+
+#: templates/compliance/campaign_detail.html
+#: templates/management/_planning_progress.html
+#: templates/management/_planning_plan.html
+#: templates/management/_form_field.html
+#: compliance/forms.py
+#: compliance/views.py
+msgid "Review assessment"
+msgstr "Revisar evaluación"
+
+#: templates/compliance/campaign_detail.html
+#: templates/management/_planning_progress.html
+#: templates/management/_planning_plan.html
+#: templates/management/_form_field.html
+#: compliance/forms.py
+#: compliance/views.py
+msgid "Execute assessment"
+msgstr "Ejecutar evaluación"
+
+#: templates/compliance/campaign_detail.html
+#: templates/management/_planning_progress.html
+#: templates/management/_planning_plan.html
+#: templates/management/_form_field.html
+#: compliance/forms.py
+#: compliance/views.py
+msgid "Manage assessment"
+msgstr "Administrar evaluación"
+
+#: templates/compliance/campaign_detail.html
+#: templates/management/_planning_progress.html
+#: templates/management/_planning_plan.html
+#: templates/management/_form_field.html
+#: compliance/forms.py
+#: compliance/views.py
+msgid "No assessments need your action now. Check pending assessments to see who acts next."
+msgstr "Ninguna evaluación requiere su intervención ahora. Consulte las evaluaciones pendientes para saber quién debe actuar a continuación."
+
+#: templates/compliance/campaign_detail.html
+#: templates/management/_planning_progress.html
+#: templates/management/_planning_plan.html
+#: templates/management/_form_field.html
+#: compliance/forms.py
+#: compliance/views.py
+msgid "No pending assessments. Open all assessments and history to consult the results."
+msgstr "No hay evaluaciones pendientes. Abra todas las evaluaciones y el historial para consultar los resultados."
+
+#: templates/compliance/campaign_detail.html
+#: templates/management/_planning_progress.html
+#: templates/management/_planning_plan.html
+#: templates/management/_form_field.html
+#: compliance/forms.py
+#: compliance/views.py
+msgid "No matching options. Clear the search to see all available choices."
+msgstr "Ninguna opción coincide con la búsqueda. Borre la búsqueda para ver todas las opciones disponibles."
+
+#: templates/compliance/campaign_detail.html
+#: templates/management/_planning_progress.html
+#: templates/management/_planning_plan.html
+#: templates/management/_form_field.html
+#: compliance/forms.py
+#: compliance/views.py
+msgid "Search by code or title. Selected risks stay visible while you search. Use Ctrl (Command on Mac) to select more than one risk. Assessing and treating linked risks is done in risk management. Closed risks cannot receive new links; existing links are preserved."
+msgstr "Busque por código o título. Los riesgos seleccionados siguen visibles durante la búsqueda. Use Ctrl (Command en Mac) para seleccionar más de un riesgo. La evaluación y el tratamiento de los riesgos vinculados se realizan en la gestión de riesgos. Los riesgos cerrados no pueden recibir nuevos vínculos; se conservan los vínculos existentes."
+
+#: templates/management/_planning_progress.html
+msgid "Next pending item"
+msgstr "Siguiente asunto pendiente"
+
+#: compliance/views.py
+msgid "Pending control assessments"
+msgstr "Evaluaciones de controles pendientes"
+
+#: templates/compliance/campaign_detail.html
+msgid "Consult the results and history of this campaign."
+msgstr "Consulte los resultados y el historial de esta campaña."
+
+#: templates/compliance/campaign_detail.html
+msgid "Next step"
+msgstr "Siguiente etapa"
