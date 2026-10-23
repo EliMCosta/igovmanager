@@ -2087,3 +2087,75 @@ def test_a_unit_managers_renewal_tasks_cost_the_same_queries_for_more_contracts(
     _expiring_contracts(unit, supplier, 6, start=2)
     assert len(renewals()) == 8
     assert _query_count(renewals) == few
+
+
+@pytest.mark.django_db
+def test_unmeasured_imr_is_not_measured_zero_and_approval_freezes_null(contract, unit, user_factory):
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    approver = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    _imr_indicator(unit, inspector, contract, code="SLA-EMPTY", weight="100.00")
+    review = ContractPerformanceReview.objects.create(
+        contract=contract,
+        **month_period(timezone.localdate().replace(day=1)),
+        prepared_by=inspector,
+        summary="On-demand delivery without SLA measurements.",
+        gross_amount=Decimal("1000.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT,
+        kind="ON_DEMAND",
+    )
+    assert review.weighted_attainment is None
+    assert review.attainment_summary == {"value": None, "has_measurements": False, "historical_value": None}
+    submit_contract_review(review, inspector, approver)
+    approve_contract_review(review, approver)
+    review.refresh_from_db()
+    assert review.evidence_snapshot["weighted_attainment"] is None
+    # Legacy evidence is immutable: display the absence of measurements and expose
+    # the original frozen number separately rather than silently rewriting it.
+    ContractPerformanceReview.objects.filter(pk=review.pk).update(
+        evidence_snapshot={**review.evidence_snapshot, "weighted_attainment": "0.00"}
+    )
+    review.refresh_from_db()
+    assert review.weighted_attainment == Decimal("0.00")
+    assert review.attainment_summary == {
+        "value": None,
+        "has_measurements": False,
+        "historical_value": Decimal("0.00"),
+    }
+
+
+@pytest.mark.django_db
+def test_imr_measured_failure_still_reports_zero(contract, unit, user_factory):
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    indicator = _imr_indicator(unit, inspector, contract, code="SLA-FAIL", weight="100.00")
+    measurement = _approved_measurement(indicator, inspector, "90.00")
+    review = ContractPerformanceReview.objects.create(
+        contract=contract,
+        **month_period(timezone.localdate().replace(day=1)),
+        prepared_by=inspector,
+        summary="Measured failure.",
+        gross_amount=Decimal("1000.00"),
+        recommendation=AcceptanceRecommendation.REJECT,
+    )
+    review.measurements.add(measurement)
+    assert review.weighted_attainment == Decimal("0.00")
+    assert review.attainment_summary["has_measurements"] is True
+    assert review.attainment_summary["value"] == Decimal("0.00")
+
+
+@pytest.mark.django_db
+def test_imr_zero_weight_measurement_does_not_establish_attainment(contract, unit, user_factory):
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    _imr_indicator(unit, inspector, contract, code="SLA-REQUIRED", weight="100.00")
+    zero_weight = _imr_indicator(unit, inspector, contract, code="SLA-ZERO", weight="0.00")
+    measurement = _approved_measurement(zero_weight, inspector, "99.50")
+    review = ContractPerformanceReview.objects.create(
+        contract=contract,
+        **month_period(timezone.localdate().replace(day=1)),
+        prepared_by=inspector,
+        summary="Only the zero-weight indicator has been measured.",
+        gross_amount=Decimal("1000.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT,
+    )
+    review.measurements.add(measurement)
+    assert review.weighted_attainment is None
+    assert review.attainment_summary["value"] is None

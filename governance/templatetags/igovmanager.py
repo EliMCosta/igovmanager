@@ -332,6 +332,15 @@ def money(value) -> str:
 
 
 @register.filter
+def breakable_money(value) -> str:
+    """Allow the currency symbol to wrap without breaking the monetary number."""
+    parts = money(value).split("\u00a0", 1)
+    if len(parts) == 1:
+        return parts[0]
+    return format_html("{}\u00a0<wbr>{}", *parts)
+
+
+@register.filter
 def money_in(value, currency) -> str:
     from core.localization import format_money
 

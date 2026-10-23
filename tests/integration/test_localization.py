@@ -1058,3 +1058,17 @@ def test_action_labels_use_sentence_case():
             if not any(name in match.group(2) for name in PROPER_NAMES):
                 offenders.append(f"{path.relative_to(root)}: {match.group(2)}")
     assert offenders == []
+
+
+@pytest.mark.parametrize("language,currency", [("pt-br", "BRL"), ("en", "USD"), ("es", "EUR")])
+def test_breakable_money_preserves_localized_value(language, currency):
+    from governance.templatetags.igovmanager import breakable_money
+
+    profile = GovernanceSettings.load()
+    profile.currency = currency
+    with organization_locale(profile, language=language), translation.override(language):
+        value = Decimal("1200000.00")
+        formatted = format_money(value)
+        rendered = str(breakable_money(value))
+        assert rendered.replace("<wbr>", "") == formatted
+        assert rendered.count("<wbr>") == (1 if "\u00a0" in formatted else 0)

@@ -290,13 +290,17 @@ def detail(request, kind, pk):
         value = getattr(item, name)
         if field.is_relation:
             allowed = service.related(request.user, field.related_model)
-            value = (
-                ", ".join(str(row) for row in value.filter(pk__in=allowed))
-                if field.many_to_many
-                else str(display_value(field, value))  # a person reads as a name, not a login
-                if value and allowed.filter(pk=value.pk).exists()
-                else _("Unavailable")
-            )
+            if field.many_to_many:
+                visible = ", ".join(str(row) for row in value.filter(pk__in=allowed))
+                value = visible or (
+                    _("Outside your access scope") if value.exists() else _("No link recorded")
+                )
+            elif value is None:
+                value = _("No link recorded")
+            elif allowed.filter(pk=value.pk).exists():
+                value = str(display_value(field, value))
+            else:
+                value = _("Outside your access scope")
         else:
             value = display_value(field, value)
         fields.append((field_label(field), value))

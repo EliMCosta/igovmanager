@@ -373,3 +373,25 @@ def test_replaced_or_expired_source_makes_principle_stale(architect, unit, user_
         arch.capture(architect, unit, "Baseline on a stale policy")
     with pytest.raises(ValidationError, match="current revision in force"):
         arch.verify(architect, principle, "Re-checked")
+
+
+def test_detail_distinguishes_empty_links_from_out_of_scope_links(architect, unit, other_unit, client):
+    child = element(architect, unit, "EMPTY-LINKS")
+    client.force_login(architect)
+    target = reverse("management:architecture-detail", args=["elements", child.pk])
+    response = client.get(target)
+    fields = dict(response.context["fields"])
+    assert fields["Parent architecture element"] == "No link recorded"
+    assert fields["Objectives"] == "No link recorded"
+
+    assignment = RoleAssignment.objects.create(
+        user=architect, role_id=Role.SERVICE_ARCHITECT, unit=other_unit
+    )
+    parent = element(architect, other_unit, "HIDDEN-PARENT", visibility="RESTRICTED")
+    arch.save_record(architect, child, {"parent": parent})
+    assignment.delete()
+    response = client.get(target)
+    fields = dict(response.context["fields"])
+    assert fields["Parent architecture element"] == "Outside your access scope"
+    assert parent.title.encode() not in response.content
+    assert parent.code.encode() not in response.content

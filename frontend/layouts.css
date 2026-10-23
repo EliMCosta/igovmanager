@@ -5218,3 +5218,32 @@ a.panel:focus-visible {
   #contract-monitoring .operational-table tbody tr,
   #contract-monitoring .workflow-popover { padding-inline: 12px; }
 }
+
+/* Contract monitoring needs cards before its nine columns squeeze money and dates. */
+.contract-monitoring-table .ui-cell-numeric,
+.contract-monitoring-table time,
+.contract-monitoring-table .imr-period {
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.contract-monitoring-table .workflow-note-row td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.management-content:has(#contract-monitoring) :is(.ui-cell-numeric, .metric-currency, .metric-date, .contract-date) {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.management-content:has(#contract-monitoring) .record-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+/* Use the actual contract column, rather than the viewport, for dense table reflow. */
+.management-content:has(#contract-monitoring) .detail-layout-main {
+  container: main-content / inline-size;
+}
+#contract-monitoring {
+  container: main-content / inline-size;
+}
+.management-content:has(#contract-monitoring) .contract-date { white-space: nowrap; }

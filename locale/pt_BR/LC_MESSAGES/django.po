@@ -73047,3 +73047,21 @@ msgstr "Seu papel:"
 #: compliance/services/journey.py
 msgid "Program manager"
 msgstr "Gestor do programa"
+
+msgid "No measurements"
+msgstr "Sem medição"
+
+msgid "SLA attainment not calculated"
+msgstr "IMR não calculável"
+
+msgid "Historical recorded value"
+msgstr "Valor histórico registrado"
+
+msgid "No link recorded"
+msgstr "Sem vínculo cadastrado"
+
+msgid "Outside your access scope"
+msgstr "Fora do seu escopo de acesso"
+
+msgid "SLA attainment is the share of active indicator weights whose linked measurements all meet the target. It is not the measured availability. Missing measurements do not establish a measured zero."
+msgstr "O atingimento do IMR é a parcela dos pesos dos indicadores ativos cujas medições vinculadas atingiram integralmente a meta. Não é a disponibilidade medida. A ausência de medições não comprova resultado zero."

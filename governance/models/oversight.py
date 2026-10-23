@@ -323,7 +323,9 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
         if self.state == MeasurementState.APPROVED and "weighted_attainment" in self.evidence_snapshot:
             frozen = self.evidence_snapshot["weighted_attainment"]
             return Decimal(frozen) if frozen is not None else None
-        active_indicators = [item for item in self.contract.indicators.all() if item.active]
+        active_indicators = [
+            item for item in self.contract.indicators.all() if item.active and item.weight > 0
+        ]
         total_weight = sum((item.weight for item in active_indicators), Decimal("0"))
         if not total_weight:
             return None
@@ -332,6 +334,8 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
             met_by_indicator.setdefault(measurement.indicator_id, []).append(
                 measurement.result == MeasurementResult.MET
             )
+        if not any(item.pk in met_by_indicator for item in active_indicators):
+            return None
         met_weight = sum(
             (
                 item.weight
@@ -341,6 +345,22 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
             Decimal("0"),
         )
         return (met_weight / total_weight * 100).quantize(Decimal("0.01"))
+
+    @property
+    def attainment_summary(self) -> dict:
+        """Distinguish an unmeasured review from measured zero, without rewriting history."""
+        historical = self.state == MeasurementState.APPROVED
+        measurements = (
+            self.evidence_snapshot["measurements"]
+            if historical and "measurements" in self.evidence_snapshot
+            else list(self.measurements.all())
+        )
+        value = self.weighted_attainment
+        return {
+            "has_measurements": bool(measurements),
+            "value": value if measurements else None,
+            "historical_value": value if historical and not measurements else None,
+        }
 
     def __str__(self) -> str:
         return f"{self.contract.display_number} — {self.period_label}"

@@ -1,5 +1,6 @@
 {% load i18n igovmanager %}
-  <div data-scroll-region class="ui-table-scroll operational-table">
+  <p class="ui-hint">{% translate "SLA attainment is the share of active indicator weights whose linked measurements all meet the target. It is not the measured availability. Missing measurements do not establish a measured zero." %}</p>
+  <div data-scroll-region class="ui-table-scroll operational-table operational-table--wide contract-monitoring-table">
     <table class="ui-table align-middle">
       <thead>
         <tr>
@@ -17,14 +18,17 @@
       <tbody>
         {% for item in monitoring_reviews %}
           <tr>
-            <td data-label="{% translate "Period" %}">{{ item.get_kind_display }} · {{ item.period_label }}</td>
+            <td data-label="{% translate "Period" %}">{{ item.get_kind_display }}<span class="block imr-period">{{ item.period_label }}</span></td>
             <td data-label="{% translate "Prepared by" %}">{{ item.prepared_by.get_full_name|default:item.prepared_by.username }}</td>
             <td data-label="{% translate "Gross value" %}" class="ui-cell-numeric">{{ item.gross_amount|money }}</td>
             <td data-label="{% translate "Deduction" %}" class="ui-cell-numeric">{% if item.recommendation == 'REJECT' %}—{% else %}{{ item.calculated_deduction_amount|money }}{% endif %}</td>
             <td data-label="{% translate "Accepted value" %}" class="ui-cell-numeric">{{ item.accepted_amount|money }}</td>
             <td data-label="{% translate "Recommendation" %}">{{ item.get_recommendation_display }}</td>
             <td data-label="{% translate "SLA attainment" %}" class="ui-cell-numeric">
-              {% if item.weighted_attainment is not None %}{{ item.weighted_attainment }}%{% else %}—{% endif %}
+              {% with attainment=item.attainment_summary %}
+                {% if not attainment.has_measurements %}{% translate "No measurements" %}{% elif attainment.value is not None %}{{ attainment.value }}%{% else %}{% translate "SLA attainment not calculated" %}{% endif %}
+                {% if attainment.historical_value is not None %}<span class="block text-sm text-muted">{% translate "Historical recorded value" %}: {{ attainment.historical_value }}%</span>{% endif %}
+              {% endwith %}
             </td>
             <td data-label="{% translate "Status" %}">
               <span class="ui-badge ui-tone-{{ item.state|status_class }}">{{ item.get_state_display }}</span>
