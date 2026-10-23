@@ -109,6 +109,8 @@ async function a11y(screen) {
   accessibility.push({screen,engine,actor,url:page.url(),violations:result.violations,passes:result.passes.length});
   fs.writeFileSync(path.join(out,'accessibility.json'),JSON.stringify(accessibility,null,2));
   const focusPath=[];
+  // Start at the page's first link: a form's last field can otherwise tab into browser chrome.
+  await page.locator('a[href]').first().focus();
   for(let i=0;i<8;i++) {
     await page.keyboard.press('Tab');await expect(page.locator(':focus')).toHaveCount(1);await expect(page.locator(':focus')).toBeVisible();
     focusPath.push(await page.locator(':focus').evaluate(el=>({tag:el.tagName,id:el.id,name:el.getAttribute('name'),text:(el.textContent||'').trim().slice(0,80)})));
@@ -195,6 +197,12 @@ async function ssdp() {
       await shot("Check the finding, risk and assigned action", "The finding keeps the risk and owner. The campaign's administrative completion preserves the nonconformity.");
       await as('diego');
       await page.reload();
+      const disposition = page.locator('#finding-disposition form');
+      const existingAction = await disposition.locator('[name=action] option').evaluateAll(options => options.find(option => option.value)?.value);
+      expect(existingAction).toBeTruthy();
+      await fields({decision:'CORRECT', rationale:'Execute the action already forwarded by the reviewer and independently verify the correction.', action:existingAction}, disposition);
+      await submitAndWait(disposition.getByRole('button', {name:'Record decision', exact:true}));
+      await shot('Corrective decision linked to the existing action', 'The owner records the decision without creating duplicate work.');
       const completion = page.locator('form[action*="/move/COMPLETED/"]');
       await fields({ title: 'Proof of remediation', completion_notes: 'V09 and V10 reviewed; checklist and approver recorded. Release gate reviewed.' }, completion);
       await file('file', 'FICTITIOUS — SSDP: review of V09 and V10 completed. All ten releases have checklist and approval. The release gate requires security validation.', completion);
@@ -224,11 +232,19 @@ async function ssdp() {
       await button('Approve').click();
       await expect(link('Perform assessment')).toHaveCount(0);await shot('New compliant assessment approved; earlier result preserved');
       state.assessments.push(page.url().split('?')[0].split('/').at(-2));
+      const findingId = new URL(findingURL).pathname.split('/').filter(Boolean).at(-1);
+      const verified = await page.request.get(`/api/v1/management/compliance/findings/${findingId}/`);
+      expect(verified.status()).toBe(200);
+      const tracking = (await verified.json()).followup;
+      expect(tracking.verification).toBe('verified');
+      expect(tracking.pending).toBe(false);
+      await page.goto(findingURL);
+      await shot('Verified correction with all internal obligations fulfilled', 'The API and finding page retain the original finding and report the completed follow-up.');
       await page.goto(campaignURL);
       await link('Export results').click();
       await fields({ format: 'BOTH' });
       await shot("Request the campaign PDF and CSV", "Carla uses Export Results, selects both formats and queues file generation.");
-      await button('Save').click();
+      await button('Generate report').click();
       await expect(page).toHaveURL(url=>url.pathname===setup.reports);
       await expect(page.locator('#report-results tbody tr').nth(1)).toBeVisible();
       state.assessments.unshift(assessmentURL.split('?')[0].split('/').at(-2));
@@ -306,6 +322,7 @@ async function externalAudit() {
       await shot("Review the response and record the filing reference", "Carla approves the response and records the simulated external submission. The submission does not complete the corrective action.");
       await button('Register upload').click();
       await page.goto(auditURL);
+      await fields({justification:'Diligence closed and formal response sent; corrective action remains tracked independently.'});
       await expect(button('Close audit')).toBeEnabled();
       await shot("Check the administrative closure requirements", "Carla checks the report, closed diligence and submitted response. The corrective action remains open.");
       await button('Close audit').click();
@@ -368,14 +385,19 @@ async function prepareRiskAndPlanning() {
   await shot('New baseline and commitment created through the interface');
   await page.goto(`/manage/management/compliance/baselines/${state.baseline}/`);
   const defaults=page.locator('form[action*="/defaults/"]');
-  await fields({owner:setup.diego,target_maturity:'3'},defaults);
-  await submitAndWait(defaults.getByRole('button',{name:'Apply to all',exact:true})); await button('Confirm and apply').click();
+  await fields({owner:setup.diego,target_maturity:'3',only_unset:false},defaults);
+  await submitAndWait(defaults.getByRole('button',{name:'Apply to all',exact:true}));
+  if (await button('Confirm and apply').isEnabled()) await button('Confirm and apply').click();
+  else {
+    await expect(page.locator('main')).toContainText('applying now would have no effect');
+    await link('Cancel').click();
+  }
   await shot('RASCI and configuration of the new baseline confirmed');
   // Discover the effective TDA-06 through the authenticated API (read-only setup).
   const rows=[];let next=`/api/v1/management/compliance/program-controls/?baseline=${state.baseline}`;
   while(next) {const response=await page.request.get(next);expect(response.status()).toBe(200);const payload=await response.json();rows.push(...(payload.results||payload));next=payload.next;}
   const tda=rows.find(r=>r.baseline===state.baseline && (r.control_code==='TDA-06'||r.control===setup.catalogControl));
-  expect(tda,JSON.stringify(rows)).toBeTruthy(); setup.control=tda.id;
+  expect(tda,JSON.stringify(rows)).toBeTruthy(); expect(tda.owner).toBe(Number(setup.diego)); expect(tda.target_maturity).toBe(3); setup.control=tda.id;
   await page.goto(`/manage/management/compliance/program-controls/${setup.control}/edit/`);
   await fields({execution_mode:'LOCAL',implementation_guidance:'The unit performs and demonstrates the security review of the ten SSDP releases.'});
   await button('Save configuration').click();await shot('TDA-06 configured for local execution before activation');
@@ -405,7 +427,7 @@ async function prepareRiskAndPlanning() {
     await fields({[name]:'Inventory, capacity, cost and risks analyzed. The SSDP sample and indicators will verify the result.'});
   }
   await button('Save').click(); await page.goto(solutionURL); await button('Consolidate assessment').click();
-  await link('Choose the solution').click();
+  await page.getByRole('link',{name:/^(Choose the solution|Change the choice)$/}).click();
   await expect(page.locator('[name=option]')).toBeVisible();
   await expect(page.locator('[name=option] option')).not.toHaveCount(0);
   const option=await page.locator('[name=option] option').evaluateAll(opts=>opts.find(o=>o.value)?.value);
@@ -459,6 +481,9 @@ async function externalDecision(reference, rejectMissing=false) {
   let form=page.locator('form').filter({has:page.locator('[name=action][value=send]')});
   await fields({authority:'Simulated committee',reference,sent_on:setup.today,expected_on:setup.today},form);
   await submitAndWait(form.getByRole('button',{name:'Register submission',exact:true}));
+  await expect(page.getByText('Register return',{exact:true})).toHaveCount(0);
+  await as('diego');
+  await page.goto(`/manage/management/risks/${setup.risk}/treatment/`);
   await page.getByText('Register return',{exact:true}).first().click();
   form=page.locator('form').filter({has:page.locator('[name=action][value=return]')}).first();
   await fields({outcome:'APPROVED',decided_on:setup.today,notes:'Fictitious decision on the current treatment.'},form);
@@ -473,24 +498,28 @@ async function externalDecision(reference, rejectMissing=false) {
   await submitAndWait(form.getByRole('button',{name:'Record the decision received',exact:true}));
   await expect(link('Download decision').first()).toBeVisible();
   await shot('External decision recorded with PDF, without sending to third parties');
+  await as('bruno');
 }
 async function mitigation() {
   await as('bruno'); await externalDecision(`DEC-${setup.run}`,true);
-  await page.goto(riskURL()); await link('Edit').click(); await fields({status:'TREATING'}); await button('Save').click();
+  await page.goto(riskURL()); await link('Edit').click(); await fields({status:'TREATING',rationale:'Begin treatment after independent external approval and authorization by the current plan.'}); await button('Save').click();
   await expect(page).toHaveURL(url=>url.pathname===riskURL()); await shot('Risk enters treatment with current planning and decision');
   await page.goto(`/manage/management/risks/${setup.risk}/treatment/`);
   await page.getByText('Add mitigation action',{exact:true}).click();
   const form=page.locator('form').filter({has:page.locator('[name=action][value=task]')});
   const title=`Review ten releases ${setup.run}`;
   await fields({title,description:'Apply the checklist and security approval.',assignee:setup.diego,due_date:setup.due},form);
-  await submitAndWait(form.getByRole('button',{name:'Create action',exact:true})); await shot('Mitigation created and assigned to the executor'); const taskURL=await link(title).getAttribute('href');
-  await as('diego'); await page.goto(taskURL); await button('Start/resume').click();
+  await submitAndWait(form.getByRole('button',{name:'Create action',exact:true})); await shot('Mitigation created and assigned to the executor'); const taskURL=await page.getByRole('link').filter({hasText:title}).getAttribute('href');
+  await as('diego'); await page.goto(taskURL); await expect(button('Start/resume')).toHaveCount(0);
+  await expect(page.locator('.content-heading')).toContainText('To do');
   await expect(page.locator('.ui-alert-danger,.ui-alert-warning').first()).toContainText('external decision'); await shot('Exception: new mitigation invalidates the earlier decision');
   await as('bruno'); await externalDecision(`DEC-${setup.run}-CURRENT`);
   await as('diego'); await page.goto(taskURL); await button('Start/resume').click(); await a11y('mitigation');
-  const attachments=page.locator('form').filter({has:page.locator('input[type=file]')}).first();
-  await attachments.locator('input[type=file]').setInputFiles({name:'mitigation.txt',mimeType:'text/plain',buffer:Buffer.from('FICTITIOUS: V01-V10 review completed.')});
-  await submitAndWait(attachments.getByRole('button',{name:/Attach/})); await button('Finish').click();
+  await page.getByText('Finish',{exact:true}).click();
+  const completion=page.locator('form').filter({has:page.getByRole('button',{name:'Confirm finish',exact:true})});
+  await fields({justification:'V01-V10 reviewed with checklist and approval; evidence attached.'},completion);
+  await completion.locator('[name=evidence]').setInputFiles({name:'mitigation.txt',mimeType:'text/plain',buffer:Buffer.from('FICTITIOUS: V01-V10 review completed.')});
+  await submitAndWait(completion.getByRole('button',{name:'Confirm finish',exact:true}));
   await expect(page.locator('.content-heading')).toContainText('Completed'); await shot('Mitigation completed with evidence');
 }
 async function downloadComplianceReports() {

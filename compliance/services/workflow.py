@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
+from compliance.lifecycle import archived, program_write
 from compliance.models import (
     ASSESSMENT_EXECUTOR_STATES,
     CLOSED_ACTION_STATUSES,
@@ -144,6 +145,7 @@ def assessment_snapshot(
     }
 
 
+@program_write("program")
 @transaction.atomic
 def start_campaign(
     *,
@@ -208,11 +210,20 @@ def start_campaign(
     plan = {}
     missing = []
     for item in items:
-        active_tests = list(item.tests.filter(active=True, approved_revision__state="APPROVED"))
+        from compliance.services.journey import control_readiness
+
+        readiness = control_readiness(item, on_date=starts_on)
+        active_tests = readiness["tests"]
+        if readiness["reason"] in {"owner", "executor"}:
+            raise ValidationError(
+                gettext("Assign an active, eligible executor for {control}.").format(
+                    control=item.control.code
+                )
+            )
         if not active_tests:
             missing.append(item.control.code)
             continue
-        plan[item.pk] = (active_tests, _campaign_executor(active_tests, item.owner, program))
+        plan[item.pk] = (active_tests, readiness["executor"])
     if missing:
         raise ValidationError(
             gettext("These controls require at least one approved test procedure: {value0}.").format(
@@ -283,6 +294,7 @@ def _campaign_executor(active_tests, owner, program):
     return owner
 
 
+@program_write("campaign")
 @transaction.atomic
 def cancel_campaign(
     campaign: AssessmentCampaign,
@@ -332,6 +344,7 @@ def cancel_campaign(
     return campaign
 
 
+@program_write("assessment")
 @transaction.atomic
 def _reassign_assessment(assessment: ControlAssessment, actor, user, *, field: str, reason: str):
     assessment = (
@@ -465,6 +478,7 @@ def _remove(assessment: ControlAssessment, actor, reason: str) -> None:
     reconcile_responsibilities(people)
 
 
+@program_write("assessment")
 @transaction.atomic
 def remove_assessment(assessment: ControlAssessment, actor, *, reason: str) -> ControlAssessment:
     """Take a control out of a running campaign, keeping the record and its reason for history."""
@@ -487,6 +501,7 @@ def remove_assessment(assessment: ControlAssessment, actor, *, reason: str) -> C
     return assessment
 
 
+@program_write("campaign")
 @transaction.atomic
 def close_campaign_with_open_items(campaign: AssessmentCampaign, actor, *, reason: str) -> AssessmentCampaign:
     """Complete a campaign whose remaining assessments won't be finished; they are removed with the reason."""
@@ -532,6 +547,7 @@ def reassign_assessment_reviewer(assessment: ControlAssessment, actor, reviewer,
     return _reassign_assessment(assessment, actor, reviewer, field="reviewer", reason=reason)
 
 
+@program_write("assessment")
 @transaction.atomic
 def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestExecution:
     assessment = (
@@ -629,6 +645,8 @@ ASSESSMENT_STEPS = (gettext_lazy("Execute"), gettext_lazy("Review"), gettext_laz
 
 def assessment_next_action(assessment: ControlAssessment, *, can_execute: bool = False) -> dict:
     """Who acts next on the evaluation; while it is open, what still blocks its submission."""
+    if archived(assessment):
+        return {"action": gettext("Read only — program archived."), "responsible": "", "step": 0}
     from core.forms import person_label
     from core.issues import Issue
 
@@ -669,6 +687,8 @@ def assessment_next_action(assessment: ControlAssessment, *, can_execute: bool =
 
 def campaign_next_action(campaign: AssessmentCampaign, assessments) -> dict:
     """Who acts now on the campaign: the executors while assessments are with them, then the reviewers."""
+    if archived(campaign):
+        return {"action": gettext("Read only — program archived."), "responsible": "", "step": 0}
     from core.forms import person_label
     from core.issues import Issue
 
@@ -707,6 +727,7 @@ def campaign_next_action(campaign: AssessmentCampaign, assessments) -> dict:
     }
 
 
+@program_write("assessment")
 @transaction.atomic
 def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment:
     assessment = (
@@ -753,6 +774,7 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
     return assessment
 
 
+@program_write("assessment")
 @transaction.atomic
 def return_assessment(assessment: ControlAssessment, actor, notes: str) -> ControlAssessment:
     assessment = (
@@ -805,6 +827,7 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
     return assessment
 
 
+@program_write("assessment")
 @transaction.atomic
 def withdraw_assessment(assessment: ControlAssessment, actor, *, reason: str) -> ControlAssessment:
     """Let the executor pull a SUBMITTED evaluation back for adjustments,
@@ -847,6 +870,7 @@ def withdraw_assessment(assessment: ControlAssessment, actor, *, reason: str) ->
     return assessment
 
 
+@program_write("assessment")
 @transaction.atomic
 def approve_assessment(
     assessment: ControlAssessment,
@@ -1064,6 +1088,7 @@ def link_renewals(exceptions) -> list:
     return exceptions
 
 
+@program_write("program_control")
 @transaction.atomic
 def request_exception(
     program_control: ProgramControl,
@@ -1135,6 +1160,7 @@ def request_exception(
     return exception
 
 
+@program_write("exception")
 @transaction.atomic
 def revoke_exception(exception: ControlException, actor, *, reason: str) -> ControlException:
     from work.project_services import lock_graph
@@ -1260,6 +1286,7 @@ def _ensure_exception_target(program_control: ProgramControl) -> None:
         )
 
 
+@program_write("exception")
 def suspend_excepted_assessments(exception: ControlException, actor) -> None:
     """The exception suspends the control: its open assessments leave their running campaigns."""
     reason = gettext("Exception approved until {value0}.").format(
@@ -1279,6 +1306,7 @@ def suspend_excepted_assessments(exception: ControlException, actor) -> None:
         _complete_if_done(assessment.campaign)
 
 
+@program_write("exception")
 @transaction.atomic
 def decide_exception(
     exception: ControlException, actor, *, approve: bool, notes: str = ""
@@ -1353,6 +1381,9 @@ def schedule_compliance_work() -> dict:
     # Graph before the audit trail (taken by the expirations below) and the program rows: the
     # recurrence creates assessment tasks while decisions on exceptions take the graph first.
     lock_graph()
+    from compliance.lifecycle import reconcile_archived_programs
+
+    reconcile_archived_programs()
     today = timezone.localdate()
     assessment_list_url = reverse("compliance:assessment-list")
     planning_list_url = reverse("management:planning-list")
@@ -1610,10 +1641,14 @@ def schedule_compliance_work() -> dict:
         )
     # Late alerts to the executor only while the assessment is still with them (not
     # SUBMITTED/awaiting review), whether the campaign was scheduled or started by hand.
-    for assessment in ControlAssessment.objects.select_related("executor", "program_control__control").filter(
-        campaign__status=CampaignStatus.ACTIVE,
-        due_date__lt=today,
-        state__in=ASSESSMENT_EXECUTOR_STATES,
+    for assessment in (
+        ControlAssessment.objects.select_related("executor", "program_control__control")
+        .filter(
+            campaign__status=CampaignStatus.ACTIVE,
+            due_date__lt=today,
+            state__in=ASSESSMENT_EXECUTOR_STATES,
+        )
+        .exclude(campaign__program__status=ProgramStatus.ARCHIVED)
     ):
         milestone = overdue_milestone((today - assessment.due_date).days)
         if milestone is None:
@@ -1694,7 +1729,13 @@ def schedule_compliance_work() -> dict:
                 severity=NotificationSeverity.WARNING,
             )
             continue
-        if not item.tests.filter(active=True, approved_revision__state="APPROVED").exists():
+        from compliance.services.journey import control_readiness
+
+        readiness = control_readiness(item, on_date=today)
+        active_tests = readiness["tests"]
+        if readiness["reason"] in {"owner", "executor", "central", "exception", "busy"}:
+            continue
+        if not active_tests:
             year, week, _weekday = today.isocalendar()
             notify(
                 item.owner,
@@ -1718,18 +1759,18 @@ def schedule_compliance_work() -> dict:
             campaign=campaign,
             program_control=item,
             defaults={
-                "executor": item.owner,
+                "executor": readiness["executor"],
                 "due_date": recurrence_due_date,
                 "snapshot": assessment_snapshot(
                     item,
-                    executor=item.owner,
+                    executor=readiness["executor"],
                     starts_on=today,
                     due_date=recurrence_due_date,
                 ),
             },
         )
         if was_created:
-            for test in item.tests.filter(active=True, approved_revision__state="APPROVED"):
+            for test in active_tests:
                 TestExecution.objects.create(
                     assessment=assessment,
                     test=test,
@@ -1737,7 +1778,7 @@ def schedule_compliance_work() -> dict:
                     test_snapshot=test_snapshot(test),
                 )
             notify(
-                item.owner,
+                readiness["executor"],
                 key=f"compliance-due:{assessment.pk}",
                 title=format_lazy(
                     gettext_lazy("Assessment due soon: {value0}"), value0=f"{item.control.code}"

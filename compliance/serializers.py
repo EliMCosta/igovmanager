@@ -5,6 +5,8 @@ from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
+from compliance.archive_api import ProgramArchiveSerializerMixin
+from compliance.journey_serializers import FindingFollowupSerializer, NextActionSerializer
 from compliance.models import (
     AssessmentCampaign,
     BaselineDirectControl,
@@ -44,19 +46,19 @@ from governance.models import GovernanceRisk, GuidingDocumentKind, GuidingDocume
 from governance.portfolio_serializers import PortfolioReferencesMixin
 
 
-class CatalogReleaseSerializer(serializers.ModelSerializer):
+class CatalogReleaseSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = SCFCatalogRelease
         fields = ["id", "version", "source_hash", "source_name", "summary", "created_at"]
 
 
-class DomainSerializer(serializers.ModelSerializer):
+class DomainSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = SCFDomain
         fields = ["id", "release", "code", "name", "sort_order"]
 
 
-class ReferenceSourceSerializer(serializers.ModelSerializer):
+class ReferenceSourceSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = SCFReferenceSource
         fields = [
@@ -71,7 +73,7 @@ class ReferenceSourceSerializer(serializers.ModelSerializer):
         ]
 
 
-class ControlSerializer(serializers.ModelSerializer):
+class ControlSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     domain_code = serializers.CharField(source="domain.code", read_only=True)
     parent_code = serializers.CharField(source="parent.code", read_only=True, allow_null=True)
     citations = serializers.SerializerMethodField()
@@ -127,7 +129,7 @@ class ControlSerializer(serializers.ModelSerializer):
         ]
 
 
-class ProgramSerializer(serializers.ModelSerializer):
+class ProgramSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     baseline_outdated = serializers.BooleanField(read_only=True)
 
     class Meta:
@@ -157,7 +159,7 @@ class ProgramSerializer(serializers.ModelSerializer):
         ]
 
 
-class BaselineSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
+class BaselineSerializer(SemVerSerializerMixin, ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = BaselineRevision
         fields = [
@@ -185,13 +187,13 @@ class BaselineSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
         ]
 
 
-class DirectControlSerializer(serializers.ModelSerializer):
+class DirectControlSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = BaselineDirectControl
         fields = ["id", "baseline", "control", "rationale"]
 
 
-class BaselineRequirementSerializer(serializers.ModelSerializer):
+class BaselineRequirementSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     source_revision = serializers.PrimaryKeyRelatedField(
         queryset=GuidingDocumentRevision.objects.exclude(
             document__kind=GuidingDocumentKind.INSTITUTIONAL_PLAN
@@ -233,7 +235,7 @@ class BaselineRequirementSerializer(serializers.ModelSerializer):
         ]
 
 
-class ControlResponsibilitySerializer(serializers.ModelSerializer):
+class ControlResponsibilitySerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     user_display = serializers.SerializerMethodField()
 
     class Meta:
@@ -252,7 +254,9 @@ class ControlResponsibilitySerializer(serializers.ModelSerializer):
         return obj.user.get_full_name() or obj.user.username
 
 
-class ProgramControlSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
+class ProgramControlSerializer(
+    PortfolioReferencesMixin, ProgramArchiveSerializerMixin, serializers.ModelSerializer
+):
     control_code = serializers.CharField(source="control.code", read_only=True)
     control_title = serializers.CharField(source="control.title", read_only=True)
     rasci = ControlResponsibilitySerializer(source="responsibilities", many=True, read_only=True)
@@ -286,12 +290,30 @@ class ProgramControlSerializer(PortfolioReferencesMixin, serializers.ModelSerial
         read_only_fields = ["baseline", "control", "classification", "origins", "inherited"]
 
 
-class ControlTestSerializer(serializers.ModelSerializer):
+class ProcedureReuseSerializer(serializers.Serializer):
+    id = serializers.UUIDField(read_only=True)
+    source_revision = serializers.UUIDField(source="source_revision_id", read_only=True)
+    adopted_by = serializers.IntegerField(source="adopted_by_id", read_only=True)
+    created_at = serializers.DateTimeField(read_only=True)
+
+
+class ControlTestSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
+    reuses = ProcedureReuseSerializer(many=True, read_only=True)
+    procedure_compatible = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_procedure_compatible(self, instance):
+        from compliance.services.procedures import approved_procedure
+
+        return bool(approved_procedure(instance))
+
     class Meta:
         model = ControlTest
         fields = [
             "id",
             "approved_revision",
+            "reuses",
+            "procedure_compatible",
             "program_control",
             "name",
             "objective",
@@ -305,7 +327,7 @@ class ControlTestSerializer(serializers.ModelSerializer):
         read_only_fields = ["approved_revision"]
 
 
-class CampaignSerializer(serializers.ModelSerializer):
+class CampaignSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     controls = serializers.PrimaryKeyRelatedField(
         queryset=ProgramControl.objects.all(), many=True, required=True, write_only=True
     )
@@ -368,14 +390,23 @@ class AssessmentTestSerializer(serializers.Serializer):
     test = serializers.UUIDField()
 
 
-class TestExecutionSerializer(serializers.ModelSerializer):
+class TestExecutionSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = TestExecution
         fields = ["id", "assessment", "test", "test_snapshot", "result", "notes"]
         read_only_fields = ["assessment", "test", "test_snapshot"]
 
 
-class AssessmentSerializer(serializers.ModelSerializer):
+class AssessmentSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
+    next_action = serializers.SerializerMethodField()
+
+    @extend_schema_field(NextActionSerializer)
+    def get_next_action(self, instance):
+        from compliance.services.journey import action_payload, assessment_guidance
+
+        request = self.context.get("request")
+        return action_payload(assessment_guidance(instance, request.user)) if request else {}
+
     tests = TestExecutionSerializer(source="test_runs", many=True, read_only=True)
 
     def validate_risks(self, risks):
@@ -396,6 +427,7 @@ class AssessmentSerializer(serializers.ModelSerializer):
         model = ControlAssessment
         fields = [
             "id",
+            "next_action",
             "campaign",
             "program_control",
             "executor",
@@ -432,7 +464,7 @@ class AssessmentSerializer(serializers.ModelSerializer):
         ]
 
 
-class EvidenceSerializer(serializers.ModelSerializer):
+class EvidenceSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     access_url = serializers.CharField(read_only=True)
     assessment = serializers.PrimaryKeyRelatedField(
         queryset=ControlAssessment.objects.all(), required=False, allow_null=True
@@ -480,7 +512,24 @@ class EvidenceSerializer(serializers.ModelSerializer):
         ]
 
 
-class FindingSerializer(serializers.ModelSerializer):
+class FindingSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
+    next_action = serializers.SerializerMethodField()
+
+    @extend_schema_field(NextActionSerializer)
+    def get_next_action(self, instance):
+        from compliance.services.journey import action_payload, finding_guidance
+
+        request = self.context.get("request")
+        return action_payload(finding_guidance(instance, request.user)) if request else {}
+
+    followup = serializers.SerializerMethodField()
+
+    @extend_schema_field(FindingFollowupSerializer)
+    def get_followup(self, instance):
+        from compliance.services.followup import finding_followup
+
+        return finding_followup(instance)
+
     # Derived by the tracking rules (with_finding_status), never written.
     status = serializers.SerializerMethodField()
     status_label = serializers.SerializerMethodField()
@@ -527,6 +576,8 @@ class FindingSerializer(serializers.ModelSerializer):
         model = ComplianceFinding
         fields = [
             "id",
+            "followup",
+            "next_action",
             "program",
             "assessment",
             "external_report",
@@ -557,7 +608,7 @@ class FindingSerializer(serializers.ModelSerializer):
         ]
 
 
-class ExternalAuditReportSerializer(serializers.ModelSerializer):
+class ExternalAuditReportSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     file = serializers.FileField(write_only=True)
 
     class Meta:
@@ -593,7 +644,7 @@ class ExternalAuditReportSerializer(serializers.ModelSerializer):
         ]
 
 
-class ExternalAuditEngagementSerializer(serializers.ModelSerializer):
+class ExternalAuditEngagementSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = ExternalAuditEngagement
         fields = [
@@ -614,7 +665,7 @@ class ExternalAuditEngagementSerializer(serializers.ModelSerializer):
         read_only_fields = ["status", "registered_by", "created_at", "updated_at"]
 
 
-class ExternalAuditDiligenceSerializer(serializers.ModelSerializer):
+class ExternalAuditDiligenceSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = ExternalAuditDiligence
         fields = [
@@ -643,7 +694,7 @@ class ExternalAuditDiligenceSerializer(serializers.ModelSerializer):
         ]
 
 
-class ExternalAuditDiligenceArtifactSerializer(serializers.ModelSerializer):
+class ExternalAuditDiligenceArtifactSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     file = serializers.FileField(write_only=True, required=False)
 
     class Meta:
@@ -673,7 +724,9 @@ class ExternalAuditDiligenceArtifactSerializer(serializers.ModelSerializer):
         ]
 
 
-class ExternalAuditDiligenceResponseSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
+class ExternalAuditDiligenceResponseSerializer(
+    SemVerSerializerMixin, ProgramArchiveSerializerMixin, serializers.ModelSerializer
+):
     class Meta:
         model = ExternalAuditDiligenceResponse
         fields = [
@@ -695,7 +748,7 @@ class ExternalAuditDiligenceResponseSerializer(SemVerSerializerMixin, serializer
         read_only_fields = fields
 
 
-class ExternalAuditDiligenceExtensionSerializer(serializers.ModelSerializer):
+class ExternalAuditDiligenceExtensionSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = ExternalAuditDiligenceExtension
         fields = [
@@ -735,7 +788,7 @@ class ExternalFindingInputSerializer(serializers.Serializer):
     remediation_due_date = serializers.DateField(required=False, allow_null=True)
 
 
-class FindingActionSerializer(serializers.ModelSerializer):
+class FindingActionSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = FindingAction
         fields = [
@@ -762,7 +815,9 @@ class FindingActionSerializer(serializers.ModelSerializer):
         ]
 
 
-class FindingResponseSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
+class FindingResponseSerializer(
+    SemVerSerializerMixin, ProgramArchiveSerializerMixin, serializers.ModelSerializer
+):
     class Meta:
         model = FindingResponse
         fields = [
@@ -784,7 +839,7 @@ class FindingResponseSerializer(SemVerSerializerMixin, serializers.ModelSerializ
         read_only_fields = fields
 
 
-class FindingDeadlineExtensionSerializer(serializers.ModelSerializer):
+class FindingDeadlineExtensionSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = FindingDeadlineExtension
         fields = [
@@ -812,7 +867,7 @@ class FindingDeadlineExtensionSerializer(serializers.ModelSerializer):
         ]
 
 
-class ExceptionSerializer(serializers.ModelSerializer):
+class ExceptionSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = ControlException
         fields = [
@@ -839,7 +894,7 @@ class ExceptionSerializer(serializers.ModelSerializer):
         ]
 
 
-class ReportSerializer(serializers.ModelSerializer):
+class ReportSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         request = self.context.get("request")
@@ -876,7 +931,7 @@ class ReportSerializer(serializers.ModelSerializer):
         ]
 
 
-class CatalogImportSerializer(serializers.ModelSerializer):
+class CatalogImportSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = SCFCatalogImport
         fields = [

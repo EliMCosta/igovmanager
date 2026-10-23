@@ -1,0 +1,33 @@
+{% load i18n igovmanager %}
+{% if not journey.read_only %}
+<section class="panel mb-4" aria-labelledby="program-journey-title">
+  <h2 class="text-base" id="program-journey-title">{% translate "Prepare, assess and follow up" %}</h2>
+  <p>{% translate "Preparation and current operations are independent. Activating a revision does not schedule assessments." %}</p>
+  <div class="compliance-journey-columns">
+    <section class="min-w-0 break-words" aria-labelledby="preparation-title">
+      <h3 class="text-sm" id="preparation-title">{% translate "Revision in preparation" %}</h3>
+      {% if journey.preparation %}
+      <p>{% module_link journey.preparation.url %}<a href="{% scope_link %}{{ journey.preparation.url }}{% endscope_link %}">{% translate "Controls baseline" %} {{ journey.preparation.revision }}</a>{% endmodule_link %}</p>
+      <ul>{% for check in journey.preparation.checks %}{% if not check.ready %}<li><strong>{{ check.label }}</strong> — {{ check.guidance }}</li>{% endif %}{% endfor %}</ul>
+      <details><summary>{% translate "Activation checklist" %}</summary><ul>{% for check in journey.preparation.checks %}<li>{{ check.label }}: {% if check.ready %}{% translate "Ready" %}{% else %}{% translate "Pending" %}{% endif %}</li>{% endfor %}</ul></details>
+      {% else %}<p>{% translate "No revision in preparation." %}</p>{% endif %}
+    </section>
+    <section class="min-w-0 break-words" aria-labelledby="operation-title">
+      <h3 class="text-sm" id="operation-title">{% translate "Current operations" %}</h3>
+      {% if journey.operation %}
+      <p>{% module_link journey.operation.url %}<a href="{% scope_link %}{{ journey.operation.url }}{% endscope_link %}">{% translate "Active revision" %}: {{ journey.operation.revision }}</a>{% endmodule_link %} · {% translate "Running campaigns" %}: {{ journey.operation.campaign_count }}</p>
+      <p>{% translate "Controls ready to assess" %}: {{ journey.operation.eligible_count }} · {% translate "Recurring controls without a date" %}: {{ journey.operation.unscheduled_count }}</p>
+      {% if journey.operation.planning == 'missing' %}<p class="ui-alert ui-alert-warning">{% translate "Planning coverage is missing. Request regularization on the active baseline." %}</p>{% elif journey.operation.planning == 'pending' %}<p class="ui-alert ui-alert-warning">{% translate "Awaiting planning authorization." %}</p>{% elif journey.operation.planning == 'incompatible' %}<p class="ui-alert ui-alert-warning">{% translate "Planning coverage is expired or incompatible. Review it on the active baseline." %}</p>{% endif %}
+      <details><summary>{% translate "Control readiness and impediments" %}</summary>
+        <ul>{% for control in journey.operation.controls %}<li><strong>{{ control.code }}</strong> — {{ control.message }}</li>{% endfor %}</ul>
+      </details>
+      {% else %}<p>{% translate "Prepare and activate the first baseline to start assessments." %}</p>{% endif %}
+    </section>
+  </div>
+  <div class="page-header-actions mt-4">
+    {% for action in journey.actions %}{% module_link action.url hide %}<a class="ui-button {% if forloop.first %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ action.url }}{% endscope_link %}">{{ action.label }}</a>{% endmodule_link %}{% endfor %}
+  </div>
+  {% if journey.decisions %}<ul>{% for decision in journey.decisions %}<li><a href="{% scope_link %}{{ decision.url }}{% endscope_link %}">{{ decision.label }}</a></li>{% endfor %}</ul>{% endif %}
+  {% if not journey.actions and not journey.decisions %}<p>{% translate "Waiting for Program managers" %}. {% translate "Read-only access. Program management coordinates the next steps." %}</p>{% endif %}
+</section>
+{% endif %}

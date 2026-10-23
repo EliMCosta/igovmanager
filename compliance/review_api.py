@@ -8,12 +8,14 @@ from rest_framework import decorators, response, serializers, viewsets
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 
+from compliance.archive_api import ProgramArchiveAPIMixin, ProgramArchiveSerializerMixin
+from compliance.lifecycle import archived
 from compliance.models import ControlTest, ControlTestRevision
 from compliance.permissions import scoped_findings, scoped_programs
 from compliance.services import dispositions, procedures
 
 
-class RevisionSerializer(serializers.ModelSerializer):
+class RevisionSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = ControlTestRevision
         fields = [
@@ -28,13 +30,14 @@ class RevisionSerializer(serializers.ModelSerializer):
             "author",
             "reviewer",
             "approved_at",
+            "approval_context",
             "notes",
         ]
         read_only_fields = fields
 
 
 @extend_schema_view(list=extend_schema(parameters=[OpenApiParameter("test", OpenApiTypes.UUID)]))
-class ProcedureRevisionViewSet(viewsets.ReadOnlyModelViewSet):
+class ProcedureRevisionViewSet(ProgramArchiveAPIMixin, viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticated]
     serializer_class = RevisionSerializer
 
@@ -106,6 +109,7 @@ class FindingDispositionViewSet(viewsets.ViewSet):
             fields={
                 "decision": serializers.ChoiceField(choices=["PENDING", "CORRECT", "REPLAN", "KEEP"]),
                 "rationale": serializers.CharField(allow_blank=True),
+                "program_archived": serializers.BooleanField(read_only=True),
             },
         )
     )
@@ -113,7 +117,11 @@ class FindingDispositionViewSet(viewsets.ViewSet):
         finding = get_object_or_404(scoped_findings(request.user), pk=pk)
         item = getattr(finding, "disposition", None)
         return response.Response(
-            {"decision": item.decision if item else "PENDING", "rationale": item.rationale if item else ""}
+            {
+                "decision": item.decision if item else "PENDING",
+                "rationale": item.rationale if item else "",
+                "program_archived": archived(finding),
+            }
         )
 
     @extend_schema(
@@ -123,6 +131,7 @@ class FindingDispositionViewSet(viewsets.ViewSet):
                 "decision": serializers.ChoiceField(choices=["CORRECT", "REPLAN", "KEEP"]),
                 "rationale": serializers.CharField(),
                 "title": serializers.CharField(required=False, allow_blank=True),
+                "action": serializers.UUIDField(required=False, allow_null=True),
                 "owner": serializers.IntegerField(required=False, allow_null=True),
                 "due_date": serializers.DateField(required=False, allow_null=True),
             },

@@ -1,7 +1,6 @@
 from django import forms
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
@@ -14,6 +13,7 @@ from compliance.models import (
     BaselineState,
     ControlTest,
     ControlTestRevision,
+    FindingAction,
 )
 from compliance.permissions import (
     can_create_finding_action,
@@ -25,6 +25,7 @@ from compliance.permissions import (
     scoped_findings,
 )
 from compliance.services import dispositions, procedures
+from compliance.view_helpers import login_required
 from governance.forms import FieldlessErrorsMixin
 
 
@@ -100,6 +101,8 @@ def test_revisions(request, pk):
         "grc/test_revisions.html",
         {
             "test": test,
+            "procedure_compatible": bool(procedures.approved_procedure(test)),
+            "reuses": test.reuses.select_related("source_revision", "adopted_by"),
             "form": form,
             "revisions": test.revisions.select_related("author", "reviewer"),
             "reviewers": reviewers,
@@ -109,6 +112,10 @@ def test_revisions(request, pk):
 
 
 class DispositionForm(FieldlessErrorsMixin, forms.Form):
+    action = forms.ModelChoiceField(
+        label=gettext_lazy("Existing action"), queryset=FindingAction.objects.none(), required=False
+    )
+
     decision = forms.ChoiceField(
         label=gettext_lazy("Destination"),
         choices=[
@@ -134,6 +141,7 @@ class DispositionForm(FieldlessErrorsMixin, forms.Form):
         from core.forms import picker_label
         from core.models import CapabilityCode
 
+        self.fields["action"].queryset = finding.actions.exclude(status="CANCELLED")
         # The action is created by create_finding_action, whose owner needs findings create.
         self.fields["owner"].queryset = _active_users_for_program(
             finding.program, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "create"
@@ -261,6 +269,10 @@ def baseline_procedures(request, pk):
         "compliance/baseline_procedures.html",
         {
             "baseline": baseline,
+            "reused_tests": baseline.controls.filter(tests__reuses__isnull=False)
+            .select_related("control")
+            .prefetch_related("tests__approved_revision", "tests__reuses__adopted_by")
+            .distinct(),
             "drafts": drafts,
             "reviews": revisions.filter(state="REVIEW", reviewer=request.user).order_by(
                 "test__program_control__control__code"

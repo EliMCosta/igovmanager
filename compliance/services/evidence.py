@@ -19,6 +19,7 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject
 
+from compliance.lifecycle import program_write
 from compliance.models import (
     CLOSED_ACTION_STATUSES,
     AssessmentState,
@@ -218,6 +219,7 @@ def inspect_evidence_file(upload) -> tuple[str, int, str, str]:
     return name, size, mime, hashlib.sha256(content).hexdigest()
 
 
+@program_write("program")
 @transaction.atomic
 def create_evidence(
     *,
@@ -322,6 +324,7 @@ def reusable_evidence(assessment, *, limit: int = 20):
     )
 
 
+@program_write("assessment")
 @transaction.atomic
 def reuse_evidence(*, actor, assessment, source: EvidenceArtifact) -> EvidenceArtifact:
     """Attach existing program evidence to ``assessment`` without uploading it again."""
@@ -380,6 +383,7 @@ def reuse_evidence(*, actor, assessment, source: EvidenceArtifact) -> EvidenceAr
     return item
 
 
+@program_write("action")
 @transaction.atomic
 def create_action_evidence(
     *,
@@ -435,6 +439,7 @@ def create_action_evidence(
     return item
 
 
+@program_write("evidence")
 @transaction.atomic
 def delete_evidence(*, actor, evidence: EvidenceArtifact) -> None:
     if evidence.finding_action_id:

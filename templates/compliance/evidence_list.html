@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load compliance_lifecycle i18n %}
 {% load igovmanager %}
 {% block title %}{% translate "Evidence" %}{% endblock %}
 {% block content %}
@@ -35,7 +35,7 @@
       {% for item in evidence %}
       <tr>
         <td data-label="{% translate "Evidence" %}">
-          <span><strong>{{ item.title }}</strong><br><small>{{ item.original_name|default:item.url }}</small></span>
+          <span><strong>{{ item.title }}{% if item|program_archived %} <span class="ui-badge ui-tone-secondary">{% translate "Read only — program archived." %}</span>{% endif %}</strong><br><small>{{ item.original_name|default:item.url }}</small></span>
         </td>
         <td data-label="{% translate "Program/control" %}"><span>{{ item.program.code|record_code }}{% if item.assessment %}<br>{{ item.assessment.program_control.control.code|record_code }}{% endif %}</span>
         </td>

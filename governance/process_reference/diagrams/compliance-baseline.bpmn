@@ -30,7 +30,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_prepare" name="Prepare program and draft baseline" calledElement="Process_compliance-baseline-prepare">
-      <bpmn:documentation>Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests come without an approved procedure, and the warning counts the procedures to review again before campaigns.</bpmn:documentation>
+      <bpmn:documentation>Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests reuse approval only within the same program and unchanged captured application context. Other copies remain unapproved, and the warning counts the procedures requiring independent review.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
@@ -88,7 +88,7 @@
       </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_archive" name="Archive a compliance program" calledElement="Process_compliance-baseline-archive">
-      <bpmn:documentation>Archive the program with a reason once no campaign is active. An archived program takes no new revisions, activations, campaigns or exceptions, and the daily jobs skip it.</bpmn:documentation>
+      <bpmn:documentation>Archive the program with a reason, including when work is open. Its own records become read only with their historical states preserved; generated tasks are cancelled and operational queues and jobs exclude it. Consultation and exports remain available. Unit programs remain independent.</bpmn:documentation>
       <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:outgoing>Flow_12</bpmn:outgoing>
     </bpmn:callActivity>
@@ -120,7 +120,7 @@
     <bpmn:participant id="compliance-baseline-prepare__Pool" name="Prepare program and draft baseline" processRef="Process_compliance-baseline-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_compliance-baseline-prepare" isExecutable="false">
-    <bpmn:documentation>Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests come without an approved procedure, and the warning counts the procedures to review again before campaigns.</bpmn:documentation>
+    <bpmn:documentation>Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests reuse approval only within the same program and unchanged captured application context. Other copies remain unapproved, and the warning counts the procedures requiring independent review.</bpmn:documentation>
     <bpmn:laneSet id="compliance-baseline-prepare__LaneSet">
       <bpmn:lane id="compliance-baseline-prepare__Lane_0" name="Program manager">
         <bpmn:flowNodeRef>compliance-baseline-prepare__Event_start</bpmn:flowNodeRef>
@@ -133,7 +133,7 @@
       <bpmn:outgoing>compliance-baseline-prepare__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="compliance-baseline-prepare__Activity_compliance_baseline_prepare_1" name="Prepare program and draft baseline">
-      <bpmn:documentation>Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests come without an approved procedure, and the warning counts the procedures to review again before campaigns.</bpmn:documentation>
+      <bpmn:documentation>Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests reuse approval only within the same program and unchanged captured application context. Other copies remain unapproved, and the warning counts the procedures requiring independent review.</bpmn:documentation>
       <bpmn:incoming>compliance-baseline-prepare__Flow_1</bpmn:incoming>
       <bpmn:outgoing>compliance-baseline-prepare__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -288,7 +288,7 @@
     <bpmn:participant id="compliance-baseline-archive__Pool" name="Archive a compliance program" processRef="Process_compliance-baseline-archive" />
   </bpmn:collaboration>
   <bpmn:process id="Process_compliance-baseline-archive" isExecutable="false">
-    <bpmn:documentation>Archive the program with a reason once no campaign is active. An archived program takes no new revisions, activations, campaigns or exceptions, and the daily jobs skip it.</bpmn:documentation>
+    <bpmn:documentation>Archive the program with a reason, including when work is open. Its own records become read only with their historical states preserved; generated tasks are cancelled and operational queues and jobs exclude it. Consultation and exports remain available. Unit programs remain independent.</bpmn:documentation>
     <bpmn:laneSet id="compliance-baseline-archive__LaneSet">
       <bpmn:lane id="compliance-baseline-archive__Lane_0" name="Program manager">
         <bpmn:flowNodeRef>compliance-baseline-archive__Event_start</bpmn:flowNodeRef>
@@ -296,12 +296,12 @@
         <bpmn:flowNodeRef>compliance-baseline-archive__Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="compliance-baseline-archive__Event_start" name="Program without active campaigns and a reason">
+    <bpmn:startEvent id="compliance-baseline-archive__Event_start" name="Program and archive reason">
       <bpmn:documentation>Program no longer needed</bpmn:documentation>
       <bpmn:outgoing>compliance-baseline-archive__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="compliance-baseline-archive__Activity_compliance_baseline_archive_archive" name="Archive a compliance program">
-      <bpmn:documentation>Archive the program with a reason once no campaign is active. An archived program takes no new revisions, activations, campaigns or exceptions, and the daily jobs skip it.</bpmn:documentation>
+      <bpmn:documentation>Archive the program with a reason, including when work is open. Its own records become read only with their historical states preserved; generated tasks are cancelled and operational queues and jobs exclude it. Consultation and exports remain available. Unit programs remain independent.</bpmn:documentation>
       <bpmn:incoming>compliance-baseline-archive__Flow_1</bpmn:incoming>
       <bpmn:outgoing>compliance-baseline-archive__Flow_2</bpmn:outgoing>
     </bpmn:userTask>

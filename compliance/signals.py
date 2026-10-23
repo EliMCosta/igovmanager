@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from django.core.exceptions import ValidationError
-from django.db.models.signals import m2m_changed
+from django.db.models.signals import m2m_changed, pre_delete
 from django.dispatch import receiver
 from django.utils.translation import gettext
 
@@ -17,6 +17,47 @@ from compliance.models import (
     SCFRiskReference,
     SCFThreatReference,
 )
+
+
+def protect_archived_deletion(sender, instance, **kwargs):
+    from compliance.lifecycle import program_path, writable_programs
+
+    if program_path(sender) is not None and sender._meta.model_name != "compliancereport":
+        with writable_programs(instance):
+            pass
+
+
+@receiver(m2m_changed)
+def protect_archived_relations(sender, instance, action, reverse, model, pk_set, **kwargs):
+    from compliance.lifecycle import program_path, writable_programs
+
+    if action not in {"pre_add", "pre_remove", "pre_clear"}:
+        return
+    if program_path(type(instance)) is not None:
+        with writable_programs(instance):
+            pass
+    if program_path(model) is not None:
+        related = (
+            model.objects.filter(pk__in=pk_set)
+            if pk_set is not None
+            else model.objects.filter(
+                pk__in=sender.objects.filter(
+                    **{
+                        field.name: instance
+                        for field in sender._meta.fields
+                        if field.is_relation and field.related_model is type(instance)
+                    }
+                ).values(
+                    next(
+                        field.attname
+                        for field in sender._meta.fields
+                        if field.is_relation and field.related_model is model
+                    )
+                )
+            )
+        )
+        with writable_programs(*related):
+            pass
 
 
 def _ensure_draft(instance) -> None:
@@ -85,3 +126,18 @@ def protect_portfolio_baseline_relations(sender, instance, action, reverse, pk_s
         controls = controls.filter(**{field: instance})
     for control in controls:
         _ensure_draft(control)
+
+
+# Scope delete listeners to this domain: a global pre_delete listener would disable
+# Django's fast-delete optimization for unrelated applications as well.
+def connect_archive_deletion_guards():
+    from django.apps import apps
+
+    from compliance.lifecycle import program_path
+
+    for model in apps.get_app_config("compliance").get_models():
+        if program_path(model) is not None and model._meta.model_name != "compliancereport":
+            pre_delete.connect(protect_archived_deletion, sender=model)
+
+
+connect_archive_deletion_guards()

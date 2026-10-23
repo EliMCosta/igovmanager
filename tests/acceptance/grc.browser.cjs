@@ -28,7 +28,7 @@ const { chromium, expect } = require('@playwright/test');
       await login(s.reviewerSession);
       await page.reload();
       await page.getByRole('button',{name:'Approving procedure',exact:true}).click();
-      await expect(page.getByRole('heading', {name: `Version ${s.procedureVersion} · Approved`, exact:true})).toBeVisible();
+      await expect(page.getByRole('heading', {name: `Revision ${s.procedureVersion} · Approved`, exact:true})).toBeVisible();
       await login(s.ownerSession);
       await page.goto(s.dispositionURL);
       await page.locator('[name=decision]').selectOption('KEEP');

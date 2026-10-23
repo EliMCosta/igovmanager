@@ -285,8 +285,6 @@ def test_readiness_campaign_cancellation_and_program_archival_complete_the_cycle
     )
     assert campaign.status == CampaignStatus.ACTIVE
 
-    with pytest.raises(ValidationError, match="active campaigns"):
-        archive_program(program, manager, reason="Program closure.")
     with pytest.raises(ValidationError, match="reason"):
         cancel_campaign(campaign, manager, reason="")
     cancel_campaign(
@@ -306,9 +304,9 @@ def test_readiness_campaign_cancellation_and_program_archival_complete_the_cycle
     assert program.status == ProgramStatus.ARCHIVED
     assert program.archived_by == manager
     assert program.archived_at is not None
-    with pytest.raises(ValidationError, match="Filed programs"):
+    with pytest.raises(ValidationError, match="program archived"):
         create_next_baseline(program, release, manager)
-    with pytest.raises(ValidationError, match="Filed programs"):
+    with pytest.raises(ValidationError, match="program archived"):
         prepare_procedures(program)
         start_campaign(
             program=program,
@@ -329,7 +327,7 @@ def test_readiness_campaign_cancellation_and_program_archival_complete_the_cycle
     client.force_login(manager)
     by_manager = f"By {manager.get_full_name() or manager.username}, "
     program_page = client.get(institutional_url(reverse("compliance:program-detail", args=[program.pk])))
-    assert "Program archived." in program_page.content.decode()
+    assert "Read only — program archived." in program_page.content.decode()
     assert by_manager in program_page.content.decode()
     campaign_page = client.get(institutional_url(reverse("compliance:campaign-detail", args=[campaign.pk])))
     assert by_manager in campaign_page.content.decode()

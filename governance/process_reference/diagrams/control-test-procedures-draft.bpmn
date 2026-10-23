@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Prepare test procedures" processRef="Process_control-test-procedures-draft" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-test-procedures-draft" isExecutable="false">
-    <bpmn:documentation>Generate drafts for selected baseline controls without an active test. Imported control questions and evidence requirements are draft material requiring review. Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A test carried over to a new baseline revision has no approved procedure: draft a revision from its copied text and submit it. Create a test for a baseline control from the imported SCF question and maturity criteria, adapted by the team; saving opens its first draft revision.</bpmn:documentation>
+    <bpmn:documentation>Generate drafts for selected baseline controls without an active test. Imported control questions and evidence requirements are draft material requiring review. Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A carried-over test with changed or unverifiable context needs a new draft and independent review. An unchanged context in the same program may reuse the original approval, recorded separately from approval. Create a test for a baseline control from the imported SCF question and maturity criteria, adapted by the team; saving opens its first draft revision.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Program manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -40,7 +40,7 @@
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="Activity_control_test_procedures_draft_draft" name="Author the procedure revision">
-      <bpmn:documentation>Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A test carried over to a new baseline revision has no approved procedure: draft a revision from its copied text and submit it.</bpmn:documentation>
+      <bpmn:documentation>Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A carried-over test with changed or unverifiable context needs a new draft and independent review. An unchanged context in the same program may reuse the original approval, recorded separately from approval.</bpmn:documentation>
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:userTask>

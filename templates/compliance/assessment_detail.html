@@ -1,12 +1,13 @@
 {% extends "management/base.html" %}
-{% load i18n igovmanager %}
+{% load compliance_lifecycle i18n igovmanager %}
 {% load i18n %}{% block title %}{% translate "Evaluation" %} {{ assessment.program_control.control.code }}{% endblock %}{% block content %}
+{% archive_notice assessment %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ assessment.campaign.program.code|record_code }} · {{ assessment.campaign.name }}</span>
     <h1>{{ assessment.program_control.control.code|record_code }} — {{ assessment.program_control.control.title }}</h1>
     <div class="detail-header-meta">
-      <span class="ui-badge ui-tone-{{ assessment.state|status_class }}">{{ assessment.get_state_display }}</span>
+      <span class="ui-badge ui-tone-{{ assessment.state|status_class }}">{{ assessment|archive_status:assessment.get_state_display }}</span>
       <span class="ui-chip">{% translate "Deadline" %} {{ assessment.due_date|date:"SHORT_DATE_FORMAT" }}</span>
     </div>
   </div>
@@ -20,7 +21,7 @@
 <div class="ui-alert ui-alert-warning">
   <strong>{% translate "Complement requested:" %}</strong> {{ assessment.review_notes }}</div>
 {% endif %}
-{% if next_action.step %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}
+{% if next_action.step %}{% if not assessment|program_archived %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}{% endif %}
 
 {% if central_result %}
 <div class="ui-alert ui-alert-info">

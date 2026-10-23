@@ -42,6 +42,14 @@
       <div class="filter-fields">
         {% include "management/_coverage_filter.html" %}
         <div class="filter-field">
+          <label class="ui-label" for="effective-program-archived">{% translate "Programs" %}</label>
+          <select class="ui-select" id="effective-program-archived" name="program_archived">
+            <option value="false"{% if program_archived == 'false' %} selected{% endif %}>{% translate "Not archived" %}</option>
+            <option value="true"{% if program_archived == 'true' %} selected{% endif %}>{% translate "Archived" %}</option>
+            <option value=""{% if not program_archived %} selected{% endif %}>{% translate "All programs" %}</option>
+          </select>
+        </div>
+        <div class="filter-field">
           <label class="ui-label" for="effective-evaluation">{% translate "Evaluation" %}</label>
           <select class="ui-select" id="effective-evaluation" name="evaluation">
           <option value="">{% translate "All" %}</option>{% for value, label in evaluation_choices %}<option value="{{ value }}"{% if evaluation == value %} selected{% endif %}>{{ label }}</option>{% endfor %}

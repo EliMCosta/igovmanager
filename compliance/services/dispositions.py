@@ -4,7 +4,8 @@ from django.urls import reverse
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
-from compliance.models import FindingDisposition
+from compliance.lifecycle import program_write
+from compliance.models import ComplianceFinding, FindingAction, FindingDisposition
 from compliance.permissions import can_create_finding_action, can_manage_program
 from core.review import notify, record_transition
 
@@ -24,6 +25,7 @@ def _pending_task(item, finding):
     )
 
 
+@program_write("finding")
 @transaction.atomic
 def create_pending(finding, actor):
     from work.project_services import lock_graph
@@ -45,6 +47,7 @@ def create_pending(finding, actor):
     return item
 
 
+@program_write("finding")
 def refresh_pending(finding):
     """Hand the open disposition task to the finding's current owner, as only they may decide it."""
     item = FindingDisposition.objects.filter(finding=finding, decision="PENDING").first()
@@ -53,6 +56,7 @@ def refresh_pending(finding):
         item.save(update_fields=["task"])
 
 
+@program_write("finding")
 @transaction.atomic
 def decide_disposition(
     finding, actor, *, decision, rationale, owner=None, due_date=None, title="", action=None
@@ -61,6 +65,7 @@ def decide_disposition(
 
     # Graph before rows and audit, as every compliance write on these records takes them.
     lock_graph()
+    finding = ComplianceFinding.objects.select_for_update().select_related("program").get(pk=finding.pk)
     if not can_create_finding_action(actor, finding):
         raise PermissionDenied
     if decision == "REPLAN" and not can_manage_program(
@@ -74,8 +79,12 @@ def decide_disposition(
     if item.decision != "PENDING" or decision not in {"CORRECT", "REPLAN", "KEEP"} or not rationale.strip():
         raise ValidationError(gettext("Select a destination and justify the pending decision."))
     if decision != "KEEP":
-        if action and action.finding_id != finding.pk:
-            raise ValidationError(gettext("The action must belong to the finding."))
+        if action:
+            action = FindingAction.objects.select_for_update().get(pk=action.pk)
+            if action.finding_id != finding.pk:
+                raise ValidationError(gettext("The action must belong to the finding."))
+            if action.status == "CANCELLED":
+                raise ValidationError(gettext("Select an action that has not been cancelled."))
         if not action:
             if not owner or not due_date or not title.strip():
                 raise ValidationError(gettext("Enter the action, the person responsible and the deadline."))

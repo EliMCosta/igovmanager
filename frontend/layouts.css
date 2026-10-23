@@ -5169,3 +5169,11 @@ a.panel:focus-visible {
 .process-tree-item {
   padding-inline-start: calc(var(--process-depth, 0) * 1.25rem);
 }
+
+/* A journey has two contexts, not twelve tracks whose gaps overflow enlarged text. */
+.compliance-journey-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--gov-space-5);
+}
+.compliance-journey-columns > section { min-width: 0; overflow-wrap: anywhere; }

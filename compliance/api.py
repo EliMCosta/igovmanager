@@ -15,6 +15,8 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
+from compliance.archive_api import ProgramArchiveAPIMixin
+from compliance.journey_serializers import ProgramJourneySerializer
 from compliance.models import (
     AssessmentCampaign,
     AssessmentState,
@@ -173,7 +175,7 @@ def _translate_validation(exc):
     raise ValidationError(exc.messages) from exc
 
 
-class ComplianceViewSetMixin:
+class ComplianceViewSetMixin(ProgramArchiveAPIMixin):
     permission_classes = [ComplianceAccessPermission]
 
 
@@ -236,6 +238,13 @@ class ReferenceSourceViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewS
 
 
 class ProgramViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
+    @extend_schema(responses=ProgramJourneySerializer)
+    @action(detail=True, methods=["get"])
+    def journey(self, request, pk=None):
+        from compliance.services.journey import program_journey
+
+        return Response(program_journey(self.get_object(), request.user))
+
     queryset = ComplianceProgram.objects.all()
     serializer_class = ProgramSerializer
 

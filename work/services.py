@@ -2212,7 +2212,7 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
 
 
 @transaction.atomic
-def close_source_task(*, source_key: str, cancelled: bool = False, actor=None) -> bool:
+def close_source_task(*, source_key: str, cancelled: bool = False, actor=None, reason: str = "") -> bool:
     lock_graph()
     task = Task.objects.select_for_update().filter(source_key=source_key).first()
     if task is None or task.is_terminal:
@@ -2220,7 +2220,7 @@ def close_source_task(*, source_key: str, cancelled: bool = False, actor=None) -
     previous = task.status
     task.status = TaskStatus.CANCELLED if cancelled else TaskStatus.DONE
     task.closed_at = timezone.now()
-    task.status_note = gettext("Closed by the source module.")
+    task.status_note = reason or gettext("Closed by the source module.")
     task.updated_by = actor
     task.full_clean()
     task.save()
@@ -2228,7 +2228,7 @@ def close_source_task(*, source_key: str, cancelled: bool = False, actor=None) -
         task,
         actor,
         "SOURCE_CLOSED",
-        gettext_lazy("Closed by the source module."),
+        reason or gettext_lazy("Closed by the source module."),
         metadata={"from": previous, "to": task.status},
     )
     # A pool task answers every recipient of its request; a personal one, whoever held it.
@@ -2357,7 +2357,12 @@ def _emit_field_deadline_alerts(*, field: str, today) -> int:
     return sent
 
 
+@transaction.atomic
 def emit_deadline_alerts(*, today=None) -> dict[str, int]:
+    from compliance.lifecycle import reconcile_archived_programs
+
+    lock_graph()
+    reconcile_archived_programs()
     today = today or timezone.localdate()
     sent = _emit_field_deadline_alerts(field="due_date", today=today)
     sent += _emit_field_deadline_alerts(field="deadline", today=today)

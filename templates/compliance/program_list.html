@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load compliance_lifecycle i18n %}
 {% load igovmanager %}
 {% block title %}{% translate "Programs and baselines" %}{% endblock %}
 {% block content %}
@@ -43,7 +43,7 @@
           <td data-label="{% translate "Baseline" %}">
             {% if item.current_baseline %}{% translate "Baseline" %} {{ item.current_baseline.revision }} {% translate "· SCF" %} {{ item.current_baseline.release.version }}{% else %}—{% endif %}{% if item.baseline_outdated %} <span class="ui-badge ui-tone-warning">{% translate "Adoption pending" %}</span>{% endif %}
           </td>
-          <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span></td>
+          <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item|archive_status:item.get_status_display }}</span></td>
           <td data-label="{% translate "Actions" %}" class="ui-cell-actions">
             {% if item.user_can_manage %}
               <div class="table-actions">

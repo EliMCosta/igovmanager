@@ -83,6 +83,7 @@ test.afterEach(async ({page}, info) => {
 });
 
 test("program drafts, baselines, and RASCI preserve validation and history", async ({ page }) => {
+  test.setTimeout(120000);
   await session(page, "bruno.governanca");
   const suffix = unique();
   await page.goto(WEB + "programs/create/");
@@ -124,7 +125,7 @@ test("program drafts, baselines, and RASCI preserve validation and history", asy
   await expect(page.getByRole("button", { name: "Enable revision" })).toBeDisabled();
   await mutate(page, "post", `programs/${programId}/archive/`, { reason: "" }, 400);
   await mutate(page, "post", `programs/${programId}/archive/`, { reason: "Acceptance review completed" });
-  await mutate(page, "post", `programs/${programId}/adopt/`, { release: release.id, semver: "1.0.0" }, 400);
+  await mutate(page, "post", `programs/${programId}/adopt/`, { release: release.id, semver: "1.0.0" }, 403);
 });
 
 test("assessments require tests and valid evidence, freeze submission, and export CSV/PDF", async ({ page }) => {

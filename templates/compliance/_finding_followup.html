@@ -1,0 +1,24 @@
+{% load i18n igovmanager %}
+<section class="panel mb-4" aria-labelledby="finding-followup-title">
+  <h2 class="text-base" id="finding-followup-title">{% translate "Correction and outstanding obligations" %}</h2>
+  <dl class="detail-grid">
+    <div><dt>{% translate "Linked risks" %}</dt><dd>{% if followup.risks == 'linked' %}{% translate "Linked" %}{% else %}{% translate "Pending" %}{% endif %}</dd></div>
+    <div><dt>{% translate "Corrective measures decision" %}</dt><dd>{% if followup.disposition == 'decided' %}{% translate "Recorded" %}{% else %}{% translate "Pending" %}{% endif %}</dd></div>
+    <div><dt>{% translate "Actions" %}</dt><dd>{% if followup.actions == 'pending' %}{% translate "Open actions" %}{% else %}{% translate "No open actions" %}{% endif %}</dd></div>
+    <div><dt>{% translate "Correction verification" %}</dt><dd>{% if followup.verification == 'verified' %}{% translate "Correction verified" %}{% elif followup.verification == 'not_verified' %}{% translate "Not verified" %}{% elif followup.verification == 'controls_missing' %}{% translate "Link the related controls" %}{% elif followup.verification_work == 'in_progress' %}{% translate "Reassessment in progress" %}{% else %}{% translate "Awaiting verification" %}{% endif %}</dd></div>
+    <div><dt>{% translate "External response" %}</dt><dd>{% if followup.response == 'sent' %}{% translate "Sent" %}{% elif followup.response == 'pending' %}{% translate "Pending" %}{% else %}{% translate "Not required" %}{% endif %}</dd></div>
+  </dl>
+  <p class="text-sm text-muted">{% translate "Completing actions does not verify correction. Verification does not waive risk linkage or an external response." %}</p>
+</section>
+{% if can_analyze_adjustment %}
+<details class="panel mb-4" id="finding-disposition"{% if followup.risks == 'linked' %} open{% endif %}>
+  <summary id="finding-disposition-title">{% translate "Decide the corrective measures and planning adjustment" %}</summary>
+  <div class="mt-4">
+  <p>{% translate "Use an existing action or define its owner and deadline. Keeping the plan does not accept risk or prove conformity." %}</p>
+  {% module_link "compliance:finding-disposition" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:finding-disposition' finding.pk %}{% endscope_link %}">{% csrf_token %}
+    {% include "management/_form_fields.html" with form=disposition_form %}
+    <button class="ui-button ui-button-primary">{% translate "Record decision" %}</button>
+  </form>{% endmodule_link %}
+  </div>
+</details>
+{% endif %}

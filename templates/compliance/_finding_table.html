@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load compliance_lifecycle i18n %}
 {% load igovmanager %}
 <div data-scroll-region class="panel ui-table-scroll operational-table operational-table--wide">
   <table class="ui-table ui-table-sticky">
@@ -18,7 +18,7 @@
         <tr>
           <td data-label="{{ origin_heading }}">{{ item.source_label }}</td>
           <td>
-            {% module_link "compliance:finding-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:finding-detail' item.pk %}{% endscope_link %}">{{ item.display_title }}</a>{% endmodule_link %}<br><span class="ui-badge ui-tone-{{ item.severity|status_class }}">{{ item.get_severity_display }}</span>
+            {% module_link "compliance:finding-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:finding-detail' item.pk %}{% endscope_link %}">{{ item.display_title }}{% if item|program_archived %} <span class="ui-badge ui-tone-secondary">{% translate "Read only — program archived." %}</span>{% endif %}</a>{% endmodule_link %}<br><span class="ui-badge ui-tone-{{ item.severity|status_class }}">{{ item.get_severity_display }}</span>
           </td>
           <td data-label="{% translate "Owner" %}">{{ item.owner|person_label|default:_("Not allocated") }}</td>
           {% if show_response_due %}
@@ -29,7 +29,7 @@
           </td>
           <td data-label="{% translate "Actions" %}">{% blocktranslate with value0=item.actions_done value1=item.actions_total %}{{ value0 }} of {{ value1 }} done{% endblocktranslate %}{% include "compliance/_finding_verification.html" with state=item.verification %}
           </td>
-          <td data-label="{% translate "Risk recording" %}">{{ item.risk_link_label }}</td>
+          <td data-label="{% translate "Risk recording" %}">{{ item.risk_link_label }}{% if item.followup.pending %}<small class="block">{% translate "Follow-up pending" %}</small>{% else %}<small class="block">{% translate "Follow-up complete" %}</small>{% endif %}</td>
         </tr>
       {% empty %}
         <tr>

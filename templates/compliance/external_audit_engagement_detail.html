@@ -1,14 +1,15 @@
 {% extends "management/base.html" %}
-{% load i18n igovmanager %}
+{% load compliance_lifecycle i18n igovmanager %}
 {% block title %}{{ engagement.reference }}{% endblock %}
 {% block content %}
+{% archive_notice engagement %}
 
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ engagement.program.code|record_code }} {% translate "· independent audit" %}</span>
     <h1>{{ engagement.reference|record_code }} — {{ engagement.title }}</h1>
     <div class="detail-header-meta">
-      <span class="ui-badge ui-tone-{{ engagement.status|status_class }}">{{ engagement.get_status_display }}</span>
+      <span class="ui-badge ui-tone-{{ engagement.status|status_class }}">{{ engagement|archive_status:engagement.get_status_display }}</span>
       <span class="ui-chip">{{ engagement.audit_firm }}</span>
       <span class="ui-chip">{% translate "Started at" %} {{ engagement.starts_on|date:"SHORT_DATE_FORMAT" }}</span>
     </div>
@@ -34,7 +35,7 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<section class="panel mb-4">
+{% if not engagement|program_archived %}<section class="panel mb-4">
   <h2 class="text-base">{% translate "Pending items and people responsible" %} ({{ followups|length }})</h2>
   <p>{% translate "Open the pending item to consult evidence and record the next decision." %}</p>
 <div data-scroll-region class="ui-table-scroll operational-table">
@@ -72,7 +73,7 @@
 </div>
 {% endif %}
 <p class="text-sm mb-0">{% translate "Closing records that the audit requests were handled and answered. Actions are still followed until they finish, and their effectiveness needs later verification." %}</p>
-</section>
+</section>{% endif %}
 <div class="detail-layout">
   <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
     <section class="panel">
@@ -140,7 +141,7 @@
       <td data-label="{% translate "Deadline" %}">
         {% if item.overdue %}<span class="text-danger">{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}{% endif %}
       </td>
-      <td data-label="{% translate "Status" %}">{{ item.get_status_display }}</td>
+      <td data-label="{% translate "Status" %}">{{ item|archive_status:item.get_status_display }}</td>
     </tr>
     {% empty %}
     <tr>

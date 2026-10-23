@@ -1,0 +1,9 @@
+{% load i18n %}
+{% if program.status == 'ARCHIVED' %}
+<div class="ui-alert ui-alert-secondary" role="note">
+  <strong>{% translate "Read only — program archived." %}</strong>
+  <p>{% translate "These records are preserved for consultation and are no longer operational work." %}</p>
+  <p>{{ program.archive_reason }}</p>
+  {% if program.archived_by %}<small>{% blocktranslate with person=program.archived_by.get_full_name|default:program.archived_by.username date=program.archived_at|date:"SHORT_DATETIME_FORMAT" %}By {{ person }}, {{ date }}.{% endblocktranslate %}</small>{% endif %}
+</div>
+{% endif %}

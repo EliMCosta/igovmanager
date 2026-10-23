@@ -979,14 +979,16 @@ def _local_navigation(state: dict[str, object]) -> dict[str, object]:
             secondary = []
         branch_items = {
             "compliance-assessment": "compliance-campaigns",
-            "compliance-external-audit": "compliance-external-audits",
             "compliance-results": "compliance-findings",
+            "compliance-external-audit": "compliance-external-audits",
         }
         primary = [
-            _local_link("compliance-dashboard", active=local_item == "compliance-dashboard"),
+            _local_link(
+                "compliance-dashboard", label=gettext("Overview"), active=local_item == "compliance-dashboard"
+            ),
             _local_link(
                 "compliance-programs",
-                label=gettext("Programs"),
+                label=gettext("Prepare"),
                 active=local_item in programs,
                 mobile_current=local_item in programs and not secondary,
             ),
@@ -996,7 +998,11 @@ def _local_navigation(state: dict[str, object]) -> dict[str, object]:
                 _local_link(
                     key,
                     item_key=item_key,
-                    label=BRANCHES[key],
+                    label={
+                        "compliance-assessment": gettext("Assess"),
+                        "compliance-external-audit": gettext("External audits"),
+                        "compliance-results": gettext("Correct and verify"),
+                    }[key],
                     active=branch == key,
                     mobile_current=branch == key and not secondary,
                 )

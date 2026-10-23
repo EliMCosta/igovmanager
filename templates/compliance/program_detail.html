@@ -1,20 +1,21 @@
 {% extends "management/base.html" %}
-{% load i18n igovmanager semantic_versions %}
+{% load compliance_lifecycle i18n igovmanager semantic_versions %}
 {% block title %}{{ program.code }}{% endblock %}{% block content %}
+{% archive_notice program %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ program.unit|default:_("Organizational program") }}</span>
     <h1>{{ program.code|record_code }} — {{ program.name }}</h1>
     <p class="page-header-description detail-prose">{{ program.description|default:_("No description.") }}</p>
-    <span class="ui-badge {% if program.status == 'ARCHIVED' %}ui-tone-secondary{% elif program.status == 'ACTIVE' %}ui-tone-success{% else %}ui-tone-warning{% endif %}">{{ program.get_status_display }}</span>
+    <span class="ui-badge {% if program.status == 'ARCHIVED' %}ui-tone-secondary{% elif program.status == 'ACTIVE' %}ui-tone-success{% else %}ui-tone-warning{% endif %}">{{ program|archive_status:program.get_status_display }}</span>
   </div>
   <div class="page-header-actions">{% audit_history_link program %}
     {% if can_manage and program.status != 'ARCHIVED' %}{% module_link "compliance:program-edit" hide %}<a class="ui-button ui-button-secondary"
         href="{% scope_link %}{% url 'compliance:program-edit' program.pk %}{% endscope_link %}"
         title="{% translate "Edit" %}"
-        aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}{% if can_create and program.status != 'ARCHIVED' %}{% if draft %}{% module_link "compliance:baseline-detail" hide %}<a class="ui-button ui-button-primary"
-        href="{% scope_link %}{% url 'compliance:baseline-detail' draft.pk %}{% endscope_link %}">{% translate "Open the draft revision" %}</a>{% endmodule_link %}{% else %}{% module_link "compliance:baseline-create" hide %}<a class="ui-button ui-button-primary"
-        href="{% scope_link %}{% url 'compliance:baseline-create' program.pk %}{% endscope_link %}">{% if program.parent %}{% translate "Adopt revision" %}{% else %}{% translate "New revision" %}{% endif %}</a>{% endmodule_link %}{% endif %}{% endif %}{% if can_create and program.current_baseline and program.status != 'ARCHIVED' %}{% module_link "compliance:campaign-create" hide %}<a class="ui-button ui-button-secondary"
+        aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}{% if can_create and program.status != 'ARCHIVED' %}{% if draft %}{% module_link "compliance:baseline-detail" hide %}<a class="ui-button ui-button-secondary"
+        href="{% scope_link %}{% url 'compliance:baseline-detail' draft.pk %}{% endscope_link %}">{% translate "Open the draft revision" %}</a>{% endmodule_link %}{% else %}{% module_link "compliance:baseline-create" hide %}<a class="ui-button ui-button-secondary"
+        href="{% scope_link %}{% url 'compliance:baseline-create' program.pk %}{% endscope_link %}">{% if program.parent %}{% translate "Adopt revision" %}{% else %}{% translate "New revision" %}{% endif %}</a>{% endmodule_link %}{% endif %}{% endif %}{% if can_create and journey.operation.can_assess %}{% module_link "compliance:campaign-create" hide %}<a class="ui-button ui-button-secondary"
         href="{% scope_link %}{% url 'compliance:campaign-create' program.pk %}{% endscope_link %}">{% translate "New campaign" %}</a>{% endmodule_link %}{% endif %}
     <div data-action-menu="{% translate "More program actions" %}">
       {% if can_register_external_report and program.status != 'ARCHIVED' %}{% module_link "compliance:external-audit-engagement-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:external-audit-engagement-create' program.pk %}{% endscope_link %}">{% translate "New external audit" %}</a>{% endmodule_link %}{% endif %}{% if can_export and program.current_baseline %}{% module_link "compliance:report-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:report-request' program.pk %}{% endscope_link %}">{% translate "Export results" %}</a>{% endmodule_link %}{% endif %}
@@ -22,15 +23,10 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-{% if next_action %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}
+{% include "compliance/_program_journey.html" %}
 {% if program.baseline_outdated %}
 <div class="ui-alert ui-alert-warning">
   <strong>{% translate "Adoption pending." %}</strong> {% translate "The organizational review has changed. Create a review to analyze diff, resolve assignments/exceptions, and explicitly activate it." %}</div>
-{% endif %}
-{% if program.status == 'ARCHIVED' %}
-<div class="ui-alert ui-alert-secondary">
-  <strong>{% translate "Program archived." %}</strong> {{ program.archive_reason }}{% if program.archived_by %}<br><small>{% blocktranslate with person=program.archived_by.get_full_name|default:program.archived_by.username date=program.archived_at|date:"SHORT_DATETIME_FORMAT" %}By {{ person }}, {{ date }}.{% endblocktranslate %}</small>{% endif %}
-</div>
 {% endif %}
 <div class="detail-layout">
   <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
@@ -71,7 +67,7 @@
                   {% if item.parent_revision %}r{{ item.parent_revision.revision }}{% else %}—{% endif %}
                 </td>
                 <td data-label="{% translate "Controls" %}" class="ui-cell-numeric">{{ item.controls.count }}</td>
-                <td data-label="{% translate "Status" %}">{{ item.get_state_display }}</td>
+                <td data-label="{% translate "Status" %}">{{ item|archive_status:item.get_state_display }}</td>
               </tr>
               {% empty %}
               <tr>
@@ -90,7 +86,7 @@
       <div class="detail-section mt-3">
       {% for item in exceptions %}
       <div class="detail-section" id="exception-{{ item.pk }}">
-        <strong>{{ item.program_control.control.code|record_code }}</strong> · {% if item.status == 'REJECTED' or item.status == 'REVOKED' %}{% blocktranslate with status=item.get_status_display date=item.decided_at|date:"SHORT_DATE_FORMAT" %}{{ status }} on {{ date }}{% endblocktranslate %}{% else %}{{ item.get_status_display }} {% translate "up to" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}{% endif %}
+        <strong>{{ item.program_control.control.code|record_code }}</strong> · {% if item.status == 'REJECTED' or item.status == 'REVOKED' %}{% blocktranslate with status=item.get_status_display date=item.decided_at|date:"SHORT_DATE_FORMAT" %}{{ status }} on {{ date }}{% endblocktranslate %}{% else %}{{ item|archive_status:item.get_status_display }} {% translate "up to" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}{% endif %}
         {% include "compliance/_exception_renewal.html" %}
         <small class="block">{% translate "Requested by" %} {{ item.requested_by|person_label }} · {{ item.requested_at|date:"SHORT_DATE_FORMAT" }}</small><details class="text-sm mt-1"{% if item.status == 'REQUESTED' %} open{% endif %}>
           <summary>{% translate "Justification and compensation" %}</summary>
@@ -123,18 +119,19 @@
       {% empty %}{% include "management/_empty_state.html" with title=_("No exceptions.") variant="compact" %}{% endfor %}
       </div>
     </details>
-    {% if program.status != 'ARCHIVED' and can_manage %}
+    {% if can_archive %}
     <section class="panel">
       <div class="panel-heading">
         <div>
           <h2 class="text-base mb-1">{% translate "Close program" %}</h2>
-          <p class="text-sm text-muted mb-0">{% translate "Archiving blocks new reviews and campaigns and preserves the entire history." %}</p>
+          <p class="text-sm text-muted mb-0">{% translate "Archiving freezes this program and its records for consultation, preserving their last status. Unit programs remain independent." %}</p>
         </div>
         <span class="ui-badge {% if active_campaign_count %}ui-tone-warning{% else %}ui-tone-success{% endif %}">{% if active_campaign_count %}{{ active_campaign_count }} {% blocktranslate count count=active_campaign_count %}active campaign{% plural %}active campaigns{% endblocktranslate %}{% else %}{% translate "No active campaigns" %}{% endif %}</span>
       </div>
-      <details class="sensitive-action" {% if active_campaign_count %}aria-disabled="true"{% endif %}>
-        <summary class="ui-button ui-button-destructive {% if active_campaign_count %}disabled{% endif %}">{% translate "Archive program" %}</summary>
-        {% if not active_campaign_count %}{% module_link "compliance:program-archive" hide %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'compliance:program-archive' program.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="program-archive-reason">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label><textarea class="ui-input" id="program-archive-reason" name="reason" rows="3" required></textarea><button class="ui-button ui-button-danger ui-button-small mt-4" data-confirm="{% translate "The program will no longer accept new cycles." %}">{% translate "Confirm archive" %}</button></form>{% endmodule_link %}{% endif %}
+      <details class="sensitive-action">
+        <summary class="ui-button ui-button-destructive">{% translate "Archive program" %}</summary>
+        <ul class="mt-4">{% for label, count in archive_impact %}{% if count %}<li>{{ label }}: {{ count }}</li>{% endif %}{% endfor %}</ul>
+        {% module_link "compliance:program-archive" hide %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'compliance:program-archive' program.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="program-archive-reason">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label><textarea class="ui-input" id="program-archive-reason" name="reason" rows="3" required></textarea><button class="ui-button ui-button-danger ui-button-small mt-4" data-confirm="{% translate "The program and its records will become read only. Their historical status will be preserved." %}">{% translate "Confirm archive" %}</button></form>{% endmodule_link %}
       </details>
     </section>
     {% endif %}

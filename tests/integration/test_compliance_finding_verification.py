@@ -48,14 +48,10 @@ def test_later_assessment_verifies_a_finding(client, catalog_factory, user_facto
     client.force_login(manager)
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
     assert page.context["verification"]["state"] == state
-    # A verified correction ends the work; otherwise, without a responsible, assigning one is next.
+    # Verification does not waive the owner's administrative obligations.
     action = page.context["next_action"]
     assert b'class="workflow-stepper"' in page.content
-    if state == "verified":
-        assert action["action"].startswith("Correction verified on") and action["step"] == 5
-        assert not action["responsible"]
-    else:
-        assert action["step"] == 1
+    assert action["step"] == 1
 
 
 def test_not_applicable_does_not_verify(catalog_factory, user_factory, unit):
@@ -88,11 +84,9 @@ def test_verified_finding_offers_no_extension_triage_or_deadline_change(
     _later_assessment(manager, first, "CONFORMS")
     client.force_login(manager)
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk])).text
-    for name in ("compliance:finding-deadline-extension-request", "compliance:finding-link-risks"):
-        assert reverse(name, args=[finding.pk]) not in page
-    reason = (
-        "The correction of this finding is verified: its deadlines, risks and extensions no longer change."
-    )
+    assert reverse("compliance:finding-deadline-extension-request", args=[finding.pk]) not in page
+    assert reverse("compliance:finding-link-risks", args=[finding.pk]) in page
+    reason = "The correction of this finding is verified: its remediation deadline no longer changes; outstanding administrative work remains actionable."
     assert reason in page
     with pytest.raises(ValidationError, match="is verified"):
         request_deadline_extension(
@@ -102,8 +96,8 @@ def test_verified_finding_offers_no_extension_triage_or_deadline_change(
             requested_due_date=due + timedelta(days=5),
             justification="x",
         )
-    with pytest.raises(ValidationError, match="is verified"):
-        set_finding_risks(finding, manager, [create_risk(unit, manager)])
+    set_finding_risks(finding, manager, [create_risk(unit, manager)])
+    assert finding.risks.exists()
     # The edit page stays for owner and severity; the deadlines are frozen with the reason.
     deadline = client.get(reverse("compliance:finding-edit", args=[finding.pk])).context["form"][
         "remediation_due_date"
@@ -164,11 +158,9 @@ def test_verified_external_finding_keeps_its_unsent_reply_open(client, catalog_f
     assert [kind for kind, _ in page.context["deadline_extension_form"].fields["kind"].choices] == [
         "RESPONSE"
     ]
-    assert reverse("compliance:finding-link-risks", args=[finding.pk]) not in page.text
-    # Triage is closed by the verification: no invitation to link risks, no "pending" state.
-    assert gettext("Triage closed by verification") in page.text
-    assert gettext("Screening pending") not in page.text
-    assert gettext("Create or link the risks the finding exposes") not in page.text
+    assert reverse("compliance:finding-link-risks", args=[finding.pk]) in page.text
+    assert gettext("Triage closed by verification") not in page.text
+    assert page.context["followup"]["risks"] == "pending"
     assert client.get(reverse("compliance:finding-edit", args=[finding.pk])).status_code == 200
     request_deadline_extension(
         finding, manager, kind="RESPONSE", requested_due_date=today + timedelta(days=15), justification="x"
@@ -181,8 +173,8 @@ def test_verified_external_finding_keeps_its_unsent_reply_open(client, catalog_f
             requested_due_date=today + timedelta(days=40),
             justification="x",
         )
-    with pytest.raises(ValidationError, match="is verified"):
-        set_finding_risks(finding, manager, [create_risk(unit, manager)])
+    set_finding_risks(finding, manager, [create_risk(unit, manager)])
+    assert finding.risks.exists()
 
 
 def test_verified_unowned_finding_still_takes_its_owner(client, catalog_factory, user_factory, unit):
@@ -281,7 +273,7 @@ def test_verified_finding_still_lists_the_dispatch_and_hides_the_frozen_triage_t
     client.force_login(manager)
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
     assert page.context["next_action"]["can_act"] and "#finding-response" in page.text
-    assert "Link with pending risk" not in page.text
+    assert "Link with pending risk" in page.text
 
 
 @pytest.mark.locale("en")
@@ -302,7 +294,10 @@ def test_external_finding_without_controls_asks_to_link_them_and_hides_assessmen
         due_date=timezone.localdate(),
         status=FindingActionStatus.COMPLETED,
     )
-    ComplianceFinding.objects.filter(pk=finding.pk).update(risk_disposition="LINKED")
+    from tests.support.risk_governance import create_risk
+
+    finding.risks.add(create_risk(unit, manager))
+    FindingDisposition.objects.create(finding=finding, decision="KEEP", rationale="No planning change")
     client.force_login(manager)
     url = reverse("compliance:finding-detail", args=[finding.pk])
     page = client.get(url)
@@ -316,7 +311,7 @@ def test_external_finding_without_controls_asks_to_link_them_and_hides_assessmen
 
     finding.related_controls.add(first.program_control.control)
     page = client.get(url)
-    assert "Analyze control adjustment" in page.text
+    assert "Analyze control adjustment" not in page.text
     assert page.context["next_action"]["action"] == "Verify the remediation in a new control assessment"
 
     create_pending(finding, manager)

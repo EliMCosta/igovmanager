@@ -5,6 +5,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
+from compliance.lifecycle import program_write
 from compliance.models import BaselineRevision, BaselineState, ControlTest, ControlTestRevision
 from compliance.permissions import can_manage_program, can_review_program
 from core.models import NotificationSeverity
@@ -13,6 +14,113 @@ from core.review import notify, record_transition, request_subject, settle_reque
 CONTENT = ("name", "objective", "procedure", "expected_result")
 
 
+def approval_context(test, *, content=None):
+    """Versioned, conservative application scope; no baseline IDs or operational dates."""
+    import json
+
+    item = test.program_control
+    return {
+        "version": 1,
+        "program": str(item.baseline.program_id),
+        "unit": str(item.baseline.program.unit_id or ""),
+        "release": str(item.baseline.release_id),
+        "control": str(item.control_id),
+        "control_hash": item.control.content_hash,
+        "content": {field: getattr(content or test, field) for field in CONTENT},
+        "configuration": {
+            field: getattr(item, field)
+            for field in (
+                "classification",
+                "local_title",
+                "implementation_guidance",
+                "execution_mode",
+                "target_maturity",
+                "cadence",
+                "owner_id",
+                "inherited",
+            )
+        },
+        "origins": sorted(
+            [
+                {key: value for key, value in origin.items() if key not in {"direct_id", "requirement_id"}}
+                for origin in item.origins
+            ],
+            key=lambda value: json.dumps(value, sort_keys=True),
+        ),
+        "rasci": sorted((str(row.user_id), row.responsibility) for row in item.responsibilities.all()),
+        "executor": str(test.default_executor_id or ""),
+        "resources": {
+            field: sorted(str(row.pk) for row in getattr(item, field).all())
+            for field in (
+                "services",
+                "processes",
+                "contracts",
+                "products",
+                "applications",
+                "configuration_items",
+            )
+        },
+    }
+
+
+def approved_procedure(test):
+    revision = test.approved_revision
+    if not test.active or not revision or revision.state != "APPROVED":
+        return None
+    # Existing procedures retain their original approval. Cross-test reuse always checks context.
+    if revision.test_id != test.pk:
+        import json
+
+        current = json.loads(json.dumps(approval_context(test)))
+        if not revision.approval_context or current != revision.approval_context:
+            return None
+        if not any(
+            row.source_revision_id == revision.pk and row.context == current for row in test.reuses.all()
+        ):
+            return None
+    return revision
+
+
+def approved_tests(item):
+    return [test for test in item.tests.all() if test.active and approved_procedure(test)]
+
+
+@program_write("test")
+@transaction.atomic
+def reuse_procedure(test, source, actor):
+    import json
+
+    from compliance.models import ProcedureReuse
+
+    test = (
+        ControlTest.objects.select_for_update()
+        .select_related("program_control__baseline__program")
+        .get(pk=test.pk)
+    )
+    if not can_manage_program(actor, test.program_control.baseline.program, action="create"):
+        raise PermissionDenied
+    revision = approved_procedure(source)
+    current = json.loads(json.dumps(approval_context(test)))
+    if not revision or not revision.approval_context or current != revision.approval_context:
+        return False
+    if test.approved_revision_id and test.approved_revision_id != revision.pk:
+        return False
+    reuse, created = ProcedureReuse.objects.get_or_create(
+        test=test, source_revision=revision, defaults={"context": current, "adopted_by": actor}
+    )
+    test.approved_revision = revision
+    test.save(update_fields=["approved_revision"])
+    if created:
+        record_transition(
+            test,
+            actor,
+            "PROCEDURE_REUSED",
+            metadata={"source_revision": str(revision.pk), "reuse": str(reuse.pk)},
+        )
+    return True
+
+
+@program_write("test")
 @transaction.atomic
 def draft_revision(test, actor, *, semver=None, **changes):
     test = (
@@ -50,6 +158,7 @@ def draft_revision(test, actor, *, semver=None, **changes):
     )
 
 
+@program_write("revision")
 @transaction.atomic
 def submit_revision(revision, actor, reviewer):
     revision = (
@@ -97,6 +206,7 @@ def submit_revision(revision, actor, reviewer):
     return revision
 
 
+@program_write("revision")
 @transaction.atomic
 def review_revision(revision, actor, *, approve, notes=""):
     revision = (
@@ -120,6 +230,7 @@ def review_revision(revision, actor, *, approve, notes=""):
     revision.state, revision.notes = ("APPROVED" if approve else "RETURNED"), notes
     if approve:
         revision.approved_at = timezone.now()
+        revision.approval_context = approval_context(revision.test, content=revision)
     revision.save()
     if approve:
         ControlTest.objects.filter(pk=revision.test_id).update(
@@ -142,8 +253,8 @@ def review_revision(revision, actor, *, approve, notes=""):
 
 
 def test_snapshot(test):
-    revision = test.approved_revision
-    if not test.active or not revision or revision.state != "APPROVED":
+    revision = approved_procedure(test)
+    if not revision:
         raise ValidationError(
             gettext("The test needs an approved procedure before it is used in a new assessment.")
         )
@@ -186,6 +297,7 @@ def controls_without_active_test(baseline):
     return items
 
 
+@program_write("baseline")
 @transaction.atomic
 def generate_draft_procedures(baseline, actor, *, domains=None) -> list[ControlTest]:
     """Create a draft procedure from SCF for every baseline control without an active test."""

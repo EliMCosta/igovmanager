@@ -50,7 +50,7 @@ th { background: #e9f3f1; text-align: left; } .hash { font-family: monospace; fo
 <td>{{ item.baseline_revision }}</td>
 <td>{{ item.title }}</td>
 <td>{{ item.severity_label }}</td>
-<td>{{ item.risk_link }}</td>
+<td>{{ item.risk_link }}{% if item.followup %}<br>{% translate "Correction verification" %}: {% if item.followup.verification == "verified" %}{% translate "Correction verified" %}{% elif item.followup.verification == "not_verified" %}{% translate "Not verified" %}{% else %}{% translate "Awaiting verification" %}{% endif %}<br>{% translate "Corrective measures decision" %}: {% if item.followup.disposition == "decided" %}{% translate "Recorded" %}{% else %}{% translate "Pending" %}{% endif %}{% endif %}</td>
 <td>{{ item.owner }}</td>
 <td>{{ item.response_due_date|localized_date }}</td>
 <td>{{ item.latest_response_status }}</td>

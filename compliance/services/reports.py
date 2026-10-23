@@ -137,6 +137,9 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
     )
     if report.campaign_id:
         finding_queryset = finding_queryset.filter(assessment__campaign=report.campaign)
+    from compliance.services.followup import finding_followup, with_followup
+
+    finding_queryset = with_followup(finding_queryset)
     findings = [
         {
             "id": str(finding.pk),
@@ -155,6 +158,7 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
             "severity": finding.severity,
             "severity_label": finding.get_severity_display(),
             "risk_link": _risk_link(finding),
+            "followup": finding_followup(finding),
             "owner": person_label(finding.owner) if finding.owner else "",
             "response_due_date": (finding.response_due_date.isoformat() if finding.response_due_date else ""),
             "remediation_due_date": (
@@ -269,6 +273,8 @@ def _csv_content(snapshot: dict) -> bytes:
             gettext("Finding deadline"),
             gettext("Actions"),
             gettext("Linked risks"),
+            gettext("Correction verification"),
+            gettext("Corrective measures decision"),
         ]
     )
     for item in snapshot["findings"]:
@@ -287,6 +293,8 @@ def _csv_content(snapshot: dict) -> bytes:
                 item["remediation_due_date"],
                 item["remediation_plan"],
                 ", ".join(item["risks"]),
+                item.get("followup", {}).get("verification", ""),
+                item.get("followup", {}).get("disposition", ""),
             ]
         )
     writer.writerow([])

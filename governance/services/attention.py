@@ -315,6 +315,8 @@ def _finding_priority_details(item, *, today: date) -> tuple[str, int, date | No
         if due_date < today:
             return gettext("%(kind)s overdue") % {"kind": kind}, 0, due_date
         return item.get_severity_display(), 1, due_date
+    if getattr(item, "followup_has_risks", False) and not getattr(item, "followup_has_controls", True):
+        return gettext("Link controls"), 1, None
     return gettext("Link risks"), 1, None
 
 

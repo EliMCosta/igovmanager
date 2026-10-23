@@ -92,6 +92,12 @@ def finish_task(instance, *, cancelled=False, actor=None) -> bool:
 
 def close_stale() -> int:
     """Close open grc-pending tasks whose source row is gone or left its PENDING states."""
+    from compliance.lifecycle import reconcile_archived_programs
+
+    reconcile_archived_programs()
+    from compliance.services.followup import reconcile_verification_tasks
+
+    reconcile_verification_tasks()
     closed = 0
     for source_type, open_states in PENDING.items():
         tasks = list(

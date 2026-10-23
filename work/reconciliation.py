@@ -120,7 +120,13 @@ def _sync_automatic_followers(task: Task, follower_ids: set[int], previous_ids: 
 
 
 @unit_tree_scope()
+@transaction.atomic
 def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, int]:
+    from compliance.lifecycle import reconcile_archived_programs
+    from work.project_services import lock_graph
+
+    lock_graph()
+    reconcile_archived_programs()
     # Load the organization profile once, and build every row in its language: the stored title,
     # source status and labels then stay the same whichever reader's request runs the sync.
     with organization_locale():

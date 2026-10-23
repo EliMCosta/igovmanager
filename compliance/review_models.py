@@ -3,12 +3,14 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext, gettext_lazy
 
+from compliance.lifecycle import program_write
 from core.models import TimeStampedUUIDModel
 from core.semver import BusinessVersionMixin, version_field
 from core.semver import constraints as semver_constraints
 
 
 class ControlTestRevision(BusinessVersionMixin, TimeStampedUUIDModel):
+    approval_context = models.JSONField(default=dict, blank=True)
     semver = version_field()
     semver_scope = ("test_id",)
 
@@ -60,6 +62,7 @@ class ControlTestRevision(BusinessVersionMixin, TimeStampedUUIDModel):
             models.UniqueConstraint(fields=["test", "version"], name="unique_control_test_revision")
         ] + semver_constraints("controltest", ["test"])
 
+    @program_write("self")
     def save(self, *args, **kwargs):
         if not self._state.adding:
             old = type(self).objects.get(pk=self.pk)
@@ -81,8 +84,43 @@ class ControlTestRevision(BusinessVersionMixin, TimeStampedUUIDModel):
                 raise ValidationError(gettext("The procedure submitted is immutable."))
         super().save(*args, **kwargs)
 
+    @program_write("self")
     def delete(self, *args, **kwargs):
         raise ValidationError(gettext("Preserve procedure history."))
+
+
+class ProcedureReuseQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise ValidationError(gettext("Preserve procedure reuse history."))
+
+    def delete(self):
+        raise ValidationError(gettext("Preserve procedure reuse history."))
+
+
+class ProcedureReuse(TimeStampedUUIDModel):
+    """An adoption is provenance, never a second approval."""
+
+    test = models.ForeignKey("compliance.ControlTest", on_delete=models.PROTECT, related_name="reuses")
+    source_revision = models.ForeignKey(ControlTestRevision, on_delete=models.PROTECT, related_name="reuses")
+    context = models.JSONField()
+    adopted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    objects = ProcedureReuseQuerySet.as_manager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["test", "source_revision"], name="unique_procedure_reuse")
+        ]
+
+    @program_write("self")
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError(gettext("Preserve procedure reuse history."))
+        if self.source_revision.state != "APPROVED" or self.context != self.source_revision.approval_context:
+            raise ValidationError(gettext("A reuse requires the original approved context."))
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(gettext("Preserve procedure reuse history."))
 
 
 class FindingDisposition(TimeStampedUUIDModel):
@@ -125,6 +163,7 @@ class FindingDisposition(TimeStampedUUIDModel):
         "work.Task", on_delete=models.PROTECT, null=True, blank=True, verbose_name=gettext_lazy("Task")
     )
 
+    @program_write("self")
     def save(self, *args, **kwargs):
         if (
             not self._state.adding
@@ -136,3 +175,7 @@ class FindingDisposition(TimeStampedUUIDModel):
     class Meta:
         verbose_name = gettext_lazy("Finding disposition")
         verbose_name_plural = gettext_lazy("Finding dispositions")
+
+    @program_write("self")
+    def delete(self, *args, **kwargs):
+        return super().delete(*args, **kwargs)

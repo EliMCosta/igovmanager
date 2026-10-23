@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n igovmanager %}
+{% load compliance_lifecycle i18n igovmanager %}
 {% block title %}{% translate "Audit reports" %}{% endblock %}
 {% block content %}
 
@@ -35,7 +35,7 @@
 {% for item in reports %}
 <tr>
   <td>
-    {% module_link "compliance:external-report-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:external-report-detail' item.pk %}{% endscope_link %}">{{ item.reference|record_code }} — {{ item.title }}</a>{% endmodule_link %}
+    {% module_link "compliance:external-report-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:external-report-detail' item.pk %}{% endscope_link %}">{{ item.reference|record_code }} — {{ item.title }}{% if item|program_archived %} <span class="ui-badge ui-tone-secondary">{% translate "Read only — program archived." %}</span>{% endif %}</a>{% endmodule_link %}
   </td>
   <td data-label="{% translate "Audit/campaign" %}">
     {% module_link "compliance:external-audit-engagement-detail" %}<a href="{% scope_link %}{% url 'compliance:external-audit-engagement-detail' item.engagement_id %}{% endscope_link %}">{{ item.engagement.reference|record_code }}</a>{% endmodule_link %}

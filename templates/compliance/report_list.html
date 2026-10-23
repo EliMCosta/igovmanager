@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load compliance_lifecycle i18n %}
 {% load igovmanager %}
 {% block title %}{% translate "Compliance reports" %}{% endblock %}
 {% block content %}
@@ -42,7 +42,7 @@
         <td data-label="{% translate "Program" %}">{{ item.program.code|record_code }}</td>
         <td data-label="{% translate "Campaign" %}">{{ item.campaign.name|default:_("All approved results") }}</td>
         <td data-label="{% translate "Format" %}">{{ item.format }}</td>
-        <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span></td>
+        <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item|archive_status:item.get_status_display }}</span></td>
         <td data-label="{% translate "Requested by" %}">{{ item.requested_by|person_label }}</td>
         <td data-label="{% translate "Date" %}" class="ui-cell-numeric">{{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
         <td data-label="{% translate "Actions" %}" class="ui-cell-actions">

@@ -10,15 +10,14 @@ from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.translation import gettext, gettext_lazy, ngettext
+from django.utils.translation import gettext, gettext_lazy
 
+from compliance.lifecycle import program_write
 from compliance.models import (
-    AssessmentCampaign,
     BaselineDirectControl,
     BaselineRequirementSnapshot,
     BaselineRevision,
     BaselineState,
-    CampaignStatus,
     ComplianceProgram,
     ControlCadence,
     ControlException,
@@ -49,6 +48,7 @@ def _merge_requirement(target: dict, *, classification: str, origin: dict, inher
     target["inherited"] = target["inherited"] or inherited
 
 
+@program_write("baseline")
 @transaction.atomic
 def add_normative_requirement(
     baseline: BaselineRevision,
@@ -99,6 +99,7 @@ def add_normative_requirement(
     return snapshot
 
 
+@program_write("baseline")
 @transaction.atomic
 def rebuild_baseline_controls(baseline: BaselineRevision) -> list[ProgramControl]:
     baseline = (
@@ -282,6 +283,7 @@ def baseline_default_changes(
     return changes
 
 
+@program_write("baseline")
 def apply_baseline_defaults(
     baseline: BaselineRevision,
     actor,
@@ -566,6 +568,7 @@ def schedulable_controls(baseline: BaselineRevision):
     return items
 
 
+@program_write("baseline")
 @transaction.atomic
 def schedule_baseline_controls(
     baseline: BaselineRevision,
@@ -609,6 +612,7 @@ def schedule_baseline_controls(
     return len(items)
 
 
+@program_write("baseline")
 @transaction.atomic
 def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
     lock_graph()
@@ -791,12 +795,6 @@ def archive_program(
         raise ValidationError(gettext("The user cannot archive this program."))
     if program.status == ProgramStatus.ARCHIVED:
         raise ValidationError(gettext("The program's already on file."))
-    active_campaigns = AssessmentCampaign.objects.select_for_update(of=("self",)).filter(
-        program=program,
-        status=CampaignStatus.ACTIVE,
-    )
-    if active_campaigns.exists():
-        raise ValidationError(gettext("Cancel or complete active campaigns before archiving the program."))
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Provide a reason for archiving the program."))
@@ -820,9 +818,13 @@ def archive_program(
         actor=actor,
         after={"status": ProgramStatus.ARCHIVED, "reason": reason},
     )
+    from compliance.lifecycle import reconcile_archived_programs
+
+    reconcile_archived_programs(program, actor=actor)
     return program
 
 
+@program_write("baseline")
 @transaction.atomic
 def discard_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
     """Retire a draft that will never be activated (e.g. its adopted organizational revision was
@@ -852,6 +854,7 @@ def _mapped_control(release, code: str):
     return release.controls.filter(code=code).first()
 
 
+@program_write("program")
 @transaction.atomic
 def create_next_baseline(
     program: ComplianceProgram,
@@ -1005,30 +1008,31 @@ def create_next_baseline(
             item.control.code: list(item.tests.all())
             for item in test_source.controls.select_related("control").prefetch_related("tests")
         }
-        copied_tests = []
-        for item in baseline.controls.select_related("control"):
-            copied_tests.extend(
-                ControlTest(
+        from compliance.services.procedures import reuse_procedure
+
+        needs_review = 0
+        for item in baseline.controls.select_related("control", "baseline__program"):
+            for source_test in source_tests.get(item.control.code, []):
+                test = ControlTest.objects.create(
                     program_control=item,
-                    name=test.name,
-                    objective=test.objective,
-                    procedure=test.procedure,
-                    expected_result=test.expected_result,
-                    default_executor=test.default_executor,
-                    active=test.active,
-                    sort_order=test.sort_order,
+                    **{
+                        field: getattr(source_test, field)
+                        for field in (
+                            "name",
+                            "objective",
+                            "procedure",
+                            "expected_result",
+                            "default_executor",
+                            "active",
+                            "sort_order",
+                        )
+                    },
                 )
-                for test in source_tests.get(item.control.code, [])
-            )
-        ControlTest.objects.bulk_create(copied_tests, batch_size=1000)
-        if copied_tests:
-            # A procedure is approved for its own test: the copies are reviewed again before assessment.
+                if not reuse_procedure(test, source_test, actor):
+                    needs_review += 1
+        if needs_review:
             warnings.append(
-                ngettext(
-                    "{value0} carried-over test needs its procedure reviewed again before campaigns.",
-                    "{value0} carried-over tests need their procedure reviewed again before campaigns.",
-                    len(copied_tests),
-                ).format(value0=len(copied_tests))
+                gettext("Procedures requiring independent review: {count}.").format(count=needs_review)
             )
     return baseline, warnings
 

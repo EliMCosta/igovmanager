@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
+from compliance.lifecycle import archived, program_write
 from compliance.models import (
     CLOSED_ACTION_STATUSES,
     AssessmentState,
@@ -89,6 +90,7 @@ def sync_owner_task(finding: ComplianceFinding, actor) -> None:
     )
 
 
+@program_write("finding")
 @transaction.atomic
 def set_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFinding:
     from work.project_services import lock_graph
@@ -100,8 +102,6 @@ def set_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFin
     )
     if not can_edit_finding(actor, finding):
         raise ValidationError(gettext("The user cannot link risks to this finding."))
-    if settled := finding_settled(finding):
-        raise ValidationError(settled)
     risks = list(risks)
     if not risks:
         raise ValidationError(gettext("Create or link at least one risk in the central risk record."))
@@ -156,6 +156,7 @@ def link_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFi
     return finding
 
 
+@program_write("engagement")
 @transaction.atomic
 def create_external_audit_report(
     *,
@@ -206,6 +207,7 @@ def create_external_audit_report(
     return report
 
 
+@program_write("report")
 @transaction.atomic
 def create_external_finding(
     *,
@@ -276,6 +278,7 @@ def create_external_finding(
     return finding
 
 
+@program_write("finding")
 @transaction.atomic
 def create_finding_action(
     *,
@@ -321,6 +324,7 @@ def create_finding_action(
     return action
 
 
+@program_write("finding")
 @transaction.atomic
 def reassign_finding(finding: ComplianceFinding, actor, owner, *, reason: str) -> ComplianceFinding:
     from work.project_services import lock_graph
@@ -374,6 +378,7 @@ def announce_finding_owner(finding: ComplianceFinding, actor, previous_id, *, re
     )
 
 
+@program_write("action")
 @transaction.atomic
 def reassign_finding_action(action: FindingAction, actor, owner, *, reason: str) -> FindingAction:
     from work.project_services import lock_graph
@@ -410,6 +415,7 @@ def reassign_finding_action(action: FindingAction, actor, owner, *, reason: str)
     return action
 
 
+@program_write("action")
 @transaction.atomic
 def edit_finding_action(
     action: FindingAction,
@@ -446,6 +452,7 @@ def edit_finding_action(
     return action
 
 
+@program_write("action")
 @transaction.atomic
 def cancel_finding_action(action: FindingAction, actor, *, reason: str) -> FindingAction:
     from work.project_services import lock_graph
@@ -470,6 +477,7 @@ def cancel_finding_action(action: FindingAction, actor, *, reason: str) -> Findi
     return action
 
 
+@program_write("action")
 @transaction.atomic
 def transition_finding_action(
     action: FindingAction,
@@ -513,6 +521,7 @@ def transition_finding_action(
     return action
 
 
+@program_write("finding")
 @transaction.atomic
 def submit_finding_response(
     finding: ComplianceFinding, actor, *, response_text: str, semver: str | None = None
@@ -574,6 +583,7 @@ def submit_finding_response(
     return response
 
 
+@program_write("response")
 @transaction.atomic
 def review_finding_response(
     response: FindingResponse,
@@ -635,6 +645,7 @@ def review_finding_response(
     return response
 
 
+@program_write("response")
 @transaction.atomic
 def send_finding_response(response: FindingResponse, actor, *, delivery_reference: str) -> FindingResponse:
     response = (
@@ -698,21 +709,21 @@ def finding_reply_open(finding: ComplianceFinding) -> bool:
 
 
 def finding_settled(finding: ComplianceFinding, verification: dict | None = None) -> str:
-    """Why the finding's risk links and action deadline no longer change, or "".
+    """Why the remediation deadline no longer changes, or "".
 
-    A verified correction ends the remediation work (finding_next_action); an unsent audit reply
-    keeps its owner, deadline and extensions. ``verification`` is the finding's entry of
+    Verification freezes the remediation deadline, while administrative obligations remain
+    actionable; an unsent audit reply keeps its deadline and extensions. ``verification`` is the finding's entry of
     finding_verifications when already computed.
     """
     if (verification or finding_verifications([finding])[finding.pk])["state"] != VERIFIED:
         return ""
     if finding_reply_open(finding):
         return gettext(
-            "The correction of this finding is verified: its risk links and action deadline no longer "
-            "change; the audit reply stays open."
+            "The correction of this finding is verified: its action deadline no longer "
+            "changes; the audit reply stays open."
         )
     return gettext(
-        "The correction of this finding is verified: its deadlines, risks and extensions no longer change."
+        "The correction of this finding is verified: its remediation deadline no longer changes; outstanding administrative work remains actionable."
     )
 
 
@@ -726,6 +737,7 @@ def _validate_deadline_extension_allowed(finding: ComplianceFinding, kind: str) 
         raise ValidationError(gettext("The deadline for replying may not be extended after dispatch."))
 
 
+@program_write("finding")
 @transaction.atomic
 def request_deadline_extension(
     finding: ComplianceFinding,
@@ -804,6 +816,7 @@ def request_deadline_extension(
     return extension
 
 
+@program_write("extension")
 @transaction.atomic
 def decide_deadline_extension(
     extension: FindingDeadlineExtension,
@@ -932,7 +945,7 @@ def finding_verifications(findings) -> dict:
             campaign__program_id__in={finding.program_id for finding in findings},
         )
         .select_related("program_control__control", "campaign")
-        .order_by("-approved_at")
+        .order_by("-approved_at", "-pk")
     )
     by_key = {}
     for assessment in later:
@@ -981,6 +994,7 @@ def finding_verifications(findings) -> dict:
     return result
 
 
+@program_write("finding")
 @transaction.atomic
 def link_finding_controls(finding: ComplianceFinding, actor, controls) -> ComplianceFinding:
     from work.project_services import lock_graph
@@ -1026,10 +1040,12 @@ def finding_next_action(
 ) -> dict:
     """What happens next to the finding, for the workflow block on its page.
 
-    ``verification`` is the finding's entry of finding_verifications: a verified correction ends the work.
+    ``verification`` is the finding's entry of finding_verifications: verification is independent from the remaining administrative obligations.
     ``decides`` lists the waiting items the reader decides ("review", "extension", "dispatch"): they are linked.
     With "assign", the coordination is offered the owner assignment of a finding without one.
     """
+    if archived(finding):
+        return {"action": gettext("Read only — program archived."), "responsible": "", "step": 0}
     from core.forms import person_label
     from core.issues import Issue
     from core.localization import format_date
@@ -1072,16 +1088,6 @@ def finding_next_action(
             if extension.status == DeadlineExtensionStatus.REQUESTED
         ]
     )
-    if verification and verification["state"] == VERIFIED:
-        verified_on = max(assessment.approved_at for assessment in verification["assessments"])
-        return {
-            "action": gettext("Correction verified on {value0}").format(
-                value0=format_date(timezone.localdate(verified_on))
-            ),
-            "responsible": "",
-            "step": len(FINDING_STEPS) + 1,
-            "pending": waiting,
-        }
     if not finding.owner_id:
         result = {
             "action": gettext("Assign a person responsible and deadlines"),
@@ -1095,16 +1101,34 @@ def finding_next_action(
             )
         return result
     owner = person_label(finding.owner)
-    if finding.risk_disposition == RiskDisposition.PENDING:
+    if not finding.risks.exists():
         return {
             "action": gettext("Link the exposed risks in the central risk register"),
             "responsible": owner,
             "step": 2,
             "pending": waiting,
         }
+    from compliance.services.followup import finding_followup
+
+    followup = finding_followup(finding)
+    if followup["disposition"] == "pending":
+        return {
+            "action": gettext("Decide the corrective measures and planning adjustment"),
+            "responsible": owner,
+            "step": 3,
+            "action_url": page + "#finding-disposition",
+            "pending": waiting,
+        }
+    if verification and verification["state"] == VERIFIED and not followup["pending"]:
+        return {
+            "action": gettext("Correction verified; follow-up complete"),
+            "responsible": "",
+            "step": len(FINDING_STEPS) + 1,
+            "pending": waiting,
+        }
     # Cancelled actions remediate nothing: a finding left with only those still needs a plan.
     actions = [action for action in finding.actions.all() if action.status != FindingActionStatus.CANCELLED]
-    if not actions:
+    if not actions and followup["disposition"] != "decided":
         return {
             "action": gettext("Plan the remediation actions"),
             "responsible": owner,
@@ -1144,9 +1168,24 @@ def finding_next_action(
             "step": 4,
             "pending": [Issue(gettext("Link controls"), url=page + "#finding-link-controls")] + waiting,
         }
+    if verification and verification["state"] == VERIFIED and finding_reply_open(finding):
+        return {
+            "action": gettext("Prepare and send the external response"),
+            "responsible": owner,
+            "step": 4,
+            "action_url": page + "#finding-response",
+            "pending": waiting,
+        }
+    if followup["verification_work"] == "in_progress":
+        return {
+            "action": gettext("Awaiting reassessment execution and independent review"),
+            "responsible": gettext("Assessment executors and reviewers"),
+            "step": 4,
+            "pending": waiting,
+        }
     return {
         "action": gettext("Verify the remediation in a new control assessment"),
-        "responsible": owner,
+        "responsible": gettext("Program managers"),
         "step": 4,
         "pending": waiting,
     }

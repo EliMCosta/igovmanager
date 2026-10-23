@@ -23133,6 +23133,7 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#link_finding_risks",
         "governance/jobs.py#grc_report_schedule",
         "governance/services/institutional_risks.py#add_treatment_task",
@@ -23642,6 +23643,7 @@
       "actor": "Governance manager",
       "element_id": "Activity_include",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#link_finding_risks",
         "governance/services/institutional_risks.py#inclusion_blocker",
         "governance/services/institutional_risks.py#institutionalize",
@@ -23777,12 +23779,14 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#link_finding_risks",
         "governance/services/institutional_risks.py#is_confirmed_mcr"
       ],
       "element_id": "Activity_risk_treatment_include_finding",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -23956,6 +23960,8 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
+        "compliance/services/procedures.py#reuse_procedure",
         "compliance/services/programs.py#activate_baseline",
         "compliance/services/programs.py#add_normative_requirement",
         "compliance/services/programs.py#apply_baseline_defaults",
@@ -23983,7 +23989,7 @@
         "A program permits only one draft revision. Laws, regulations and contractual obligations are mandatory compliance requirements.",
         "Source staleness is calculated on read. Auditors do not operate the program.",
         "Activation requires planning coverage: a management commitment in an approved, current plan or a valid urgent authorization.",
-        "Carried-over tests get no approved procedure: a procedure is approved for its own test, so each copy is reviewed again before campaigns or recurrence use it."
+        "Carried-over tests may reuse the original approval only within the same program and unchanged versioned application context. An immutable reuse record preserves provenance. Changed or unverifiable context requires independent review."
       ],
       "measures": [
         {
@@ -24021,13 +24027,15 @@
       "level_label": "Activity",
       "parent": "compliance-baseline",
       "operational_category": "GOVERNANCE",
-      "description": "Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests come without an approved procedure, and the warning counts the procedures to review again before campaigns.",
+      "description": "Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests reuse approval only within the same program and unchanged captured application context. Other copies remain unapproved, and the warning counts the procedures requiring independent review.",
       "purpose": "Prepare program and draft baseline",
       "inputs": "SCF release, institutional inheritance and current baseline",
       "outputs": "Program draft baseline and carry-over warnings",
       "actor": "Program manager",
       "element_id": "Activity_prepare",
       "sources": [
+        "compliance/lifecycle.py",
+        "compliance/services/procedures.py#reuse_procedure",
         "compliance/services/programs.py#create_next_baseline",
         "compliance/views.py#program_edit"
       ],
@@ -24073,17 +24081,19 @@
       "level_label": "Task",
       "parent": "compliance-baseline-prepare",
       "operational_category": "GOVERNANCE",
-      "description": "Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests come without an approved procedure, and the warning counts the procedures to review again before campaigns.",
+      "description": "Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests reuse approval only within the same program and unchanged captured application context. Other copies remain unapproved, and the warning counts the procedures requiring independent review.",
       "purpose": "Prepare program and draft baseline",
       "inputs": "SCF release, institutional inheritance and current baseline",
       "outputs": "Program draft baseline and carry-over warnings",
       "actor": "Program manager",
       "element_id": "Activity_compliance_baseline_prepare_1",
       "sources": [
-        "compliance/views.py#program_edit",
-        "compliance/services/programs.py#create_next_baseline"
+        "compliance/lifecycle.py",
+        "compliance/services/procedures.py#reuse_procedure",
+        "compliance/services/programs.py#create_next_baseline",
+        "compliance/views.py#program_edit"
       ],
-      "instructions": "Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests come without an approved procedure, and the warning counts the procedures to review again before campaigns.",
+      "instructions": "Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests reuse approval only within the same program and unchanged captured application context. Other copies remain unapproved, and the warning counts the procedures requiring independent review.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to prepare program and draft baseline: SCF release and institutional inheritance.",
@@ -24097,7 +24107,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -24115,6 +24126,7 @@
       "actor": "Program manager",
       "element_id": "Activity_scope",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/programs.py#add_normative_requirement",
         "compliance/services/programs.py#apply_baseline_defaults",
         "compliance/views.py#control_responsibility_add",
@@ -24170,10 +24182,11 @@
       "actor": "Program manager",
       "element_id": "Activity_compliance_baseline_scope_1",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/programs.py#add_normative_requirement",
         "compliance/services/programs.py#apply_baseline_defaults",
-        "compliance/views.py#program_control_edit",
         "compliance/views.py#control_responsibility_add",
+        "compliance/views.py#program_control_edit",
         "governance/services/risk_planning.py#request_planning_coverage"
       ],
       "instructions": "Add normative requirements and direct controls, apply or adjust each control's owner, execution mode, target maturity, cadence and linked resources, and assign the RASCI responsibilities. Ask the unit's planning managers for coverage when the baseline has no planning commitment.",
@@ -24190,7 +24203,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -24208,6 +24222,7 @@
       "actor": "iGovManager",
       "element_id": "Activity_validate",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/programs.py#baseline_readiness"
       ],
       "trigger": "Ready to check activation readiness: Draft baseline and parent compatibility.",
@@ -24259,6 +24274,7 @@
       "actor": "iGovManager",
       "element_id": "Activity_compliance_baseline_validate_1",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/programs.py#baseline_readiness"
       ],
       "instructions": "The draft baseline page lists each activation check with its pending count: approved normative sources, with laws, regulations and contracts classified as mandatory, at least one control, an active adopted organizational revision, decided exception requests, active owners, a valid RASCI, linked resources in the unit, target maturity, defined cadence and planning coverage. It only informs; activation enforces the same checks.",
@@ -24275,7 +24291,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -24293,6 +24310,7 @@
       "actor": "Program manager",
       "element_id": "Activity_activate",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/programs.py#activate_baseline",
         "governance/services/pdca.py#require_baseline"
       ],
@@ -24345,6 +24363,7 @@
       "actor": "Program manager",
       "element_id": "Activity_compliance_baseline_activate_1",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/programs.py#activate_baseline",
         "governance/services/pdca.py#require_baseline"
       ],
@@ -24362,7 +24381,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -24380,6 +24400,7 @@
       "actor": "iGovManager",
       "element_id": "Activity_reconcile",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/programs.py#activate_baseline",
         "compliance/services/workflow.py#suspend_excepted_assessments",
         "governance/services/risks.py#reconcile_baseline_risk_controls"
@@ -24433,9 +24454,10 @@
       "actor": "iGovManager",
       "element_id": "Activity_compliance_baseline_reconcile_1",
       "sources": [
-        "governance/services/risks.py#reconcile_baseline_risk_controls",
+        "compliance/lifecycle.py",
+        "compliance/services/programs.py#activate_baseline",
         "compliance/services/workflow.py#suspend_excepted_assessments",
-        "compliance/services/programs.py#activate_baseline"
+        "governance/services/risks.py#reconcile_baseline_risk_controls"
       ],
       "instructions": "Reconcile risk links of removed controls to the active baseline, apply the approved exceptions to running campaigns and notify the RASCI holders of their planned controls. First assessments are scheduled separately.",
       "task_type": "automated",
@@ -24451,7 +24473,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -24469,6 +24492,7 @@
       "actor": "Program manager",
       "element_id": "Activity_discard",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/programs.py#discard_baseline"
       ],
       "trigger": "Draft baseline will not be activated",
@@ -24532,11 +24556,13 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/programs.py#discard_baseline"
       ],
       "element_id": "Activity_compliance_baseline_discard_discard",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -24547,13 +24573,14 @@
       "level_label": "Activity",
       "parent": "compliance-baseline",
       "operational_category": "GOVERNANCE",
-      "description": "Archive the program with a reason once no campaign is active. An archived program takes no new revisions, activations, campaigns or exceptions, and the daily jobs skip it.",
+      "description": "Archive the program with a reason, including when work is open. Its own records become read only with their historical states preserved; generated tasks are cancelled and operational queues and jobs exclude it. Consultation and exports remain available. Unit programs remain independent.",
       "purpose": "Archive a compliance program",
-      "inputs": "Program without active campaigns and a reason",
+      "inputs": "Program and archive reason",
       "outputs": "Archived program",
       "actor": "Program manager",
       "element_id": "Activity_archive",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/programs.py#archive_program"
       ],
       "trigger": "Program no longer needed",
@@ -24561,7 +24588,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "name": "Program without active campaigns and a reason",
+          "name": "Program and archive reason",
           "actor": "Program manager",
           "documentation": "Program no longer needed"
         },
@@ -24598,17 +24625,17 @@
       "level_label": "Task",
       "parent": "compliance-baseline-archive",
       "operational_category": "GOVERNANCE",
-      "description": "Archive the program with a reason once no campaign is active. An archived program takes no new revisions, activations, campaigns or exceptions, and the daily jobs skip it.",
+      "description": "Archive the program with a reason, including when work is open. Its own records become read only with their historical states preserved; generated tasks are cancelled and operational queues and jobs exclude it. Consultation and exports remain available. Unit programs remain independent.",
       "purpose": "Archive a compliance program",
       "actor": "Program manager",
-      "instructions": "Archive the program with a reason once no campaign is active. An archived program takes no new revisions, activations, campaigns or exceptions, and the daily jobs skip it.",
+      "instructions": "Archive the program with a reason, including when work is open. Its own records become read only with their historical states preserved; generated tasks are cancelled and operational queues and jobs exclude it. Consultation and exports remain available. Unit programs remain independent.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Program no longer needed",
-      "inputs": "Program without active campaigns and a reason",
+      "inputs": "Program and archive reason",
       "outputs": "Archived program",
-      "prerequisites": "Compliance program delete permission; no active campaign; nonempty reason.",
-      "completion_evidence": "ARCHIVED status, archiving actor, timestamp, reason and COMPLIANCE_PROGRAM_ARCHIVED audit event.",
+      "prerequisites": "Compliance program delete permission; nonempty reason.",
+      "completion_evidence": "ARCHIVED status, archiving actor, timestamp, reason, COMPLIANCE_PROGRAM_ARCHIVED audit event, frozen source records and cancelled generated tasks.",
       "destinations": [
         {
           "route": "compliance:program-list",
@@ -24617,11 +24644,13 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/programs.py#archive_program"
       ],
       "element_id": "Activity_compliance_baseline_archive_archive",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -24791,6 +24820,7 @@
       ],
       "sources": [
         "compliance/jobs.py#compliance_schedule",
+        "compliance/lifecycle.py",
         "compliance/services/dispositions.py#create_pending",
         "compliance/services/evidence.py#create_evidence",
         "compliance/services/evidence.py#reuse_evidence",
@@ -24883,6 +24913,7 @@
       "actor": "First-line executor",
       "element_id": "Activity_prepare",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/evidence.py#create_evidence",
         "compliance/services/evidence.py#reuse_evidence",
         "compliance/services/workflow.py#add_assessment_test",
@@ -24946,8 +24977,9 @@
       "actor": "First-line executor",
       "element_id": "Activity_control_assessment_prepare_1",
       "sources": [
-        "compliance/views.py#assessment_execute",
-        "compliance/services/workflow.py#add_assessment_test"
+        "compliance/lifecycle.py",
+        "compliance/services/workflow.py#add_assessment_test",
+        "compliance/views.py#assessment_execute"
       ],
       "instructions": "Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure.",
       "task_type": "human",
@@ -24963,7 +24995,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -24981,6 +25014,7 @@
       "actor": "First-line executor",
       "element_id": "Activity_control_assessment_prepare_2",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/evidence.py#create_evidence",
         "compliance/services/evidence.py#reuse_evidence"
       ],
@@ -24998,7 +25032,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -25016,6 +25051,7 @@
       "actor": "First-line executor",
       "element_id": "Activity_submit",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#submit_assessment"
       ],
       "trigger": "Ready to validate and submit assessment: Assessment results and passing applicable tests.",
@@ -25067,6 +25103,7 @@
       "actor": "First-line executor",
       "element_id": "Activity_control_assessment_submit_1",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#submit_assessment"
       ],
       "instructions": "Only the assigned executor submits. Every test needs a Pass or Fail result, the assessment an overall result and maturity; a conforming or partial result needs unexpired evidence, a conforming one all tests passed; partial, nonconforming and not-applicable results need a justification, and any failed test a linked risk. The reviewers are notified.",
@@ -25083,7 +25120,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -25101,6 +25139,7 @@
       "actor": "Second-line reviewer",
       "element_id": "Activity_review",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#approve_assessment",
         "compliance/services/workflow.py#return_assessment"
       ],
@@ -25153,6 +25192,7 @@
       "actor": "Second-line reviewer",
       "element_id": "Activity_control_assessment_review_1",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#approve_assessment",
         "compliance/services/workflow.py#return_assessment"
       ],
@@ -25170,7 +25210,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -25188,6 +25229,7 @@
       "actor": "iGovManager",
       "element_id": "Activity_freeze",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/dispositions.py#create_pending",
         "compliance/services/workflow.py#_advance_next_due",
         "compliance/services/workflow.py#_complete_if_done",
@@ -25242,10 +25284,11 @@
       "actor": "iGovManager",
       "element_id": "Activity_control_assessment_freeze_1",
       "sources": [
-        "compliance/services/workflow.py#approve_assessment",
+        "compliance/lifecycle.py",
         "compliance/services/dispositions.py#create_pending",
         "compliance/services/workflow.py#_advance_next_due",
-        "compliance/services/workflow.py#_complete_if_done"
+        "compliance/services/workflow.py#_complete_if_done",
+        "compliance/services/workflow.py#approve_assessment"
       ],
       "instructions": "Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. iGovManager moves the control's next due date and completes the campaign once nothing is open.",
       "task_type": "automated",
@@ -25261,7 +25304,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -25407,6 +25451,7 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/diligences.py#close_diligence",
         "compliance/services/diligences.py#close_external_audit_engagement",
         "compliance/services/diligences.py#create_diligence_artifact",
@@ -25467,6 +25512,7 @@
       "actor": "Second-line coordinator",
       "element_id": "Activity_register",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/diligences.py#create_diligence_artifact",
         "compliance/services/diligences.py#create_external_audit_diligence",
         "compliance/services/diligences.py#create_external_audit_engagement"
@@ -25520,9 +25566,10 @@
       "actor": "Second-line coordinator",
       "element_id": "Activity_audit_diligence_register_1",
       "sources": [
-        "compliance/services/diligences.py#create_external_audit_engagement",
+        "compliance/lifecycle.py",
+        "compliance/services/diligences.py#create_diligence_artifact",
         "compliance/services/diligences.py#create_external_audit_diligence",
-        "compliance/services/diligences.py#create_diligence_artifact"
+        "compliance/services/diligences.py#create_external_audit_engagement"
       ],
       "instructions": "Register the external audit engagement once, then each audit request as a diligence with reference, request text, received date, response due date and owner; the owner is notified and receives the diligence task. Attach the documents received from the auditor.",
       "task_type": "human",
@@ -25538,7 +25585,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -25556,6 +25604,7 @@
       "actor": "Response owner",
       "element_id": "Activity_prepare",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/diligences.py#create_diligence_artifact",
         "compliance/services/diligences.py#request_diligence_extension",
         "governance/services/execution_authority.py#guard_source_save"
@@ -25609,6 +25658,7 @@
       "actor": "Response owner",
       "element_id": "Activity_audit_diligence_prepare_1",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/diligences.py#create_diligence_artifact",
         "compliance/services/diligences.py#request_diligence_extension",
         "governance/services/execution_authority.py#guard_source_save"
@@ -25627,7 +25677,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -25645,6 +25696,7 @@
       "actor": "Independent second-line reviewer",
       "element_id": "Activity_review",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/diligences.py#decide_diligence_extension",
         "compliance/services/diligences.py#review_diligence_response",
         "compliance/services/diligences.py#submit_diligence_response"
@@ -25736,6 +25788,7 @@
       "actor": "Second-line coordinator",
       "element_id": "Activity_send",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/diligences.py#create_diligence_artifact",
         "compliance/services/diligences.py#send_diligence_response"
       ],
@@ -25788,6 +25841,7 @@
       "actor": "Second-line coordinator",
       "element_id": "Activity_audit_diligence_send_1",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/diligences.py#create_diligence_artifact",
         "compliance/services/diligences.py#send_diligence_response"
       ],
@@ -25805,7 +25859,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -25823,6 +25878,7 @@
       "actor": "Second-line coordinator",
       "element_id": "Activity_close",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/diligences.py#close_diligence",
         "compliance/services/diligences.py#close_external_audit_engagement",
         "compliance/services/diligences.py#external_audit_closure_issues"
@@ -25914,6 +25970,7 @@
       "actor": "Second-line coordinator",
       "element_id": "Activity_audit_diligence_close_1",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/diligences.py#close_diligence"
       ],
       "instructions": "Record the auditor's confirmation or the closure reason for an answered diligence.",
@@ -25930,7 +25987,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -25948,6 +26006,7 @@
       "actor": "Second-line coordinator",
       "element_id": "Activity_audit_diligence_close_engagement",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/diligences.py#close_external_audit_engagement",
         "compliance/services/diligences.py#external_audit_closure_issues"
       ],
@@ -25965,7 +26024,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -25983,6 +26043,7 @@
       "actor": "Authorized reassigner",
       "element_id": "Activity_reassign",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/diligences.py#reassign_diligence"
       ],
       "trigger": "Diligence owner must change",
@@ -26032,6 +26093,7 @@
       "actor": "Authorized reassigner",
       "element_id": "Activity_audit_diligence_reassign_reassign",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/diligences.py#reassign_diligence"
       ],
       "instructions": "Reassign the diligence from its work task to another owner with a reason; the new owner is notified and the reassignment is recorded.",
@@ -26048,7 +26110,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -26250,6 +26313,7 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/dispositions.py#refresh_pending",
         "compliance/services/evidence.py#create_action_evidence",
         "compliance/services/findings.py#cancel_finding_action",
@@ -26270,6 +26334,7 @@
         "compliance/services/findings.py#submit_finding_response",
         "compliance/services/findings.py#sync_owner_task",
         "compliance/services/findings.py#transition_finding_action",
+        "compliance/services/followup.py",
         "compliance/services/workflow.py#approve_assessment",
         "governance/services/execution_authority.py#guard_source_save"
       ],
@@ -26285,7 +26350,7 @@
         "Risk creation/linking preserves source assessment and authority; it does not automatically reassess the risk.",
         "Likelihood, impact, treatment and acceptance remain in the central risk register.",
         "Formal responses are available only for external audit findings. Assessment findings proceed through corrective actions without formal audit dispatch.",
-        "Once a later assessment verifies the correction, the finding's risk links and action deadline no longer change; its owner and severity can still be set, and an unsent audit reply keeps its deadline and extensions."
+        "A later conforming assessment verifies correction and freezes the remediation deadline. Risk linkage, corrective-measures decisions, unfinished actions and external replies remain actionable until fulfilled. Follow-up is complete only when every applicable obligation is satisfied."
       ],
       "measures": [
         {
@@ -26325,13 +26390,14 @@
       "level_label": "Activity",
       "parent": "finding-response",
       "operational_category": "GOVERNANCE",
-      "description": "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Risk links no longer change once a later assessment verifies the correction. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task.",
+      "description": "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Verified correction does not waive mandatory risk linkage; outstanding administrative obligations remain actionable. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task.",
       "purpose": "Register finding, owner and risk links",
       "inputs": "Approved deficient assessment or external audit report, owner and central risks",
       "outputs": "Owned finding with risk lineage",
       "actor": "Finding coordinator",
       "element_id": "Activity_record",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/dispositions.py#refresh_pending",
         "compliance/services/findings.py#create_external_audit_report",
         "compliance/services/findings.py#create_external_finding",
@@ -26467,16 +26533,17 @@
       "level_label": "Task",
       "parent": "finding-response-record",
       "operational_category": "GOVERNANCE",
-      "description": "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Risk links no longer change once a later assessment verifies the correction.",
+      "description": "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Verified correction does not waive mandatory risk linkage; outstanding administrative obligations remain actionable.",
       "purpose": "Link the finding to central risks",
       "inputs": "Finding evidence and central risks",
       "outputs": "Finding with risk lineage",
       "actor": "Finding coordinator",
       "element_id": "Activity_finding_response_record_1",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#set_finding_risks"
       ],
-      "instructions": "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Risk links no longer change once a later assessment verifies the correction.",
+      "instructions": "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Verified correction does not waive mandatory risk linkage; outstanding administrative obligations remain actionable.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Finding with an owner",
@@ -26490,7 +26557,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -26508,6 +26576,7 @@
       "actor": "iGovManager",
       "element_id": "Activity_finding_response_record_raise",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#sync_owner_task",
         "compliance/services/workflow.py#approve_assessment"
       ],
@@ -26525,7 +26594,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -26543,6 +26613,7 @@
       "actor": "Second-line coordinator",
       "element_id": "Activity_finding_response_record_external",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#create_external_audit_report",
         "compliance/services/findings.py#create_external_finding"
       ],
@@ -26560,7 +26631,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -26578,6 +26650,7 @@
       "actor": "Finding coordinator",
       "element_id": "Activity_finding_response_record_assign",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/dispositions.py#refresh_pending",
         "compliance/services/findings.py#reassign_finding"
       ],
@@ -26595,7 +26668,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -26613,6 +26687,7 @@
       "actor": "Finding owner with applicable authority",
       "element_id": "Activity_correct",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#cancel_finding_action",
         "compliance/services/findings.py#create_finding_action",
         "compliance/services/findings.py#decide_deadline_extension",
@@ -26717,6 +26792,7 @@
       "actor": "Finding owner with applicable authority",
       "element_id": "Activity_finding_response_correct_1",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#cancel_finding_action",
         "compliance/services/findings.py#create_finding_action",
         "compliance/services/findings.py#edit_finding_action",
@@ -26737,7 +26813,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -26755,6 +26832,7 @@
       "actor": "Finding coordinator",
       "element_id": "Activity_finding_response_correct_request",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#request_deadline_extension"
       ],
       "instructions": "Request a new remediation deadline, or for an external finding a new response deadline, with justification; the second line receives a decision task. Remediation deadlines no longer change after the correction is verified, nor response deadlines after the reply is sent.",
@@ -26771,7 +26849,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -26789,6 +26868,7 @@
       "actor": "Independent second-line reviewer",
       "element_id": "Activity_finding_response_correct_decide",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#decide_deadline_extension"
       ],
       "instructions": "Approve or reject the request; a rejection needs a reason. Approval applies only if the deadline has not changed since the request; an approved remediation extension also moves open actions due on or after the previous deadline.",
@@ -26805,7 +26885,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -26823,6 +26904,7 @@
       "actor": "Finding coordinator",
       "element_id": "Activity_respond",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#submit_finding_response"
       ],
       "trigger": "External audit finding awaiting its reply",
@@ -26874,6 +26956,7 @@
       "actor": "Finding coordinator",
       "element_id": "Activity_finding_response_respond_1",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#submit_finding_response"
       ],
       "instructions": "Submit the formal response to an external finding; the second line receives a review task. Any finding coordinator in the program unit may submit it; ownership is not checked. Only one response may be under review or approved, and none after one is sent.",
@@ -26890,7 +26973,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -26908,6 +26992,7 @@
       "actor": "Independent second-line reviewer",
       "element_id": "Activity_review",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#decide_deadline_extension",
         "compliance/services/findings.py#review_finding_response"
       ],
@@ -26960,6 +27045,7 @@
       "actor": "Independent second-line reviewer",
       "element_id": "Activity_finding_response_review_1",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#decide_deadline_extension",
         "compliance/services/findings.py#review_finding_response"
       ],
@@ -26977,7 +27063,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -26995,6 +27082,7 @@
       "actor": "Second-line coordinator",
       "element_id": "Activity_send",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#send_finding_response"
       ],
       "trigger": "Ready to record formal dispatch: Approved response and dispatch evidence.",
@@ -27046,6 +27134,7 @@
       "actor": "Second-line coordinator",
       "element_id": "Activity_finding_response_send_1",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#send_finding_response"
       ],
       "instructions": "Record sending the approved response with its evidence.",
@@ -27062,7 +27151,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -27080,6 +27170,7 @@
       "actor": "Action owner",
       "element_id": "Activity_verify",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/evidence.py#create_action_evidence",
         "compliance/services/findings.py#transition_finding_action",
         "governance/services/execution_authority.py#guard_source_save"
@@ -27133,6 +27224,7 @@
       "actor": "Action owner",
       "element_id": "Activity_finding_response_verify_1",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/evidence.py#create_action_evidence",
         "compliance/services/findings.py#transition_finding_action",
         "governance/services/execution_authority.py#guard_source_save"
@@ -27151,7 +27243,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -27169,8 +27262,10 @@
       "actor": "iGovManager",
       "element_id": "Activity_confirm",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#finding_next_action",
-        "compliance/services/findings.py#finding_verifications"
+        "compliance/services/findings.py#finding_verifications",
+        "compliance/services/followup.py"
       ],
       "trigger": "Control assessment approved after the finding",
       "nodes": [
@@ -27221,8 +27316,10 @@
       "actor": "iGovManager",
       "element_id": "Activity_finding_response_confirm_confirm",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/findings.py#finding_next_action",
-        "compliance/services/findings.py#finding_verifications"
+        "compliance/services/findings.py#finding_verifications",
+        "compliance/services/followup.py"
       ],
       "instructions": "For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified for further correction. With all actions done and no later assessment, the finding awaits verification; without linked controls it cannot be verified.",
       "task_type": "automated",
@@ -27238,7 +27335,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -27434,6 +27532,7 @@
       ],
       "sources": [
         "compliance/jobs.py#compliance_schedule",
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#_without_effective_exceptions",
         "compliance/services/workflow.py#decide_exception",
         "compliance/services/workflow.py#exception_request_state",
@@ -27500,6 +27599,7 @@
       "actor": "Program manager",
       "element_id": "Activity_prepare",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#exception_request_state",
         "compliance/services/workflow.py#request_exception"
       ],
@@ -27552,8 +27652,9 @@
       "actor": "Program manager",
       "element_id": "Activity_control_exception_prepare_1",
       "sources": [
-        "compliance/services/workflow.py#request_exception",
-        "compliance/services/workflow.py#exception_request_state"
+        "compliance/lifecycle.py",
+        "compliance/services/workflow.py#exception_request_state",
+        "compliance/services/workflow.py#request_exception"
       ],
       "instructions": "Document the requested exception for a control of a draft or active baseline: rationale, compensating controls and validity date. Only one request per control awaits decision; a renewal can be requested in the last 30 days of the approved exception and must end after it. The global deciders are notified and get the decision task.",
       "task_type": "human",
@@ -27569,7 +27670,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -27587,6 +27689,7 @@
       "actor": "Independent global reviewer",
       "element_id": "Activity_assess",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#decide_exception"
       ],
       "trigger": "Ready to check mandatory requirement boundary: Requirement classification and expiry.",
@@ -27638,6 +27741,7 @@
       "actor": "Independent global reviewer",
       "element_id": "Activity_control_exception_assess_1",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#decide_exception"
       ],
       "instructions": "Reject approval of exceptions for mandatory requirements (MCR). Approval of eligible nonmandatory controls requires unexpired validity. These checks run in the same decision action; the requester never decides.",
@@ -27654,7 +27758,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -27672,6 +27777,7 @@
       "actor": "Independent global reviewer",
       "element_id": "Activity_decide",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#decide_exception",
         "compliance/services/workflow.py#suspend_excepted_assessments"
       ],
@@ -27724,6 +27830,7 @@
       "actor": "Independent global reviewer",
       "element_id": "Activity_control_exception_decide_1",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#decide_exception",
         "compliance/services/workflow.py#suspend_excepted_assessments"
       ],
@@ -27741,7 +27848,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -27759,6 +27867,7 @@
       "actor": "Program manager",
       "element_id": "Activity_monitor",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#_without_effective_exceptions",
         "compliance/services/workflow.py#exception_request_state"
       ],
@@ -27811,8 +27920,9 @@
       "actor": "Program manager",
       "element_id": "Activity_control_exception_monitor_1",
       "sources": [
-        "compliance/services/workflow.py#exception_request_state",
-        "compliance/services/workflow.py#_without_effective_exceptions"
+        "compliance/lifecycle.py",
+        "compliance/services/workflow.py#_without_effective_exceptions",
+        "compliance/services/workflow.py#exception_request_state"
       ],
       "instructions": "While the exception is valid the control stays out of new campaigns and recurrence; its compensating controls are text and are not assessed. Reminders arrive 7, 3, 1 and 0 days before it ends; request a renewal in its last 30 days or let it expire, after which the control is assessed again.",
       "task_type": "human",
@@ -27828,7 +27938,8 @@
         }
       ],
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -39794,11 +39905,13 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/diligences.py#submit_diligence_response"
       ],
       "element_id": "Activity_audit_diligence_review_submit",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -39828,12 +39941,14 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/diligences.py#decide_diligence_extension",
         "compliance/services/diligences.py#review_diligence_response"
       ],
       "element_id": "Activity_audit_diligence_review_decide",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -45894,6 +46009,8 @@
       "outputs": "Assessment procedure snapshot",
       "trigger": "Baseline control needs a test procedure",
       "sources": [
+        "compliance/lifecycle.py",
+        "compliance/services/procedures.py#approved_procedure",
         "compliance/services/procedures.py#draft_revision",
         "compliance/services/procedures.py#generate_draft_procedures",
         "compliance/services/procedures.py#review_revision",
@@ -45914,7 +46031,7 @@
       ],
       "rules": [
         "Execution and authorization remain in the owning domain services. Documentation does not grant access or start work.",
-        "A procedure is approved for its own test: tests carried over to a new baseline revision come without an approved procedure and are reviewed again before campaigns or recurrence use them."
+        "Approval belongs to its original procedure revision. An identical test in a later baseline of the same program may reuse it with immutable provenance and a compatible versioned context. Legacy or changed context and cross-program adoption require independent review."
       ],
       "decisions": [
         "Procedure decision?: Returned → Prepare test procedures; Approved → Approved procedure in effect."
@@ -46042,7 +46159,7 @@
       "level_label": "Activity",
       "parent": "control-test-procedures",
       "operational_category": "GOVERNANCE",
-      "description": "Generate drafts for selected baseline controls without an active test. Imported control questions and evidence requirements are draft material requiring review. Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A test carried over to a new baseline revision has no approved procedure: draft a revision from its copied text and submit it. Create a test for a baseline control from the imported SCF question and maturity criteria, adapted by the team; saving opens its first draft revision.",
+      "description": "Generate drafts for selected baseline controls without an active test. Imported control questions and evidence requirements are draft material requiring review. Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A carried-over test with changed or unverifiable context needs a new draft and independent review. An unchanged context in the same program may reuse the original approval, recorded separately from approval. Create a test for a baseline control from the imported SCF question and maturity criteria, adapted by the team; saving opens its first draft revision.",
       "purpose": "Prepare test procedures",
       "inputs": "Baseline controls and imported SCF content",
       "outputs": "Attributable draft revision",
@@ -46134,6 +46251,7 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/procedures.py#draft_revision",
         "compliance/services/procedures.py#generate_draft_procedures",
         "compliance/services/procedures.py#scf_procedure_defaults",
@@ -46167,11 +46285,13 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/procedures.py#generate_draft_procedures"
       ],
       "element_id": "Activity_control_test_procedures_draft_generate",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -46182,10 +46302,10 @@
       "level_label": "Task",
       "parent": "control-test-procedures-draft",
       "operational_category": "GOVERNANCE",
-      "description": "Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A test carried over to a new baseline revision has no approved procedure: draft a revision from its copied text and submit it.",
+      "description": "Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A carried-over test with changed or unverifiable context needs a new draft and independent review. An unchanged context in the same program may reuse the original approval, recorded separately from approval.",
       "purpose": "Prepare test procedures",
       "actor": "Procedure author",
-      "instructions": "Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A test carried over to a new baseline revision has no approved procedure: draft a revision from its copied text and submit it.",
+      "instructions": "Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A carried-over test with changed or unverifiable context needs a new draft and independent review. An unchanged context in the same program may reuse the original approval, recorded separately from approval.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Control test and procedure requirements available.",
@@ -46201,11 +46321,13 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/procedures.py#draft_revision"
       ],
       "element_id": "Activity_control_test_procedures_draft_draft",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -46235,12 +46357,14 @@
         }
       ],
       "sources": [
-        "compliance/views.py#control_test_create",
-        "compliance/services/procedures.py#scf_procedure_defaults"
+        "compliance/lifecycle.py",
+        "compliance/services/procedures.py#scf_procedure_defaults",
+        "compliance/views.py#control_test_create"
       ],
       "element_id": "Activity_control_test_procedures_draft_create",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -46290,6 +46414,7 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/procedures.py#submit_revision"
       ]
     },
@@ -46320,11 +46445,13 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/procedures.py#submit_revision"
       ],
       "element_id": "Activity_control_test_procedures_submit_submit",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -46374,6 +46501,7 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/procedures.py#review_revision"
       ]
     },
@@ -46404,11 +46532,13 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/procedures.py#review_revision"
       ],
       "element_id": "Activity_control_test_procedures_review_review",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -46458,6 +46588,8 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
+        "compliance/services/procedures.py#approved_procedure",
         "compliance/services/procedures.py#test_snapshot",
         "compliance/services/workflow.py#add_assessment_test",
         "compliance/services/workflow.py#schedule_compliance_work",
@@ -46492,14 +46624,17 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
+        "compliance/services/procedures.py#approved_procedure",
         "compliance/services/procedures.py#test_snapshot",
-        "compliance/services/workflow.py#start_campaign",
         "compliance/services/workflow.py#add_assessment_test",
-        "compliance/services/workflow.py#schedule_compliance_work"
+        "compliance/services/workflow.py#schedule_compliance_work",
+        "compliance/services/workflow.py#start_campaign"
       ],
       "element_id": "Activity_control_test_procedures_use_snapshot",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -46516,6 +46651,7 @@
       "outputs": "Action or baseline lineage and closed responsibility",
       "trigger": "Deficient control assessment approved",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/dispositions.py#create_pending",
         "compliance/services/dispositions.py#decide_disposition",
         "compliance/services/dispositions.py#refresh_pending"
@@ -46658,6 +46794,7 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/dispositions.py#create_pending",
         "compliance/services/dispositions.py#refresh_pending"
       ],
@@ -46690,12 +46827,14 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/dispositions.py#create_pending",
         "compliance/services/dispositions.py#refresh_pending"
       ],
       "element_id": "Activity_finding_dispositions_queue_queue",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -46706,7 +46845,7 @@
       "level_label": "Activity",
       "parent": "finding-dispositions",
       "operational_category": "GOVERNANCE",
-      "description": "Record a rationale. CORRECT or REPLAN requires an existing action of this finding or a new action with title, owner and deadline. REPLAN additionally requires program-management authority; KEEP retains the control with justification. The finding page offers the analysis while the finding has linked controls and no decision, so an external finding is decided there without a pending item.",
+      "description": "Record a rationale. CORRECT or REPLAN requires an existing non-cancelled action of this finding or a new action with title, owner and deadline. Revalidate the owner and selected action when confirming. REPLAN additionally requires program-management authority; KEEP retains the control with justification without accepting risk or proving conformity. The finding page offers the analysis while no decision exists; verified correction does not waive this obligation.",
       "purpose": "Decide the finding disposition",
       "inputs": "Pending disposition and finding evidence",
       "outputs": "Disposition decision and rationale",
@@ -46745,6 +46884,7 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/dispositions.py#decide_disposition"
       ],
       "trigger": "Pending disposition or finding page analysis"
@@ -46757,10 +46897,10 @@
       "level_label": "Task",
       "parent": "finding-dispositions-decide",
       "operational_category": "GOVERNANCE",
-      "description": "Record a rationale. CORRECT or REPLAN requires an existing action of this finding or a new action with title, owner and deadline. REPLAN additionally requires program-management authority; KEEP retains the control with justification. The finding page offers the analysis while the finding has linked controls and no decision, so an external finding is decided there without a pending item.",
+      "description": "Record a rationale. CORRECT or REPLAN requires an existing non-cancelled action of this finding or a new action with title, owner and deadline. Revalidate the owner and selected action when confirming. REPLAN additionally requires program-management authority; KEEP retains the control with justification without accepting risk or proving conformity. The finding page offers the analysis while no decision exists; verified correction does not waive this obligation.",
       "purpose": "Choose CORRECT, REPLAN or KEEP",
       "actor": "Finding owner with applicable authority",
-      "instructions": "Record a rationale. CORRECT or REPLAN requires an existing action of this finding or a new action with title, owner and deadline. REPLAN additionally requires program-management authority; KEEP retains the control with justification. The finding page offers the analysis while the finding has linked controls and no decision, so an external finding is decided there without a pending item.",
+      "instructions": "Record a rationale. CORRECT or REPLAN requires an existing non-cancelled action of this finding or a new action with title, owner and deadline. Revalidate the owner and selected action when confirming. REPLAN additionally requires program-management authority; KEEP retains the control with justification without accepting risk or proving conformity. The finding page offers the analysis while no decision exists; verified correction does not waive this obligation.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Pending disposition or finding page analysis",
@@ -46776,11 +46916,13 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/dispositions.py#decide_disposition"
       ],
       "element_id": "Activity_finding_dispositions_decide_decide",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -46865,6 +47007,7 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/dispositions.py#decide_disposition"
       ]
     },
@@ -46895,11 +47038,13 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/dispositions.py#decide_disposition"
       ],
       "element_id": "Activity_finding_dispositions_apply_apply",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -48644,6 +48789,7 @@
       ],
       "sources": [
         "compliance/jobs.py#compliance_schedule",
+        "compliance/lifecycle.py",
         "compliance/services/programs.py#schedule_baseline_controls",
         "compliance/services/workflow.py#_reassign_assessment",
         "compliance/services/workflow.py#cancel_campaign",
@@ -48687,12 +48833,14 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#start_campaign",
         "governance/services/pdca.py#require_baseline"
       ],
       "element_id": "Activity_control_assessment_campaign_start",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -48722,13 +48870,15 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#_reassign_assessment",
         "compliance/services/workflow.py#reassign_assessment_executor",
         "compliance/services/workflow.py#reassign_assessment_reviewer"
       ],
       "element_id": "Activity_control_assessment_campaign_reassign",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -48758,11 +48908,13 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#cancel_campaign"
       ],
       "element_id": "Activity_control_assessment_campaign_cancel",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -48793,11 +48945,13 @@
       ],
       "sources": [
         "compliance/jobs.py#compliance_schedule",
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#schedule_compliance_work"
       ],
       "element_id": "Activity_control_assessment_campaign_schedule",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -48827,11 +48981,13 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/programs.py#schedule_baseline_controls"
       ],
       "element_id": "Activity_control_assessment_campaign_recurrence",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -48861,11 +49017,13 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#remove_assessment"
       ],
       "element_id": "Activity_control_assessment_campaign_remove",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -48895,11 +49053,13 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#close_campaign_with_open_items"
       ],
       "element_id": "Activity_control_assessment_campaign_close",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -48917,6 +49077,7 @@
       "actor": "First-line executor",
       "element_id": "Activity_withdraw",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#withdraw_assessment"
       ],
       "trigger": "Submitted assessment needs adjustment",
@@ -48980,11 +49141,13 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#withdraw_assessment"
       ],
       "element_id": "Activity_control_assessment_withdraw_withdraw",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -52042,6 +52205,7 @@
       "inputs": "Requested or approved exception and reason",
       "outputs": "Recorded exception closure",
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#revoke_exception"
       ],
       "element_id": "Activity_close",
@@ -52138,11 +52302,13 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#revoke_exception"
       ],
       "element_id": "Activity_control_exception_close_withdraw",
       "rules": [
-        "The documented performer acts through the existing source permissions; the institutional process owner does not gain execution authority."
+        "The documented performer acts through the existing source permissions; the institutional process owner does not gain execution authority.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -52172,11 +52338,13 @@
         }
       ],
       "sources": [
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#revoke_exception"
       ],
       "element_id": "Activity_control_exception_close_revoke",
       "rules": [
-        "The documented performer acts through the existing source permissions; the institutional process owner does not gain execution authority."
+        "The documented performer acts through the existing source permissions; the institutional process owner does not gain execution authority.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {
@@ -52195,6 +52363,7 @@
       "element_id": "Activity_expire",
       "sources": [
         "compliance/jobs.py#compliance_schedule",
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#schedule_compliance_work"
       ],
       "trigger": "Daily schedule",
@@ -52259,11 +52428,13 @@
       ],
       "sources": [
         "compliance/jobs.py#compliance_schedule",
+        "compliance/lifecycle.py",
         "compliance/services/workflow.py#schedule_compliance_work"
       ],
       "element_id": "Activity_control_exception_expire_expire",
       "rules": [
-        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
       ]
     },
     {

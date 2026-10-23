@@ -5,11 +5,12 @@ from datetime import date
 from urllib.parse import urlencode
 
 from django.db import models
-from django.db.models import Case, Count, Exists, OuterRef, Q, Value, When
+from django.db.models import Case, Count, Exists, F, OuterRef, Q, Value, When, prefetch_related_objects
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext, pgettext_lazy
 
+from compliance.lifecycle import archived, operational
 from compliance.models import (
     CLOSED_ACTION_STATUSES,
     CLOSED_ASSESSMENT_STATES,
@@ -20,6 +21,7 @@ from compliance.models import (
     ConformityResult,
     ControlAssessment,
     ControlException,
+    ControlTest,
     DeadlineExtensionStatus,
     DiligenceExtensionStatus,
     DiligenceResponseStatus,
@@ -116,6 +118,11 @@ def effective_control_rows(programs) -> list[dict]:
         .select_related("baseline__program__unit", "baseline__parent_revision", "control")
         .prefetch_related("exceptions", "responsibilities__user")
         .annotate(
+            has_reused_procedure=Exists(
+                ControlTest.objects.filter(
+                    program_control_id=OuterRef("pk"), active=True, approved_revision__isnull=False
+                ).exclude(approved_revision__test_id=F("pk"))
+            ),
             test_count=Count("tests", distinct=True),
             approved_test_count=Count(
                 "tests",
@@ -125,6 +132,23 @@ def effective_control_rows(programs) -> list[dict]:
             active_test_count=Count("tests", filter=Q(tests__active=True), distinct=True),
         )
     )
+    from compliance.services.procedures import approved_tests
+
+    reused = [item for item in controls if item.has_reused_procedure]
+    if reused:
+        prefetch_related_objects(
+            reused,
+            "tests__approved_revision",
+            "tests__reuses",
+            "services",
+            "processes",
+            "contracts",
+            "products",
+            "applications",
+            "configuration_items",
+        )
+    for item in reused:
+        item.approved_test_count = len(approved_tests(item))
     latest = latest_approved_assessments(controls)
     # A unit doesn't schedule its CENTRAL controls: the parent row it adopted carries their cycle,
     # read here so a copy left behind when the parent retested isn't reported as due.
@@ -272,6 +296,25 @@ def _filtered_url(route_name: str, **filters) -> str:
 
 def program_summary(program) -> list[dict]:
     """A few figures of the program, each opening the existing list that explains it."""
+    if archived(program):
+        search = {"q": program.code, "program_archived": "true"}
+        return [
+            {
+                "label": gettext("Campaigns"),
+                "value": program.campaigns.count(),
+                "url": _filtered_url("compliance:campaign-list", **search),
+            },
+            {
+                "label": gettext("External audits"),
+                "value": program.external_audit_engagements.count(),
+                "url": _filtered_url("compliance:external-audit-engagement-list", **search),
+            },
+            {
+                "label": gettext("Findings"),
+                "value": ComplianceFinding.objects.filter(program=program).count(),
+                "url": _filtered_url("compliance:finding-list", **search),
+            },
+        ]
     posture = compliance_posture(ComplianceProgram.objects.filter(pk=program.pk))
     # ponytail: the lists filter by a code search, so a code contained in another program's also matches it.
     search = {"q": program.code}
@@ -402,17 +445,15 @@ def _finding_open_actions():
 
 
 def _finding_pending_q():
-    """Still followed up: risks not linked, an external reply not sent or actions still open."""
-    linked = Exists(ComplianceFinding.risks.through.objects.filter(compliancefinding_id=OuterRef("pk")))
-    return (
-        ~Q(linked)
-        | (Q(external_report__isnull=False) & ~Q(_finding_reply_sent()))
-        | Q(_finding_open_actions())
-    )
+    from compliance.services.followup import pending_followup_q
+
+    return pending_followup_q()
 
 
 def pending_finding_followups(queryset):
-    return queryset.filter(_finding_pending_q()).distinct()
+    from compliance.services.followup import with_followup
+
+    return with_followup(queryset).filter(_finding_pending_q()).distinct()
 
 
 def with_finding_status(queryset, today=None):
@@ -424,7 +465,9 @@ def with_finding_status(queryset, today=None):
     overdue = (Q(response_due_date__lt=today) & ~sent) | (
         Q(remediation_due_date__lt=today) & Q(_finding_open_actions())
     )
-    return queryset.annotate(
+    from compliance.services.followup import with_followup
+
+    return with_followup(queryset).annotate(
         finding_status=Case(
             When(~_finding_pending_q(), then=Value(FindingStatus.CLOSED)),
             When(overdue, then=Value(FindingStatus.OVERDUE)),
@@ -445,10 +488,10 @@ def build_compliance_dashboard(user) -> dict:
             "compliance:assessment-list",
             focus="review",
         )
-    programs = scoped_programs(user)
-    assessments = scoped_assessments(user)
-    findings = scoped_findings(user)
-    diligences = scoped_external_audit_diligences(user)
+    programs = operational(scoped_programs(user))
+    assessments = operational(scoped_assessments(user))
+    findings = operational(scoped_findings(user))
+    diligences = operational(scoped_external_audit_diligences(user))
     open_diligence_statuses = {
         ExternalAuditDiligenceStatus.RECEIVED,
         ExternalAuditDiligenceStatus.IN_PROGRESS,
@@ -589,6 +632,8 @@ def diligence_next_action(
     ``decides`` lists what the reader decides ("review", "extension", "dispatch"): the step they take
     is offered as theirs and the waiting extensions are linked.
     """
+    if archived(diligence):
+        return {"action": gettext("Read only — program archived."), "responsible": "", "step": 0}
     from core.issues import Issue
     from core.localization import format_date
 
@@ -665,6 +710,8 @@ def diligence_next_action(
 
 def external_audit_followups(engagement) -> list[dict]:
     """Use only the scoped relations loaded by the engagement view."""
+    if archived(engagement):
+        return []
     rows = []
     reviewers = {}
     reviewer = second_line_reviewers(engagement.program, reviewers)
@@ -966,7 +1013,7 @@ def decision_sources(user) -> list[tuple]:
     if has_action_capability(user, CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "approve", unit_id=""):
         sources.append(
             (
-                ControlException.objects.filter(status=ExceptionStatus.REQUESTED)
+                operational(ControlException.objects.filter(status=ExceptionStatus.REQUESTED))
                 .exclude(requested_by=user)
                 .select_related(
                     "program_control__control", "program_control__baseline__program", "requested_by"

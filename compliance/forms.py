@@ -609,13 +609,13 @@ class CampaignForm(ComplianceStyledForm):
             elif not self.selected_controls():
                 self.add_error("controls", gettext("No baseline control matches the selected filters."))
             else:
-                approved = ControlTest.objects.filter(active=True, approved_revision__state="APPROVED")
-                missing_tests = list(
-                    ProgramControl.objects.filter(pk__in=[item.pk for item in self.selected_controls()])
-                    .exclude(pk__in=approved.values("program_control_id"))
-                    .order_by("control__code")
-                    .values_list("control__code", flat=True)
-                )
+                from compliance.services.journey import control_readiness
+
+                missing_tests = [
+                    item.control.code
+                    for item in self.selected_controls()
+                    if control_readiness(item, on_date=cleaned_data.get("starts_on"))["reason"] == "procedure"
+                ]
                 if missing_tests:
                     self.add_error(
                         "controls",

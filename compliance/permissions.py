@@ -4,6 +4,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Q, QuerySet
 from rest_framework.permissions import BasePermission
 
+from compliance.lifecycle import archived
 from core.models import CapabilityCode
 from core.permissions import (
     action_capability_candidates,
@@ -106,6 +107,8 @@ def can_export_program(user, program) -> bool:
 
 
 def can_manage_program(user, program, *, action: str = "update") -> bool:
+    if archived(program):
+        return False
     unit_id = "" if program.unit_id is None else str(program.unit_id)
     return has_action_capability(
         user,
@@ -116,6 +119,8 @@ def can_manage_program(user, program, *, action: str = "update") -> bool:
 
 
 def can_execute_program(user, program) -> bool:
+    if archived(program):
+        return False
     return can_view_program(user, program) and has_action_capability(
         user,
         CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
@@ -141,6 +146,8 @@ def can_execute_assessment(user, assessment) -> bool:
 
 
 def can_review_program(user, program, *, action: str = "review") -> bool:
+    if archived(program):
+        return False
     unit_id = "" if program.unit_id is None else str(program.unit_id)
     return has_action_capability(
         user,
@@ -151,6 +158,8 @@ def can_review_program(user, program, *, action: str = "review") -> bool:
 
 
 def can_coordinate_findings(user, program, *, action: str = "update") -> bool:
+    if archived(program):
+        return False
     unit_id = "" if program.unit_id is None else str(program.unit_id)
     return has_action_capability(
         user,
@@ -161,6 +170,8 @@ def can_coordinate_findings(user, program, *, action: str = "update") -> bool:
 
 
 def can_register_external_report(user, program, *, action: str = "update") -> bool:
+    if archived(program):
+        return False
     unit_id = "" if program.unit_id is None else str(program.unit_id)
     return has_action_capability(
         user,

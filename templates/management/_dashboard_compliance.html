@@ -1,4 +1,69 @@
 {% load i18n igovmanager %}
+{% if not in_overview %}<div class="panel-heading"><h2 class="text-base">{% translate "My work" %}</h2>{% module_link "management:task-list" %}<a href="{% scope_link %}{% url 'management:task-list' %}{% endscope_link %}">{% translate "Open my tasks" %}</a>{% endmodule_link %}</div>
+<div class="grid grid-cols-12 gap-4">
+  <div class="col-span-12 2xl:col-span-7">
+    <section class="panel h-full">
+      <div class="panel-heading">
+        <h2 class="text-base" id="dashboard-my-evaluations-heading">{% translate "My open assessments" %}</h2>
+        {% module_link "compliance:assessment-list" %}<a href="{% scope_link %}{% url 'compliance:assessment-list' %}{% endscope_link %}">{% translate "View all" %}</a>{% endmodule_link %}
+      </div>
+      {% if compliance_dashboard.review_queue_count %}
+      <p class="mb-2">
+        {% module_link compliance_dashboard.urls.review_queue %}<a href="{% scope_link %}{{ compliance_dashboard.urls.review_queue }}{% endscope_link %}">{% blocktranslate count count=compliance_dashboard.review_queue_count %}{{ count }} evaluation awaiting my review{% plural %}{{ count }} evaluations awaiting my review{% endblocktranslate %}</a>{% endmodule_link %}
+      </p>
+      {% endif %}
+      <div data-scroll-region class="ui-table-scroll operational-table">
+        <table class="ui-table" aria-labelledby="dashboard-my-evaluations-heading">
+          <thead>
+            <tr>
+              <th>{% translate "Control" %}</th>
+              <th>{% translate "Program" %}</th>
+              <th>{% translate "Deadline" %}</th>
+              <th>{% translate "Status" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in compliance_dashboard.my_assessments %}
+            <tr>
+              <td data-label="{% translate "Control" %}">
+                {% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}">{{ item.program_control.control.code|record_code }}</a>{% endmodule_link %}
+              </td>
+              <td data-label="{% translate "Program" %}">{{ item.campaign.program.code|record_code }}</td>
+              <td data-label="{% translate "Deadline" %}">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</td>
+              <td data-label="{% translate "Status" %}">{{ item.get_state_display }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td class="py-6 text-center text-muted" colspan="4">{% translate "No assessment assigned." %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <div class="col-span-12 2xl:col-span-5">
+    <section class="panel h-full">
+      <div class="panel-heading">
+        <h2 class="text-base">{% translate "Programs" %}</h2>
+        {% module_link "compliance:program-list" %}<a href="{% scope_link %}{% url 'compliance:program-list' %}{% endscope_link %}">{% translate "Open" context "action" %}</a>{% endmodule_link %}
+      </div>
+      {% for item in compliance_dashboard.programs %}
+      <p class="mb-2">
+        {% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' item.pk %}{% endscope_link %}"><strong>{{ item.code|record_code }}</strong> — {{ item.name }}</a>{% endmodule_link %}{% if item.baseline_outdated %} <span class="ui-badge ui-tone-warning">{% translate "Adoption pending" %}</span>{% endif %}
+      </p>
+      {% empty %}
+      <p>{% translate "No program visible." %}</p>
+      {% endfor %}
+      <hr>
+        <p class="mb-1">{% translate "Current average maturity:" %} {% module_link compliance_dashboard.urls.maturity_current %}<a href="{% scope_link %}{{ compliance_dashboard.urls.maturity_current }}{% endscope_link %}"><strong>{{ compliance_dashboard.maturity.current|floatformat:1|default:"—" }}</strong></a>{% endmodule_link %}
+        </p>
+        <p>{% translate "Average target:" %} {% module_link compliance_dashboard.urls.maturity_target %}<a href="{% scope_link %}{{ compliance_dashboard.urls.maturity_target }}{% endscope_link %}"><strong>{{ compliance_dashboard.maturity.target|floatformat:1|default:"—" }}</strong></a>{% endmodule_link %}
+        </p>
+      </section>
+    </div>
+</div>
+{% endif %}
 {# The overview shows the posture beside its risk matrix. #}
 {% if not in_overview %}<div class="mb-4">{% include "management/_dashboard_compliance_chart.html" with chart=compliance_dashboard.chart %}</div>{% endif %}
 <div class="dashboard-kpis mb-4">
@@ -146,68 +211,5 @@
       </div>
     </section>
   </div>
-</div>
-<div class="grid grid-cols-12 gap-4">
-  <div class="col-span-12 2xl:col-span-7">
-    <section class="panel h-full">
-      <div class="panel-heading">
-        <h2 class="text-base" id="dashboard-my-evaluations-heading">{% translate "My open assessments" %}</h2>
-        {% module_link "compliance:assessment-list" %}<a href="{% scope_link %}{% url 'compliance:assessment-list' %}{% endscope_link %}">{% translate "View all" %}</a>{% endmodule_link %}
-      </div>
-      {% if compliance_dashboard.review_queue_count %}
-      <p class="mb-2">
-        {% module_link compliance_dashboard.urls.review_queue %}<a href="{% scope_link %}{{ compliance_dashboard.urls.review_queue }}{% endscope_link %}">{% blocktranslate count count=compliance_dashboard.review_queue_count %}{{ count }} evaluation awaiting my review{% plural %}{{ count }} evaluations awaiting my review{% endblocktranslate %}</a>{% endmodule_link %}
-      </p>
-      {% endif %}
-      <div data-scroll-region class="ui-table-scroll operational-table">
-        <table class="ui-table" aria-labelledby="dashboard-my-evaluations-heading">
-          <thead>
-            <tr>
-              <th>{% translate "Control" %}</th>
-              <th>{% translate "Program" %}</th>
-              <th>{% translate "Deadline" %}</th>
-              <th>{% translate "Status" %}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for item in compliance_dashboard.my_assessments %}
-            <tr>
-              <td data-label="{% translate "Control" %}">
-                {% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}">{{ item.program_control.control.code|record_code }}</a>{% endmodule_link %}
-              </td>
-              <td data-label="{% translate "Program" %}">{{ item.campaign.program.code|record_code }}</td>
-              <td data-label="{% translate "Deadline" %}">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</td>
-              <td data-label="{% translate "Status" %}">{{ item.get_state_display }}</td>
-            </tr>
-            {% empty %}
-            <tr>
-              <td class="py-6 text-center text-muted" colspan="4">{% translate "No assessment assigned." %}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  </div>
-  <div class="col-span-12 2xl:col-span-5">
-    <section class="panel h-full">
-      <div class="panel-heading">
-        <h2 class="text-base">{% translate "Programs" %}</h2>
-        {% module_link "compliance:program-list" %}<a href="{% scope_link %}{% url 'compliance:program-list' %}{% endscope_link %}">{% translate "Open" context "action" %}</a>{% endmodule_link %}
-      </div>
-      {% for item in compliance_dashboard.programs %}
-      <p class="mb-2">
-        {% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' item.pk %}{% endscope_link %}"><strong>{{ item.code|record_code }}</strong> — {{ item.name }}</a>{% endmodule_link %}{% if item.baseline_outdated %} <span class="ui-badge ui-tone-warning">{% translate "Adoption pending" %}</span>{% endif %}
-      </p>
-      {% empty %}
-      <p>{% translate "No program visible." %}</p>
-      {% endfor %}
-      <hr>
-        <p class="mb-1">{% translate "Current average maturity:" %} {% module_link compliance_dashboard.urls.maturity_current %}<a href="{% scope_link %}{{ compliance_dashboard.urls.maturity_current }}{% endscope_link %}"><strong>{{ compliance_dashboard.maturity.current|floatformat:1|default:"—" }}</strong></a>{% endmodule_link %}
-        </p>
-        <p>{% translate "Average target:" %} {% module_link compliance_dashboard.urls.maturity_target %}<a href="{% scope_link %}{{ compliance_dashboard.urls.maturity_target }}{% endscope_link %}"><strong>{{ compliance_dashboard.maturity.target|floatformat:1|default:"—" }}</strong></a>{% endmodule_link %}
-        </p>
-      </section>
-    </div>
 </div>
 {% include "compliance/_attribution.html" %}

@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
+from compliance.lifecycle import archived, program_write
 from core.identity import ImmutableIdentityModel
 from core.models import AuditEvent, CapabilityCode, OrganizationUnit, TimeStampedUUIDModel
 from core.permissions import action_capability_candidates, has_action_capability, has_any_capability
@@ -445,6 +446,7 @@ class ComplianceProgram(TimeStampedUUIDModel):
                 {"current_baseline": gettext("The active baseline must belong to the program.")}
             )
 
+    @program_write("self")
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
         super().save(*args, **kwargs)
@@ -462,6 +464,10 @@ class ComplianceProgram(TimeStampedUUIDModel):
     def __str__(self) -> str:
         scope = self.unit.code if self.unit_id else gettext("Organizational")
         return f"{self.code} — {self.name} ({scope})"
+
+    @program_write("self")
+    def delete(self, *args, **kwargs):
+        return super().delete(*args, **kwargs)
 
 
 class BaselineState(models.TextChoices):
@@ -558,6 +564,7 @@ class BaselineRevision(BusinessVersionMixin, TimeStampedUUIDModel):
             value0=f"{self.program.code}", value1=f"{self.revision}", value2=f"{self.release.version}"
         )
 
+    @program_write("self")
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).only("state").first()
@@ -565,6 +572,7 @@ class BaselineRevision(BusinessVersionMixin, TimeStampedUUIDModel):
                 raise ValidationError(gettext("Activated baseline revisions are immutable."))
         super().save(*args, **kwargs)
 
+    @program_write("self")
     def delete(self, *args: Any, **kwargs: Any):
         if self.state != BaselineState.DRAFT:
             raise ValidationError(gettext("Activated baseline revisions cannot be deleted."))
@@ -683,6 +691,14 @@ class BaselineRequirementSnapshot(DraftBaselineComponent, TimeStampedUUIDModel):
                     }
                 )
 
+    @program_write("self")
+    def delete(self, *args, **kwargs):
+        return super().delete(*args, **kwargs)
+
+    @program_write("self")
+    def save(self, *args, **kwargs):
+        return super().save(*args, **kwargs)
+
 
 class BaselineDirectControl(DraftBaselineComponent, TimeStampedUUIDModel):
     baseline = models.ForeignKey(
@@ -717,6 +733,14 @@ class BaselineDirectControl(DraftBaselineComponent, TimeStampedUUIDModel):
             raise ValidationError(
                 {"control": gettext("The control must belong to the SCF version of the baseline.")}
             )
+
+    @program_write("self")
+    def delete(self, *args, **kwargs):
+        return super().delete(*args, **kwargs)
+
+    @program_write("self")
+    def save(self, *args, **kwargs):
+        return super().save(*args, **kwargs)
 
 
 class ExecutionMode(models.TextChoices):
@@ -839,6 +863,7 @@ class ProgramControl(TimeStampedUUIDModel):
     def __str__(self) -> str:
         return f"{self.baseline.program.code}: {self.control.code}"
 
+    @program_write("self")
     @transaction.atomic
     def save(self, *args: Any, **kwargs: Any) -> None:
         # Graph and audit before the rows: approvals and removals move next_due on draft rows
@@ -883,6 +908,7 @@ class ProgramControl(TimeStampedUUIDModel):
                     responsibility=ResponsibilityKind.ACCOUNTABLE,
                 )
 
+    @program_write("self")
     @transaction.atomic
     def delete(self, *args: Any, **kwargs: Any):
         state = (
@@ -983,6 +1009,7 @@ class ControlResponsibility(TimeStampedUUIDModel):
         ):
             raise ValidationError({"responsibility": gettext("Each control must have exactly an A-role.")})
 
+    @program_write("self")
     @transaction.atomic
     def save(self, *args: Any, **kwargs: Any) -> None:
         state = (
@@ -995,6 +1022,7 @@ class ControlResponsibility(TimeStampedUUIDModel):
         self.clean()
         super().save(*args, **kwargs)
 
+    @program_write("self")
     @transaction.atomic
     def delete(self, *args: Any, **kwargs: Any):
         state = (
@@ -1084,6 +1112,14 @@ class ControlException(TimeStampedUUIDModel):
             and self.valid_until >= timezone.localdate()
         )
 
+    @program_write("self")
+    def delete(self, *args, **kwargs):
+        return super().delete(*args, **kwargs)
+
+    @program_write("self")
+    def save(self, *args, **kwargs):
+        return super().save(*args, **kwargs)
+
 
 class ControlTest(TimeStampedUUIDModel):
     approved_revision = models.ForeignKey(
@@ -1119,6 +1155,14 @@ class ControlTest(TimeStampedUUIDModel):
         verbose_name = gettext_lazy("Control test")
         verbose_name_plural = gettext_lazy("Control tests")
         ordering = ["sort_order", "name"]
+
+    @program_write("self")
+    def delete(self, *args, **kwargs):
+        return super().delete(*args, **kwargs)
+
+    @program_write("self")
+    def save(self, *args, **kwargs):
+        return super().save(*args, **kwargs)
 
 
 class CampaignStatus(models.TextChoices):
@@ -1186,6 +1230,7 @@ class AssessmentCampaign(TimeStampedUUIDModel):
         """Running past its deadline with assessments still open."""
         return (
             self.status == CampaignStatus.ACTIVE
+            and not archived(self)
             and self.due_date < timezone.localdate()
             and self.assessments.exclude(state__in=CLOSED_ASSESSMENT_STATES).exists()
         )
@@ -1195,6 +1240,14 @@ class AssessmentCampaign(TimeStampedUUIDModel):
             raise ValidationError({"baseline": gettext("The baseline must belong to the program.")})
         if self.starts_on and self.due_date and self.due_date < self.starts_on:
             raise ValidationError({"due_date": gettext("The period shall be later than the beginning.")})
+
+    @program_write("self")
+    def delete(self, *args, **kwargs):
+        return super().delete(*args, **kwargs)
+
+    @program_write("self")
+    def save(self, *args, **kwargs):
+        return super().save(*args, **kwargs)
 
 
 class AssessmentState(models.TextChoices):
@@ -1338,7 +1391,11 @@ class ControlAssessment(TimeStampedUUIDModel):
 
     @property
     def overdue(self) -> bool:
-        return self.state not in CLOSED_ASSESSMENT_STATES and self.due_date < timezone.localdate()
+        return (
+            not archived(self)
+            and self.state not in CLOSED_ASSESSMENT_STATES
+            and self.due_date < timezone.localdate()
+        )
 
     @property
     def in_charge(self):
@@ -1347,6 +1404,7 @@ class ControlAssessment(TimeStampedUUIDModel):
             return self.executor
         return self.reviewer if self.state == AssessmentState.SUBMITTED else None
 
+    @program_write("self")
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).only("state").first()
@@ -1382,6 +1440,7 @@ class ControlAssessment(TimeStampedUUIDModel):
                 raise ValidationError(gettext("Invalid evaluation status transition."))
         super().save(*args, **kwargs)
 
+    @program_write("self")
     def delete(self, *args: Any, **kwargs: Any):
         if self.state == AssessmentState.APPROVED:
             raise ValidationError(gettext("Approved assessments cannot be deleted."))
@@ -1429,6 +1488,7 @@ class TestExecution(TimeStampedUUIDModel):
             )
         ]
 
+    @program_write("self")
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.result and self.result not in TestResult.values:
             raise ValidationError({"result": gettext("Select pass or fail for the test.")})
@@ -1446,6 +1506,7 @@ class TestExecution(TimeStampedUUIDModel):
                 raise ValidationError(gettext("Campaign tests terminated are immutable."))
         super().save(*args, **kwargs)
 
+    @program_write("self")
     def delete(self, *args: Any, **kwargs: Any):
         state, campaign_status = ControlAssessment.objects.values_list("state", "campaign__status").get(
             pk=self.assessment_id
@@ -1634,6 +1695,7 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 {"supersedes": gettext("Successful evidence must belong to the same action.")}
             )
 
+    @program_write("self")
     def delete(self, *args: Any, **kwargs: Any):
         if self.assessment_id:
             state, campaign_status = ControlAssessment.objects.values_list("state", "campaign__status").get(
@@ -1655,6 +1717,7 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 raise ValidationError(gettext("Evidence of completed action cannot be deleted."))
         return super().delete(*args, **kwargs)
 
+    @program_write("self")
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self._state.adding and self.assessment_id:
             state, campaign_status = ControlAssessment.objects.values_list("state", "campaign__status").get(
@@ -1771,6 +1834,14 @@ class ExternalAuditEngagement(TimeStampedUUIDModel):
                 {"expected_report_on": gettext("The report's forecast cannot precede the start.")}
             )
 
+    @program_write("self")
+    def delete(self, *args, **kwargs):
+        return super().delete(*args, **kwargs)
+
+    @program_write("self")
+    def save(self, *args, **kwargs):
+        return super().save(*args, **kwargs)
+
 
 class ExternalAuditDiligenceStatus(models.TextChoices):
     RECEIVED = "RECEIVED", gettext_lazy("Received")
@@ -1863,6 +1934,7 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
                     }
                 )
 
+    @program_write("self")
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).first()
@@ -1891,8 +1963,13 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
                 ExternalAuditDiligenceStatus.RESPONDED,
                 ExternalAuditDiligenceStatus.CLOSED,
             }
+            and not archived(self)
             and self.response_due_date < timezone.localdate()
         )
+
+    @program_write("self")
+    def delete(self, *args, **kwargs):
+        return super().delete(*args, **kwargs)
 
 
 class DiligenceArtifactDirection(models.TextChoices):
@@ -1954,11 +2031,13 @@ class ExternalAuditDiligenceArtifact(TimeStampedUUIDModel):
     def __str__(self) -> str:
         return self.title
 
+    @program_write("self")
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
             raise ValidationError(gettext("Industrious documents are immutable."))
         super().save(*args, **kwargs)
 
+    @program_write("self")
     def delete(self, *args: Any, **kwargs: Any):
         raise ValidationError(gettext("Audit request documents cannot be deleted."))
 
@@ -2028,6 +2107,7 @@ class ExternalAuditDiligenceResponse(BusinessVersionMixin, TimeStampedUUIDModel)
     def __str__(self) -> str:
         return f"{self.diligence} · v{self.revision}"
 
+    @program_write("self")
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).first()
@@ -2040,6 +2120,7 @@ class ExternalAuditDiligenceResponse(BusinessVersionMixin, TimeStampedUUIDModel)
                 raise ValidationError(gettext("Answers sent are immutable."))
         super().save(*args, **kwargs)
 
+    @program_write("self")
     def delete(self, *args: Any, **kwargs: Any):
         raise ValidationError(gettext("The response history cannot be deleted."))
 
@@ -2102,6 +2183,7 @@ class ExternalAuditDiligenceExtension(TimeStampedUUIDModel):
                     {"requested_due_date": gettext("The new deadline shall be after the current deadline.")}
                 )
 
+    @program_write("self")
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).first()
@@ -2120,6 +2202,7 @@ class ExternalAuditDiligenceExtension(TimeStampedUUIDModel):
                 raise ValidationError(gettext("Decided extensions are immutable."))
         super().save(*args, **kwargs)
 
+    @program_write("self")
     def delete(self, *args: Any, **kwargs: Any):
         raise ValidationError(gettext("The extension history cannot be deleted."))
 
@@ -2198,6 +2281,7 @@ class ExternalAuditReport(TimeStampedUUIDModel):
         if self.sha256 and len(self.sha256) != 64:
             raise ValidationError({"sha256": gettext("Invalid hash SHA-256 in the report.")})
 
+    @program_write("self")
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).first()
@@ -2223,6 +2307,7 @@ class ExternalAuditReport(TimeStampedUUIDModel):
                 raise ValidationError(gettext("The source of the audit report is unchangeable."))
         super().save(*args, **kwargs)
 
+    @program_write("self")
     def delete(self, *args: Any, **kwargs: Any):
         raise ValidationError(gettext("Registered audit reports cannot be deleted."))
 
@@ -2404,6 +2489,7 @@ class ComplianceFinding(TimeStampedUUIDModel):
                 }
             )
 
+    @program_write("self")
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).first()
@@ -2458,7 +2544,8 @@ class ComplianceFinding(TimeStampedUUIDModel):
     @property
     def overdue(self) -> bool:
         return bool(
-            self.remediation_due_date
+            not archived(self)
+            and self.remediation_due_date
             and self.actions.exclude(status__in=CLOSED_ACTION_STATUSES).exists()
             and self.remediation_due_date < timezone.localdate()
         )
@@ -2468,8 +2555,13 @@ class ComplianceFinding(TimeStampedUUIDModel):
         return bool(
             self.response_due_date
             and not self.responses.filter(status=FindingResponseStatus.SENT).exists()
+            and not archived(self)
             and self.response_due_date < timezone.localdate()
         )
+
+    @program_write("self")
+    def delete(self, *args, **kwargs):
+        return super().delete(*args, **kwargs)
 
 
 class FindingActionStatus(models.TextChoices):
@@ -2525,7 +2617,11 @@ class FindingAction(TimeStampedUUIDModel):
 
     @property
     def overdue(self) -> bool:
-        return self.status not in CLOSED_ACTION_STATUSES and self.due_date < timezone.localdate()
+        return (
+            not archived(self)
+            and self.status not in CLOSED_ACTION_STATUSES
+            and self.due_date < timezone.localdate()
+        )
 
     def __str__(self) -> str:
         return self.title
@@ -2557,6 +2653,7 @@ class FindingAction(TimeStampedUUIDModel):
                 {"due_date": gettext("The period of action may not exceed the deadline of the finding.")}
             )
 
+    @program_write("self")
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).only("status").first()
@@ -2564,6 +2661,7 @@ class FindingAction(TimeStampedUUIDModel):
                 raise ValidationError(gettext("Completed actions are immutable."))
         super().save(*args, **kwargs)
 
+    @program_write("self")
     def delete(self, *args: Any, **kwargs: Any):
         if self.status in CLOSED_ACTION_STATUSES:
             raise ValidationError(gettext("Actions completed cannot be deleted."))
@@ -2632,6 +2730,7 @@ class FindingResponse(BusinessVersionMixin, TimeStampedUUIDModel):
     def __str__(self) -> str:
         return f"{self.finding} · v{self.revision}"
 
+    @program_write("self")
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).first()
@@ -2644,6 +2743,7 @@ class FindingResponse(BusinessVersionMixin, TimeStampedUUIDModel):
                 raise ValidationError(gettext("Answers sent are immutable."))
         super().save(*args, **kwargs)
 
+    @program_write("self")
     def delete(self, *args: Any, **kwargs: Any):
         raise ValidationError(gettext("The response history cannot be deleted."))
 
@@ -2714,6 +2814,7 @@ class FindingDeadlineExtension(TimeStampedUUIDModel):
                     {"requested_due_date": gettext("The new deadline shall be after the current deadline.")}
                 )
 
+    @program_write("self")
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).first()
@@ -2733,6 +2834,7 @@ class FindingDeadlineExtension(TimeStampedUUIDModel):
                 raise ValidationError(gettext("Decided extensions are immutable."))
         super().save(*args, **kwargs)
 
+    @program_write("self")
     def delete(self, *args: Any, **kwargs: Any):
         raise ValidationError(gettext("The extension history cannot be deleted."))
 
@@ -2814,4 +2916,8 @@ class ComplianceReport(TimeStampedUUIDModel):
         return super().delete(*args, **kwargs)
 
 
-from compliance.review_models import ControlTestRevision, FindingDisposition  # noqa: E402, F401
+from compliance.review_models import (  # noqa: E402, F401
+    ControlTestRevision,
+    FindingDisposition,
+    ProcedureReuse,
+)

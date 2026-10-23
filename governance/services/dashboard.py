@@ -29,6 +29,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, ngettext, npgettext
 
+from compliance.lifecycle import operational
 from compliance.models import (
     CLOSED_ASSESSMENT_STATES,
     CampaignStatus,
@@ -886,7 +887,7 @@ def _compliance_overview(*, access, horizon, selected_scope, selected_unit, toda
     posture = None
     rasci_gaps = None
     compliance_unit_ids = access.capability_unit_ids(CapabilityCode.COMPLIANCE_VIEW)
-    all_scoped_assessments = ControlAssessment.objects.select_related(
+    all_scoped_assessments = operational(ControlAssessment.objects.all()).select_related(
         "campaign__program__unit",
         "program_control__control",
         "executor",
@@ -902,7 +903,7 @@ def _compliance_overview(*, access, horizon, selected_scope, selected_unit, toda
     compliance_access = access.has_capability_in_scope(
         CapabilityCode.COMPLIANCE_VIEW, selected_unit
     ) or access.has_capability_in_scope(CapabilityCode.COMPLIANCE_ASSURANCE_READ, selected_unit)
-    programs = ComplianceProgram.objects.select_related(
+    programs = operational(ComplianceProgram.objects.all()).select_related(
         "unit", "parent", "current_baseline", "current_baseline__release"
     )
     if compliance_unit_ids is not None:

@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Archive a compliance program" processRef="Process_compliance-baseline-archive" />
   </bpmn:collaboration>
   <bpmn:process id="Process_compliance-baseline-archive" isExecutable="false">
-    <bpmn:documentation>Archive the program with a reason once no campaign is active. An archived program takes no new revisions, activations, campaigns or exceptions, and the daily jobs skip it.</bpmn:documentation>
+    <bpmn:documentation>Archive the program with a reason, including when work is open. Its own records become read only with their historical states preserved; generated tasks are cancelled and operational queues and jobs exclude it. Consultation and exports remain available. Unit programs remain independent.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Program manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -12,12 +12,12 @@
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_start" name="Program without active campaigns and a reason">
+    <bpmn:startEvent id="Event_start" name="Program and archive reason">
       <bpmn:documentation>Program no longer needed</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_compliance_baseline_archive_archive" name="Archive a compliance program">
-      <bpmn:documentation>Archive the program with a reason once no campaign is active. An archived program takes no new revisions, activations, campaigns or exceptions, and the daily jobs skip it.</bpmn:documentation>
+      <bpmn:documentation>Archive the program with a reason, including when work is open. Its own records become read only with their historical states preserved; generated tasks are cancelled and operational queues and jobs exclude it. Consultation and exports remain available. Unit programs remain independent.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

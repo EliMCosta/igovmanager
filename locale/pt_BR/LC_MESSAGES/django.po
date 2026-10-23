@@ -21520,7 +21520,7 @@ msgid "No visible evaluation."
 msgstr "Nenhuma avaliação visível."
 
 msgid "Controls baseline"
-msgstr "Linha de base de controles"
+msgstr "Base de controles"
 
 msgid "Cycle planning"
 msgstr "Planejamento do ciclo"
@@ -72322,3 +72322,275 @@ msgstr "Falha na sincronização de tarefas."
 
 msgid "The local record changed during synchronization. Review the versions and choose again."
 msgstr "O registro local mudou durante a sincronização. Revise as versões e escolha novamente."
+
+#: compliance/lifecycle.py templates/compliance/_archive_notice.html
+msgid "Read only — program archived."
+msgstr "Somente consulta — programa arquivado."
+
+#: compliance/lifecycle.py templates/compliance/_archive_notice.html
+msgid "These records are preserved for consultation and are no longer operational work."
+msgstr "Estes registros são preservados para consulta e não fazem mais parte do trabalho ativo."
+
+#: compliance/lifecycle.py templates/compliance/_archive_notice.html
+msgid "Status at archiving: %(status)s"
+msgstr "Situação no arquivamento: %(status)s"
+
+#: compliance/lifecycle.py templates/compliance/_archive_notice.html
+msgid "All programs"
+msgstr "Todos os programas"
+
+#: compliance/lifecycle.py templates/compliance/_archive_notice.html
+msgid "Archiving freezes this program and its records for consultation, preserving their last status. Unit programs remain independent."
+msgstr "O arquivamento torna este programa e seus registros disponíveis somente para consulta, preservando a última situação. Os programas das unidades permanecem independentes."
+
+#: compliance/lifecycle.py templates/compliance/_archive_notice.html
+msgid "The program and its records will become read only. Their historical status will be preserved."
+msgstr "O programa e seus registros ficarão disponíveis somente para consulta. A situação histórica será preservada."
+
+#: compliance/lifecycle.py templates/compliance/_archive_notice.html
+msgid "Exception requests"
+msgstr "Solicitações de exceção"
+
+#: compliance/lifecycle.py templates/compliance/_archive_notice.html
+msgid "Procedure reviews"
+msgstr "Revisões de procedimentos"
+
+msgid "A reuse requires the original approved context."
+msgstr "O reaproveitamento exige o contexto original aprovado."
+
+msgid "Activation checklist"
+msgstr "Requisitos para ativação"
+
+msgid "Active revision"
+msgstr "Revisão ativa"
+
+msgid "Arrange correction verification"
+msgstr "Providenciar verificação da correção"
+
+msgid "Assess now"
+msgstr "Avaliar agora"
+
+msgid "Assessments"
+msgstr "Avaliações"
+
+msgid "Assign an active, eligible executor for {control}."
+msgstr "Defina um executor ativo e autorizado para {control}."
+
+msgid "Awaiting planning authorization."
+msgstr "Aguardando autorização do planejamento."
+
+msgid "Completing actions does not verify correction. Verification does not waive risk linkage or an external response."
+msgstr "Concluir ações não comprova a correção. A verificação não dispensa o vínculo com riscos nem a resposta externa."
+
+msgid "Continue preparation"
+msgstr "Continuar preparação"
+
+msgid "Control readiness and impediments"
+msgstr "Prontidão dos controles e impedimentos"
+
+msgid "Controls ready to assess"
+msgstr "Controles prontos para avaliar"
+
+msgid "Correct and verify"
+msgstr "Corrigir e verificar"
+
+msgid "Correction and outstanding obligations"
+msgstr "Correção e obrigações pendentes"
+
+msgid "Correction verification"
+msgstr "Verificação da correção"
+
+msgid "Correction verified"
+msgstr "Correção verificada"
+
+msgid "Correction verified; follow-up complete"
+msgstr "Correção verificada; acompanhamento sem pendências"
+
+msgid "Corrective measures decision"
+msgstr "Decisão sobre providências"
+
+msgid "Current operations"
+msgstr "Operação atual"
+
+msgid "Decide the corrective measures and planning adjustment"
+msgstr "Definir as providências e os ajustes no planejamento"
+
+msgid "Each selected control needs an approved, compatible procedure and an eligible executor. Controls already in a running campaign are left out."
+msgstr "Cada controle selecionado precisa de procedimento aprovado e compatível e de executor autorizado. Controles já incluídos em uma campanha em andamento ficam de fora."
+
+msgid "Existing action"
+msgstr "Ação existente"
+
+msgid "External response"
+msgstr "Resposta externa"
+
+msgid "Follow-up complete"
+msgstr "Acompanhamento sem pendências"
+
+msgid "Follow-up pending"
+msgstr "Acompanhamento pendente"
+
+msgid "Link the related controls"
+msgstr "Vincular os controles relacionados"
+
+msgid "Linked"
+msgstr "Vinculado"
+
+msgid "My work"
+msgstr "Meu trabalho"
+
+msgid "No open actions"
+msgstr "Nenhuma ação em aberto"
+
+msgid "No revision in preparation."
+msgstr "Nenhuma revisão em preparação."
+
+msgid "Open actions"
+msgstr "Ações em aberto"
+
+msgid "Original approval"
+msgstr "Aprovação original"
+
+msgid "Original approval and reuse are separate events. Compatibility is checked again before assessment."
+msgstr "A aprovação original e o reaproveitamento são eventos distintos. A compatibilidade é conferida novamente antes da avaliação."
+
+msgid "Planning coverage is expired or incompatible. Review it on the active baseline."
+msgstr "A cobertura do planejamento está vencida ou incompatível. Confira os requisitos na base ativa."
+
+msgid "Planning coverage is missing. Request regularization on the active baseline."
+msgstr "Falta cobertura no planejamento. Solicite a regularização na base ativa."
+
+msgid "Preparation and current operations are independent. Activating a revision does not schedule assessments."
+msgstr "A preparação e a operação atual são independentes. Ativar uma revisão não agenda avaliações."
+
+msgid "Prepare and activate the first baseline to start assessments."
+msgstr "Prepare e ative a primeira base de controles para iniciar as avaliações."
+
+msgid "Prepare and send the external response"
+msgstr "Preparar e enviar a resposta externa"
+
+msgid "Prepare, assess and follow up"
+msgstr "Preparar, avaliar e acompanhar"
+
+msgid "Preserve procedure reuse history."
+msgstr "Preserve o histórico de reaproveitamento do procedimento."
+
+msgid "Procedures requiring independent review: {count}."
+msgstr "Procedimentos que exigem revisão independente: {count}."
+
+msgid "Procedures with reuse history"
+msgstr "Procedimentos com histórico de reaproveitamento"
+
+msgid "Read-only access. Program management coordinates the next steps."
+msgstr "Acesso para consulta. A gestão do programa coordena os próximos passos."
+
+msgid "Ready to assess"
+msgstr "Pronto para avaliar"
+
+msgid "Recorded"
+msgstr "Registrada"
+
+msgid "Recurring controls without a date"
+msgstr "Controles recorrentes sem data"
+
+msgid "Reused by"
+msgstr "Reaproveitado por"
+
+msgid "Revision in preparation"
+msgstr "Revisão em preparação"
+
+msgid "The correction of this finding is verified: its action deadline no longer changes; the audit reply stays open."
+msgstr "A correção deste achado foi verificada: o prazo de correção não pode ser alterado; a resposta à auditoria permanece pendente."
+
+msgid "The correction of this finding is verified: its remediation deadline no longer changes; outstanding administrative work remains actionable."
+msgstr "A correção deste achado foi verificada: o prazo de correção não pode ser alterado; as obrigações administrativas pendentes ainda podem ser resolvidas."
+
+msgid "Use an existing action or define its owner and deadline. Keeping the plan does not accept risk or prove conformity."
+msgstr "Use uma ação existente ou defina seu responsável e prazo. Manter o planejamento não aceita o risco nem comprova conformidade."
+
+msgid "Assessed by the organizational program"
+msgstr "Avaliado pelo programa institucional"
+
+msgid "Assign an active control owner"
+msgstr "Defina um responsável ativo pelo controle"
+
+msgid "Approve a compatible test procedure"
+msgstr "Aprove um procedimento de teste compatível"
+
+msgid "Assign an eligible executor"
+msgstr "Defina um executor autorizado"
+
+msgid "Already in a running campaign"
+msgstr "Já incluído em campanha em andamento"
+
+msgid "Open my tasks"
+msgstr "Abrir minhas tarefas"
+
+msgid "Reassessment in progress"
+msgstr "Reavaliação em andamento"
+
+msgid "Awaiting reassessment execution and independent review"
+msgstr "Aguardando execução da reavaliação e revisão independente"
+
+msgid "Assessment executors and reviewers"
+msgstr "Executores e revisores da avaliação"
+
+msgid "Campaign eligibility preview"
+msgstr "Prévia de elegibilidade da campanha"
+
+msgid "Preview the selection before creating the campaign. Eligibility is checked again on confirmation."
+msgstr "Confira a seleção antes de criar a campanha. A elegibilidade será verificada novamente na confirmação."
+
+msgid "Preview selection"
+msgstr "Conferir seleção"
+
+msgctxt "process reference"
+msgid "Carried-over tests may reuse the original approval only within the same program and unchanged versioned application context. An immutable reuse record preserves provenance. Changed or unverifiable context requires independent review."
+msgstr "Os testes copiados podem reaproveitar a aprovação original somente no mesmo programa e com contexto de aplicação versionado inalterado. Um registro imutável de reaproveitamento preserva a origem. Contexto alterado ou não verificável exige revisão independente."
+
+msgctxt "process reference"
+msgid "Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests reuse approval only within the same program and unchanged captured application context. Other copies remain unapproved, and the warning counts the procedures requiring independent review."
+msgstr "Crie o programa e depois sua próxima linha de base em rascunho para uma versão do SCF; um programa de unidade adota a revisão institucional ativa. O rascunho copia da linha de base atual os controles diretos, os requisitos ainda aprovados e mapeados para a versão, as configurações dos controles, os vínculos, a RASCI e os testes, e avisa o que não foi copiado. Os testes copiados reaproveitam a aprovação somente no mesmo programa e com contexto de aplicação registrado inalterado. As demais cópias permanecem sem aprovação, e o aviso informa quantos procedimentos exigem revisão independente."
+
+msgctxt "process reference"
+msgid "A later conforming assessment verifies correction and freezes the remediation deadline. Risk linkage, corrective-measures decisions, unfinished actions and external replies remain actionable until fulfilled. Follow-up is complete only when every applicable obligation is satisfied."
+msgstr "Uma avaliação posterior conforme verifica a correção e fixa o prazo de remediação. Vínculos com riscos, decisões sobre providências, ações não concluídas e respostas externas continuam pendentes até seu atendimento. O acompanhamento só fica sem pendências quando todas as obrigações aplicáveis forem cumpridas."
+
+msgctxt "process reference"
+msgid "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Verified correction does not waive mandatory risk linkage; outstanding administrative obligations remain actionable. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task."
+msgstr "Vincule pelo menos um risco central acessível no escopo do programa, criando-o no registro central de riscos quando necessário; os riscos da avaliação de origem já estão vinculados. A correção verificada não dispensa o vínculo obrigatório com riscos; as obrigações administrativas pendentes ainda podem ser resolvidas. Quando a segunda linha aprova uma avaliação de controle deficiente, crie seu achado tendo como responsável o responsável pelo controle, vincule os riscos da avaliação, abra o encaminhamento pendente e, quando informada, a primeira ação corretiva. Um achado sem responsável gera para os coordenadores de achados uma tarefa para atribuí-lo. Registre o relatório do auditor com o arquivo original e o prazo de resposta; o trabalho de auditoria passa a REPORT_RECEIVED. Registre cada achado com severidade, responsável, prazos de resposta e de remediação e os controles da linha de base a que se refere; o responsável é notificado. Atribua um responsável a um achado sem responsável, ou reatribua-o depois com um motivo; o novo responsável é notificado e recebe a tarefa de encaminhamento aberta."
+
+msgctxt "process reference"
+msgid "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Verified correction does not waive mandatory risk linkage; outstanding administrative obligations remain actionable."
+msgstr "Vincule pelo menos um risco central acessível no escopo do programa, criando-o no registro central de riscos quando necessário; os riscos da avaliação de origem já estão vinculados. A correção verificada não dispensa o vínculo obrigatório com riscos; as obrigações administrativas pendentes ainda podem ser resolvidas."
+
+msgctxt "process reference"
+msgid "Approval belongs to its original procedure revision. An identical test in a later baseline of the same program may reuse it with immutable provenance and a compatible versioned context. Legacy or changed context and cross-program adoption require independent review."
+msgstr "A aprovação pertence à revisão original do procedimento. Um teste idêntico em base posterior do mesmo programa pode reaproveitá-la com origem imutável e contexto versionado compatível. Contexto antigo ou alterado e adoção entre programas exigem revisão independente."
+
+msgctxt "process reference"
+msgid "Generate drafts for selected baseline controls without an active test. Imported control questions and evidence requirements are draft material requiring review. Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A carried-over test with changed or unverifiable context needs a new draft and independent review. An unchanged context in the same program may reuse the original approval, recorded separately from approval. Create a test for a baseline control from the imported SCF question and maturity criteria, adapted by the team; saving opens its first draft revision."
+msgstr "Gerar rascunhos para os controles selecionados da linha de base sem teste ativo. As perguntas de controle e os requisitos de evidência importados são material de rascunho que exige revisão. Registrar nome, objetivo, procedimento e resultado esperado. Somente o redator edita um rascunho existente; revisões pendentes impedem alterações simultâneas do rascunho. Um teste copiado com contexto alterado ou não verificável exige novo rascunho e revisão independente. Contexto inalterado no mesmo programa permite reaproveitar a aprovação original, registrado separadamente da aprovação. Crie um teste para um controle da linha de base a partir da pergunta e dos critérios de maturidade importados do SCF, adaptados pela equipe; salvar abre sua primeira revisão em rascunho."
+
+msgctxt "process reference"
+msgid "Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A carried-over test with changed or unverifiable context needs a new draft and independent review. An unchanged context in the same program may reuse the original approval, recorded separately from approval."
+msgstr "Registrar nome, objetivo, procedimento e resultado esperado. Somente o redator edita um rascunho existente; revisões pendentes impedem alterações simultâneas do rascunho. Um teste copiado com contexto alterado ou não verificável exige novo rascunho e revisão independente. Contexto inalterado no mesmo programa permite reaproveitar a aprovação original, registrado separadamente da aprovação."
+
+msgid "Waiting for Program managers"
+msgstr "Aguardando gestores do programa"
+
+msgid "Preparation sections"
+msgstr "Etapas de preparação"
+
+msgid "Scope and sources"
+msgstr "Escopo e fontes"
+
+msgid "Responsibilities and configuration"
+msgstr "Responsáveis e configuração"
+
+msgid "Select an action that has not been cancelled."
+msgstr "Selecione uma ação que não tenha sido cancelada."
+
+msgctxt "process reference"
+msgid "Record a rationale. CORRECT or REPLAN requires an existing non-cancelled action of this finding or a new action with title, owner and deadline. Revalidate the owner and selected action when confirming. REPLAN additionally requires program-management authority; KEEP retains the control with justification without accepting risk or proving conformity. The finding page offers the analysis while no decision exists; verified correction does not waive this obligation."
+msgstr "Registre uma justificativa. CORRECT ou REPLAN exige uma ação não cancelada deste achado ou uma nova ação com título, responsável e prazo. Revalide o responsável e a ação selecionada na confirmação. REPLAN também exige permissão de gestão do programa; KEEP mantém o controle com justificativa, sem aceitar o risco nem comprovar conformidade. A página do achado oferece a análise enquanto não houver decisão; a correção verificada não dispensa essa obrigação."

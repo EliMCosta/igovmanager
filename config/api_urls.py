@@ -28,6 +28,11 @@ for mount, app in API_MOUNTS:
 
 urlpatterns = [
     path(
+        "compliance/programs/<uuid:pk>/journey/",
+        compliance_api.ProgramViewSet.as_view({"get": "journey"}),
+        name="compliance-program-journey-alias",
+    ),
+    path(
         "schema/",
         SpectacularAPIView.as_view(permission_classes=[IsAuthenticated]),
         name="api-schema",

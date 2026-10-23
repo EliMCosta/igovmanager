@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Prepare program and draft baseline" processRef="Process_compliance-baseline-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_compliance-baseline-prepare" isExecutable="false">
-    <bpmn:documentation>Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests come without an approved procedure, and the warning counts the procedures to review again before campaigns.</bpmn:documentation>
+    <bpmn:documentation>Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests reuse approval only within the same program and unchanged captured application context. Other copies remain unapproved, and the warning counts the procedures requiring independent review.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Program manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_compliance_baseline_prepare_1" name="Prepare program and draft baseline">
-      <bpmn:documentation>Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests come without an approved procedure, and the warning counts the procedures to review again before campaigns.</bpmn:documentation>
+      <bpmn:documentation>Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests reuse approval only within the same program and unchanged captured application context. Other copies remain unapproved, and the warning counts the procedures requiring independent review.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

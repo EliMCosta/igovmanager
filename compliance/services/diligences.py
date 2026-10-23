@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
+from compliance.lifecycle import program_write
 from compliance.models import (
     ComplianceFinding,
     DiligenceArtifactDirection,
@@ -48,6 +49,7 @@ def _reviewers(program):
     return reviewer_queryset(roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,), unit_id=program.unit_id)
 
 
+@program_write("program")
 @transaction.atomic
 def create_external_audit_engagement(
     *,
@@ -100,6 +102,7 @@ def external_audit_closure_issues(engagement: ExternalAuditEngagement) -> list[s
     return issues
 
 
+@program_write("engagement")
 @transaction.atomic
 def close_external_audit_engagement(
     engagement: ExternalAuditEngagement,
@@ -133,6 +136,7 @@ def close_external_audit_engagement(
     return engagement
 
 
+@program_write("engagement")
 @transaction.atomic
 def create_external_audit_diligence(
     *,
@@ -183,6 +187,7 @@ def create_external_audit_diligence(
     return diligence
 
 
+@program_write("diligence")
 @transaction.atomic
 def reassign_diligence(
     diligence: ExternalAuditDiligence, actor, owner, *, reason: str
@@ -225,6 +230,7 @@ def reassign_diligence(
     return diligence
 
 
+@program_write("diligence")
 @transaction.atomic
 def create_diligence_artifact(
     *,
@@ -311,6 +317,7 @@ def create_diligence_artifact(
     return artifact
 
 
+@program_write("diligence")
 @transaction.atomic
 def submit_diligence_response(
     diligence: ExternalAuditDiligence,
@@ -382,6 +389,7 @@ def submit_diligence_response(
     return response
 
 
+@program_write("response")
 @transaction.atomic
 def review_diligence_response(
     response: ExternalAuditDiligenceResponse,
@@ -446,6 +454,7 @@ def review_diligence_response(
     return response
 
 
+@program_write("response")
 @transaction.atomic
 def send_diligence_response(
     response: ExternalAuditDiligenceResponse,
@@ -495,6 +504,7 @@ def send_diligence_response(
     return response
 
 
+@program_write("diligence")
 @transaction.atomic
 def close_diligence(
     diligence: ExternalAuditDiligence,
@@ -526,6 +536,7 @@ def close_diligence(
     return diligence
 
 
+@program_write("diligence")
 @transaction.atomic
 def request_diligence_extension(
     diligence: ExternalAuditDiligence,
@@ -593,6 +604,7 @@ def request_diligence_extension(
     return extension
 
 
+@program_write("extension")
 @transaction.atomic
 def decide_diligence_extension(
     extension: ExternalAuditDiligenceExtension,

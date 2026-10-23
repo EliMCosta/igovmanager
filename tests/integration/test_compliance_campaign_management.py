@@ -131,9 +131,10 @@ def test_exception_on_a_draft_row_takes_effect_when_the_baseline_is_activated(
     draft, warnings = create_next_baseline(
         campaign.program, assessment.program_control.baseline.release, manager
     )
-    # The copied tests keep no approved procedure: creating the baseline says they are reviewed again.
-    assert any("procedure reviewed again" in warning for warning in warnings)
-    assert not draft.controls.get().tests.exclude(approved_revision=None).exists()
+    # Unchanged procedures retain their original approval through an explicit reuse record.
+    assert not warnings
+    assert draft.controls.get().tests.get().approved_revision_id is not None
+    assert draft.controls.get().tests.exclude(approved_revision=None).exists()
     exception = ControlException.objects.create(
         program_control=draft.controls.get(),
         requested_by=manager,

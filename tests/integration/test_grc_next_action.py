@@ -167,6 +167,13 @@ def test_finding_with_open_actions_names_their_owners_and_what_awaits_a_decision
         risk_disposition="NOT_APPLICABLE",
         remediation_due_date=today + timedelta(days=9),
     )
+    from compliance.models import FindingDisposition
+    from tests.support.risk_governance import create_risk
+
+    finding.risks.add(create_risk(unit, manager))
+    FindingDisposition.objects.create(
+        finding=finding, decision="KEEP", rationale="Existing actions cover the gap"
+    )
     for owner, title in ((manager, "Enforce MFA"), (other, "Rotate keys")):
         FindingAction.objects.create(
             finding=finding, title=title, description="D", owner=owner, due_date=today + timedelta(days=3)
@@ -189,6 +196,18 @@ def test_finding_with_open_actions_names_their_owners_and_what_awaits_a_decision
     assert any("Enforce MFA" in item for item in pending) and any("Rotate keys" in item for item in pending)
     assert "A response awaits review" in pending
     assert any(item.startswith("Deadline extension requested") for item in pending)
+    client.force_login(user_factory(role=Role.COMPLIANCE_MANAGER))
+    read = client.get(f"/api/v1/management/compliance/findings/{finding.pk}/")
+    assert read.status_code == 200
+    review = next(
+        issue
+        for issue in read.json()["next_action"]["pending"]
+        if issue["message"] == "A response awaits review"
+    )
+    assert review["url"].endswith("#finding-response")
+    client.force_login(user_factory(role=Role.AUDITOR))
+    read = client.get(f"/api/v1/management/compliance/findings/{finding.pk}/")
+    assert all(not issue["url"] for issue in read.json()["next_action"]["pending"])
 
 
 def test_grc_report_block_names_preparer_then_reviewer(grc_case, client):
@@ -240,10 +259,11 @@ def test_assessment_and_program_tell_readers_whom_they_wait_for(client, catalog_
 
     url = reverse("compliance:program-detail", args=[campaign.program_id])
     reader = client.get(url)
-    assert reader.context["next_action"]["action"] == "Follow the running campaigns"
+    assert reader.context["journey"]["operation"]["campaign_count"] == 1
+    assert not reader.context["journey"]["actions"]
     assert "Waiting for Program managers" in reader.content.decode()
     client.force_login(manager)
-    assert client.get(url).context["next_action"]["can_act"] is True
+    assert client.get(url).context["journey"]["actions"]
 
 
 def test_closed_diligence_names_nobody_next(grc_case, client):

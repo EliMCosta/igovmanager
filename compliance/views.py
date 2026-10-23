@@ -54,6 +54,7 @@ from compliance.forms import (
     RiskLinkForm,
     TestExecutionFormSet,
 )
+from compliance.lifecycle import archive_filter, archive_filter_control, archive_impact, operational
 from compliance.models import (
     CLOSED_ASSESSMENT_STATES,
     LEGACY_ASSESSMENT_STATES,
@@ -72,6 +73,7 @@ from compliance.models import (
     ControlCadence,
     ControlException,
     ControlResponsibility,
+    ControlTest,
     DiligenceExtensionStatus,
     DiligenceResponseStatus,
     EvidenceArtifact,
@@ -135,7 +137,6 @@ from compliance.services.dashboard import (
     diligence_next_action,
     external_audit_followups,
     pending_finding_followups,
-    program_next_action,
     program_summary,
     tracking_sort_key,
 )
@@ -171,8 +172,6 @@ from compliance.services.findings import (
     decide_deadline_extension,
     edit_finding_action,
     finding_control_choices,
-    finding_control_ids,
-    finding_next_action,
     finding_search_q,
     finding_settled,
     finding_verifications,
@@ -184,6 +183,8 @@ from compliance.services.findings import (
     submit_finding_response,
     transition_finding_action,
 )
+from compliance.services.followup import finding_followup, with_followup
+from compliance.services.journey import program_journey
 from compliance.services.programs import (
     activate_baseline,
     add_normative_requirement,
@@ -202,7 +203,6 @@ from compliance.services.workflow import (
     EXCEPTION_RENEWAL_WINDOW_DAYS,
     add_assessment_test,
     approve_assessment,
-    assessment_next_action,
     assessment_submission_issues,
     campaign_next_action,
     cancel_campaign,
@@ -292,8 +292,10 @@ def _assessment_for_user(request, pk):
 
 
 def _finding_for_user(request, pk):
+    from compliance.services.followup import with_followup
+
     return get_object_or_404(
-        scoped_findings(request.user)
+        with_followup(scoped_findings(request.user))
         .select_related(
             "program",
             "assessment__campaign",
@@ -367,7 +369,7 @@ def filter_effective_controls(user, params) -> tuple:
     Returns the rows (with their result label), the posture they come from and the cleaned values. The page
     and the API share it so they list the same controls.
     """
-    posture = compliance_posture(scoped_programs(user))
+    posture = compliance_posture(archive_filter(scoped_programs(user), params))
     rows = posture["rows"]
     query = params.get("q", "").strip()
     evaluation = params.get("evaluation", "").strip()
@@ -555,6 +557,7 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
                 ("below-target", gettext("Beneath the goal")),
                 *[(str(value), gettext("Maturity {value0}").format(value0=f"{value}")) for value in range(6)],
             ],
+            "program_archived": request.GET.get("program_archived", "false"),
             "applied_filters": applied_filters,
             "posture": posture,
         },
@@ -625,6 +628,7 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
                 ("remediation-overdue", gettext("Overdue finding actions")),
                 ("diligence-overdue", gettext("Overdue audit requests")),
             ],
+            "program_archived": request.GET.get("program_archived", "false"),
             "applied_filters": applied_filters,
         },
     )
@@ -655,8 +659,8 @@ def filter_tracking_rows(user, params, *, decisions: bool = False) -> tuple:
     from core.unit_scope import authorization_only
 
     with authorization_only(user):
-        authorized_findings = pending_finding_followups(scoped_findings(user))
-        authorized_diligences = scoped_external_audit_diligences(user)
+        authorized_findings = pending_finding_followups(operational(scoped_findings(user)))
+        authorized_diligences = operational(scoped_external_audit_diligences(user))
     findings = (
         apply_active_unit_scope(authorized_findings, user, "program__unit_id")
         .select_related("assessment__program_control")
@@ -855,6 +859,7 @@ def exception_list(request: HttpRequest) -> HttpResponse:
     ).select_related(
         "program_control__control", "program_control__baseline__program", "requested_by", "decided_by"
     )
+    exceptions = archive_filter(exceptions, request.GET)
     if query:
         exceptions = exceptions.filter(
             Q(program_control__control__code__icontains=query)
@@ -870,6 +875,7 @@ def exception_list(request: HttpRequest) -> HttpResponse:
         total=page.paginator.count,
         filter_id="exception-filters",
         controls=[
+            archive_filter_control(request.GET),
             search_filter("q", gettext("Search"), query, placeholder=gettext("Control or program")),
             choice_filter("focus", gettext("Focus"), focus, focus_choices, empty_label=gettext("All")),
         ],
@@ -897,6 +903,7 @@ PROGRAM_SORT_FIELDS = {"code": "code", "name": "name", "status": "status"}
 @compliance_access
 def program_list(request: HttpRequest) -> HttpResponse:
     programs = scoped_programs(request.user)
+    programs = archive_filter(programs, request.GET)
     query = request.GET.get("q", "").strip()
     focus = request.GET.get("focus", "").strip()
     status = request.GET.get("status", "").strip()
@@ -942,6 +949,7 @@ def program_list(request: HttpRequest) -> HttpResponse:
         total=page.paginator.count,
         filter_id="program-filters",
         controls=[
+            archive_filter_control(request.GET),
             search_filter(
                 "q",
                 gettext("Search"),
@@ -1049,6 +1057,7 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
         "compliance/program_detail.html",
         {
             "program": program,
+            "journey": program_journey(program, request.user),
             "baselines": baselines,
             "can_manage": can_manage_program(request.user, program),
             "can_create": can_create,
@@ -1058,26 +1067,13 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
                 program,
                 action="create",
             ),
-            "can_decide_exceptions": can_decide_exceptions,
+            "can_decide_exceptions": can_decide_exceptions and program.status != ProgramStatus.ARCHIVED,
             "exceptions": exceptions,
             "draft": draft,
             "active_campaign_count": active_campaign_count,
+            "archive_impact": archive_impact(program) if program.status != ProgramStatus.ARCHIVED else [],
+            "can_archive": can_manage_program(request.user, program, action="delete"),
             "summary": program_summary(program),
-            "next_action": program_next_action(
-                program,
-                draft=draft,
-                active_campaigns=active_campaign_count,
-                can_act=can_create,
-                # Who requested an exception does not decide it (decide_exception).
-                exceptions_to_decide=[
-                    item
-                    for item in exceptions
-                    if item.status == ExceptionStatus.REQUESTED and item.requested_by_id != request.user.pk
-                ]
-                if can_decide_exceptions
-                else [],
-            ),
-            "workflow_steps": [gettext("Baseline revision"), gettext("Assessment campaigns")],
         },
     )
 
@@ -1130,7 +1126,8 @@ def baseline_detail(
         BaselineRevision.objects.select_related("program__unit", "release", "parent_revision"), pk=pk
     )
     ensure_program_access(request.user, baseline.program)
-    controls = baseline.controls.select_related("control", "owner").prefetch_related(
+    controls = baseline.controls.select_related("control", "owner", "baseline__program").prefetch_related(
+        Prefetch("tests", queryset=ControlTest.objects.select_related("approved_revision")),
         "responsibilities__user",
         Prefetch(
             "exceptions",
@@ -1145,7 +1142,32 @@ def baseline_detail(
     if query:
         controls = controls.filter(Q(control__code__icontains=query) | Q(control__title__icontains=query))
     page = Paginator(controls, PAGE_SIZE).get_page(request.GET.get("page"))
+    from django.db.models import prefetch_related_objects
+
+    from compliance.services.procedures import approved_procedure
+
+    reused = [
+        item
+        for item in page.object_list
+        if any(
+            test.approved_revision_id and test.approved_revision.test_id != test.pk
+            for test in item.tests.all()
+        )
+    ]
+    if reused:
+        prefetch_related_objects(
+            reused,
+            "tests__reuses",
+            "services",
+            "processes",
+            "contracts",
+            "products",
+            "applications",
+            "configuration_items",
+        )
     for item in page.object_list:
+        for test in item.tests.all():
+            test.procedure_compatible = bool(approved_procedure(test))
         # Why "Exception" cannot be requested now (pending request, renewal window not open yet).
         item.exception_refusal = exception_request_state(item, item.open_exceptions)[1]
         item.central_result = inherited_result(item)
@@ -1632,6 +1654,7 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
     campaigns = AssessmentCampaign.objects.filter(
         program__in=authorized_programs(request.user)
     ).select_related("program", "baseline")
+    campaigns = archive_filter(campaigns, request.GET)
     campaigns = apply_active_unit_scope(campaigns, request.user, "program__unit_id")
     query = request.GET.get("q", "").strip()
     status = request.GET.get("status", "").strip()
@@ -1683,6 +1706,7 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
         total=page.paginator.count,
         filter_id="campaign-filters",
         controls=[
+            archive_filter_control(request.GET),
             search_filter(
                 "q",
                 gettext("Search"),
@@ -1773,7 +1797,7 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
         initial["controls"] = [control.pk]
     form = CampaignForm(request.POST or None, program=program, initial=initial)
     planning_url = None
-    if request.method == "POST" and form.is_valid():
+    if request.method == "POST" and form.is_valid() and request.POST.get("intent") != "preview":
         try:
             campaign = start_campaign(
                 program=program,
@@ -1809,6 +1833,17 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
                     ),
                 )
             return redirect("compliance:campaign-detail", pk=campaign.pk)
+    journey = program_journey(
+        program, request.user, on_date=getattr(form, "cleaned_data", {}).get("starts_on")
+    )
+    selected = {str(pk) for pk in initial.get("controls", [])}
+    if form.is_bound and all(field in form.cleaned_data for field in ("controls", "domains", "sources")):
+        selected = {str(item.pk) for item in form.selected_controls()}
+    preview = []
+    if journey["operation"]:
+        preview = journey["operation"]["controls"]
+        for row in preview:
+            row["selected"] = row["id"] in selected
     return render(
         request,
         "compliance/form.html",
@@ -1817,6 +1852,8 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
             "title": gettext("Reevaluate control") if finding else gettext("New assessment campaign"),
             "finding": finding,
             "campaign_preparation": True,
+            "journey": journey,
+            "campaign_preview": preview,
             "planning_url": planning_url,
             "cancel_url": reverse("compliance:program-detail", args=[program.pk]),
             "program": program,
@@ -1930,6 +1967,9 @@ def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
         item.title = item.control.title
         item.domain = str(item.control.domain)
         item.in_campaign = busy.get(item.control_id, "")
+        from compliance.services.procedures import approved_tests
+
+        item.approved_test_count = len(approved_tests(item))
     add_all_params = {"add_all": "1"}
     if query:
         add_all_params["q"] = query
@@ -2084,6 +2124,7 @@ ASSESSMENT_SORT_FIELDS = {
 @compliance_access
 def assessment_list(request: HttpRequest) -> HttpResponse:
     queryset = scoped_assessments(request.user)
+    queryset = archive_filter(queryset, request.GET)
     query = request.GET.get("q", "").strip()
     state = request.GET.get("state", "").strip()
     focus = request.GET.get("focus", "").strip()
@@ -2166,6 +2207,7 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
         total=page.paginator.count,
         filter_id="assessment-filters",
         controls=[
+            archive_filter_control(request.GET),
             search_filter(
                 "q",
                 gettext("Search"),
@@ -2244,6 +2286,7 @@ EVIDENCE_SORT_FIELDS = {"title": "title", "program": "program__code", "kind": "k
 @compliance_access
 def evidence_list(request: HttpRequest) -> HttpResponse:
     evidence = scoped_evidence(request.user)
+    evidence = archive_filter(evidence, request.GET)
     query = request.GET.get("q", "").strip()
     kind = request.GET.get("kind", "").strip()
     sharing = request.GET.get("sharing", "").strip()
@@ -2292,6 +2335,7 @@ def evidence_list(request: HttpRequest) -> HttpResponse:
         total=page.paginator.count,
         filter_id="evidence-filters",
         controls=[
+            archive_filter_control(request.GET),
             search_filter(
                 "q",
                 gettext("Search"),
@@ -2348,12 +2392,9 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None) -> HttpResp
     }
     can_manage = can_manage_program(request.user, assessment.campaign.program)
     can_execute = can_execute_assessment(request.user, assessment)
-    next_action = assessment_next_action(assessment, can_execute=can_execute)
-    # Readers are told whom the assessment waits for, not what to do.
-    next_action["can_act"] = can_execute or (
-        assessment.state == AssessmentState.SUBMITTED
-        and can_review_program(request.user, assessment.campaign.program)
-    )
+    from compliance.services.journey import assessment_guidance
+
+    next_action = assessment_guidance(assessment, request.user)
     return render(
         request,
         "compliance/assessment_detail.html",
@@ -2749,6 +2790,7 @@ def external_audit_engagement_list(request: HttpRequest) -> HttpResponse:
         ),
         Prefetch("reports", queryset=visible_reports),
     )
+    engagements = archive_filter(engagements, request.GET)
     query = request.GET.get("q", "").strip()
     status = request.GET.get("status", "").strip()
     if status not in {"", *ExternalAuditEngagementStatus.values}:
@@ -2780,6 +2822,7 @@ def external_audit_engagement_list(request: HttpRequest) -> HttpResponse:
         total=page.paginator.count,
         filter_id="external-audit-engagement-filters",
         controls=[
+            archive_filter_control(request.GET),
             search_filter(
                 "q",
                 gettext("Search"),
@@ -3220,6 +3263,7 @@ def external_report_list(request: HttpRequest) -> HttpResponse:
         .prefetch_related(Prefetch("findings", queryset=visible_findings))
         .distinct()
     )
+    reports = archive_filter(reports, request.GET)
     reports = apply_active_unit_scope(reports, request.user, "program__unit_id")
     query = request.GET.get("q", "").strip()
     deadline = request.GET.get("deadline", "").strip()
@@ -3275,6 +3319,7 @@ def external_report_list(request: HttpRequest) -> HttpResponse:
         total=page.paginator.count,
         filter_id="external-report-filters",
         controls=[
+            archive_filter_control(request.GET),
             search_filter(
                 "q",
                 gettext("Search"),
@@ -3480,6 +3525,7 @@ def finding_list(request: HttpRequest) -> HttpResponse:
             actions_total=Count("actions", filter=~Q(actions__status=FindingActionStatus.CANCELLED)),
         )
     )
+    findings = with_followup(archive_filter(findings, request.GET))
     query = request.GET.get("q", "").strip()
     origin = request.GET.get("origin", "").strip()
     severity = request.GET.get("severity", "").strip()
@@ -3522,12 +3568,14 @@ def finding_list(request: HttpRequest) -> HttpResponse:
         verifications = finding_verifications(page.object_list)
         for item in page.object_list:
             item.verification = verifications[item.pk]["state"]
+            item.followup = finding_followup(item)
     total = internal_findings.paginator.count + external_findings.paginator.count
     filters = list_filter_context(
         clear_url=reverse("compliance:finding-list"),
         total=total,
         filter_id="finding-filters",
         controls=[
+            archive_filter_control(request.GET),
             search_filter(
                 "q",
                 gettext("Search"),
@@ -3576,6 +3624,9 @@ def finding_list(request: HttpRequest) -> HttpResponse:
 
 @compliance_access
 def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_forms=None) -> HttpResponse:
+    from compliance.review_views import DispositionForm
+    from compliance.services.journey import finding_guidance
+
     finding = _finding_for_user(request, pk)
     for action in finding.actions.all():
         action.user_can_handle = can_handle_finding_action(request.user, action)
@@ -3597,15 +3648,13 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_f
         }
     )
     verification = finding_verifications([finding])[finding.pk]
-    # A verified correction ends the remediation: triage and the action deadline stay as they are,
-    # while the owner, the severity and an unsent audit reply can still be handled.
+    # Verification freezes the remediation deadline; administrative obligations remain actionable.
     settled = finding_settled(finding, verification)
     deadline_extension_form = FindingDeadlineExtensionForm(finding=finding, settled=settled)
     can_edit = can_edit_finding(request.user, finding)
-    can_triage = can_edit and not settled
+    can_triage = can_edit
     evidence = [item for action in finding.actions.all() for item in action.evidence.all()]
     can_add_action = can_create_finding_action(request.user, finding)
-    linked_control_ids = finding_control_ids(finding)
     # The waiting items the reader decides stay linked while the owner's main action is not theirs.
     decides = set()
     if can_review_program(request.user, finding.program):
@@ -3619,6 +3668,7 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_f
         "compliance/finding_detail.html",
         {
             "finding": finding,
+            "disposition_form": DispositionForm(actor=request.user, finding=finding),
             "can_coordinate": can_coordinate_findings(request.user, finding.program),
             "can_edit": can_edit,
             "can_reassess": bool(finding.assessment_id)
@@ -3632,7 +3682,6 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_f
             .exists(),
             "can_add_action": can_add_action,
             "can_analyze_adjustment": can_add_action
-            and bool(linked_control_ids)
             and not FindingDisposition.objects.filter(finding=finding).exclude(decision="PENDING").exists(),
             "can_respond": can_respond,
             "can_submit_response": can_respond
@@ -3654,12 +3703,12 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_f
             "response_review_form": FindingResponseReviewForm(),
             "response_send_form": FindingResponseSendForm(),
             "deadline_extension_form": deadline_extension_form,
-            "next_action": {
-                **finding_next_action(finding, verification, decides=decides),
-                "can_act": can_edit,
-            },
+            "next_action": finding_guidance(
+                finding, request.user, verification=verification, decides=decides
+            ),
             "workflow_steps": FINDING_STEPS,
             "verification": verification,
+            "followup": finding_followup(finding),
             "control_choices": finding_control_choices(finding)
             if can_coordinate_findings(request.user, finding.program, action="update")
             else None,

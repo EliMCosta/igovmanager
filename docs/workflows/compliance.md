@@ -2,6 +2,18 @@
 
 [Workflow index](README.md) · [Documentation index](../README.md)
 
+## Guided compliance journey
+
+The workspace groups existing routes into Overview, Prepare, Assess, Correct and verify, External audits, and Reports. My work precedes scoped indicators. A program shows its draft preparation independently of the active revision and running campaigns. Activation readiness, assessment eligibility, and recurrence dates are separate facts; activation never automatically starts or schedules a campaign.
+
+The program journey read API is available at `/api/v1/management/compliance/programs/{id}/journey/`, with `/api/v1/compliance/programs/{id}/journey/` as an alias. It returns authorized preparation and operational information and permitted action links. Finding APIs also expose read-only `followup` dimensions and `next_action`; assessment APIs expose `next_action`. Control test APIs expose read-only reuse provenance and `procedure_compatible`. Existing status codes and routes remain available.
+
+Approved procedure revisions capture a versioned application context. An unchanged test copied to another baseline of the same program can retain its original approved revision through an immutable `ProcedureReuse` record. Context includes program/unit, SCF release and control, procedure content, sources, classification, local configuration, owner/RASCI, default executor and linked resources. Only local snapshot identifiers and operational dates are excluded. Cross-program adoption or any context change needs independent review. Legacy approvals without captured context remain valid for the original test but cannot be reused. Campaigns and recurrence recheck compatibility; previous assessment snapshots do not change.
+
+Finding follow-up separates risk linkage, corrective-measures decisions, open actions, verification, and external responses. Completing actions does not verify correction; a later approved conforming assessment does. Verification freezes the remediation deadline but does not waive mandatory risk linkage, the corrective-measures decision, unfinished actions or an external reply. Those obligations remain actionable. The derived CLOSED code means that follow-up has no remaining obligations; it is not a mutation or deletion of the original finding. Keeping planning requires a reason and neither accepts risk nor certifies conformity. Existing non-cancelled actions can be selected when recording the decision; the service revalidates both the current finding owner and the action under the program write lock.
+
+Managers receive correction-verification work through idempotent task reconciliation. This is distinct from second-line review of a submitted assessment. Archived program records remain read only; their derived tasks are cancelled and their history and authorized downloads remain available.
+
 ## 8. Compliance programs and baselines
 
 Unit programs inherit the institutional baseline, define RASCI, and activate through authorized program management. Source changes are detected on read.
@@ -9,6 +21,10 @@ Unit programs inherit the institutional baseline, define RASCI, and activate thr
 Unit revisions inherit an ACTIVE institutional baseline from the same SCF release and may activate with inherited controls alone. Included laws, regulations, and contractual obligations are MCR. Activation reconciles risk/control links to the new revision; removed controls remain identifiable for owner reassessment. Results approved under an earlier revision of the same program and SCF control keep counting in posture, reports and the latest-approved list, labelled with the revision they were assessed under, until the control is retested.
 
 Staleness is calculated on read without a timer. Auditors do not operate compliance. A program permits only one DRAFT revision. A unit draft adopts the institutional revision currently ACTIVE; if that revision is replaced before the draft is activated, the draft can no longer be activated and a manager discards it (it stays in history as replaced, never activated) to adopt the new one.
+
+Archiving a program requires delete permission and a reason, even with open campaigns or audits. All records owned by that program become read only; their original states, evidence, decisions and snapshots remain unchanged. Derived work tasks are cancelled with the archive reason, not completed. Operational lists, dashboards, decision queues, recurrence and deadline alerts exclude archived programs. Historical pages, downloads and CSV/PDF exports remain available to authorized readers. Unit programs keep operating independently against the institutional revision they adopted.
+
+Lists default to non-archived programs and offer archived/all filters. Record APIs keep their original status codes and default visibility, add the read-only `program_archived` flag and accept `program_archived=true|false`. Worklist APIs always exclude archived programs. The same rule applies to previously archived programs; task reconciliation and scheduling idempotently retire their derived work without fabricating missing archive metadata. No historical-state migration or reopening operation is introduced.
 
 ```mermaid
 flowchart TB

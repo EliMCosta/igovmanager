@@ -366,7 +366,7 @@ def test_baseline_activation_validates_configuration_and_becomes_immutable(catal
     )
     next_baseline, warnings = create_next_baseline(program, release, manager)
     # Only the reminder that carried-over tests are reviewed again: nothing was skipped.
-    assert [warning for warning in warnings if "carried-over" not in warning] == []
+    assert [warning for warning in warnings if "Procedures requiring independent review" not in warning] == []
     copied_test = next_baseline.controls.get().tests.get()
     assert copied_test.name == "Reusable test"
     assert copied_test.default_executor == manager
@@ -747,7 +747,7 @@ def test_explicit_unit_adoption_and_central_result_inheritance(client, catalog_f
     child_baseline, warnings = create_next_baseline(
         child, release, unit_manager, parent_revision=parent_baseline
     )
-    assert [warning for warning in warnings if "carried-over" not in warning] == []
+    assert [warning for warning in warnings if "Procedures requiring independent review" not in warning] == []
     child_item = child_baseline.controls.get()
     assert child_item.inherited and child_item.execution_mode == ExecutionMode.CENTRAL
     assert child_item.tests.filter(name="Institutional test").exists()

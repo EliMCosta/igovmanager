@@ -1,7 +1,8 @@
 {% extends 'management/base.html' %}
-{% load i18n static igovmanager %}
+{% load compliance_lifecycle i18n static igovmanager %}
 {% block title %}{% translate "Test procedures" %}{% endblock %}
 {% block content %}
+{% archive_notice baseline %}
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Baseline" %} {{ baseline.revision }} · {{ baseline.program.code|record_code }}</span>
@@ -14,6 +15,13 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
+{% if reused_tests %}
+<section class="panel mb-4" aria-labelledby="reused-procedures-title">
+<h2 class="text-base" id="reused-procedures-title">{% translate "Procedures with reuse history" %}</h2>
+<p>{% translate "Original approval and reuse are separate events. Compatibility is checked again before assessment." %}</p>
+<ul>{% for item in reused_tests %}{% for test in item.tests.all %}{% for reuse in test.reuses.all %}<li>{{ item.control.code }} — {{ test.name }} · {% translate "Reused by" %} {{ reuse.adopted_by|person_label }} · {{ reuse.created_at|date:"SHORT_DATE_FORMAT" }} · {% module_link "compliance:test-revisions" %}<a href="{% scope_link %}{% url 'compliance:test-revisions' reuse.source_revision.test_id %}{% endscope_link %}">{% translate "Original approval" %}</a>{% endmodule_link %}</li>{% endfor %}{% endfor %}{% endfor %}</ul>
+</section>
+{% endif %}
 {% if can_manage and untested_count %}
 <section class="panel mb-4" aria-labelledby="procedures-generate-heading">
   <h2 class="text-base" id="procedures-generate-heading">{% blocktranslate count count=untested_count %}{{ count }} control has no test yet{% plural %}{{ count }} controls have no test yet{% endblocktranslate %}</h2>
@@ -24,7 +32,7 @@
 
 <section class="panel mb-4" aria-labelledby="procedures-drafts-heading">
   <h2 class="text-base" id="procedures-drafts-heading">{% translate "My drafts" %}</h2>
-  {% if drafts %}
+  {% if drafts and not baseline|program_archived %}
   <form id="procedure-submit-form" method="post" class="filter-toolbar mb-4" data-bulk-form>{% csrf_token %}
     <input type="hidden" name="action" value="submit">
     <span class="text-sm text-muted" data-bulk-count aria-live="polite">{% translate "Select drafts to submit them for review." %}</span>
@@ -54,7 +62,7 @@
     <td>
       <a href="{% scope_link %}{% url 'compliance:test-revisions' revision.test_id %}{% endscope_link %}">{{ revision.name }}</a>
     </td>
-    <td>{{ revision.get_state_display }}{% if revision.notes %}<small class="block text-muted">{{ revision.notes|truncatechars:120 }}</small>{% endif %}
+    <td>{{ revision|archive_status:revision.get_state_display }}{% if revision.notes %}<small class="block text-muted">{{ revision.notes|truncatechars:120 }}</small>{% endif %}
     </td>
   </tr>
   {% endfor %}
@@ -64,7 +72,7 @@
 
 <section class="panel" aria-labelledby="procedures-reviews-heading">
   <h2 class="text-base" id="procedures-reviews-heading">{% translate "Awaiting my review" %}</h2>
-  {% if reviews %}
+  {% if reviews and not baseline|program_archived %}
   <form id="procedure-approve-form" method="post" class="filter-toolbar mb-4" data-bulk-form>{% csrf_token %}
     <input type="hidden" name="action" value="approve">
     <span class="text-sm text-muted" data-bulk-count aria-live="polite">{% translate "Open a procedure to return it with a reason." %}</span>
