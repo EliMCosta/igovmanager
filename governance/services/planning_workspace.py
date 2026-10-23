@@ -882,6 +882,15 @@ def content_groups(key, parent, user, cycle, editable):
     return result
 
 
+def _destination_needs_attention(row):
+    """Keep the destination editor visible for the issues checked by _need_disposition_issues."""
+    decision = row["decision"]
+    if decision and decision.state == "DEFERRED":
+        return row["covered"] or not decision.reason.strip()
+    # Included needs still require coverage; coverage also resolves an absent/pending decision.
+    return not row["covered"]
+
+
 def _spend_level(request):
     level = request.GET.get("spend_level", "1")
     return int(level) if level.isascii() and level.isdigit() and 1 <= int(level) <= 10 else 1
@@ -1516,6 +1525,7 @@ def workspace(request, cycle):
         "objectives": objectives,
         "indicators": indicators,
         "disposition_rows": disposition_rows,
+        "needs_disposition_pending": any(_destination_needs_attention(row) for row in disposition_rows),
         "team_editable": can_manage and cycle.team_editable(),
         "team_members": visible(
             cycle.team_memberships.filter(active=True).select_related("user", "unit"), user, cycle

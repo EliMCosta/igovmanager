@@ -20,6 +20,7 @@
       <bpmn:lane id="Lane_2" name="Worker">
         <bpmn:flowNodeRef>Event_daily</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_needs_inventory_prepare_alerts</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_alerts_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Unit needs and institutional objectives">
@@ -41,7 +42,6 @@
     <bpmn:exclusiveGateway id="Gateway_join_needs-inventory-prepare-1">
       <bpmn:documentation />
       <bpmn:incoming>Flow_2</bpmn:incoming>
-      <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:exclusiveGateway>
@@ -70,10 +70,14 @@
       <bpmn:documentation>Triaged needs with source lineage</bpmn:documentation>
       <bpmn:incoming>Flow_8</bpmn:incoming>
     </bpmn:endEvent>
+    <bpmn:endEvent id="Event_alerts_end" name="Collection deadline reminders sent">
+      <bpmn:documentation>Collection deadline reminders sent</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_needs_inventory_prepare_open" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_needs_inventory_prepare_open" targetRef="Gateway_join_needs-inventory-prepare-1" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Event_daily" targetRef="Activity_needs_inventory_prepare_alerts" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_needs_inventory_prepare_alerts" targetRef="Gateway_join_needs-inventory-prepare-1" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_needs_inventory_prepare_alerts" targetRef="Event_alerts_end" />
     <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_needs_inventory_prepare_1" targetRef="Activity_needs_inventory_prepare_2" />
     <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_needs_inventory_prepare_2" targetRef="Gateway_triaged" />
     <bpmn:sequenceFlow id="Flow_7" name="Returned" sourceRef="Gateway_triaged" targetRef="Gateway_join_needs-inventory-prepare-1">
@@ -125,7 +129,7 @@
       <bpmndi:BPMNShape id="Gateway_triaged_di" bpmnElement="Gateway_triaged">
         <dc:Bounds x="1540" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1485" y="170" width="150" height="48" />
+          <dc:Bounds x="1402" y="68" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_needs_inventory_prepare_alerts_di" bpmnElement="Activity_needs_inventory_prepare_alerts">
@@ -135,6 +139,12 @@
         <dc:Bounds x="1780" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
           <dc:Bounds x="1725" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_alerts_end_di" bpmnElement="Event_alerts_end">
+        <dc:Bounds x="700" y="560" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="610" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
@@ -152,8 +162,7 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
         <di:waypoint x="500" y="580" />
-        <di:waypoint x="720" y="580" />
-        <di:waypoint x="720" y="380" />
+        <di:waypoint x="700" y="580" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
         <di:waypoint x="1040" y="360" />
@@ -166,13 +175,12 @@
         <di:waypoint x="1540" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1560" y="120" />
-        <di:waypoint x="1560" y="80" />
-        <di:waypoint x="680" y="80" />
-        <di:waypoint x="680" y="354" />
-        <di:waypoint x="706" y="354" />
+        <di:waypoint x="1560" y="160" />
+        <di:waypoint x="1560" y="420" />
+        <di:waypoint x="720" y="420" />
+        <di:waypoint x="720" y="380" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1095.5" y="52" width="49" height="18" />
+          <dc:Bounds x="1115.5" y="392" width="49" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">

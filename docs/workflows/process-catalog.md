@@ -1,6 +1,8 @@
 # Implemented process coverage
 
-The catalog is maintained in `governance/process_reference/catalog.json`. Catalog **2.5.1**, schema **2**, documents 54 built-in processes, 364 activities and 469 tasks across seven categories and 19 groups: 913 classification entries and 418 BPMN artifacts. Every activity, including a single-task activity, has an explicit task diagram.
+The catalog is maintained in `governance/process_reference/catalog.json`. Catalog **2.5.2**, schema **2**, documents 54 built-in processes, 365 activities and 470 tasks across seven categories and 19 groups: 915 classification entries and 419 BPMN artifacts. Every activity, including a single-task activity, has an explicit task diagram.
+
+Version 2.5.2 corrects the documented dependencies between planning, compliance and risks. External risk decisions have an explicit wait before monitoring; finding replies run independently of correction; KEEP and existing actions do not require creating another action; awaiting a later control assessment remains separate from a failed reassessment and from remaining follow-up obligations. Daily collection reminders end without starting manual collection or triage. Stable classification identities and previously adopted snapshots are preserved.
 
 The catalog covers governance and management work that an institution follows up. Platform mechanics (imports and exports, background jobs, GLPI synchronization and webhooks, configurable-flow administration and organizational catalog maintenance) are not documented as processes; their job handlers are listed as exclusions in the coverage inventory.
 

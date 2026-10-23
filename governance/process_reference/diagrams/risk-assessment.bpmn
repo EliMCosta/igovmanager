@@ -14,6 +14,7 @@
         <bpmn:flowNodeRef>Activity_assess</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_join_accept</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_accept</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_external_decision</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_1" name="Risk owner">
         <bpmn:flowNodeRef>Activity_acceptance</bpmn:flowNodeRef>
@@ -29,6 +30,9 @@
         <bpmn:flowNodeRef>Gateway_join_history</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_history</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_route</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_external</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_current_external</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_route</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_3" name="Independent second-line reviewer">
         <bpmn:flowNodeRef>Activity_approval</bpmn:flowNodeRef>
@@ -108,7 +112,7 @@
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_route" name="What does the response need?">
       <bpmn:documentation>What does the response need?</bpmn:documentation>
-      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:incoming>Flow_34</bpmn:incoming>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
       <bpmn:outgoing>Flow_11</bpmn:outgoing>
       <bpmn:outgoing>Flow_12</bpmn:outgoing>
@@ -131,7 +135,7 @@
       <bpmn:outgoing>Flow_27</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_monitor" name="Move an accepted risk to monitoring" calledElement="Process_risk-assessment-monitor">
-      <bpmn:documentation>The owner moves an open accepted risk to monitoring once no second-line decision is pending and the acceptance has not expired; the recorded terms and justification carry over.</bpmn:documentation>
+      <bpmn:documentation>The owner moves an open accepted risk to monitoring once no second-line decision is pending, the acceptance has not expired and any required external decision approves the current treatment with its decision document; the recorded terms and justification carry over.</bpmn:documentation>
       <bpmn:incoming>Flow_27</bpmn:incoming>
       <bpmn:outgoing>Flow_16</bpmn:outgoing>
     </bpmn:callActivity>
@@ -188,6 +192,33 @@
       <bpmn:documentation>Owners and risk managers notified</bpmn:documentation>
       <bpmn:incoming>Flow_23</bpmn:incoming>
     </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gateway_external" name="External decision required?">
+      <bpmn:documentation>External decision required?</bpmn:documentation>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_29</bpmn:outgoing>
+      <bpmn:outgoing>Flow_30</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_current_external" name="Current treatment approved with a decision document?">
+      <bpmn:documentation>Current treatment approved with a decision document?</bpmn:documentation>
+      <bpmn:incoming>Flow_29</bpmn:incoming>
+      <bpmn:outgoing>Flow_31</bpmn:outgoing>
+      <bpmn:outgoing>Flow_32</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:intermediateCatchEvent id="Event_external_decision" name="Approved external decision for the current treatment recorded">
+      <bpmn:documentation>Approved external decision for the current treatment recorded</bpmn:documentation>
+      <bpmn:incoming>Flow_32</bpmn:incoming>
+      <bpmn:outgoing>Flow_33</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_external_decision">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Approved external decision for the current treatment recorded</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:exclusiveGateway id="Gateway_join_route">
+      <bpmn:documentation />
+      <bpmn:incoming>Flow_30</bpmn:incoming>
+      <bpmn:incoming>Flow_31</bpmn:incoming>
+      <bpmn:incoming>Flow_33</bpmn:incoming>
+      <bpmn:outgoing>Flow_34</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_identify" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_identify" targetRef="Gateway_join_accept" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Event_review_start" targetRef="Gateway_join_assess" />
@@ -200,12 +231,12 @@
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_acceptance" targetRef="Gateway_join_history" />
     <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_treat" targetRef="Gateway_join_history" />
-    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_history" targetRef="Gateway_route" />
-    <bpmn:sequenceFlow id="Flow_10" name="Acceptance above appetite" sourceRef="Gateway_route" targetRef="Activity_approval">
-      <bpmn:conditionExpression>What does the response need? — Acceptance above appetite</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_history" targetRef="Gateway_external" />
+    <bpmn:sequenceFlow id="Flow_10" name="Acceptance above appetite; no external decision required" sourceRef="Gateway_route" targetRef="Activity_approval">
+      <bpmn:conditionExpression>What does the response need? — Acceptance above appetite; no external decision required</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="Flow_11" name="Acceptance needing no approval" sourceRef="Gateway_route" targetRef="Gateway_join_monitor">
-      <bpmn:conditionExpression>What does the response need? — Acceptance needing no approval</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="Flow_11" name="Acceptance with all required decisions satisfied" sourceRef="Gateway_route" targetRef="Gateway_join_monitor">
+      <bpmn:conditionExpression>What does the response need? — Acceptance with all required decisions satisfied</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_12" name="Treatment under way" sourceRef="Gateway_route" targetRef="Gateway_join_review">
       <bpmn:conditionExpression>What does the response need? — Treatment under way</bpmn:conditionExpression>
@@ -234,6 +265,23 @@
     <bpmn:sequenceFlow id="Flow_26" sourceRef="Gateway_join_history" targetRef="Activity_history" />
     <bpmn:sequenceFlow id="Flow_27" sourceRef="Gateway_join_monitor" targetRef="Activity_monitor" />
     <bpmn:sequenceFlow id="Flow_28" sourceRef="Gateway_join_review" targetRef="Gateway_review" />
+    <bpmn:sequenceFlow id="Flow_29" name="Yes" sourceRef="Gateway_external" targetRef="Gateway_current_external">
+      <bpmn:conditionExpression>External decision required? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_30" name="No" sourceRef="Gateway_external" targetRef="Gateway_join_route">
+      <bpmn:conditionExpression>External decision required? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_31" name="Yes; current treatment and attached decision" sourceRef="Gateway_current_external" targetRef="Gateway_join_route">
+      <bpmn:conditionExpression>Current treatment approved with a decision document? — Yes; current treatment and attached decision</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_32" name="No; obtain or renew the external decision" sourceRef="Gateway_current_external" targetRef="Event_external_decision">
+      <bpmn:conditionExpression>Current treatment approved with a decision document? — No; obtain or renew the external decision</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_33" sourceRef="Event_external_decision" targetRef="Gateway_join_route" />
+    <bpmn:sequenceFlow id="Flow_34" sourceRef="Gateway_join_route" targetRef="Gateway_route" />
+    <bpmn:textAnnotation id="Note_1">
+      <bpmn:text>External referral and return follow risk-treatment independently. A returned, rejected or outdated decision does not release this wait; the current treatment needs an approved return with its decision document. This external decision replaces second-line acceptance approval.</bpmn:text>
+    </bpmn:textAnnotation>
   </bpmn:process>
   <bpmn:collaboration id="risk-assessment-identify__Collaboration_risk-assessment-identify">
     <bpmn:participant id="risk-assessment-identify__Pool" name="Register risk and ownership" processRef="Process_risk-assessment-identify" />
@@ -444,7 +492,7 @@
     <bpmn:participant id="risk-assessment-monitor__Pool" name="Move an accepted risk to monitoring" processRef="Process_risk-assessment-monitor" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-assessment-monitor" isExecutable="false">
-    <bpmn:documentation>The owner moves an open accepted risk to monitoring once no second-line decision is pending and the acceptance has not expired; the recorded terms and justification carry over.</bpmn:documentation>
+    <bpmn:documentation>The owner moves an open accepted risk to monitoring once no second-line decision is pending, the acceptance has not expired and any required external decision approves the current treatment with its decision document; the recorded terms and justification carry over.</bpmn:documentation>
     <bpmn:laneSet id="risk-assessment-monitor__LaneSet">
       <bpmn:lane id="risk-assessment-monitor__Lane_0" name="Risk owner">
         <bpmn:flowNodeRef>risk-assessment-monitor__Event_start</bpmn:flowNodeRef>
@@ -457,7 +505,7 @@
       <bpmn:outgoing>risk-assessment-monitor__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="risk-assessment-monitor__Activity_risk_assessment_monitor_start" name="Move an accepted risk to monitoring">
-      <bpmn:documentation>The owner moves an open accepted risk to monitoring once no second-line decision is pending and the acceptance has not expired; the recorded terms and justification carry over.</bpmn:documentation>
+      <bpmn:documentation>The owner moves an open accepted risk to monitoring once no second-line decision is pending, the acceptance has not expired and any required external decision approves the current treatment with its decision document; the recorded terms and justification carry over.</bpmn:documentation>
       <bpmn:incoming>risk-assessment-monitor__Flow_1</bpmn:incoming>
       <bpmn:outgoing>risk-assessment-monitor__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -527,25 +575,25 @@
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_risk-assessment">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="4320" height="1680" />
+        <dc:Bounds x="40" y="40" width="5280" height="1680" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="4290" height="400" />
+        <dc:Bounds x="70" y="40" width="5250" height="400" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="440" width="4290" height="400" />
+        <dc:Bounds x="70" y="440" width="5250" height="400" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="840" width="4290" height="220" />
+        <dc:Bounds x="70" y="840" width="5250" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="1060" width="4290" height="220" />
+        <dc:Bounds x="70" y="1060" width="5250" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
-        <dc:Bounds x="70" y="1280" width="4290" height="220" />
+        <dc:Bounds x="70" y="1280" width="5250" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_5_di" bpmnElement="Lane_5" isHorizontal="true">
-        <dc:Bounds x="70" y="1500" width="4290" height="220" />
+        <dc:Bounds x="70" y="1500" width="5250" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="160" y="120" width="40" height="40" />
@@ -563,10 +611,10 @@
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_join_assess_di" bpmnElement="Gateway_join_assess">
-        <dc:Bounds x="3820" y="120" width="40" height="40" />
+        <dc:Bounds x="4780" y="120" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_assess_di" bpmnElement="Activity_assess" isExpanded="false">
-        <dc:Bounds x="4060" y="100" width="160" height="80" />
+        <dc:Bounds x="5020" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_join_accept_di" bpmnElement="Gateway_join_accept">
         <dc:Bounds x="700" y="120" width="40" height="40" />
@@ -590,42 +638,42 @@
         <dc:Bounds x="1660" y="900" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_route_di" bpmnElement="Gateway_route">
-        <dc:Bounds x="2020" y="920" width="40" height="40" />
+        <dc:Bounds x="2980" y="920" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1882" y="868" width="150" height="48" />
+          <dc:Bounds x="2842" y="868" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_approval_di" bpmnElement="Activity_approval" isExpanded="false">
-        <dc:Bounds x="2200" y="1120" width="160" height="80" />
+        <dc:Bounds x="3160" y="1120" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_approval_decision_di" bpmnElement="Gateway_approval_decision">
-        <dc:Bounds x="2560" y="1140" width="40" height="40" />
+        <dc:Bounds x="3520" y="1140" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2505" y="1190" width="150" height="48" />
+          <dc:Bounds x="3465" y="1190" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_join_monitor_di" bpmnElement="Gateway_join_monitor">
-        <dc:Bounds x="2800" y="520" width="40" height="40" />
+        <dc:Bounds x="3760" y="520" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_monitor_di" bpmnElement="Activity_monitor" isExpanded="false">
-        <dc:Bounds x="2980" y="500" width="160" height="80" />
+        <dc:Bounds x="3940" y="500" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_join_review_di" bpmnElement="Gateway_join_review">
-        <dc:Bounds x="3340" y="520" width="40" height="40" />
+        <dc:Bounds x="4300" y="520" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_review_di" bpmnElement="Gateway_review">
-        <dc:Bounds x="3580" y="520" width="40" height="40" />
+        <dc:Bounds x="4540" y="520" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3525" y="570" width="150" height="48" />
+          <dc:Bounds x="4485" y="570" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_close_di" bpmnElement="Activity_close" isExpanded="false">
-        <dc:Bounds x="3760" y="500" width="160" height="80" />
+        <dc:Bounds x="4720" y="500" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="4120" y="520" width="40" height="40" />
+        <dc:Bounds x="5080" y="520" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="4065" y="570" width="150" height="48" />
+          <dc:Bounds x="5025" y="570" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_policy_start_di" bpmnElement="Event_policy_start">
@@ -658,6 +706,27 @@
           <dc:Bounds x="645" y="1630" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_external_di" bpmnElement="Gateway_external">
+        <dc:Bounds x="2020" y="920" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1965" y="970" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_current_external_di" bpmnElement="Gateway_current_external">
+        <dc:Bounds x="2260" y="920" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2205" y="970" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_external_decision_di" bpmnElement="Event_external_decision">
+        <dc:Bounds x="2500" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2445" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_route_di" bpmnElement="Gateway_join_route">
+        <dc:Bounds x="2740" y="920" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
         <di:waypoint x="200" y="140" />
         <di:waypoint x="340" y="140" />
@@ -668,14 +737,14 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
         <di:waypoint x="200" y="320" />
-        <di:waypoint x="3800" y="320" />
-        <di:waypoint x="3800" y="146" />
-        <di:waypoint x="3826" y="146" />
+        <di:waypoint x="4760" y="320" />
+        <di:waypoint x="4760" y="146" />
+        <di:waypoint x="4786" y="146" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="4220" y="140" />
-        <di:waypoint x="4240" y="140" />
-        <di:waypoint x="4240" y="60" />
+        <di:waypoint x="5180" y="140" />
+        <di:waypoint x="5200" y="140" />
+        <di:waypoint x="5200" y="60" />
         <di:waypoint x="720" y="60" />
         <di:waypoint x="720" y="120" />
       </bpmndi:BPMNEdge>
@@ -712,81 +781,81 @@
         <di:waypoint x="2020" y="940" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="2040" y="960" />
-        <di:waypoint x="2040" y="1160" />
-        <di:waypoint x="2200" y="1160" />
+        <di:waypoint x="3000" y="960" />
+        <di:waypoint x="3000" y="1160" />
+        <di:waypoint x="3160" y="1160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1940" y="994.5" width="90" height="31" />
+          <dc:Bounds x="2906" y="975" width="84" height="70" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="2040" y="920" />
-        <di:waypoint x="2040" y="560" />
-        <di:waypoint x="2780" y="560" />
-        <di:waypoint x="2780" y="546" />
-        <di:waypoint x="2806" y="546" />
+        <di:waypoint x="3000" y="920" />
+        <di:waypoint x="3000" y="560" />
+        <di:waypoint x="3740" y="560" />
+        <di:waypoint x="3740" y="546" />
+        <di:waypoint x="3766" y="546" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2373.5" y="506" width="73" height="44" />
+          <dc:Bounds x="3325" y="480" width="90" height="70" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="2054" y="934" />
-        <di:waypoint x="2080" y="934" />
-        <di:waypoint x="2080" y="600" />
-        <di:waypoint x="3360" y="600" />
-        <di:waypoint x="3360" y="560" />
+        <di:waypoint x="3014" y="934" />
+        <di:waypoint x="3040" y="934" />
+        <di:waypoint x="3040" y="600" />
+        <di:waypoint x="4320" y="600" />
+        <di:waypoint x="4320" y="560" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2359.5" y="610" width="81" height="31" />
+          <dc:Bounds x="3319.5" y="610" width="81" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
-        <di:waypoint x="2360" y="1160" />
-        <di:waypoint x="2560" y="1160" />
+        <di:waypoint x="3320" y="1160" />
+        <di:waypoint x="3520" y="1160" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
-        <di:waypoint x="2594" y="1154" />
-        <di:waypoint x="2620" y="1154" />
-        <di:waypoint x="2620" y="620" />
-        <di:waypoint x="2820" y="620" />
-        <di:waypoint x="2820" y="560" />
+        <di:waypoint x="3554" y="1154" />
+        <di:waypoint x="3580" y="1154" />
+        <di:waypoint x="3580" y="620" />
+        <di:waypoint x="3780" y="620" />
+        <di:waypoint x="3780" y="560" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2630" y="878" width="48" height="18" />
+          <dc:Bounds x="3590" y="878" width="48" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
-        <di:waypoint x="2580" y="1140" />
-        <di:waypoint x="2580" y="640" />
-        <di:waypoint x="3720" y="640" />
-        <di:waypoint x="3720" y="340" />
-        <di:waypoint x="3840" y="340" />
-        <di:waypoint x="3840" y="160" />
+        <di:waypoint x="3540" y="1140" />
+        <di:waypoint x="3540" y="640" />
+        <di:waypoint x="4680" y="640" />
+        <di:waypoint x="4680" y="340" />
+        <di:waypoint x="4800" y="340" />
+        <di:waypoint x="4800" y="160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3112" y="650" width="76" height="31" />
+          <dc:Bounds x="4072" y="650" width="76" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
-        <di:waypoint x="3140" y="540" />
-        <di:waypoint x="3340" y="540" />
+        <di:waypoint x="4100" y="540" />
+        <di:waypoint x="4300" y="540" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
-        <di:waypoint x="3600" y="520" />
-        <di:waypoint x="3600" y="100" />
-        <di:waypoint x="3840" y="100" />
-        <di:waypoint x="3840" y="120" />
+        <di:waypoint x="4560" y="520" />
+        <di:waypoint x="4560" y="100" />
+        <di:waypoint x="4800" y="100" />
+        <di:waypoint x="4800" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3539" y="406" width="51" height="18" />
+          <dc:Bounds x="4499" y="406" width="51" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
-        <di:waypoint x="3620" y="540" />
-        <di:waypoint x="3760" y="540" />
+        <di:waypoint x="4580" y="540" />
+        <di:waypoint x="4720" y="540" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3631" y="512" width="78" height="18" />
+          <dc:Bounds x="4591" y="512" width="78" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
-        <di:waypoint x="3920" y="540" />
-        <di:waypoint x="4120" y="540" />
+        <di:waypoint x="4880" y="540" />
+        <di:waypoint x="5080" y="540" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20">
         <di:waypoint x="200" y="1380" />
@@ -805,8 +874,8 @@
         <di:waypoint x="700" y="1600" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_24_di" bpmnElement="Flow_24">
-        <di:waypoint x="3860" y="140" />
-        <di:waypoint x="4060" y="140" />
+        <di:waypoint x="4820" y="140" />
+        <di:waypoint x="5020" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_25_di" bpmnElement="Flow_25">
         <di:waypoint x="740" y="140" />
@@ -817,13 +886,61 @@
         <di:waypoint x="1660" y="940" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_27_di" bpmnElement="Flow_27">
-        <di:waypoint x="2840" y="540" />
-        <di:waypoint x="2980" y="540" />
+        <di:waypoint x="3800" y="540" />
+        <di:waypoint x="3940" y="540" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_28_di" bpmnElement="Flow_28">
-        <di:waypoint x="3380" y="540" />
-        <di:waypoint x="3580" y="540" />
+        <di:waypoint x="4340" y="540" />
+        <di:waypoint x="4540" y="540" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_29_di" bpmnElement="Flow_29">
+        <di:waypoint x="2060" y="940" />
+        <di:waypoint x="2260" y="940" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2140" y="912" width="40" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_30_di" bpmnElement="Flow_30">
+        <di:waypoint x="2041" y="921" />
+        <di:waypoint x="2080" y="921" />
+        <di:waypoint x="2080" y="880" />
+        <di:waypoint x="2700" y="880" />
+        <di:waypoint x="2700" y="940" />
+        <di:waypoint x="2740" y="940" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2370" y="852" width="40" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_31_di" bpmnElement="Flow_31">
+        <di:waypoint x="2300" y="940" />
+        <di:waypoint x="2680" y="940" />
+        <di:waypoint x="2680" y="980" />
+        <di:waypoint x="2760" y="980" />
+        <di:waypoint x="2760" y="960" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2447" y="950" width="86" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_32_di" bpmnElement="Flow_32">
+        <di:waypoint x="2280" y="920" />
+        <di:waypoint x="2280" y="140" />
+        <di:waypoint x="2500" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2182" y="508" width="88" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_33_di" bpmnElement="Flow_33">
+        <di:waypoint x="2540" y="140" />
+        <di:waypoint x="2760" y="140" />
+        <di:waypoint x="2760" y="920" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_34_di" bpmnElement="Flow_34">
+        <di:waypoint x="2780" y="940" />
+        <di:waypoint x="2980" y="940" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Note_1_di" bpmnElement="Note_1">
+        <dc:Bounds x="100" y="1780" width="720" height="80" />
+      </bpmndi:BPMNShape>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
   <bpmndi:BPMNDiagram id="risk-assessment-identify__Diagram">

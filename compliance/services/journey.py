@@ -79,7 +79,7 @@ def action_payload(value):
     }
 
 
-def assessment_guidance(assessment, user):
+def assessment_guidance(assessment, user, *, include_pending=True):
     from compliance.permissions import can_execute_assessment, can_review_program
     from compliance.services.workflow import assessment_next_action
 
@@ -92,7 +92,7 @@ def assessment_guidance(assessment, user):
         and user.pk not in {assessment.executor_id, assessment.submitted_by_id}
         and assessment.reviewer_id in {None, user.pk}
     )
-    result = assessment_next_action(assessment, can_execute=execute)
+    result = assessment_next_action(assessment, can_execute=execute and include_pending)
     result["deadline"] = assessment.due_date if result.get("responsible") else None
     result["can_act"] = execute or review
     result["action_url"] = (

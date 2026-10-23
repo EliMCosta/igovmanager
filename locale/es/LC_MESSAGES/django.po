@@ -71785,3 +71785,243 @@ msgstr "Iniciar sesión en otra pestaña"
 #: templates/_session_lifetime.html
 msgid "Check session"
 msgstr "Verificar sesión"
+
+msgctxt "process reference"
+msgid "A later conforming assessment verifies correction and freezes the remediation deadline. Risk linkage, corrective-measures decisions, unfinished actions and external replies remain actionable until fulfilled. Follow-up is complete only when every applicable obligation is satisfied."
+msgstr "Una evaluación posterior conforme verifica la corrección y fija el plazo de remediación. Los vínculos con riesgos, las decisiones sobre medidas correctivas, las acciones sin finalizar y las respuestas externas siguen pendientes hasta su cumplimiento. El seguimiento solo queda sin pendientes cuando se cumplen todas las obligaciones aplicables."
+
+msgctxt "process reference"
+msgid "ARCHIVED status, archiving actor, timestamp, reason, COMPLIANCE_PROGRAM_ARCHIVED audit event, frozen source records and cancelled generated tasks."
+msgstr "Estado ARCHIVED, actor del archivo, fecha y hora, motivo, evento de auditoría COMPLIANCE_PROGRAM_ARCHIVED, registros de origen preservados y tareas generadas canceladas."
+
+msgctxt "process reference"
+msgid "Acceptance above appetite; no external decision required"
+msgstr "Aceptación por encima del apetito; sin exigencia de decisión externa"
+
+msgctxt "process reference"
+msgid "Acceptance with all required decisions satisfied"
+msgstr "Aceptación con todas las decisiones exigidas satisfechas"
+
+msgctxt "process reference"
+msgid "Additional corrective action needed?"
+msgstr "¿Se necesita una acción correctiva adicional?"
+
+msgctxt "process reference"
+msgid "Additional corrective action needed?: Yes → Plan corrective actions; No; reassess the existing control → Relevant later control assessment approved."
+msgstr "¿Se necesita una acción correctiva adicional?: Sí → Planificar acciones correctivas; No; reevaluar el control existente → Evaluación posterior pertinente del control aprobada."
+
+msgctxt "process reference"
+msgid "All follow-up obligations satisfied?"
+msgstr "¿Todas las obligaciones de seguimiento satisfechas?"
+
+msgctxt "process reference"
+msgid "All follow-up obligations satisfied?: Yes → Correction verified; follow-up complete; No → Outstanding follow-up obligations resolved."
+msgstr "¿Todas las obligaciones de seguimiento satisfechas?: Sí → Corrección verificada; seguimiento sin pendientes; No → Obligaciones pendientes de seguimiento resueltas."
+
+msgctxt "process reference"
+msgid "Approval belongs to its original procedure revision. An identical test in a later baseline of the same program may reuse it with immutable provenance and a compatible versioned context. Legacy or changed context and cross-program adoption require independent review."
+msgstr "La aprobación pertenece a la revisión original del procedimiento. Una prueba idéntica en una línea base posterior del mismo programa puede reutilizarla con procedencia inmutable y contexto versionado compatible. Un contexto antiguo o modificado y la adopción entre programas requieren revisión independiente."
+
+msgctxt "process reference"
+msgid "Approved external decision for the current treatment recorded"
+msgstr "Decisión externa aprobada para el tratamiento actual registrada"
+
+msgctxt "process reference"
+msgid "Archive the program with a reason, including when work is open. Its own records become read only with their historical states preserved; generated tasks are cancelled and operational queues and jobs exclude it. Consultation and exports remain available. Unit programs remain independent."
+msgstr "Archive el programa con un motivo, incluso cuando haya trabajo abierto. Sus registros pasan a ser de solo lectura y conservan sus estados históricos; las tareas generadas se cancelan y las colas y los trabajos operativos lo excluyen. La consulta y las exportaciones siguen disponibles. Los programas de unidad permanecen independientes."
+
+msgctxt "process reference"
+msgid "Authorized consultation of the finding; correction is determined from the available later approved assessments of its linked controls."
+msgstr "Consulta autorizada del hallazgo; la corrección se determina por las evaluaciones posteriores aprobadas disponibles de sus controles vinculados."
+
+msgctxt "process reference"
+msgid "Awaiting later assessment or linked controls"
+msgstr "En espera de evaluación posterior o vinculación de controles"
+
+msgctxt "process reference"
+msgid "CORRECT or REPLAN; action selected or created"
+msgstr "CORRECT o REPLAN; acción seleccionada o creada"
+
+msgctxt "process reference"
+msgid "Carried-over tests may reuse the original approval only within the same program and unchanged versioned application context. An immutable reuse record preserves provenance. Changed or unverifiable context requires independent review."
+msgstr "Las pruebas copiadas solo pueden reutilizar la aprobación original dentro del mismo programa y con el contexto de aplicación versionado sin cambios. Un registro inmutable de reutilización conserva la procedencia. Un contexto modificado o no verificable requiere revisión independiente."
+
+msgctxt "process reference"
+msgid "Collection deadline reminders sent"
+msgstr "Recordatorios del plazo de recopilación enviados"
+
+msgctxt "process reference"
+msgid "Complete follow-up requires an owner, linked central risks, a corrective-measures decision, no unfinished actions, verified correction and a sent external response when applicable. This is a derived view, not closure or deletion of the historical finding."
+msgstr "El seguimiento sin pendientes requiere un responsable, riesgos centrales vinculados, una decisión sobre las medidas, ninguna acción sin finalizar, corrección verificada y respuesta externa enviada cuando corresponda. Esta es una vista derivada y no cierra ni elimina el hallazgo histórico."
+
+msgctxt "process reference"
+msgid "Compliance program delete permission; nonempty reason."
+msgstr "Permiso de eliminación en el programa de conformidad; motivo obligatorio."
+
+msgctxt "process reference"
+msgid "Correction state and outstanding follow-up obligations"
+msgstr "Estado de la corrección y obligaciones pendientes de seguimiento"
+
+msgctxt "process reference"
+msgid "Correction state, deciding assessments and remaining follow-up obligations on the finding page."
+msgstr "Estado de la corrección, evaluaciones que lo determinaron y obligaciones de seguimiento restantes en la página del hallazgo."
+
+msgctxt "process reference"
+msgid "Correction state?"
+msgstr "¿Estado de la corrección?"
+
+msgctxt "process reference"
+msgid "Correction state?: Verified → All follow-up obligations satisfied?; Awaiting later assessment or linked controls → Relevant later control assessment approved; Not verified by a later assessment → Additional corrective action needed?."
+msgstr "¿Estado de la corrección?: Verificada → ¿Todas las obligaciones de seguimiento satisfechas?; En espera de evaluación posterior o vinculación de controles → Evaluación posterior pertinente del control aprobada; No verificada por una evaluación posterior → ¿Se necesita una acción correctiva adicional?."
+
+msgctxt "process reference"
+msgid "Correction verification requested or assessment evidence changed"
+msgstr "Verificación de la corrección solicitada o evidencia de evaluación modificada"
+
+msgctxt "process reference"
+msgid "Correction verified; follow-up complete"
+msgstr "Corrección verificada; seguimiento sin pendientes"
+
+msgctxt "process reference"
+msgid "Corrective action or deadline update requested"
+msgstr "Creación de acción correctiva o ajuste de plazo solicitado"
+
+msgctxt "process reference"
+msgid "Corrective-measures decision recorded?"
+msgstr "¿Decisión sobre las medidas correctivas registrada?"
+
+msgctxt "process reference"
+msgid "Corrective-measures decision recorded?: Yes → Recorded disposition?; No; decide in finding-dispositions → Finding disposition recorded."
+msgstr "¿Decisión sobre las medidas correctivas registrada?: Sí → ¿Destino registrado?; No; decidir en la disposición del hallazgo → Disposición del hallazgo registrada."
+
+msgctxt "process reference"
+msgid "Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests reuse approval only within the same program and unchanged captured application context. Other copies remain unapproved, and the warning counts the procedures requiring independent review."
+msgstr "Cree el programa y después su siguiente línea base en borrador para una versión del SCF; un programa de unidad adopta la revisión institucional activa. El borrador copia los controles directos de la línea base actual, los requisitos aún aprobados y mapeados a la versión, la configuración de controles, los vínculos, la RASCI y las pruebas, y avisa de lo que no se copió. Las pruebas copiadas solo reutilizan la aprobación dentro del mismo programa y con el contexto de aplicación registrado sin cambios. Las demás copias siguen sin aprobación y el aviso cuenta los procedimientos que requieren revisión independiente."
+
+msgctxt "process reference"
+msgid "Current treatment approved with a decision document?"
+msgstr "¿Tratamiento actual aprobado con documento de la decisión?"
+
+msgctxt "process reference"
+msgid "Current treatment approved with a decision document?: Yes; current treatment and attached decision → What does the response need?; No; obtain or renew the external decision → Approved external decision for the current treatment recorded."
+msgstr "¿Tratamiento actual aprobado con documento de la decisión?: Sí; tratamiento actual y decisión adjunta → ¿Qué exige la respuesta?; No; obtener o renovar la decisión externa → Decisión externa aprobada para el tratamiento actual registrada."
+
+msgctxt "process reference"
+msgid "External decision required?: Yes → Current treatment approved with a decision document?; No → What does the response need?."
+msgstr "¿Se requiere decisión externa?: Sí → ¿Tratamiento actual aprobado con documento de la decisión?; No → ¿Qué exige la respuesta?."
+
+msgctxt "process reference"
+msgid "External referral and return follow risk-treatment independently. A returned, rejected or outdated decision does not release this wait; the current treatment needs an approved return with its decision document. This external decision replaces second-line acceptance approval."
+msgstr "El envío externo y su retorno siguen el tratamiento de riesgos de forma independiente. Una decisión devuelta, rechazada o desactualizada no libera esta espera; el tratamiento actual requiere un retorno aprobado con el documento de la decisión. Esta decisión externa sustituye la aprobación de la aceptación por la segunda línea."
+
+msgctxt "process reference"
+msgid "External response sent; correction tracked independently"
+msgstr "Respuesta externa enviada; corrección con seguimiento independiente"
+
+msgctxt "process reference"
+msgid "Finding disposition recorded"
+msgstr "Disposición del hallazgo registrada"
+
+msgctxt "process reference"
+msgid "Finding follow-up and available later assessments"
+msgstr "Seguimiento del hallazgo y evaluaciones posteriores disponibles"
+
+msgctxt "process reference"
+msgid "For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified. Without a relevant later assessment or linked controls, await reassessment and its independent approval; this alone does not require a new action. Verification is independent of corrective work and formal replies. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable."
+msgstr "Para cada control vinculado al hallazgo, considere la evaluación más reciente del programa aprobada después del hallazgo: todos conformes verifican la corrección; cualquier resultado parcial o no conforme la mantiene sin verificar. Sin evaluación posterior pertinente o controles vinculados, espere la reevaluación y su aprobación independiente; esto, por sí solo, no exige una nueva acción. La verificación es independiente del trabajo correctivo y de las respuestas formales. El seguimiento solo queda sin pendientes con un responsable, riesgos centrales vinculados, una decisión sobre las medidas registrada, ninguna acción sin finalizar y la respuesta externa enviada cuando corresponda."
+
+msgctxt "process reference"
+msgid "Formal response, corrective work and verification have independent entries on the same finding. Sending a response does not authorize or precede correction, and verification may occur while administrative obligations remain pending."
+msgstr "La respuesta formal, el trabajo correctivo y la verificación tienen entradas independientes en el mismo hallazgo. Enviar la respuesta no autoriza ni debe preceder a la corrección, y la verificación puede ocurrir mientras haya obligaciones administrativas pendientes."
+
+msgctxt "process reference"
+msgid "Generate drafts for selected baseline controls without an active test. Imported control questions and evidence requirements are draft material requiring review. Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A carried-over test with changed or unverifiable context needs a new draft and independent review. An unchanged context in the same program may reuse the original approval, recorded separately from approval. Create a test for a baseline control from the imported SCF question and maturity criteria, adapted by the team; saving opens its first draft revision."
+msgstr "Generar borradores para los controles seleccionados de la línea base sin prueba activa. Las preguntas de control y los requisitos de evidencia importados son material en borrador que requiere revisión. Registre nombre, objetivo, procedimiento y resultado esperado. Solo el redactor edita un borrador existente; las revisiones pendientes impiden cambios simultáneos del borrador. Una prueba copiada con contexto modificado o no verificable necesita un nuevo borrador y revisión independiente. Un contexto sin cambios dentro del mismo programa permite reutilizar la aprobación original, registrado de forma separada de la aprobación. Cree una prueba para un control de la línea base a partir de la pregunta y los criterios de madurez importados del SCF, adaptados por el equipo; al guardar se abre su primera revisión en borrador."
+
+msgctxt "process reference"
+msgid "KEEP; no new action required"
+msgstr "KEEP; no se requiere una nueva acción"
+
+msgctxt "process reference"
+msgid "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Verified correction does not waive mandatory risk linkage; outstanding administrative obligations remain actionable."
+msgstr "Vincule al menos un riesgo central accesible dentro del alcance del programa, creándolo en el registro central de riesgos cuando sea necesario; los riesgos de la evaluación de origen ya están vinculados. La corrección verificada no exime del vínculo obligatorio con riesgos; las obligaciones administrativas pendientes siguen pudiendo resolverse."
+
+msgctxt "process reference"
+msgid "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Verified correction does not waive mandatory risk linkage; outstanding administrative obligations remain actionable. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task."
+msgstr "Vincule al menos un riesgo central accesible dentro del alcance del programa, creándolo en el registro central de riesgos cuando sea necesario; los riesgos de la evaluación de origen ya están vinculados. La corrección verificada no exime del vínculo obligatorio con riesgos; las obligaciones administrativas pendientes siguen pudiendo resolverse. Cuando la segunda línea aprueba una evaluación de control deficiente, cree su hallazgo con el responsable del control como responsable, vincule los riesgos de la evaluación, abra el destino pendiente y, cuando se indique, la primera acción correctiva. Un hallazgo sin responsable genera para los coordinadores de hallazgos una tarea para asignarlo. Registre el informe del auditor con su archivo original y el plazo de respuesta; el trabajo de auditoría pasa a REPORT_RECEIVED. Registre cada hallazgo con severidad, responsable, plazos de respuesta y de remediación y los controles de la línea base a los que se refiere; se notifica al responsable. Asigne un responsable a un hallazgo que no lo tenga, o reasígnelo después con un motivo; el nuevo responsable es notificado y recibe la tarea abierta del destino."
+
+msgctxt "process reference"
+msgid "No; decide in finding-dispositions"
+msgstr "No; decidir en la disposición del hallazgo"
+
+msgctxt "process reference"
+msgid "No; obtain or renew the external decision"
+msgstr "No; obtener o renovar la decisión externa"
+
+msgctxt "process reference"
+msgid "No; reassess the existing control"
+msgstr "No; reevaluar el control existente"
+
+msgctxt "process reference"
+msgid "Not verified by a later assessment"
+msgstr "No verificada por una evaluación posterior"
+
+msgctxt "process reference"
+msgid "Outstanding follow-up obligations resolved"
+msgstr "Obligaciones pendientes de seguimiento resueltas"
+
+msgctxt "process reference"
+msgid "Program and archive reason"
+msgstr "Programa y motivo del archivo"
+
+msgctxt "process reference"
+msgid "Program management arranges reassessment and links missing controls in the source screens. The verification wait ends only after a relevant later assessment is independently approved; absence of that assessment does not require a new corrective action."
+msgstr "La gestión del programa organiza la reevaluación y vincula los controles que falten en las pantallas de origen. La espera de verificación solo termina tras la aprobación independiente de una evaluación posterior pertinente; la ausencia de esa evaluación no exige una nueva acción correctiva."
+
+msgctxt "process reference"
+msgid "Record a rationale. CORRECT or REPLAN requires an existing non-cancelled action of this finding or a new action with title, owner and deadline. Revalidate the owner and selected action when confirming. REPLAN additionally requires program-management authority; KEEP retains the control with justification without accepting risk or proving conformity. The finding page offers the analysis while no decision exists; verified correction does not waive this obligation."
+msgstr "Registre una justificación. CORRECT o REPLAN requiere una acción existente no cancelada de este hallazgo o una nueva acción con título, responsable y plazo. Revalide al responsable y la acción seleccionada al confirmar. REPLAN también requiere autoridad de gestión del programa; KEEP conserva el control con justificación sin aceptar el riesgo ni demostrar conformidad. La página del hallazgo ofrece el análisis mientras no exista decisión; la corrección verificada no exime de esta obligación."
+
+msgctxt "process reference"
+msgid "Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A carried-over test with changed or unverifiable context needs a new draft and independent review. An unchanged context in the same program may reuse the original approval, recorded separately from approval."
+msgstr "Registre nombre, objetivo, procedimiento y resultado esperado. Solo el redactor edita un borrador existente; las revisiones pendientes impiden cambios simultáneos del borrador. Una prueba copiada con contexto modificado o no verificable necesita un nuevo borrador y revisión independiente. Un contexto sin cambios dentro del mismo programa permite reutilizar la aprobación original, registrado de forma separada de la aprobación."
+
+msgctxt "process reference"
+msgid "Recorded disposition?: CORRECT or REPLAN; action selected or created → Unfinished corrective actions?; KEEP; no new action required → Unfinished corrective actions?."
+msgstr "¿Destino registrado?: CORRECT o REPLAN; acción seleccionada o creada → ¿Hay acciones correctivas sin finalizar?; KEEP; no se requiere una nueva acción → ¿Hay acciones correctivas sin finalizar?."
+
+msgctxt "process reference"
+msgid "Relevant later control assessment approved"
+msgstr "Evaluación posterior pertinente del control aprobada"
+
+msgctxt "process reference"
+msgid "The owner moves an open accepted risk to monitoring once no second-line decision is pending, the acceptance has not expired and any required external decision approves the current treatment with its decision document; the recorded terms and justification carry over."
+msgstr "El responsable pasa un riesgo abierto y aceptado a monitoreo cuando no hay decisión de segunda línea pendiente, la aceptación no ha vencido y cualquier decisión externa exigida aprueba el tratamiento actual con su documento; se mantienen los términos y la justificación registrados."
+
+msgctxt "process reference"
+msgid "The owner records CORRECT, REPLAN or KEEP through finding-dispositions. CORRECT and REPLAN select or create an action; KEEP needs a rationale and creates none. Existing unfinished actions remain obligations in every case."
+msgstr "El responsable registra CORRECT, REPLAN o KEEP en la disposición del hallazgo. CORRECT y REPLAN seleccionan o crean una acción; KEEP requiere justificación y no crea ninguna. Las acciones existentes sin finalizar siguen siendo obligaciones en todos los casos."
+
+msgctxt "process reference"
+msgid "Unfinished corrective actions?"
+msgstr "¿Hay acciones correctivas sin finalizar?"
+
+msgctxt "process reference"
+msgid "Unfinished corrective actions?: Yes → Carry out corrective actions; No → Verify the correction in a later assessment."
+msgstr "¿Hay acciones correctivas sin finalizar?: Sí → Ejecutar acciones correctivas; No → Verificar la corrección en una evaluación posterior."
+
+msgctxt "process reference"
+msgid "Unsent external finding requires a formal response"
+msgstr "Hallazgo externo sin respuesta enviada requiere respuesta formal"
+
+msgctxt "process reference"
+msgid "What does the response need?: Acceptance above appetite; no external decision required → Approve or return an acceptance above appetite; Acceptance with all required decisions satisfied → Move an accepted risk to monitoring; Treatment under way → Review outcome?."
+msgstr "¿Qué exige la respuesta?: Aceptación por encima del apetito; sin exigencia de decisión externa → Aprobar o devolver una aceptación por encima del apetito; Aceptación con todas las decisiones exigidas satisfechas → Pasar un riesgo aceptado a seguimiento; Tratamiento en curso → ¿Resultado de la revisión?."
+
+msgctxt "process reference"
+msgid "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
+msgstr "Para modificar registros de conformidad, el programa al que pertenecen no debe estar archivado; la consulta histórica y las exportaciones siguen disponibles. Los programas de unidad son independientes."
+
+msgctxt "process reference"
+msgid "Yes; current treatment and attached decision"
+msgstr "Sí; tratamiento actual y decisión adjunta"

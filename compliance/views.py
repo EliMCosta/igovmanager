@@ -2074,6 +2074,28 @@ def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
     labels = dict(AssessmentState.choices)
     counts = Counter(item.state for item in assessments)
     in_scope = len(assessments) - counts[AssessmentState.REMOVED]
+    # Reuse the detail page's action gates, including independent review and archival.
+    from compliance.services.journey import assessment_guidance
+
+    pending = [item for item in assessments if item.state not in CLOSED_ASSESSMENT_STATES]
+    for item in assessments:
+        item.guidance = assessment_guidance(item, request.user, include_pending=False)
+    pending.sort(
+        key=lambda item: (not item.guidance["can_act"], item.due_date, item.program_control.control.code)
+    )
+    mine = [item for item in pending if item.guidance["can_act"]]
+    default_selection = (
+        "pending"
+        if campaign.status == CampaignStatus.ACTIVE and campaign.program.status != ProgramStatus.ARCHIVED
+        else "all"
+    )
+    selection = request.GET.get("assessments", default_selection)
+    if selection not in {"pending", "mine", "all"}:
+        selection = default_selection
+    visible_assessments = {"pending": pending, "mine": mine, "all": assessments}[selection]
+    next_action = (
+        mine[0].guidance if mine else {**campaign_next_action(campaign, assessments), "can_act": False}
+    )
     progress = {
         "total": in_scope,
         "approved": counts[AssessmentState.APPROVED],
@@ -2097,14 +2119,17 @@ def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
         {
             "campaign": campaign,
             "assessments": assessments,
+            "visible_assessments": visible_assessments,
+            "assessment_selection": selection,
+            "assessment_filters": [
+                ("pending", gettext("Pending control assessments"), len(pending)),
+                ("mine", gettext("My turn"), len(mine)),
+                ("all", gettext("All assessments and history"), len(assessments)),
+            ],
             "progress": progress,
             "open_count": in_scope - counts[AssessmentState.APPROVED],
-            # Readers are told whom the campaign waits for; executors and reviewers get the links.
-            "next_action": {
-                **campaign_next_action(campaign, assessments),
-                "can_act": can_execute_program(request.user, campaign.program)
-                or can_review_program(request.user, campaign.program),
-            },
+            # The reader's actionable assessment comes first, using the detail's action gates.
+            "next_action": next_action,
             "workflow_steps": ASSESSMENT_STEPS,
             "can_manage": can_manage_program(request.user, campaign.program),
             "can_reassign": can_manage_program(request.user, campaign.program, action="reassign"),

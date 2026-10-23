@@ -16,3 +16,7 @@ Use the project virtual environment and a dedicated database. Production configu
 See the [user journey and UI simulation report — 2026-10-11](workflow-usability-report-2026-10-11.md) for observed workflows, usability findings, evidence, and coverage limits.
 
 See the [planning, compliance and risk usability follow-up — 2026-10-23](usability-priorities-2026-10-23.md) for the revision roadmap, dependency guidance and repeat-journey validation.
+
+See the [beginner workflow simplification — 2026-10-23](beginner-journeys-2026-10-23.md) for focused planning tasks, campaign queues and searchable risk links, with browser evidence.
+
+See the [review and confirmed repairs — 2026-10-23](beginner-journeys-review-2026-10-23.md) for need-destination visibility, search state and enlarged-text corrections.

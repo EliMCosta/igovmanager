@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.urls import reverse
+from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
@@ -657,9 +658,12 @@ class AssessmentForm(ComplianceStyledForm):
         )
         self.fields["risks"].queryset = risk_form.fields["risks"].queryset
         self.fields["risks"].label_from_instance = risk_form.fields["risks"].label_from_instance
+        self.fields["risks"].widget.attrs.update(risk_form.fields["risks"].widget.attrs)
         self.fields["risks"].label = gettext("Linked risks")
-        self.fields["risks"].help_text = gettext(
-            "If any test fails, link one or more risks before submitting."
+        self.fields["risks"].help_text = format_lazy(
+            "{} {}",
+            gettext("If any test fails, link one or more risks before submitting."),
+            risk_form.fields["risks"].help_text,
         )
         # Levels only: the long criteria texts sit behind "View criteria" on the execution page.
         self.fields["actual_maturity"].widget.choices = [(level, str(level)) for level in range(6)]
@@ -1296,6 +1300,14 @@ class RiskLinkForm(forms.Form):
             f"{risk} · {risk.get_status_display()}" if risk.status == RiskStatus.CLOSED else str(risk)
         )
         self.fields["risks"].widget.attrs["class"] = "ui-select"
+        self.fields["risks"].widget.attrs["data-searchable"] = "true"
+        self.fields["risks"].widget.attrs["size"] = 6
+        self.fields["risks"].help_text = gettext(
+            "Search by code or title. Selected risks stay visible while you search. "
+            "Use Ctrl (Command on Mac) to select more than one risk. "
+            "Assessing and treating linked risks is done in risk management. "
+            "Closed risks cannot receive new links; existing links are preserved."
+        )
         if finding and not self.is_bound:
             self.fields["risks"].initial = finding.risks.all()
 

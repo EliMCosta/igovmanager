@@ -627,7 +627,7 @@
   trackedForms.forEach((form) => {
     const indicator = form.querySelector("[data-unsaved-indicator]");
     const markDirty = (event) => {
-      if (event.target.matches("[data-control-query]")) return;
+      if (event.target.matches("[data-control-query], [data-searchable-query], [data-searchable-origin]")) return;
       form.dataset.dirty = "true";
       if (indicator) indicator.hidden = false;
     };
@@ -649,7 +649,9 @@
   const revealDisclosure = (hash) => {
     let target;
     try { target = document.getElementById(decodeURIComponent(hash.slice(1))); } catch { return; }
-    if (target?.matches('details')) target.open = true;
+    for (let element = target; element; element = element.parentElement) {
+      if (element.matches('details')) element.open = true;
+    }
   };
   revealDisclosure(location.hash);
   window.addEventListener('hashchange', () => revealDisclosure(location.hash));
@@ -1032,21 +1034,26 @@ document.querySelectorAll("select[data-searchable]").forEach(select => {
   search.hidden = false;
   const query = search.querySelector("input");
   let options = Array.from(select.options);
-  // Dependent pickers get fresh options from htmx; search those from now on.
-  select.addEventListener("htmx:afterSwap", () => {
-    options = Array.from(select.options);
-    query.value = "";
-  });
   const origin = search.querySelector("[data-searchable-origin]");
+  const empty = search.querySelector("[data-searchable-empty]");
+  const normalize = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
   const filter = () => {
-    const term = query.value.trim().toLocaleLowerCase();
+    const term = normalize(query.value.trim());
+    const matches = option => (!origin?.value || option.dataset.originKey === origin.value) && normalize(option.textContent).includes(term);
     // Keep already-selected options so multi-selects don't drop hidden selections; re-inserting
     // options resets selectedness in some engines, so restore the chosen ones afterwards.
     const chosen = options.filter(option => option.selected);
     select.replaceChildren(...options.filter(option => !option.value || chosen.includes(option) ||
-      ((!origin?.value || option.dataset.originKey === origin.value) && option.textContent.toLocaleLowerCase().includes(term))));
+      matches(option)));
     options.forEach(option => { option.selected = chosen.includes(option); });
+    if (empty) empty.hidden = options.some(option => option.value && matches(option));
   };
   query.addEventListener("input", filter);
   origin?.addEventListener("change", filter);
+  // Refresh both the choices and their status after HTMX replaces a dependent option list.
+  select.addEventListener("htmx:afterSwap", () => {
+    options = Array.from(select.options);
+    query.value = "";
+    filter();
+  });
 });

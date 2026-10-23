@@ -22,6 +22,7 @@
       <label class="ui-label mt-2" for="{{ field.auto_id }}_origin">{% translate "Origin" %}</label>
       <select class="ui-select" id="{{ field.auto_id }}_origin" data-searchable-origin aria-controls="{{ field.auto_id }}"><option value="">{% translate "All origins" %}</option>{% for key,label in form.activity_origins %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
       {% endif %}
+      <p class="ui-hint" data-searchable-empty role="status" hidden>{% translate "No matching options. Clear the search to see all available choices." %}</p>
     </div>
     {% endif %}
     {{ field|render_field }}

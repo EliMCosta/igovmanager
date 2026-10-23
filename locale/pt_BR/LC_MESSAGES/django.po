@@ -72727,3 +72727,283 @@ msgstr[1] "%(counter)s pendências"
 #: templates/management/_planning_progress.html:15
 msgid "Start drafting the plan"
 msgstr "Iniciar a elaboração do plano"
+
+msgctxt "process reference"
+msgid "ARCHIVED status, archiving actor, timestamp, reason, COMPLIANCE_PROGRAM_ARCHIVED audit event, frozen source records and cancelled generated tasks."
+msgstr "Situação ARCHIVED, ator do arquivamento, data e hora, motivo, evento de auditoria COMPLIANCE_PROGRAM_ARCHIVED, registros de origem preservados e tarefas geradas canceladas."
+
+msgctxt "process reference"
+msgid "Acceptance above appetite; no external decision required"
+msgstr "Aceitação acima do apetite; sem exigência de decisão externa"
+
+msgctxt "process reference"
+msgid "Acceptance with all required decisions satisfied"
+msgstr "Aceitação com todas as decisões exigidas atendidas"
+
+msgctxt "process reference"
+msgid "Additional corrective action needed?"
+msgstr "É necessária uma providência corretiva adicional?"
+
+msgctxt "process reference"
+msgid "Additional corrective action needed?: Yes → Plan corrective actions; No; reassess the existing control → Relevant later control assessment approved."
+msgstr "É necessária uma providência corretiva adicional?: Sim → Planejar ações corretivas; Não; reavaliar o controle existente → Avaliação posterior pertinente do controle aprovada."
+
+msgctxt "process reference"
+msgid "All follow-up obligations satisfied?"
+msgstr "Todas as obrigações de acompanhamento atendidas?"
+
+msgctxt "process reference"
+msgid "All follow-up obligations satisfied?: Yes → Correction verified; follow-up complete; No → Outstanding follow-up obligations resolved."
+msgstr "Todas as obrigações de acompanhamento atendidas?: Sim → Correção verificada; acompanhamento sem pendências; Não → Obrigações pendentes de acompanhamento resolvidas."
+
+msgctxt "process reference"
+msgid "Approved external decision for the current treatment recorded"
+msgstr "Decisão externa aprovada para o tratamento atual registrada"
+
+msgctxt "process reference"
+msgid "Archive the program with a reason, including when work is open. Its own records become read only with their historical states preserved; generated tasks are cancelled and operational queues and jobs exclude it. Consultation and exports remain available. Unit programs remain independent."
+msgstr "Arquive o programa com um motivo, inclusive quando houver trabalho aberto. Seus registros tornam-se somente leitura, preservando suas situações históricas; as tarefas geradas são canceladas e as filas e os trabalhos operacionais passam a excluí-lo. A consulta e as exportações permanecem disponíveis. Os programas de unidade continuam independentes."
+
+msgctxt "process reference"
+msgid "Authorized consultation of the finding; correction is determined from the available later approved assessments of its linked controls."
+msgstr "Consulta autorizada do achado; a correção é determinada pelas avaliações posteriores aprovadas disponíveis dos controles vinculados."
+
+msgctxt "process reference"
+msgid "Awaiting later assessment or linked controls"
+msgstr "Aguardando avaliação posterior ou vínculo de controles"
+
+msgctxt "process reference"
+msgid "CORRECT or REPLAN; action selected or created"
+msgstr "CORRECT ou REPLAN; providência selecionada ou criada"
+
+msgctxt "process reference"
+msgid "Collection deadline reminders sent"
+msgstr "Lembretes do prazo da coleta enviados"
+
+msgctxt "process reference"
+msgid "Complete follow-up requires an owner, linked central risks, a corrective-measures decision, no unfinished actions, verified correction and a sent external response when applicable. This is a derived view, not closure or deletion of the historical finding."
+msgstr "O acompanhamento sem pendências exige responsável, riscos centrais vinculados, decisão sobre as providências, nenhuma ação inacabada, correção verificada e resposta externa enviada quando aplicável. Esta é uma visão derivada e não encerra nem exclui o achado histórico."
+
+msgctxt "process reference"
+msgid "Compliance program delete permission; nonempty reason."
+msgstr "Permissão de exclusão no programa de conformidade; motivo preenchido."
+
+msgctxt "process reference"
+msgid "Correction state and outstanding follow-up obligations"
+msgstr "Situação da correção e obrigações pendentes de acompanhamento"
+
+msgctxt "process reference"
+msgid "Correction state, deciding assessments and remaining follow-up obligations on the finding page."
+msgstr "Situação da correção, avaliações que a determinaram e obrigações de acompanhamento restantes na página do achado."
+
+msgctxt "process reference"
+msgid "Correction state?"
+msgstr "Situação da correção?"
+
+msgctxt "process reference"
+msgid "Correction state?: Verified → All follow-up obligations satisfied?; Awaiting later assessment or linked controls → Relevant later control assessment approved; Not verified by a later assessment → Additional corrective action needed?."
+msgstr "Situação da correção?: Verificada → Todas as obrigações de acompanhamento atendidas?; Aguardando avaliação posterior ou vínculo de controles → Avaliação posterior pertinente do controle aprovada; Não verificada por avaliação posterior → É necessária uma providência corretiva adicional?."
+
+msgctxt "process reference"
+msgid "Correction verification requested or assessment evidence changed"
+msgstr "Verificação da correção solicitada ou evidência da avaliação alterada"
+
+msgctxt "process reference"
+msgid "Correction verified; follow-up complete"
+msgstr "Correção verificada; acompanhamento sem pendências"
+
+msgctxt "process reference"
+msgid "Corrective action or deadline update requested"
+msgstr "Criação de providência ou ajuste de prazo solicitado"
+
+msgctxt "process reference"
+msgid "Corrective-measures decision recorded?"
+msgstr "Decisão sobre as providências registrada?"
+
+msgctxt "process reference"
+msgid "Corrective-measures decision recorded?: Yes → Recorded disposition?; No; decide in finding-dispositions → Finding disposition recorded."
+msgstr "Decisão sobre as providências registrada?: Sim → Destinação registrada?; Não; decidir no encaminhamento do achado → Encaminhamento do achado registrado."
+
+msgctxt "process reference"
+msgid "Current treatment approved with a decision document?"
+msgstr "Tratamento atual aprovado com documento da decisão?"
+
+msgctxt "process reference"
+msgid "Current treatment approved with a decision document?: Yes; current treatment and attached decision → What does the response need?; No; obtain or renew the external decision → Approved external decision for the current treatment recorded."
+msgstr "Tratamento atual aprovado com documento da decisão?: Sim; tratamento atual e decisão anexada → O que a resposta exige?; Não; obter ou renovar a decisão externa → Decisão externa aprovada para o tratamento atual registrada."
+
+msgctxt "process reference"
+msgid "External decision required?: Yes → Current treatment approved with a decision document?; No → What does the response need?."
+msgstr "Decisão externa exigida?: Sim → Tratamento atual aprovado com documento da decisão?; Não → O que a resposta exige?."
+
+msgctxt "process reference"
+msgid "External referral and return follow risk-treatment independently. A returned, rejected or outdated decision does not release this wait; the current treatment needs an approved return with its decision document. This external decision replaces second-line acceptance approval."
+msgstr "O encaminhamento externo e o retorno seguem o tratamento de riscos de forma independente. Uma decisão devolvida, rejeitada ou desatualizada não libera esta espera; o tratamento atual precisa de retorno aprovado com o documento da decisão. Essa decisão externa substitui a aprovação da aceitação pela segunda linha."
+
+msgctxt "process reference"
+msgid "External response sent; correction tracked independently"
+msgstr "Resposta externa enviada; correção acompanhada de forma independente"
+
+msgctxt "process reference"
+msgid "Finding disposition recorded"
+msgstr "Encaminhamento do achado registrado"
+
+msgctxt "process reference"
+msgid "Finding follow-up and available later assessments"
+msgstr "Acompanhamento do achado e avaliações posteriores disponíveis"
+
+msgctxt "process reference"
+msgid "For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified. Without a relevant later assessment or linked controls, await reassessment and its independent approval; this alone does not require a new action. Verification is independent of corrective work and formal replies. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable."
+msgstr "Para cada controle vinculado ao achado, considere a avaliação mais recente do programa aprovada após o achado: todas conformes verificam a correção; qualquer resultado parcial ou não conforme a mantém não verificada. Sem avaliação posterior pertinente ou controles vinculados, aguarde a reavaliação e sua aprovação independente; isso, por si só, não exige nova providência. A verificação independe do trabalho corretivo e das respostas formais. O acompanhamento só fica sem pendências com responsável, riscos centrais vinculados, decisão sobre as providências registrada, nenhuma ação inacabada e resposta externa enviada quando aplicável."
+
+msgctxt "process reference"
+msgid "Formal response, corrective work and verification have independent entries on the same finding. Sending a response does not authorize or precede correction, and verification may occur while administrative obligations remain pending."
+msgstr "A resposta formal, o trabalho corretivo e a verificação têm entradas independentes no mesmo achado. Enviar a resposta não autoriza nem antecede obrigatoriamente a correção, e a verificação pode ocorrer enquanto houver obrigações administrativas pendentes."
+
+msgctxt "process reference"
+msgid "KEEP; no new action required"
+msgstr "KEEP; nenhuma nova providência exigida"
+
+msgctxt "process reference"
+msgid "No; decide in finding-dispositions"
+msgstr "Não; decidir no encaminhamento do achado"
+
+msgctxt "process reference"
+msgid "No; obtain or renew the external decision"
+msgstr "Não; obter ou renovar a decisão externa"
+
+msgctxt "process reference"
+msgid "No; reassess the existing control"
+msgstr "Não; reavaliar o controle existente"
+
+msgctxt "process reference"
+msgid "Not verified by a later assessment"
+msgstr "Não verificada por avaliação posterior"
+
+msgctxt "process reference"
+msgid "Outstanding follow-up obligations resolved"
+msgstr "Obrigações pendentes de acompanhamento resolvidas"
+
+msgctxt "process reference"
+msgid "Program and archive reason"
+msgstr "Programa e motivo do arquivamento"
+
+msgctxt "process reference"
+msgid "Program management arranges reassessment and links missing controls in the source screens. The verification wait ends only after a relevant later assessment is independently approved; absence of that assessment does not require a new corrective action."
+msgstr "A gestão do programa providencia a reavaliação e vincula os controles ausentes nas telas de origem. A espera da verificação só termina após a aprovação independente de uma avaliação posterior pertinente; a ausência dessa avaliação não exige nova providência corretiva."
+
+msgctxt "process reference"
+msgid "Recorded disposition?: CORRECT or REPLAN; action selected or created → Unfinished corrective actions?; KEEP; no new action required → Unfinished corrective actions?."
+msgstr "Destinação registrada?: CORRECT ou REPLAN; providência selecionada ou criada → Há providências corretivas não concluídas?; KEEP; nenhuma nova providência exigida → Há providências corretivas não concluídas?."
+
+msgctxt "process reference"
+msgid "Relevant later control assessment approved"
+msgstr "Avaliação posterior pertinente do controle aprovada"
+
+msgctxt "process reference"
+msgid "The owner moves an open accepted risk to monitoring once no second-line decision is pending, the acceptance has not expired and any required external decision approves the current treatment with its decision document; the recorded terms and justification carry over."
+msgstr "O responsável passa um risco aberto e aceito para monitoramento quando não há decisão da segunda linha pendente, a aceitação não expirou e qualquer decisão externa exigida aprova o tratamento atual com o documento da decisão; os termos e a justificativa registrados são mantidos."
+
+msgctxt "process reference"
+msgid "The owner records CORRECT, REPLAN or KEEP through finding-dispositions. CORRECT and REPLAN select or create an action; KEEP needs a rationale and creates none. Existing unfinished actions remain obligations in every case."
+msgstr "O responsável registra CORRECT, REPLAN ou KEEP no encaminhamento do achado. CORRECT e REPLAN selecionam ou criam uma providência; KEEP exige justificativa e não cria nenhuma. As providências existentes não concluídas continuam obrigatórias em todos os casos."
+
+msgctxt "process reference"
+msgid "Unfinished corrective actions?"
+msgstr "Há providências corretivas não concluídas?"
+
+msgctxt "process reference"
+msgid "Unfinished corrective actions?: Yes → Carry out corrective actions; No → Verify the correction in a later assessment."
+msgstr "Há providências corretivas não concluídas?: Sim → Executar ações corretivas; Não → Verificar a correção em uma avaliação posterior."
+
+msgctxt "process reference"
+msgid "Unsent external finding requires a formal response"
+msgstr "Achado externo sem resposta enviada exige resposta formal"
+
+msgctxt "process reference"
+msgid "What does the response need?: Acceptance above appetite; no external decision required → Approve or return an acceptance above appetite; Acceptance with all required decisions satisfied → Move an accepted risk to monitoring; Treatment under way → Review outcome?."
+msgstr "O que a resposta exige?: Aceitação acima do apetite; sem exigência de decisão externa → Aprovar ou devolver uma aceitação acima do apetite; Aceitação com todas as decisões exigidas atendidas → Passar um risco aceito para monitoramento; Tratamento em andamento → Resultado da análise?."
+
+msgctxt "process reference"
+msgid "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
+msgstr "Para alterar registros de conformidade, o programa ao qual pertencem não pode estar arquivado; a consulta histórica e as exportações permanecem disponíveis. Os programas de unidade são independentes."
+
+msgctxt "process reference"
+msgid "Yes; current treatment and attached decision"
+msgstr "Sim; tratamento atual e decisão anexada"
+
+#: templates/compliance/campaign_detail.html templates/management/_planning_progress.html templates/management/_planning_plan.html templates/management/_form_field.html compliance/forms.py compliance/views.py
+msgid "Start here"
+msgstr "Comece por aqui"
+
+#: templates/compliance/campaign_detail.html templates/management/_planning_progress.html templates/management/_planning_plan.html templates/management/_form_field.html compliance/forms.py compliance/views.py
+msgid "Open pending item"
+msgstr "Abrir pendência"
+
+#: templates/compliance/campaign_detail.html templates/management/_planning_progress.html templates/management/_planning_plan.html templates/management/_form_field.html compliance/forms.py compliance/views.py
+msgid "Additional plan options"
+msgstr "Outras opções do plano"
+
+#: templates/compliance/campaign_detail.html templates/management/_planning_progress.html templates/management/_planning_plan.html templates/management/_form_field.html compliance/forms.py compliance/views.py
+msgid "My turn"
+msgstr "Minha vez"
+
+#: templates/compliance/campaign_detail.html templates/management/_planning_progress.html templates/management/_planning_plan.html templates/management/_form_field.html compliance/forms.py compliance/views.py
+msgid "All assessments and history"
+msgstr "Todas as avaliações e histórico"
+
+#: templates/compliance/campaign_detail.html templates/management/_planning_progress.html templates/management/_planning_plan.html templates/management/_form_field.html compliance/forms.py compliance/views.py
+msgid "Campaign administration"
+msgstr "Administrar campanha"
+
+#: templates/compliance/campaign_detail.html templates/management/_planning_progress.html templates/management/_planning_plan.html templates/management/_form_field.html compliance/forms.py compliance/views.py
+msgid "Start with a pending assessment. The next step and responsible person are shown on each row."
+msgstr "Comece por uma avaliação pendente. Cada linha mostra a próxima etapa e quem precisa agir."
+
+#: templates/compliance/campaign_detail.html templates/management/_planning_progress.html templates/management/_planning_plan.html templates/management/_form_field.html compliance/forms.py compliance/views.py
+msgid "Filter assessments"
+msgstr "Filtrar avaliações"
+
+#: templates/compliance/campaign_detail.html templates/management/_planning_progress.html templates/management/_planning_plan.html templates/management/_form_field.html compliance/forms.py compliance/views.py
+msgid "Review assessment"
+msgstr "Revisar avaliação"
+
+#: templates/compliance/campaign_detail.html templates/management/_planning_progress.html templates/management/_planning_plan.html templates/management/_form_field.html compliance/forms.py compliance/views.py
+msgid "Execute assessment"
+msgstr "Executar avaliação"
+
+#: templates/compliance/campaign_detail.html templates/management/_planning_progress.html templates/management/_planning_plan.html templates/management/_form_field.html compliance/forms.py compliance/views.py
+msgid "Manage assessment"
+msgstr "Administrar avaliação"
+
+#: templates/compliance/campaign_detail.html templates/management/_planning_progress.html templates/management/_planning_plan.html templates/management/_form_field.html compliance/forms.py compliance/views.py
+msgid "No assessments need your action now. Check pending assessments to see who acts next."
+msgstr "Nenhuma avaliação precisa da sua ação agora. Consulte as pendentes para saber quem precisa agir."
+
+#: templates/compliance/campaign_detail.html templates/management/_planning_progress.html templates/management/_planning_plan.html templates/management/_form_field.html compliance/forms.py compliance/views.py
+msgid "No pending assessments. Open all assessments and history to consult the results."
+msgstr "Não há avaliações pendentes. Abra todas as avaliações e histórico para consultar os resultados."
+
+#: templates/compliance/campaign_detail.html templates/management/_planning_progress.html templates/management/_planning_plan.html templates/management/_form_field.html compliance/forms.py compliance/views.py
+msgid "No matching options. Clear the search to see all available choices."
+msgstr "Nenhuma opção corresponde à busca. Limpe a pesquisa para ver todas as opções disponíveis."
+
+#: templates/compliance/campaign_detail.html templates/management/_planning_progress.html templates/management/_planning_plan.html templates/management/_form_field.html compliance/forms.py compliance/views.py
+msgid "Search by code or title. Selected risks stay visible while you search. Use Ctrl (Command on Mac) to select more than one risk. Assessing and treating linked risks is done in risk management. Closed risks cannot receive new links; existing links are preserved."
+msgstr "Pesquise pelo código ou título. Os riscos selecionados continuam visíveis durante a busca. Use Ctrl (Command no Mac) para selecionar mais de um risco. A avaliação e o tratamento dos riscos vinculados são feitos na gestão de riscos. Riscos encerrados não recebem novos vínculos; os vínculos existentes são preservados."
+
+#: templates/management/_planning_progress.html
+msgid "Next pending item"
+msgstr "Próxima pendência"
+
+#: compliance/views.py
+msgid "Pending control assessments"
+msgstr "Avaliações pendentes"
+
+#: templates/compliance/campaign_detail.html
+msgid "Consult the results and history of this campaign."
+msgstr "Consulte os resultados e o histórico desta campanha."
+
+#: templates/compliance/campaign_detail.html
+msgid "Next step"
+msgstr "Próxima etapa"

@@ -173,7 +173,7 @@ def test_independent_business_and_registry_coverage():
     from work.flow_types import flow_types
 
     assert reference.catalog()["schema_version"] == 2
-    assert reference.catalog()["version"] == "2.5.1"
+    assert reference.catalog()["version"] == "2.5.2"
     assert {r["workflow"] for r in INVENTORY["business_operations"]} == {p["key"] for p in PROCESSES}
     for operation in INVENTORY["business_operations"]:
         task = reference.get(operation["task"])
@@ -456,3 +456,96 @@ def test_unfinished_occurrences_do_not_block_recurring_emission():
     assert {f.get("targetRef") for f in flows if f.get("sourceRef") == "Activity_execute"} == {
         "Event_occurrence_end"
     }
+
+
+def steps_before_wait(process, start, decisions=None):
+    """Follow a scenario until an external event must arrive, without firing that event."""
+    decisions = decisions or {}
+    waiting = {node.get("id") for node in process.findall("b:intermediateCatchEvent", NS)}
+    edges = [
+        (flow.get("sourceRef"), flow.get("targetRef"))
+        for flow in process.findall("b:sequenceFlow", NS)
+        if flow.get("sourceRef") not in waiting
+        and (flow.get("sourceRef") not in decisions or flow.get("name") == decisions[flow.get("sourceRef")])
+    ]
+    return reachable({start}, edges)
+
+
+def test_collection_reminders_do_not_start_manual_collection_or_triage():
+    process = ET.fromstring(reference.diagram("needs-inventory-prepare")).find("b:process", NS)
+    reminded = steps_before_wait(process, "Event_daily")
+    assert "Activity_needs_inventory_prepare_alerts" in reminded
+    assert reminded.isdisjoint(node.get("id") for node in process.findall("b:userTask", NS))
+    assert any(node.get("id") in reminded for node in process.findall("b:endEvent", NS))
+
+
+def test_external_acceptance_waits_for_the_current_documented_decision_instead_of_second_line():
+    process = ET.fromstring(reference.diagram("risk-assessment")).find("b:process", NS)
+    pending = steps_before_wait(
+        process,
+        "Activity_history",
+        {
+            "Gateway_external": "Yes",
+            "Gateway_current_external": "No; obtain or renew the external decision",
+        },
+    )
+    assert "Event_external_decision" in pending
+    assert {"Activity_monitor", "Activity_approval", "Activity_close"}.isdisjoint(pending)
+    assert (
+        process.find(
+            "b:intermediateCatchEvent[@id='Event_external_decision']/b:conditionalEventDefinition", NS
+        )
+        is not None
+    )
+    authorized = steps_before_wait(
+        process,
+        "Activity_history",
+        {
+            "Gateway_external": "Yes",
+            "Gateway_current_external": "Yes; current treatment and attached decision",
+            "Gateway_route": "Acceptance with all required decisions satisfied",
+            "Gateway_review": "Close the risk",
+        },
+    )
+    assert "Activity_monitor" in authorized
+    assert "Activity_approval" not in authorized
+
+
+def test_finding_reply_and_correction_do_not_depend_on_each_other():
+    process = ET.fromstring(reference.diagram("finding-response")).find("b:process", NS)
+    response = steps_before_wait(process, "Event_response_start")
+    correction = steps_before_wait(process, "Event_correct_start")
+    assert {"Activity_respond", "Activity_review", "Activity_send"} <= response
+    assert {"Activity_correct", "Activity_verify", "Activity_confirm"}.isdisjoint(response)
+    assert {"Activity_correct", "Activity_verify", "Activity_confirm"} <= correction
+    assert {"Activity_respond", "Activity_review", "Activity_send"}.isdisjoint(correction)
+
+
+def test_keep_without_open_actions_can_wait_for_reassessment_without_creating_an_action():
+    process = ET.fromstring(reference.diagram("finding-response")).find("b:process", NS)
+    steps = steps_before_wait(
+        process,
+        "Gateway_disposition",
+        {
+            "Gateway_disposition": "KEEP; no new action required",
+            "Gateway_actions": "No",
+            "Gateway_verified": "Awaiting later assessment or linked controls",
+        },
+    )
+    assert {"Activity_confirm", "Event_wait_assessment"} <= steps
+    assert {"Activity_correct", "Activity_verify", "Activity_respond", "Event_end"}.isdisjoint(steps)
+    assert (
+        process.find("b:intermediateCatchEvent[@id='Event_wait_assessment']/b:conditionalEventDefinition", NS)
+        is not None
+    )
+
+
+def test_verified_correction_keeps_other_followup_obligations_open():
+    process = ET.fromstring(reference.diagram("finding-response")).find("b:process", NS)
+    steps = steps_before_wait(
+        process,
+        "Gateway_verified",
+        {"Gateway_verified": "Verified", "Gateway_complete": "No"},
+    )
+    assert "Event_wait_obligations" in steps
+    assert {"Event_end", "Activity_correct", "Activity_send"}.isdisjoint(steps)

@@ -1,10 +1,17 @@
 {% load i18n igovmanager %}
+{% if can_view_restricted or editable %}
+<details class="mb-4" id="planning-additional-options">
+  <summary>{% translate "Additional plan options" %}</summary>
+  <div class="mt-4">
 {% if can_view_restricted %}
 <p class="mb-4">
   <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-assurance' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Architecture, solutions and approval requirements" %}</a>
 </p>
 {% endif %}
 {% if editable %}{% module_link "management:planning-plan-revision-edit" hide %}<a class="ui-button ui-button-secondary mb-4" href="{% scope_link %}{% url 'management:planning-plan-revision-edit' revision.plan_id revision.pk %}?{{ planning_context_query }}#id_presentation_section{% endscope_link %}">{% translate "Edit text, duration and resource statements" %}</a>{% endmodule_link %}{% endif %}
+  </div>
+</details>
+{% endif %}
 {% if section == 'solutions' %}
 <section class="panel mb-4">
   <div class="panel-heading">
@@ -152,7 +159,7 @@
   {% endfor %}
 </section>
 {% endif %}
-{% if initiative_portfolio %}{% include 'management/_planning_tactical_portfolio.html' %}{% endif %}
+{% if initiative_portfolio %}<details class="mb-4"><summary>{% translate "Portfolio by initiative type" %}</summary><div class="mt-4">{% include 'management/_planning_tactical_portfolio.html' %}</div></details>{% endif %}
 {% if section == 'actions' and can_export_planning %}
 <div class="flex gap-2 flex-wrap mb-4" data-action-menu="{% translate "Download spreadsheets" %}">
   {% module_link "management:planning-revision-spreadsheet" hide %}{% if revision.plan.kind != 'STRATEGIC' %}<a class="ui-button ui-button-secondary ui-button-small"
@@ -169,8 +176,9 @@
 </div>
 {% endif %}
 {% if section == 'solutions' and revision.plan.kind != 'STRATEGIC' or section == 'actions' and revision.plan.kind != 'STRATEGIC' %}
-<section class="panel mb-4">
-  <h2>{% translate "Destination of accepted needs" %}</h2>
+<details class="panel mb-4" id="planning-need-destinations"{% if needs_disposition_pending %} open{% endif %}>
+  <summary><strong>{% translate "Destination of accepted needs" %}</strong> ({{ disposition_rows|length }})</summary>
+  <div class="mt-4">
   <p>{% translate "Accepting recognizes the validity of the need. Include assumes the commitment to meet it in this plan." %} {% translate "Needs covered by an action are included automatically; only the others need a decision." %}</p>
   {% if editable and disposition_rows %}{% module_link "management:planning-need-defer-below" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-need-defer-below' revision.pk %}?{{ planning_context_query }}{% endscope_link %}" class="grid grid-cols-12 gap-2 mb-4">{% csrf_token %}
   <div class="col-span-12 md:col-span-3">
@@ -201,7 +209,8 @@
   {% empty %}
   <p>{% translate "No accepted needs." %}</p>
   {% endfor %}
-</section>
+  </div>
+</details>
 {% endif %}
 {% if section == 'resources' %}
 <section class="panel mb-4">

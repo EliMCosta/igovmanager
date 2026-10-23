@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "version": "2.5.1",
+  "version": "2.5.2",
   "verified_against": "Process lifecycle: change advisory board, critical process releases and owner adoption, 2026-10-15",
   "classification": "iGovManager hierarchy inspired by APQC; no official PCF element mapping.",
   "entries": [
@@ -4139,6 +4139,12 @@
           "actor": "Planning manager",
           "name": "Triaged needs with source lineage",
           "documentation": "Triaged needs with source lineage"
+        },
+        {
+          "id": "alerts_end",
+          "type": "endEvent",
+          "name": "Collection deadline reminders sent",
+          "actor": "Worker"
         }
       ],
       "flows": [
@@ -4159,7 +4165,7 @@
         },
         {
           "source": "needs-inventory-prepare-alerts",
-          "target": "join_needs-inventory-prepare-1",
+          "target": "alerts_end",
           "label": ""
         },
         {
@@ -22258,6 +22264,31 @@
           "type": "endEvent",
           "name": "Owners and risk managers notified",
           "actor": "Worker"
+        },
+        {
+          "id": "external",
+          "type": "exclusiveGateway",
+          "name": "External decision required?",
+          "actor": "iGovManager"
+        },
+        {
+          "id": "current_external",
+          "type": "exclusiveGateway",
+          "name": "Current treatment approved with a decision document?",
+          "actor": "iGovManager"
+        },
+        {
+          "id": "external_decision",
+          "type": "intermediateCatchEvent",
+          "name": "Approved external decision for the current treatment recorded",
+          "actor": "Risk manager",
+          "event_kind": "conditional"
+        },
+        {
+          "id": "join_route",
+          "type": "exclusiveGateway",
+          "name": "",
+          "actor": "iGovManager"
         }
       ],
       "flows": [
@@ -22305,20 +22336,20 @@
         },
         {
           "source": "history",
-          "target": "route",
+          "target": "external",
           "label": ""
         },
         {
           "source": "route",
           "target": "approval",
-          "label": "Acceptance above appetite",
-          "condition": "What does the response need? — Acceptance above appetite"
+          "label": "Acceptance above appetite; no external decision required",
+          "condition": "What does the response need? — Acceptance above appetite; no external decision required"
         },
         {
           "source": "route",
           "target": "join_monitor",
-          "label": "Acceptance needing no approval",
-          "condition": "What does the response need? — Acceptance needing no approval"
+          "label": "Acceptance with all required decisions satisfied",
+          "condition": "What does the response need? — Acceptance with all required decisions satisfied"
         },
         {
           "source": "route",
@@ -22409,6 +22440,40 @@
           "source": "join_review",
           "target": "review",
           "label": ""
+        },
+        {
+          "source": "external",
+          "target": "current_external",
+          "label": "Yes",
+          "condition": "External decision required? — Yes"
+        },
+        {
+          "source": "external",
+          "target": "join_route",
+          "label": "No",
+          "condition": "External decision required? — No"
+        },
+        {
+          "source": "current_external",
+          "target": "join_route",
+          "label": "Yes; current treatment and attached decision",
+          "condition": "Current treatment approved with a decision document? — Yes; current treatment and attached decision"
+        },
+        {
+          "source": "current_external",
+          "target": "external_decision",
+          "label": "No; obtain or renew the external decision",
+          "condition": "Current treatment approved with a decision document? — No; obtain or renew the external decision"
+        },
+        {
+          "source": "external_decision",
+          "target": "join_route",
+          "label": ""
+        },
+        {
+          "source": "join_route",
+          "target": "route",
+          "label": ""
         }
       ],
       "sources": [
@@ -22465,9 +22530,11 @@
       ],
       "decisions": [
         "Accept within policy?: Yes, valid acceptance terms → Record time-bounded acceptance; Treat, transfer, avoid or escalate → Record treatment or escalation.",
-        "What does the response need?: Acceptance above appetite → Approve or return an acceptance above appetite; Acceptance needing no approval → Move an accepted risk to monitoring; Treatment under way → Review outcome?.",
+        "What does the response need?: Acceptance above appetite; no external decision required → Approve or return an acceptance above appetite; Acceptance with all required decisions satisfied → Move an accepted risk to monitoring; Treatment under way → Review outcome?.",
         "Second-line decision?: Approved → Move an accepted risk to monitoring; Returned to the owner → Assess under current policy.",
-        "Review outcome?: Reassess → Assess under current policy; Close the risk → Close the risk with justification."
+        "Review outcome?: Reassess → Assess under current policy; Close the risk → Close the risk with justification.",
+        "External decision required?: Yes → Current treatment approved with a decision document?; No → What does the response need?.",
+        "Current treatment approved with a decision document?: Yes; current treatment and attached decision → What does the response need?; No; obtain or renew the external decision → Approved external decision for the current treatment recorded."
       ],
       "related": [
         {
@@ -22478,6 +22545,9 @@
           "key": "control-assessment",
           "name": "Execute and review control assessments"
         }
+      ],
+      "annotations": [
+        "External referral and return follow risk-treatment independently. A returned, rejected or outdated decision does not release this wait; the current treatment needs an approved return with its decision document. This external decision replaces second-line acceptance approval."
       ]
     },
     {
@@ -26149,6 +26219,38 @@
           "actor": "Finding coordinator"
         },
         {
+          "id": "decided",
+          "type": "exclusiveGateway",
+          "name": "Corrective-measures decision recorded?",
+          "actor": "Finding owner with applicable authority"
+        },
+        {
+          "id": "wait_disposition",
+          "type": "intermediateCatchEvent",
+          "name": "Finding disposition recorded",
+          "actor": "Finding owner with applicable authority",
+          "event_kind": "conditional"
+        },
+        {
+          "id": "join_disposition",
+          "type": "exclusiveGateway",
+          "name": "",
+          "actor": "Finding owner with applicable authority"
+        },
+        {
+          "id": "disposition",
+          "type": "exclusiveGateway",
+          "name": "Recorded disposition?",
+          "actor": "Finding owner with applicable authority"
+        },
+        {
+          "id": "correct_start",
+          "type": "startEvent",
+          "name": "Corrective action or deadline update requested",
+          "actor": "Finding owner with applicable authority",
+          "event_kind": "conditional"
+        },
+        {
           "id": "join_correct",
           "type": "exclusiveGateway",
           "name": "",
@@ -26161,10 +26263,92 @@
           "actor": "Finding owner with applicable authority"
         },
         {
-          "id": "external",
+          "id": "join_actions",
           "type": "exclusiveGateway",
-          "name": "External audit finding?",
-          "actor": "Finding coordinator"
+          "name": "",
+          "actor": "Action owner"
+        },
+        {
+          "id": "actions",
+          "type": "exclusiveGateway",
+          "name": "Unfinished corrective actions?",
+          "actor": "Action owner"
+        },
+        {
+          "id": "verify",
+          "type": "userTask",
+          "name": "Carry out corrective actions",
+          "actor": "Action owner"
+        },
+        {
+          "id": "verification_start",
+          "type": "startEvent",
+          "name": "Correction verification requested or assessment evidence changed",
+          "actor": "iGovManager",
+          "event_kind": "conditional"
+        },
+        {
+          "id": "join_confirm",
+          "type": "exclusiveGateway",
+          "name": "",
+          "actor": "iGovManager"
+        },
+        {
+          "id": "confirm",
+          "type": "serviceTask",
+          "name": "Verify the correction in a later assessment",
+          "actor": "iGovManager"
+        },
+        {
+          "id": "verified",
+          "type": "exclusiveGateway",
+          "name": "Correction state?",
+          "actor": "iGovManager"
+        },
+        {
+          "id": "more_correction",
+          "type": "exclusiveGateway",
+          "name": "Additional corrective action needed?",
+          "actor": "Finding owner with applicable authority"
+        },
+        {
+          "id": "join_wait_assessment",
+          "type": "exclusiveGateway",
+          "name": "",
+          "actor": "iGovManager"
+        },
+        {
+          "id": "wait_assessment",
+          "type": "intermediateCatchEvent",
+          "name": "Relevant later control assessment approved",
+          "actor": "iGovManager",
+          "event_kind": "conditional"
+        },
+        {
+          "id": "complete",
+          "type": "exclusiveGateway",
+          "name": "All follow-up obligations satisfied?",
+          "actor": "iGovManager"
+        },
+        {
+          "id": "wait_obligations",
+          "type": "intermediateCatchEvent",
+          "name": "Outstanding follow-up obligations resolved",
+          "actor": "iGovManager",
+          "event_kind": "conditional"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Correction verified; follow-up complete",
+          "actor": "iGovManager"
+        },
+        {
+          "id": "response_start",
+          "type": "startEvent",
+          "name": "Unsent external finding requires a formal response",
+          "actor": "Finding coordinator",
+          "event_kind": "conditional"
         },
         {
           "id": "join_respond",
@@ -26197,34 +26381,10 @@
           "actor": "Second-line coordinator"
         },
         {
-          "id": "join_verify",
-          "type": "exclusiveGateway",
-          "name": "",
-          "actor": "Action owner"
-        },
-        {
-          "id": "verify",
-          "type": "userTask",
-          "name": "Carry out corrective actions",
-          "actor": "Action owner"
-        },
-        {
-          "id": "confirm",
-          "type": "serviceTask",
-          "name": "Verify the correction in a later assessment",
-          "actor": "iGovManager"
-        },
-        {
-          "id": "verified",
-          "type": "exclusiveGateway",
-          "name": "Correction verified?",
-          "actor": "iGovManager"
-        },
-        {
-          "id": "end",
+          "id": "response_end",
           "type": "endEvent",
-          "name": "Response and corrective evidence recorded",
-          "actor": "iGovManager"
+          "name": "External response sent; correction tracked independently",
+          "actor": "Second-line coordinator"
         }
       ],
       "flows": [
@@ -26235,25 +26395,161 @@
         },
         {
           "source": "record",
+          "target": "decided",
+          "label": ""
+        },
+        {
+          "source": "decided",
+          "target": "join_disposition",
+          "label": "Yes",
+          "condition": "Corrective-measures decision recorded? — Yes"
+        },
+        {
+          "source": "decided",
+          "target": "wait_disposition",
+          "label": "No; decide in finding-dispositions",
+          "condition": "Corrective-measures decision recorded? — No; decide in finding-dispositions"
+        },
+        {
+          "source": "wait_disposition",
+          "target": "join_disposition",
+          "label": ""
+        },
+        {
+          "source": "join_disposition",
+          "target": "disposition",
+          "label": ""
+        },
+        {
+          "source": "disposition",
+          "target": "join_actions",
+          "label": "CORRECT or REPLAN; action selected or created",
+          "condition": "Recorded disposition? — CORRECT or REPLAN; action selected or created"
+        },
+        {
+          "source": "disposition",
+          "target": "join_actions",
+          "label": "KEEP; no new action required",
+          "condition": "Recorded disposition? — KEEP; no new action required"
+        },
+        {
+          "source": "correct_start",
           "target": "join_correct",
           "label": ""
         },
         {
-          "source": "correct",
-          "target": "external",
+          "source": "join_correct",
+          "target": "correct",
           "label": ""
         },
         {
-          "source": "external",
-          "target": "join_respond",
-          "label": "Yes",
-          "condition": "External audit finding? — Yes"
+          "source": "correct",
+          "target": "join_actions",
+          "label": ""
         },
         {
-          "source": "external",
-          "target": "join_verify",
-          "label": "No; assessment finding",
-          "condition": "External audit finding? — No; assessment finding"
+          "source": "join_actions",
+          "target": "actions",
+          "label": ""
+        },
+        {
+          "source": "actions",
+          "target": "verify",
+          "label": "Yes",
+          "condition": "Unfinished corrective actions? — Yes"
+        },
+        {
+          "source": "actions",
+          "target": "join_confirm",
+          "label": "No",
+          "condition": "Unfinished corrective actions? — No"
+        },
+        {
+          "source": "verify",
+          "target": "join_confirm",
+          "label": ""
+        },
+        {
+          "source": "verification_start",
+          "target": "join_confirm",
+          "label": ""
+        },
+        {
+          "source": "join_confirm",
+          "target": "confirm",
+          "label": ""
+        },
+        {
+          "source": "confirm",
+          "target": "verified",
+          "label": ""
+        },
+        {
+          "source": "verified",
+          "target": "complete",
+          "label": "Verified",
+          "condition": "Correction state? — Verified"
+        },
+        {
+          "source": "verified",
+          "target": "join_wait_assessment",
+          "label": "Awaiting later assessment or linked controls",
+          "condition": "Correction state? — Awaiting later assessment or linked controls"
+        },
+        {
+          "source": "verified",
+          "target": "more_correction",
+          "label": "Not verified by a later assessment",
+          "condition": "Correction state? — Not verified by a later assessment"
+        },
+        {
+          "source": "more_correction",
+          "target": "join_correct",
+          "label": "Yes",
+          "condition": "Additional corrective action needed? — Yes"
+        },
+        {
+          "source": "more_correction",
+          "target": "join_wait_assessment",
+          "label": "No; reassess the existing control",
+          "condition": "Additional corrective action needed? — No; reassess the existing control"
+        },
+        {
+          "source": "join_wait_assessment",
+          "target": "wait_assessment",
+          "label": ""
+        },
+        {
+          "source": "wait_assessment",
+          "target": "join_confirm",
+          "label": ""
+        },
+        {
+          "source": "complete",
+          "target": "end",
+          "label": "Yes",
+          "condition": "All follow-up obligations satisfied? — Yes"
+        },
+        {
+          "source": "complete",
+          "target": "wait_obligations",
+          "label": "No",
+          "condition": "All follow-up obligations satisfied? — No"
+        },
+        {
+          "source": "wait_obligations",
+          "target": "join_confirm",
+          "label": ""
+        },
+        {
+          "source": "response_start",
+          "target": "join_respond",
+          "label": ""
+        },
+        {
+          "source": "join_respond",
+          "target": "respond",
+          "label": ""
         },
         {
           "source": "respond",
@@ -26279,44 +26575,7 @@
         },
         {
           "source": "send",
-          "target": "join_verify",
-          "label": ""
-        },
-        {
-          "source": "verify",
-          "target": "confirm",
-          "label": ""
-        },
-        {
-          "source": "confirm",
-          "target": "verified",
-          "label": ""
-        },
-        {
-          "source": "verified",
-          "target": "end",
-          "label": "Verified",
-          "condition": "Correction verified? — Verified"
-        },
-        {
-          "source": "verified",
-          "target": "join_correct",
-          "label": "Not verified",
-          "condition": "Correction verified? — Not verified"
-        },
-        {
-          "source": "join_correct",
-          "target": "correct",
-          "label": ""
-        },
-        {
-          "source": "join_respond",
-          "target": "respond",
-          "label": ""
-        },
-        {
-          "source": "join_verify",
-          "target": "verify",
+          "target": "response_end",
           "label": ""
         }
       ],
@@ -26371,9 +26630,13 @@
         }
       ],
       "decisions": [
-        "External audit finding?: Yes → Prepare formal response; No; assessment finding → Carry out corrective actions.",
-        "Response approved?: Return → Prepare formal response; Approve → Record formal dispatch.",
-        "Correction verified?: Verified → Response and corrective evidence recorded; Not verified → Plan corrective actions."
+        "Corrective-measures decision recorded?: Yes → Recorded disposition?; No; decide in finding-dispositions → Finding disposition recorded.",
+        "Recorded disposition?: CORRECT or REPLAN; action selected or created → Unfinished corrective actions?; KEEP; no new action required → Unfinished corrective actions?.",
+        "Unfinished corrective actions?: Yes → Carry out corrective actions; No → Verify the correction in a later assessment.",
+        "Correction state?: Verified → All follow-up obligations satisfied?; Awaiting later assessment or linked controls → Relevant later control assessment approved; Not verified by a later assessment → Additional corrective action needed?.",
+        "Additional corrective action needed?: Yes → Plan corrective actions; No; reassess the existing control → Relevant later control assessment approved.",
+        "All follow-up obligations satisfied?: Yes → Correction verified; follow-up complete; No → Outstanding follow-up obligations resolved.",
+        "Response approved?: Return → Prepare formal response; Approve → Record formal dispatch."
       ],
       "related": [
         {
@@ -26387,7 +26650,17 @@
         {
           "key": "audit-diligence",
           "name": "Respond to audit diligences"
+        },
+        {
+          "key": "finding-dispositions",
+          "name": "Finding disposition and control adjustment"
         }
+      ],
+      "annotations": [
+        "Formal response, corrective work and verification have independent entries on the same finding. Sending a response does not authorize or precede correction, and verification may occur while administrative obligations remain pending.",
+        "The owner records CORRECT, REPLAN or KEEP through finding-dispositions. CORRECT and REPLAN select or create an action; KEEP needs a rationale and creates none. Existing unfinished actions remain obligations in every case.",
+        "Program management arranges reassessment and links missing controls in the source screens. The verification wait ends only after a relevant later assessment is independently approved; absence of that assessment does not require a new corrective action.",
+        "Complete follow-up requires an owner, linked central risks, a corrective-measures decision, no unfinished actions, verified correction and a sent external response when applicable. This is a derived view, not closure or deletion of the historical finding."
       ]
     },
     {
@@ -27263,10 +27536,10 @@
       "level_label": "Activity",
       "parent": "finding-response",
       "operational_category": "GOVERNANCE",
-      "description": "For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified for further correction. With all actions done and no later assessment, the finding awaits verification; without linked controls it cannot be verified.",
+      "description": "For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified. Without a relevant later assessment or linked controls, await reassessment and its independent approval; this alone does not require a new action. Verification is independent of corrective work and formal replies. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.",
       "purpose": "Verify the correction in a later assessment",
-      "inputs": "Controls linked to the finding and later approved assessments",
-      "outputs": "Verified or not verified correction",
+      "inputs": "Finding follow-up and available later assessments",
+      "outputs": "Correction state and outstanding follow-up obligations",
       "actor": "iGovManager",
       "element_id": "Activity_confirm",
       "sources": [
@@ -27275,14 +27548,14 @@
         "compliance/services/findings.py#finding_verifications",
         "compliance/services/followup.py"
       ],
-      "trigger": "Control assessment approved after the finding",
+      "trigger": "Correction verification requested or assessment evidence changed",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "name": "Controls linked to the finding and later approved assessments",
+          "name": "Finding follow-up and available later assessments",
           "actor": "iGovManager",
-          "documentation": "Control assessment approved after the finding"
+          "documentation": "Correction verification requested or assessment evidence changed"
         },
         {
           "id": "finding-response-confirm-confirm",
@@ -27291,9 +27564,9 @@
         {
           "id": "end",
           "type": "endEvent",
-          "name": "Verified or not verified correction",
+          "name": "Correction state and outstanding follow-up obligations",
           "actor": "iGovManager",
-          "documentation": "Verified or not verified correction"
+          "documentation": "Correction state and outstanding follow-up obligations"
         }
       ],
       "flows": [
@@ -27317,10 +27590,10 @@
       "level_label": "Task",
       "parent": "finding-response-confirm",
       "operational_category": "GOVERNANCE",
-      "description": "For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified for further correction. With all actions done and no later assessment, the finding awaits verification; without linked controls it cannot be verified.",
+      "description": "For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified. Without a relevant later assessment or linked controls, await reassessment and its independent approval; this alone does not require a new action. Verification is independent of corrective work and formal replies. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.",
       "purpose": "Verify the correction in a later assessment",
-      "inputs": "Controls linked to the finding and later approved assessments",
-      "outputs": "Verified or not verified correction",
+      "inputs": "Finding follow-up and available later assessments",
+      "outputs": "Correction state and outstanding follow-up obligations",
       "actor": "iGovManager",
       "element_id": "Activity_finding_response_confirm_confirm",
       "sources": [
@@ -27329,12 +27602,12 @@
         "compliance/services/findings.py#finding_verifications",
         "compliance/services/followup.py"
       ],
-      "instructions": "For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified for further correction. With all actions done and no later assessment, the finding awaits verification; without linked controls it cannot be verified.",
+      "instructions": "For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified. Without a relevant later assessment or linked controls, await reassessment and its independent approval; this alone does not require a new action. Verification is independent of corrective work and formal replies. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
-      "trigger": "Control assessment approved after the finding",
-      "prerequisites": "Controls linked to the finding; assessments approved after the finding was raised.",
-      "completion_evidence": "Verification state and the assessments that decided it on the finding page.",
+      "trigger": "Correction verification requested or assessment evidence changed",
+      "prerequisites": "Authorized consultation of the finding; correction is determined from the available later approved assessments of its linked controls.",
+      "completion_evidence": "Correction state, deciding assessments and remaining follow-up obligations on the finding page.",
       "destinations": [
         {
           "route": "compliance:finding-list",
@@ -52671,7 +52944,7 @@
       "level_label": "Activity",
       "parent": "risk-assessment",
       "operational_category": "GOVERNANCE",
-      "description": "The owner moves an open accepted risk to monitoring once no second-line decision is pending and the acceptance has not expired; the recorded terms and justification carry over.",
+      "description": "The owner moves an open accepted risk to monitoring once no second-line decision is pending, the acceptance has not expired and any required external decision approves the current treatment with its decision document; the recorded terms and justification carry over.",
       "purpose": "Move an accepted risk to monitoring",
       "inputs": "Valid acceptance",
       "outputs": "Risk in monitoring",
@@ -52723,10 +52996,10 @@
       "level_label": "Task",
       "parent": "risk-assessment-monitor",
       "operational_category": "GOVERNANCE",
-      "description": "The owner moves an open accepted risk to monitoring once no second-line decision is pending and the acceptance has not expired; the recorded terms and justification carry over.",
+      "description": "The owner moves an open accepted risk to monitoring once no second-line decision is pending, the acceptance has not expired and any required external decision approves the current treatment with its decision document; the recorded terms and justification carry over.",
       "purpose": "Move an accepted risk to monitoring",
       "actor": "Risk owner",
-      "instructions": "The owner moves an open accepted risk to monitoring once no second-line decision is pending and the acceptance has not expired; the recorded terms and justification carry over.",
+      "instructions": "The owner moves an open accepted risk to monitoring once no second-line decision is pending, the acceptance has not expired and any required external decision approves the current treatment with its decision document; the recorded terms and justification carry over.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Open accepted risk awaiting no approval",

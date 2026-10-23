@@ -1,10 +1,13 @@
 {% load i18n igovmanager %}
 {% for group in groups %}
-<section class="panel mb-4" id="group-{{ group.kind }}">
+<details class="panel mb-4" id="group-{{ group.kind }}"{% if group.kind == 'action' or group.kind == 'goal' or group.kind == 'risk' or group.kind == 'budget' or group.kind == 'team-member' or group.kind == 'guiding-document' %} open{% endif %}>
+  <summary><h2 class="inline text-base">{{ group.title }}</h2> ({{ group.rows|length }})</summary>
+  <div class="mt-4">
+  {% if group.editable and group.creatable %}
   <div class="panel-heading">
-    <h2>{{ group.title }}</h2>
-    {% if group.editable and group.creatable %}{% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' group.kind group.parent.pk %}{{ group.query }}{% endscope_link %}">{% translate "Add" %} {{ group.title|lowerfirst }}</a>{% endmodule_link %}{% endif %}
+    {% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' group.kind group.parent.pk %}{{ group.query }}{% endscope_link %}">{% translate "Add" %} {{ group.title|lowerfirst }}</a>{% endmodule_link %}
   </div>
+  {% endif %}
   {% for row in group.rows %}
   <details class="version-row" id="item-{{ row.item.pk }}">
     <summary>
@@ -35,5 +38,6 @@
   <p>{% translate "No record." %} {% if group.editable %}{% translate "Use “Add” to fill this section." %}{% endif %}
   </p>
   {% endfor %}
-</section>
+  </div>
+</details>
 {% endfor %}

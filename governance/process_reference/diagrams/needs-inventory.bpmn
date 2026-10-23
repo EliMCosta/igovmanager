@@ -117,6 +117,7 @@
       <bpmn:lane id="needs-inventory-prepare__Lane_2" name="Worker">
         <bpmn:flowNodeRef>needs-inventory-prepare__Event_daily</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>needs-inventory-prepare__Activity_needs_inventory_prepare_alerts</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>needs-inventory-prepare__Event_alerts_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="needs-inventory-prepare__Event_start" name="Unit needs and institutional objectives">
@@ -138,7 +139,6 @@
     <bpmn:exclusiveGateway id="needs-inventory-prepare__Gateway_join_needs-inventory-prepare-1">
       <bpmn:documentation />
       <bpmn:incoming>needs-inventory-prepare__Flow_2</bpmn:incoming>
-      <bpmn:incoming>needs-inventory-prepare__Flow_4</bpmn:incoming>
       <bpmn:incoming>needs-inventory-prepare__Flow_7</bpmn:incoming>
       <bpmn:outgoing>needs-inventory-prepare__Flow_9</bpmn:outgoing>
     </bpmn:exclusiveGateway>
@@ -167,10 +167,14 @@
       <bpmn:documentation>Triaged needs with source lineage</bpmn:documentation>
       <bpmn:incoming>needs-inventory-prepare__Flow_8</bpmn:incoming>
     </bpmn:endEvent>
+    <bpmn:endEvent id="needs-inventory-prepare__Event_alerts_end" name="Collection deadline reminders sent">
+      <bpmn:documentation>Collection deadline reminders sent</bpmn:documentation>
+      <bpmn:incoming>needs-inventory-prepare__Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
     <bpmn:sequenceFlow id="needs-inventory-prepare__Flow_1" sourceRef="needs-inventory-prepare__Event_start" targetRef="needs-inventory-prepare__Activity_needs_inventory_prepare_open" />
     <bpmn:sequenceFlow id="needs-inventory-prepare__Flow_2" sourceRef="needs-inventory-prepare__Activity_needs_inventory_prepare_open" targetRef="needs-inventory-prepare__Gateway_join_needs-inventory-prepare-1" />
     <bpmn:sequenceFlow id="needs-inventory-prepare__Flow_3" sourceRef="needs-inventory-prepare__Event_daily" targetRef="needs-inventory-prepare__Activity_needs_inventory_prepare_alerts" />
-    <bpmn:sequenceFlow id="needs-inventory-prepare__Flow_4" sourceRef="needs-inventory-prepare__Activity_needs_inventory_prepare_alerts" targetRef="needs-inventory-prepare__Gateway_join_needs-inventory-prepare-1" />
+    <bpmn:sequenceFlow id="needs-inventory-prepare__Flow_4" sourceRef="needs-inventory-prepare__Activity_needs_inventory_prepare_alerts" targetRef="needs-inventory-prepare__Event_alerts_end" />
     <bpmn:sequenceFlow id="needs-inventory-prepare__Flow_5" sourceRef="needs-inventory-prepare__Activity_needs_inventory_prepare_1" targetRef="needs-inventory-prepare__Activity_needs_inventory_prepare_2" />
     <bpmn:sequenceFlow id="needs-inventory-prepare__Flow_6" sourceRef="needs-inventory-prepare__Activity_needs_inventory_prepare_2" targetRef="needs-inventory-prepare__Gateway_triaged" />
     <bpmn:sequenceFlow id="needs-inventory-prepare__Flow_7" name="Returned" sourceRef="needs-inventory-prepare__Gateway_triaged" targetRef="needs-inventory-prepare__Gateway_join_needs-inventory-prepare-1">
@@ -469,7 +473,7 @@
       <bpmndi:BPMNShape id="needs-inventory-prepare__Gateway_triaged_di" bpmnElement="needs-inventory-prepare__Gateway_triaged">
         <dc:Bounds x="1540" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1485" y="170" width="150" height="48" />
+          <dc:Bounds x="1402" y="68" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="needs-inventory-prepare__Activity_needs_inventory_prepare_alerts_di" bpmnElement="needs-inventory-prepare__Activity_needs_inventory_prepare_alerts">
@@ -479,6 +483,12 @@
         <dc:Bounds x="1780" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
           <dc:Bounds x="1725" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-prepare__Event_alerts_end_di" bpmnElement="needs-inventory-prepare__Event_alerts_end">
+        <dc:Bounds x="700" y="560" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="610" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="needs-inventory-prepare__Flow_1_di" bpmnElement="needs-inventory-prepare__Flow_1">
@@ -496,8 +506,7 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="needs-inventory-prepare__Flow_4_di" bpmnElement="needs-inventory-prepare__Flow_4">
         <di:waypoint x="500" y="580" />
-        <di:waypoint x="720" y="580" />
-        <di:waypoint x="720" y="380" />
+        <di:waypoint x="700" y="580" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="needs-inventory-prepare__Flow_5_di" bpmnElement="needs-inventory-prepare__Flow_5">
         <di:waypoint x="1040" y="360" />
@@ -510,13 +519,12 @@
         <di:waypoint x="1540" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="needs-inventory-prepare__Flow_7_di" bpmnElement="needs-inventory-prepare__Flow_7">
-        <di:waypoint x="1560" y="120" />
-        <di:waypoint x="1560" y="80" />
-        <di:waypoint x="680" y="80" />
-        <di:waypoint x="680" y="354" />
-        <di:waypoint x="706" y="354" />
+        <di:waypoint x="1560" y="160" />
+        <di:waypoint x="1560" y="420" />
+        <di:waypoint x="720" y="420" />
+        <di:waypoint x="720" y="380" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1095.5" y="52" width="49" height="18" />
+          <dc:Bounds x="1115.5" y="392" width="49" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="needs-inventory-prepare__Flow_8_di" bpmnElement="needs-inventory-prepare__Flow_8">

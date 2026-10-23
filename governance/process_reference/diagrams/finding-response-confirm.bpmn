@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Verify the correction in a later assessment" processRef="Process_finding-response-confirm" />
   </bpmn:collaboration>
   <bpmn:process id="Process_finding-response-confirm" isExecutable="false">
-    <bpmn:documentation>For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified for further correction. With all actions done and no later assessment, the finding awaits verification; without linked controls it cannot be verified.</bpmn:documentation>
+    <bpmn:documentation>For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified. Without a relevant later assessment or linked controls, await reassessment and its independent approval; this alone does not require a new action. Verification is independent of corrective work and formal replies. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -12,17 +12,17 @@
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_start" name="Controls linked to the finding and later approved assessments">
-      <bpmn:documentation>Control assessment approved after the finding</bpmn:documentation>
+    <bpmn:startEvent id="Event_start" name="Finding follow-up and available later assessments">
+      <bpmn:documentation>Correction verification requested or assessment evidence changed</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_finding_response_confirm_confirm" name="Verify the correction in a later assessment">
-      <bpmn:documentation>For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified for further correction. With all actions done and no later assessment, the finding awaits verification; without linked controls it cannot be verified.</bpmn:documentation>
+      <bpmn:documentation>For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified. Without a relevant later assessment or linked controls, await reassessment and its independent approval; this alone does not require a new action. Verification is independent of corrective work and formal replies. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:endEvent id="Event_end" name="Verified or not verified correction">
-      <bpmn:documentation>Verified or not verified correction</bpmn:documentation>
+    <bpmn:endEvent id="Event_end" name="Correction state and outstanding follow-up obligations">
+      <bpmn:documentation>Correction state and outstanding follow-up obligations</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_finding_response_confirm_confirm" />

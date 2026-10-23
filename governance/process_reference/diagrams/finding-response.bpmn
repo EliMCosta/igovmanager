@@ -9,29 +9,43 @@
       <bpmn:lane id="Lane_0" name="Finding coordinator">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_record</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Gateway_external</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_response_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_join_respond</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_respond</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_1" name="Finding owner with applicable authority">
+        <bpmn:flowNodeRef>Gateway_decided</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_wait_disposition</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_disposition</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_disposition</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_correct_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_join_correct</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_correct</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_more_correction</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="Independent second-line reviewer">
+      <bpmn:lane id="Lane_2" name="Action owner">
+        <bpmn:flowNodeRef>Gateway_join_actions</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_actions</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_verify</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="iGovManager">
+        <bpmn:flowNodeRef>Event_verification_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_confirm</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_confirm</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_verified</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_wait_assessment</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_wait_assessment</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_complete</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_wait_obligations</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_4" name="Independent second-line reviewer">
         <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="Second-line coordinator">
+      <bpmn:lane id="Lane_5" name="Second-line coordinator">
         <bpmn:flowNodeRef>Activity_send</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_4" name="Action owner">
-        <bpmn:flowNodeRef>Gateway_join_verify</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_verify</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_5" name="iGovManager">
-        <bpmn:flowNodeRef>Activity_confirm</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Gateway_verified</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_response_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Finding raised by an assessment or an audit report">
@@ -43,105 +57,249 @@
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_decided" name="Corrective-measures decision recorded?">
+      <bpmn:documentation>Corrective-measures decision recorded?</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:intermediateCatchEvent id="Event_wait_disposition" name="Finding disposition recorded">
+      <bpmn:documentation>Finding disposition recorded</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_wait_disposition">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Finding disposition recorded</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:exclusiveGateway id="Gateway_join_disposition">
+      <bpmn:documentation />
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_disposition" name="Recorded disposition?">
+      <bpmn:documentation>Recorded disposition?</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:startEvent id="Event_correct_start" name="Corrective action or deadline update requested">
+      <bpmn:documentation>Corrective action or deadline update requested</bpmn:documentation>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_correct_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Corrective action or deadline update requested</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
     <bpmn:exclusiveGateway id="Gateway_join_correct">
       <bpmn:documentation />
-      <bpmn:incoming>Flow_2</bpmn:incoming>
-      <bpmn:incoming>Flow_14</bpmn:incoming>
-      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:incoming>Flow_22</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_correct" name="Plan corrective actions" calledElement="Process_finding-response-correct">
       <bpmn:documentation>Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so a later assessment can verify the correction. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason. Request a new remediation deadline, or for an external finding a new response deadline, with justification; the second line receives a decision task. Remediation deadlines no longer change after the correction is verified, nor response deadlines after the reply is sent. Approve or reject the request; a rejection needs a reason. Approval applies only if the deadline has not changed since the request; an approved remediation extension also moves open actions due on or after the previous deadline.</bpmn:documentation>
-      <bpmn:incoming>Flow_15</bpmn:incoming>
-      <bpmn:outgoing>Flow_3</bpmn:outgoing>
-    </bpmn:callActivity>
-    <bpmn:exclusiveGateway id="Gateway_external" name="External audit finding?">
-      <bpmn:documentation>External audit finding?</bpmn:documentation>
-      <bpmn:incoming>Flow_3</bpmn:incoming>
-      <bpmn:outgoing>Flow_4</bpmn:outgoing>
-      <bpmn:outgoing>Flow_5</bpmn:outgoing>
-    </bpmn:exclusiveGateway>
-    <bpmn:exclusiveGateway id="Gateway_join_respond">
-      <bpmn:documentation />
-      <bpmn:incoming>Flow_4</bpmn:incoming>
-      <bpmn:incoming>Flow_8</bpmn:incoming>
-      <bpmn:outgoing>Flow_16</bpmn:outgoing>
-    </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="Activity_respond" name="Prepare formal response" calledElement="Process_finding-response-respond">
-      <bpmn:documentation>Submit the formal response to an external finding; the second line receives a review task. Any finding coordinator in the program unit may submit it; ownership is not checked. Only one response may be under review or approved, and none after one is sent.</bpmn:documentation>
-      <bpmn:incoming>Flow_16</bpmn:incoming>
-      <bpmn:outgoing>Flow_6</bpmn:outgoing>
-    </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_review" name="Review response" calledElement="Process_finding-response-review">
-      <bpmn:documentation>An authorized second-line reviewer different from the preparer approves or returns the formal response and decides requested deadline extensions.</bpmn:documentation>
-      <bpmn:incoming>Flow_6</bpmn:incoming>
-      <bpmn:outgoing>Flow_7</bpmn:outgoing>
-    </bpmn:callActivity>
-    <bpmn:exclusiveGateway id="Gateway_decision" name="Response approved?">
-      <bpmn:documentation>Response approved?</bpmn:documentation>
-      <bpmn:incoming>Flow_7</bpmn:incoming>
-      <bpmn:outgoing>Flow_8</bpmn:outgoing>
-      <bpmn:outgoing>Flow_9</bpmn:outgoing>
-    </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="Activity_send" name="Record formal dispatch" calledElement="Process_finding-response-send">
-      <bpmn:documentation>Record sending the approved response with its evidence.</bpmn:documentation>
-      <bpmn:incoming>Flow_9</bpmn:incoming>
-      <bpmn:outgoing>Flow_10</bpmn:outgoing>
-    </bpmn:callActivity>
-    <bpmn:exclusiveGateway id="Gateway_join_verify">
-      <bpmn:documentation />
-      <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:incoming>Flow_10</bpmn:incoming>
-      <bpmn:outgoing>Flow_17</bpmn:outgoing>
-    </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="Activity_verify" name="Carry out corrective actions" calledElement="Process_finding-response-verify">
-      <bpmn:documentation>The action owner or the finding owner starts and completes each action; completion needs conclusion notes and at least one evidence file. Completed actions are immutable.</bpmn:documentation>
-      <bpmn:incoming>Flow_17</bpmn:incoming>
       <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_confirm" name="Verify the correction in a later assessment" calledElement="Process_finding-response-confirm">
-      <bpmn:documentation>For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified for further correction. With all actions done and no later assessment, the finding awaits verification; without linked controls it cannot be verified.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_actions">
+      <bpmn:documentation />
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:outgoing>Flow_12</bpmn:outgoing>
-    </bpmn:callActivity>
-    <bpmn:exclusiveGateway id="Gateway_verified" name="Correction verified?">
-      <bpmn:documentation>Correction verified?</bpmn:documentation>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_actions" name="Unfinished corrective actions?">
+      <bpmn:documentation>Unfinished corrective actions?</bpmn:documentation>
       <bpmn:incoming>Flow_12</bpmn:incoming>
       <bpmn:outgoing>Flow_13</bpmn:outgoing>
       <bpmn:outgoing>Flow_14</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:endEvent id="Event_end" name="Response and corrective evidence recorded">
-      <bpmn:documentation>Response and corrective evidence recorded</bpmn:documentation>
+    <bpmn:callActivity id="Activity_verify" name="Carry out corrective actions" calledElement="Process_finding-response-verify">
+      <bpmn:documentation>The action owner or the finding owner starts and completes each action; completion needs conclusion notes and at least one evidence file. Completed actions are immutable.</bpmn:documentation>
       <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:startEvent id="Event_verification_start" name="Correction verification requested or assessment evidence changed">
+      <bpmn:documentation>Correction verification requested or assessment evidence changed</bpmn:documentation>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_verification_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Correction verification requested or assessment evidence changed</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Gateway_join_confirm">
+      <bpmn:documentation />
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+      <bpmn:incoming>Flow_25</bpmn:incoming>
+      <bpmn:incoming>Flow_28</bpmn:incoming>
+      <bpmn:outgoing>Flow_17</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_confirm" name="Verify the correction in a later assessment" calledElement="Process_finding-response-confirm">
+      <bpmn:documentation>For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified. Without a relevant later assessment or linked controls, await reassessment and its independent approval; this alone does not require a new action. Verification is independent of corrective work and formal replies. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.</bpmn:documentation>
+      <bpmn:incoming>Flow_17</bpmn:incoming>
+      <bpmn:outgoing>Flow_18</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_verified" name="Correction state?">
+      <bpmn:documentation>Correction state?</bpmn:documentation>
+      <bpmn:incoming>Flow_18</bpmn:incoming>
+      <bpmn:outgoing>Flow_19</bpmn:outgoing>
+      <bpmn:outgoing>Flow_20</bpmn:outgoing>
+      <bpmn:outgoing>Flow_21</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_more_correction" name="Additional corrective action needed?">
+      <bpmn:documentation>Additional corrective action needed?</bpmn:documentation>
+      <bpmn:incoming>Flow_21</bpmn:incoming>
+      <bpmn:outgoing>Flow_22</bpmn:outgoing>
+      <bpmn:outgoing>Flow_23</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_join_wait_assessment">
+      <bpmn:documentation />
+      <bpmn:incoming>Flow_20</bpmn:incoming>
+      <bpmn:incoming>Flow_23</bpmn:incoming>
+      <bpmn:outgoing>Flow_24</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:intermediateCatchEvent id="Event_wait_assessment" name="Relevant later control assessment approved">
+      <bpmn:documentation>Relevant later control assessment approved</bpmn:documentation>
+      <bpmn:incoming>Flow_24</bpmn:incoming>
+      <bpmn:outgoing>Flow_25</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_wait_assessment">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Relevant later control assessment approved</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:exclusiveGateway id="Gateway_complete" name="All follow-up obligations satisfied?">
+      <bpmn:documentation>All follow-up obligations satisfied?</bpmn:documentation>
+      <bpmn:incoming>Flow_19</bpmn:incoming>
+      <bpmn:outgoing>Flow_26</bpmn:outgoing>
+      <bpmn:outgoing>Flow_27</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:intermediateCatchEvent id="Event_wait_obligations" name="Outstanding follow-up obligations resolved">
+      <bpmn:documentation>Outstanding follow-up obligations resolved</bpmn:documentation>
+      <bpmn:incoming>Flow_27</bpmn:incoming>
+      <bpmn:outgoing>Flow_28</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_wait_obligations">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Outstanding follow-up obligations resolved</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="Event_end" name="Correction verified; follow-up complete">
+      <bpmn:documentation>Correction verified; follow-up complete</bpmn:documentation>
+      <bpmn:incoming>Flow_26</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="Event_response_start" name="Unsent external finding requires a formal response">
+      <bpmn:documentation>Unsent external finding requires a formal response</bpmn:documentation>
+      <bpmn:outgoing>Flow_29</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_response_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Unsent external finding requires a formal response</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Gateway_join_respond">
+      <bpmn:documentation />
+      <bpmn:incoming>Flow_29</bpmn:incoming>
+      <bpmn:incoming>Flow_33</bpmn:incoming>
+      <bpmn:outgoing>Flow_30</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_respond" name="Prepare formal response" calledElement="Process_finding-response-respond">
+      <bpmn:documentation>Submit the formal response to an external finding; the second line receives a review task. Any finding coordinator in the program unit may submit it; ownership is not checked. Only one response may be under review or approved, and none after one is sent.</bpmn:documentation>
+      <bpmn:incoming>Flow_30</bpmn:incoming>
+      <bpmn:outgoing>Flow_31</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_review" name="Review response" calledElement="Process_finding-response-review">
+      <bpmn:documentation>An authorized second-line reviewer different from the preparer approves or returns the formal response and decides requested deadline extensions.</bpmn:documentation>
+      <bpmn:incoming>Flow_31</bpmn:incoming>
+      <bpmn:outgoing>Flow_32</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_decision" name="Response approved?">
+      <bpmn:documentation>Response approved?</bpmn:documentation>
+      <bpmn:incoming>Flow_32</bpmn:incoming>
+      <bpmn:outgoing>Flow_33</bpmn:outgoing>
+      <bpmn:outgoing>Flow_34</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_send" name="Record formal dispatch" calledElement="Process_finding-response-send">
+      <bpmn:documentation>Record sending the approved response with its evidence.</bpmn:documentation>
+      <bpmn:incoming>Flow_34</bpmn:incoming>
+      <bpmn:outgoing>Flow_35</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="Event_response_end" name="External response sent; correction tracked independently">
+      <bpmn:documentation>External response sent; correction tracked independently</bpmn:documentation>
+      <bpmn:incoming>Flow_35</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_record" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_record" targetRef="Gateway_join_correct" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_correct" targetRef="Gateway_external" />
-    <bpmn:sequenceFlow id="Flow_4" name="Yes" sourceRef="Gateway_external" targetRef="Gateway_join_respond">
-      <bpmn:conditionExpression>External audit finding? — Yes</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_record" targetRef="Gateway_decided" />
+    <bpmn:sequenceFlow id="Flow_3" name="Yes" sourceRef="Gateway_decided" targetRef="Gateway_join_disposition">
+      <bpmn:conditionExpression>Corrective-measures decision recorded? — Yes</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="Flow_5" name="No; assessment finding" sourceRef="Gateway_external" targetRef="Gateway_join_verify">
-      <bpmn:conditionExpression>External audit finding? — No; assessment finding</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="Flow_4" name="No; decide in finding-dispositions" sourceRef="Gateway_decided" targetRef="Event_wait_disposition">
+      <bpmn:conditionExpression>Corrective-measures decision recorded? — No; decide in finding-dispositions</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_respond" targetRef="Activity_review" />
-    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_review" targetRef="Gateway_decision" />
-    <bpmn:sequenceFlow id="Flow_8" name="Return" sourceRef="Gateway_decision" targetRef="Gateway_join_respond">
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Event_wait_disposition" targetRef="Gateway_join_disposition" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Gateway_join_disposition" targetRef="Gateway_disposition" />
+    <bpmn:sequenceFlow id="Flow_7" name="CORRECT or REPLAN; action selected or created" sourceRef="Gateway_disposition" targetRef="Gateway_join_actions">
+      <bpmn:conditionExpression>Recorded disposition? — CORRECT or REPLAN; action selected or created</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_8" name="KEEP; no new action required" sourceRef="Gateway_disposition" targetRef="Gateway_join_actions">
+      <bpmn:conditionExpression>Recorded disposition? — KEEP; no new action required</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Event_correct_start" targetRef="Gateway_join_correct" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Gateway_join_correct" targetRef="Activity_correct" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_correct" targetRef="Gateway_join_actions" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Gateway_join_actions" targetRef="Gateway_actions" />
+    <bpmn:sequenceFlow id="Flow_13" name="Yes" sourceRef="Gateway_actions" targetRef="Activity_verify">
+      <bpmn:conditionExpression>Unfinished corrective actions? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_14" name="No" sourceRef="Gateway_actions" targetRef="Gateway_join_confirm">
+      <bpmn:conditionExpression>Unfinished corrective actions? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Activity_verify" targetRef="Gateway_join_confirm" />
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Event_verification_start" targetRef="Gateway_join_confirm" />
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="Gateway_join_confirm" targetRef="Activity_confirm" />
+    <bpmn:sequenceFlow id="Flow_18" sourceRef="Activity_confirm" targetRef="Gateway_verified" />
+    <bpmn:sequenceFlow id="Flow_19" name="Verified" sourceRef="Gateway_verified" targetRef="Gateway_complete">
+      <bpmn:conditionExpression>Correction state? — Verified</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_20" name="Awaiting later assessment or linked controls" sourceRef="Gateway_verified" targetRef="Gateway_join_wait_assessment">
+      <bpmn:conditionExpression>Correction state? — Awaiting later assessment or linked controls</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_21" name="Not verified by a later assessment" sourceRef="Gateway_verified" targetRef="Gateway_more_correction">
+      <bpmn:conditionExpression>Correction state? — Not verified by a later assessment</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_22" name="Yes" sourceRef="Gateway_more_correction" targetRef="Gateway_join_correct">
+      <bpmn:conditionExpression>Additional corrective action needed? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_23" name="No; reassess the existing control" sourceRef="Gateway_more_correction" targetRef="Gateway_join_wait_assessment">
+      <bpmn:conditionExpression>Additional corrective action needed? — No; reassess the existing control</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_24" sourceRef="Gateway_join_wait_assessment" targetRef="Event_wait_assessment" />
+    <bpmn:sequenceFlow id="Flow_25" sourceRef="Event_wait_assessment" targetRef="Gateway_join_confirm" />
+    <bpmn:sequenceFlow id="Flow_26" name="Yes" sourceRef="Gateway_complete" targetRef="Event_end">
+      <bpmn:conditionExpression>All follow-up obligations satisfied? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_27" name="No" sourceRef="Gateway_complete" targetRef="Event_wait_obligations">
+      <bpmn:conditionExpression>All follow-up obligations satisfied? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_28" sourceRef="Event_wait_obligations" targetRef="Gateway_join_confirm" />
+    <bpmn:sequenceFlow id="Flow_29" sourceRef="Event_response_start" targetRef="Gateway_join_respond" />
+    <bpmn:sequenceFlow id="Flow_30" sourceRef="Gateway_join_respond" targetRef="Activity_respond" />
+    <bpmn:sequenceFlow id="Flow_31" sourceRef="Activity_respond" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_32" sourceRef="Activity_review" targetRef="Gateway_decision" />
+    <bpmn:sequenceFlow id="Flow_33" name="Return" sourceRef="Gateway_decision" targetRef="Gateway_join_respond">
       <bpmn:conditionExpression>Response approved? — Return</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="Flow_9" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_send">
+    <bpmn:sequenceFlow id="Flow_34" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_send">
       <bpmn:conditionExpression>Response approved? — Approve</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_send" targetRef="Gateway_join_verify" />
-    <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_verify" targetRef="Activity_confirm" />
-    <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_confirm" targetRef="Gateway_verified" />
-    <bpmn:sequenceFlow id="Flow_13" name="Verified" sourceRef="Gateway_verified" targetRef="Event_end">
-      <bpmn:conditionExpression>Correction verified? — Verified</bpmn:conditionExpression>
-    </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="Flow_14" name="Not verified" sourceRef="Gateway_verified" targetRef="Gateway_join_correct">
-      <bpmn:conditionExpression>Correction verified? — Not verified</bpmn:conditionExpression>
-    </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="Flow_15" sourceRef="Gateway_join_correct" targetRef="Activity_correct" />
-    <bpmn:sequenceFlow id="Flow_16" sourceRef="Gateway_join_respond" targetRef="Activity_respond" />
-    <bpmn:sequenceFlow id="Flow_17" sourceRef="Gateway_join_verify" targetRef="Activity_verify" />
+    <bpmn:sequenceFlow id="Flow_35" sourceRef="Activity_send" targetRef="Event_response_end" />
+    <bpmn:textAnnotation id="Note_1">
+      <bpmn:text>Formal response, corrective work and verification have independent entries on the same finding. Sending a response does not authorize or precede correction, and verification may occur while administrative obligations remain pending.</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Note_2">
+      <bpmn:text>The owner records CORRECT, REPLAN or KEEP through finding-dispositions. CORRECT and REPLAN select or create an action; KEEP needs a rationale and creates none. Existing unfinished actions remain obligations in every case.</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Note_3">
+      <bpmn:text>Program management arranges reassessment and links missing controls in the source screens. The verification wait ends only after a relevant later assessment is independently approved; absence of that assessment does not require a new corrective action.</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Note_4">
+      <bpmn:text>Complete follow-up requires an owner, linked central risks, a corrective-measures decision, no unfinished actions, verified correction and a sent external response when applicable. This is a derived view, not closure or deletion of the historical finding.</bpmn:text>
+    </bpmn:textAnnotation>
   </bpmn:process>
   <bpmn:collaboration id="finding-response-record__Collaboration_finding-response-record">
     <bpmn:participant id="finding-response-record__Pool" name="Register finding, owner and risk links" processRef="Process_finding-response-record" />
@@ -421,7 +579,7 @@
     <bpmn:participant id="finding-response-confirm__Pool" name="Verify the correction in a later assessment" processRef="Process_finding-response-confirm" />
   </bpmn:collaboration>
   <bpmn:process id="Process_finding-response-confirm" isExecutable="false">
-    <bpmn:documentation>For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified for further correction. With all actions done and no later assessment, the finding awaits verification; without linked controls it cannot be verified.</bpmn:documentation>
+    <bpmn:documentation>For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified. Without a relevant later assessment or linked controls, await reassessment and its independent approval; this alone does not require a new action. Verification is independent of corrective work and formal replies. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.</bpmn:documentation>
     <bpmn:laneSet id="finding-response-confirm__LaneSet">
       <bpmn:lane id="finding-response-confirm__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>finding-response-confirm__Event_start</bpmn:flowNodeRef>
@@ -429,17 +587,17 @@
         <bpmn:flowNodeRef>finding-response-confirm__Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="finding-response-confirm__Event_start" name="Controls linked to the finding and later approved assessments">
-      <bpmn:documentation>Control assessment approved after the finding</bpmn:documentation>
+    <bpmn:startEvent id="finding-response-confirm__Event_start" name="Finding follow-up and available later assessments">
+      <bpmn:documentation>Correction verification requested or assessment evidence changed</bpmn:documentation>
       <bpmn:outgoing>finding-response-confirm__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="finding-response-confirm__Activity_finding_response_confirm_confirm" name="Verify the correction in a later assessment">
-      <bpmn:documentation>For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified for further correction. With all actions done and no later assessment, the finding awaits verification; without linked controls it cannot be verified.</bpmn:documentation>
+      <bpmn:documentation>For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified. Without a relevant later assessment or linked controls, await reassessment and its independent approval; this alone does not require a new action. Verification is independent of corrective work and formal replies. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.</bpmn:documentation>
       <bpmn:incoming>finding-response-confirm__Flow_1</bpmn:incoming>
       <bpmn:outgoing>finding-response-confirm__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:endEvent id="finding-response-confirm__Event_end" name="Verified or not verified correction">
-      <bpmn:documentation>Verified or not verified correction</bpmn:documentation>
+    <bpmn:endEvent id="finding-response-confirm__Event_end" name="Correction state and outstanding follow-up obligations">
+      <bpmn:documentation>Correction state and outstanding follow-up obligations</bpmn:documentation>
       <bpmn:incoming>finding-response-confirm__Flow_2</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="finding-response-confirm__Flow_1" sourceRef="finding-response-confirm__Event_start" targetRef="finding-response-confirm__Activity_finding_response_confirm_confirm" />
@@ -448,25 +606,25 @@
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_finding-response">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="4140" height="1320" />
+        <dc:Bounds x="40" y="40" width="4320" height="1860" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="4110" height="220" />
+        <dc:Bounds x="70" y="40" width="4290" height="400" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="260" width="4110" height="220" />
+        <dc:Bounds x="70" y="440" width="4290" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="480" width="4110" height="220" />
+        <dc:Bounds x="70" y="660" width="4290" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="700" width="4110" height="220" />
+        <dc:Bounds x="70" y="880" width="4290" height="580" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
-        <dc:Bounds x="70" y="920" width="4110" height="220" />
+        <dc:Bounds x="70" y="1460" width="4290" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_5_di" bpmnElement="Lane_5" isHorizontal="true">
-        <dc:Bounds x="70" y="1140" width="4110" height="220" />
+        <dc:Bounds x="70" y="1680" width="4290" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="160" y="120" width="40" height="40" />
@@ -477,55 +635,130 @@
       <bpmndi:BPMNShape id="Activity_record_di" bpmnElement="Activity_record" isExpanded="false">
         <dc:Bounds x="340" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_decided_di" bpmnElement="Gateway_decided">
+        <dc:Bounds x="940" y="520" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="885" y="570" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_wait_disposition_di" bpmnElement="Event_wait_disposition">
+        <dc:Bounds x="1240" y="520" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1185" y="570" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_disposition_di" bpmnElement="Gateway_join_disposition">
+        <dc:Bounds x="1540" y="520" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_disposition_di" bpmnElement="Gateway_disposition">
+        <dc:Bounds x="1780" y="520" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1642" y="468" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_correct_start_di" bpmnElement="Event_correct_start">
+        <dc:Bounds x="160" y="520" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="570" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_join_correct_di" bpmnElement="Gateway_join_correct">
-        <dc:Bounds x="700" y="340" width="40" height="40" />
+        <dc:Bounds x="3880" y="520" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_correct_di" bpmnElement="Activity_correct" isExpanded="false">
-        <dc:Bounds x="880" y="320" width="160" height="80" />
+        <dc:Bounds x="4060" y="500" width="160" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Gateway_external_di" bpmnElement="Gateway_external">
-        <dc:Bounds x="1240" y="120" width="40" height="40" />
+      <bpmndi:BPMNShape id="Gateway_join_actions_di" bpmnElement="Gateway_join_actions">
+        <dc:Bounds x="2080" y="740" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_actions_di" bpmnElement="Gateway_actions">
+        <dc:Bounds x="2320" y="740" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1102" y="68" width="150" height="48" />
+          <dc:Bounds x="2182" y="688" width="150" height="48" />
         </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Gateway_join_respond_di" bpmnElement="Gateway_join_respond">
-        <dc:Bounds x="1480" y="120" width="40" height="40" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_respond_di" bpmnElement="Activity_respond" isExpanded="false">
-        <dc:Bounds x="1660" y="100" width="160" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="1960" y="540" width="160" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
-        <dc:Bounds x="2320" y="560" width="40" height="40" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="2182" y="508" width="150" height="48" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_send_di" bpmnElement="Activity_send" isExpanded="false">
-        <dc:Bounds x="2500" y="760" width="160" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Gateway_join_verify_di" bpmnElement="Gateway_join_verify">
-        <dc:Bounds x="2860" y="1000" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_verify_di" bpmnElement="Activity_verify" isExpanded="false">
-        <dc:Bounds x="3040" y="980" width="160" height="80" />
+        <dc:Bounds x="2500" y="720" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_verification_start_di" bpmnElement="Event_verification_start">
+        <dc:Bounds x="160" y="960" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="1010" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_confirm_di" bpmnElement="Gateway_join_confirm">
+        <dc:Bounds x="2860" y="960" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_confirm_di" bpmnElement="Activity_confirm" isExpanded="false">
-        <dc:Bounds x="3340" y="1200" width="160" height="80" />
+        <dc:Bounds x="3040" y="940" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_verified_di" bpmnElement="Gateway_verified">
-        <dc:Bounds x="3700" y="1220" width="40" height="40" />
+        <dc:Bounds x="3400" y="960" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3645" y="1270" width="150" height="48" />
+          <dc:Bounds x="3345" y="1010" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_more_correction_di" bpmnElement="Gateway_more_correction">
+        <dc:Bounds x="3640" y="520" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3502" y="468" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_wait_assessment_di" bpmnElement="Gateway_join_wait_assessment">
+        <dc:Bounds x="3880" y="960" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_wait_assessment_di" bpmnElement="Event_wait_assessment">
+        <dc:Bounds x="4120" y="960" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4065" y="1010" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_complete_di" bpmnElement="Gateway_complete">
+        <dc:Bounds x="3640" y="960" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3502" y="908" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_wait_obligations_di" bpmnElement="Event_wait_obligations">
+        <dc:Bounds x="3880" y="1140" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3825" y="1190" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="3940" y="1220" width="40" height="40" />
+        <dc:Bounds x="3880" y="1320" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3885" y="1270" width="150" height="48" />
+          <dc:Bounds x="3825" y="1370" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_response_start_di" bpmnElement="Event_response_start">
+        <dc:Bounds x="160" y="300" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="350" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_respond_di" bpmnElement="Gateway_join_respond">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_respond_di" bpmnElement="Activity_respond" isExpanded="false">
+        <dc:Bounds x="880" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
+        <dc:Bounds x="1180" y="1520" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
+        <dc:Bounds x="1540" y="1540" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1402" y="1488" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_send_di" bpmnElement="Activity_send" isExpanded="false">
+        <dc:Bounds x="1720" y="1740" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_response_end_di" bpmnElement="Event_response_end">
+        <dc:Bounds x="2080" y="1760" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2025" y="1810" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
@@ -534,102 +767,266 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
         <di:waypoint x="500" y="140" />
-        <di:waypoint x="720" y="140" />
-        <di:waypoint x="720" y="340" />
+        <di:waypoint x="660" y="140" />
+        <di:waypoint x="660" y="500" />
+        <di:waypoint x="960" y="500" />
+        <di:waypoint x="960" y="520" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1040" y="360" />
-        <di:waypoint x="1220" y="360" />
-        <di:waypoint x="1220" y="146" />
-        <di:waypoint x="1246" y="146" />
+        <di:waypoint x="980" y="540" />
+        <di:waypoint x="1200" y="540" />
+        <di:waypoint x="1200" y="500" />
+        <di:waypoint x="1560" y="500" />
+        <di:waypoint x="1560" y="520" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1360" y="472" width="40" height="18" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1280" y="140" />
-        <di:waypoint x="1480" y="140" />
+        <di:waypoint x="971" y="531" />
+        <di:waypoint x="1000" y="531" />
+        <di:waypoint x="1000" y="520" />
+        <di:waypoint x="1220" y="520" />
+        <di:waypoint x="1220" y="540" />
+        <di:waypoint x="1240" y="540" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1360" y="112" width="40" height="18" />
+          <dc:Bounds x="1085" y="466" width="90" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1260" y="160" />
-        <di:waypoint x="1260" y="960" />
-        <di:waypoint x="2880" y="960" />
-        <di:waypoint x="2880" y="1000" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="2030.5" y="970" width="79" height="31" />
-        </bpmndi:BPMNLabel>
+        <di:waypoint x="1280" y="540" />
+        <di:waypoint x="1540" y="540" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1820" y="140" />
-        <di:waypoint x="1920" y="140" />
-        <di:waypoint x="1920" y="580" />
-        <di:waypoint x="1960" y="580" />
+        <di:waypoint x="1580" y="540" />
+        <di:waypoint x="1780" y="540" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="2120" y="580" />
-        <di:waypoint x="2320" y="580" />
+        <di:waypoint x="1800" y="560" />
+        <di:waypoint x="1800" y="700" />
+        <di:waypoint x="2100" y="700" />
+        <di:waypoint x="2100" y="740" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1909" y="710" width="82" height="70" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="2340" y="560" />
-        <di:waypoint x="2340" y="80" />
-        <di:waypoint x="1500" y="80" />
-        <di:waypoint x="1500" y="120" />
+        <di:waypoint x="1814" y="546" />
+        <di:waypoint x="1840" y="546" />
+        <di:waypoint x="1840" y="680" />
+        <di:waypoint x="2160" y="680" />
+        <di:waypoint x="2160" y="800" />
+        <di:waypoint x="2100" y="800" />
+        <di:waypoint x="2100" y="780" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1898" y="52" width="44" height="18" />
+          <dc:Bounds x="1850" y="591" width="84" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="2340" y="600" />
-        <di:waypoint x="2340" y="800" />
-        <di:waypoint x="2500" y="800" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="2289" y="641" width="41" height="18" />
-        </bpmndi:BPMNLabel>
+        <di:waypoint x="200" y="540" />
+        <di:waypoint x="860" y="540" />
+        <di:waypoint x="860" y="820" />
+        <di:waypoint x="3900" y="820" />
+        <di:waypoint x="3900" y="560" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="2660" y="800" />
-        <di:waypoint x="2840" y="800" />
-        <di:waypoint x="2840" y="1014" />
-        <di:waypoint x="2866" y="1014" />
+        <di:waypoint x="3920" y="540" />
+        <di:waypoint x="4060" y="540" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="3200" y="1020" />
-        <di:waypoint x="3300" y="1020" />
-        <di:waypoint x="3300" y="1240" />
-        <di:waypoint x="3340" y="1240" />
+        <di:waypoint x="4220" y="540" />
+        <di:waypoint x="4240" y="540" />
+        <di:waypoint x="4240" y="840" />
+        <di:waypoint x="2060" y="840" />
+        <di:waypoint x="2060" y="754" />
+        <di:waypoint x="2086" y="754" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="3500" y="1240" />
-        <di:waypoint x="3700" y="1240" />
+        <di:waypoint x="2120" y="760" />
+        <di:waypoint x="2320" y="760" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
-        <di:waypoint x="3740" y="1240" />
-        <di:waypoint x="3940" y="1240" />
+        <di:waypoint x="2360" y="760" />
+        <di:waypoint x="2500" y="760" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3815.5" y="1212" width="49" height="18" />
+          <dc:Bounds x="2410" y="732" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
-        <di:waypoint x="3720" y="1220" />
-        <di:waypoint x="3720" y="1080" />
-        <di:waypoint x="720" y="1080" />
-        <di:waypoint x="720" y="380" />
+        <di:waypoint x="2340" y="780" />
+        <di:waypoint x="2340" y="940" />
+        <di:waypoint x="2880" y="940" />
+        <di:waypoint x="2880" y="960" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2184.5" y="1052" width="71" height="18" />
+          <dc:Bounds x="2590" y="912" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
-        <di:waypoint x="740" y="360" />
-        <di:waypoint x="880" y="360" />
+        <di:waypoint x="2660" y="760" />
+        <di:waypoint x="2940" y="760" />
+        <di:waypoint x="2940" y="1040" />
+        <di:waypoint x="2780" y="1040" />
+        <di:waypoint x="2780" y="960" />
+        <di:waypoint x="2820" y="960" />
+        <di:waypoint x="2820" y="974" />
+        <di:waypoint x="2866" y="974" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
-        <di:waypoint x="1520" y="140" />
-        <di:waypoint x="1660" y="140" />
+        <di:waypoint x="200" y="980" />
+        <di:waypoint x="2860" y="980" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
-        <di:waypoint x="2900" y="1020" />
-        <di:waypoint x="3040" y="1020" />
+        <di:waypoint x="2900" y="980" />
+        <di:waypoint x="3040" y="980" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
+        <di:waypoint x="3200" y="980" />
+        <di:waypoint x="3400" y="980" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
+        <di:waypoint x="3440" y="980" />
+        <di:waypoint x="3640" y="980" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3515.5" y="990" width="49" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20">
+        <di:waypoint x="3431" y="971" />
+        <di:waypoint x="3460" y="971" />
+        <di:waypoint x="3460" y="900" />
+        <di:waypoint x="3860" y="900" />
+        <di:waypoint x="3860" y="980" />
+        <di:waypoint x="3880" y="980" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3724" y="910" width="72" height="70" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21">
+        <di:waypoint x="3420" y="960" />
+        <di:waypoint x="3420" y="860" />
+        <di:waypoint x="4260" y="860" />
+        <di:waypoint x="4260" y="480" />
+        <di:waypoint x="3660" y="480" />
+        <di:waypoint x="3660" y="520" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3320" y="888" width="90" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_22_di" bpmnElement="Flow_22">
+        <di:waypoint x="3680" y="540" />
+        <di:waypoint x="3880" y="540" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3760" y="512" width="40" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_23_di" bpmnElement="Flow_23">
+        <di:waypoint x="3660" y="560" />
+        <di:waypoint x="3660" y="580" />
+        <di:waypoint x="3480" y="580" />
+        <di:waypoint x="3480" y="460" />
+        <di:waypoint x="4280" y="460" />
+        <di:waypoint x="4280" y="920" />
+        <di:waypoint x="3900" y="920" />
+        <di:waypoint x="3900" y="960" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3951.5" y="930" width="87" height="31" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_24_di" bpmnElement="Flow_24">
+        <di:waypoint x="3920" y="980" />
+        <di:waypoint x="4120" y="980" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_25_di" bpmnElement="Flow_25">
+        <di:waypoint x="4160" y="980" />
+        <di:waypoint x="4240" y="980" />
+        <di:waypoint x="4240" y="1080" />
+        <di:waypoint x="2960" y="1080" />
+        <di:waypoint x="2960" y="920" />
+        <di:waypoint x="2840" y="920" />
+        <di:waypoint x="2840" y="971" />
+        <di:waypoint x="2869" y="971" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_26_di" bpmnElement="Flow_26">
+        <di:waypoint x="3660" y="1000" />
+        <di:waypoint x="3660" y="1340" />
+        <di:waypoint x="3880" y="1340" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3610" y="1161" width="40" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_27_di" bpmnElement="Flow_27">
+        <di:waypoint x="3674" y="986" />
+        <di:waypoint x="3700" y="986" />
+        <di:waypoint x="3700" y="1160" />
+        <di:waypoint x="3880" y="1160" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3770" y="1132" width="40" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_28_di" bpmnElement="Flow_28">
+        <di:waypoint x="3920" y="1160" />
+        <di:waypoint x="4000" y="1160" />
+        <di:waypoint x="4000" y="1440" />
+        <di:waypoint x="2880" y="1440" />
+        <di:waypoint x="2880" y="1000" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_29_di" bpmnElement="Flow_29">
+        <di:waypoint x="200" y="320" />
+        <di:waypoint x="680" y="320" />
+        <di:waypoint x="680" y="146" />
+        <di:waypoint x="706" y="146" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_30_di" bpmnElement="Flow_30">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="880" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_31_di" bpmnElement="Flow_31">
+        <di:waypoint x="1040" y="140" />
+        <di:waypoint x="1060" y="140" />
+        <di:waypoint x="1060" y="480" />
+        <di:waypoint x="840" y="480" />
+        <di:waypoint x="840" y="1560" />
+        <di:waypoint x="1180" y="1560" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_32_di" bpmnElement="Flow_32">
+        <di:waypoint x="1340" y="1560" />
+        <di:waypoint x="1540" y="1560" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_33_di" bpmnElement="Flow_33">
+        <di:waypoint x="1560" y="1540" />
+        <di:waypoint x="1560" y="580" />
+        <di:waypoint x="1620" y="580" />
+        <di:waypoint x="1620" y="80" />
+        <di:waypoint x="720" y="80" />
+        <di:waypoint x="720" y="120" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1506" y="1051" width="44" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_34_di" bpmnElement="Flow_34">
+        <di:waypoint x="1560" y="1580" />
+        <di:waypoint x="1560" y="1780" />
+        <di:waypoint x="1720" y="1780" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1509" y="1621" width="41" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_35_di" bpmnElement="Flow_35">
+        <di:waypoint x="1880" y="1780" />
+        <di:waypoint x="2080" y="1780" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Note_1_di" bpmnElement="Note_1">
+        <dc:Bounds x="100" y="1960" width="720" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_2_di" bpmnElement="Note_2">
+        <dc:Bounds x="100" y="2060" width="720" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_3_di" bpmnElement="Note_3">
+        <dc:Bounds x="100" y="2160" width="720" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_4_di" bpmnElement="Note_4">
+        <dc:Bounds x="100" y="2260" width="720" height="80" />
+      </bpmndi:BPMNShape>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
   <bpmndi:BPMNDiagram id="finding-response-record__Diagram">

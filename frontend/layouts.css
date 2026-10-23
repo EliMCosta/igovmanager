@@ -2182,6 +2182,17 @@ td > .due-hint {
   display: none;
 }
 
+/* Keep expanded planning decisions and group actions readable with enlarged text on narrow screens. */
+#planning-need-destinations,
+details[id^="group-"] {
+  overflow-wrap: anywhere;
+}
+
+details[id^="group-"] .panel-heading > a {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
 .management-content > .search-bar {
   flex-wrap: wrap;
   padding: 1rem;

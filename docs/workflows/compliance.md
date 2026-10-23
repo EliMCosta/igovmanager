@@ -14,6 +14,8 @@ Finding follow-up separates risk linkage, corrective-measures decisions, open ac
 
 Managers receive correction-verification work through idempotent task reconciliation. This is distinct from second-line review of a submitted assessment. Archived program records remain read only; their derived tasks are cancelled and their history and authorized downloads remain available.
 
+The finding BPMN gives formal replies, corrective work and verification independent entries. Its disposition path includes CORRECT, REPLAN and KEEP, followed by execution only for unfinished actions. A missing later assessment waits for independent assessment approval instead of requiring another corrective action. Verified correction reaches complete follow-up only after the other applicable obligations are fulfilled; it does not close or delete the historical finding.
+
 ## 8. Compliance programs and baselines
 
 Unit programs inherit the institutional baseline, define RASCI, and activate through authorized program management. Source changes are detected on read.
