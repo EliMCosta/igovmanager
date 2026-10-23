@@ -72630,3 +72630,100 @@ msgstr "Entrar em outra aba"
 #: templates/_session_lifetime.html
 msgid "Check session"
 msgstr "Verificar sessão"
+
+#: templates/management/_planning_progress.html:3
+msgid "Revision roadmap"
+msgstr "Roteiro da revisão"
+
+#: templates/management/_planning_progress.html:5
+#: templates/management/_planning_progress.html:7
+#: templates/management/_planning_progress.html:9
+msgid "Follow deliberation"
+msgstr "Acompanhar deliberação"
+
+#: templates/management/_planning_progress.html:19
+msgid "Resolve these items before submitting. Start with the first applicable item; each link opens the place to resolve it."
+msgstr "Resolva estas pendências antes de submeter. Comece pelo primeiro item aplicável; cada link abre o local para resolvê-lo."
+
+#: templates/management/_planning_progress.html:22
+msgid "More pending items"
+msgstr "Mais pendências"
+
+#: templates/management/_planning_progress.html:11
+msgid "No content issues found. Review the plan and select an eligible decision recorder before submitting."
+msgstr "Nenhuma pendência de conteúdo encontrada. Revise o plano e selecione uma pessoa habilitada para registrar a deliberação antes de submeter."
+
+#: templates/management/_planning_progress.html:11
+msgid "Open plan review"
+msgstr "Abrir revisão do plano"
+
+#: templates/management/_planning_progress.html:12
+msgid "This revision is read-only. Approved content and its decisions stay in history."
+msgstr "Esta revisão é somente para consulta. O conteúdo aprovado e suas decisões permanecem no histórico."
+
+#: templates/management/_planning_progress.html:16
+msgid "Complete preparation, then the needs inventory, before drafting the plan."
+msgstr "Conclua a preparação e depois o inventário de necessidades antes de elaborar a minuta do plano."
+
+#: templates/management/_planning_progress.html:24
+msgid "Planning shortcuts"
+msgstr "Atalhos do planejamento"
+
+#: templates/management/_planning_progress.html:24
+msgid "Go to %(label)s"
+msgstr "Ir para %(label)s"
+
+#: templates/management/_grc_dependencies.html:3
+msgid "How planning, compliance and risks connect"
+msgstr "Como planejamento, conformidade e riscos se conectam"
+
+#: templates/management/_grc_dependencies.html:5
+msgid "Link the risk and control commitment to an action in an editable plan revision. Obtain the required deliberations; a draft link alone does not authorize execution."
+msgstr "Vincule o risco e o compromisso de controle a uma ação em uma revisão editável do plano. Obtenha as deliberações exigidas; o vínculo em uma minuta, por si só, não autoriza a execução."
+
+#: templates/management/_grc_dependencies.html:6
+msgid "A baseline is the versioned set of controls. Configure responsibilities and approved test procedures, activate the baseline with valid planning coverage, then create a campaign. Activation alone does not schedule assessments."
+msgstr "Uma baseline é o conjunto versionado de controles. Configure as responsabilidades e os procedimentos de teste aprovados, ative a baseline com cobertura válida do planejamento e depois crie uma campanha. A ativação, por si só, não agenda avaliações."
+
+#: templates/management/_grc_dependencies.html:7
+msgid "Define the treatment and mitigation actions before requesting an external decision, when required. Planning approval and the external decision are separate requirements. Complete the actions, verify the control again and reassess residual risk before closing it with justification."
+msgstr "Defina o tratamento e as ações de mitigação antes de solicitar uma decisão externa, quando exigida. A aprovação do planejamento e a decisão externa são requisitos distintos. Conclua as ações, verifique novamente o controle e reavalie o risco residual antes de encerrar o risco com justificativa."
+
+#: templates/management/_grc_dependencies.html:9
+msgid "The plan coordinator handles planning coverage; the control executor provides evidence; the independent second line reviews the assessment. The risk owner coordinates treatment, and a different risk manager records the external return."
+msgstr "A coordenação do plano cuida da cobertura do planejamento; o executor do controle fornece evidências; a segunda linha independente revisa a avaliação. O responsável pelo risco coordena o tratamento, e outro gestor de riscos registra o retorno externo."
+
+#: templates/grc/treatment.html:17
+msgid "Before executing the treatment"
+msgstr "Antes de executar o tratamento"
+
+#: templates/grc/treatment.html:18
+msgid "First define the treatment and its actions. Confirm planning coverage and, when required, obtain the external decision on that same treatment. Only then start execution."
+msgstr "Primeiro defina o tratamento e suas ações. Confirme a cobertura do planejamento e, quando exigida, obtenha a decisão externa sobre esse mesmo tratamento. Só então inicie a execução."
+
+#: templates/grc/treatment.html:19
+msgid "Treatment coordinated by:"
+msgstr "Coordenação do tratamento:"
+
+#: templates/grc/treatment.html:20
+msgid "Check planning coverage and responsible parties"
+msgstr "Consultar cobertura do planejamento e responsáveis"
+
+#: templates/grc/treatment.html:42
+#: templates/management/form.html:30
+msgid "Changes to the treatment or its actions require an external decision on the updated treatment before execution. If it has already been sent, submit it again. Planning approval does not renew that decision."
+msgstr "Alterações no tratamento ou em suas ações exigem uma decisão externa sobre o tratamento atualizado antes da execução. Se ele já foi encaminhado, submeta-o novamente. A aprovação do planejamento não renova essa decisão."
+
+#: templates/grc/treatment.html:35
+msgid "When an external decision is required, cancelling this action requires a new decision on the updated treatment before execution."
+msgstr "Quando uma decisão externa for exigida, o cancelamento desta ação exige uma nova decisão sobre o tratamento atualizado antes da execução."
+
+#: templates/management/_planning_progress.html:20
+msgid "%(counter)s pending item"
+msgid_plural "%(counter)s pending items"
+msgstr[0] "%(counter)s pendência"
+msgstr[1] "%(counter)s pendências"
+
+#: templates/management/_planning_progress.html:15
+msgid "Start drafting the plan"
+msgstr "Iniciar a elaboração do plano"

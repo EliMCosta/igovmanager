@@ -47,6 +47,7 @@
 {% if revision.predecessor_id %}
 <p class="ui-alert ui-alert-info">{% translate "Based on revision" %} {{ revision.predecessor.revision }} · {% translate "Changing the preparation repeats its three approvals; changing the diagnosis repeats the inventory and plan approvals. Unchanged content can reuse the previous decision." %}</p>
 {% endif %}
+{% include "management/_planning_progress.html" %}
 <nav data-context-tabs class="ui-tabs ui-tabs-line planning-phase-tabs mb-4" aria-label="{% translate "Planning phases" %}">
   {% for key,label,url in phase_links %}{% module_link url hide %}<a class="ui-tab{% if tab == key %} active{% endif %}"{% if tab == key %} aria-current="page"{% endif %} href="{% scope_link %}{{ url }}{% endscope_link %}">{% if current_phase == key %}<strong>{{ label }}</strong>{% else %}{{ label }}{% endif %}</a>{% endmodule_link %}{% endfor %}
 </nav>
@@ -107,16 +108,6 @@
 {% include "management/_planning_need_notices.html" %}
 {% include "management/_planning_need_notices.html" with need_notices=start_notices %}
 </section>
-{% if overview_pending %}
-<section class="panel mb-4">
-  <h2>{% translate "Pending items by owner" %}</h2>
-  {% for pending in overview_pending %}
-  <div class="version-row version-row-danger">
-    {% module_link pending.url %}<a href="{% scope_link %}{{ pending.url }}{% endscope_link %}">{{ pending.message }}</a>{% endmodule_link %}<span class="block">{% translate "Responsible:" %} {{ pending.owner.get_full_name|default:pending.owner }}</span>
-  </div>
-  {% endfor %}
-</section>
-{% endif %}
 {% if pending_periods %}
 <section class="panel mb-4">
   <h2>{% translate "Open monitoring" %}</h2>

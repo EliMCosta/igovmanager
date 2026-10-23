@@ -633,8 +633,9 @@
   },
   "risk-assessment": {
     "governance/jobs.py#risk_reviews": "044d38ed85fc004155f43c09285f95d3c4d66dadda6df6ad9c053fb0f773034b",
-    "governance/management_views/risks.py#risk_edit": "f272617c52369d4851ca9d229a48b284b96e7c76bdab9b72f426b1af8c470c08",
+    "governance/management_views/risks.py#risk_edit": "c9726f13975917b958b016fc5e4c2968ed0f4b02ebd5aad82475cf850c0d20bc",
     "governance/management_views/risks.py#risk_policy_edit": "c85278bb6c9b36079c812383b6540bbe858f5a4e7e19e952b4476052bef0056b",
+    "governance/services/institutional_risks.py#requires_external_decision": "25d623bfef13e06cfef541b81c547adee0341e8565f53aa7fe6ed2fdc9a48e3d",
     "governance/services/institutional_risks.py#supersede_stale_referrals": "7146bd9ea01ee0c6a8e353a40f374b41ec5a2463e5aee7248d6ce6657230ad1c",
     "governance/services/institutional_risks.py#validate_risk_progress": "c3aacc0f9e24f477b5ccab7666b0b56bd44d945aa719a50f8b1fc5fd72026e27",
     "governance/services/pdca.py#require_risk": "d47197ca8a02ae84a529565f7edd307b989e2a54b6ab40d6fc9a1e08a7623c61",
@@ -667,10 +668,11 @@
     "governance/services/institutional_risks.py#institutionalize": "8aa783f823add74e0276ce6b1c0de11bd69a805219ec27874b84f0429ea2fcb1",
     "governance/services/institutional_risks.py#is_confirmed_mcr": "c6068c3bebbe8a7d166f337de3b9b8af3ed6462001246f8738b53ad3b2fcb4e2",
     "governance/services/institutional_risks.py#require_treatment": "583f5ef21cba6c62edd2274fa19ae08c6cc1695056cb14691dfc7112c0946edc",
+    "governance/services/institutional_risks.py#requires_external_decision": "25d623bfef13e06cfef541b81c547adee0341e8565f53aa7fe6ed2fdc9a48e3d",
     "governance/services/institutional_risks.py#return_treatment": "fa1410b950522626f20340b16eeebec39b21052a8ad71b6e4286e6b087e9f017",
     "governance/services/institutional_risks.py#schedule_referral_followups": "5d817c66748505cfb82e35398af4e34164d688a070b27fc03f6ccd4496f143ff",
     "governance/services/institutional_risks.py#send_treatment": "22f778aaeb738195a6b80694abbd82574bfcb805e8a7191074c802d1f0bd768d",
-    "governance/services/institutional_risks.py#treatment_issues": "c6ea519cbbca13f6aaabdd370c8450ca382510fb17949114304283b051a76216",
+    "governance/services/institutional_risks.py#treatment_issues": "c1180c6226d70cffda06869eb2eb76236e6e688c881120c2206b47c9d8f5842a",
     "governance/services/institutional_risks.py#validate_risk_progress": "c3aacc0f9e24f477b5ccab7666b0b56bd44d945aa719a50f8b1fc5fd72026e27"
   },
   "routine-lifecycle": {

@@ -309,6 +309,12 @@ def treatment_hash(risk):
     ).hexdigest()
 
 
+def requires_external_decision(risk):
+    from governance.services.risks import risk_exposure_posture
+
+    return bool(risk.external_decision_required or risk_exposure_posture(risk)["escalation_required"])
+
+
 def treatment_issues(risk, *, show_reference=False, recorders=""):
     """What the external decision gate still lacks.
 
@@ -317,11 +323,7 @@ def treatment_issues(risk, *, show_reference=False, recorders=""):
     also told who records a pending return; ``recorders`` is that sentence (who_records_return)
     when the caller already has it.
     """
-    from governance.services.risks import risk_exposure_posture
-
-    posture = risk_exposure_posture(risk)
-    required = risk.external_decision_required or posture["escalation_required"]
-    if not required:
+    if not requires_external_decision(risk):
         return []
     latest = risk.referrals.first()
     current = treatment_hash(risk)

@@ -365,7 +365,7 @@ async function prepareRiskAndPlanning() {
   await page.goto(setup.planCreate); await button('Save').click(); await expect(page).toHaveURL(url=>url.searchParams.has('revision'));
   state.revision=new URL(page.url()).searchParams.get('revision'); expect(state.revision).toBeTruthy();
   state.planBase=new URL(page.url()).pathname;
-  await shot('New planning revision created through the interface');
+  await shot('New planning revision created through the interface', '', {key:'planning-revision-created', revision:state.revision});
   await page.goto(planningURL('actions'));
   const actionRow=page.locator('details').filter({has:page.locator('summary').filter({hasText:'ACE-ACAO-01 — Deploy'})}).first();
   await actionRow.locator('summary').first().click();

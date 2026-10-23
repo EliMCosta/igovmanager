@@ -170,6 +170,7 @@ def risk_treatment(request, pk):
         {
             "risk": risk,
             "issues": issues,
+            "treatment_decision_required": risks.requires_external_decision(risk),
             # Open the send form when sending is what the treatment is missing.
             "send_open": any(issue.anchor == "treatment-send" for issue in issues),
             # Readers see that each referral exists and how it ended; protocol and documents stay restricted.

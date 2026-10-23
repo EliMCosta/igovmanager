@@ -22415,6 +22415,7 @@
         "governance/jobs.py#risk_reviews",
         "governance/management_views/risks.py#risk_edit",
         "governance/management_views/risks.py#risk_policy_edit",
+        "governance/services/institutional_risks.py#requires_external_decision",
         "governance/services/institutional_risks.py#supersede_stale_referrals",
         "governance/services/institutional_risks.py#validate_risk_progress",
         "governance/services/pdca.py#require_risk",
@@ -22495,6 +22496,7 @@
       "element_id": "Activity_identify",
       "sources": [
         "governance/management_views/risks.py#risk_edit",
+        "governance/services/institutional_risks.py#requires_external_decision",
         "governance/services/risk_planning.py#request_planning_coverage",
         "governance/services/risks.py#set_risk_controls",
         "governance/services/risks.py#validate_risk_owner"
@@ -22549,9 +22551,10 @@
       "element_id": "Activity_risk_assessment_identify_1",
       "sources": [
         "governance/management_views/risks.py#risk_edit",
-        "governance/services/risks.py#validate_risk_owner",
+        "governance/services/institutional_risks.py#requires_external_decision",
+        "governance/services/risk_planning.py#request_planning_coverage",
         "governance/services/risks.py#set_risk_controls",
-        "governance/services/risk_planning.py#request_planning_coverage"
+        "governance/services/risks.py#validate_risk_owner"
       ],
       "instructions": "Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment.",
       "task_type": "human",
@@ -22586,6 +22589,7 @@
       "element_id": "Activity_assess",
       "sources": [
         "governance/management_views/risks.py#risk_edit",
+        "governance/services/institutional_risks.py#requires_external_decision",
         "governance/services/risks.py#assess_risk",
         "governance/services/risks.py#ensure_risk_treatment_owner",
         "governance/services/risks.py#missing_justification"
@@ -22640,9 +22644,10 @@
       "element_id": "Activity_risk_assessment_assess_1",
       "sources": [
         "governance/management_views/risks.py#risk_edit",
+        "governance/services/institutional_risks.py#requires_external_decision",
+        "governance/services/risks.py#assess_risk",
         "governance/services/risks.py#ensure_risk_treatment_owner",
-        "governance/services/risks.py#missing_justification",
-        "governance/services/risks.py#assess_risk"
+        "governance/services/risks.py#missing_justification"
       ],
       "instructions": "Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval.",
       "task_type": "human",
@@ -23143,6 +23148,7 @@
         "governance/services/institutional_risks.py#institutionalize",
         "governance/services/institutional_risks.py#is_confirmed_mcr",
         "governance/services/institutional_risks.py#require_treatment",
+        "governance/services/institutional_risks.py#requires_external_decision",
         "governance/services/institutional_risks.py#return_treatment",
         "governance/services/institutional_risks.py#schedule_referral_followups",
         "governance/services/institutional_risks.py#send_treatment",
@@ -23295,6 +23301,7 @@
       "actor": "Risk manager",
       "element_id": "Activity_refer",
       "sources": [
+        "governance/services/institutional_risks.py#requires_external_decision",
         "governance/services/institutional_risks.py#send_treatment",
         "governance/services/institutional_risks.py#treatment_issues"
       ],
@@ -23347,6 +23354,7 @@
       "actor": "Risk manager",
       "element_id": "Activity_risk_treatment_refer_1",
       "sources": [
+        "governance/services/institutional_risks.py#requires_external_decision",
         "governance/services/institutional_risks.py#send_treatment",
         "governance/services/institutional_risks.py#treatment_issues"
       ],

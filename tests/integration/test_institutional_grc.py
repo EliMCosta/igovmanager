@@ -1944,16 +1944,59 @@ def test_referral_followup_task_names_the_risk_not_the_restricted_protocol(unit,
 
 def test_treatment_page_warns_that_new_actions_need_a_new_referral_and_shows_replaced_ones(grc_case, client):
     owner, *_, risk = grc_case
+    risk.external_decision_required = True
+    risk.save()
+    client.force_login(owner)
+    page = client.get(reverse("management:risk-treatment", args=[risk.pk])).text
+    # Explain renewal before the first referral as well as while one is pending.
+    assert "Before executing the treatment" in page
+    assert "If it has already been sent, submit it again" in page
+    assert page.index("treatment-change-warning") < page.index('name="action" value="task"')
     today = timezone.localdate()
     risks.send_treatment(risk, owner, authority="Committee", reference="P-1", expected_on=today)
     client.force_login(owner)
     url = reverse("management:risk-treatment", args=[risk.pk])
-    assert "the treatment will need to be sent again" in client.get(url).text
+    assert "If it has already been sent, submit it again" in client.get(url).text
     risk.treatment_plan = "Broader scope"
     risk.save()
     risks.send_treatment(risk, owner, authority="Committee", reference="P-2", expected_on=today)
     replaced = client.get(url).text.split(f"Committee · {record_code('P-1')}")[1].split("</article>")[0]
     assert "Replaced" in replaced and "Register return" not in replaced
+
+
+@pytest.mark.parametrize("route", ["risk-edit", "risk-treatment"])
+@pytest.mark.parametrize("requirement", ["none", "explicit", "escalation", "approved"])
+def test_treatment_change_warning_follows_external_decision_requirement(
+    grc_case, client, second_manager, route, requirement
+):
+    from governance.models import RiskPolicy
+
+    owner, *_, risk = grc_case
+    risk.external_decision_required = requirement in {"explicit", "approved"}
+    if requirement == "escalation":
+        risk.residual_probability = 5
+        risk.residual_impact = 5
+    risk.save()
+    assert RiskPolicy.current() is not None
+    if requirement == "approved":
+        referral = risks.send_treatment(
+            risk, owner, authority="Committee", reference="APPROVED", expected_on=timezone.localdate()
+        )
+        risks.return_treatment(
+            referral,
+            second_manager,
+            outcome="APPROVED",
+            decided_on=timezone.localdate(),
+            notes="Approved treatment",
+            document=pdf_upload(),
+        )
+    client.force_login(owner)
+    response = client.get(reverse(f"management:{route}", args=[risk.pk]))
+    assert response.status_code == 200
+    warning = "Changes to the treatment or its actions require an external decision"
+    assert (warning in response.text) == (requirement != "none")
+    if route == "risk-treatment":
+        assert ('aria-describedby="treatment-change-warning"' in response.text) == (requirement != "none")
 
 
 def test_closed_risk_offers_no_mitigation_or_demand_but_can_be_reopened(grc_case, client):

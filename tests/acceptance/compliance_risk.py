@@ -307,6 +307,15 @@ def main():
                     stderr=log,
                     timeout=900,
                 )
+            if browser == "chromium":
+                with (folder / "roadmap.log").open("w") as log:
+                    command(
+                        ["node", "tests/acceptance/planning-roadmap.browser.cjs"],
+                        env=env | {"ROADMAP_OUTPUT": str(folder / "roadmap")},
+                        stdout=log,
+                        stderr=log,
+                        timeout=120,
+                    )
             with (folder / "persisted.log").open("w") as log:
                 command(
                     [

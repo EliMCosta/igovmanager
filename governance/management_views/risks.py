@@ -492,6 +492,8 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 return redirect("compliance:assessment-execute", pk=assessment.pk)
             return redirect("management:risk-detail", pk=item.pk)
     risk_planning = planning or coverage(planning_risk, request.user)
+    from governance.services.institutional_risks import requires_external_decision
+
     start_journey(request, risk_planning)
     return render(
         request,
@@ -500,6 +502,7 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "form": form,
             "title": gettext_lazy("Governance risk"),
             "risk_planning": risk_planning,
+            "treatment_decision_required": bool(planning_risk and requires_external_decision(planning_risk)),
             "description": (
                 gettext(
                     "Risk originated from the finding: {value0}. When saving, the link will be registered. Describe the risk scenario and evaluate probability, impact and response in this process."

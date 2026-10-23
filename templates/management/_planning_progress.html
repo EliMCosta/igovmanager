@@ -1,0 +1,26 @@
+{% load i18n igovmanager %}
+<section class="panel mb-4 min-w-0 break-words" aria-labelledby="planning-progress-title" id="planning-progress">
+  <h2 class="text-base" id="planning-progress-title">{% translate "Revision roadmap" %}</h2>
+  {% if revision.state == 'REVIEW' or revision.state == 'APPRAISAL' %}
+  <p>{% translate "Awaiting decision of" %} {{ revision.decision_recorder|person_label }}. {% module_link plan_url %}<a href="{% scope_link %}{{ plan_url }}{% endscope_link %}">{% translate "Follow deliberation" %}</a>{% endmodule_link %}</p>
+  {% elif not revision and foundation.state == 'PREPARATION_REVIEW' %}
+  <p>{% translate "Awaiting decision of" %} {{ foundation.decision_recorder|person_label }}. {% module_link preparation_url %}<a href="{% scope_link %}{{ preparation_url }}{% endscope_link %}">{% translate "Follow deliberation" %}</a>{% endmodule_link %}</p>
+  {% elif not revision and foundation.state == 'INVENTORY_REVIEW' %}
+  <p>{% translate "Awaiting decision of" %} {{ foundation.decision_recorder|person_label }}. {% module_link needs_url %}<a href="{% scope_link %}{{ needs_url }}{% endscope_link %}">{% translate "Follow deliberation" %}</a>{% endmodule_link %}</p>
+  {% elif not overview_pending %}
+  {% if editable %}<p>{% translate "No content issues found. Review the plan and select an eligible decision recorder before submitting." %} {% module_link plan_url %}<a href="{% scope_link %}{{ plan_url }}{% endscope_link %}">{% translate "Open plan review" %}</a>{% endmodule_link %}</p>
+  {% elif revision %}<p>{% translate "This revision is read-only. Approved content and its decisions stay in history." %}</p>
+  {% elif foundation.state == 'READY' %}
+  <p>{% translate "The planning base is approved: draft the plan from the accepted needs." %}</p>
+  {% if draft_plan %}{% module_link "management:planning-plan-revision-create" hide %}<a href="{% scope_link %}{% url 'management:planning-plan-revision-create' draft_plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Start drafting the plan" %}</a>{% endmodule_link %}{% endif %}
+  {% else %}<p>{% translate "Complete preparation, then the needs inventory, before drafting the plan." %}</p>{% endif %}
+  {% endif %}
+  {% if overview_pending %}
+  {% if revision.state == 'REVIEW' or revision.state == 'APPRAISAL' %}<h3 class="text-sm">{% translate "Pending items by owner" %}</h3>{% else %}<p>{% translate "Resolve these items before submitting. Start with the first applicable item; each link opens the place to resolve it." %}</p>{% endif %}
+  <p><strong>{% blocktranslate count counter=overview_pending|length %}{{ counter }} pending item{% plural %}{{ counter }} pending items{% endblocktranslate %}</strong></p>
+  <ol>{% for pending in overview_pending|slice:':3' %}<li class="mb-2">{% module_link pending.url %}<a href="{% scope_link %}{{ pending.url }}{% endscope_link %}">{{ pending.message }}</a>{% endmodule_link %}<span class="block text-sm">{% translate "Responsible:" %} {{ pending.owner.get_full_name|default:pending.owner }}</span></li>{% endfor %}</ol>
+  {% if overview_pending|length > 3 %}<details><summary>{% translate "More pending items" %} ({{ overview_pending|length|add:'-3' }})</summary><ol start="4">{% for pending in overview_pending|slice:'3:' %}<li class="mb-2">{% module_link pending.url %}<a href="{% scope_link %}{{ pending.url }}{% endscope_link %}">{{ pending.message }}</a>{% endmodule_link %}<span class="block text-sm">{% translate "Responsible:" %} {{ pending.owner.get_full_name|default:pending.owner }}</span></li>{% endfor %}</ol></details>{% endif %}
+  {% endif %}
+  <details class="mt-4"><summary>{% translate "Planning shortcuts" %}</summary><nav aria-label="{% translate 'Planning shortcuts' %}"><ul>{% for key,label,url in phase_links %}{% module_link url hide %}<li><a href="{% scope_link %}{{ url }}{% endscope_link %}" aria-label="{% blocktranslate %}Go to {{ label }}{% endblocktranslate %}">{{ label }}</a></li>{% endmodule_link %}{% endfor %}{% if revision %}{% for key,label,url in section_links %}{% module_link url hide %}<li><a href="{% scope_link %}{{ url }}{% endscope_link %}" aria-label="{% blocktranslate %}Go to {{ label }}{% endblocktranslate %}">{{ label }}</a></li>{% endmodule_link %}{% endfor %}{% endif %}</ul></nav></details>
+  {% include "management/_grc_dependencies.html" %}
+</section>

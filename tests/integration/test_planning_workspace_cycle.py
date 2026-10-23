@@ -113,6 +113,10 @@ def test_overview_offers_drafting_the_plan_once_the_base_is_approved(client, uni
     html = page.content.decode()
     assert reverse("management:planning-plan-revision-create", args=[strategic.pk]) in html
     assert "Draft the plan" in html
+    roadmap = html.split('id="planning-progress"', 1)[1].split("</section>", 1)[0]
+    assert "The planning base is approved" in roadmap
+    assert "Complete preparation, then the needs inventory" not in roadmap
+    assert reverse("management:planning-plan-revision-create", args=[strategic.pk]) in roadmap
 
 
 @pytest.mark.django_db
@@ -234,7 +238,8 @@ def test_dispositions_resource_declarations_and_frozen_snapshot(planning_case):
 
 
 @pytest.mark.django_db
-def test_plan_content_issues_link_to_the_tab_where_they_are_fixed(client, planning_case):
+@pytest.mark.parametrize("tab", ["overview", "plan", "preparation", "needs", "monitoring"])
+def test_plan_content_issues_link_to_the_tab_where_they_are_fixed(client, planning_case, tab):
     # PL6: a goal issue must route to "Goals and actions" (not "Strategy"), and a
     # need-disposition issue must route to "Goals and actions" too, not the "Approvals"
     # fallback — both are edited under the tactical "actions" section.
@@ -259,11 +264,19 @@ def test_plan_content_issues_link_to_the_tab_where_they_are_fixed(client, planni
 
     client.force_login(manager)
     url = reverse("management:planning-tactical-detail", args=[revision.plan_id])
-    response = client.get(url, {"tab": "overview", "revision": str(revision.pk)})
+    response = client.get(url, {"tab": tab, "revision": str(revision.pk)})
     assert response.status_code == 200
     pending = {item["message"]: item["url"] for item in response.context["overview_pending"]}
     assert pending[goal_issue].startswith(goal_issue.url)
     assert "tab=plan" in pending[delay_issue] and "section=actions" in pending[delay_issue]
+
+    html = response.content.decode()
+    assert html.count('id="planning-progress"') == 1
+    roadmap = html.split('id="planning-progress"', 1)[1].split("</section>", 1)[0]
+    assert "Revision roadmap" in roadmap
+    assert "Resolve these items before submitting" in roadmap
+    assert goal_issue.url in roadmap
+    assert "How planning, compliance and risks connect" in roadmap
 
 
 @pytest.mark.django_db
@@ -991,3 +1004,54 @@ def test_plan_revision_task_requires_cycle_visibility(planning_case, user_factor
         assert not can_view_task(reader, task)
         assert not task_queryset_for_user(reader).filter(pk=task.pk).exists()
         assert can_view_task(manager, task)
+
+
+@pytest.mark.django_db
+def test_revision_roadmap_and_dependencies_are_available_in_portuguese(client, planning_case):
+    from core.models import UserIdentity
+
+    manager, _, _, _, _, revision, _ = planning_case
+    UserIdentity.objects.filter(user=manager).update(preferred_language="pt-br")
+    client.force_login(manager)
+    response = client.get(
+        reverse("management:planning-tactical-detail", args=[revision.plan_id]),
+        {"tab": "plan", "revision": str(revision.pk)},
+    )
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert "Roteiro da revisão" in html
+    assert "Como planejamento, conformidade e riscos se conectam" in html
+    assert "Ir para Ações e entregas" in html
+    assert "o vínculo em uma minuta, por si só, não autoriza a execução" in html
+
+
+@pytest.mark.parametrize("state", ["REVIEW", "APPRAISAL"])
+def test_revision_roadmap_keeps_pending_items_beside_deliberation(state):
+    from django.template.loader import render_to_string
+
+    html = render_to_string(
+        "management/_planning_progress.html",
+        {
+            "revision": {"state": state},
+            "overview_pending": [
+                {"message": "Unresolved dependency", "url": "/resolve-dependency/", "owner": "Coordinator"}
+            ],
+        },
+    )
+    assert "Awaiting decision of" in html
+    assert "Unresolved dependency" in html
+    assert "/resolve-dependency/" in html
+    assert "Coordinator" in html
+    assert "Resolve these items before submitting" not in html
+
+
+@pytest.mark.parametrize("state", ["PREPARATION_REVIEW", "INVENTORY_REVIEW"])
+def test_revision_roadmap_follows_foundation_deliberation(state):
+    from django.template.loader import render_to_string
+
+    html = render_to_string(
+        "management/_planning_progress.html",
+        {"foundation": {"state": state}, "preparation_url": "/preparation/", "needs_url": "/needs/"},
+    )
+    assert "Awaiting decision of" in html
+    assert "Complete preparation, then the needs inventory" not in html
