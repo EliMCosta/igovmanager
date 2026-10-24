@@ -1131,6 +1131,12 @@ urlpatterns = [
         item="tasks",
     ),
     nav_path(
+        "tasks/<uuid:pk>/attachments/<uuid:attachment_pk>/share/",
+        work_views.task_attachment_share,
+        name="task-attachment-share",
+        item="tasks",
+    ),
+    nav_path(
         "tasks/<uuid:pk>/attachments/<uuid:attachment_pk>/withdraw/",
         work_views.task_attachment_remove,
         name="task-attachment-remove",

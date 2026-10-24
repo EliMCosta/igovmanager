@@ -399,6 +399,10 @@ class ProcessTokenAdapter:
 
     source_type = "governance.processtoken"
     deadline_warning = gettext_lazy("Planned after the step's deadline.")
+    # As with GRC tasks, finishing a step offers the note-and-evidence form instead of a bare
+    # button whose basis lives in a free comment; the note stays optional unless the step's
+    # own configuration (evidence_required, a decision, required fields) demands more.
+    completion_form_offered = True
 
     def can_view(self, *, user, task) -> bool:
         from .permissions import can_view_project_detail, user_meets_task_requirement

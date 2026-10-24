@@ -90,6 +90,19 @@ def test_obligations_follow_commitments_and_reversals_keep_the_item(charged):
         commitment.save()
 
 
+def test_copied_revision_drops_absence_declarations_its_items_contradict(charged):
+    manager, _, revision, *_ = charged
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(
+        no_budget_reason="No budget forecast.", no_personnel_reason="No personnel forecast."
+    )
+    revised = planning.create_plan_revision(revision.plan, manager)
+    # The copy kept the budget (and personnel) items, so declaring there are none
+    # would contradict the copy and block its submission.
+    assert revised.planningbudgetitems.exists()
+    assert revised.no_budget_reason == ""
+    assert revised.no_personnel_reason == ""
+
+
 def test_plan_revisions_keep_what_contracts_committed(charged):
     manager, approver, revision, action, item, contract = charged
     _entry(contract, "COMMITMENT", "70000", "NE-1", item)

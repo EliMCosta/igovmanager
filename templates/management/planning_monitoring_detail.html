@@ -44,7 +44,7 @@
 <p class="text-sm mt-2">{% translate "Responsible:" %} {{ row.owner.get_full_name|default:row.owner }}{% if row.owner.pk == request.user.pk %} · {% translate "Assigned to you" %}{% endif %}
 </p>
 {% if row.update %}
-<p class="mt-2">
+<p class="mt-2">{% if period.state != 'APPROVED' %}<span class="ui-badge ui-tone-warning">{% translate "Provisional" %}</span> {% endif %}
   {% if group.kind == 'indicator' %}{% translate "Measurement:" %} {{ row.update.measurement.actual_value|localized_number }} {% translate "· target" %} {{ row.item.target_value|localized_number }} · {% include "management/_key_result.html" with kr=row.kr %}{% elif group.kind == 'budget' %}{% translate "Committed" %} {{ row.update.committed_amount|money }} {% translate "· executed" %} {{ row.update.executed_amount|money }}{% elif group.kind == 'risk' %}{{ row.update.get_status_display }} {% translate "· P" %}{{ row.update.probability }} {% translate "× I" %}{{ row.update.impact }}{% else %}{{ row.update.get_status_display }} · {{ row.update.progress_percent }}%{% if group.kind == 'personnel' %} · {% translate "People reached:" %} {{ row.update.people_reached }}{% endif %}{% if group.kind == 'objective' and row.update.computed_progress_percent != None %} · {% translate "calculated from key results" %} {{ row.update.computed_progress_percent }}%{% endif %}{% endif %}
 </p>
 {% if row.update.deviation_reason %}

@@ -41,7 +41,12 @@ from governance.models import PlanningScope
 from work.models import TaskStructure
 
 from . import project_templates
-from .adapters import can_plan_source_dates, completion_note_required, source_editable_fields
+from .adapters import (
+    can_plan_source_dates,
+    completion_form_offered,
+    completion_note_required,
+    source_editable_fields,
+)
 from .flow_types import flow_types
 from .forms import (
     AttachmentForm,
@@ -143,6 +148,7 @@ from .services import (
     return_task_to_pool,
     running_processes,
     set_checklist_item_not_applicable,
+    share_attachment,
     toggle_checklist_item,
     transition_project,
     transition_task,
@@ -1236,6 +1242,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         # Starting or finishing would be refused: the reason stands in for the buttons.
         "mitigation_wait": None if task.is_terminal else mitigation_wait(task),
         "completion_note_required": completion_note_required(task),
+        "completion_form_offered": completion_form_offered(task),
         "flow_next_steps": flow_next_steps,
         "flow_completed_next": None if flow_next_steps else completed_flow_next(task, request.user),
         "is_following": task.followers.filter(user=request.user).exists(),
@@ -1329,6 +1336,20 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     context["task_level_attachments"] = [
         attachment for attachment in task.attachments.all() if attachment.comment_id is None
     ]
+    # Reading the source is enough, including after completion. Only the target needs
+    # attachment permission: the copy leaves the source and its evidence untouched.
+    context["share_target_tasks"] = (
+        [
+            candidate
+            for candidate in task_queryset_for_user(request.user)
+            .exclude(pk=task.pk)
+            .exclude(status__in=TERMINAL_TASK_STATUSES)
+            .order_by("-updated_at")[:100]
+            if can_manage_task(request.user, candidate, action="create")
+        ][:20]
+        if any(attachment.available for attachment in task.attachments.all())
+        else []
+    )
     for comment in task.comments.all():
         comment.can_attach = bool(
             not task.is_terminal
@@ -1834,14 +1855,9 @@ def task_attachment_add(request: HttpRequest, pk) -> HttpResponse:
 
 @login_required
 def task_attachment_download(request: HttpRequest, pk, attachment_pk) -> HttpResponse:
+    # Reading task evidence follows the task's object and unit access rules.
+    # Export is a separate capability for exporting task collections.
     task = _task_for_user(request.user, pk)
-    if not has_action_capability(
-        request.user,
-        CapabilityCode.TASKS_MANAGE,
-        "export",
-        unit_id=str(task.unit_id or ""),
-    ):
-        raise PermissionDenied
     attachment = get_object_or_404(TaskAttachment, pk=attachment_pk, task=task, removed_at__isnull=True)
     if not attachment.file:
         raise Http404
@@ -1859,6 +1875,28 @@ def task_attachment_download(request: HttpRequest, pk, attachment_pk) -> HttpRes
     response["X-Content-Type-Options"] = "nosniff"
     response["Cache-Control"] = "private, no-store"
     return response
+
+
+@login_required
+@require_POST
+def task_attachment_share(request: HttpRequest, pk, attachment_pk) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    attachment = get_object_or_404(TaskAttachment, pk=attachment_pk, task=task, removed_at__isnull=True)
+    try:
+        target_id = UUID(request.POST.get("target_task", ""))
+    except ValueError as exc:
+        raise BadRequest(gettext("Invalid target task.")) from exc
+    # An unknown or unreadable target is answered the same way, without revealing it exists.
+    target = task_queryset_for_user(request.user).filter(pk=target_id).first()
+    if target is None:
+        raise PermissionDenied(gettext("You do not have access to the target task."))
+    try:
+        share_attachment(actor=request.user, attachment=attachment, target_task=target)
+    except ValidationError as exc:
+        messages.error(request, _validation_text(exc))
+        return redirect("management:task-detail", pk=task.pk)
+    messages.success(request, gettext("Evidence shared with the selected task."))
+    return redirect("management:task-detail", pk=target.pk)
 
 
 @login_required

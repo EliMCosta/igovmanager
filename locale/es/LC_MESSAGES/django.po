@@ -72584,3 +72584,114 @@ msgstr "Consulte los resultados y el historial de esta campaña."
 #: templates/compliance/campaign_detail.html
 msgid "Next step"
 msgstr "Siguiente etapa"
+
+msgid "This attachment is no longer available."
+msgstr "Este adjunto ya no está disponible."
+
+msgid "Choose a different task to share this evidence with."
+msgstr "Elija otra tarea para compartir esta evidencia."
+
+msgid "The shared copy does not match the original evidence."
+msgstr "La copia compartida no coincide con la evidencia original."
+
+msgid "Evidence shared from task \"%(source)s\" by %(person)s: %(name)s (SHA-256 %(hash)s). The copy attached to this comment is identical to the original; sharing it grants no access to the source task."
+msgstr "Evidencia compartida de la tarea \"%(source)s\" por %(person)s: %(name)s (SHA-256 %(hash)s). La copia adjunta a este comentario es idéntica a la original; compartirla no concede acceso a la tarea de origen."
+
+msgid "Evidence shared with your task"
+msgstr "Evidencia compartida con su tarea"
+
+msgid "{value0} shared {value1} from another task."
+msgstr "{value0} compartió {value1} de otra tarea."
+
+msgid "Invalid target task."
+msgstr "Tarea de destino no válida."
+
+msgid "You do not have access to the target task."
+msgstr "No tiene acceso a la tarea de destino."
+
+msgid "Evidence shared with the selected task."
+msgstr "Evidencia compartida con la tarea seleccionada."
+
+msgid "Share evidence with another task"
+msgstr "Compartir evidencia con otra tarea"
+
+msgid "The recipient gets an identical copy with its origin and SHA-256 recorded; this grants no access to this task."
+msgstr "Quien la recibe se queda con una copia idéntica, con el origen y el SHA-256 registrados; esto no concede acceso a esta tarea."
+
+msgid "Target task"
+msgstr "Tarea de destino"
+
+msgid "Share"
+msgstr "Compartir"
+
+msgid "Fill this only when the findings require a corrective action plan; recommendations without a corrective action belong in the findings."
+msgstr "Complete esto solo cuando los hallazgos requieran un plan de acción correctiva; las recomendaciones sin acción correctiva pertenecen a los hallazgos."
+
+msgid "Describe the action plan, or clear its deadline."
+msgstr "Describa el plan de acción o borre su plazo."
+
+msgid "Creating or changing a supplier evaluation requires the supplier evaluation management role in the unit. Contract inspection alone does not grant it; ask a contracts manager to record the evaluation or to assign an evaluator."
+msgstr "Crear o cambiar una evaluación de proveedor requiere el rol de gestión de evaluaciones de proveedores en la unidad. La fiscalización del contrato, por sí sola, no lo concede; pida a un gestor de contratos que registre la evaluación o designe a un evaluador."
+
+msgid "What to do next"
+msgstr "Qué hacer a continuación"
+
+msgid "This record is locked by its lifecycle, not by your access. Open the record to see its status; reopening it, when available, asks for a reason."
+msgstr "Este registro está bloqueado por su ciclo de vida, no por su acceso. Abra el registro para ver su estado; reabrirlo, cuando esté disponible, pide un motivo."
+
+msgid "This record is outside the scope of your unit. Your access page lists your roles and units; ask the manager of the record's unit to act on it or to review your scope."
+msgstr "Este registro está fuera del alcance de su unidad. Su página de acceso enumera sus roles y unidades; pida al gestor de la unidad del registro que actúe en él o revise su alcance."
+
+msgid "This operation belongs to a different role from the one you hold. Your access page lists your roles; ask the manager named on the record to act, or an administrator to assign the role."
+msgstr "Esta operación pertenece a un rol distinto del suyo. Su página de acceso enumera sus roles; pida al gestor indicado en el registro que actúe, o a un administrador que asigne el rol."
+
+msgid "Your access page lists the roles and units you already hold, which speeds up that request."
+msgstr "Su página de acceso enumera los roles y unidades que ya tiene, lo que agiliza esa solicitud."
+
+msgid "Review my access"
+msgstr "Revisar mi acceso"
+
+msgid "This record is outside the scope of your unit."
+msgstr "Este registro está fuera del alcance de su unidad."
+
+msgid "Previous renewal cycle completed: addendum %(sequence)s extended this contract to %(end)s. No renewal decision is recorded yet for the next cycle."
+msgstr "Ciclo de renovación anterior concluido: la adenda %(sequence)s prorrogó este contrato hasta el %(end)s. Aún no hay registrada ninguna decisión de renovación para el próximo ciclo."
+
+msgid "Demands from this decision"
+msgstr "Demandas originadas en esta decisión"
+
+msgid "Implementing this decision does not by itself satisfy a demand: each demand keeps its own routing and outcome verification."
+msgstr "Implementar esta decisión no atiende, por sí sola, una demanda: cada demanda mantiene su encaminamiento y su verificación de resultado."
+
+msgid "Wait for the next needs collection"
+msgstr "Esperar la próxima recolección de necesidades"
+
+msgid "The demand stays open and returns to triage automatically when a needs collection covering its unit opens."
+msgstr "La demanda permanece abierta y vuelve automáticamente a la clasificación cuando se abra una recolección de necesidades que abarque su unidad."
+
+msgid "No plan risk in this revision corresponds to %(code)s yet. Add an action for it, or link it through a plan risk, from the risk's planning coverage."
+msgstr "Ningún riesgo del plan en esta revisión corresponde aún a %(code)s. Añada una acción para él, o vincúlelo mediante un riesgo del plan, desde la cobertura de planificación del riesgo."
+
+msgid "This plan risk is not linked to %(code)s yet. Saving this update links them: only do so if %(plan)s really covers %(code)s."
+msgstr "Este riesgo del plan aún no está vinculado a %(code)s. Guardar esta actualización los vincula: hágalo solo si %(plan)s realmente cubre %(code)s."
+
+msgid "Assessed at origin"
+msgstr "Evaluado en el origen"
+
+msgid "Effective result suspended by exception"
+msgstr "Resultado efectivo suspendido por excepción"
+
+msgid "Planning coverage stages"
+msgstr "Etapas de la cobertura de planificación"
+
+msgid "Link a plan action"
+msgstr "Vincular una acción del plan"
+
+msgid "Authorize in the plan"
+msgstr "Autorizar en el plan"
+
+#, python-format
+msgid "%(count)s control assessed at origin, with its effective result suspended by a local exception"
+msgid_plural "%(count)s controls assessed at origin, with their effective results suspended by local exceptions"
+msgstr[0] "%(count)s control evaluado en el origen, con su resultado efectivo suspendido por una excepción local"
+msgstr[1] "%(count)s controles evaluados en el origen, con sus resultados efectivos suspendidos por excepciones locales"

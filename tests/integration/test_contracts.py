@@ -873,6 +873,100 @@ def test_closed_contract_page_names_no_next_responsible_and_only_offers_settleme
 
 
 @pytest.mark.django_db
+def test_editing_a_closed_contract_lands_on_its_readonly_record(client, contract, user_factory):
+    from django.contrib.messages import get_messages
+
+    from governance.services.contracts import close_contract
+
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    close_contract(
+        actor=manager, contract=contract, reason="Delivered.", objectives="Done.", lessons_learned="None."
+    )
+    client.force_login(manager)
+    response = client.get(reverse("management:contract-edit", args=[contract.pk]))
+    assert response.status_code == 302
+    assert response.url.split("?")[0] == reverse("management:contract-detail", args=[contract.pk])
+    assert any("read-only; reopen" in str(item) for item in get_messages(response.wsgi_request))
+    html = client.get(response.url).content.decode()
+    assert "Reopen contract" in html
+
+
+@pytest.mark.parametrize("language", ["en", "pt-br", "es"])
+@pytest.mark.django_db
+def test_closed_contract_denial_keeps_its_lifecycle_reason_in_each_language(
+    client, contract, user_factory, language
+):
+    from core.models import UserIdentity
+    from governance.services.contracts import close_contract
+
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    UserIdentity.objects.filter(user=manager).update(preferred_language=language)
+    close_contract(
+        actor=manager, contract=contract, reason="Delivered.", objectives="Done.", lessons_learned="None."
+    )
+    client.force_login(manager)
+    response = client.get(reverse("management:instrument-create", args=[contract.pk]))
+    assert response.status_code == 403
+    assert response.context["denied_kind"] == "lifecycle"
+    assert response.context["related_url"] == reverse("management:contract-detail", args=[contract.pk])
+
+
+@pytest.mark.parametrize(
+    "original_days,addendum_days,renewed",
+    [
+        (None, None, False),
+        (365, None, False),
+        (365, 365, False),
+        (365, 180, False),
+        (None, 730, False),
+        (365, 730, True),
+    ],
+)
+@pytest.mark.django_db
+def test_renewal_notice_requires_an_actual_term_extension(
+    client, contract, user_factory, original_days, addendum_days, renewed
+):
+    today = timezone.localdate()
+    if original_days is not None:
+        ContractInstrument.objects.create(
+            contract=contract,
+            instrument_type=InstrumentType.ORIGINAL,
+            sequence=0,
+            end_date=today + timedelta(days=original_days),
+        )
+    addendum = ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.ADDENDUM,
+        sequence=1,
+        end_date=today + timedelta(days=addendum_days) if addendum_days is not None else None,
+        value=Decimal("1000.00"),
+    )
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    client.force_login(manager)
+    response = client.get(reverse("management:contract-detail", args=[contract.pk]))
+    assert response.status_code == 200
+    assert response.context["previous_renewal_addendum"] == (addendum if renewed else None)
+    assert ("Previous renewal cycle completed" in response.content.decode()) == renewed
+
+
+@pytest.mark.django_db
+def test_renewal_notice_names_the_extension_before_a_value_only_addendum(client, contract, user_factory):
+    today = timezone.localdate()
+    for sequence, end in [(0, 365), (1, 730), (2, 730)]:
+        ContractInstrument.objects.create(
+            contract=contract,
+            instrument_type=InstrumentType.ORIGINAL if sequence == 0 else InstrumentType.ADDENDUM,
+            sequence=sequence,
+            end_date=today + timedelta(days=end),
+            value=Decimal("1000.00") + sequence,
+        )
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    client.force_login(manager)
+    response = client.get(reverse("management:contract-detail", args=[contract.pk]))
+    assert response.context["previous_renewal_addendum"].sequence == 1
+
+
+@pytest.mark.django_db
 def test_renewal_form_offers_the_assessment_plain_decisions_and_a_localized_score(
     client, contract, user_factory
 ):

@@ -693,6 +693,7 @@ def command(request, pk, operation):
     titles = {
         "triage": _("Triage and route the demand"),
         "adopt": _("Propose to a needs collection"),
+        "queue": _("Wait for the next needs collection"),
         "transition": _("Update demand status"),
         "review": _("Verify the outcome"),
     }
@@ -723,6 +724,17 @@ def command(request, pk, operation):
                 required=False,
             ),
         }
+    elif operation == "queue":
+        # No collection can take the demand now: park it as deferred instead of a dead end.
+        # Opening the next collection returns deferred demands to triage and notifies them
+        # (planning_value.return_deferred_demands), so the wait needs no manual chasing.
+        description = _(
+            "The demand stays open and returns to triage automatically when a needs "
+            "collection covering its unit opens."
+        )
+        fields = {
+            "reason": forms.CharField(label=_("Rationale"), widget=forms.Textarea),
+        }
     elif operation == "adopt":
         need = services.proposed_need(demand)
         if need is not None:
@@ -734,6 +746,19 @@ def command(request, pk, operation):
         description, heading_links, _responsible = services.collection_guidance(request.user, demand)
         # No collection the reader may propose to: only the way forward, no form that cannot succeed.
         guidance_only = not campaigns.exists()
+        if guidance_only:
+            from governance.services import planning_assurance
+
+            if planning_assurance.can_triage(request.user, demand):
+                # Waiting is an explicit outcome, not a silent abandonment of the page.
+                heading_links = [
+                    *heading_links,
+                    {
+                        "url": reverse("management:planning-value-command", args=[demand.pk, "queue"]),
+                        "label": _("Wait for the next needs collection"),
+                        "text": _("Wait for the next needs collection"),
+                    },
+                ]
         # Suggest the unit's next free code; codes are unique per campaign and unit.
         taken = set(
             m.PlanningNeed.objects.filter(campaign__in=campaigns, unit=demand.unit).values_list(
@@ -775,6 +800,12 @@ def command(request, pk, operation):
             }
             if operation == "triage":
                 planning_assurance.triage(request.user, demand, **form.cleaned_data)
+            elif operation == "queue":
+                from governance.services import planning_assurance
+
+                planning_assurance.triage(
+                    request.user, demand, "DEFERRED", form.cleaned_data["reason"]
+                )
             elif operation == "review":
                 services.review_result(request.user, demand, **form.cleaned_data)
             else:

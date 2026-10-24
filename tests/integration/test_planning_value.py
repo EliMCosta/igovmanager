@@ -74,6 +74,20 @@ def test_need_identity_and_solution_survive_plan_adoption(planning_case):
     assert value.adopt_demand(actor, item, campaign, "IGNORED").pk == adopted.pk
 
 
+def test_demand_can_wait_for_the_next_collection_instead_of_a_dead_end(client, planning_case):
+    actor, _, _, _, original, _, _ = planning_case
+    item = demand(actor, original.unit)
+    client.force_login(actor)
+    queue = reverse("management:planning-value-command", args=[item.pk, "queue"])
+    assert "Wait for the next needs collection" in client.get(queue).content.decode()
+    response = client.post(queue, {"reason": "No collection is open yet."})
+    assert response.status_code == 302
+    item.refresh_from_db()
+    assert (item.state, item.triage) == ("OPEN", "DEFERRED")
+    detail = client.get(reverse("management:planning-value-detail", args=["needs", item.pk])).content.decode()
+    assert "returns to triage when a needs collection" in detail
+
+
 def test_demand_and_adopted_need_link_to_each_other(client, planning_case):
     actor, _, cycle, foundation, original, _, _ = planning_case
     item = demand(actor, original.unit)

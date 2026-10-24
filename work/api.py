@@ -516,14 +516,9 @@ class TaskViewSet(viewsets.ModelViewSet):
         url_path=r"attachments/(?P<attachment_pk>[0-9a-f-]+)/download",
     )
     def attachment_download(self, request, pk=None, attachment_pk=None):
+        # As on the task page: reading evidence follows read access to the task itself;
+        # exporting a collection of tasks is a separate capability.
         task = self.get_object()
-        if not has_action_capability(
-            request.user,
-            CapabilityCode.TASKS_MANAGE,
-            "export",
-            unit_id=str(task.unit_id or ""),
-        ):
-            raise PermissionDenied
         attachment = TaskAttachment.objects.filter(
             pk=attachment_pk, task=task, removed_at__isnull=True
         ).first()

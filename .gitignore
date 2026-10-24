@@ -22,3 +22,4 @@ locale/**/*.mo
 
 /artifacts/
 deploy/testbed/testbed.env
+output/

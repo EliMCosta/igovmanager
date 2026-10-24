@@ -25,6 +25,7 @@
 {% include "management/_workflow_next_action.html" with steps=workflow_steps %}
 {# The renewal flow is a step of the next action while the renewal is live: it sits beside it, not after the comments. #}
 {% if renewal_flow_first %}<div class="mb-4">{% flow_panel "contract-renewal" contract %}</div>{% endif %}
+{% if previous_renewal_addendum %}<div class="ui-alert ui-alert-info mb-4" role="status">{% blocktranslate with sequence=previous_renewal_addendum.sequence end=contract.current_end_date|date:"SHORT_DATE_FORMAT" %}Previous renewal cycle completed: addendum {{ sequence }} extended this contract to {{ end }}. No renewal decision is recorded yet for the next cycle.{% endblocktranslate %}</div>{% endif %}
 {% if close_warnings and is_expired %}
 <div class="ui-alert ui-alert-warning" role="status">
   <strong>{% translate "Before closing:" %}</strong>

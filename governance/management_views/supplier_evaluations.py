@@ -63,6 +63,14 @@ from work.project_services import lock_graph
 
 SUPPLIER_EVALUATION_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,)
 
+# Fiscal follow-up of a contract is a different grant from evaluating its supplier:
+# say which one is missing instead of leaving a bare denial to be guessed at.
+SUPPLIER_EVALUATION_DENIED = gettext_lazy(
+    "Creating or changing a supplier evaluation requires the supplier evaluation "
+    "management role in the unit. Contract inspection alone does not grant it; "
+    "ask a contracts manager to record the evaluation or to assign an evaluator."
+)
+
 
 SUPPLIER_EVALUATION_REVIEW_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,)
 
@@ -303,11 +311,11 @@ def _check_editable(evaluation, user) -> None:
         raise PermissionDenied(gettext("Only the assigned evaluator can change the evaluation."))
 
 
-@capabilities_required(*SUPPLIER_EVALUATION_ROLES)
+@capabilities_required(*SUPPLIER_EVALUATION_ROLES, message=SUPPLIER_EVALUATION_DENIED)
 def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
     action = "update" if pk else "create"
     if not any(has_action_capability(request.user, role, action) for role in SUPPLIER_EVALUATION_ROLES):
-        raise PermissionDenied
+        raise PermissionDenied(SUPPLIER_EVALUATION_DENIED)
     evaluation = get_object_or_404(SupplierEvaluation, pk=pk) if pk else None
     if evaluation:
         _check_action_unit(

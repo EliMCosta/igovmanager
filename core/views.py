@@ -249,6 +249,25 @@ def _api_error(request: HttpRequest, status: int, detail: str) -> HttpResponse |
     return JsonResponse({"error": payload}, status=status)
 
 
+def _forbidden_context(request: HttpRequest, exception=None) -> dict:
+    """Use an explicit denial kind; translated messages cannot identify the failed rule."""
+    import re
+
+    from django.urls import NoReverseMatch, reverse
+
+    reason = str(exception) if exception else ""
+    kind = getattr(exception, "denied_kind", "access")
+    if kind == "access" and "/suppliers/assessments/" in request.path:
+        kind = "role"
+    related_url = ""
+    if match := re.search(r"/manage/portfolio/contracts/([0-9a-f-]{36})/", request.path):
+        try:
+            related_url = reverse("management:contract-detail", args=[match.group(1)])
+        except NoReverseMatch:
+            related_url = ""
+    return {"reason": reason, "denied_kind": kind, "related_url": related_url}
+
+
 def error_403(request: HttpRequest, exception=None) -> HttpResponse:
     from core.module_access import ModuleDisabled
 
@@ -258,10 +277,10 @@ def error_403(request: HttpRequest, exception=None) -> HttpResponse:
         return response
     if isinstance(exception, ModuleDisabled):
         return render(request, "management/module_disabled.html", {"message": str(exception)}, status=403)
-    reason = str(exception) if exception else ""
+    context = _forbidden_context(request, exception)
     if request.path.startswith("/manage/") and request.user.is_authenticated:
-        return render(request, "management/forbidden.html", {"reason": reason}, status=403)
-    return render(request, "403.html", {"reason": reason}, status=403)
+        return render(request, "management/forbidden.html", context, status=403)
+    return render(request, "403.html", context, status=403)
 
 
 def error_404(request: HttpRequest, exception=None) -> HttpResponse:

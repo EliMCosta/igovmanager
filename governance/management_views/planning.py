@@ -3028,6 +3028,48 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
     form.fields[target_field].queryset = monitoring_targets(
         period, kind, request.user, editable_only=True, action=permission_action
     )
+    if kind == "risk" and item is None and not form.is_bound:
+        # In a risk's planning journey (or with its corporate risk preselected), only plan risks
+        # that correspond to it are offered: defaulting to an unrelated plan risk would record
+        # the follow-up against the wrong object. With none, the field says where coverage is made.
+        # Submitted choices are explicit: keep the authorized targets above when the posted
+        # corporate risk differs from the context retained in the form's URL.
+        journey = getattr(request, "grc_journey", None)
+        source_id = (journey or {}).get("pk") or request.GET.get("linked_risk")
+        try:
+            source = form.fields["linked_risk"].queryset.filter(pk=source_id).first() if source_id else None
+        except ValidationError:
+            source = None
+        if source is not None:
+            corresponding = (
+                form.fields[target_field]
+                .queryset.filter(
+                    Q(linked_risk=source)
+                    | Q(action__governance_risks=source)
+                    | Q(updates__linked_risk=source)
+                )
+                .distinct()
+            )
+            if request.GET.get("target"):
+                # A coverage path chose this plan risk on purpose: do not silently present it as
+                # corresponding when it is not; saving the update is what links the two risks.
+                try:
+                    chosen = form.fields[target_field].queryset.filter(pk=request.GET["target"]).first()
+                except ValidationError:
+                    chosen = None
+                if chosen is not None and not corresponding.filter(pk=chosen.pk).exists():
+                    form.fields[target_field].help_text = gettext(
+                        "This plan risk is not linked to %(code)s yet. Saving this update links "
+                        "them: only do so if %(plan)s really covers %(code)s."
+                    ) % {"code": source.code, "plan": chosen}
+            else:
+                form.fields[target_field].queryset = corresponding
+                if not corresponding.exists():
+                    form.fields[target_field].help_text = gettext(
+                        "No plan risk in this revision corresponds to %(code)s yet. "
+                        "Add an action for it, or link it through a plan risk, from the risk's "
+                        "planning coverage."
+                    ) % {"code": source.code}
     if item is not None:
         form.fields[target_field].disabled = True
     if request.method == "POST" and form.is_valid():

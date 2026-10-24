@@ -72,6 +72,42 @@ def test_organization_and_decision_detail_respect_scope(client, unit, other_unit
 
 
 @pytest.mark.django_db
+def test_decision_detail_names_its_demands_and_their_own_states(client, unit, user_factory):
+    from governance import models as m
+
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    body = GovernanceBody.objects.create(
+        code="CGOV-DEMAND", name="Governance Committee", unit=unit, mandate="Direct.", chair=manager
+    )
+    decision = GovernanceDecision.objects.create(
+        reference="DEC-DEMAND",
+        title="Improve access reviews",
+        unit=unit,
+        decision_body=body,
+        decided_on=timezone.localdate(),
+        decision="Review accesses monthly.",
+        rationale="Reduce improper access.",
+        owner=manager,
+        status=DecisionStatus.IMPLEMENTED,
+    )
+    m.PlanningDemand.objects.create(
+        unit=unit,
+        owner=manager,
+        requester=manager,
+        title="Monthly access review routine",
+        category="SERVICE",
+        description="Review accesses",
+        justification="Decision DEC-DEMAND",
+        expected_outcome="Improper accesses revoked",
+        source_decision=decision,
+    )
+    client.force_login(manager)
+    page = client.get(reverse("management:decision-detail", args=[decision.pk])).content.decode()
+    assert "Demands from this decision" in page
+    assert "Monthly access review routine" in page and "Awaiting triage" in page
+
+
+@pytest.mark.django_db
 def test_rasci_is_scoped_hashed_immutable_and_copied(client, unit, other_unit, user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     consulted = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)

@@ -6071,6 +6071,13 @@ def plan_revision_defaults(plan, *, start_date=None):
             )
         }
         values["next_review"] = source.next_review
+        # A copied revision keeps the source's personnel and budget items, so a declaration
+        # that there are none would contradict the copy and block its submission: drop it here,
+        # at the copy, instead of leaving the conflict for whoever submits the revision.
+        if PlanningPersonnelAction.objects.filter(plan_revision=source).exists():
+            values["no_personnel_reason"] = ""
+        if PlanningBudgetItem.objects.filter(plan_revision=source).exists():
+            values["no_budget_reason"] = ""
         # An in-force tactical revision may still follow a superseded strategy (tactical_holds): its successor
         # follows the one in force.
         if plan.kind == ICTPlanKind.TACTICAL and (
@@ -6378,8 +6385,17 @@ def clone_annual_cycle(
                 introduction=predecessor.introduction,
                 terms_and_abbreviations=predecessor.terms_and_abbreviations,
                 narrative_visibility=predecessor.narrative_visibility,
-                no_personnel_reason=predecessor.no_personnel_reason,
-                no_budget_reason=predecessor.no_budget_reason,
+                # As in plan_revision_defaults: cloned items repeal the absence declarations.
+                no_personnel_reason=(
+                    ""
+                    if PlanningPersonnelAction.objects.filter(plan_revision=predecessor).exists()
+                    else predecessor.no_personnel_reason
+                ),
+                no_budget_reason=(
+                    ""
+                    if PlanningBudgetItem.objects.filter(plan_revision=predecessor).exists()
+                    else predecessor.no_budget_reason
+                ),
                 created_by=actor,
             )
             _clone_plan_contents(predecessor, revision, need_by_key=need_by_key, actor=actor)

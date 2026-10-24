@@ -9,6 +9,21 @@
     <p class="page-header-description">{% if reason %}{{ reason }}{% else %}{% translate "Your profile or unit scope does not allow you to perform this operation." %}{% endif %}</p>
   </div>
 </header>
-<p>{% translate "If you need this access, contact your unit administrator." %}</p>
-<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:index' %}{% endscope_link %}">{% translate "Return to the management area" %}</a>
+<section class="panel" aria-labelledby="forbidden-next-steps">
+  <h2 class="text-base" id="forbidden-next-steps">{% translate "What to do next" %}</h2>
+  {% if denied_kind == "lifecycle" %}
+  <p>{% translate "This record is locked by its lifecycle, not by your access. Open the record to see its status; reopening it, when available, asks for a reason." %}</p>
+  {% elif denied_kind == "scope" %}
+  <p>{% translate "This record is outside the scope of your unit. Your access page lists your roles and units; ask the manager of the record's unit to act on it or to review your scope." %}</p>
+  {% elif denied_kind == "role" %}
+  <p>{% translate "This operation belongs to a different role from the one you hold. Your access page lists your roles; ask the manager named on the record to act, or an administrator to assign the role." %}</p>
+  {% else %}
+  <p>{% translate "If you need this access, contact your unit administrator." %} {% translate "Your access page lists the roles and units you already hold, which speeds up that request." %}</p>
+  {% endif %}
+  <div class="flex gap-2 flex-wrap">
+    {% if related_url %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ related_url }}{% endscope_link %}">{% translate "Open the record" %}</a>{% endif %}
+    <a class="ui-button ui-button-{% if related_url %}secondary{% else %}primary{% endif %}" href="{% scope_link %}{% url 'management:my-access' %}{% endscope_link %}">{% translate "Review my access" %}</a>
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:index' %}{% endscope_link %}">{% translate "Return to the management area" %}</a>
+  </div>
+</section>
 {% endblock %}

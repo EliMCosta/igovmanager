@@ -1364,12 +1364,14 @@ class SupplierEvaluation(TimeStampedUUIDModel):
                     {"evaluator": gettext("The evaluator has no management role in the scope of this unit.")}
                 )
         # A stored approved row is immutable and may predate the rule: completing its plan stays possible.
-        if (
-            self.action_plan
-            and not self.action_due
-            and not type(self).objects.filter(pk=self.pk, state=EvaluationState.APPROVED).exists()
-        ):
-            raise ValidationError({"action_due": gettext("An action plan needs its deadline.")})
+        # Whitespace alone is not a plan, and a deadline without a plan names no corrective action.
+        if self.action_plan.strip() and not self.action_due:
+            if not type(self).objects.filter(pk=self.pk, state=EvaluationState.APPROVED).exists():
+                raise ValidationError({"action_due": gettext("An action plan needs its deadline.")})
+        elif self.action_due and not self.action_plan.strip():
+            raise ValidationError(
+                {"action_plan": gettext("Describe the action plan, or clear its deadline.")}
+            )
         if self.state == EvaluationState.APPROVED and not self.approved_by_id:
             raise ValidationError(
                 {"approved_by": gettext("An approved evaluation must record the approval authority.")}

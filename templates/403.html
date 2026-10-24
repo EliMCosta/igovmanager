@@ -10,6 +10,7 @@
     <span class="eyebrow text-primary">{% translate "Error 403" %}</span>
     <h1>{% translate "You don't have access to this content" %}</h1>
     <p>{% if reason %}{{ reason }}{% else %}{% translate "Your profile or unit scope does not allow you to perform this operation." %}{% endif %}</p>
+    {% if denied_kind == "lifecycle" %}<p>{% translate "This record is locked by its lifecycle, not by your access. Open the record to see its status; reopening it, when available, asks for a reason." %}</p>{% elif denied_kind == "scope" %}<p>{% translate "This record is outside the scope of your unit." %}</p>{% endif %}
     <div class="error-page-actions">
       {% if request.user.is_authenticated %}<a class="ui-button ui-button-primary" href="{% url 'management:index' %}">{% translate "Return to the management area" %}</a>{% else %}<a class="ui-button ui-button-primary" href="{% url 'login' %}">{% translate "Sign in" %}</a>{% endif %}
       <a class="ui-button ui-button-secondary" href="{% url 'public:home' %}">{% translate "Go to the public portal" %}</a>

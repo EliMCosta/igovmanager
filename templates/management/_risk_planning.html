@@ -11,6 +11,11 @@
   {% elif risk_planning.state != 'AUTHORIZED' and not risk_planning.closed %}
   <p>{% translate "Link this risk to an authorized planning action to start treatment." %}</p>
   {% endif %}
+  {% if not risk_planning.new and not risk_planning.closed and not risk_planning.accepted %}<ol class="workflow-stepper" aria-label="{% translate "Planning coverage stages" %}">
+    <li{% if risk_planning.coverage_state == 'UNLINKED' %} class="is-current" aria-current="step"{% else %} class="is-complete"{% endif %}><span class="workflow-step-number" aria-hidden="true">1</span><span class="workflow-step-label">{% translate "Link a plan action" %}</span></li>
+    <li{% if risk_planning.coverage_state == 'UNAUTHORIZED' %} class="is-current" aria-current="step"{% elif risk_planning.coverage_state == 'AUTHORIZED' %} class="is-complete"{% endif %}><span class="workflow-step-number" aria-hidden="true">2</span><span class="workflow-step-label">{% translate "Authorize in the plan" %}</span></li>
+    <li{% if risk_planning.coverage_state == 'AUTHORIZED' and risk.status != 'TREATING' and risk.status != 'MONITORING' %} class="is-current" aria-current="step"{% elif risk.status == 'TREATING' or risk.status == 'MONITORING' %} class="is-complete"{% endif %}><span class="workflow-step-number" aria-hidden="true">3</span><span class="workflow-step-label">{% translate "Start treatment" %}</span></li>
+  </ol>{% endif %}
   {% if risk_planning.paths %}
   <ul>
     {% for path in risk_planning.paths %}<li>{% if path.url %}{% module_link path.url %}<a href="{% scope_link %}{{ path.url }}{% endscope_link %}">{{ path }}</a>{% endmodule_link %}{% else %}{{ path }}{% endif %}</li>{% endfor %}

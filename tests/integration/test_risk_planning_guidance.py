@@ -212,6 +212,146 @@ def test_planning_paths_offer_open_period_and_registered_demand(planning_case, c
     assert demand_url in _urls(planning_paths(manager, risk=risk))
 
 
+def test_monitoring_update_in_a_risk_journey_offers_only_corresponding_plan_risks(planning_case, client):
+    manager, approver, _, _, need, revision, action = planning_case
+    risk = create_risk(need.unit, manager)
+    approve(revision, manager, approver)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    planned = action.plan_risks.get()
+    client.force_login(manager)
+    create_url = reverse("management:planning-monitoring-update-create", args=[period.pk, "risk"])
+
+    # Entering the follow-up from this risk must not default to an unrelated plan risk.
+    form = client.get(create_url, {"grc_risk": risk.pk}).context["form"]
+    assert planned.pk not in form.fields["risk"].queryset.values_list("pk", flat=True)
+    assert "No plan risk in this revision corresponds" in form.fields["risk"].help_text
+
+    # A coverage path that chose the plan risk on purpose may still link them, with the warning shown.
+    form = client.get(create_url, {"target": planned.pk, "linked_risk": risk.pk}).context["form"]
+    assert planned.pk in form.fields["risk"].queryset.values_list("pk", flat=True)
+    assert "only do so if" in form.fields["risk"].help_text
+
+
+@pytest.mark.parametrize("parameter", ["grc_risk", "linked_risk"])
+def test_monitoring_keeps_risks_linked_in_an_earlier_period(planning_case, client, parameter):
+    manager, approver, _, _, need, revision, action = planning_case
+    risk = create_risk(need.unit, manager)
+    approve(revision, manager, approver)
+    first, following, *_ = revision.monitoring_periods.order_by("period_start")
+    planned = action.plan_risks.get()
+    m.PlanningRiskUpdate.objects.create(
+        risk=planned,
+        linked_risk=risk,
+        updated_by=manager,
+        period=first,
+        status="OPEN",
+        probability=2,
+        impact=2,
+        narrative="Linked during the previous monitoring period.",
+    )
+    assert coverage(risk, manager)["state"] == "AUTHORIZED"
+    client.force_login(manager)
+    url = reverse("management:planning-monitoring-update-create", args=[following.pk, "risk"])
+    response = client.get(url, {parameter: risk.pk})
+    assert response.status_code == 200
+    assert planned.pk in response.context["form"].fields["risk"].queryset.values_list("pk", flat=True)
+
+
+@pytest.mark.parametrize("method,chosen_target", [("get", False), ("get", True), ("post", True)])
+def test_monitoring_guidance_does_not_disclose_an_out_of_scope_risk(
+    planning_case, client, other_unit, user_factory, method, chosen_target
+):
+    from urllib.parse import urlencode
+
+    from core.models import RoleAssignment
+
+    manager, approver, cycle, _, need, revision, action = planning_case
+    approve(revision, manager, approver)
+    outsider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit)
+    hidden = create_risk(other_unit, outsider, code="PRIVATE-OTHER-UNIT", title="Private risk title")
+    reader = user_factory(role=Role.GOVERNANCE_MANAGER, unit=need.unit)
+    monitor_role = AccessRole.objects.create(code="MONITOR_WITH_LOCAL_RISKS", name="Monitor the cycle")
+    monitor_role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                *granular_codes_for_capability(CapabilityCode.PLANNING_MONITOR),
+                "governance.planning.create",
+            }
+        )
+    )
+    RoleAssignment.objects.create(user=reader, role=monitor_role)
+    cases.add_team_member(cycle, reader)
+    client.force_login(reader)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    url = reverse("management:planning-monitoring-update-create", args=[period.pk, "risk"])
+    baseline = client.get(url).context["form"]
+    targets = set(baseline.fields["risk"].queryset.values_list("pk", flat=True))
+    assert action.plan_risks.get().pk in targets
+    assert not baseline.fields["linked_risk"].queryset.filter(pk=hidden.pk).exists()
+    # UUIDs without separators and an invalid POST must keep the same authorization boundary.
+    query = {"linked_risk": hidden.pk.hex if method == "post" else hidden.pk}
+    if chosen_target:
+        query["target"] = action.plan_risks.get().pk
+    payload = (
+        {
+            "risk": action.plan_risks.get().pk,
+            "linked_risk": hidden.pk,
+            "status": "OPEN",
+            "probability": 2,
+            "impact": 2,
+            "narrative": "A forged risk association must be refused.",
+        }
+        if method == "post"
+        else {}
+    )
+    response = getattr(client, method)(url + "?" + urlencode(query), payload)
+    assert response.status_code == 200
+    form = response.context["form"]
+    assert set(form.fields["risk"].queryset.values_list("pk", flat=True)) == targets
+    if method == "post":
+        assert "linked_risk" in form.errors
+    else:
+        assert not form["linked_risk"].value()
+    assert hidden.code not in response.content.decode()
+    assert hidden.title not in response.content.decode()
+    assert not m.PlanningRiskUpdate.objects.filter(linked_risk=hidden).exists()
+
+
+@pytest.mark.parametrize("parameter", [None, "linked_risk", "grc_risk"])
+@pytest.mark.parametrize("already_linked", [False, True])
+def test_monitoring_accepts_explicit_authorized_choices_despite_old_url_context(
+    planning_case, client, parameter, already_linked
+):
+    from urllib.parse import urlencode
+
+    manager, approver, _, _, need, revision, action = planning_case
+    initial_risk = create_risk(need.unit, manager, code="URL-CONTEXT")
+    selected_risk = create_risk(need.unit, manager, code="SELECTED-RISK")
+    planned = action.plan_risks.get()
+    if already_linked:
+        planned.linked_risk = selected_risk
+        planned.save()
+    approve(revision, manager, approver)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    client.force_login(manager)
+    url = reverse("management:planning-monitoring-update-create", args=[period.pk, "risk"])
+    if parameter:
+        url += "?" + urlencode({parameter: initial_risk.pk})
+    response = client.post(
+        url,
+        {
+            "risk": planned.pk,
+            "linked_risk": selected_risk.pk,
+            "status": "OPEN",
+            "probability": 2,
+            "impact": 2,
+            "narrative": "Explicitly selected this plan risk and corporate risk for follow-up.",
+        },
+    )
+    assert response.status_code == 302
+    assert m.PlanningRiskUpdate.objects.get(period=period, risk=planned).linked_risk_id == selected_risk.pk
+
+
 def test_planning_content_prefill_keeps_only_visible_choices(planning_case, client):
     import uuid
 

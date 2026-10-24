@@ -1978,6 +1978,73 @@ def add_attachment(*, actor, task: Task, upload, comment: TaskComment | None = N
 
 
 @transaction.atomic
+def share_attachment(*, actor, attachment: TaskAttachment, target_task: Task) -> TaskAttachment:
+    """Copy evidence the actor may read into another task they may attach to, with provenance.
+
+    The copy is a new attachment on the target (its own file, hash and audit trail), so the
+    recipient reads it under the target task's access rules without opening the source task.
+    Sharing never grants access to the source task itself.
+    """
+    from django.core.files.base import ContentFile
+
+    lock_graph()
+    attachment = (
+        TaskAttachment.objects.select_for_update()
+        .select_related("task", "uploaded_by")
+        .get(pk=attachment.pk)
+    )
+    source = attachment.task
+    _require_task_access(actor, source)
+    if attachment.removed_at or not attachment.file:
+        raise ValidationError(gettext("This attachment is no longer available."))
+    target = Task.objects.select_for_update().get(pk=target_task.pk)
+    if target.pk == source.pk:
+        raise ValidationError(gettext("Choose a different task to share this evidence with."))
+    _require_task_access(actor, target)
+    with attachment.file.open("rb") as stored:
+        content = stored.read()
+    shared = add_attachment(
+        actor=actor,
+        task=target,
+        upload=ContentFile(content, name=attachment.original_name),
+    )
+    if shared.sha256 != attachment.sha256:
+        raise ValidationError(gettext("The shared copy does not match the original evidence."))
+    comment = add_comment(
+        actor=actor,
+        task=target,
+        body=gettext(
+            "Evidence shared from task \"%(source)s\" by %(person)s: %(name)s (SHA-256 %(hash)s). "
+            "The copy attached to this comment is identical to the original; sharing it grants no "
+            "access to the source task."
+        )
+        % {
+            "source": _task_message(source),
+            "person": person_label(actor),
+            "name": attachment.original_name,
+            "hash": attachment.sha256,
+        },
+    )
+    shared.comment = comment
+    shared.save(update_fields=["comment", "updated_at"])
+    if target.assignee_id and target.assignee_id != actor.pk:
+        _notify(
+            target.assignee,
+            key=f"work:task:{target.pk}:shared-evidence:{shared.pk}",
+            title=gettext_lazy("Evidence shared with your task"),
+            message=format_lazy(
+                gettext_lazy("{value0} shared {value1} from another task."),
+                value0=person_label(actor),
+                value1=attachment.original_name,
+            ),
+            link=_task_link(target),
+            actor=actor,
+            about=target,
+        )
+    return shared
+
+
+@transaction.atomic
 def remove_attachment(*, actor, attachment: TaskAttachment) -> TaskAttachment:
     lock_graph()
     attachment = TaskAttachment.objects.select_for_update().select_related("task").get(pk=attachment.pk)

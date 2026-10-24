@@ -742,6 +742,183 @@ def test_comment_attachment_is_private_audited_and_immutable_after_close(
         remove_attachment(actor=actor, attachment=attachment)
 
 
+@pytest.mark.parametrize(
+    "case,status",
+    [
+        ("assignee", 200),
+        ("closed", 200),
+        ("follower", 200),
+        ("unrelated_reader", 403),
+        ("wrong_scope", 403),
+        ("unrelated_exporter", 403),
+        ("foreign_attachment", 404),
+        ("removed", 404),
+        ("anonymous", 302),
+    ],
+)
+@pytest.mark.django_db
+def test_task_evidence_download_follows_task_read_access(
+    client, settings, tmp_path, unit, other_unit, user_factory, case, status
+):
+    from core.models import AuditEvent, RoleAssignment
+    from core.permissions import has_action_capability
+
+    settings.MEDIA_ROOT = tmp_path
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    grant_work_management(manager)
+    reader = user_factory(role=None)
+    role = AccessRole.objects.create(code="TASK_EVIDENCE_READER", name="Task evidence reader")
+    codes = {"management.tasks.read"}
+    if case == "unrelated_exporter":
+        codes.add("management.tasks.export")
+    if case == "closed":
+        codes.add("management.tasks.execute")
+    role.capabilities.add(*Capability.objects.filter(pk__in=codes))
+    assignment = RoleAssignment.objects.create(user=reader, role=role, unit=unit)
+    task = create_task(
+        actor=manager,
+        title="Independent review evidence",
+        unit=unit,
+        assignee=manager if case in {"follower", "unrelated_reader", "unrelated_exporter"} else reader,
+    )
+    if case == "follower":
+        TaskFollower.objects.create(task=task, user=reader)
+    content = b"Evidence shared with the assigned reviewer.\n"
+    attachment = add_attachment(
+        actor=manager,
+        task=task,
+        upload=SimpleUploadedFile("evidence.txt", content, content_type="text/plain"),
+    )
+    if case == "closed":
+        plan_execution(task=task)
+        transition_task(actor=reader, task=task, action="done")
+    if case == "wrong_scope":
+        assignment.unit = other_unit
+        assignment.save()
+    if case == "removed":
+        remove_attachment(actor=manager, attachment=attachment)
+    if case == "foreign_attachment":
+        task = create_task(actor=manager, title="Another review", unit=unit, assignee=reader)
+    assert has_action_capability(reader, CapabilityCode.TASKS_MANAGE, "export", unit_id=str(unit.pk)) == (
+        case == "unrelated_exporter"
+    )
+    if case != "anonymous":
+        client.force_login(reader)
+    downloads = AuditEvent.objects.filter(action="DOWNLOAD", object_id=str(attachment.pk))
+    before = downloads.count()
+    response = client.get(reverse("management:task-attachment-download", args=[task.pk, attachment.pk]))
+    assert response.status_code == status
+    if status == 200:
+        assert b"".join(response.streaming_content) == content
+        assert response["Cache-Control"] == "private, no-store"
+        assert response["X-Content-Type-Options"] == "nosniff"
+        assert response["Content-Disposition"].startswith("attachment;")
+        event = downloads.get(actor=reader)
+        assert event.metadata["task_id"] == str(task.pk)
+        assert event.metadata["sha256"] == hashlib.sha256(content).hexdigest()
+        assert downloads.count() == before + 1
+    else:
+        assert downloads.count() == before
+
+
+@pytest.mark.parametrize("closed_source", [False, True])
+@pytest.mark.django_db
+def test_shared_evidence_reaches_reviewer_task_with_provenance_and_api_download(
+    client, settings, tmp_path, unit, user_factory, closed_source
+):
+    from core.models import RoleAssignment
+    from work.models import TaskAttachment
+
+    settings.MEDIA_ROOT = tmp_path
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    grant_work_management(manager)
+    reviewer = user_factory(role=None)
+    role = AccessRole.objects.create(code="SHARED_EVIDENCE_REVIEWER", name="Evidence reviewer")
+    role.capabilities.add(
+        *Capability.objects.filter(pk__in={"management.tasks.read", "management.tasks.execute"})
+    )
+    RoleAssignment.objects.create(user=reviewer, role=role, unit=unit)
+    source = create_task(actor=manager, title="Executor evidence", unit=unit, assignee=manager)
+    target = create_task(actor=manager, title="Independent review", unit=unit, assignee=reviewer)
+    content = b"Inventory evidence for independent review.\n"
+    attachment = add_attachment(
+        actor=manager,
+        task=source,
+        upload=SimpleUploadedFile("inventory.txt", content, content_type="text/plain"),
+    )
+
+    if closed_source:
+        plan_execution(task=source)
+        transition_task(actor=manager, task=source, action="done")
+    client.force_login(manager)
+    page = client.get(reverse("management:task-detail", args=[source.pk]))
+    assert target.pk in {candidate.pk for candidate in page.context["share_target_tasks"]}
+    share_url = reverse("management:task-attachment-share", args=[source.pk, attachment.pk])
+    assert share_url in page.content.decode()
+    response = client.post(share_url, {"target_task": target.pk})
+    assert response.status_code == 302
+    shared = TaskAttachment.objects.get(task=target)
+
+    assert shared.task_id == target.pk
+    assert shared.sha256 == attachment.sha256 == hashlib.sha256(content).hexdigest()
+    assert shared.comment.task_id == target.pk
+    assert attachment.sha256 in shared.comment.body
+    assert "Executor evidence" in shared.comment.body
+    assert TaskAttachment.objects.filter(task=target).count() == 1
+    # The reviewer reads the copy under their own task, through the API, without export rights.
+    client.force_login(reviewer)
+    response = client.get(f"/api/v1/tasks/{target.pk}/attachments/{shared.pk}/download/")
+    assert response.status_code == 200
+    assert b"".join(response.streaming_content) == content
+    page = client.get(reverse("management:task-detail", args=[target.pk]))
+    assert page.status_code == 200
+    assert "inventory.txt" in page.content.decode()
+
+
+@pytest.mark.django_db
+def test_evidence_sharing_needs_only_read_access_to_the_completed_source(
+    client, settings, tmp_path, unit, other_unit, user_factory
+):
+    from core.models import RoleAssignment
+    from core.permissions import has_action_capability
+    from work.models import TaskAttachment
+
+    settings.MEDIA_ROOT = tmp_path
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    grant_work_management(manager)
+    sender = user_factory(role=None)
+    read_role = AccessRole.objects.create(code="SHARE_SOURCE_READER", name="Read source evidence")
+    read_role.capabilities.add(Capability.objects.get(pk="management.tasks.read"))
+    RoleAssignment.objects.create(user=sender, role=read_role, unit=unit)
+    write_role = AccessRole.objects.create(code="SHARE_TARGET_WRITER", name="Attach to target")
+    write_role.capabilities.add(
+        *Capability.objects.filter(pk__in={"management.tasks.read", "management.tasks.create"})
+    )
+    RoleAssignment.objects.create(user=sender, role=write_role, unit=other_unit)
+    source = create_task(actor=manager, title="Completed delivery", unit=unit, assignee=manager)
+    target = create_task(actor=manager, title="Review delivery", unit=other_unit, assignee=sender)
+    TaskFollower.objects.create(task=source, user=sender)
+    attachment = add_attachment(
+        actor=manager,
+        task=source,
+        upload=SimpleUploadedFile("delivery.txt", b"Delivery evidence.", content_type="text/plain"),
+    )
+    plan_execution(task=source)
+    transition_task(actor=manager, task=source, action="done")
+    assert not has_action_capability(sender, CapabilityCode.TASKS_MANAGE, "create", unit_id=str(unit.pk))
+    client.force_login(sender)
+    response = client.get(reverse("management:task-detail", args=[source.pk]))
+    assert target.pk in {candidate.pk for candidate in response.context["share_target_tasks"]}
+    share_url = reverse("management:task-attachment-share", args=[source.pk, attachment.pk])
+    assert share_url in response.content.decode()
+    assert client.post(share_url, {"target_task": target.pk}).status_code == 302
+    assert TaskAttachment.objects.get(task=target).sha256 == attachment.sha256
+    source.refresh_from_db()
+    attachment.refresh_from_db()
+    assert source.status == TaskStatus.DONE
+    assert source.attachments.count() == 1 and attachment.removed_at is None
+
+
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
 def test_comment_locks_the_task_graph_before_the_task(unit, user_factory):

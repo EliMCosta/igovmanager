@@ -1195,6 +1195,8 @@ def risk_control_posture(risk: GovernanceRisk, user=None) -> dict:
             "exposure": risk_exposure_posture(risk),
             "control_count": 0,
             "evaluated_count": 0,
+            "origin_evaluated_count": 0,
+            "suspended_count": 0,
             "result_counts": _empty_result_counts(),
             "weighted_result_totals": _empty_result_counts(),
             "untested_count": 0,
@@ -1219,6 +1221,8 @@ def risk_control_posture(risk: GovernanceRisk, user=None) -> dict:
     overdue_count = 0
     exception_count = 0
     evaluated_count = 0
+    origin_evaluated_count = 0
+    suspended_count = 0
     today = timezone.localdate()
     for control in controls:
         row = rows.get(control.pk)
@@ -1228,10 +1232,16 @@ def risk_control_posture(risk: GovernanceRisk, user=None) -> dict:
         elif row and row["exception"]:
             result = "EXCEPTION"
             exception_count += 1
+            if row["assessment"]:
+                # Assessed where the control originates, but the local exception suspends its
+                # effective result here: the two facts are reported apart, not as "untested".
+                origin_evaluated_count += 1
+                suspended_count += 1
         elif row and row["assessment"]:
             assessment = row["assessment"]
             result = assessment.result
             evaluated_count += 1
+            origin_evaluated_count += 1
             if assessment.actual_maturity is not None:
                 current_maturity.append(assessment.actual_maturity)
             if row["target_maturity"] is not None:
@@ -1250,6 +1260,8 @@ def risk_control_posture(risk: GovernanceRisk, user=None) -> dict:
         "exposure": risk_exposure_posture(risk),
         "control_count": len(controls),
         "evaluated_count": evaluated_count,
+        "origin_evaluated_count": origin_evaluated_count,
+        "suspended_count": suspended_count,
         "result_counts": result_counts,
         "weighted_result_totals": weighted_result_totals,
         "untested_count": result_counts["UNTESTED"],

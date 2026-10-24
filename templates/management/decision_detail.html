@@ -99,6 +99,11 @@
       </dl>
     </section>
     {% endif %}
+    {% if related_demands %}<section class="panel">
+      <h2>{% translate "Demands from this decision" %}</h2>
+      <p class="text-sm text-muted">{% translate "Implementing this decision does not by itself satisfy a demand: each demand keeps its own routing and outcome verification." %}</p>
+      {% for demand in related_demands %}<p>{% module_link "management:planning-value-detail" %}<a href="{% scope_link %}{% url 'management:planning-value-detail' 'needs' demand.pk %}{% endscope_link %}">{{ demand.title }}</a>{% endmodule_link %} · {{ demand.get_state_display }} · {{ demand.get_triage_display }}</p>{% endfor %}
+    </section>{% endif %}
     {% record_discussion "decision" decision %}
   </div>
 </div>

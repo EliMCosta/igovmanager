@@ -95,6 +95,12 @@ def completion_note_required(task) -> bool:
     return bool(getattr(adapter, "completion_note_required", False))
 
 
+def completion_form_offered(task) -> bool:
+    """Whether finishing shows the note-and-evidence form (required, or merely offered)."""
+    adapter = get_adapter(task.source_type) if task.source_type else None
+    return completion_note_required(task) or bool(getattr(adapter, "completion_form_offered", False))
+
+
 def require_completion_note(task, justification: str) -> None:
     if completion_note_required(task) and not justification.strip():
         raise ValidationError(gettext("Describe what was done to finish this action."))

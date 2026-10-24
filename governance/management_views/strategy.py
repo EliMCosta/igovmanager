@@ -437,15 +437,21 @@ def decision_detail(request: HttpRequest, pk) -> HttpResponse:
         ),
         pk=pk,
     )
+    from governance.services import planning_value
     from governance.services.planning_value import can_refer_decision
 
     can_edit = _can_edit_decision(request.user, decision)
+    # Each object keeps its own state: implementing the decision does not satisfy its demand.
+    related_demands = (
+        planning_value.visible_demands(request.user).filter(source_decision=decision).order_by("-created_at")
+    )
     return render(
         request,
         "management/decision_detail.html",
         {
             "decision": decision,
             "can_edit": can_edit,
+            "related_demands": related_demands,
             "can_propose_need": can_refer_decision(request.user, decision),
             "next_action": decision_next_action(decision, can_act=can_edit),
             "workflow_steps": DECISION_STEPS,

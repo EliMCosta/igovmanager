@@ -6,7 +6,7 @@ from decimal import Decimal
 from django import forms
 from django.contrib.auth import get_user_model
 from django.urls import reverse
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import get_language, gettext, gettext_lazy
 
 from core.forms import label_blank_choice, picker_label
 from core.models import AccessRole, Capability, CapabilityCode, OrganizationUnit
@@ -71,6 +71,7 @@ class StyledFormMixin:
             if isinstance(field.widget, forms.DateInput) and field.widget.input_type in {"text", "date"}:
                 field.widget.input_type = "date"
                 field.widget.format = "%Y-%m-%d"
+                field.widget.attrs.setdefault("lang", get_language())
             if isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs.setdefault("class", "ui-choice")
             elif isinstance(field.widget, (forms.Select, forms.SelectMultiple)):

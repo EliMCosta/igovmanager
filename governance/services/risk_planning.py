@@ -690,6 +690,7 @@ def coverage(risk, actor):
     )
     return {
         "state": state,
+        "coverage_state": state,
         "regularizing": regularizing,
         "label": labels[state],
         "request_url": reverse("management:risk-planning-request", args=[risk.pk])

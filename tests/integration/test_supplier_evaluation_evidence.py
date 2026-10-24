@@ -168,6 +168,15 @@ def test_evaluation_api_takes_only_the_suppliers_of_the_evaluator_units(client, 
     assert SupplierEvaluation.objects.get().supplier == acme
 
 
+def test_contract_inspector_is_told_which_role_evaluating_a_supplier_takes(client, unit, user_factory):
+    fiscal = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    client.force_login(fiscal)
+    response = client.get(reverse("management:supplier-evaluation-create"))
+    assert response.status_code == 403
+    page = response.content.decode()
+    assert "supplier evaluation" in page and "What to do next" in page and "Review my access" in page
+
+
 def test_evaluation_form_explains_contracts_the_evaluator_cannot_read(client, unit, user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     acme = Supplier.objects.create(legal_name="Acme")
@@ -783,6 +792,25 @@ def test_an_action_plan_needs_its_deadline(client, unit, user_factory):
     assert not SupplierEvaluation.objects.exists()
 
     assert client.post(url, {**data, "action_due": "2026-12-01"}).status_code == 302
+
+
+def test_whitespace_is_not_an_action_plan_and_a_deadline_needs_a_plan(client, unit, user_factory):
+    evaluator = _evaluator_in(user_factory, unit)
+    supplier = Supplier.objects.create(legal_name="Acme")
+    client.force_login(evaluator)
+    url = reverse("management:supplier-evaluation-create")
+    base = _form_data(evaluator, supplier=str(supplier.pk), unit=str(unit.pk))
+
+    # A deadline with only a recommendation in the findings is not a corrective action plan.
+    response = client.post(url, {**base, "action_plan": "", "action_due": "2026-12-01"})
+    assert response.status_code == 200
+    assert "action_due" in response.context["form"].errors
+    assert not SupplierEvaluation.objects.exists()
+
+    # Whitespace typed as a plan does not trigger the deadline either, and is not stored.
+    response = client.post(url, {**base, "action_plan": "   "})
+    assert response.status_code == 302
+    assert SupplierEvaluation.objects.get().action_plan == ""
 
 
 def test_saving_a_returned_evaluation_does_not_claim_it_is_a_draft(client, unit, user_factory):

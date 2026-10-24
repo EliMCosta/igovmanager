@@ -100,6 +100,23 @@ def test_reworded_source_messages_keep_their_translations(language):
             assert translation.gettext(message) != message
 
 
+@pytest.mark.parametrize("language,word", [("pt-br", "exce"), ("es", "excep")])
+@pytest.mark.parametrize("count", [1, 2])
+def test_suspended_risk_control_count_is_translated(language, word, count):
+    from django.utils import translation
+
+    singular = (
+        "%(count)s control assessed at origin, with its effective result suspended by a local exception"
+    )
+    plural = (
+        "%(count)s controls assessed at origin, with their effective results suspended by local exceptions"
+    )
+    with translation.override(language):
+        rendered = translation.ngettext(singular, plural, count) % {"count": count}
+    assert word in rendered
+    assert str(count) in rendered and "assessed at origin" not in rendered
+
+
 def test_spanish_report_actions_describe_preview_and_success():
     from django.utils import translation
 

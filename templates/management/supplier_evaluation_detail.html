@@ -83,6 +83,10 @@
             {% if evaluation.reviewer %}{{ evaluation.reviewer.get_full_name|default:evaluation.reviewer.username }}{% else %}—{% endif %}
           </dd>
         </div>
+        {% if evaluation.approved_by %}<div>
+          <dt>{% translate "Approved by" %}</dt>
+          <dd>{{ evaluation.approved_by.get_full_name|default:evaluation.approved_by.username }} · {{ evaluation.approved_at|date:"SHORT_DATE_FORMAT" }}</dd>
+        </div>{% endif %}
         {% if evaluation.contract %}<div>
           <dt>{% translate "Contract" %}</dt>
           <dd>{% if contract_readable %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' evaluation.contract_id %}{% endscope_link %}">{{ evaluation.contract.display_number|record_code }}</a>{% endmodule_link %}{% else %}{{ evaluation.contract.display_number|record_code }}{% endif %}</dd>

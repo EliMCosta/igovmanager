@@ -802,6 +802,8 @@ class StyledModelForm(FieldlessErrorsMixin, forms.ModelForm):
             if isinstance(field.widget, forms.DateInput) and field.widget.input_type in {"text", "date"}:
                 field.widget.input_type = "date"
                 field.widget.format = "%Y-%m-%d"
+                # The native picker follows the control's language, not the browser's UI locale.
+                field.widget.attrs.setdefault("lang", get_language())
             if isinstance(field.widget, forms.Textarea) and str(field.widget.attrs.get("rows")) == "10":
                 field.widget.attrs["rows"] = 4
             if isinstance(field.widget, (forms.CheckboxSelectMultiple, forms.RadioSelect)):
@@ -3503,8 +3505,16 @@ class ContinuityExerciseCompletionForm(StyledModelForm):
 
 class SupplierEvaluationForm(StyledModelForm):
     field_labels = {"action_due": gettext_lazy("Action plan deadline")}
-    # The contract's model help already says it is optional; the generic description would repeat it.
-    field_descriptions = {"contract": ""}
+    # The deadline only becomes mandatory while an action plan is written (app.js marks it live).
+    field_presentation = {"action_due": {"required_when": "action_plan"}}
+    field_descriptions = {
+        "action_plan": gettext_lazy(
+            "Fill this only when the findings require a corrective action plan; "
+            "recommendations without a corrective action belong in the findings."
+        ),
+        # The contract's model help already says it is optional; the generic description repeats it.
+        "contract": "",
+    }
     layout_sections = (
         {
             "title": gettext_lazy("Evaluation"),
@@ -3555,6 +3565,15 @@ class SupplierEvaluationForm(StyledModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        # Whitespace is not an action plan: it must not trigger its deadline either.
+        for name in ("findings", "action_plan"):
+            if isinstance(cleaned.get(name), str):
+                cleaned[name] = cleaned[name].strip()
+        if cleaned.get("action_due") and not cleaned.get("action_plan"):
+            self.add_error(
+                "action_due",
+                gettext("Describe the action plan, or clear its deadline."),
+            )
         contract = cleaned.get("contract")
         if contract is not None:
             cleaned["supplier"] = cleaned.get("supplier") or contract.supplier

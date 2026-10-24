@@ -25,6 +25,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
+from core.exceptions import LifecyclePermissionDenied
 from core.forms import person_label
 from core.list_filters import (
     apply_sort,
@@ -246,7 +247,33 @@ def _require_open(contract) -> None:
     try:
         ensure_contract_open(contract)
     except ValidationError as exc:
-        raise PermissionDenied(exc.messages[0]) from exc
+        raise LifecyclePermissionDenied(exc.messages[0]) from exc
+
+
+def _previous_renewal_addendum(contract):
+    """Name the addendum that increased the current term, preserving later value-only changes."""
+    if contract.renewal_decision != ContractRenewalDecision.UNDECIDED or not contract.current_end_date:
+        return None
+    # Match Contract.recalculate's term ordering, including undated instruments.
+    dated = sorted(
+        (item for item in contract.instruments.all() if item.end_date),
+        key=lambda item: (
+            item.instrument_type == InstrumentType.ADDENDUM,
+            item.sequence,
+            item.signed_at or item.start_date or date.min,
+            item.created_at,
+        ),
+    )
+    previous_end = renewal = None
+    for item in dated:
+        if (
+            item.instrument_type == InstrumentType.ADDENDUM
+            and previous_end is not None
+            and item.end_date > previous_end
+        ):
+            renewal = item
+        previous_end = item.end_date
+    return renewal if renewal and renewal.end_date == contract.current_end_date else None
 
 
 def _lot_for_contract(request: HttpRequest):
@@ -483,6 +510,9 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "renewal_undecided": contract.renewal_state == RenewalState.RENEWING
             and contract.renewal_decision != ContractRenewalDecision.RENEW
             and running_run("contract-renewal", contract.pk) is None,
+            # An addendum already extended this term and reset the decision for the next cycle:
+            # say so, lest "not decided" read as if the last renewal had been lost.
+            "previous_renewal_addendum": _previous_renewal_addendum(contract),
             # Not renewing: the renewal flow does not apply (R5-FIN-04).
             "renewal_declined": contract.renewal_decision
             in {ContractRenewalDecision.NEW_PROCUREMENT, ContractRenewalDecision.WILL_NOT_RENEW},
@@ -514,6 +544,12 @@ def contract_edit(request: HttpRequest, pk) -> HttpResponse:
         "update",
         CapabilityCode.CONTRACTS_MANAGE,
     )
+    if contract.is_closed and request.method != "POST":
+        # A lifecycle lock, not missing access: send the manager to the read-only record,
+        # where reopening with a reason is offered, instead of a bare 403.
+        # A POST keeps the refusal (and its rollback) the service rule gives it.
+        messages.warning(request, gettext("A closed contract is read-only; reopen it to make changes."))
+        return redirect("management:contract-detail", pk=contract.pk)
     _require_open(contract)
     with transaction.atomic():
         if request.method == "POST":

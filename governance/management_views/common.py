@@ -147,13 +147,13 @@ def _workflow_actions(
     }
 
 
-def _access_required(check, codes, *, unit_id=None):
+def _access_required(check, codes, *, unit_id=None, message=None):
     def decorator(view):
         @login_required
         @wraps(view)
         def wrapped(request, *args, **kwargs):
             if not check(request.user, *codes, unit_id=unit_id):
-                raise PermissionDenied
+                raise PermissionDenied(message) if message else PermissionDenied
             return view(request, *args, **kwargs)
 
         return wrapped
@@ -161,12 +161,13 @@ def _access_required(check, codes, *, unit_id=None):
     return decorator
 
 
-def capabilities_required(*capabilities: str, action: str = "read"):
+def capabilities_required(*capabilities: str, action: str = "read", message=None):
     return _access_required(
         lambda user, *codes, unit_id=None: any(
             has_action_capability(user, code, action, unit_id=unit_id) for code in codes
         ),
         capabilities,
+        message=message,
     )
 
 
