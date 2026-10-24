@@ -428,9 +428,9 @@
     "core/positions.py#save_position": "7b8c4b49b53f4fc789a343a929525169c272d62b4ac952d8a7bb35e9a3ce5f2b",
     "core/positions.py#sync_position_roles": "9948a329f84d04a814db2dcebb5f6054eeda35d64401431bf7ba9bc67577b392",
     "core/sod.py#assignment_conflicts": "0b85debd166722af08df62603e08bec0b5559d9a19650bf285c3e2a1d12ec3d7",
-    "governance/management_views/settings.py": "7211f6f3c04a5a8b0883eb03dabcce9d3e07608b5a48a6914bc1a7e8a461335b",
+    "governance/management_views/settings.py": "e7737b147bacffb8de70baad792c3699e38dd60264fd93223efcd5a07c3832cc",
     "governance/management_views/settings.py#role_assignment_delete": "2365d9501f6d74356d1a5119481a6fc9908159c62093d6f7db6bdc1e978ebe68",
-    "governance/management_views/settings.py#role_assignment_edit": "afd132d2efdbed1a58b9f34fc7ca23f28dc0bc863b16bb48e596270c4ae7c433",
+    "governance/management_views/settings.py#role_assignment_edit": "f16dea8c13594c9763b9851d86093ec19de086b518d27ac2df80f49341d2e72b",
     "governance/management_views/settings.py#segregation_rule_delete": "ae51713711ad0943829fb145062a1df9ccb8e7fe6cd8b310241725126293a026",
     "governance/management_views/settings.py#segregation_rule_edit": "d160e286e3751b483bd9f53ad760cee444eef94d57911c4d1b0cb9f604fd08c1",
     "governance/management_views/settings.py#user_detail": "ee6a74f3c99ebee4d3dbae959dda3ff0b44b14e0a2ff34dd6f9325427d650d81"

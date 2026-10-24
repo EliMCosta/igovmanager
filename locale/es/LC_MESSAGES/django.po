@@ -72965,3 +72965,20 @@ msgstr "Excepción vencida; sin efecto"
 
 msgid "Exception approved; baseline is not active"
 msgstr "Excepción aprobada; base no activa"
+
+msgid "Enter the end of the organizational plan's validity period."
+msgstr "Indique el fin de la vigencia del plan organizacional."
+
+msgid "Choose exactly one target. Institutional objectives require the strategic level and organizational scope, without a unit."
+msgstr "Seleccione exactamente un objeto. Los objetivos organizacionales requieren nivel estratégico y alcance organizacional, sin unidad."
+
+msgid "Organizational objectives require the strategic level. Choose another target or change the level."
+msgstr "Los objetivos organizacionales requieren nivel estratégico. Seleccione otro objeto o cambie el nivel."
+
+#, python-format
+msgid "Unit of the selected target: %(unit)s. The indicator must use this unit."
+msgstr "Unidad del objeto seleccionado: %(unit)s. El indicador debe usar esta unidad."
+
+#, python-format
+msgid "Incompatible links removed: %(items)s. Select needs and goals of the chosen solution."
+msgstr "Vínculos incompatibles eliminados: %(items)s. Seleccione necesidades y metas de la solución elegida."

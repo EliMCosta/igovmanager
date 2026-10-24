@@ -22,3 +22,37 @@ def join_change_board(unit, *users):
     )
     board.members.add(*users)
     return board
+
+
+def indicator(unit, owner, **values):
+    from decimal import Decimal
+
+    from governance.models import (
+        IndicatorDirection,
+        IndicatorPeriodicity,
+        PerformanceIndicator,
+        ReferenceValueKind,
+        Service,
+        ServiceType,
+    )
+
+    service = Service.objects.create(
+        name="Portal", service_type=ServiceType.BUSINESS, description="Service", unit=unit
+    )
+    return PerformanceIndicator.objects.create(
+        code="AVAIL",
+        name="Availability",
+        description="Monthly availability.",
+        unit=unit,
+        owner=owner,
+        service=service,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
+        unit_of_measure=reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("99.9000"),
+        warning_value=Decimal("99.5000"),
+        periodicity=IndicatorPeriodicity.MONTHLY,
+        calculation_method="Available hours divided by planned hours.",
+        **values,
+    )

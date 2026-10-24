@@ -12,6 +12,7 @@ from django.template.loader import render_to_string
 from django.test import RequestFactory
 from django.urls import resolve
 
+from compliance.models import ComplianceProgram, EvidenceArtifact
 from tests.support.paths import REPO_ROOT as REPO_ROOT
 from work.forms import TaskAssignmentForm
 
@@ -51,8 +52,11 @@ def action_pages():
         severity="INFO",
         read_at=None,
     )
-    evidence = SimpleNamespace(
-        pk=key, title="External audit report", url="https://example.org/evidence", file=None
+    evidence = EvidenceArtifact(
+        pk=key,
+        title="External audit report",
+        url="https://example.org/evidence",
+        program=ComplianceProgram(code="AUDIT", name="Audit"),
     )
     rule = SimpleNamespace(
         pk=key,

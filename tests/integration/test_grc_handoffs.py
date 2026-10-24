@@ -719,7 +719,8 @@ def test_finding_response_page_names_the_preparer_and_labels_the_first_version(c
     client.force_login(owner)
     url = reverse("compliance:finding-detail", args=[finding.pk])
     first = html.unescape(client.get(url).content.decode())
-    assert "Submit response</button>" in first and "Submit new version" not in first
+    assert "Submit to second-line review</button>" in first
+    assert "Submit new response revision</button>" not in first
 
     submit_finding_response(finding, owner, response_text="Answer")
     page = html.unescape(client.get(url).content.decode())

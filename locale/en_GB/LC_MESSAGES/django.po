@@ -8,3 +8,20 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Enter the end of the organizational plan's validity period."
+msgstr "Enter the end of the organizational plan's validity period."
+
+msgid "Choose exactly one target. Institutional objectives require the strategic level and organizational scope, without a unit."
+msgstr "Choose exactly one target. Institutional objectives require the strategic level and organizational scope, without a unit."
+
+msgid "Organizational objectives require the strategic level. Choose another target or change the level."
+msgstr "Organizational objectives require the strategic level. Choose another target or change the level."
+
+#, python-format
+msgid "Unit of the selected target: %(unit)s. The indicator must use this unit."
+msgstr "Unit of the selected target: %(unit)s. The indicator must use this unit."
+
+#, python-format
+msgid "Incompatible links removed: %(items)s. Select needs and goals of the chosen solution."
+msgstr "Incompatible links removed: %(items)s. Select needs and goals of the chosen solution."

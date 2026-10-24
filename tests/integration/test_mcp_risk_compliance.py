@@ -14,6 +14,7 @@ from core.management.commands.verify_audit import verify_chain
 from core.models import AuditEvent, Role
 from governance.services import institutional_risks
 from tests.support.access_tokens import mcp_key, rpc
+from tests.support.access_tokens import tool_request as tool_request
 from tests.support.compliance import catalog_factory as catalog_factory
 from tests.support.institutional_grc import grc_case as _fixture_grc_case
 from tests.support.work import grant_work_management
@@ -23,21 +24,6 @@ pytestmark = pytest.mark.django_db
 grc_case = _fixture_grc_case
 
 BASE = "management/compliance/"
-
-
-def tool_request(client, raw, method, path, data=None):
-    arguments = {"path": path}
-    if method != "GET":
-        arguments.update(method=method, data=data or {})
-    response = rpc(
-        client, raw, "tools/call", {"name": "get" if method == "GET" else "write", "arguments": arguments}
-    )
-    assert response.status_code == 200
-    result = response.json()["result"]
-    status, _, body = result["content"][0]["text"].partition("\n")
-    status = int(status.removeprefix("HTTP "))
-    assert result["isError"] == (status >= 400)
-    return status, json.loads(body)
 
 
 @pytest.fixture

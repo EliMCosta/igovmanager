@@ -1,11 +1,10 @@
 """A service error keyed to a field the form does not offer is shown on the form, not a 500."""
 
-from types import SimpleNamespace
-
 import pytest
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 
+from compliance.models import ComplianceFinding, ComplianceProgram
 from compliance.review_views import DispositionForm
 from governance.forms import PlanningDecisionForm
 from governance.management_views.process_instances import StartForm
@@ -25,7 +24,7 @@ pytestmark = pytest.mark.django_db
         (StartForm, {}),
         (
             DispositionForm,
-            {"actor": AnonymousUser(), "finding": SimpleNamespace(program=SimpleNamespace(unit_id=None))},
+            {"actor": AnonymousUser(), "finding": ComplianceFinding(program=ComplianceProgram())},
         ),
     ],
 )

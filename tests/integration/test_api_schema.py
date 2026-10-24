@@ -22,6 +22,10 @@ def test_schema_has_distinct_domain_components_and_complete_project_review_types
     assert set(components["RiskProgram"]["properties"]) == {"id", "code", "name"}
     assert "current_baseline" in components["Program"]["properties"]
     assert "period_start" in components["GRCReport"]["properties"]
+    assert components["FindingFollowup"]["properties"]["response"] == {
+        "$ref": "#/components/schemas/FindingFollowupResponseEnum"
+    }
+    assert components["FindingFollowupResponseEnum"]["enum"] == ["not_required", "sent", "pending"]
     assert "campaign" in components["Report"]["properties"]
     assert components["ScheduleBaseline"]["properties"]["snapshot"]["type"] == "object"
 

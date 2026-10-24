@@ -1007,11 +1007,15 @@ def test_commitment_form_offers_neither_discarded_baselines_nor_archived_program
     )
     BaselineRevision.objects.filter(pk=discarded.pk).update(state="SUPERSEDED")
     archived = BaselineRevision.objects.create(
-        program=ComplianceProgram.objects.create(code="ARCHIVED-PROG", name="Archived", status="ARCHIVED"),
+        program=ComplianceProgram.objects.create(code="ARCHIVED-PROG", name="Archived"),
         release=baseline.release,
         revision=1,
         created_by=manager,
     )
+    # The historical baseline exists before its program becomes read-only.
+    from compliance.services.programs import archive_program
+
+    archive_program(archived.program, manager, reason="Retired program")
     client.force_login(manager)
     form = client.get(
         reverse("management:planning-content-create", args=["commitment", revision.pk])

@@ -16,11 +16,8 @@ from governance.models import (
     ContinuityExercise,
     ContinuityPlan,
     ExerciseOutcome,
-    IndicatorDirection,
     IndicatorMeasurement,
-    IndicatorPeriodicity,
     MeasurementState,
-    PerformanceIndicator,
     ReferenceValueKind,
     Service,
     ServiceImprovement,
@@ -34,6 +31,7 @@ from governance.services.oversight import (
     submit_measurement,
 )
 from tests.support.client import refused_post
+from tests.support.governance_oversight import indicator as _indicator
 from tests.support.governance_oversight import reference
 from tests.support.planning_helpers import plan_execution
 from work.models import TERMINAL_TASK_STATUSES, Task, TaskStatus
@@ -46,29 +44,6 @@ pytestmark = pytest.mark.django_db
 def _last_month():
     end = timezone.localdate().replace(day=1) - timedelta(days=1)
     return end.replace(day=1), end
-
-
-def _indicator(unit, owner, **values):
-    service = Service.objects.create(
-        name="Portal", service_type=ServiceType.BUSINESS, description="Service", unit=unit
-    )
-    return PerformanceIndicator.objects.create(
-        code="AVAIL",
-        name="Availability",
-        description="Monthly availability.",
-        unit=unit,
-        owner=owner,
-        service=service,
-        management_level="OPERATIONAL",
-        nature="OUTPUT",
-        unit_of_measure=reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
-        direction=IndicatorDirection.AT_LEAST,
-        target_value=Decimal("99.9000"),
-        warning_value=Decimal("99.5000"),
-        periodicity=IndicatorPeriodicity.MONTHLY,
-        calculation_method="Available hours divided by planned hours.",
-        **values,
-    )
 
 
 def _approved(indicator, measurer, approver, value, start, end, **values):

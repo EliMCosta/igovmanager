@@ -66,7 +66,7 @@ def test_followup_requires_risk_decision_and_verification(client, catalog_factor
     from compliance.services.dashboard import pending_finding_followups, with_finding_status
     from compliance.services.followup import finding_followup
     from compliance.services.reports import _csv_content, build_report_snapshot
-    from tests.integration.test_compliance_finding_verification import _later_assessment
+    from tests.support.compliance_campaigns import later_assessment as _later_assessment
     from tests.support.risk_governance import create_risk
 
     manager, campaign, first = running_campaign(catalog_factory, user_factory, unit)
@@ -145,7 +145,7 @@ def test_legacy_approval_remains_usable_but_cannot_be_reused(catalog_factory, us
 def test_verification_work_is_idempotent_and_closes_only_after_retest(catalog_factory, user_factory, unit):
     from compliance.models import ComplianceFinding, FindingDisposition
     from compliance.services.followup import reconcile_verification_tasks
-    from tests.integration.test_compliance_finding_verification import _later_assessment
+    from tests.support.compliance_campaigns import later_assessment as _later_assessment
     from tests.support.risk_governance import create_risk
     from work.models import Task
 
@@ -320,7 +320,7 @@ def test_reuse_waits_for_context_change_and_rejects_stale_source(catalog_factory
 
     from compliance.services.procedures import approved_procedure, reuse_procedure
     from compliance.services.programs import create_next_baseline
-    from tests.integration.test_compliance_archival import wait_for_database_lock
+    from tests.support.lock_order import wait_for_database_lock
 
     manager, campaign, _ = running_campaign(catalog_factory, user_factory, unit)
     original = campaign.baseline.controls.get().tests.get()
@@ -354,8 +354,7 @@ def test_reuse_waits_for_context_change_and_rejects_stale_source(catalog_factory
 def test_journey_rest_mcp_and_openapi_agree(client, catalog_factory, user_factory, unit):
     from drf_spectacular.generators import SchemaGenerator
 
-    from tests.integration.test_mcp_risk_compliance import tool_request
-    from tests.support.access_tokens import mcp_key
+    from tests.support.access_tokens import mcp_key, tool_request
 
     manager, campaign, _ = running_campaign(catalog_factory, user_factory, unit)
     client.force_login(manager)
@@ -439,7 +438,7 @@ def test_campaign_and_recurrence_serialize_without_duplicate_work(catalog_factor
 
     from compliance.models import CLOSED_ASSESSMENT_STATES, ControlAssessment
     from compliance.services.workflow import cancel_campaign, schedule_compliance_work, start_campaign
-    from tests.integration.test_compliance_archival import wait_for_database_lock
+    from tests.support.lock_order import wait_for_database_lock
 
     manager, campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
     cancel_campaign(campaign, manager, reason="Prepare race test")

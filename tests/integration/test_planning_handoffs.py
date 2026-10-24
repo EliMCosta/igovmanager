@@ -482,9 +482,14 @@ def test_opening_a_collection_no_one_else_can_contribute_to_says_no_one_was_told
     manager.save(update_fields=["password"])
     client.force_login(manager)
 
-    response = client.post(
-        reverse("management:planning-foundation-action", args=[foundation.pk, "open-campaign"]), follow=True
-    )
+    url = reverse("management:planning-foundation-action", args=[foundation.pk, "open-campaign"])
+    refused = client.post(url, follow=True)
+    assert "explicitly confirm opening with the planning manager only" in refused.text
+    foundation.need_campaign.refresh_from_db()
+    assert foundation.need_campaign.state == PlanningNeedCampaignState.DRAFT
+    response = client.post(url, {"confirm_manager_only": "1"}, follow=True)
+    foundation.need_campaign.refresh_from_db()
+    assert foundation.need_campaign.state == PlanningNeedCampaignState.OPEN
 
     # The coordinator is the only contributor: the message no longer claims anyone was told (R4-PLAN-06).
     assert (

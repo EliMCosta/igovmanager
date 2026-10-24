@@ -1376,8 +1376,11 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
         form.fields["contributing_goals"].queryset = planning_solutions.related(
             request.user, PlanningGoal
         ).filter(plan_revision__in=[parent.pk, parent.strategic_plan_revision_id])
+        solution_choices = form.solution_choices()
         selected_solution = (
-            request.POST.get("solution") or initial.get("solution") or (item.solution_id if item else None)
+            request.POST.get("solution")
+            if form.is_bound
+            else initial.get("solution") or (item.solution_id if item else None)
         )
         if selected_solution:
             try:
@@ -1423,6 +1426,8 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
                         )
                         if len(goals) == 1:
                             form.initial["goal"] = goals[0].pk
+        for name, choices in solution_choices.items():
+            form.fields[name].widget.choices = choices
     suggest_content_defaults(form, parent, request.user)
     if model in {PlanningAction, PlanningGoal}:
         from governance.services.planning import resource_limits_apply

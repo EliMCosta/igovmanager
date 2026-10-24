@@ -214,11 +214,11 @@ def test_compliance_programs_expose_the_persistent_local_navigation():
 
     assert 'aria-label="Navigation for Compliance"' in body
     assert (
-        f'class="active" aria-current="page" href="{reverse("compliance:program-list")}">Programs</a>'
+        f'class="active" aria-current="page" href="{reverse("compliance:program-list")}">Prepare</a>'
     ) in body
 
     local = body.split('aria-label="Navigation for Compliance"', 1)[1].split("</nav>", 1)[0]
-    assert "Overview" not in local
+    assert f'href="{reverse("compliance:dashboard")}">Overview</a>' in local
 
 
 @pytest.mark.parametrize("route", ["test-revisions", "finding-disposition"])
@@ -235,7 +235,7 @@ def test_compliance_review_forms_keep_local_selection_and_parent_breadcrumbs(rou
     label, destination = (
         ("Programs and baselines", "compliance:program-list")
         if route == "test-revisions"
-        else ("Findings", "compliance:finding-list")
+        else ("Correct and verify", "compliance:finding-list")
     )
     desktop = body.index('<div class="module-navigation-desktop">')
     mobile = body.index('<details class="module-navigation-mobile">', desktop)
@@ -274,17 +274,17 @@ def test_compliance_separates_audits_and_results_into_focused_groups(route_name,
     end = body.index('<details class="module-navigation-mobile">', start)
     desktop = body[start:end]
 
-    assert ">Audit</a>" in desktop
-    assert desktop.count(">Findings</a>") == 1
+    assert ">External audits</a>" in desktop
+    assert desktop.count(">Correct and verify</a>") == 1
     assert desktop.count('class="module-navigation-row') == 1
     assert "module-navigation-secondary" not in body
     mobile = body[end : body.index("</details>", end)]
-    assert "<summary>Compliance: Findings</summary>" in compact_html(mobile)
+    assert "<summary>Compliance: Correct and verify</summary>" in compact_html(mobile)
     assert "In this section" not in mobile
     for navigation in (desktop, mobile):
         assert navigation.count('aria-current="page"') == 1
         assert (
-            f'class="active" aria-current="page" href="{reverse("compliance:finding-list")}">Findings</a>'
+            f'class="active" aria-current="page" href="{reverse("compliance:finding-list")}">Correct and verify</a>'
         ) in navigation
     for label in ("Exports", "Audits", "Audit reports"):
         assert f">{label}</a>" not in desktop

@@ -5,33 +5,14 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
 
-from compliance.models import ComplianceFinding, ControlAssessment, FindingDisposition
+from compliance.models import ComplianceFinding, FindingDisposition
 from compliance.services.findings import finding_verifications
-from compliance.services.workflow import start_campaign
 from tests.support import compliance as compliance_cases
+from tests.support.compliance_campaigns import later_assessment as _later_assessment
 from tests.support.compliance_campaigns import running_campaign
 
 catalog_factory = compliance_cases.catalog_factory
 pytestmark = pytest.mark.django_db
-
-
-def _later_assessment(manager, first, result):
-    ControlAssessment.objects.filter(pk=first.pk).update(
-        state="APPROVED", result="NONCONFORMING", approved_at=timezone.now() - timedelta(days=1)
-    )
-    type(first.campaign).objects.filter(pk=first.campaign_id).update(status="COMPLETED")
-    today = timezone.localdate()
-    second = start_campaign(
-        program=first.campaign.program,
-        name="C2",
-        starts_on=today,
-        due_date=today + timedelta(days=5),
-        actor=manager,
-    ).assessments.get()
-    ControlAssessment.objects.filter(pk=second.pk).update(
-        state="APPROVED", result=result, approved_at=timezone.now() + timedelta(seconds=5)
-    )
-    return second
 
 
 @pytest.mark.parametrize("result,state", [("CONFORMS", "verified"), ("PARTIAL", "not_verified")])

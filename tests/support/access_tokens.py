@@ -37,3 +37,18 @@ def rpc(client, raw, method, params=None, *, message_id=1, **headers):
     return client.post(
         reverse("mcp"), json.dumps(message), content_type="application/json", **bearer(raw), **headers
     )
+
+
+def tool_request(client, raw, method, path, data=None):
+    arguments = {"path": path}
+    if method != "GET":
+        arguments.update(method=method, data=data or {})
+    response = rpc(
+        client, raw, "tools/call", {"name": "get" if method == "GET" else "write", "arguments": arguments}
+    )
+    assert response.status_code == 200
+    result = response.json()["result"]
+    status, _, body = result["content"][0]["text"].partition("\n")
+    status = int(status.removeprefix("HTTP "))
+    assert result["isError"] == (status >= 400)
+    return status, json.loads(body)

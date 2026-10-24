@@ -253,7 +253,13 @@ def test_api_routes_round_trip_without_action_collisions(name, entry):
     match = resolve(reverse(name, kwargs=kwargs))
     assert match.func.cls == entry.callback.cls
     assert match.func.actions == entry.callback.actions
-    assert match.kwargs == kwargs
+    expected = {
+        key: entry.pattern.converters[key].to_python(value)
+        if key in getattr(entry.pattern, "converters", {})
+        else value
+        for key, value in kwargs.items()
+    }
+    assert match.kwargs == expected
 
 
 @pytest.mark.parametrize(

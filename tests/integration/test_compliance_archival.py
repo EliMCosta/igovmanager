@@ -42,6 +42,7 @@ from governance.services.grc_work import close_stale
 from tests.support.client import institutional_url
 from tests.support.compliance import _passive_pdf_bytes, configured_baseline
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
+from tests.support.lock_order import wait_for_database_lock as wait_for_database_lock
 from tests.support.planning_helpers import plan_execution
 from tests.support.procedure_helpers import prepare_procedures
 from work.models import TERMINAL_TASK_STATUSES, Task, TaskStatus
@@ -447,21 +448,6 @@ def test_archive_freezes_unit_exception_and_keeps_institutional_program(catalog_
     )
     parent_program.refresh_from_db()
     assert parent_program.status == ProgramStatus.ACTIVE
-
-
-def wait_for_database_lock(pid, future):
-    import time
-
-    from django.db import connection
-
-    deadline = time.monotonic() + 15
-    while time.monotonic() < deadline and not future.done():
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT cardinality(pg_blocking_pids(%s))", [pid])
-            if cursor.fetchone()[0]:
-                return
-        time.sleep(0.01)
-    raise AssertionError("Expected an actual PostgreSQL lock wait")
 
 
 @pytest.mark.postgres

@@ -113,8 +113,11 @@ def test_pt_br_contract_terms_have_one_name_each():
     messages = _messages("locale/pt_BR/LC_MESSAGES/django.po")
     texts = [(message.id, text) for message in messages for text in _forms(message)]
     # Deduction = Glosa, Action plan = Plano de ação, Overdue = Atrasado (Vencido is expired).
-    assert not [pair for pair in texts if re.search(r"dedu[cç]", pair[1], re.I)]
-    assert not [pair for pair in texts if re.search(r"planos? de melhoria", pair[1], re.I)]
+    # Placeholder names are technical identifiers, not translated text shown to users.
+    assert not [pair for pair in texts if re.search(r"dedu[cç]", PLACEHOLDER.sub("", pair[1]), re.I)]
+    assert not [
+        pair for pair in texts if re.search(r"planos? de melhoria", PLACEHOLDER.sub("", pair[1]), re.I)
+    ]
     by_id = {message.id: message for message in messages if message.context is None}
     # Procurement = Contratação; acquisition items keep "aquisição".
     for msgid in PROCUREMENT_MSGIDS:

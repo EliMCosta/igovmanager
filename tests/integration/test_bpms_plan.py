@@ -15,6 +15,7 @@ from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions
 from tests.support.bpms import adopt, run_jobs
+from tests.support.bpms import clock as _fixture_clock
 from tests.support.project_processes import begin
 from tests.support.project_processes import world as _fixture_world
 from work import services as work
@@ -24,6 +25,7 @@ from work.project_services import WorkCalendar
 actors = _fixture_actors
 process = _fixture_process
 world = _fixture_world
+clock = _fixture_clock
 
 pytestmark = pytest.mark.django_db
 
@@ -174,21 +176,28 @@ def test_cancelling_closes_the_planned_tasks_too(actors, planned):
     assert instance.state == "TERMINATED"
 
 
-def test_a_project_instance_plans_its_steps_in_the_project(world):
+@pytest.mark.parametrize("weekday", [0, 5], ids=["working-day", "weekend"])
+def test_a_project_instance_plans_its_steps_in_the_project(world, clock, weekday):
     w = world
+    now = timezone.now()
+    clock.now = now + timedelta(days=(weekday - timezone.localdate().weekday()) % 7)
     instance = begin(w)
     assert instance.planned
     found = tasks(instance)
     calendar = WorkCalendar(w.project)
-    today = calendar.next_working(timezone.localdate())
+    today = timezone.localdate()
+    planned_start = calendar.next_working(today)
     prepare, review = found["Prepare"], found["Review"]
     for task in (prepare, review):
         assert (task.project, task.parent) == (w.project, w.delivery)
-    # Prepare, reached at once, is due in its Due in (two working days), as any step; Review lasts its planned
-    # day after Prepare's planned day.
+    # Prepare is reached now, even on a weekend: actual arrival starts its Due in.
+    # Review has not been reached; it keeps the future dates of the working-day plan.
     deadline = calendar.add(today, 2)
     assert (prepare.start_date, prepare.due_date, prepare.deadline) == (today, deadline, deadline)
-    assert (review.start_date, review.due_date) == (calendar.add(today, 1), calendar.add(today, 1))
+    assert (review.start_date, review.due_date) == (
+        calendar.add(planned_start, 1),
+        calendar.add(planned_start, 1),
+    )
     assert review.source_snapshot["planned"] and review.assignee is None  # its pool, set on arrival
     assert review.required_role_id == "BPM_TEST"
 

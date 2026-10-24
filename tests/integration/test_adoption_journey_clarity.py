@@ -50,7 +50,7 @@ def test_same_period_reviews_have_distinct_financial_choices(unit, user_factory)
 
 def test_indicator_gate_names_planner_not_measurement_owner(client, planning_case, unit):
     manager, _, _, _, _, revision, _ = planning_case
-    from tests.integration.test_indicator_continuity_clarity import _indicator
+    from tests.support.governance_oversight import indicator as _indicator
 
     indicator = _indicator(unit, manager)
     client.force_login(manager)

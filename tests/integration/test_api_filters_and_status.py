@@ -15,7 +15,8 @@ from compliance.models import (
     FindingResponseStatus,
     FindingSeverity,
 )
-from compliance.services.dashboard import FindingStatus
+from compliance.services.dashboard import FindingStatus, with_finding_status
+from compliance.services.dispositions import decide_disposition
 from core.models import Role
 from governance.models import (
     Contract,
@@ -34,12 +35,15 @@ from governance.models import (
 )
 from governance.services.planning import create_monitoring_periods, create_plan_revision
 from tests.support.access_tokens import mcp_key, rpc
+from tests.support.compliance import catalog_factory as _catalog_factory
+from tests.support.compliance_campaigns import later_assessment, running_campaign
 from tests.support.governance_oversight import reference
 from tests.support.it_processes import make_process
 from tests.support.planning_workspace import planning_case as _planning_case
 from tests.support.project_workspace import task_for
 
 planning_case = _planning_case
+catalog_factory = _catalog_factory
 pytestmark = [pytest.mark.django_db, pytest.mark.locale("en")]
 
 
@@ -146,13 +150,14 @@ def test_process_search(user_factory, unit):
 
 
 @pytest.fixture
-def findings(user_factory, unit):
+def findings(user_factory, unit, catalog_factory):
     from compliance.models import ComplianceProgram
 
     today = timezone.localdate()
     owner = user_factory(role=Role.COMPLIANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="FLT", name="Filtered program")
-    other_program = ComplianceProgram.objects.create(code="OTH", name="Other program")
+    verifier, verified_campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
+    other_program = verified_campaign.program
     risk = GovernanceRisk.objects.create(
         code="R-FLT",
         title="Data loss",
@@ -219,6 +224,15 @@ def findings(user_factory, unit):
     FindingResponse.objects.create(
         finding=closed, revision=1, response_text="R", status=FindingResponseStatus.SENT, prepared_by=owner
     )
+    # A sent external response alone cannot close follow-up: record the destination
+    # and a later approved assessment of the linked control as well.
+    assert with_finding_status(ComplianceFinding.objects.filter(pk=closed.pk)).get().finding_status == "OPEN"
+    closed.related_controls.add(assessment.program_control.control)
+    decide_disposition(
+        closed, owner, decision="KEEP", rationale="Correction verified by the later assessment"
+    )
+    assert with_finding_status(ComplianceFinding.objects.filter(pk=closed.pk)).get().finding_status == "OPEN"
+    later_assessment(verifier, assessment, "CONFORMS")
     remediating = finding(
         "F-OPEN",
         target_report=other_source,

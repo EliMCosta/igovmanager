@@ -2544,6 +2544,11 @@ class GuidingDocumentRevisionForm(StyledModelForm):
             and self.instance.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN
         )
         if self.is_institutional_plan:
+            for name in ("effective_from", "effective_to"):
+                self.fields[name].required = True
+            self.fields["effective_to"].description = gettext(
+                "Enter the end of the organizational plan's validity period."
+            )
             self.fields["approval_body"].required = True
             self.fields["approval_body"].help_text = gettext(
                 "Before submitting, define the approving body and register at least one organizational objective in this revision."
@@ -3128,8 +3133,20 @@ class RiskPolicyForm(StyledModelForm):
         return excluded
 
 
+class IndicatorTargetSelect(forms.Select):
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        if hasattr(value, "instance"):
+            option["attrs"]["data-unit-id"] = str(getattr(value.instance, "unit_id", None) or "")
+        return option
+
+
 class PerformanceIndicatorForm(StyledModelForm):
-    target_kind = forms.ChoiceField(label=gettext_lazy("What does this indicator monitor?"), required=False)
+    target_kind = forms.ChoiceField(label=gettext_lazy("What does this indicator monitor?"))
+
+    class Media:
+        js = ["js/indicator-scope.js"]
+
     TARGET_FIELDS = (
         "objective",
         "institutional_objective",
@@ -3186,7 +3203,18 @@ class PerformanceIndicatorForm(StyledModelForm):
             "fields": ("direction", "target_value", "warning_value", "weight"),
         },
     )
-    field_presentation = {"code": {"size": "medium"}, "name": {"size": "wide"}}
+    field_presentation = {
+        "code": {"size": "medium"},
+        "name": {"size": "wide"},
+        **{name: {"required_when": f"target_kind={name}"} for name in TARGET_FIELDS},
+        "unit": {
+            "required_when": " ".join(
+                f"target_kind={name}"
+                for name in TARGET_FIELDS
+                if name not in {"objective", "institutional_objective"}
+            )
+        },
+    }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -3195,8 +3223,22 @@ class PerformanceIndicatorForm(StyledModelForm):
             (name, self.fields[name].label) for name in self.TARGET_FIELDS
         ]
         self.fields["target_kind"].help_text = gettext(
-            "Choose exactly one target. Institutional objectives use organizational scope, without a unit."
+            "Choose exactly one target. Institutional objectives require the strategic level and organizational scope, without a unit."
         )
+        self.fields["target_kind"].widget.attrs.update(
+            {
+                "data-level-message": gettext(
+                    "Organizational objectives require the strategic level. Choose another target or change the level."
+                ),
+                "data-unit-message": gettext(
+                    "Unit of the selected target: %(unit)s. The indicator must use this unit."
+                ),
+            }
+        )
+        for name in self.TARGET_FIELDS:
+            field = self.fields[name]
+            field.widget = IndicatorTargetSelect(attrs=field.widget.attrs)
+            field.widget.choices = field.choices
         if not self.is_bound:
             selected = [
                 name
@@ -3214,6 +3256,31 @@ class PerformanceIndicatorForm(StyledModelForm):
             )
             + " institutional_objective:unit"
         )
+
+    def _update_errors(self, errors):
+        # Keep model/API validation unchanged, but point form errors at the visible controls.
+        mappings = {
+            gettext("Indicator and linked objects shall belong to the same unit."): "unit",
+            gettext("Organizational indicators should be linked to a global objective."): "unit",
+            gettext(
+                "Organizational target indicators should have a strategic management level."
+            ): "management_level",
+        }
+        if hasattr(errors, "error_dict"):
+            remaining = []
+            for error in errors.error_dict.get(NON_FIELD_ERRORS, []):
+                name = mappings.get(str(error.message))
+                if name:
+                    errors.error_dict.setdefault(name, []).append(error)
+                else:
+                    remaining.append(error)
+            if remaining:
+                errors.error_dict[NON_FIELD_ERRORS] = remaining
+            else:
+                errors.error_dict.pop(NON_FIELD_ERRORS, None)
+            if "target_kind" in self.errors:
+                errors.error_dict.pop("objective", None)
+        super()._update_errors(errors)
 
     class Meta:
         model = PerformanceIndicator

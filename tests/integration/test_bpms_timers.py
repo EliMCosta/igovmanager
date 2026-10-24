@@ -444,11 +444,13 @@ def rearm(deployment, live_at, next_due):
     ],
 )
 def test_a_timer_start_counts_from_going_live_unless_it_has_a_date(
-    actors, process, clock, client, kind, value, relative
+    actors, process, clock, client, monkeypatch, kind, value, relative
 ):
     """Approved, then adopted three hours later: a duration or a cycle without a start date counts from the
     adoption; a date stays. The process page shows when it starts next once it is live."""
     clock.now = timezone.now()
+    # Browser policy and Django's session store must observe the same simulated time.
+    monkeypatch.setattr("core.sessions.time", lambda: timezone.now().timestamp())
     xml = definitions(
         chain(element("startEvent", "SE-0501", timer("SE-0501", kind, value)), ("endEvent", "EE-0502"))
     )
@@ -463,7 +465,12 @@ def test_a_timer_start_counts_from_going_live_unless_it_has_a_date(
     trigger.refresh_from_db()
     assert trigger.next_due == (deployment.adopted_at + timedelta(hours=1) if relative else armed)
     assert deployment.adopted_at == clock.now
-    page = client.get(url).content.decode()
+    expired = client.get(url)
+    assert expired.status_code == 302 and "/account/login/" in expired.url
+    client.force_login(actors[0])
+    response = client.get(url)
+    assert response.status_code == 200
+    page = response.content.decode()
     assert f"next start {date_format(timezone.localtime(trigger.next_due), 'SHORT_DATETIME_FORMAT')}" in page
 
 

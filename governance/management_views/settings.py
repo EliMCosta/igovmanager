@@ -1126,7 +1126,8 @@ def role_assignment_edit(request: HttpRequest, pk=None) -> HttpResponse:
     # "Add assignment" on a user's page arrives with ?user=<pk>: start from that person.
     user_id = "" if assignment else request.GET.get("user", "")
     user_id = user_id if user_id.isascii() and user_id.isdigit() else ""
-    form = RoleAssignmentForm(request.POST or None, instance=assignment, initial={"user": user_id or None})
+    initial = {"user": user_id} if not assignment and user_id else {}
+    form = RoleAssignmentForm(request.POST or None, instance=assignment, initial=initial)
     if request.method == "POST" and form.is_valid():
         _require_config_action(
             request,

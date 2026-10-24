@@ -1,3 +1,5 @@
+import json
+
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
@@ -44,6 +46,31 @@ class PlanningActionForm(StyledModelForm):
 
     class Media:
         js = ["js/action-alignment.js"]
+
+    def solution_choices(self):
+        """Render scoped alternatives for switching; POST querysets still validate membership."""
+        names = ("needs", "goal", "contributing_goals")
+        choices = {name: list(self.fields[name].choices) for name in names}
+        solutions = self.fields["solution"].queryset
+        allowed = {str(pk): {name: [] for name in names} for pk in solutions.values_list("pk", flat=True)}
+        for name in names:
+            for pk, solution_id in (
+                self.fields[name].queryset.filter(solutions__in=solutions).values_list("pk", "solutions__pk")
+            ):
+                allowed[str(solution_id)][name].append(str(pk))
+        self.fields["solution"].widget.attrs.update(
+            {
+                "data-solution-choices": json.dumps(allowed),
+                "data-cleared": _(
+                    "Incompatible links removed: %(items)s. Select needs and goals of the chosen solution."
+                ),
+            }
+        )
+        for name in names:
+            self.fields[name].error_messages["invalid_choice"] = _(
+                "Select needs and goals belonging to the action's solution."
+            )
+        return choices
 
     def configure_alignment(self):
         levels = (

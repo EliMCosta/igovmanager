@@ -236,3 +236,18 @@ def commits_while_waiting_for_the_graph(action, *modules):
             stack.enter_context(mock.patch(f"{module}.lock_graph", lock_graph, create=True))
         yield
     assert not pending, "The block never requested the task-graph lock."
+
+
+def wait_for_database_lock(pid, future):
+    import time
+
+    from django.db import connection
+
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline and not future.done():
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT cardinality(pg_blocking_pids(%s))", [pid])
+            if cursor.fetchone()[0]:
+                return
+        time.sleep(0.01)
+    raise AssertionError("Expected an actual PostgreSQL lock wait")

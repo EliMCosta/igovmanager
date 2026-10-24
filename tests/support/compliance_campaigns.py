@@ -26,3 +26,24 @@ def running_campaign(catalog_factory, user_factory, unit):
         program=program, name="C1", starts_on=today, due_date=today + timedelta(days=5), actor=manager
     )
     return manager, campaign, campaign.assessments.get()
+
+
+def later_assessment(manager, first, result):
+    from compliance.models import ControlAssessment
+
+    ControlAssessment.objects.filter(pk=first.pk).update(
+        state="APPROVED", result="NONCONFORMING", approved_at=timezone.now() - timedelta(days=1)
+    )
+    type(first.campaign).objects.filter(pk=first.campaign_id).update(status="COMPLETED")
+    today = timezone.localdate()
+    second = start_campaign(
+        program=first.campaign.program,
+        name="C2",
+        starts_on=today,
+        due_date=today + timedelta(days=5),
+        actor=manager,
+    ).assessments.get()
+    ControlAssessment.objects.filter(pk=second.pk).update(
+        state="APPROVED", result=result, approved_at=timezone.now() + timedelta(seconds=5)
+    )
+    return second

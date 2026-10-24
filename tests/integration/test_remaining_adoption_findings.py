@@ -12,7 +12,7 @@ from core.models import Role
 from governance.forms import IndicatorMeasurementForm
 from governance.models import IndicatorMeasurement, PlanningCoverageRequest
 from governance.services.risk_planning import coverage_requests_to_answer, request_planning_coverage
-from tests.integration.test_indicator_continuity_clarity import _indicator
+from tests.support.governance_oversight import indicator as _indicator
 
 pytestmark = pytest.mark.django_db
 
