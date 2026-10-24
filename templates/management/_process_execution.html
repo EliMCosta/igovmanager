@@ -67,11 +67,11 @@
     <input type="hidden" name="element" value="{{ trigger.element_id }}">
     <div data-field-name="record">
       <label class="ui-label" for="record-start-{{ forloop.counter }}">{{ trigger.detail }}</label>
-      <div data-searchable-search hidden><label class="ui-label" for="record-start-{{ forloop.counter }}-search">{% blocktranslate with label=record_label %}Search {{ label }}{% endblocktranslate %}</label><input type="search" class="ui-input" id="record-start-{{ forloop.counter }}-search" data-searchable-query aria-controls="record-start-{{ forloop.counter }}" autocomplete="off"></div>
       <select class="ui-select" id="record-start-{{ forloop.counter }}" name="record" data-searchable="true" required>
         <option value="">{% translate "Select…" %}</option>
         {% for value, label in trigger.records %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
       </select>
+      <div data-searchable-search hidden><label class="ui-label" for="record-start-{{ forloop.counter }}-search">{% blocktranslate with label=record_label %}Search {{ label }}{% endblocktranslate %}</label><input type="search" class="ui-input" id="record-start-{{ forloop.counter }}-search" data-searchable-query aria-controls="record-start-{{ forloop.counter }}" autocomplete="off"></div>
     </div>
     {% if bpms.allow_test %}<label class="flex items-center gap-2"><input type="checkbox" name="test"{% if bpms.test_only %} checked required{% endif %}> {% translate "Test run" %}</label>{% endif %}
     <div><button class="ui-button ui-button-secondary">{% translate "Start for this record" %}</button></div>

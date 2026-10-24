@@ -678,12 +678,14 @@
     openAncestors(target);
     const control = target.matches("input, select, textarea, button")
       ? target : target.querySelector('input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)');
-    if (control) control.focus();
+    const picker = control?.tomselect;
+    if (picker) picker.focus();
+    else if (control) control.focus();
     else {
       target.tabIndex = -1;
       target.focus();
     }
-    target.scrollIntoView({ block: "center" });
+    (picker?.wrapper || target).scrollIntoView({ block: "center" });
   });
 
   const showEmptyControlSelection = (picker) => {
@@ -1025,35 +1027,4 @@ document.addEventListener("click", (event) => {
   button.before(...added);
   total.value = index + 1;
   added[0]?.querySelector("input:not([type=hidden]), select, textarea")?.focus();
-});
-
-// Filter a native select without changing its submitted value(s).
-document.querySelectorAll("select[data-searchable]").forEach(select => {
-  const search = select.closest("[data-field-name]")?.querySelector("[data-searchable-search]");
-  if (!search) return;
-  search.hidden = false;
-  const query = search.querySelector("input");
-  let options = Array.from(select.options);
-  const origin = search.querySelector("[data-searchable-origin]");
-  const empty = search.querySelector("[data-searchable-empty]");
-  const normalize = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
-  const filter = () => {
-    const term = normalize(query.value.trim());
-    const matches = option => (!origin?.value || option.dataset.originKey === origin.value) && normalize(option.textContent).includes(term);
-    // Keep already-selected options so multi-selects don't drop hidden selections; re-inserting
-    // options resets selectedness in some engines, so restore the chosen ones afterwards.
-    const chosen = options.filter(option => option.selected);
-    select.replaceChildren(...options.filter(option => !option.value || chosen.includes(option) ||
-      matches(option)));
-    options.forEach(option => { option.selected = chosen.includes(option); });
-    if (empty) empty.hidden = options.some(option => option.value && matches(option));
-  };
-  query.addEventListener("input", filter);
-  origin?.addEventListener("change", filter);
-  // Refresh both the choices and their status after HTMX replaces a dependent option list.
-  select.addEventListener("htmx:afterSwap", () => {
-    options = Array.from(select.options);
-    query.value = "";
-    filter();
-  });
 });

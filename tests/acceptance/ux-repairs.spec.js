@@ -27,11 +27,11 @@ for (const code of ['en', 'pt-br', 'es']) {
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       await login(page, 'bruno.governanca');
-      await language(page, code);
+      await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), language(page, code)]);
       await page.goto('/manage/tasks/create/');
       const requirement = page.locator('details.form-section').filter({ has: page.locator('select[name=required_capability]') });
       await expect(requirement).not.toHaveAttribute('open', '');
-      const requirementId = await requirement.locator('summary').getAttribute('id');
+      const requirementId = await requirement.locator(':scope > summary').getAttribute('id');
       const requirementLink = page.locator(`[data-form-sections-nav] a[href="#${requirementId}"]`);
       await requirementLink.focus();
       await page.keyboard.press('Enter');
@@ -43,14 +43,27 @@ for (const code of ['en', 'pt-br', 'es']) {
       const label = await option.textContent();
       expect(label).not.toContain('governance.');
       const query = requirement.locator('[data-searchable-query]');
+      const picker = requirement.locator('[data-select-picker]');
+      await expect(picker).toBeVisible();
+      await picker.click();
+      await expect(requirement.locator('.ts-control input')).toHaveCount(1);
       await query.fill(label);
-      expect(await select.locator('option').count()).toBeLessThan(choices);
-      await select.focus();
-      await select.selectOption('governance.release_execution.approve');
+      expect(await requirement.locator('.ts-dropdown [data-selectable]').count()).toBeLessThan(choices);
+      await requirement.locator('.ts-dropdown [data-value="governance.release_execution.approve"]').click();
       await query.fill('zz-no-matching-permission');
       await expect(select).toHaveValue('governance.release_execution.approve');
+      await expect(requirement.locator('.ts-dropdown [data-selectable]')).toHaveCount(0);
+      await expect(requirement.locator('.ts-dropdown input')).toHaveCount(0);
+      await expect(requirement.locator('[data-searchable-empty]')).toBeVisible();
+      await query.press('Escape');
+      await expect(requirement.locator('.ts-dropdown')).toBeHidden();
+      await expect(query).toHaveValue('');
+      expect(await select.locator('option').count()).toBe(choices);
+      await expect(select).toHaveValue('governance.release_execution.approve');
+      await picker.click();
       await query.fill('');
       expect(await select.locator('option').count()).toBe(choices);
+      await query.press('Escape');
       await page.locator('[data-form-sections-nav] a').first().click();
       const textarea = page.locator('textarea[name=description]');
       await textarea.fill('First');
@@ -59,6 +72,7 @@ for (const code of ['en', 'pt-br', 'es']) {
       await textarea.pressSequentially('Second');
       await expect(textarea).toHaveValue('First\nSecond');
       await requirementLink.click();
+      await picker.click();
       await query.evaluate(element => element.scrollIntoView({ block: 'center' }));
       await page.screenshot({ path: `artifacts/tests/acceptance/ux-task-${code}-${width}-${test.info().project.name}.png` });
       const size = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
@@ -72,6 +86,32 @@ for (const code of ['en', 'pt-br', 'es']) {
     });
   }
 }
+
+test('required searchable selection opens on validation and submits the chosen value', async ({ page }) => {
+  await login(page, 'ana.admin');
+  await page.goto('/manage/settings/assignments/create/');
+  const select = page.locator('#id_user');
+  const picker = page.locator('#id_user_picker');
+  const popup = page.locator('#id_user_popup');
+  await expect(picker).toBeVisible();
+  await expect(popup).toBeHidden();
+  expect(await select.evaluate(element => element.reportValidity())).toBe(false);
+  await expect(popup).toBeVisible();
+  const query = picker.locator('input[role=combobox]');
+  await expect(query).toBeFocused();
+  await query.fill('bruno');
+  await query.press('Enter');
+  await expect(popup).toBeHidden();
+  await expect(query).toBeFocused();
+  const chosen = await select.inputValue();
+  expect(chosen).not.toBe('');
+  expect(await select.evaluate(element => new FormData(element.form).get(element.name))).toBe(chosen);
+  expect(await select.evaluate(element => element.reportValidity())).toBe(true);
+  await select.evaluate(element => element.form.reset());
+  await expect(select).toHaveValue('');
+  expect(await select.evaluate(element => element.reportValidity())).toBe(false);
+  await expect(popup).toBeVisible();
+});
 
 test('monitoring keeps strategic context through its filter and back link', async ({ page }) => {
   await login(page, 'bruno.governanca');

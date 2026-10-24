@@ -110,7 +110,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
 
       await manager.goto(data.control);
       for (const name of ['owner','services','products','applications','configuration_items','processes','contracts']) {
-        const field = manager.locator(`#id_${name}_search`);
+        const field = manager.locator(`#id_${name}_picker`);
         const disclosure = field.locator('xpath=ancestor::details[1]');
         if (await disclosure.count() && await disclosure.getAttribute('open') === null) {
           await disclosure.locator(':scope > summary').focus();
@@ -118,15 +118,17 @@ const AxeBuilder = require('@axe-core/playwright').default;
         }
         await expect(field).toBeVisible();
       }
+      await manager.locator('#id_services_picker').click();
       await manager.locator('#id_services_search').fill('protecao');
-      await expect(manager.locator('#id_services option')).toHaveCount(2);
-      await manager.locator('#id_services').selectOption(data.services);
+      await expect(manager.locator('[data-field-name="services"] .ts-dropdown [data-selectable]')).toHaveCount(2);
+      for (const value of data.services) await manager.locator(`[data-field-name="services"] .ts-dropdown [data-value="${value}"]`).click();
       await manager.locator('#id_services_search').fill('nenhuma-correspondencia');
       await expect(manager.locator('#id_services option:checked')).toHaveCount(2);
       await expect(manager.locator('[data-field-name="services"] [data-searchable-empty]')).toBeVisible();
       await expect(manager.locator(`#id_services option[value="${data.foreignService}"]`)).toHaveCount(0);
+      await manager.locator('#id_contracts_picker').click();
       await manager.locator('#id_contracts_search').fill('INTEGRITY-1');
-      await manager.locator('#id_contracts').selectOption(data.contractID);
+      await manager.locator(`[data-field-name="contracts"] .ts-dropdown [data-value="${data.contractID}"]`).click();
       await capture(manager,'control-link-search');
       await submit(manager,manager.locator('form').filter({has:manager.locator('#id_owner')}).first());
       await manager.goto(data.control);

@@ -1,0 +1,107 @@
+const { test, expect } = require('@playwright/test');
+
+async function mount(page, { multiple = false, enhanced = true, errorTarget = 'id_target' } = {}) {
+  await page.setContent(`
+    <main>
+      <div data-error-summary tabindex="-1"><a href="#${errorTarget}">Choose a target</a></div>
+      <form>
+        <details>
+          <summary>Target details</summary>
+          <div id="target-field" data-field-name="target">
+            <label for="id_target">Target</label>
+            <select id="id_target" name="target" data-searchable ${multiple ? 'multiple' : ''}>
+              ${multiple ? '' : '<option value="">Choose a target</option>'}
+              <option value="a" data-origin-key="task">Task Alpha</option>
+              <option value="b" data-origin-key="project" selected>Project Beta</option>
+            </select>
+            <div data-searchable-search data-remove-label="Remove" hidden>
+              <label for="id_target_search">Search target</label>
+              <input type="search" id="id_target_search" data-searchable-query>
+              <label for="id_origin">Origin</label>
+              <select id="id_origin" data-searchable-origin>
+                <option value="">All origins</option>
+                <option value="task">Task</option>
+                <option value="project">Project</option>
+              </select>
+              <p data-searchable-empty hidden>No matching options</p>
+            </div>
+          </div>
+        </details>
+        <button>Save</button>
+      </form>
+    </main>`);
+  await page.addStyleTag({ path: 'static/css/igovmanager.css' });
+  await page.addScriptTag({ path: 'static/js/app.js' });
+  if (enhanced) await page.addScriptTag({ path: 'static/js/searchable-select.js' });
+}
+
+for (const multiple of [false, true]) {
+  test(`origin filters ${multiple ? 'multiple' : 'single'} choices with an empty search`, async ({ page }) => {
+    await mount(page, { multiple });
+    await page.locator('summary').click();
+    const origin = page.locator('#id_origin');
+    const query = page.locator('#id_target_search');
+    const choices = page.locator('.ts-dropdown [data-selectable]');
+    const taskChoices = multiple ? ['Task Alpha'] : ['Choose a target', 'Task Alpha'];
+
+    await origin.selectOption('task');
+    await page.locator('.ts-control').click();
+    await expect(query).toHaveValue('');
+    await expect(choices).toHaveText(taskChoices);
+    await query.fill('alpha');
+    await expect(choices).toHaveText(['Task Alpha']);
+    await query.fill('');
+    await expect(choices).toHaveText(taskChoices);
+    // Filtering must preserve a selection from another origin and its submitted value.
+    expect(await page.locator('form').evaluate(form => new FormData(form).getAll('target'))).toEqual(['b']);
+
+    await origin.selectOption('project');
+    await page.locator('.ts-control').click();
+    await expect(choices).toHaveText(multiple ? ['Project Beta'] : ['Choose a target', 'Project Beta']);
+    await query.fill('alpha');
+    await expect(choices).toHaveCount(0);
+    await expect(page.locator('[data-searchable-empty]')).toBeVisible();
+    await query.fill('');
+    await origin.selectOption('');
+    await page.locator('.ts-control').click();
+    await expect(choices).toHaveCount(multiple ? 2 : 3);
+
+    await origin.selectOption('task');
+    await page.locator('#id_target').evaluate(select => {
+      const task = new Option('Task Gamma', 'c');
+      task.dataset.originKey = 'task';
+      const project = new Option('Project Delta', 'd', true, true);
+      project.dataset.originKey = 'project';
+      select.replaceChildren(task, project);
+      select.dispatchEvent(new CustomEvent('htmx:afterSwap', { bubbles: true }));
+    });
+    await page.locator('.ts-control').click();
+    await expect(choices).toHaveText(['Task Gamma']);
+    expect(await page.locator('form').evaluate(form => new FormData(form).getAll('target'))).toEqual(['d']);
+    await origin.selectOption('project');
+    await page.locator('.ts-control').click();
+    await expect(choices).toHaveText(['Project Delta']);
+  });
+}
+
+for (const errorTarget of ['id_target', 'target-field']) {
+  test(`error summary focuses and opens the visible picker through ${errorTarget}`, async ({ page }) => {
+    await mount(page, { errorTarget });
+    const link = page.locator('[data-error-summary] a');
+    await link.focus();
+    await link.press('Enter');
+    await expect(page.locator('details')).toHaveAttribute('open', '');
+    await expect(page.locator('#id_target_search')).toBeFocused();
+    await expect(page.locator('.ts-dropdown')).toBeVisible();
+    await page.locator('#id_target_search').fill('alpha');
+    await page.locator('#id_target_search').press('Enter');
+    await expect(page.locator('#id_target')).toHaveValue('a');
+  });
+}
+
+test('error summary still focuses a native select without enhancement', async ({ page }) => {
+  await mount(page, { enhanced: false });
+  await page.locator('[data-error-summary] a').click();
+  await expect(page.locator('details')).toHaveAttribute('open', '');
+  await expect(page.locator('#id_target')).toBeFocused();
+});
