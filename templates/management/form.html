@@ -42,6 +42,7 @@
 {% if guidance_only %}{# Nothing to submit yet: the heading says what to do first. #}
 <p>{% module_link cancel_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> {% translate "Back" %}</a>{% endmodule_link %}</p>
 {% else %}
+{% include "management/_preflight.html" %}
 <div class="panel form-panel">
   {% form_layout form form_sections as layout %}
   <form method="post" enctype="multipart/form-data" novalidate data-track-unsaved{% if contract_review_form %} data-contract-review{% endif %}{% if form_kind == 'glpi' %} data-glpi-form data-version="{{ form_version }}"{% endif %}>

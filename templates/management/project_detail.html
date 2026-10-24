@@ -7,6 +7,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_project_schedule_summary.html" %}
 {% if detailed %}{% include "management/_project_tabs.html" %}{% endif %}
+{% include "management/_coverage_request.html" %}
 
 {% if show_activation %}{% include "management/_project_portfolio.html" with portfolio_issues=None %}
 <section class="panel mb-4 project-transitions">

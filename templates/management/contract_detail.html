@@ -24,7 +24,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_workflow_next_action.html" with steps=workflow_steps %}
 {# The renewal flow is a step of the next action while the renewal is live: it sits beside it, not after the comments. #}
-{% if renewal_flow_first %}<div class="mb-4">{% flow_panel "contract-renewal" contract %}</div>{% endif %}
+{% if renewal_flow_first %}{% if not previous_renewal_addendum %}<p class="ui-alert ui-alert-info">{% translate "Use the approved performance evaluation and existing documents in the renewal tasks. Confirm the legal reviewer and signatory before starting. Completing the tasks does not extend the term: register the formalized addendum afterwards." %}</p>{% endif %}<div class="mb-4">{% flow_panel "contract-renewal" contract %}</div>{% endif %}
 {% if previous_renewal_addendum %}<div class="ui-alert ui-alert-info mb-4" role="status">{% blocktranslate with sequence=previous_renewal_addendum.sequence end=contract.current_end_date|date:"SHORT_DATE_FORMAT" %}Previous renewal cycle completed: addendum {{ sequence }} extended this contract to {{ end }}. No renewal decision is recorded yet for the next cycle.{% endblocktranslate %}</div>{% endif %}
 {% if close_warnings and is_expired %}
 <div class="ui-alert ui-alert-warning" role="status">
@@ -303,7 +303,7 @@
         <tr>
           <td data-label="{% translate "Date" %}">{{ item.occurred_on|date:"SHORT_DATE_FORMAT" }}</td>
           <td data-label="{% translate "Type" %}">{{ item.get_entry_type_display }}</td>
-          <td data-label="{% translate "Reference" %}">{{ item.reference|record_code }}{% include "management/_entry_reversal.html" with entry=item %}{% if can_update_financial %} {% module_link "management:financial-edit" %}<a href="{% scope_link %}{% url 'management:financial-edit' contract.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}{% if can_record_financial and not item.fully_reversed and item.entry_type == 'COMMITMENT' or can_record_financial and not item.fully_reversed and item.entry_type == 'SETTLEMENT' or can_record_financial and not item.fully_reversed and item.entry_type == 'PAYMENT' %} {% module_link "management:financial-create" %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}?reversal_of={{ item.pk }}{% endscope_link %}">{% translate "Reverse" %}</a>{% endmodule_link %}{% endif %}
+          <td data-label="{% translate "Reference" %}">{{ item.reference|record_code }}{% include "management/_entry_reversal.html" with entry=item %}<div class="flex flex-wrap gap-2 mt-2">{% if can_update_financial %} {% module_link "management:financial-edit" %}<a href="{% scope_link %}{% url 'management:financial-edit' contract.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}{% if can_record_financial and not item.fully_reversed and item.entry_type == 'COMMITMENT' or can_record_financial and not item.fully_reversed and item.entry_type == 'SETTLEMENT' or can_record_financial and not item.fully_reversed and item.entry_type == 'PAYMENT' %} {% module_link "management:financial-create" %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}?reversal_of={{ item.pk }}{% endscope_link %}">{% translate "Reverse" %}</a>{% endmodule_link %}{% endif %}</div>
           </td>
           <td data-label="{% translate "Year" %}">{{ item.fiscal_year }}</td>
           <td data-label="{% translate "Accrual month" %}">{{ item.accrual_period|date:"m/Y"|default:"—" }}</td>
@@ -422,7 +422,7 @@
           <td data-label="{% translate "Deadline" %}">
             <span class="contract-date">{% if item.is_overdue %}<span class="text-danger">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ item.due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% endif %}</span>
           </td>
-          <td data-label="{% translate "Status" %}">{{ item.get_status_display }}{% if can_update_records %} {% module_link "management:obligation-edit" %}<a href="{% scope_link %}{% url 'management:obligation-edit' contract.pk item.pk %}#id_owner_section{% endscope_link %}">{% translate "Update compliance" %}</a>{% endmodule_link %}{% endif %}{% if item.evidence_url %} {% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "Evidence" %}</a>{% endmodule_link %}{% endif %}
+          <td data-label="{% translate "Status" %}">{{ item.get_status_display }}<br>{% if can_update_records %} {% module_link "management:obligation-edit" %}<a href="{% scope_link %}{% url 'management:obligation-edit' contract.pk item.pk %}#id_owner_section{% endscope_link %}">{% translate "Update compliance" %}</a>{% endmodule_link %}{% endif %}{% if item.evidence_url %} {% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "Evidence" %}</a>{% endmodule_link %}{% endif %}
           </td>
           <td data-label="{% translate "Penalty" %}">{{ item.penalty_terms|truncatewords:12|default:"—" }}</td>
         </tr>

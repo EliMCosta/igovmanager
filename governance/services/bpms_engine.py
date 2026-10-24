@@ -2552,6 +2552,19 @@ def _task_fields(instance, element_id, node, *, planning=False, dates=None):
         start, due, presets = dates[0], None, {}
     try:
         people = _people(spec["performer"], instance)
+        if instance.context and instance.planned and spec["performer"] == "starter":
+            # Record-flow managers can assign future steps. Keep that assignment when
+            # the plan is reprojected or its token arrives; still recheck execution
+            # authority and separation below. Dynamic performers/bindings stay owned
+            # by their source, and completed iterations never supply an assignee.
+            planned_assignee = (
+                Task.objects.filter(source_key=_plan_key(instance, element_id), source_snapshot__planned=True)
+                .exclude(status__in=[TaskStatus.DONE, TaskStatus.CANCELLED])
+                .values_list("assignee_id", flat=True)
+                .first()
+            )
+            if planned_assignee:
+                people = {"assignee_id": planned_assignee}
         if not planning:
             due = _due(spec["due_in"], values, project, start) if spec["due_in"] else None
             presets = {name: value(text, values) for name, text in spec["presets"].items()}

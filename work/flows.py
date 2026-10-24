@@ -620,3 +620,42 @@ def views(instances) -> list[RunView]:
         for instance in items:
             instance._context_subject = subjects.get(instance.subject_id)
     return [RunView(instance) for instance in instances]
+
+
+def renewal_task_context(task, actor):
+    """The renewal's existing evidence and hand-offs, beside the step being performed.
+
+    Reuses task visibility and the existing evidence-sharing command. Merely being a
+    performer never grants access to the contract, another task, or its attachments.
+    """
+    if task.source_type != PROCESS_SOURCE or task.source_snapshot.get("context") != "contract-renewal":
+        return None
+    from work.models import TaskAttachment
+    from work.permissions import can_manage_task, task_queryset_for_user
+
+    run = _context_run(task)
+    if run is None:
+        return None
+    contract = (
+        run.flow.visible_subjects(actor)
+        .select_related("renewal_evaluation")
+        .filter(pk=run.subject_id)
+        .first()
+    )
+    steps = run.steps
+    visible = set(
+        task_queryset_for_user(actor)
+        .filter(pk__in=[step.task_id for step in steps if step.task_id])
+        .values_list("pk", flat=True)
+    )
+    shown = [step for step in steps if step.task_id in visible]
+    return {
+        "contract": contract,
+        "steps": shown,
+        "evidence": TaskAttachment.objects.filter(task_id__in=visible, removed_at__isnull=True)
+        .exclude(task=task)
+        .exclude(file="")
+        .select_related("task")
+        .order_by("created_at"),
+        "can_reuse": not task.is_terminal and can_manage_task(actor, task, action="create"),
+    }

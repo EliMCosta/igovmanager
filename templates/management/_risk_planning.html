@@ -6,6 +6,7 @@
   {% if risk_planning.accepted %}
   <p>{% translate "An accepted risk is monitored without treatment, so it needs no planning link." %}</p>
   {% else %}
+  {% if not risk_planning.closed %}<p class="ui-hint">{% translate "Before execution: tactical detail, required planning deliberations, a current execution window and the external decision when required. These requirements are independent." %}</p>{% endif %}
   {% if risk_planning.new %}
   <p>{% translate "Save the new risk as Open before linking it to planning. This form does not create a planning link automatically." %}</p>
   {% elif risk_planning.state != 'AUTHORIZED' and not risk_planning.closed %}
@@ -26,11 +27,11 @@
   {% for row in risk_planning.rows %}
   <div class="version-row">
     {% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.title }}</a>{% endmodule_link %}
-    <p class="text-sm">{% translate "Responsible:" %} {{ row.owner }} · {{ row.revision_state }}</p>
+    <p class="text-sm">{% translate "Responsible:" %} {{ row.owner }} · {{ row.revision_state }} · {{ row.planned_start|date:"SHORT_DATE_FORMAT" }} – {{ row.planned_end|date:"SHORT_DATE_FORMAT" }}</p>
     {% if row.provenance %}<small>{{ row.provenance|join:" · " }}</small>{% endif %}
     {% if not risk_planning.closed %}
     {% if row.pending %}<p><strong>{% blocktranslate count counter=row.pending|length %}Pending item for this action ({{ counter }}){% plural %}Pending items for this action ({{ counter }}){% endblocktranslate %}</strong></p>
-    <ul>{% for item in row.pending %}<li>{% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item }}</a>{% endmodule_link %}</li>{% endfor %}</ul>
+    <ul>{% for item in row.pending %}<li>{% if row.edit_url and item.url %}{% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item }}</a>{% endmodule_link %}{% else %}{{ item }}{% endif %}</li>{% endfor %}</ul>
     {% elif row.reason %}<p><strong>{% translate "Pending item:" %}</strong> {{ row.reason }}</p>{% module_link row.resolution_url %}<a href="{% scope_link %}{{ row.resolution_url }}{% endscope_link %}">{% translate "Review planning authorization" %}</a>{% endmodule_link %}{% endif %}
     {% if row.edit_url %}{% module_link row.edit_url %}<a href="{% scope_link %}{{ row.edit_url }}{% endscope_link %}">{% translate "Edit planning links" %}</a>{% endmodule_link %}{% endif %}
     {% endif %}

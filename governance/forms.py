@@ -1914,9 +1914,36 @@ class FinancialEntryForm(StyledModelForm):
                     "in Budget and finance."
                 )
         if "performance_review" in self.fields:
-            self.fields["performance_review"].queryset = ContractPerformanceReview.objects.filter(
-                contract_id=self.instance.contract_id, state=MeasurementState.APPROVED
-            ).order_by("-period_end")
+            self.fields["performance_review"].queryset = (
+                ContractPerformanceReview.objects.filter(
+                    contract_id=self.instance.contract_id, state=MeasurementState.APPROVED
+                )
+                .select_related("contract")
+                .order_by("-period_end", "pk")
+            )
+            self.fields["performance_review"].label_from_instance = lambda review: gettext(
+                "%(record)s · ref. %(id)s · gross %(gross)s · deduction %(deduction)s · net %(net)s"
+            ) % {
+                "record": str(review),
+                "id": str(review.pk),
+                "gross": format_money(review.gross_amount),
+                "deduction": format_money(review.deduction_amount),
+                "net": format_money(review.accepted_amount),
+            }
+        if self.instance._state.adding:
+            self.fields["entry_type"].widget.attrs["data-hides-fields"] = " ".join(
+                [
+                    f"{kind}:{name}"
+                    for kind in FinancialEntryType.values
+                    if kind != FinancialEntryType.SETTLEMENT
+                    for name in ("performance_review", "accrual_period")
+                ]
+                + [
+                    f"{kind}:reversal_of"
+                    for kind in FinancialEntryType.values
+                    if kind != FinancialEntryType.REVERSAL
+                ]
+            )
         if not self.instance._state.adding:
             # A recorded entry keeps its ledger fields; only its references and notes are edited.
             for name in FinancialEntry.LEDGER_FIELDS:
@@ -2517,6 +2544,10 @@ class GuidingDocumentRevisionForm(StyledModelForm):
             and self.instance.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN
         )
         if self.is_institutional_plan:
+            self.fields["approval_body"].required = True
+            self.fields["approval_body"].help_text = gettext(
+                "Before submitting, define the approving body and register at least one organizational objective in this revision."
+            )
             for name in ("mission", "vision", "values"):
                 self.fields[name].help_text = ""  # One help each (R5-PLAN-05): the guidance above.
             self.fields.pop("catalog_release")
@@ -3098,6 +3129,17 @@ class RiskPolicyForm(StyledModelForm):
 
 
 class PerformanceIndicatorForm(StyledModelForm):
+    target_kind = forms.ChoiceField(label=gettext_lazy("What does this indicator monitor?"), required=False)
+    TARGET_FIELDS = (
+        "objective",
+        "institutional_objective",
+        "process",
+        "service",
+        "product",
+        "application",
+        "configuration_item",
+        "contract",
+    )
     field_labels = {"weight": gettext_lazy("Weight in the SLA (%)")}
     field_descriptions = {
         "nature": gettext_lazy("Select what the indicator measures in the public value chain."),
@@ -3116,6 +3158,7 @@ class PerformanceIndicatorForm(StyledModelForm):
             "fields": (
                 "unit",
                 "owner",
+                "target_kind",
                 "objective",
                 "institutional_objective",
                 "process",
@@ -3148,6 +3191,29 @@ class PerformanceIndicatorForm(StyledModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         _limit_people(self, CapabilityCode.INDICATORS_MANAGE, owner="update")
+        self.fields["target_kind"].choices = [("", gettext("Select one target"))] + [
+            (name, self.fields[name].label) for name in self.TARGET_FIELDS
+        ]
+        self.fields["target_kind"].help_text = gettext(
+            "Choose exactly one target. Institutional objectives use organizational scope, without a unit."
+        )
+        if not self.is_bound:
+            selected = [
+                name
+                for name in self.TARGET_FIELDS
+                if self.initial.get(name) or getattr(self.instance, f"{name}_id", None)
+            ]
+            if len(selected) == 1:
+                self.initial["target_kind"] = selected[0]
+        self.fields["target_kind"].widget.attrs["data-hides-fields"] = (
+            " ".join(
+                f"{kind}:{name}"
+                for kind in ("", *self.TARGET_FIELDS)
+                for name in self.TARGET_FIELDS
+                if kind != name
+            )
+            + " institutional_objective:unit"
+        )
 
     class Meta:
         model = PerformanceIndicator
@@ -3196,7 +3262,23 @@ class IndicatorMeasurementForm(StyledModelForm):
         # Deductions apply to contract indicators only.
         if not indicator.contract_id:
             del self.fields["deduction_amount"]
+        if "deduction_amount" in self.fields:
+            self.fields["deduction_amount"].label = gettext(
+                "Exceptional deduction amount (zero uses the indicator band)"
+            )
+            self.fields["deduction_amount"].help_text = gettext(
+                "Keep zero for automatic calculation in the execution monitoring. A different nonzero amount replaces the band calculation and requires justification in that monitoring; it is not added to it."
+            )
         months = PERIODICITY_MONTHS.get(indicator.periodicity)
+        self.fields["initial_partial"].help_text = gettext(
+            "Use only for the first, shorter closed period. Explain its dates below; the indicator periodicity stays unchanged."
+        )
+        self.order_fields(["initial_partial", "partial_reason", "period_start", "period_end"])
+        if months:
+            self.fields["period_start"].widget.attrs["data-measurement-months"] = months
+            self.fields["period_start"].help_text = gettext(
+                "Choose the start of a complete closed period. The expected end is calculated below; changing the indicator cadence affects future measurements too."
+            )
         if "period_end" in self.fields:
             # The rules validate_measurement_period applies on save, stated before anyone types.
             rules = [gettext("Measure closed periods only: the period cannot end after today.")]
@@ -3206,6 +3288,7 @@ class IndicatorMeasurementForm(StyledModelForm):
                     % {"periodicity": indicator.get_periodicity_display().lower()}
                 )
             self.fields["period_end"].help_text = " ".join(rules)
+            self.fields["period_end"].widget.attrs["max"] = timezone.localdate().isoformat()
         last = (
             indicator.measurements.exclude(state=MeasurementState.CANCELLED).order_by("-period_end").first()
             if months and self.instance._state.adding
@@ -3223,11 +3306,17 @@ class IndicatorMeasurementForm(StyledModelForm):
         cleaned = super().clean()
         # Only a typed period is checked: prepared, observation-backed and older drafts keep theirs on edit.
         if self.indicator and (
-            self.instance._state.adding or {"period_start", "period_end"} & set(self.changed_data)
+            self.instance._state.adding
+            or {"period_start", "period_end", "initial_partial", "partial_reason"} & set(self.changed_data)
         ):
             try:
                 validate_measurement_period(
-                    self.indicator, cleaned.get("period_start"), cleaned.get("period_end")
+                    self.indicator,
+                    cleaned.get("period_start"),
+                    cleaned.get("period_end"),
+                    initial_partial=cleaned.get("initial_partial", False),
+                    partial_reason=cleaned.get("partial_reason", ""),
+                    exclude_pk=self.instance.pk,
                 )
             except forms.ValidationError as exc:
                 self.add_error(None, exc)

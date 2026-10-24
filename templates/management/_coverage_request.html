@@ -1,0 +1,7 @@
+{% load i18n %}{% if coverage_request.url or coverage_request.rows %}
+<section class="panel mb-4" aria-labelledby="coverage-request-title">
+<h2 id="coverage-request-title">{% translate "Planning adjustment" %}</h2>
+{% if coverage_request.url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ coverage_request.url }}{% endscope_link %}">{% translate "Request planning adjustment" %}</a>{% endif %}
+{% for item in coverage_request.rows %}<p><strong>{% if item.fulfilled_at %}{% translate "Request closed" %}{% else %}{% translate "Awaiting effective planning coverage" %}{% endif %}</strong> · {{ item.requested_by.get_full_name|default:item.requested_by.username }} · {{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}{% if item.fulfilled_at %} → {{ item.fulfilled_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}<br>{{ item.reason }}</p>{% endfor %}
+<p class="ui-hint">{% translate "A request does not authorize execution. Coverage becomes effective only when the applicable planning requirements are met." %}</p>
+</section>{% endif %}

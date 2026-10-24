@@ -56,6 +56,20 @@ app_name = "management"
 
 urlpatterns = [
     nav_path(
+        "management/indicators/<uuid:pk>/planning-request/",
+        planning.planning_coverage_request,
+        {"kind": "indicator"},
+        name="indicator-planning-request",
+        item="indicators",
+    ),
+    nav_path(
+        "projects/<uuid:pk>/planning-request/",
+        planning.planning_coverage_request,
+        {"kind": "project"},
+        name="project-planning-request",
+        item="projects",
+    ),
+    nav_path(
         "management/planning/solutions/<uuid:pk>/select/",
         solution_views.select,
         name="planning-solution-select",

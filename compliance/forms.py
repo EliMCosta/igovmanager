@@ -193,7 +193,11 @@ class ProgramForm(ComplianceStyledForm):
         {"title": gettext_lazy("Identification"), "fields": ("code", "name", "description")},
         {"title": gettext_lazy("Scope"), "fields": ("unit", "parent")},
     )
-    field_presentation = {"code": {"size": "medium"}, "name": {"size": "wide"}}
+    field_presentation = {
+        "code": {"size": "medium"},
+        "name": {"size": "wide"},
+        "parent": {"required_when": "unit"},
+    }
 
     class Meta:
         model = ComplianceProgram

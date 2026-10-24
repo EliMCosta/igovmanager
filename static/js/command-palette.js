@@ -103,7 +103,7 @@
     const scored = [];
     for (const entry of entries) {
       const label = normalize(entry.label);
-      const haystack = `${label} ${normalize(entry.section)}`;
+      const haystack = `${label} ${normalize(entry.section)} ${normalize(entry.keywords)}`;
       if (!tokens.every((token) => haystack.includes(token))) continue;
       let score = 10;
       if (tokens.every((token) => label.startsWith(token))) score = 0;
@@ -195,7 +195,7 @@
       if (entry.section && entry.section !== heading) {
         const section = document.createElement("span");
         section.className = "command-palette-option-section";
-        section.textContent = entry.section;
+        section.textContent = [entry.section, entry.keywords].filter(Boolean).join(" · ");
         option.append(section);
       }
       option.addEventListener("click", (event) => {

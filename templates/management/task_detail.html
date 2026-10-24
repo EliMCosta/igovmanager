@@ -40,6 +40,7 @@
     {% if source_url %}{% module_link source_url hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ source_url }}{% endscope_link %}">{% translate "Open at source" %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
+{% include "management/_renewal_task_context.html" %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 

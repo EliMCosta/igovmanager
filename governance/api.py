@@ -3328,13 +3328,17 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
         instance = serializer.instance
         # Only a new or changed period is checked: a PATCH of the notes keeps a prepared draft's period.
         if instance is None or any(
-            name in data and data[name] != getattr(instance, name) for name in ("period_start", "period_end")
+            name in data and data[name] != getattr(instance, name)
+            for name in ("period_start", "period_end", "initial_partial", "partial_reason")
         ):
             try:
                 validate_measurement_period(
                     indicator,
                     data.get("period_start", getattr(instance, "period_start", None)),
                     data.get("period_end", getattr(instance, "period_end", None)),
+                    initial_partial=data.get("initial_partial", getattr(instance, "initial_partial", False)),
+                    partial_reason=data.get("partial_reason", getattr(instance, "partial_reason", "")),
+                    exclude_pk=getattr(instance, "pk", None),
                 )
             except DjangoValidationError as exc:
                 raise serializers.ValidationError(exc.message_dict) from exc

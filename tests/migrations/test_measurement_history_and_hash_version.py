@@ -28,7 +28,7 @@ def test_upgrade_preserves_a_submitted_legacy_hash(pei, oei, user_factory):
     legacy_hash = revision_content_hash(revision, version=1)
     GuidingDocumentRevision.objects.filter(pk=revision.pk).update(content_hash=legacy_hash)
     previous = [("governance", "0004_processinstance_subject_target_date")]
-    current = [("governance", "0005_preserve_measurement_history_and_hash_version")]
+    current = MigrationExecutor(connection).loader.graph.leaf_nodes()
     try:
         MigrationExecutor(connection).migrate(previous)
         old_apps = MigrationExecutor(connection).loader.project_state(previous).apps
@@ -74,8 +74,8 @@ def test_live_measurement_uniqueness_survives_concurrent_inserts(pei, oei):
                     "INSERT INTO governance_indicatormeasurement "
                     "(id, created_at, updated_at, indicator_id, period_start, period_end, "
                     "actual_value, deduction_amount, source_reference, evidence_url, notes, "
-                    "measured_by_id, state, return_reason, legacy_unplanned) "
-                    "VALUES (%s, NOW(), NOW(), %s, %s, %s, 50, 0, '', '', '', %s, 'DRAFT', '', FALSE)",
+                    "measured_by_id, state, return_reason, legacy_unplanned, initial_partial, partial_reason) "
+                    "VALUES (%s, NOW(), NOW(), %s, %s, %s, 50, 0, '', '', '', %s, 'DRAFT', '', FALSE, FALSE, '')",
                     [uuid4(), indicator.pk, today, today, manager.pk],
                 )
             return "created"

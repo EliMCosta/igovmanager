@@ -1112,6 +1112,19 @@ class ControlException(TimeStampedUUIDModel):
             and self.valid_until >= timezone.localdate()
         )
 
+    @property
+    def effect_label(self):
+        """Decision and operational effect together, even before the expiry job runs."""
+        if self.status != ExceptionStatus.APPROVED:
+            return self.get_status_display()
+        if self.valid_until < timezone.localdate():
+            return gettext("Exception expired; no longer in effect")
+        if self.program_control.baseline.state == BaselineState.DRAFT:
+            return gettext("Exception approved; awaiting baseline activation")
+        if self.program_control.baseline.state == BaselineState.ACTIVE and self.effective:
+            return gettext("Exception in effect")
+        return gettext("Exception approved; baseline is not active")
+
     @program_write("self")
     def delete(self, *args, **kwargs):
         return super().delete(*args, **kwargs)

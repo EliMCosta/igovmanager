@@ -120,6 +120,10 @@ def link_project(*, actor, action, project, remove=False):
             "PLANNING_PROJECT_UNLINK" if remove else "PLANNING_PROJECT_LINK",
             metadata={"project_id": str(project.pk)},
         )
+    if changed and not remove:
+        from governance.services.risk_planning import settle_coverage_requests
+
+        settle_coverage_requests()
     return project
 
 

@@ -518,6 +518,17 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
         {
             "form": form,
             "title": gettext("New planning cycle") if cycle is None else gettext("Cycle settings"),
+            "preflight": [
+                gettext(
+                    "Coordinator: appoint eligible members to the preparation, inventory, appraisal and approval bodies; internal decisions require independence from the submitter."
+                ),
+                gettext(
+                    "Approve the organizational objectives and guiding documents, then the preparation and inventory. The plan must explain how it addresses accepted needs."
+                ),
+                gettext(
+                    "Before submission, review all pending items in the overview: tactical detail, resources, responsibilities, deliberations and execution dates. Strategic approval alone does not authorize tactical execution."
+                ),
+            ],
             "cancel_url": return_url,
             "navigation_cycle": cycle,
         },
@@ -1980,6 +1991,19 @@ def planning_foundation_action(request: HttpRequest, pk, action: str) -> HttpRes
             from governance.services.planning import need_campaign_contributors
 
             opening = action == "open-campaign"
+            if (
+                opening
+                and not any(
+                    user.pk != request.user.pk
+                    for user in need_campaign_contributors(foundation.need_campaign)
+                )
+                and request.POST.get("confirm_manager_only") != "1"
+            ):
+                raise ValidationError(
+                    gettext(
+                        "Review the planning team or explicitly confirm opening with the planning manager only."
+                    )
+                )
             (open_need_campaign if opening else close_need_campaign)(foundation.need_campaign, request.user)
             # Who was told: every contributor but the one acting (notify drops a notice to oneself).
             count = sum(
@@ -3453,5 +3477,52 @@ def planning_need_scores(request: HttpRequest, campaign_pk) -> HttpResponse:
             in {PlanningFoundationState.DIAGNOSIS_DRAFT, PlanningFoundationState.INVENTORY_RETURNED},
             "back_url": _planning_cycle_tab_url(request, cycle.pk, "needs", foundation=campaign.foundation),
             "navigation_cycle": cycle,
+        },
+    )
+
+
+@login_required
+def planning_coverage_request(request, kind, pk):
+    from governance.models import PerformanceIndicator
+    from governance.services.risk_planning import _coverage_subject, request_planning_coverage, subject_link
+    from work.models import Project
+
+    model = {"indicator": PerformanceIndicator, "project": Project}.get(kind)
+    if model is None:
+        raise Http404
+    subject = get_object_or_404(model, pk=pk)
+    kwargs = {kind: subject}
+    if not _coverage_subject(request.user, None, None, **kwargs)[1]:
+        raise PermissionDenied
+    form = forms.Form(request.POST or None)
+    form.fields["reason"] = forms.CharField(
+        label=gettext("Requested adjustment"),
+        help_text=gettext(
+            "Describe the link needed and its purpose. Planning will group it in a revision; formal deliberation remains required."
+        ),
+        widget=forms.Textarea(attrs={"class": "ui-input", "rows": 3}),
+    )
+    target = subject_link(**kwargs)
+    if request.method == "POST" and form.is_valid():
+        try:
+            request_planning_coverage(request.user, **kwargs, reason=form.cleaned_data["reason"])
+        except ValidationError as exc:
+            form.add_error(None, "; ".join(exc.messages))
+        else:
+            messages.success(
+                request,
+                gettext(
+                    "Adjustment requested. Follow its status on the source record; you will be notified when coverage is effective."
+                ),
+            )
+            return redirect(target)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": gettext("Request planning adjustment"),
+            "eyebrow": str(subject),
+            "cancel_url": target,
         },
     )

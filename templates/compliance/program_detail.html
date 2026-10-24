@@ -86,7 +86,7 @@
       <div class="detail-section mt-3">
       {% for item in exceptions %}
       <div class="detail-section" id="exception-{{ item.pk }}">
-        <strong>{{ item.program_control.control.code|record_code }}</strong> · {% if item.status == 'REJECTED' or item.status == 'REVOKED' %}{% blocktranslate with status=item.get_status_display date=item.decided_at|date:"SHORT_DATE_FORMAT" %}{{ status }} on {{ date }}{% endblocktranslate %}{% else %}{{ item|archive_status:item.get_status_display }} {% translate "up to" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}{% endif %}
+        <strong>{{ item.program_control.control.code|record_code }}</strong> · {% if item.status == 'REJECTED' or item.status == 'REVOKED' %}{% blocktranslate with status=item.get_status_display date=item.decided_at|date:"SHORT_DATE_FORMAT" %}{{ status }} on {{ date }}{% endblocktranslate %}{% else %}{{ item|archive_status:item.effect_label }} · {% translate "Valid until" %}: {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}{% endif %}
         {% include "compliance/_exception_renewal.html" %}
         <small class="block">{% translate "Requested by" %} {{ item.requested_by|person_label }} · {{ item.requested_at|date:"SHORT_DATE_FORMAT" }}</small><details class="text-sm mt-1"{% if item.status == 'REQUESTED' %} open{% endif %}>
           <summary>{% translate "Justification and compensation" %}</summary>

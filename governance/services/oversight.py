@@ -1368,6 +1368,8 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
                 "deduction_percent": str(row["percent"]) if row["percent"] is not None else None,
                 "evidence_url": row["measurement"].evidence_url,
                 "source_reference": row["measurement"].source_reference,
+                "initial_partial": row["measurement"].initial_partial,
+                "partial_reason": row["measurement"].partial_reason,
             }
             for row in rows
         ],

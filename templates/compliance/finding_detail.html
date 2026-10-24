@@ -25,6 +25,7 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% if not finding|program_archived %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}
+{% if finding.external_report_id and not settled %}<div class="ui-alert ui-alert-info"><strong>{% translate "Parallel obligations" %}</strong><p>{% translate "External response and correction verification have independent deadlines. Completing one does not settle the other." %}</p><ul><li><a href="#finding-response">{% translate "Reply deadline" %}</a>: {{ finding.response_due_date|date:"SHORT_DATE_FORMAT"|default:"—" }} · {% if followup.response == 'sent' %}{% translate "Recorded" %}{% else %}{% translate "Pending" %}{% endif %}</li><li>{% translate "Finding deadline" %}: {{ finding.remediation_due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</li></ul></div>{% endif %}
 {% include "compliance/_finding_followup.html" %}
 {% if settled %}<p class="ui-hint">{{ settled }}</p>{% endif %}
 
@@ -127,7 +128,7 @@
     <section class="panel">
       <h2 class="text-base" id="finding-response">{% translate "3. Audit response" %}</h2>
       <p>{% translate "The response goes through preparation, review and a recorded delivery. Sending it does not change the finding or the origin evaluation." %}</p>
-      {% if can_submit_response %}{% module_link "compliance:finding-response-submit" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:finding-response-submit' finding.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=response_form %}<button class="ui-button ui-button-primary">{% if finding.responses.all %}{% translate "Submit new response revision" %}{% else %}{% translate "Submit response" %}{% endif %}</button></form>{% endmodule_link %}
+      {% if can_submit_response %}{% module_link "compliance:finding-response-submit" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:finding-response-submit' finding.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=response_form %}<button class="ui-button ui-button-primary">{% if finding.responses.all %}{% translate "Submit new response revision" %}{% else %}{% translate "Submit to second-line review" %}{% endif %}</button></form>{% endmodule_link %}
       <hr>
         {% endif %}
       {% for response in finding.responses.all|semver_order %}

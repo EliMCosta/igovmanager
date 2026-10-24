@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Perform the process steps" processRef="Process_contract-renewal-perform" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-perform" isExecutable="false">
-    <bpmn:documentation>Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.</bpmn:documentation>
+    <bpmn:documentation>Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them. Consult approved evaluation and instruments in the task context when authorized, and reuse existing evidence through the explicit sharing action. A shared copy preserves its origin and hash without granting source access. Assign future starter-based steps to the designated reviewer and signatory; these assignments survive activation, with execution authority and separation checked again.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Assigned executor or eligible pool member">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_contract_renewal_perform_perform" name="Perform a step task">
-      <bpmn:documentation>Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.</bpmn:documentation>
+      <bpmn:documentation>Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them. Consult approved evaluation and instruments in the task context when authorized, and reuse existing evidence through the explicit sharing action. A shared copy preserves its origin and hash without granting source access. Assign future starter-based steps to the designated reviewer and signatory; these assignments survive activation, with execution authority and separation checked again.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

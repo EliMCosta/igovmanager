@@ -1343,11 +1343,13 @@ def test_coverage_checklist_keeps_the_authorization_cause_beside_the_fixes(plann
     action.governance_risks.add(risk)
     (row,) = coverage(risk, manager)["rows"]
     # The window keeps blocking once the handover is filled in, so it is listed with the fix.
-    assert [str(item) for item in row["pending"]] == [
-        f"Define operational handover requirements for action {action.code}.",
-        str(row["reason"]),
-    ]
-    assert "starts on" in row["reason"] and row["pending"][-1].url == row["reason"].url
+    pending = [str(item) for item in row["pending"]]
+    assert f"Define operational handover requirements for action {action.code}." in pending
+    assert str(row["reason"]) in pending
+    assert "The plan revision still needs its required deliberations." in pending
+    assert any("Execution window:" in item for item in pending)
+    assert "starts on" in row["reason"]
+    assert any(item.url == row["reason"].url for item in row["pending"])
 
 
 def test_draft_revision_reason_stays_reachable_for_non_planners(

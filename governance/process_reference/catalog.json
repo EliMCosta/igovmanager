@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "version": "2.5.2",
+  "version": "2.5.3",
   "verified_against": "Process lifecycle: change advisory board, critical process releases and owner adoption, 2026-10-15",
   "classification": "iGovManager hierarchy inspired by APQC; no official PCF element mapping.",
   "entries": [
@@ -30602,6 +30602,7 @@
         }
       ],
       "sources": [
+        "governance/models/indicators.py#validate_measurement_period",
         "governance/services/oversight.py",
         "governance/services/oversight.py#_ensure_individual_measurement",
         "governance/services/oversight.py#approve_measurement",
@@ -30665,13 +30666,14 @@
       "level_label": "Activity",
       "parent": "measurement-approval",
       "operational_category": "MANAGEMENT",
-      "description": "Configure the indicator target, direction, frequency and relevant process or other governed subject. Record the period value and supporting evidence.",
+      "description": "Configure the indicator target, direction, frequency and relevant process or other governed subject. Record the period value and supporting evidence. For the first individual measurement only, explicitly select an initial partial closed period and justify it; keep the indicator frequency for later complete periods. A planning-period measurement cannot use this exception.",
       "purpose": "Define indicator and record value",
       "inputs": "Indicator definition, period and source evidence",
       "outputs": "Draft period measurement",
       "actor": "Measurement recorder",
       "element_id": "Activity_prepare",
       "sources": [
+        "governance/models/indicators.py#validate_measurement_period",
         "governance/services/oversight.py",
         "governance/services/oversight.py#_ensure_individual_measurement",
         "governance/services/process_monitoring.py#workspace"
@@ -30763,16 +30765,17 @@
       "level_label": "Task",
       "parent": "measurement-approval-prepare",
       "operational_category": "MANAGEMENT",
-      "description": "Record the period value and supporting evidence.",
+      "description": "Record the period value and supporting evidence. For the first individual measurement only, explicitly select an initial partial closed period and justify it; keep the indicator frequency for later complete periods. A planning-period measurement cannot use this exception.",
       "purpose": "Define indicator and record value",
       "inputs": "Indicator, period and source evidence",
       "outputs": "Draft measured value",
       "actor": "Measurement recorder",
       "element_id": "Activity_measurement_approval_prepare_2",
       "sources": [
-        "governance/services/oversight.py"
+        "governance/services/oversight.py",
+        "governance/models/indicators.py#validate_measurement_period"
       ],
-      "instructions": "Record the period value and supporting evidence.",
+      "instructions": "Record the period value and supporting evidence. For the first individual measurement only, explicitly select an initial partial closed period and justify it; keep the indicator frequency for later complete periods. A planning-period measurement cannot use this exception.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Indicator, period and source evidence available.",
@@ -42805,6 +42808,7 @@
         "governance/management_views/contracts.py#contract_renewal_request",
         "governance/management_views/contracts.py#instrument_create",
         "governance/models/contracts.py#Contract",
+        "governance/services/bpms_engine.py#_task_fields",
         "governance/services/bpms_engine.py#end_for_record",
         "governance/services/bpms_engine.py#reconcile_contexts",
         "governance/services/bpms_engine.py#start_in_context",
@@ -42822,6 +42826,7 @@
         "governance/services/planning_value.py#refer_source",
         "governance/services/responsibilities.py#_personal_task_candidates",
         "work/flows.py#cancel_for_subject",
+        "work/flows.py#renewal_task_context",
         "work/flows.py#request_cancel_for_subject",
         "work/flows.py#start_alerts",
         "work/flows.py#start_run",
@@ -43321,7 +43326,7 @@
       "level_label": "Activity",
       "parent": "contract-renewal",
       "operational_category": "MANAGEMENT",
-      "description": "Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.",
+      "description": "Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them. Consult approved evaluation and instruments in the task context when authorized, and reuse existing evidence through the explicit sharing action. A shared copy preserves its origin and hash without granting source access. Assign future starter-based steps to the designated reviewer and signatory; these assignments survive activation, with execution authority and separation checked again.",
       "purpose": "Perform the process steps",
       "inputs": "Step task and finished predecessors",
       "outputs": "Step result and task evidence",
@@ -43360,6 +43365,8 @@
         }
       ],
       "sources": [
+        "governance/services/bpms_engine.py#_task_fields",
+        "work/flows.py#renewal_task_context",
         "work/services.py#transition_task"
       ]
     },
@@ -43371,10 +43378,10 @@
       "level_label": "Task",
       "parent": "contract-renewal-perform",
       "operational_category": "MANAGEMENT",
-      "description": "Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.",
+      "description": "Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them. Consult approved evaluation and instruments in the task context when authorized, and reuse existing evidence through the explicit sharing action. A shared copy preserves its origin and hash without granting source access. Assign future starter-based steps to the designated reviewer and signatory; these assignments survive activation, with execution authority and separation checked again.",
       "purpose": "Perform the process steps",
       "actor": "Assigned executor or eligible pool member",
-      "instructions": "Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them.",
+      "instructions": "Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them. Consult approved evaluation and instruments in the task context when authorized, and reuse existing evidence through the explicit sharing action. A shared copy preserves its origin and hash without granting source access. Assign future starter-based steps to the designated reviewer and signatory; these assignments survive activation, with execution authority and separation checked again.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Step reached after its predecessors finished.",
@@ -43395,7 +43402,9 @@
         }
       ],
       "sources": [
-        "work/services.py#transition_task"
+        "work/services.py#transition_task",
+        "governance/services/bpms_engine.py#_task_fields",
+        "work/flows.py#renewal_task_context"
       ],
       "element_id": "Activity_contract_renewal_perform_perform",
       "rules": [

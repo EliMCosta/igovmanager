@@ -1040,7 +1040,7 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
     # Requests waiting for a decision first, then the history.
     exceptions = link_renewals(
         ControlException.objects.filter(program_control__baseline__program=program)
-        .select_related("program_control__control", "requested_by")
+        .select_related("program_control__control", "program_control__baseline__program", "requested_by")
         .order_by(
             Case(When(status=ExceptionStatus.REQUESTED, then=Value(0)), default=Value(1)),
             "status",
@@ -1107,6 +1107,17 @@ def baseline_create(request: HttpRequest, program_pk) -> HttpResponse:
         {
             "form": form,
             "title": gettext_lazy("New revision of baseline"),
+            "preflight": [
+                gettext(
+                    "Program manager: select controls and approved sources, define the owner, responsibilities, target maturity and cadence."
+                ),
+                gettext(
+                    "A unit baseline adopts an active organizational revision. Decide pending exceptions before activation; approved exceptions take effect only on the active baseline and expire on their stated date."
+                ),
+                gettext(
+                    "Planning coordinator: provide compatible, authorized coverage for this revision. After activation, approve test procedures and assign eligible executors before scheduling assessments."
+                ),
+            ],
             "description": gettext(
                 "Activation requires planning coverage (a management commitment in an approved plan) "
                 "or an urgent authorization."
@@ -1171,7 +1182,8 @@ def baseline_detail(
             test.procedure_compatible = bool(approved_procedure(test))
         # Why "Exception" cannot be requested now (pending request, renewal window not open yet).
         item.exception_refusal = exception_request_state(item, item.open_exceptions)[1]
-        item.central_result = inherited_result(item)
+        item.active_exception = next((exc for exc in item.open_exceptions if exc.effective), None)
+        item.central_result = None if item.active_exception else inherited_result(item)
         item.shared_evidence = (
             item.central_result.evidence.filter(shared_with_descendants=True) if item.central_result else []
         )
@@ -1760,29 +1772,37 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
     )
 
 
+def _reassessment_controls(finding):
+    from compliance.services.findings import finding_control_ids
+
+    # Catalog upgrades keep control codes, not SCFControl primary keys.
+    codes = SCFControl.objects.filter(pk__in=finding_control_ids(finding)).values("code")
+    return ProgramControl.objects.filter(
+        baseline_id=finding.program.current_baseline_id,
+        control__code__in=codes,
+    ).filter(Q(baseline__program__unit__isnull=True) | Q(execution_mode="LOCAL"))
+
+
 @login_required
 def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpResponse:
     program = _program_for_user(request, program_pk, manage=True, action="create")
     initial = {"starts_on": timezone.localdate()}
     if finding:
-        controls = ProgramControl.objects.filter(baseline_id=program.current_baseline_id)
-        if program.unit_id:
-            controls = controls.filter(execution_mode="LOCAL")
-        control = get_object_or_404(
-            controls,
-            control__code=finding.assessment.program_control.control.code,
-        )
+        selected_controls = list(_reassessment_controls(finding).select_related("control"))
+        if not selected_controls:
+            raise Http404
+        control = selected_controls[0]
         initial.update(
             {
                 "name": gettext("Reassessment — {value0}").format(value0=f"{control.control.code}"),
-                "controls": [control.pk],
+                "controls": [item.pk for item in selected_controls],
             }
         )
-        reviewer = finding.assessment.reviewer
+        reviewer = finding.assessment.reviewer if finding.assessment_id else None
         if (
             reviewer
             and reviewer.is_active
-            and reviewer.pk != control.owner_id
+            and all(reviewer.pk != item.owner_id for item in selected_controls)
             and can_review_program(reviewer, program)
         ):
             initial["reviewer"] = reviewer.pk
@@ -1865,8 +1885,6 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
 @login_required
 def finding_reassess(request: HttpRequest, pk) -> HttpResponse:
     finding = _finding_for_user(request, pk)
-    if not finding.assessment_id:
-        raise Http404
     return campaign_create(request, finding.program_id, finding=finding)
 
 
@@ -3279,7 +3297,10 @@ def external_audit_diligence_response_send(request: HttpRequest, pk) -> HttpResp
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, gettext("Response sent to the auditor."))
+            messages.success(
+                request,
+                gettext("External delivery registered. The application did not transmit this response."),
+            )
     else:
         messages.error(request, gettext("Provide the delivery reference."))
     return redirect("compliance:external-audit-diligence-detail", pk=response.diligence_id)
@@ -3776,15 +3797,9 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_f
             "disposition_form": DispositionForm(actor=request.user, finding=finding),
             "can_coordinate": can_coordinate_findings(request.user, finding.program),
             "can_edit": can_edit,
-            "can_reassess": bool(finding.assessment_id)
-            and can_manage_program(request.user, finding.program, action="create")
+            "can_reassess": can_manage_program(request.user, finding.program, action="create")
             and finding.program.status == ProgramStatus.ACTIVE
-            and ProgramControl.objects.filter(
-                baseline_id=finding.program.current_baseline_id,
-                control__code=finding.assessment.program_control.control.code,
-            )
-            .filter(Q(baseline__program__unit__isnull=True) | Q(execution_mode="LOCAL"))
-            .exists(),
+            and _reassessment_controls(finding).exists(),
             "can_add_action": can_add_action,
             "can_analyze_adjustment": can_add_action
             and not FindingDisposition.objects.filter(finding=finding).exclude(decision="PENDING").exists(),
@@ -4177,7 +4192,10 @@ def finding_response_send(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, gettext("Response sent."))
+            messages.success(
+                request,
+                gettext("External delivery registered. The application did not transmit this response."),
+            )
     else:
         messages.error(request, gettext("Provide the delivery reference."))
     return redirect("compliance:finding-detail", pk=response.finding_id)

@@ -4,6 +4,7 @@
   <h2 class="text-base" id="program-journey-title">{% translate "Prepare, assess and follow up" %}</h2>
   <p>{% translate "Preparation and current operations are independent. Activating a revision does not schedule assessments." %}</p>
   {% include "management/_grc_dependencies.html" %}
+  <details{% if journey.preparation %} open{% endif %}><summary>{% translate "Preparation and operation details" %}</summary>
   <div class="compliance-journey-columns">
     <section class="min-w-0 break-words" aria-labelledby="preparation-title">
       <h3 class="text-sm" id="preparation-title">{% translate "Revision in preparation" %}</h3>
@@ -25,6 +26,7 @@
       {% else %}<p>{% translate "Prepare and activate the first baseline to start assessments." %}</p>{% endif %}
     </section>
   </div>
+  </details>
   <div class="page-header-actions mt-4">
     {% for action in journey.actions %}{% module_link action.url hide %}<a class="ui-button {% if forloop.first %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ action.url }}{% endscope_link %}">{{ action.label }}</a>{% endmodule_link %}{% endfor %}
   </div>

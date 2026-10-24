@@ -73176,3 +73176,273 @@ msgid "%(count)s control assessed at origin, with its effective result suspended
 msgid_plural "%(count)s controls assessed at origin, with their effective results suspended by local exceptions"
 msgstr[0] "%(count)s controle avaliado na origem, com o seu resultado efetivo suspenso por uma exceção local"
 msgstr[1] "%(count)s controles avaliados na origem, com os seus resultados efetivos suspensos por exceções locais"
+
+msgid "%(record)s · ref. %(id)s · gross %(gross)s · deduction %(deduction)s · net %(net)s"
+msgstr "%(record)s · bruto %(gross)s · glosa %(deduction)s · líquido %(net)s · ref. %(id)s"
+
+msgid "External delivery registered. The application did not transmit this response."
+msgstr "Envio externo registrado. A aplicação não transmitiu esta resposta."
+
+msgid "Submit to second-line review"
+msgstr "Submeter à revisão da 2ª linha"
+
+msgid "Exception approved; awaiting baseline activation"
+msgstr "Exceção aprovada; aguarda ativação da linha de base"
+
+msgid "Exception in effect"
+msgstr "Exceção vigente"
+
+msgid "Decision and compensating controls"
+msgstr "Decisão e controles compensatórios"
+
+msgid "Obtain planning coverage before submitting measurements"
+msgstr "Obter cobertura no planejamento antes de submeter medições"
+
+msgid "Draft preparation may continue in parallel. Submission waits for planning coverage."
+msgstr "A preparação do rascunho pode continuar em paralelo. A submissão depende da cobertura no planejamento."
+
+msgid "Execution window: %(start)s to %(end)s; today is outside this window."
+msgstr "Janela de execução: %(start)s a %(end)s; hoje está fora dessa janela."
+
+msgid "The plan revision still needs its required deliberations."
+msgstr "A revisão do plano ainda precisa das deliberações exigidas."
+
+msgid "Before execution: tactical detail, required planning deliberations, a current execution window and the external decision when required. These requirements are independent."
+msgstr "Antes da execução: detalhamento tático, deliberações exigidas do planejamento, janela de execução vigente e decisão externa quando exigida. Esses requisitos são independentes."
+
+msgid "Contributors eligible to submit needs"
+msgstr "Participantes aptos a enviar necessidades"
+
+msgid "No other eligible contributor. This collection will depend on the planning manager."
+msgstr "Nenhum outro participante apto. Esta coleta dependerá do gestor de planejamento."
+
+msgid "Review the planning team and unit coverage"
+msgstr "Revisar equipe de planejamento e cobertura das unidades"
+
+msgid "If preparation is already approved, revise it before changing the team. Existing approvals are preserved."
+msgstr "Se a preparação já foi aprovada, revise-a antes de alterar a equipe. As aprovações existentes são preservadas."
+
+msgid "I understand that no other contributor can submit needs; open with the planning manager only."
+msgstr "Estou ciente de que nenhum outro participante pode enviar necessidades; abrir apenas com o gestor de planejamento."
+
+msgid "Review the planning team or explicitly confirm opening with the planning manager only."
+msgstr "Revise a equipe de planejamento ou confirme explicitamente a abertura apenas com o gestor de planejamento."
+
+msgid "What does this indicator monitor?"
+msgstr "O que este indicador monitora?"
+
+msgid "Select one target"
+msgstr "Selecione um objeto"
+
+msgid "Choose exactly one target. Institutional objectives use organizational scope, without a unit."
+msgstr "Escolha exatamente um objeto. Objetivos institucionais usam abrangência organizacional, sem unidade."
+
+msgid "Exceptional deduction amount (zero uses the indicator band)"
+msgstr "Valor excepcional de glosa (zero usa a faixa do indicador)"
+
+msgid "Keep zero for automatic calculation in the execution monitoring. A different nonzero amount replaces the band calculation and requires justification in that monitoring; it is not added to it."
+msgstr "Mantenha zero para cálculo automático na fiscalização. Um valor diferente, não zero, substitui o cálculo da faixa e exige justificativa na fiscalização; ele não é somado à faixa."
+
+msgid "Choose the start of a complete closed period. The expected end is calculated below; changing the indicator cadence affects future measurements too."
+msgstr "Escolha o início de um período completo e encerrado. O fim esperado é calculado abaixo; alterar a periodicidade do indicador também afeta as próximas medições."
+
+msgid "Last forecast (historical)"
+msgstr "Última previsão (histórica)"
+
+msgid "Validate the assessment, preserving its technical result:"
+msgstr "Validar a avaliação, preservando seu resultado técnico:"
+
+msgid "Validate assessment"
+msgstr "Validar avaliação"
+
+msgid "Program readiness and responsibilities"
+msgstr "Preparação e responsabilidades do programa"
+
+msgid "An active baseline defines the current controls; it does not mean every test is ready. Check each procedure's approval and compatibility before creating a campaign."
+msgstr "Uma linha de base ativa define os controles vigentes; isso não significa que todos os testes estejam prontos. Confira a aprovação e a compatibilidade de cada procedimento antes de criar a campanha."
+
+msgid "Parallel obligations"
+msgstr "Obrigações paralelas"
+
+msgid "External response and correction verification have independent deadlines. Completing one does not settle the other."
+msgstr "A resposta externa e a verificação da correção têm prazos independentes. Concluir uma não encerra a outra."
+
+msgid "Before submitting, define the approving body and register at least one organizational objective in this revision."
+msgstr "Antes de submeter, defina a instância aprovadora e cadastre ao menos um objetivo organizacional nesta revisão."
+
+msgid "Weighted targets met"
+msgstr "Peso das metas atendidas"
+
+msgid "Use the approved performance evaluation and existing documents in the renewal tasks. Confirm the legal reviewer and signatory before starting. Completing the tasks does not extend the term: register the formalized addendum afterwards."
+msgstr "Use a avaliação de desempenho aprovada e os documentos existentes nas tarefas da renovação. Confirme a revisão jurídica e a pessoa responsável pela assinatura antes de iniciar. Concluir as tarefas não prorroga a vigência: registre depois o aditivo formalizado."
+
+msgid "For an approved plan, group the necessary changes in an editable revision and review its differences before deliberation. Return to this record after approval."
+msgstr "Para um plano aprovado, reúna os ajustes necessários em uma revisão editável e confira as diferenças antes da deliberação. Retorne a este registro após a aprovação."
+
+msgid "Validate and open next"
+msgstr "Validar e abrir próxima"
+
+msgid "Measured value"
+msgstr "Valor medido"
+
+msgid "A measurement cannot precede the initial partial period."
+msgstr "Uma medição não pode anteceder o primeiro período parcial."
+
+msgid "A request does not authorize execution. Coverage becomes effective only when the applicable planning requirements are met."
+msgstr "O pedido não autoriza a execução. A cobertura só passa a valer quando os requisitos aplicáveis do planejamento forem atendidos."
+
+msgid "A unit baseline adopts an active organizational revision. Decide pending exceptions before activation; approved exceptions take effect only on the active baseline and expire on their stated date."
+msgstr "A base da unidade adota uma revisão organizacional ativa. Delibere as exceções pendentes antes de ativá-la; exceções aprovadas só produzem efeito na base ativa e expiram na data indicada."
+
+msgid "Adjustment requested. Follow its status on the source record; you will be notified when coverage is effective."
+msgstr "Ajuste solicitado. Acompanhe a situação no registro de origem; você será notificado quando a cobertura estiver vigente."
+
+msgid "After saving, the project shows portfolio and planning impediments together. Draft preparation may continue while authorization is pending."
+msgstr "Após salvar, o projeto mostra juntos os impedimentos do portfólio e do planejamento. A preparação pode continuar enquanto aguarda autorização."
+
+msgid "An initial partial period must be shorter than one complete period."
+msgstr "O primeiro período parcial deve ser menor que um período completo."
+
+msgid "Approve the organizational objectives and guiding documents, then the preparation and inventory. The plan must explain how it addresses accepted needs."
+msgstr "Aprove os objetivos institucionais e documentos direcionadores, depois a preparação e o inventário. O plano deve explicar como atende às necessidades aceitas."
+
+msgid "Approved performance evaluation"
+msgstr "Avaliação de desempenho aprovada"
+
+msgid "Awaiting assignment"
+msgstr "Aguardando designação"
+
+msgid "Awaiting effective planning coverage"
+msgstr "Aguardando cobertura vigente no planejamento"
+
+msgid "Before submission, review all pending items in the overview: tactical detail, resources, responsibilities, deliberations and execution dates. Strategic approval alone does not authorize tactical execution."
+msgstr "Antes de enviar, confira todas as pendências na visão geral: detalhamento tático, recursos, responsabilidades, deliberações e datas de execução. A aprovação estratégica, por si só, não autoriza a execução tática."
+
+msgid "Before you begin"
+msgstr "Antes de começar"
+
+msgid "Completing the renewal tasks does not extend the term. The contract manager must register the signed addendum afterwards."
+msgstr "Concluir as tarefas de renovação não prorroga a vigência. Depois, o gestor do contrato deve registrar o aditivo assinado."
+
+msgid "Coordinator: appoint eligible members to the preparation, inventory, appraisal and approval bodies; internal decisions require independence from the submitter."
+msgstr "Coordenador: designe membros habilitados às instâncias de preparação, inventário, apreciação e aprovação; decisões internas exigem independência em relação ao remetente."
+
+msgid "Correct nonconformities; verify corrections"
+msgstr "Corrigir não conformidades; verificar correções"
+
+msgid "Describe the link needed and its purpose. Planning will group it in a revision; formal deliberation remains required."
+msgstr "Descreva a vinculação necessária e sua finalidade. O planejamento a reunirá em uma revisão; a deliberação formal continua obrigatória."
+
+msgid "Evidence already recorded in this renewal"
+msgstr "Evidências já registradas nesta renovação"
+
+msgid "Explain why the first measurement covers a partial period."
+msgstr "Explique por que a primeira medição abrange um período parcial."
+
+msgid "Initial partial period"
+msgstr "Primeiro período parcial"
+
+msgid "List criteria with weights that total 100%."
+msgstr "Liste os critérios com pesos que totalizem 100%."
+
+msgid "Measure indicators; record results; initial partial period"
+msgstr "Medir indicadores; registrar resultados; primeiro período parcial"
+
+msgid "Only the first measurement may cover an initial partial period."
+msgstr "Somente a primeira medição pode abranger um período inicial parcial."
+
+msgid "Plan work; request coverage; approve plans"
+msgstr "Planejar trabalho; solicitar cobertura; aprovar planos"
+
+msgid "Planning adjustment"
+msgstr "Ajuste no planejamento"
+
+msgid "Planning coordinator: link the project to a compatible authorized action. Check the execution window before starting."
+msgstr "Coordenador do planejamento: vincule o projeto a uma ação compatível e autorizada. Confira a janela de execução antes de iniciar."
+
+msgid "Planning coordinator: provide compatible, authorized coverage for this revision. After activation, approve test procedures and assign eligible executors before scheduling assessments."
+msgstr "Coordenador do planejamento: providencie cobertura compatível e autorizada para esta revisão. Após a ativação, aprove os procedimentos de teste e designe executores habilitados antes de programar avaliações."
+
+msgid "Planning measurements use their period of origin."
+msgstr "Medições do planejamento usam o período de origem."
+
+msgid "Planning team"
+msgstr "Equipe de planejamento"
+
+msgid "Preparation and operation details"
+msgstr "Detalhes da preparação e operação"
+
+msgid "Prepare controls; request exceptions; assess compliance"
+msgstr "Preparar controles; solicitar exceções; avaliar conformidade"
+
+msgid "Program manager: select controls and approved sources, define the owner, responsibilities, target maturity and cadence."
+msgstr "Gestor do programa: selecione controles e fontes aprovadas; defina o responsável, a matriz de responsabilidades, a maturidade desejada e a periodicidade."
+
+msgid "Project manager: define scope, dates and a product or service with an active owner."
+msgstr "Gestor do projeto: defina escopo, datas e um produto ou serviço com responsável ativo."
+
+msgid "Reason for the initial partial period"
+msgstr "Justificativa do primeiro período parcial"
+
+msgid "Renew contracts; close contracts; contract deductions"
+msgstr "Renovar contratos; encerrar contratos; glosas contratuais"
+
+msgid "Renewal evidence and hand-offs"
+msgstr "Evidências e encaminhamentos da renovação"
+
+msgid "Request closed"
+msgstr "Pedido concluído"
+
+msgid "Request planning adjustment"
+msgstr "Solicitar ajuste no planejamento"
+
+msgid "Requested adjustment"
+msgstr "Ajuste solicitado"
+
+msgid "Respond to external audits; register reports and findings"
+msgstr "Responder auditorias externas; registrar relatórios e achados"
+
+msgid "Reuse an existing file instead of uploading it again. The copy retains its hash and records its origin; access to the source task remains unchanged."
+msgstr "Reutilize um arquivo já registrado. A cópia preserva o hash e registra sua origem; o acesso à tarefa original permanece inalterado."
+
+msgid "Reuse in this step"
+msgstr "Reutilizar nesta etapa"
+
+msgid "Saving a draft does not authorize execution. The record will show the current checks and the person responsible for each next step."
+msgstr "Salvar um rascunho não autoriza a execução. O registro mostrará as verificações atuais e quem responde por cada próximo passo."
+
+msgid "Select initial partial period or clear its reason."
+msgstr "Marque primeiro período parcial ou limpe sua justificativa."
+
+msgid "Situation"
+msgstr "Situação"
+
+msgid "Treat risks; record external decisions"
+msgstr "Tratar riscos; registrar decisões externas"
+
+msgid "Use only for the first, shorter closed period. Explain its dates below; the indicator periodicity stays unchanged."
+msgstr "Use somente no primeiro período fechado e mais curto. Justifique as datas abaixo; a periodicidade do indicador será mantida."
+
+msgid "What do you need to do? Search tasks, pages or records…"
+msgstr "O que precisa fazer? Busque tarefas, páginas ou registros…"
+
+msgid "Who handles each step"
+msgstr "Quem conduz cada etapa"
+
+msgctxt "process reference"
+msgid "Record the period value and supporting evidence. For the first individual measurement only, explicitly select an initial partial closed period and justify it; keep the indicator frequency for later complete periods. A planning-period measurement cannot use this exception."
+msgstr "Registrar o valor do período e a evidência de apoio. Somente na primeira medição individual, selecione explicitamente um período inicial parcial já encerrado e justifique-o; mantenha a periodicidade do indicador para os períodos completos seguintes. Medições de períodos do planejamento não admitem essa exceção."
+
+msgctxt "process reference"
+msgid "Configure the indicator target, direction, frequency and relevant process or other governed subject. Record the period value and supporting evidence. For the first individual measurement only, explicitly select an initial partial closed period and justify it; keep the indicator frequency for later complete periods. A planning-period measurement cannot use this exception."
+msgstr "Configurar a meta, a direção e a frequência do indicador e o processo ou outro assunto governado relevante. Registrar o valor do período e a evidência de apoio. Somente na primeira medição individual, selecione explicitamente um período inicial parcial já encerrado e justifique-o; mantenha a periodicidade do indicador para os períodos completos seguintes. Medições de períodos do planejamento não admitem essa exceção."
+
+msgctxt "process reference"
+msgid "Open the step task, claim it when eligible, and perform it as the step describes. A step opens once its predecessors finish, and source authorization governs transitions; a cancelled step task holds the flow at that step until a process operator retries it or ends the path. The steps are those of the default process version the flow started on, which the institution adapts on the process page; this reference does not invent them. Consult approved evaluation and instruments in the task context when authorized, and reuse existing evidence through the explicit sharing action. A shared copy preserves its origin and hash without granting source access. Assign future starter-based steps to the designated reviewer and signatory; these assignments survive activation, with execution authority and separation checked again."
+msgstr "Abrir a tarefa da etapa, assumi-la quando elegível e executá-la como a etapa descreve. Uma etapa se abre quando suas predecessoras terminam, e a autorização da origem rege as transições; uma tarefa de etapa cancelada retém o fluxo nessa etapa até que um operador do processo a tente de novo ou encerre o caminho. As etapas são as da versão do processo padrão em que o fluxo começou, que a instituição adapta na página do processo; esta referência não as inventa. Consulte a avaliação aprovada e os instrumentos no contexto da tarefa quando autorizado; reutilize evidências pela ação explícita de compartilhamento. A cópia preserva origem e hash sem conceder acesso à fonte. Atribua as etapas futuras baseadas no iniciador ao revisor e ao signatário designados; essas atribuições permanecem na ativação, com nova verificação da autoridade de execução e segregação."
+
+msgid "Exception expired; no longer in effect"
+msgstr "Exceção expirada; sem efeito"
+
+msgid "Exception approved; baseline is not active"
+msgstr "Exceção aprovada; base não está ativa"

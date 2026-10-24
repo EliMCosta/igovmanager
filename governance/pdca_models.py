@@ -419,6 +419,23 @@ class PlanningCoverageRequest(TimeStampedUUIDModel):
         related_name="planning_coverage_requests",
         verbose_name=gettext_lazy("Baseline"),
     )
+    indicator = models.ForeignKey(
+        "governance.PerformanceIndicator",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="planning_coverage_requests",
+        verbose_name=gettext_lazy("Indicator"),
+    )
+    project = models.ForeignKey(
+        "work.Project",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="planning_coverage_requests",
+        verbose_name=gettext_lazy("Project"),
+    )
+    reason = models.TextField(blank=True, verbose_name=gettext_lazy("Requested adjustment"))
     requested_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -427,13 +444,33 @@ class PlanningCoverageRequest(TimeStampedUUIDModel):
     )
     fulfilled_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Fulfilled at"))
 
+    @property
+    def subject(self):
+        return self.risk or self.baseline or self.indicator or self.project
+
+    @property
+    def subject_url(self):
+        from governance.services.risk_planning import subject_link
+
+        return subject_link(self.risk, self.baseline, self.indicator, self.project)
+
     class Meta:
         verbose_name = gettext_lazy("Planning coverage request")
         verbose_name_plural = gettext_lazy("Planning coverage requests")
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(risk__isnull=False, baseline__isnull=True)
-                | models.Q(risk__isnull=True, baseline__isnull=False),
+                condition=models.Q(
+                    risk__isnull=False, baseline__isnull=True, indicator__isnull=True, project__isnull=True
+                )
+                | models.Q(
+                    risk__isnull=True, baseline__isnull=False, indicator__isnull=True, project__isnull=True
+                )
+                | models.Q(
+                    risk__isnull=True, baseline__isnull=True, indicator__isnull=False, project__isnull=True
+                )
+                | models.Q(
+                    risk__isnull=True, baseline__isnull=True, indicator__isnull=True, project__isnull=False
+                ),
                 name="planning_coverage_request_one_subject",
             ),
             models.UniqueConstraint(
@@ -445,5 +482,15 @@ class PlanningCoverageRequest(TimeStampedUUIDModel):
                 fields=["baseline", "requested_by"],
                 condition=models.Q(fulfilled_at__isnull=True, baseline__isnull=False),
                 name="uniq_open_baseline_coverage_request",
+            ),
+            models.UniqueConstraint(
+                fields=["indicator", "requested_by"],
+                condition=models.Q(fulfilled_at__isnull=True, indicator__isnull=False),
+                name="uniq_open_indicator_coverage_request",
+            ),
+            models.UniqueConstraint(
+                fields=["project", "requested_by"],
+                condition=models.Q(fulfilled_at__isnull=True, project__isnull=False),
+                name="uniq_open_project_coverage_request",
             ),
         ]

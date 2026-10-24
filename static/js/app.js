@@ -873,6 +873,24 @@
     updateCredentials();
   });
 
+  document.querySelectorAll("[data-measurement-months]").forEach((start) => {
+    const end = start.form?.elements.period_end;
+    const partial = start.form?.elements.initial_partial;
+    if (!end) return;
+    const update = () => {
+      if (!start.value || partial?.checked) return;
+      const [year, month, day] = start.value.split("-").map(Number);
+      const months = Number(start.dataset.measurementMonths);
+      const lastDay = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate();
+      const finish = new Date(Date.UTC(year, month - 1 + months, Math.min(day, lastDay)));
+      if (finish.getUTCDate() === day) finish.setUTCDate(finish.getUTCDate() - 1);
+      end.value = finish.toISOString().slice(0, 10);
+      end.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    start.addEventListener("change", update);
+    partial?.addEventListener("change", update);
+  });
+
   // A checkbox that makes other fields irrelevant hides them (a manual executor has no endpoint or secret);
   // a select does so for the value in data-hides-when (an organizational plan has no unit),
   // or per value with "value:name" entries (a referral route shows only the fields it uses).

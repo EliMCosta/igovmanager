@@ -465,6 +465,53 @@ def revision_differences(revision, user):
         ("available_budget", "available_person_days", "operating_person_days"),
         own=envelope_key,
     )
+    compare(
+        m.PlanningIndicatorCommitment,
+        gettext("Planning indicator commitment"),
+        lambda item: item.indicator_id,
+        (
+            "baseline_value",
+            "target_value",
+            "target_date",
+            "ambition",
+            "objective",
+            "tactical_objective",
+            "operational_objective",
+        ),
+        own=lambda item: item.indicator_id,
+        related=("indicator", "objective", "tactical_objective", "operational_objective"),
+    )
+    compare(
+        m.PlanningManagementCommitment,
+        gettext("Planning management commitment"),
+        lambda item: (item.action.code, item.baseline_id, item.continuity_plan_id),
+        ("scope", "expected_result", "verification_method", "resources"),
+        own=lambda item: (item.action.code, item.baseline_id, item.continuity_plan_id),
+        related=("action", "baseline", "continuity_plan"),
+    )
+    from work.models import PlanningActionProjectLink
+    from work.permissions import project_queryset_for_user
+
+    actions = visible(
+        m.PlanningAction.objects.filter(plan_revision__in=[revision, previous] if previous else [revision]),
+        user,
+        cycle,
+    )
+    execution_links = PlanningActionProjectLink.objects.filter(
+        action__in=actions,
+        project__in=project_queryset_for_user(user),
+    ).select_related("action", "project")
+    now, was = {}, {}
+    for item in execution_links:
+        target = now if item.action.plan_revision_id == revision.pk else was
+        target[(item.action.code, item.project_id)] = f"{item.action.code} · {item.project}"
+    for label, current, other in (
+        (pgettext("plan difference", "Added"), now, was),
+        (pgettext("plan difference", "Removed"), was, now),
+    ):
+        rows.extend(
+            (label, gettext("Project"), text, []) for key, text in current.items() if key not in other
+        )
     return rows
 
 
@@ -1487,6 +1534,12 @@ def workspace(request, cycle):
             ("merge", gettext("Merge")),
         ),
         "campaign": campaign,
+        "campaign_contributors": [
+            person for person in domain.need_campaign_contributors(campaign) if person.pk != user.pk
+        ]
+        if campaign and can_manage
+        else [],
+        "campaign_team_url": url("preparation"),
         "needs": needs,
         "can_export_planning": can_export_planning(user, cycle),
         "criteria": criteria,

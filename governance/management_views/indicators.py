@@ -69,6 +69,7 @@ from governance.services.oversight import (
 )
 from governance.services.planning_access import visible_indicator_commitments, visible_indicator_measurements
 from governance.services.planning_value import can_refer
+from governance.services.risk_planning import coverage_request_panel
 from governance.services.service_management import visible as service_visible
 from work.project_configuration import planning_gate
 
@@ -465,13 +466,22 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
             if measurement.workflow["can_submit"]:
                 measurement.workflow.update(can_submit=False, submit_blocked=True)
         if next_action and next_action["step"] != IN_REVIEW_STEP:
-            next_action["pending"] = [*gate["issues"], *next_action.get("pending", [])]
+            next_action.update(
+                action=gettext("Obtain planning coverage before submitting measurements"),
+                responsible=", ".join(gate["contacts"])
+                if gate["contacts"] is not None
+                else person_label(request.user),
+                can_act=gate["contacts"] is None,
+                step=0,
+                pending=[*gate["issues"], *next_action.get("pending", [])],
+            )
     return render(
         request,
         "management/indicator_detail.html",
         {
             "indicator": indicator,
             "planning_gate": gate,
+            "coverage_request": coverage_request_panel(request.user, indicator=indicator, blocked=bool(gate)),
             # Inherited read shows child-unit indicators; writing needs the action in their unit.
             "can_edit": any(
                 has_action_capability(request.user, capability, "update", unit_id=unit_scope)

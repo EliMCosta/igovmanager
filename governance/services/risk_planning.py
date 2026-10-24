@@ -147,8 +147,19 @@ def planning_managers(user, unit_id):
     ).exclude(pk=user.pk)
 
 
-def _coverage_subject(actor, risk, baseline):
+def _coverage_subject(actor, risk, baseline, indicator=None, project=None):
     """The record's unit, and whether ``actor`` may ask for coverage of it."""
+    if indicator:
+        from core.models import CapabilityCode
+        from core.permissions import has_action_capability
+
+        return indicator.unit_id, has_action_capability(
+            actor, CapabilityCode.INDICATORS_MANAGE, "update", unit_id=str(indicator.unit_id or "")
+        )
+    if project:
+        from work.permissions import can_manage_project
+
+        return project.unit_id, can_manage_project(actor, project)
     if risk:
         from governance.services.risks import can_manage_risk
 
@@ -191,10 +202,12 @@ def _request_offered(actor, risk, baseline):
     return can_request_coverage(actor, baseline_planning(actor, baseline)[3], baseline=baseline)
 
 
-def _subject_code(risk, baseline):
+def _subject_code(risk, baseline, indicator=None, project=None):
     from django.utils.text import format_lazy
     from django.utils.translation import gettext_lazy
 
+    if indicator or project:
+        return (indicator or project).code
     if risk:
         return risk.code
     return format_lazy(
@@ -205,7 +218,11 @@ def _subject_code(risk, baseline):
     )
 
 
-def subject_link(risk, baseline):
+def subject_link(risk=None, baseline=None, indicator=None, project=None):
+    if indicator:
+        return reverse("management:indicator-detail", args=[indicator.pk])
+    if project:
+        return reverse("management:project-detail", args=[project.pk])
     if risk:
         return reverse("management:risk-detail", args=[risk.pk]) + "#risk-planning"
     return reverse("compliance:baseline-detail", args=[baseline.pk])
@@ -218,11 +235,25 @@ def _names(users):
     return ", ".join(names[:3]) + ("…" if len(names) > 3 else "")
 
 
-def _open_requests(risk, baseline):
-    return m.PlanningCoverageRequest.objects.filter(risk=risk, baseline=baseline, fulfilled_at__isnull=True)
+def _open_requests(risk, baseline, indicator=None, project=None):
+    return m.PlanningCoverageRequest.objects.filter(
+        risk=risk, baseline=baseline, indicator=indicator, project=project, fulfilled_at__isnull=True
+    )
 
 
-def request_planning_coverage(actor, *, risk=None, baseline=None):
+def request_planning_coverage(actor, *, risk=None, baseline=None, indicator=None, project=None, reason=""):
+    from django.db import transaction
+
+    from work.project_services import lock_graph
+
+    with transaction.atomic():
+        lock_graph()
+        return _request_planning_coverage(
+            actor, risk=risk, baseline=baseline, indicator=indicator, project=project, reason=reason
+        )
+
+
+def _request_planning_coverage(actor, *, risk=None, baseline=None, indicator=None, project=None, reason=""):
     """The record's owner or manager asks the unit's planning managers to provide planning coverage.
 
     The request stays open until the plan covers the record; asking again while it is open notifies
@@ -235,44 +266,65 @@ def request_planning_coverage(actor, *, risk=None, baseline=None):
     from core.forms import person_label
     from core.review import notify
 
-    unit_id, allowed = _coverage_subject(actor, risk, baseline)
+    unit_id, allowed = _coverage_subject(actor, risk, baseline, indicator, project)
     if not allowed:
         raise PermissionDenied
-    mine = _open_requests(risk, baseline).filter(requested_by=actor).exists()
-    if not mine and not _request_offered(actor, risk, baseline):
+    mine = _open_requests(risk, baseline, indicator, project).filter(requested_by=actor).exists()
+    if indicator or project:
+        subject = indicator or project
+        offered = subject.active if indicator else subject.status in {"PLANNED", "COMPLETED"}
+        try:
+            pdca.require_indicator(indicator) if indicator else pdca.require_project(project)
+        except ValidationError:
+            pass
+        else:
+            offered = False
+    else:
+        offered = _request_offered(actor, risk, baseline)
+    if not mine and not offered:
         raise ValidationError(gettext("This record needs no planning coverage request."))
     managers = list(planning_managers(actor, unit_id))
     if not managers:
         raise ValidationError(gettext("No planning manager of this unit can be asked."))
     item, created = m.PlanningCoverageRequest.objects.get_or_create(
-        risk=risk, baseline=baseline, requested_by=actor, fulfilled_at=None
+        risk=risk,
+        baseline=baseline,
+        indicator=indicator,
+        project=project,
+        requested_by=actor,
+        fulfilled_at=None,
+        defaults={"reason": reason.strip()},
     )
     if created:
-        code = _subject_code(risk, baseline)
+        code = _subject_code(risk, baseline, indicator, project)
         for manager in managers:
             notify(
                 manager,
-                key=f"planning-coverage-request:{(risk or baseline).pk}:{manager.pk}:{item.pk}",
+                key=f"planning-coverage-request:{(risk or baseline or indicator or project).pk}:{manager.pk}:{item.pk}",
                 title=format_lazy(gettext_lazy("Planning coverage requested: {value0}"), value0=code),
                 message=format_lazy(
                     gettext_lazy("{value0} asks for planning coverage of {value1}."),
                     value0=person_label(actor),
                     value1=code,
                 ),
-                link=subject_link(risk, baseline),
+                link=subject_link(risk, baseline, indicator, project),
                 actor=actor,
                 about=item,
             )
     return item, managers, created
 
 
-def coverage_requests(actor, *, risk=None, baseline=None):
+def coverage_requests(actor, *, risk=None, baseline=None, indicator=None, project=None):
     """The record's open coverage requests as panel lines, and whether ``actor`` made one of them."""
     from core.forms import person_label
 
-    unit_id = risk.unit_id if risk else baseline.program.unit_id
+    unit_id = baseline.program.unit_id if baseline else (risk or indicator or project).unit_id
     lines, mine = [], False
-    for item in _open_requests(risk, baseline).select_related("requested_by").order_by("created_at"):
+    for item in (
+        _open_requests(risk, baseline, indicator, project)
+        .select_related("requested_by")
+        .order_by("created_at")
+    ):
         mine = mine or item.requested_by_id == actor.pk
         lines.append(
             gettext("Coverage requested on %(date)s by %(person)s from %(names)s.")
@@ -294,8 +346,22 @@ def coverage_requests_to_answer(user):
     open_requests = (
         m.PlanningCoverageRequest.objects.filter(fulfilled_at__isnull=True)
         .filter(
-            grants.scope_q(CapabilityCode.PLANNING_MANAGE, "update", "risk__unit_id")
-            | grants.scope_q(CapabilityCode.PLANNING_MANAGE, "update", "baseline__program__unit_id")
+            (
+                Q(risk__isnull=False)
+                & grants.scope_q(CapabilityCode.PLANNING_MANAGE, "update", "risk__unit_id")
+            )
+            | (
+                Q(baseline__isnull=False)
+                & grants.scope_q(CapabilityCode.PLANNING_MANAGE, "update", "baseline__program__unit_id")
+            )
+            | (
+                Q(indicator__isnull=False)
+                & grants.scope_q(CapabilityCode.PLANNING_MANAGE, "update", "indicator__unit_id")
+            )
+            | (
+                Q(project__isnull=False)
+                & grants.scope_q(CapabilityCode.PLANNING_MANAGE, "update", "project__unit_id")
+            )
         )
         .exclude(requested_by=user)
         .exclude(_needs_no_coverage())
@@ -304,7 +370,9 @@ def coverage_requests_to_answer(user):
     # ponytail: checks each open request of the user's units per call; settle on write if they pile up.
     covered = [
         item.pk
-        for item in open_requests.select_related("risk", "baseline__program", "baseline__release")
+        for item in open_requests.select_related(
+            "risk", "baseline__program", "baseline__release", "indicator", "project"
+        )
         if _covered(item)
     ]
     return open_requests.exclude(pk__in=covered)
@@ -313,7 +381,12 @@ def coverage_requests_to_answer(user):
 def _covered(item) -> bool:
     """Whether the plan now covers the record a coverage request asked about."""
     try:
-        pdca.require_risk(item.risk) if item.risk_id else pdca.require_baseline(item.baseline)
+        if item.indicator_id:
+            pdca.require_indicator(item.indicator)
+        elif item.project_id:
+            pdca.require_project(item.project)
+        else:
+            pdca.require_risk(item.risk) if item.risk_id else pdca.require_baseline(item.baseline)
     except ValidationError:
         return False
     return True
@@ -326,6 +399,8 @@ def _needs_no_coverage():
         | Q(risk__response=m.RiskResponse.ACCEPT)
         | Q(baseline__state="SUPERSEDED")
         | Q(baseline__program__status="ARCHIVED")
+        | Q(indicator__active=False)
+        | Q(project__status="CANCELLED")
     )
 
 
@@ -345,23 +420,23 @@ def settle_coverage_requests():
     needless = set(pending.filter(_needs_no_coverage()).values_list("pk", flat=True))
     # ponytail: checks every open request on each run; scope them by cycle if they pile up.
     for item in pending.select_for_update(of=("self",)).select_related(
-        "risk", "baseline__program", "baseline__release", "requested_by"
+        "risk", "baseline__program", "baseline__release", "indicator", "project", "requested_by"
     ):
         if item.pk not in needless and not _covered(item):
             continue
         item.fulfilled_at = timezone.now()
         item.save(update_fields=["fulfilled_at", "updated_at"])
         # The planners' notices of this request, answered or not needed any more.
-        settle_notifications(f"planning-coverage-request:{(item.risk or item.baseline).pk}:")
+        settle_notifications(f"planning-coverage-request:{item.subject.pk}:")
         if item.pk in needless:
             continue
-        code = _subject_code(item.risk, item.baseline)
+        code = _subject_code(item.risk, item.baseline, item.indicator, item.project)
         notify(
             item.requested_by,
             key=f"planning-coverage-granted:{item.pk}",
             title=format_lazy(gettext_lazy("Planning coverage granted: {value0}"), value0=code),
             message=format_lazy(gettext_lazy("The plan now covers {value0}."), value0=code),
-            link=subject_link(item.risk, item.baseline),
+            link=item.subject_url,
         )
 
 
@@ -608,6 +683,23 @@ def _pending(action, reason):
     pending = pdca.action_pending(action)
     if reason and not any(item in reason for item in pending):
         pending.append(reason)
+    today = timezone.localdate()
+    if action.plan_revision.plan.kind == m.ICTPlanKind.STRATEGIC:
+        detail = gettext("Detail the strategic macro action in a tactical plan before linking execution.")
+        if not any(detail in str(item) for item in pending):
+            pending.append(Issue(detail))
+    if not action.planned_start <= today <= action.planned_end:
+        pending.append(
+            Issue(
+                gettext("Execution window: %(start)s to %(end)s; today is outside this window.")
+                % {
+                    "start": localized_date(action.planned_start),
+                    "end": localized_date(action.planned_end),
+                }
+            )
+        )
+    if action.plan_revision.state != m.ICTPlanRevisionState.APPROVED:
+        pending.append(Issue(gettext("The plan revision still needs its required deliberations.")))
     return pending
 
 
@@ -666,6 +758,8 @@ def coverage(risk, actor):
                 "resolution_url": reason.url if reason and editable else url,
                 # Whoever edits the revision sees all that is left at once, not one cause at a time.
                 "pending": _pending(action, reason) if editable else [],
+                "planned_start": action.planned_start,
+                "planned_end": action.planned_end,
                 "provenance": provenance[action.pk],
                 "owner": person_label(action.owner),
                 "revision_state": revision.get_state_display(),
@@ -728,3 +822,22 @@ def flash_coverage_request(request, *, risk=None, baseline=None):
             else gettext("You already requested coverage on %(date)s from %(names)s.")
             % {"date": localized_date(timezone.localtime(item.created_at).date()), "names": _names(managers)},
         )
+
+
+def coverage_request_panel(actor, *, indicator=None, project=None, blocked=False):
+    """Contextual hand-off and its history, on an already authorized record detail."""
+    subject = indicator or project
+    unit_id, allowed = _coverage_subject(actor, None, None, indicator, project)
+    rows = list(
+        subject.planning_coverage_requests.select_related("requested_by").order_by("-created_at")[:20]
+    )
+    mine = any(row.requested_by_id == actor.pk and row.fulfilled_at is None for row in rows)
+    return {
+        "rows": rows,
+        "url": reverse(
+            "management:indicator-planning-request" if indicator else "management:project-planning-request",
+            args=[subject.pk],
+        )
+        if blocked and allowed and not mine and planning_managers(actor, unit_id).exists()
+        else "",
+    }

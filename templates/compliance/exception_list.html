@@ -33,7 +33,7 @@
             {# The program under the control keeps the list inside small laptop screens. #}
             <small class="block text-muted">{% translate "Program" %} {{ item.program_control.baseline.program.code|record_code }}</small>
           </td>
-          <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item|archive_status:item.get_status_display }}</span>{% include "compliance/_exception_renewal.html" %}</td>
+          <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item|archive_status:item.effect_label }}</span>{% include "compliance/_exception_renewal.html" %}</td>
           {# A rejected or revoked request never had or no longer has a validity. #}
           <td data-label="{% translate "Valid until" %}" class="ui-cell-numeric">{% if item.status == 'REJECTED' or item.status == 'REVOKED' %}—{% else %}{{ item.valid_until|date:"SHORT_DATE_FORMAT" }}{% endif %}</td>
           <td data-label="{% translate "Requester" %}">{{ item.requested_by|person_label }}</td>

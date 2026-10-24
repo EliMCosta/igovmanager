@@ -1,0 +1,14 @@
+{% load i18n igovmanager %}{% if renewal_context %}
+<section class="panel mb-4" aria-labelledby="renewal-context-title">
+<h2 id="renewal-context-title">{% translate "Renewal evidence and hand-offs" %}</h2>
+{% if renewal_context.contract %}{% with contract=renewal_context.contract %}
+<p><a href="{% scope_link %}{% url 'management:contract-detail' contract.pk %}{% endscope_link %}">{{ contract.display_number }}</a> · {% translate "Current end date" %}: {{ contract.current_end_date|date:"SHORT_DATE_FORMAT" }}</p>
+{% if contract.renewal_evaluation_id %}<p>{% translate "Approved performance evaluation" %}: <a href="{% scope_link %}{% url 'management:supplier-evaluation-detail' contract.renewal_evaluation_id %}{% endscope_link %}">{{ contract.renewal_evaluation }}</a></p>{% endif %}
+{% for instrument in contract.instruments.all %}<p>{{ instrument }}{% if instrument.document_url %} · <a href="{{ instrument.document_url }}" rel="noopener">{% translate "Open document" %}</a>{% endif %}</p>{% endfor %}
+{% endwith %}{% endif %}
+<details><summary>{% translate "Who handles each step" %}</summary><ol>{% for step in renewal_context.steps %}<li><a href="{% scope_link %}{% url 'management:task-detail' step.task.pk %}{% endscope_link %}">{{ step.title }}</a> · {{ step.task.get_status_display }} · {% if step.task.assignee %}{{ step.task.assignee|person_label }}{% elif step.task.required_role %}{{ step.task.required_role }}{% elif step.task.required_capability %}{{ step.task.required_capability }}{% else %}{% translate "Awaiting assignment" %}{% endif %}</li>{% endfor %}</ol></details>
+{% if renewal_context.evidence %}<h3>{% translate "Evidence already recorded in this renewal" %}</h3>
+<p class="ui-hint">{% translate "Reuse an existing file instead of uploading it again. The copy retains its hash and records its origin; access to the source task remains unchanged." %}</p>
+{% for attachment in renewal_context.evidence %}<div class="mb-3"><p><a href="{% scope_link %}{% url 'management:task-attachment-download' attachment.task_id attachment.pk %}{% endscope_link %}">{{ attachment.original_name }}</a> · {{ attachment.task.display_title }}</p>{% if renewal_context.can_reuse %}<form method="post" action="{% scope_link %}{% url 'management:task-attachment-share' attachment.task_id attachment.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="target_task" value="{{ task.pk }}"><button class="ui-button ui-button-secondary">{% translate "Reuse in this step" %}</button></form>{% endif %}</div>{% endfor %}{% endif %}
+<p class="ui-hint">{% translate "Completing the renewal tasks does not extend the term. The contract manager must register the signed addendum afterwards." %}</p>
+</section>{% endif %}

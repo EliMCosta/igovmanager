@@ -140,6 +140,7 @@
 </div>
 </form>
 <div data-scroll-region class="panel ui-table-scroll operational-table operational-table--wide" id="baseline-controls">
+  <p class="ui-hint">{% translate "An active baseline defines the current controls; it does not mean every test is ready. Check each procedure's approval and compatibility before creating a campaign." %}</p>
   <table class="ui-table align-middle">
     <thead>
       <tr>
@@ -151,15 +152,14 @@
         </th>
         <th>{% translate "Maturity" %}</th>
         <th>{% translate "Cadence" %}</th>
-        <th>
-        </th>
+        <th><span class="sr-only">{% translate "Actions" %}</span></th>
       </tr>
     </thead>
     <tbody>
       {% for item in page %}
       <tr>
         <td data-label="{% translate "Control" %}">
-          {% module_link "compliance:control-detail" %}<a href="{% scope_link %}{% url 'compliance:control-detail' item.control.pk %}{% endscope_link %}"><strong>{{ item.control.code|record_code }}</strong></a>{% endmodule_link %}<br><small>{{ item.local_title|default:item.control.title }}</small>{% if item.inherited %}<br><span class="ui-badge ui-tone-info">{% translate "Inherited" %}</span>{% endif %}
+          {% module_link "compliance:control-detail" %}<a href="{% scope_link %}{% url 'compliance:control-detail' item.control.pk %}{% endscope_link %}"><strong>{{ item.local_title|default:item.control.title }}</strong></a>{% endmodule_link %}<br><small>{{ item.control.code|record_code }} · {{ item.control.title }}</small>{% if item.inherited %}<br><span class="ui-badge ui-tone-info">{% translate "Inherited" %}</span>{% endif %}
         </td>
         <td data-label="{% translate "Class/origin" %}">
           <strong>{{ item.classification }}</strong>
@@ -170,7 +170,7 @@
             </ul>
           </details>
         </td>
-        <td data-label="{% translate "Implementation/result" %}">{{ item.get_execution_mode_display }}{% if item.central_result %}<br><strong>{{ item.central_result.get_result_display }}</strong>{% for evidence in item.shared_evidence %}<br>{% if evidence.pk in downloadable_evidence %}{% module_link "compliance:evidence-download" %}<a class="text-sm" href="{% scope_link %}{% url 'compliance:evidence-download' evidence.pk %}{% endscope_link %}">{% translate "Evidence:" %} {{ evidence.title }}</a>{% endmodule_link %}{% else %}<span class="text-sm">{% translate "Evidence:" %} {{ evidence.title }}</span>{% endif %}{% endfor %}{% elif item.execution_mode == 'CENTRAL' %}<br><small>{% translate "Pending the organizational program" %}</small>{% endif %}
+        <td data-label="{% translate "Implementation/result" %}">{{ item.get_execution_mode_display }}{% if item.central_result %}<br><strong>{{ item.central_result.get_result_display }}</strong>{% for evidence in item.shared_evidence %}<br>{% if evidence.pk in downloadable_evidence %}{% module_link "compliance:evidence-download" %}<a class="text-sm" href="{% scope_link %}{% url 'compliance:evidence-download' evidence.pk %}{% endscope_link %}">{% translate "Evidence:" %} {{ evidence.title }}</a>{% endmodule_link %}{% else %}<span class="text-sm">{% translate "Evidence:" %} {{ evidence.title }}</span>{% endif %}{% endfor %}{% elif item.active_exception %}<br><strong>{% if baseline.state == 'DRAFT' %}{% translate "Exception approved; awaiting baseline activation" %}{% else %}{% translate "Exception in effect" %}{% endif %}</strong><br>{% translate "Valid until" %}: {{ item.active_exception.valid_until|date:"SHORT_DATE_FORMAT" }}<br>{% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' baseline.program_id %}#program-exceptions{% endscope_link %}">{% translate "Decision and compensating controls" %}</a>{% endmodule_link %}{% elif item.execution_mode == 'CENTRAL' %}<br><small>{% translate "Pending the organizational program" %}</small>{% endif %}
         </td>
         <td data-label="{% translate "RASCI" %}">
           {% for assignment in item.responsibilities.all %}<span class="block text-sm"><strong>{{ assignment.responsibility }}</strong> · {{ assignment.user.get_full_name|default:assignment.user.username }}</span>{% empty %}<span class="text-danger">{% translate "Pending" %}</span>{% endfor %}

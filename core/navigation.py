@@ -745,6 +745,24 @@ def command_palette_destinations(
         destinations.append(
             {"label": str(item.label), "url": reverse(item.url_name), "section": "", "icon": icon}
         )
+    # Reuse only already-authorized destinations; task language adds no queries or access grants.
+    task_terms = {
+        reverse("management:contract-list"): gettext("Renew contracts; close contracts; contract deductions"),
+        reverse("management:indicator-list"): gettext(
+            "Measure indicators; record results; initial partial period"
+        ),
+        reverse("management:planning-list"): gettext("Plan work; request coverage; approve plans"),
+        reverse("management:risk-list"): gettext("Treat risks; record external decisions"),
+        reverse("compliance:external-audit-engagement-list"): gettext(
+            "Respond to external audits; register reports and findings"
+        ),
+        reverse("compliance:finding-list"): gettext("Correct nonconformities; verify corrections"),
+        reverse("compliance:program-list"): gettext(
+            "Prepare controls; request exceptions; assess compliance"
+        ),
+    }
+    for destination in destinations:
+        destination["keywords"] = task_terms.get(destination["url"], "")
     return destinations
 
 

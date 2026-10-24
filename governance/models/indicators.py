@@ -8,7 +8,7 @@ from typing import Any
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 
@@ -63,13 +63,35 @@ class IndicatorPeriodicity(models.TextChoices):
 PERIODICITY_MONTHS = {"MONTHLY": 1, "BIMONTHLY": 2, "QUARTERLY": 3, "SEMIANNUAL": 6, "ANNUAL": 12}
 
 
-def validate_measurement_period(indicator, period_start, period_end) -> None:
+def validate_measurement_period(
+    indicator, period_start, period_end, *, initial_partial=False, partial_reason="", exclude_pk=None
+) -> None:
     """A measurement typed by hand covers one closed period of the indicator's periodicity."""
     if not (indicator and period_start and period_end) or period_end < period_start:
         return
     if period_end > timezone.localdate():
         raise ValidationError({"period_end": gettext("The period cannot end after today.")})
     months = PERIODICITY_MONTHS.get(indicator.periodicity)
+    if initial_partial:
+        errors = {}
+        if not partial_reason.strip():
+            errors["partial_reason"] = gettext("Explain why the first measurement covers a partial period.")
+        if not months or period_end >= planning_period_end(period_start, months):
+            errors["period_end"] = gettext(
+                "An initial partial period must be shorter than one complete period."
+            )
+        if (
+            indicator.measurements.exclude(state=MeasurementState.CANCELLED)
+            .exclude(pk=exclude_pk)
+            .filter(models.Q(period_start__lte=period_end) | models.Q(initial_partial=True))
+            .exists()
+        ):
+            errors["initial_partial"] = gettext(
+                "Only the first measurement may cover an initial partial period."
+            )
+        if errors:
+            raise ValidationError(errors)
+        return
     if months and period_end != planning_period_end(period_start, months):
         raise ValidationError(
             {
@@ -644,6 +666,10 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
     )
     period_start = models.DateField(verbose_name=gettext_lazy("Start of period"))
     period_end = models.DateField(verbose_name=gettext_lazy("End of period"))
+    initial_partial = models.BooleanField(default=False, verbose_name=gettext_lazy("Initial partial period"))
+    partial_reason = models.TextField(
+        blank=True, verbose_name=gettext_lazy("Reason for the initial partial period")
+    )
     actual_value = models.DecimalField(
         max_digits=20, decimal_places=4, verbose_name=gettext_lazy("Value determined")
     )
@@ -728,6 +754,23 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
         ]
 
     def clean(self) -> None:
+        if self.initial_partial:
+            if self.source_monitoring_period_id:
+                raise ValidationError(
+                    {"initial_partial": gettext("Planning measurements use their period of origin.")}
+                )
+            validate_measurement_period(
+                self.indicator if self.indicator_id else None,
+                self.period_start,
+                self.period_end,
+                initial_partial=True,
+                partial_reason=self.partial_reason,
+                exclude_pk=self.pk,
+            )
+        elif self.partial_reason.strip():
+            raise ValidationError(
+                {"partial_reason": gettext("Select initial partial period or clear its reason.")}
+            )
         if self.period_end and self.period_start and self.period_end < self.period_start:
             raise ValidationError(
                 {"period_end": gettext("The end of the period shall not precede the beginning.")}
@@ -737,6 +780,19 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
                 {"deduction_amount": gettext("A measurement that meets the target cannot carry a deduction.")}
             )
         if self.state != MeasurementState.CANCELLED:
+            if (
+                self.indicator_id
+                and self.period_start
+                and self.indicator.measurements.filter(
+                    initial_partial=True, period_start__gt=self.period_start
+                )
+                .exclude(state=MeasurementState.CANCELLED)
+                .exclude(pk=self.pk)
+                .exists()
+            ):
+                raise ValidationError(
+                    {"period_start": gettext("A measurement cannot precede the initial partial period.")}
+                )
             validate_measurement_overlap(
                 self.indicator if self.indicator_id else None, self.period_start, self.period_end, self.pk
             )
@@ -782,7 +838,16 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
             and stored.result == MeasurementResult.MET
         )
 
+    @transaction.atomic
     def save(self, *args: Any, **kwargs: Any) -> None:
+        # Serialize the first-period and overlap checks across browser, API and service writes.
+        period_fields = {"indicator", "period_start", "period_end", "initial_partial", "partial_reason"}
+        if self.indicator_id and (
+            self._state.adding
+            or kwargs.get("update_fields") is None
+            or period_fields.intersection(kwargs["update_fields"])
+        ):
+            PerformanceIndicator.objects.select_for_update().get(pk=self.indicator_id)
         previous = IndicatorMeasurement.objects.filter(pk=self.pk).only("state").first() if self.pk else None
         if previous and previous.state in {MeasurementState.APPROVED, MeasurementState.CANCELLED}:
             raise ValidationError(gettext("Approved or cancelled measurements are immutable."))

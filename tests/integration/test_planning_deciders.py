@@ -501,3 +501,56 @@ def test_revision_differences_name_the_links_an_action_gains_and_loses(planning_
     planner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=action.execution_unit)
     planning_cases.add_team_member(revision.plan.cycle, planner)
     assert not any(row[1] == "Action" for row in revision_differences(successor, planner))
+
+
+@pytest.mark.parametrize("case", ["first", "added", "removed"])
+def test_revision_project_differences_respect_action_visibility(
+    planning_case, user_factory, other_unit, case
+):
+    from governance.services.planning_access import can_view_cycle
+    from governance.services.planning_workspace import revision_differences
+    from work.models import PlanningActionProjectLink, Project
+    from work.permissions import project_queryset_for_user
+
+    manager, _, cycle, _, _, revision, action = planning_case
+    compared = revision
+    if case != "first":
+        manager, _, _, revision, action, compared = _revised(planning_case)
+        if case == "added":
+            action = m.PlanningAction.objects.get(plan_revision=compared, predecessor_action=action)
+    reader = user_factory(role=Role.GOVERNANCE_MANAGER, unit=action.execution_unit)
+    project = Project(
+        code="VISIBLE-PROJECT",
+        title="Visible project",
+        unit=action.execution_unit,
+        manager=reader,
+        planned_start=action.planned_start,
+        planned_end=action.planned_end,
+        created_by=manager,
+        updated_by=manager,
+    )
+    Project.objects.bulk_create([project])
+    PlanningActionProjectLink.objects.bulk_create(
+        [PlanningActionProjectLink(action=action, project=project, created_by=manager)]
+    )
+    assert not can_view_cycle(reader, cycle, restricted=True)
+    assert project_queryset_for_user(reader).filter(pk=project.pk).exists()
+    expected = ("Removed" if case == "removed" else "Added", "Project", f"{action.code} · {project}", [])
+
+    # Ordinary links remain visible to a reader of both records.
+    m.PlanningAction.objects.filter(pk=action.pk).update(visibility="INTERNAL")
+    assert expected in revision_differences(compared, reader)
+
+    # Project access alone must not expose the restricted action or its association.
+    m.PlanningAction.objects.filter(pk=action.pk).update(visibility="RESTRICTED")
+    assert not any(row[1] == "Project" for row in revision_differences(compared, reader))
+
+    planning_cases.add_team_member(cycle, reader)
+    assert can_view_cycle(reader, cycle, restricted=True)
+    assert expected in revision_differences(compared, reader)
+
+    outsider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit)
+    planning_cases.add_team_member(cycle, outsider)
+    assert can_view_cycle(outsider, cycle, restricted=True)
+    assert not project_queryset_for_user(outsider).filter(pk=project.pk).exists()
+    assert not any(row[1] == "Project" for row in revision_differences(compared, outsider))

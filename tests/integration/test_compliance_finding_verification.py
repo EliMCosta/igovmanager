@@ -153,6 +153,11 @@ def test_verified_external_finding_keeps_its_unsent_reply_open(client, catalog_f
     _later_assessment(manager, first, "CONFORMS")
     client.force_login(manager)
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
+    assert page.context["can_reassess"]
+    reassess = client.get(reverse("compliance:finding-reassess", args=[finding.pk]))
+    assert reassess.status_code == 200
+    assert reassess.context["finding"].pk == finding.pk
+    assert reassess.context["form"].initial["controls"] == [first.program_control_id]
     # The reply to the audit is still owed: its owner, deadline and extension stay available.
     assert page.context["settled"] and page.context["can_edit"] and page.context["can_request_extension"]
     assert [kind for kind, _ in page.context["deadline_extension_form"].fields["kind"].choices] == [

@@ -453,6 +453,17 @@ def project_create(request: HttpRequest) -> HttpResponse:
         {
             "form": form,
             "title": gettext_lazy("New project"),
+            "preflight": [
+                gettext(
+                    "Project manager: define scope, dates and a product or service with an active owner."
+                ),
+                gettext(
+                    "Planning coordinator: link the project to a compatible authorized action. Check the execution window before starting."
+                ),
+                gettext(
+                    "After saving, the project shows portfolio and planning impediments together. Draft preparation may continue while authorization is pending."
+                ),
+            ],
             "eyebrow": gettext("Portfolio"),
             "description": gettext(
                 "Define the scope, the approach, the person responsible and the planned period."
@@ -484,6 +495,9 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
     if not can_view_project_summary(request.user, project):
         raise PermissionDenied
     detailed = can_view_project_detail(request.user, project)
+    from governance.services.risk_planning import coverage_request_panel
+
+    blockers = planning_issues(project, request.user) if detailed else []
     from governance.services import bpm
 
     from .planning import earlier_start_actions, linked_actions, plan_allowed_start, supported_key_results
@@ -499,7 +513,10 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
         "bpm_cycles": bpm.visible(request.user).filter(deliveries__project=project) if detailed else [],
         "portfolio_rows": portfolio_rows(project, request.user) if detailed else [],
         "portfolio_issues": portfolio_issues(project, request.user) if detailed else [],
-        "planning_issues": planning_issues(project, request.user) if detailed else [],
+        "planning_issues": blockers,
+        "coverage_request": coverage_request_panel(request.user, project=project, blocked=bool(blockers))
+        if detailed
+        else None,
         "earlier_start_actions": earlier_start_actions(project, request.user) if detailed else [],
         "plan_allowed_start": plan_allowed_start(project) if detailed else None,
         # The overview offers the start where its conditions are listed, as the settings page does.
@@ -1187,7 +1204,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     from work.execution import mark_awaiting_project, planning_link_required, task_planning_context
 
-    from .flows import completed_flow_next, next_flow_steps
+    from .flows import completed_flow_next, next_flow_steps, renewal_task_context
     from .project_services import pending_dependencies
 
     checklist_items = list(task.checklist.all())
@@ -1213,6 +1230,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     context = {
         "task": task,
         "provenance": provenance,
+        "renewal_context": renewal_task_context(task, request.user),
         "source_url": source_url,
         "planning_context": task_planning_context(request.user, task),
         "planning_link_required": link_required,

@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Define indicator and record value" processRef="Process_measurement-approval-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_measurement-approval-prepare" isExecutable="false">
-    <bpmn:documentation>Configure the indicator target, direction, frequency and relevant process or other governed subject. Record the period value and supporting evidence.</bpmn:documentation>
+    <bpmn:documentation>Configure the indicator target, direction, frequency and relevant process or other governed subject. Record the period value and supporting evidence. For the first individual measurement only, explicitly select an initial partial closed period and justify it; keep the indicator frequency for later complete periods. A planning-period measurement cannot use this exception.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Measurement recorder">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -23,7 +23,7 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_measurement_approval_prepare_2" name="Record period measurement">
-      <bpmn:documentation>Record the period value and supporting evidence.</bpmn:documentation>
+      <bpmn:documentation>Record the period value and supporting evidence. For the first individual measurement only, explicitly select an initial partial closed period and justify it; keep the indicator frequency for later complete periods. A planning-period measurement cannot use this exception.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>
