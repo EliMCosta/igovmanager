@@ -73552,3 +73552,32 @@ msgstr "Operador autorizado de pagamento"
 #: core/access_control.py
 msgid "Manages IT appropriations and spending projections. Financial writing requires separate permissions."
 msgstr "Gerencia dotações e projeções de gastos de TI. Lançamentos financeiros exigem permissões separadas."
+
+msgid "Execute and monitor"
+msgstr "Executar e acompanhar"
+
+msgid "During execution"
+msgstr "Durante a execução"
+
+msgid "In the renewal window, before the term ends. Execution continues while the decision is prepared."
+msgstr "Na janela de renovação, antes do fim da vigência. A execução continua enquanto a decisão é preparada."
+
+msgctxt "process reference"
+msgid "Renewal is decided during execution, before the term ends. Monitoring, obligations and authorized financial execution continue. A term extension continues execution; non-renewal prepares closure and, if needed, replacement procurement."
+msgstr "A renovação é decidida durante a execução, antes do fim da vigência. Acompanhamento, obrigações e execução financeira autorizada continuam. A prorrogação dá continuidade à execução; a não renovação prepara o encerramento e, se necessário, uma nova contratação."
+
+msgctxt "process reference"
+msgid "Renewal window opens during execution"
+msgstr "Janela de renovação abre durante a execução"
+
+msgctxt "process reference"
+msgid "Non-renewal recorded"
+msgstr "Não renovação registrada"
+
+msgctxt "process reference"
+msgid "Term extended; execution continues"
+msgstr "Vigência prorrogada; execução continua"
+
+msgctxt "process reference"
+msgid "Renewal decision?: Renew → Run the renewal flow?; New procurement → Plan the renewal or new procurement demand; No renewal → Non-renewal recorded."
+msgstr "Decisão de renovação?: Renovar → Executar o fluxo de renovação?; Nova contratação → Planejar a demanda de renovação ou nova contratação; Não renovar → Não renovação registrada."

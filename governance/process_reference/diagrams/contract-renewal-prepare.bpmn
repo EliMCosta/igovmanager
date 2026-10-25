@@ -27,6 +27,9 @@
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_contract_renewal_prepare_prepare" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_contract_renewal_prepare_prepare" targetRef="Event_end" />
+    <bpmn:textAnnotation id="Note_1">
+      <bpmn:text>Renewal is decided during execution, before the term ends. Monitoring, obligations and authorized financial execution continue. A term extension continues execution; non-renewal prepares closure and, if needed, replacement procurement.</bpmn:text>
+    </bpmn:textAnnotation>
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_contract-renewal-prepare">
@@ -59,6 +62,9 @@
         <di:waypoint x="500" y="140" />
         <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Note_1_di" bpmnElement="Note_1">
+        <dc:Bounds x="100" y="320" width="720" height="80" />
+      </bpmndi:BPMNShape>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>

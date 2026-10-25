@@ -22,7 +22,7 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-{% include "management/_workflow_next_action.html" with steps=workflow_steps %}
+{% include "management/_workflow_next_action.html" with steps=workflow_steps renewal_during_execution=True %}
 {# The renewal flow is a step of the next action while the renewal is live: it sits beside it, not after the comments. #}
 {% if renewal_flow_first %}{% if not previous_renewal_addendum %}<p class="ui-alert ui-alert-info">{% translate "Use the approved performance evaluation and existing documents in the renewal tasks. Confirm the legal reviewer and signatory before starting. Completing the tasks does not extend the term: register the formalized addendum afterwards." %}</p>{% endif %}<div class="mb-4">{% flow_panel "contract-renewal" contract %}</div>{% endif %}
 {% if previous_renewal_addendum %}<div class="ui-alert ui-alert-info mb-4" role="status">{% blocktranslate with sequence=previous_renewal_addendum.sequence end=contract.current_end_date|date:"SHORT_DATE_FORMAT" %}Previous renewal cycle completed: addendum {{ sequence }} extended this contract to {{ end }}. No renewal decision is recorded yet for the next cycle.{% endblocktranslate %}</div>{% endif %}

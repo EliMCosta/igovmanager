@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_contract-administration" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_contract-administration" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_contract-administration">
     <bpmn:participant id="Pool" name="Maintain contracts and obligations" processRef="Process_contract-administration" />
   </bpmn:collaboration>
@@ -85,11 +85,11 @@
       <bpmn:incoming>Flow_10</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_method" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Gateway_method" targetRef="Activity_register" name="Register on the contract page">
-      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Registration method? — Register on the contract page</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="Flow_2" name="Register on the contract page" sourceRef="Gateway_method" targetRef="Activity_register">
+      <bpmn:conditionExpression>Registration method? — Register on the contract page</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Gateway_method" targetRef="Activity_import" name="Import from a CSV file">
-      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Registration method? — Import from a CSV file</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="Flow_3" name="Import from a CSV file" sourceRef="Gateway_method" targetRef="Activity_import">
+      <bpmn:conditionExpression>Registration method? — Import from a CSV file</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_register" targetRef="Gateway_join_assign" />
     <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_import" targetRef="Gateway_join_assign" />
@@ -99,6 +99,9 @@
     <bpmn:sequenceFlow id="Flow_9" sourceRef="Event_closure_start" targetRef="Activity_closure" />
     <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_closure" targetRef="Event_closure_end" />
     <bpmn:sequenceFlow id="Flow_11" sourceRef="Gateway_join_assign" targetRef="Activity_assign" />
+    <bpmn:textAnnotation id="Note_1">
+      <bpmn:text>Renewal is decided during execution, before the term ends. Monitoring, obligations and authorized financial execution continue. A term extension continues execution; non-renewal prepares closure and, if needed, replacement procurement.</bpmn:text>
+    </bpmn:textAnnotation>
   </bpmn:process>
   <bpmn:collaboration id="contract-administration-register__Collaboration_contract-administration-register">
     <bpmn:participant id="contract-administration-register__Pool" name="Register contract and supplier" processRef="Process_contract-administration-register" />
@@ -202,12 +205,12 @@
       <bpmn:incoming>contract-administration-track__Flow_5</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="contract-administration-track__Flow_1" sourceRef="contract-administration-track__Event_start" targetRef="contract-administration-track__Gateway_kind" />
-    <bpmn:sequenceFlow id="contract-administration-track__Flow_2" sourceRef="contract-administration-track__Gateway_kind" targetRef="contract-administration-track__Activity_contract_administration_track_1" name="Obligation">
-      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Record type? — Obligation</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="contract-administration-track__Flow_2" name="Obligation" sourceRef="contract-administration-track__Gateway_kind" targetRef="contract-administration-track__Activity_contract_administration_track_1">
+      <bpmn:conditionExpression>Record type? — Obligation</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="contract-administration-track__Flow_3" sourceRef="contract-administration-track__Activity_contract_administration_track_1" targetRef="contract-administration-track__Event_end" />
-    <bpmn:sequenceFlow id="contract-administration-track__Flow_4" sourceRef="contract-administration-track__Gateway_kind" targetRef="contract-administration-track__Activity_contract_administration_track_finance" name="Financial entry">
-      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Record type? — Financial entry</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="contract-administration-track__Flow_4" name="Financial entry" sourceRef="contract-administration-track__Gateway_kind" targetRef="contract-administration-track__Activity_contract_administration_track_finance">
+      <bpmn:conditionExpression>Record type? — Financial entry</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="contract-administration-track__Flow_5" sourceRef="contract-administration-track__Activity_contract_administration_track_finance" targetRef="contract-administration-track__Event_end_finance" />
   </bpmn:process>
@@ -295,14 +298,14 @@
       <bpmn:incoming>contract-administration-closure__Flow_7</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="contract-administration-closure__Flow_1" sourceRef="contract-administration-closure__Event_start" targetRef="contract-administration-closure__Gateway_operation" />
-    <bpmn:sequenceFlow id="contract-administration-closure__Flow_2" sourceRef="contract-administration-closure__Gateway_operation" targetRef="contract-administration-closure__Activity_contract_administration_closure_close" name="Close open contract">
-      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Contract operation? — Close open contract</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="contract-administration-closure__Flow_2" name="Close open contract" sourceRef="contract-administration-closure__Gateway_operation" targetRef="contract-administration-closure__Activity_contract_administration_closure_close">
+      <bpmn:conditionExpression>Contract operation? — Close open contract</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="contract-administration-closure__Flow_3" sourceRef="contract-administration-closure__Gateway_operation" targetRef="contract-administration-closure__Activity_contract_administration_closure_reopen" name="Reopen closed contract">
-      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Contract operation? — Reopen closed contract</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="contract-administration-closure__Flow_3" name="Reopen closed contract" sourceRef="contract-administration-closure__Gateway_operation" targetRef="contract-administration-closure__Activity_contract_administration_closure_reopen">
+      <bpmn:conditionExpression>Contract operation? — Reopen closed contract</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="contract-administration-closure__Flow_4" sourceRef="contract-administration-closure__Gateway_operation" targetRef="contract-administration-closure__Activity_contract_administration_closure_suspend" name="Suspend or resume active contract">
-      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Contract operation? — Suspend or resume active contract</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="contract-administration-closure__Flow_4" name="Suspend or resume active contract" sourceRef="contract-administration-closure__Gateway_operation" targetRef="contract-administration-closure__Activity_contract_administration_closure_suspend">
+      <bpmn:conditionExpression>Contract operation? — Suspend or resume active contract</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="contract-administration-closure__Flow_5" sourceRef="contract-administration-closure__Activity_contract_administration_closure_suspend" targetRef="contract-administration-closure__Event_end" />
     <bpmn:sequenceFlow id="contract-administration-closure__Flow_6" sourceRef="contract-administration-closure__Activity_contract_administration_closure_close" targetRef="contract-administration-closure__Event_end_close" />
@@ -370,11 +373,11 @@
     <bpmn:sequenceFlow id="contract-administration-import__Flow_1" sourceRef="contract-administration-import__Event_start" targetRef="contract-administration-import__Gateway_join_upload" />
     <bpmn:sequenceFlow id="contract-administration-import__Flow_2" sourceRef="contract-administration-import__Activity_contract_administration_import_upload" targetRef="contract-administration-import__Activity_contract_administration_import_validate" />
     <bpmn:sequenceFlow id="contract-administration-import__Flow_3" sourceRef="contract-administration-import__Activity_contract_administration_import_validate" targetRef="contract-administration-import__Gateway_invalid" />
-    <bpmn:sequenceFlow id="contract-administration-import__Flow_4" sourceRef="contract-administration-import__Gateway_invalid" targetRef="contract-administration-import__Gateway_join_upload" name="Correct the file and send it again">
-      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Invalid lines? — Correct the file and send it again</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="contract-administration-import__Flow_4" name="Correct the file and send it again" sourceRef="contract-administration-import__Gateway_invalid" targetRef="contract-administration-import__Gateway_join_upload">
+      <bpmn:conditionExpression>Invalid lines? — Correct the file and send it again</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="contract-administration-import__Flow_5" sourceRef="contract-administration-import__Gateway_invalid" targetRef="contract-administration-import__Activity_contract_administration_import_confirm" name="No">
-      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Invalid lines? — No</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="contract-administration-import__Flow_5" name="No" sourceRef="contract-administration-import__Gateway_invalid" targetRef="contract-administration-import__Activity_contract_administration_import_confirm">
+      <bpmn:conditionExpression>Invalid lines? — No</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="contract-administration-import__Flow_6" sourceRef="contract-administration-import__Activity_contract_administration_import_confirm" targetRef="contract-administration-import__Activity_contract_administration_import_apply" />
     <bpmn:sequenceFlow id="contract-administration-import__Flow_7" sourceRef="contract-administration-import__Activity_contract_administration_import_apply" targetRef="contract-administration-import__Event_end" />
@@ -450,7 +453,7 @@
         <di:waypoint x="440" y="140" />
         <di:waypoint x="640" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="495" y="86" width="90" height="44" />
+          <dc:Bounds x="502.5" y="86" width="75" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
@@ -460,7 +463,7 @@
         <di:waypoint x="600" y="320" />
         <di:waypoint x="640" y="320" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="465" y="206" width="90" height="44" />
+          <dc:Bounds x="465" y="219" width="90" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
@@ -500,6 +503,9 @@
         <di:waypoint x="1040" y="720" />
         <di:waypoint x="1180" y="720" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Note_1_di" bpmnElement="Note_1">
+        <dc:Bounds x="100" y="900" width="720" height="80" />
+      </bpmndi:BPMNShape>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
   <bpmndi:BPMNDiagram id="contract-administration-register__Diagram">
@@ -617,7 +623,7 @@
         <di:waypoint x="440" y="140" />
         <di:waypoint x="580" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="480" y="112" width="60" height="18" />
+          <dc:Bounds x="484" y="112" width="52" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="contract-administration-track__Flow_3_di" bpmnElement="contract-administration-track__Flow_3">
@@ -629,7 +635,7 @@
         <di:waypoint x="420" y="360" />
         <di:waypoint x="580" y="360" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="320" y="201" width="90" height="18" />
+          <dc:Bounds x="338" y="194.5" width="72" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="contract-administration-track__Flow_5_di" bpmnElement="contract-administration-track__Flow_5">
@@ -726,7 +732,7 @@
         <di:waypoint x="440" y="140" />
         <di:waypoint x="580" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="465" y="86" width="90" height="44" />
+          <dc:Bounds x="467.5" y="99" width="85" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="contract-administration-closure__Flow_3_di" bpmnElement="contract-administration-closure__Flow_3">
@@ -735,7 +741,7 @@
         <di:waypoint x="460" y="320" />
         <di:waypoint x="580" y="320" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="470" y="211" width="90" height="44" />
+          <dc:Bounds x="470" y="217.5" width="79" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="contract-administration-closure__Flow_4_di" bpmnElement="contract-administration-closure__Flow_4">
@@ -743,7 +749,7 @@
         <di:waypoint x="420" y="500" />
         <di:waypoint x="580" y="500" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="320" y="301.5" width="90" height="57" />
+          <dc:Bounds x="323" y="308" width="87" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="contract-administration-closure__Flow_5_di" bpmnElement="contract-administration-closure__Flow_5">
@@ -825,7 +831,7 @@
         <di:waypoint x="420" y="60" />
         <di:waypoint x="420" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="795" y="70" width="90" height="57" />
+          <dc:Bounds x="795" y="70" width="90" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="contract-administration-import__Flow_5_di" bpmnElement="contract-administration-import__Flow_5">

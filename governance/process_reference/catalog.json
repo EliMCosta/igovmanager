@@ -20327,6 +20327,9 @@
           "key": "supplier-evaluation",
           "name": "Assess supplier performance"
         }
+      ],
+      "annotations": [
+        "Renewal is decided during execution, before the term ends. Monitoring, obligations and authorized financial execution continue. A term extension continues execution; non-renewal prepares closure and, if needed, replacement procurement."
       ]
     },
     {
@@ -42854,7 +42857,7 @@
         "Term alerts and latest-start alerts are daily jobs, independent of any running flow."
       ],
       "decisions": [
-        "Renewal decision?: Renew → Run the renewal flow?; New procurement → Plan the renewal or new procurement demand; No renewal → Contract ends without renewal.",
+        "Renewal decision?: Renew → Run the renewal flow?; New procurement → Plan the renewal or new procurement demand; No renewal → Non-renewal recorded.",
         "Run the renewal flow?: Start the flow → Start the flow on the default process; Formalize without a flow → Formalize the term extension.",
         "Flow outcome?: More steps → Perform the process steps; Cancel flow → Cancel an open flow; Flow complete → Formalize the term extension; Contract closed or renewal ended → Cancel the flow automatically."
       ],
@@ -42865,7 +42868,7 @@
           "id": "begin",
           "type": "startEvent",
           "actor": "Contract manager",
-          "name": "Renewal window opens"
+          "name": "Renewal window opens during execution"
         },
         {
           "id": "prepare",
@@ -42901,7 +42904,7 @@
           "id": "no_renewal",
           "type": "endEvent",
           "actor": "Contract manager",
-          "name": "Contract ends without renewal"
+          "name": "Non-renewal recorded"
         },
         {
           "id": "route",
@@ -42974,7 +42977,7 @@
           "id": "end",
           "type": "endEvent",
           "actor": "Contract inspector",
-          "name": "Term extended; next renewal cycle"
+          "name": "Term extended; execution continues"
         },
         {
           "id": "alerts_begin",
@@ -43130,6 +43133,9 @@
           "target": "extend",
           "label": ""
         }
+      ],
+      "annotations": [
+        "Renewal is decided during execution, before the term ends. Monitoring, obligations and authorized financial execution continue. A term extension continues execution; non-renewal prepares closure and, if needed, replacement procurement."
       ]
     },
     {
@@ -43183,7 +43189,10 @@
         "governance/services/contracts.py#contract_renewal_state",
         "governance/services/responsibilities.py#_personal_task_candidates"
       ],
-      "trigger": "Contract term enters the renewal window."
+      "trigger": "Contract term enters the renewal window.",
+      "annotations": [
+        "Renewal is decided during execution, before the term ends. Monitoring, obligations and authorized financial execution continue. A term extension continues execution; non-renewal prepares closure and, if needed, replacement procurement."
+      ]
     },
     {
       "key": "contract-renewal-prepare-prepare",
@@ -43812,7 +43821,10 @@
         "governance/management_views/contracts.py#contract_edit",
         "governance/models/contracts.py#Contract"
       ],
-      "trigger": "Approved recent evaluation available."
+      "trigger": "Approved recent evaluation available.",
+      "annotations": [
+        "Renewal is decided during execution, before the term ends. Monitoring, obligations and authorized financial execution continue. A term extension continues execution; non-renewal prepares closure and, if needed, replacement procurement."
+      ]
     },
     {
       "key": "contract-renewal-decide-decide",

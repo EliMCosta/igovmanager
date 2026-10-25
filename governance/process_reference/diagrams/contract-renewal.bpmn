@@ -40,8 +40,8 @@
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_begin" name="Renewal window opens">
-      <bpmn:documentation>Renewal window opens</bpmn:documentation>
+    <bpmn:startEvent id="Event_begin" name="Renewal window opens during execution">
+      <bpmn:documentation>Renewal window opens during execution</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_prepare" name="Prepare the renewal decision" calledElement="Process_contract-renewal-prepare">
@@ -70,8 +70,8 @@
       <bpmn:documentation>New procurement demand registered</bpmn:documentation>
       <bpmn:incoming>Flow_7</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:endEvent id="Event_no_renewal" name="Contract ends without renewal">
-      <bpmn:documentation>Contract ends without renewal</bpmn:documentation>
+    <bpmn:endEvent id="Event_no_renewal" name="Non-renewal recorded">
+      <bpmn:documentation>Non-renewal recorded</bpmn:documentation>
       <bpmn:incoming>Flow_6</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:exclusiveGateway id="Gateway_route" name="Run the renewal flow?">
@@ -134,8 +134,8 @@
       <bpmn:incoming>Flow_23</bpmn:incoming>
       <bpmn:outgoing>Flow_19</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:endEvent id="Event_end" name="Term extended; next renewal cycle">
-      <bpmn:documentation>Term extended; next renewal cycle</bpmn:documentation>
+    <bpmn:endEvent id="Event_end" name="Term extended; execution continues">
+      <bpmn:documentation>Term extended; execution continues</bpmn:documentation>
       <bpmn:incoming>Flow_19</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:startEvent id="Event_alerts_begin" name="Daily schedule">
@@ -199,6 +199,9 @@
     <bpmn:sequenceFlow id="Flow_21" sourceRef="Activity_alerts" targetRef="Event_alerts_end" />
     <bpmn:sequenceFlow id="Flow_22" sourceRef="Gateway_join_perform" targetRef="Activity_perform" />
     <bpmn:sequenceFlow id="Flow_23" sourceRef="Gateway_join_extend" targetRef="Activity_extend" />
+    <bpmn:textAnnotation id="Note_1">
+      <bpmn:text>Renewal is decided during execution, before the term ends. Monitoring, obligations and authorized financial execution continue. A term extension continues execution; non-renewal prepares closure and, if needed, replacement procurement.</bpmn:text>
+    </bpmn:textAnnotation>
   </bpmn:process>
   <bpmn:collaboration id="contract-renewal-prepare__Collaboration_contract-renewal-prepare">
     <bpmn:participant id="contract-renewal-prepare__Pool" name="Prepare the renewal decision" processRef="Process_contract-renewal-prepare" />
@@ -227,6 +230,9 @@
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="contract-renewal-prepare__Flow_1" sourceRef="contract-renewal-prepare__Event_start" targetRef="contract-renewal-prepare__Activity_contract_renewal_prepare_prepare" />
     <bpmn:sequenceFlow id="contract-renewal-prepare__Flow_2" sourceRef="contract-renewal-prepare__Activity_contract_renewal_prepare_prepare" targetRef="contract-renewal-prepare__Event_end" />
+    <bpmn:textAnnotation id="contract-renewal-prepare__Note_1">
+      <bpmn:text>Renewal is decided during execution, before the term ends. Monitoring, obligations and authorized financial execution continue. A term extension continues execution; non-renewal prepares closure and, if needed, replacement procurement.</bpmn:text>
+    </bpmn:textAnnotation>
   </bpmn:process>
   <bpmn:collaboration id="contract-renewal-start__Collaboration_contract-renewal-start">
     <bpmn:participant id="contract-renewal-start__Pool" name="Start the flow on the default process" processRef="Process_contract-renewal-start" />
@@ -420,6 +426,9 @@
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="contract-renewal-decide__Flow_1" sourceRef="contract-renewal-decide__Event_start" targetRef="contract-renewal-decide__Activity_contract_renewal_decide_decide" />
     <bpmn:sequenceFlow id="contract-renewal-decide__Flow_2" sourceRef="contract-renewal-decide__Activity_contract_renewal_decide_decide" targetRef="contract-renewal-decide__Event_end" />
+    <bpmn:textAnnotation id="contract-renewal-decide__Note_1">
+      <bpmn:text>Renewal is decided during execution, before the term ends. Monitoring, obligations and authorized financial execution continue. A term extension continues execution; non-renewal prepares closure and, if needed, replacement procurement.</bpmn:text>
+    </bpmn:textAnnotation>
   </bpmn:process>
   <bpmn:collaboration id="contract-renewal-plan__Collaboration_contract-renewal-plan">
     <bpmn:participant id="contract-renewal-plan__Pool" name="Plan the renewal or new procurement demand" processRef="Process_contract-renewal-plan" />
@@ -805,6 +814,9 @@
         <di:waypoint x="3080" y="1280" />
         <di:waypoint x="3280" y="1280" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Note_1_di" bpmnElement="Note_1">
+        <dc:Bounds x="100" y="1460" width="720" height="80" />
+      </bpmndi:BPMNShape>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
   <bpmndi:BPMNDiagram id="contract-renewal-prepare__Diagram">
@@ -838,6 +850,9 @@
         <di:waypoint x="500" y="140" />
         <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="contract-renewal-prepare__Note_1_di" bpmnElement="contract-renewal-prepare__Note_1">
+        <dc:Bounds x="100" y="320" width="720" height="80" />
+      </bpmndi:BPMNShape>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
   <bpmndi:BPMNDiagram id="contract-renewal-start__Diagram">
@@ -1070,6 +1085,9 @@
         <di:waypoint x="500" y="140" />
         <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="contract-renewal-decide__Note_1_di" bpmnElement="contract-renewal-decide__Note_1">
+        <dc:Bounds x="100" y="320" width="720" height="80" />
+      </bpmndi:BPMNShape>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
   <bpmndi:BPMNDiagram id="contract-renewal-plan__Diagram">

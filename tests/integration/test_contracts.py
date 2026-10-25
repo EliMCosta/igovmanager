@@ -2264,3 +2264,45 @@ def test_imr_zero_weight_measurement_does_not_establish_attainment(contract, uni
     review.measurements.add(measurement)
     assert review.weighted_attainment is None
     assert review.attainment_summary["value"] is None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "days,closed,stage", [(400, False, 2), (20, False, 2), (-1, False, 3), (20, True, 4)]
+)
+def test_renewal_remains_inside_the_rendered_execution_stage(
+    client, contract, user_factory, days, closed, stage
+):
+    import re
+
+    from governance.services.contracts import close_contract
+
+    actor = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    _dated_contract(contract, days)
+    ContractAssignment.objects.create(contract=contract, role="MANAGER", name="Manager", user=actor)
+    if closed:
+        close_contract(
+            actor=actor,
+            contract=contract,
+            reason="Finished",
+            objectives="Delivered",
+            lessons_learned="Recorded",
+        )
+    client.force_login(actor)
+    response = client.get(reverse("management:contract-detail", args=[contract.pk]))
+    assert response.context["next_action"]["step"] == stage
+    lifecycle = (
+        response.content.decode()
+        .split('class="workflow-stepper contract-lifecycle"', 1)[1]
+        .split("</ol>", 1)[0]
+    )
+    stages = re.findall(r"<li([^>]*)>(.*?)</li>", lifecycle, flags=re.DOTALL)
+    assert len(stages) == 3
+    assert "Execute and monitor" in stages[1][1]
+    assert "<strong>Decide renewal</strong>" in stages[1][1]
+    assert "before the term ends" in stages[1][1]
+    if stage <= 3:
+        assert 'aria-current="step"' in stages[stage - 1][0]
+    else:
+        assert "aria-current" not in lifecycle
+        assert all('class="is-complete"' in attrs for attrs, _ in stages)

@@ -699,8 +699,7 @@ def unrecognized_review_warning(contract_id, period) -> str | None:
 
 CONTRACT_STEPS = (
     gettext_lazy("Register"),
-    gettext_lazy("Execute"),
-    gettext_lazy("Decide renewal"),
+    gettext_lazy("Execute and monitor"),
     pgettext_lazy("workflow stage", "Close"),
 )
 
@@ -728,7 +727,7 @@ def contract_next_action(contract: Contract, user=None) -> dict:
 
     if contract.is_closed:
         # Nobody acts on a closed contract until it is reopened.
-        return {"action": gettext("Contract closed"), "responsible": "", "step": 5}
+        return {"action": gettext("Contract closed"), "responsible": "", "step": 4}
     issues = contract.quality_issues()
     if issues:
         inspect = (CapabilityCode.CONTRACTS_INSPECT, "create")
@@ -777,9 +776,9 @@ def contract_next_action(contract: Contract, user=None) -> dict:
         return [*pending, trail] if trail else pending
 
     # Every renewal step is the manager's: whoever cannot take it is told whom it waits for (no dead links).
-    renewal = {"responsible": manager, "step": 3, "can_act": can(CapabilityCode.CONTRACTS_MANAGE, "update")}
+    renewal = {"responsible": manager, "step": 2, "can_act": can(CapabilityCode.CONTRACTS_MANAGE, "update")}
     if state == RenewalState.EXPIRED:
-        return {"action": gettext("Close the expired contract"), **renewal, "step": 4}
+        return {"action": gettext("Close the expired contract"), **renewal, "step": 3}
     # A hand-typed or imported renewal start without the Renew decision records it first, like the flow card says.
     undecided_renewal = False
     if state == RenewalState.RENEWING and contract.renewal_decision != ContractRenewalDecision.RENEW:
@@ -1003,7 +1002,7 @@ def _new_procurement_follow_up(contract, demand, user):
     return {
         "action": gettext("Follow the new procurement"),
         "responsible": person_label(demand.owner),
-        "step": 3,
+        "step": 2,
         # Planning carries the step: readers of the demand follow it through links, others as text.
         "can_act": sees_demand,
         "pending": pending,

@@ -3475,6 +3475,68 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
   color: var(--gov-on-solid);
 }
 
+/* Renewal belongs to ongoing execution; it is not a fourth sequential stage. */
+.contract-next-action {
+  container-type: inline-size;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+}
+
+.contract-lifecycle {
+  align-items: start;
+  max-width: 34rem;
+  flex-wrap: nowrap;
+}
+
+.contract-lifecycle li {
+  align-items: start;
+  min-width: 0;
+}
+
+.contract-lifecycle li + li::before {
+  margin-top: .625rem;
+  flex-shrink: 0;
+}
+
+.contract-lifecycle .workflow-step-number {
+  flex-shrink: 0;
+}
+
+.contract-renewal-activity {
+  display: grid;
+  gap: .2rem;
+  margin-top: .5rem;
+  padding: .5rem .625rem;
+  border-inline-start: 2px solid var(--gov-primary);
+  background: var(--gov-primary-soft);
+  color: var(--gov-ink-soft);
+  font-weight: 400;
+  max-width: 17rem;
+}
+
+.contract-renewal-context {
+  color: var(--gov-muted);
+}
+
+@container (max-width: 36rem) {
+  .contract-lifecycle {
+    flex-direction: column;
+    gap: .75rem;
+  }
+
+  .contract-lifecycle li + li::before {
+    display: none;
+  }
+
+  .workflow-next-action .workflow-stepper.contract-lifecycle li > .workflow-step-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+}
+
 /* Top-aligned: an open popover grows its own button only, so the others keep their place. */
 .workflow-controls,
 .workflow-controls-actions {
