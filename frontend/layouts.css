@@ -3509,7 +3509,7 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
   border-inline-start: 2px solid var(--gov-primary);
   background: var(--gov-primary-soft);
   color: var(--gov-ink-soft);
-  font-weight: 400;
+  font-weight: var(--gov-font-regular);
   max-width: 17rem;
 }
 

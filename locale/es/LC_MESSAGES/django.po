@@ -73100,3 +73100,24 @@ msgstr "Vigencia prorrogada; continúa la ejecución"
 msgctxt "process reference"
 msgid "Renewal decision?: Renew → Run the renewal flow?; New procurement → Plan the renewal or new procurement demand; No renewal → Non-renewal recorded."
 msgstr "¿Decisión de renovación?: Renovar → ¿Ejecutar el flujo de renovación?; Nueva contratación → Planificar la demanda de renovación o nueva contratación; No renovar → No renovación registrada."
+
+msgid "Financial executor"
+msgstr "Ejecutor financiero"
+
+msgid "Payment officer"
+msgstr "Responsable de pagos"
+
+msgid "Records commitments, obligations and their reversals. Does not record payments."
+msgstr "Registra compromisos, obligaciones y sus reversiones. No registra pagos."
+
+msgid "Records payments and payment reversals. Does not record commitments or obligations."
+msgstr "Registra pagos y sus reversiones. No registra compromisos ni obligaciones."
+
+msgid "Separate payment recording from financial execution."
+msgstr "Separar el registro de pagos de la ejecución financiera."
+
+msgid "Separate payment recording from contract inspection."
+msgstr "Separar el registro de pagos de la fiscalización contractual."
+
+msgid "Budget manager"
+msgstr "Gestor de presupuesto"

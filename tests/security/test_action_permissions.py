@@ -460,7 +460,9 @@ def test_workflow_api_permissions_match_service_action(
     assert permission.has_permission(request, view)
 
 
-@pytest.mark.django_db
+# Consuming FileResponse sends request_finished and may close the PostgreSQL
+# connection. Do not hold the whole multi-request journey in a test transaction.
+@pytest.mark.django_db(transaction=True)
 def test_guiding_document_download_requires_export_in_document_unit(
     client, grant, user_factory, unit, other_unit, tmp_path, settings
 ):
@@ -532,7 +534,7 @@ def test_guiding_document_download_requires_export_in_document_unit(
     assert client.get(form_url).status_code == 409
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 def test_approved_guiding_document_revision_downloads_for_readers_but_draft_does_not(
     client, grant, user_factory, unit, tmp_path, settings
 ):

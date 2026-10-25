@@ -11,6 +11,8 @@ from .models import RoleAssignment, SegregationRule
 # translates a reason while it keeps this text.
 BUILTIN_SEGREGATION_REASONS = (
     gettext_noop("Independence of the audit function from governance management."),
+    gettext_noop("Separate payment recording from financial execution."),
+    gettext_noop("Separate payment recording from contract inspection."),
 )
 
 

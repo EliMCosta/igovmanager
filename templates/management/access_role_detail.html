@@ -26,7 +26,7 @@
       {% for category,items in grouped_capabilities %}
       <h3 class="text-sm mt-4">{{ category }}</h3>
       <ul>
-        {% for item in items %}<li><strong>{{ item.name }}</strong><br><span class="text-muted">{{ item.description }}</span></li>{% endfor %}
+        {% for item in items %}<li><strong>{{ item.display_name }}</strong><br><span class="text-muted">{{ item.display_description }}</span></li>{% endfor %}
       </ul>
       {% empty %}
       <div class="empty-state">{% translate "This role does not grant permissions." %}</div>

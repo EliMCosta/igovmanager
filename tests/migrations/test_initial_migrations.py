@@ -20,13 +20,24 @@ def test_seeded_access_catalog_matches_application_catalog():
     expected = set(granular_capability_definitions())
     assert set(access_catalog.CAPABILITIES) <= expected
     assert set(Capability.objects.values_list("code", flat=True)) == expected
-    assert set(access_catalog.ROLES) == set(PROTECTED_ROLE_DEFINITIONS)
+    financial_catalog = import_module("core.migrations.0005_standard_financial_roles")
+    assert set(access_catalog.ROLES) | set(financial_catalog.ROLES) == set(PROTECTED_ROLE_DEFINITIONS)
+    assert set(AccessRole.objects.filter(protected=True).values_list("code", flat=True)) == set(
+        PROTECTED_ROLE_DEFINITIONS
+    )
     labels = [(name, description) for name, _, description in access_catalog.CAPABILITIES.values()]
     assert all("baseline" not in name and "pool" not in description for name, description in labels)
     assert any("linhas de base" in name for name, _ in labels)
     for code, (name, description, capabilities) in PROTECTED_ROLE_DEFINITIONS.items():
-        stored_name, stored_description, granted = access_catalog.ROLES[code]
-        role = AccessRole(code=code, name=stored_name, description=stored_description, protected=True)
+        role = AccessRole.objects.get(pk=code)
+        granted = set(role.capabilities.values_list("code", flat=True))
+        if code in access_catalog.ROLES:
+            stored_name, stored_description, historical_grants = access_catalog.ROLES[code]
+            historical = AccessRole(
+                code=code, name=stored_name, description=stored_description, protected=True
+            )
+            assert (historical.display_name, historical.display_description) == (name, description)
+            assert set(historical_grants) == granted
         assert (role.display_name, role.display_description) == (name, description)
         assert set(granted) == {
             granular for capability in capabilities for granular in granular_codes_for_capability(capability)

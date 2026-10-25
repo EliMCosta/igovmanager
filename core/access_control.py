@@ -342,7 +342,7 @@ PROTECTED_ROLE_DEFINITIONS = {
         },
     ),
     Role.BUDGET_MANAGER: (
-        gettext_lazy("Budget and finance manager"),
+        gettext_lazy("Budget manager"),
         gettext_lazy(
             "Manages IT appropriations and spending projections. Financial writing requires separate permissions."
         ),
@@ -355,6 +355,26 @@ PROTECTED_ROLE_DEFINITIONS = {
             "governance.indicators.read",
             "governance.planning.read",
             TASK_PARTICIPATION,
+        },
+    ),
+    Role.FINANCIAL_EXECUTOR: (
+        gettext_lazy("Financial executor"),
+        gettext_lazy("Records commitments, obligations and their reversals. Does not record payments."),
+        {
+            CapabilityCode.FINANCIAL_EXECUTE,
+            "contracts.records.read",
+            "contracts.inspection.read",
+            "governance.budget.read",
+        },
+    ),
+    Role.PAYMENT_OFFICER: (
+        gettext_lazy("Payment officer"),
+        gettext_lazy("Records payments and payment reversals. Does not record commitments or obligations."),
+        {
+            CapabilityCode.FINANCIAL_PAY,
+            "contracts.records.read",
+            "contracts.inspection.read",
+            "governance.budget.read",
         },
     ),
     Role.EDITOR: (

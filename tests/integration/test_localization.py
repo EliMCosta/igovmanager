@@ -1061,7 +1061,9 @@ def test_role_names_match_across_role_list_and_role_choices(client, user_factory
     response = client.get(reverse("management:access-role-list"))
     assert response.status_code == 200
     page = response.content.decode()
-    assert "Fiscal de contrato" in page and "Gestor de orçamento e finanças" in page
+    assert "Fiscal de contrato" in page and "Gestor de orçamento" in page
+    assert "Gestor de orçamento e finanças" not in page
+    assert "Executor financeiro" in page and "Responsável por pagamentos" in page
     assert "Atribuições" in page
 
 

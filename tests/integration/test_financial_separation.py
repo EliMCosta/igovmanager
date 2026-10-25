@@ -9,10 +9,12 @@ from core.models import AccessRole, Capability, Role, RoleAssignment
 from governance.models import BudgetAppropriation, FinancialEntry
 from governance.services.finance_imports import import_entries
 from tests.support.contract_integrity import contract_case as _contract_case
+from tests.support.financial_permissions import FINANCIAL_API as API
+from tests.support.financial_permissions import financial_data as data
+from tests.support.financial_permissions import financial_entry as entry
 
 contract_case = _contract_case
 pytestmark = pytest.mark.django_db
-API = "/api/v1/portfolio/contracts/financial-entries/"
 
 
 def actor(user_factory, unit, resource):
@@ -32,26 +34,6 @@ def actor(user_factory, unit, resource):
     user = user_factory(role=None)
     RoleAssignment.objects.create(user=user, role=role, unit=unit)
     return user
-
-
-def data(contract, kind="COMMITMENT", **kwargs):
-    return dict(
-        contract=str(contract.pk),
-        entry_type=kind,
-        reference="TEST-" + kind,
-        amount="10",
-        fiscal_year=timezone.localdate().year,
-        occurred_on=timezone.localdate().isoformat(),
-        budget_exception_reason="Isolated test: no appropriated budget; authorization TEST-1.",
-        **kwargs,
-    )
-
-
-def entry(contract, kind="COMMITMENT"):
-    values = data(contract, kind)
-    values["contract"] = contract
-    values["reference"] = "SEED-" + kind
-    return FinancialEntry.objects.create(**values)
 
 
 @pytest.mark.parametrize("role", [Role.CONTRACT_MANAGER, Role.CONTRACT_INSPECTOR, Role.BUDGET_MANAGER])
