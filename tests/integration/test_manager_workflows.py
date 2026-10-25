@@ -18,6 +18,7 @@ from governance.services.planning import (
 from tests.support.contract_integrity import month_period
 from tests.support.contracts import contract as contract_fixture
 from tests.support.contracts import supplier as supplier
+from tests.support.financial_permissions import grant_financial_operator
 from tests.support.governance_oversight import reference as reference
 from tests.support.planning import _approve_plan as _approve_plan
 from tests.support.planning import _decision as _decision
@@ -36,6 +37,8 @@ pytestmark = pytest.mark.django_db
 @pytest.mark.parametrize("kind", ["instrument", "financial"])
 def test_duplicate_contract_child_preserves_form_and_existing_record(client, user_factory, contract, kind):
     actor = user_factory(role=Role.CONTRACT_INSPECTOR)
+    if kind == "financial":
+        grant_financial_operator(actor, contract.unit)
     client.force_login(actor)
     client.raise_request_exception = False
     data = (
@@ -48,6 +51,7 @@ def test_duplicate_contract_child_preserves_form_and_existing_record(client, use
         }
         if kind == "instrument"
         else {
+            "budget_exception_reason": "Test fixture: duplicate document without a budget allocation.",
             "entry_type": "SETTLEMENT",
             "reference": "NF-1",
             "occurred_on": "2026-01-01",
@@ -557,6 +561,8 @@ def test_contract_records_can_be_corrected_and_scope_is_enforced(
     client, user_factory, contract, other_unit, kind
 ):
     inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit)
+    if kind == "financial":
+        grant_financial_operator(inspector, contract.unit)
     client.force_login(inspector)
     data = {
         "instrument": {
@@ -568,6 +574,7 @@ def test_contract_records_can_be_corrected_and_scope_is_enforced(
         },
         "assignment": {"role": "MANAGER", "name": "Manager", "active": "on"},
         "financial": {
+            "budget_exception_reason": "Test fixture: document correction without a budget allocation.",
             "entry_type": "SETTLEMENT",
             "reference": "NF-EDIT",
             "occurred_on": "2026-01-01",
@@ -614,6 +621,8 @@ def test_contract_records_can_be_corrected_and_scope_is_enforced(
     else:
         assert child.value == 90
     outsider = user_factory(role=Role.CONTRACT_INSPECTOR, unit=other_unit)
+    if kind == "financial":
+        grant_financial_operator(outsider, other_unit)
     client.force_login(outsider)
     assert client.post(url, data).status_code == 403
 

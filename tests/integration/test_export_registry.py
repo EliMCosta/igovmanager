@@ -71,6 +71,7 @@ def test_contract_export_includes_financial_columns(unit, user_factory):
         number="9", year=2026, object="Cloud", supplier=Supplier.objects.create(legal_name="S"), unit=unit
     )
     FinancialEntry.objects.create(
+        budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
         contract=contract,
         entry_type="COMMITMENT",
         reference="NE-1",
@@ -129,6 +130,7 @@ def test_ledger_export_follows_the_selected_analysis_unit(client, unit, other_un
             number=number, year=today.year, object=number, supplier=supplier, unit=owner
         )
         FinancialEntry.objects.create(
+            budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
             contract=contract,
             entry_type="COMMITMENT",
             reference=f"NE-{number}",
@@ -294,6 +296,7 @@ def test_a_negative_balance_exports_as_a_plain_number(unit, user_factory, curren
     )
     today = timezone.localdate()
     FinancialEntry.objects.create(
+        budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
         contract=contract,
         entry_type="COMMITMENT",
         reference="NE-1",

@@ -172,6 +172,7 @@ def _seed_contracts(context: SyntheticContext) -> None:
         amount=Decimal("1200000.00"),
         fiscal_year=context.today.year,
         process_reference="SEI-ACE-FIN-001",
+        budget_exception_reason="Synthetic acceptance fixture without appropriation; SEI-ACE-FIN-001.",
         notes="Initial synthetic financial commitment.",
     )
     FinancialEntry.objects.create(
@@ -182,6 +183,7 @@ def _seed_contracts(context: SyntheticContext) -> None:
         amount=Decimal("100000.00"),
         fiscal_year=context.today.year,
         process_reference="SEI-ACE-FIN-001",
+        budget_exception_reason="Synthetic acceptance fixture without appropriation; SEI-ACE-FIN-001.",
         notes="Synthetic monthly recognized obligation.",
     )
     FinancialEntry.objects.create(
@@ -192,6 +194,7 @@ def _seed_contracts(context: SyntheticContext) -> None:
         amount=Decimal("100000.00"),
         fiscal_year=context.today.year,
         process_reference="SEI-ACE-FIN-001",
+        budget_exception_reason="Synthetic acceptance fixture without appropriation; SEI-ACE-FIN-001.",
         notes="Synthetic monthly payment.",
     )
     # Recurrence is keyed by the built-in codes (ContractObligation.RECURRENCE_MONTHS).

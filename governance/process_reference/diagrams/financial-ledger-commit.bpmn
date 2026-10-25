@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_financial-ledger-commit" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_financial-ledger-commit" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_financial-ledger-commit">
     <bpmn:participant id="Pool" name="Record commitment or adjustment" processRef="Process_financial-ledger-commit" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-ledger-commit" isExecutable="false">
-    <bpmn:documentation>Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment. Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment.</bpmn:documentation>
+    <bpmn:documentation>Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged. Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Authorized financial recorder">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -20,7 +20,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_financial_ledger_commit_commit" name="Commit expenditure">
-      <bpmn:documentation>Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment.</bpmn:documentation>
+      <bpmn:documentation>Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:userTask>
@@ -29,7 +29,7 @@
       <bpmn:incoming>Flow_4</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:userTask id="Activity_financial_ledger_commit_adjust" name="Adjust the contract balance">
-      <bpmn:documentation>Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment.</bpmn:documentation>
+      <bpmn:documentation>Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:userTask>
@@ -44,11 +44,11 @@
       <bpmn:incoming>Flow_5</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_kind" />
-    <bpmn:sequenceFlow id="Flow_2" name="Commit expenditure" sourceRef="Gateway_kind" targetRef="Activity_financial_ledger_commit_commit">
-      <bpmn:conditionExpression>Financial operation? — Commit expenditure</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Gateway_kind" targetRef="Activity_financial_ledger_commit_commit" name="Commit expenditure">
+      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Financial operation? — Commit expenditure</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="Flow_3" name="Adjust contract balance" sourceRef="Gateway_kind" targetRef="Activity_financial_ledger_commit_adjust">
-      <bpmn:conditionExpression>Financial operation? — Adjust contract balance</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Gateway_kind" targetRef="Activity_financial_ledger_commit_adjust" name="Adjust contract balance">
+      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Financial operation? — Adjust contract balance</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_financial_ledger_commit_commit" targetRef="Event_end" />
     <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_financial_ledger_commit_adjust" targetRef="Event_end_adjust" />
@@ -99,7 +99,7 @@
         <di:waypoint x="440" y="140" />
         <di:waypoint x="580" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="470.5" y="99" width="79" height="31" />
+          <dc:Bounds x="465" y="86" width="90" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
@@ -107,7 +107,7 @@
         <di:waypoint x="420" y="320" />
         <di:waypoint x="580" y="320" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="331" y="224.5" width="79" height="31" />
+          <dc:Bounds x="320" y="218" width="90" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">

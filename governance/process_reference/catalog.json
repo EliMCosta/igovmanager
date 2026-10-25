@@ -20286,6 +20286,7 @@
         "governance/services/contracts.py#close_contract",
         "governance/services/contracts.py#notify_assignment",
         "governance/services/contracts.py#reopen_contract",
+        "governance/services/financial_access.py",
         "governance/services/imports.py#confirm_import",
         "governance/services/imports.py#create_import_upload",
         "governance/services/imports.py#stage_import_batch"
@@ -20514,7 +20515,7 @@
       "level_label": "Activity",
       "parent": "contract-administration",
       "operational_category": "MANAGEMENT",
-      "description": "Record the contractual obligations with their due dates and keep their fulfillment up to date. Record commitments, recognitions, payments and adjustments on the contract ledger, which keeps settling a closed contract. A recorded entry is corrected through a linked reversal, as in the financial ledger process.",
+      "description": "Record the contractual obligations with their due dates and keep their fulfillment up to date. Record commitments, recognitions, payments and adjustments on the contract ledger, which keeps settling a closed contract. A recorded entry is corrected through a linked reversal, as in the financial ledger process. Financial execution and payment require separate permissions; inspection alone grants neither. Every new unallocated entry requires a budget exception justification.",
       "purpose": "Record finances and obligations",
       "inputs": "Obligations, due dates and financial evidence",
       "outputs": "Updated obligation and financial position",
@@ -20522,7 +20523,8 @@
       "element_id": "Activity_track",
       "sources": [
         "governance/management_views/contracts.py#financial_create",
-        "governance/management_views/contracts.py#obligation_create"
+        "governance/management_views/contracts.py#obligation_create",
+        "governance/services/financial_access.py"
       ],
       "trigger": "Ready to record finances and obligations: Obligations, due dates and financial evidence.",
       "nodes": [
@@ -20634,16 +20636,17 @@
       "level_label": "Task",
       "parent": "contract-administration-track",
       "operational_category": "MANAGEMENT",
-      "description": "Record commitments, recognitions, payments and adjustments on the contract ledger, which keeps settling a closed contract. A recorded entry is corrected through a linked reversal, as in the financial ledger process.",
+      "description": "Record commitments, recognitions, payments and adjustments on the contract ledger, which keeps settling a closed contract. A recorded entry is corrected through a linked reversal, as in the financial ledger process. Financial execution and payment require separate permissions; inspection alone grants neither. Every new unallocated entry requires a budget exception justification.",
       "purpose": "Record finances and obligations",
       "inputs": "Financial evidence",
       "outputs": "Updated contract ledger",
       "actor": "Authorized financial recorder",
       "element_id": "Activity_contract_administration_track_finance",
       "sources": [
-        "governance/management_views/contracts.py#financial_create"
+        "governance/management_views/contracts.py#financial_create",
+        "governance/services/financial_access.py"
       ],
-      "instructions": "Record commitments, recognitions, payments and adjustments on the contract ledger, which keeps settling a closed contract. A recorded entry is corrected through a linked reversal, as in the financial ledger process.",
+      "instructions": "Record commitments, recognitions, payments and adjustments on the contract ledger, which keeps settling a closed contract. A recorded entry is corrected through a linked reversal, as in the financial ledger process. Financial execution and payment require separate permissions; inspection alone grants neither. Every new unallocated entry requires a budget exception justification.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Financial event of the contract.",
@@ -44761,7 +44764,8 @@
         "governance/forms.py#FinancialEntryForm",
         "governance/models/contracts.py#FinancialEntry",
         "governance/services/export_registry.py#_entry_records",
-        "governance/services/finance_imports.py#import_entries"
+        "governance/services/finance_imports.py#import_entries",
+        "governance/services/financial_access.py"
       ],
       "destinations": [
         {
@@ -45014,7 +45018,7 @@
       "level_label": "Activity",
       "parent": "financial-ledger",
       "operational_category": "MANAGEMENT",
-      "description": "Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment. Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment.",
+      "description": "Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged. Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "purpose": "Record a commitment",
       "inputs": "Authorized appropriation and expenditure scope",
       "outputs": "COMMITMENT ledger entry",
@@ -45087,7 +45091,8 @@
         }
       ],
       "sources": [
-        "governance/models/contracts.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry",
+        "governance/services/financial_access.py"
       ]
     },
     {
@@ -45098,10 +45103,10 @@
       "level_label": "Task",
       "parent": "financial-ledger-commit",
       "operational_category": "MANAGEMENT",
-      "description": "Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment.",
+      "description": "Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "purpose": "Record commitment or adjustment",
       "actor": "Authorized financial recorder",
-      "instructions": "Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment.",
+      "instructions": "Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Authorized appropriation and expenditure scope available.",
@@ -45122,7 +45127,8 @@
         }
       ],
       "sources": [
-        "governance/models/contracts.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry",
+        "governance/services/financial_access.py"
       ],
       "element_id": "Activity_financial_ledger_commit_commit",
       "rules": [
@@ -45137,7 +45143,7 @@
       "level_label": "Activity",
       "parent": "financial-ledger",
       "operational_category": "MANAGEMENT",
-      "description": "Record SETTLEMENT for delivered goods or services with the accrual month and, optionally, the approved contract execution monitoring it recognizes, which caps the amount at what the monitoring accepted. When it charges a plan budget item, or is an expense without a contract, recognition cannot exceed the net commitment of the same payee and item; a contract entry without a plan budget item may be recognized before it is committed. The check uses current balances, not the entry date.",
+      "description": "Record SETTLEMENT for delivered goods or services with the accrual month and, optionally, the approved contract execution monitoring it recognizes, which caps the amount at what the monitoring accepted. When it charges a plan budget item, or is an expense without a contract, recognition cannot exceed the net commitment of the same payee and item; a contract entry without a plan budget item may be recognized before it is committed. The check uses current balances, not the entry date. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "purpose": "Recognize the obligation",
       "inputs": "Net commitment and delivery evidence",
       "outputs": "SETTLEMENT ledger entry and accrual month",
@@ -45176,7 +45182,8 @@
         }
       ],
       "sources": [
-        "governance/models/contracts.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry",
+        "governance/services/financial_access.py"
       ]
     },
     {
@@ -45187,10 +45194,10 @@
       "level_label": "Task",
       "parent": "financial-ledger-recognize",
       "operational_category": "MANAGEMENT",
-      "description": "Record SETTLEMENT for delivered goods or services with the accrual month and, optionally, the approved contract execution monitoring it recognizes, which caps the amount at what the monitoring accepted. When it charges a plan budget item, or is an expense without a contract, recognition cannot exceed the net commitment of the same payee and item; a contract entry without a plan budget item may be recognized before it is committed. The check uses current balances, not the entry date.",
+      "description": "Record SETTLEMENT for delivered goods or services with the accrual month and, optionally, the approved contract execution monitoring it recognizes, which caps the amount at what the monitoring accepted. When it charges a plan budget item, or is an expense without a contract, recognition cannot exceed the net commitment of the same payee and item; a contract entry without a plan budget item may be recognized before it is committed. The check uses current balances, not the entry date. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "purpose": "Recognize the obligation",
       "actor": "Authorized financial recorder",
-      "instructions": "Record SETTLEMENT for delivered goods or services with the accrual month and, optionally, the approved contract execution monitoring it recognizes, which caps the amount at what the monitoring accepted. When it charges a plan budget item, or is an expense without a contract, recognition cannot exceed the net commitment of the same payee and item; a contract entry without a plan budget item may be recognized before it is committed. The check uses current balances, not the entry date.",
+      "instructions": "Record SETTLEMENT for delivered goods or services with the accrual month and, optionally, the approved contract execution monitoring it recognizes, which caps the amount at what the monitoring accepted. When it charges a plan budget item, or is an expense without a contract, recognition cannot exceed the net commitment of the same payee and item; a contract entry without a plan budget item may be recognized before it is committed. The check uses current balances, not the entry date. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Net commitment and delivery evidence available.",
@@ -45211,7 +45218,8 @@
         }
       ],
       "sources": [
-        "governance/models/contracts.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry",
+        "governance/services/financial_access.py"
       ],
       "element_id": "Activity_financial_ledger_recognize_recognize",
       "rules": [
@@ -45226,7 +45234,7 @@
       "level_label": "Activity",
       "parent": "financial-ledger",
       "operational_category": "MANAGEMENT",
-      "description": "Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item.",
+      "description": "Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item. Payment and payment reversals require the payment permission in the payee unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "purpose": "Record payment",
       "inputs": "Net recognized obligation and payment evidence",
       "outputs": "PAYMENT ledger entry",
@@ -45265,7 +45273,8 @@
         }
       ],
       "sources": [
-        "governance/models/contracts.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry",
+        "governance/services/financial_access.py"
       ]
     },
     {
@@ -45276,10 +45285,10 @@
       "level_label": "Task",
       "parent": "financial-ledger-pay",
       "operational_category": "MANAGEMENT",
-      "description": "Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item.",
+      "description": "Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item. Payment and payment reversals require the payment permission in the payee unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "purpose": "Record payment",
-      "actor": "Authorized financial recorder",
-      "instructions": "Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item.",
+      "actor": "Authorized payment recorder",
+      "instructions": "Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item. Payment and payment reversals require the payment permission in the payee unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Net recognized obligation and payment evidence available.",
@@ -45300,7 +45309,8 @@
         }
       ],
       "sources": [
-        "governance/models/contracts.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry",
+        "governance/services/financial_access.py"
       ],
       "element_id": "Activity_financial_ledger_pay_pay",
       "rules": [
@@ -45315,7 +45325,7 @@
       "level_label": "Activity",
       "parent": "financial-ledger",
       "operational_category": "MANAGEMENT",
-      "description": "Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot be dated before the original, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed. A reversal cannot itself be reversed: correct a wrong one by recording the original again as a new entry.",
+      "description": "Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot be dated before the original, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed. A reversal cannot itself be reversed: correct a wrong one by recording the original again as a new entry. Require the permission for the original entry type: payment for payment reversals, financial execution for other reversals. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "purpose": "Correct through a linked reversal",
       "inputs": "Original entry and correction evidence",
       "outputs": "Linked REVERSAL and recalculated net position",
@@ -45354,7 +45364,8 @@
         }
       ],
       "sources": [
-        "governance/models/contracts.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry",
+        "governance/services/financial_access.py"
       ]
     },
     {
@@ -45365,10 +45376,10 @@
       "level_label": "Task",
       "parent": "financial-ledger-reverse",
       "operational_category": "MANAGEMENT",
-      "description": "Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot be dated before the original, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed. A reversal cannot itself be reversed: correct a wrong one by recording the original again as a new entry.",
+      "description": "Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot be dated before the original, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed. A reversal cannot itself be reversed: correct a wrong one by recording the original again as a new entry. Require the permission for the original entry type: payment for payment reversals, financial execution for other reversals. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "purpose": "Correct through a linked reversal",
       "actor": "Authorized financial recorder",
-      "instructions": "Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot be dated before the original, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed. A reversal cannot itself be reversed: correct a wrong one by recording the original again as a new entry.",
+      "instructions": "Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot be dated before the original, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed. A reversal cannot itself be reversed: correct a wrong one by recording the original again as a new entry. Require the permission for the original entry type: payment for payment reversals, financial execution for other reversals. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Original entry and correction evidence available.",
@@ -45389,7 +45400,8 @@
         }
       ],
       "sources": [
-        "governance/models/contracts.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry",
+        "governance/services/financial_access.py"
       ],
       "element_id": "Activity_financial_ledger_reverse_reverse",
       "rules": [
@@ -45404,7 +45416,7 @@
       "level_label": "Activity",
       "parent": "financial-ledger",
       "operational_category": "MANAGEMENT",
-      "description": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown.",
+      "description": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "purpose": "Preview and import ledger entries",
       "inputs": "Financial import file",
       "outputs": "Imported financial entries and row results",
@@ -45481,7 +45493,8 @@
         }
       ],
       "sources": [
-        "governance/services/finance_imports.py#import_entries"
+        "governance/services/finance_imports.py#import_entries",
+        "governance/services/financial_access.py"
       ],
       "trigger": "The accounting system exported ledger entries."
     },
@@ -45493,10 +45506,10 @@
       "level_label": "Task",
       "parent": "financial-ledger-import",
       "operational_category": "MANAGEMENT",
-      "description": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again.",
+      "description": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "purpose": "Preview and import ledger entries",
       "actor": "Budget manager",
-      "instructions": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again.",
+      "instructions": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "The accounting system exported ledger entries.",
@@ -45512,7 +45525,8 @@
         }
       ],
       "sources": [
-        "governance/services/finance_imports.py#import_entries"
+        "governance/services/finance_imports.py#import_entries",
+        "governance/services/financial_access.py"
       ],
       "element_id": "Activity_financial_ledger_import_preview",
       "rules": [
@@ -45527,10 +45541,10 @@
       "level_label": "Task",
       "parent": "financial-ledger-import",
       "operational_category": "MANAGEMENT",
-      "description": "Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown.",
+      "description": "Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "purpose": "Preview and import ledger entries",
       "actor": "Budget manager",
-      "instructions": "Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown.",
+      "instructions": "Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Reviewed import file available.",
@@ -45546,7 +45560,8 @@
         }
       ],
       "sources": [
-        "governance/services/finance_imports.py#import_entries"
+        "governance/services/finance_imports.py#import_entries",
+        "governance/services/financial_access.py"
       ],
       "element_id": "Activity_financial_ledger_import_commit",
       "rules": [
@@ -45561,7 +45576,7 @@
       "level_label": "Activity",
       "parent": "financial-ledger",
       "operational_category": "MANAGEMENT",
-      "description": "Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal.",
+      "description": "Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal. Require the permission for the recorded entry type. The budget exception justification also remains immutable.",
       "purpose": "Edit an entry's references and notes",
       "inputs": "Recorded entry and corrected references",
       "outputs": "Entry with updated references and notes",
@@ -45601,7 +45616,8 @@
       ],
       "sources": [
         "governance/forms.py#FinancialEntryForm",
-        "governance/models/contracts.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry",
+        "governance/services/financial_access.py"
       ],
       "trigger": "A recorded entry's references or notes are wrong or incomplete."
     },
@@ -45613,10 +45629,10 @@
       "level_label": "Task",
       "parent": "financial-ledger-edit",
       "operational_category": "MANAGEMENT",
-      "description": "Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal.",
+      "description": "Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal. Require the permission for the recorded entry type. The budget exception justification also remains immutable.",
       "purpose": "Edit an entry's references and notes",
       "actor": "Authorized financial recorder",
-      "instructions": "Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal.",
+      "instructions": "Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal. Require the permission for the recorded entry type. The budget exception justification also remains immutable.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "A recorded entry's references or notes are wrong or incomplete.",
@@ -45637,8 +45653,9 @@
         }
       ],
       "sources": [
+        "governance/forms.py#FinancialEntryForm",
         "governance/models/contracts.py#FinancialEntry",
-        "governance/forms.py#FinancialEntryForm"
+        "governance/services/financial_access.py"
       ],
       "element_id": "Activity_financial_ledger_edit_edit",
       "rules": [
@@ -51165,10 +51182,10 @@
       "level_label": "Task",
       "parent": "financial-ledger-commit",
       "operational_category": "MANAGEMENT",
-      "description": "Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment.",
+      "description": "Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "purpose": "Record commitment or adjustment",
       "actor": "Authorized financial recorder",
-      "instructions": "Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment.",
+      "instructions": "Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "A justified contract-balance correction is required.",
@@ -51184,7 +51201,8 @@
         }
       ],
       "sources": [
-        "governance/models/contracts.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry",
+        "governance/services/financial_access.py"
       ],
       "element_id": "Activity_financial_ledger_commit_adjust",
       "rules": [

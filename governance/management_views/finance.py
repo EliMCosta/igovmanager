@@ -43,6 +43,7 @@ from governance.services import finance
 from governance.services.contracts import scoped_suppliers
 from governance.services.exports import _xlsx
 from governance.services.finance_imports import COLUMNS, import_entries
+from governance.services.financial_access import WRITE_ROLES, require_entry_permission
 from governance.services.planning_access import hidden_action_ids
 
 BUDGET = CapabilityCode.BUDGET_MANAGE
@@ -435,8 +436,8 @@ def entry_list(request: HttpRequest) -> HttpResponse:
             page=page,
             readable_contract_ids=readable_contracts(request.user),
             hidden_action_ids=hidden_action_ids(request.user),
-            can_create=_can(request.user, "create"),
-            can_update=_can(request.user, "update"),
+            can_create=any(has_action_capability(request.user, role, "create") for role in WRITE_ROLES),
+            can_update=any(has_action_capability(request.user, role, "update") for role in WRITE_ROLES),
             can_import=_can(request.user, "import"),
             can_export=can_export(request.user, "FINANCIAL_ENTRIES"),
             **filters,
@@ -453,9 +454,9 @@ def entry_edit(request: HttpRequest, pk=None) -> HttpResponse:
         if pk
         else FinancialEntry()
     )
-    if not _can(request.user, action):
+    if not any(has_action_capability(request.user, role, action) for role in WRITE_ROLES):
         raise PermissionDenied
-    appropriations = finance.appropriations_for(request.user, action)
+    appropriations = finance.ledger_appropriations_for(request.user, action)
     initial = {"occurred_on": timezone.localdate()}
     if not pk and (original := request.GET.get("reversal_of", "").strip()):
         # "Reverse" on a ledger row: the form only offers the entries of the user's appropriations.
@@ -473,7 +474,7 @@ def entry_edit(request: HttpRequest, pk=None) -> HttpResponse:
             with transaction.atomic():
                 entry.full_clean()
                 if entry.appropriation_id:
-                    _check_action_unit(request.user, entry.appropriation.unit_id, action, BUDGET)
+                    require_entry_permission(request.user, entry, action)
                 entry.save()
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))

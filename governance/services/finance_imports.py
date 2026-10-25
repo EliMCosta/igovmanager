@@ -22,12 +22,12 @@ from core.module_access import current_availability
 from core.permissions import has_action_capability
 from governance import models as m
 from governance.services.finance import (
-    appropriations_for,
     blank_fiscal_year,
     contracts_for,
     entries_for,
     in_force_items,
     items_within,
+    ledger_appropriations_for,
 )
 from governance.services.imports import ImportLimitExceeded, _check_import_time, bounded_import
 
@@ -57,8 +57,9 @@ COLUMNS = (
     ("reversal_of", gettext_lazy("Reversals: reference of the original entry.")),
     ("process_reference", gettext_lazy("Optional case reference.")),
     ("notes", gettext_lazy("Optional notes.")),
+    ("budget_exception_reason", gettext_lazy("Required without a plan budget item or appropriation.")),
 )
-WRITE_ROLES = (CapabilityCode.CONTRACTS_INSPECT, CapabilityCode.BUDGET_MANAGE)
+WRITE_ROLES = (CapabilityCode.FINANCIAL_EXECUTE, CapabilityCode.FINANCIAL_PAY)
 
 
 def parse(content: bytes) -> list[tuple[int, dict[str, str]]]:
@@ -195,7 +196,7 @@ def _build(user, data: dict[str, str], hidden_actions: set) -> m.FinancialEntry:
     # A reversal charges what its original charged: no code of its row decides that.
     reversing = bool(data.get("reversal_of", ""))
     if (code := data.get("appropriation", "")) and not reversing:
-        found = appropriations_for(user, "create").filter(code=code, fiscal_year__in=years)
+        found = ledger_appropriations_for(user, "create").filter(code=code, fiscal_year__in=years)
         entry.appropriation = min(
             found, key=lambda appropriation: years.index(appropriation.fiscal_year), default=None
         )
@@ -207,7 +208,7 @@ def _build(user, data: dict[str, str], hidden_actions: set) -> m.FinancialEntry:
         # A foreign item, or one of a restricted action the user may not read, is "not found":
         # validating it would state its appropriation's credit.
         candidates = (
-            items_within(in_force_items(), appropriations_for(user, "create"))
+            items_within(in_force_items(), ledger_appropriations_for(user, "create"))
             .filter(action__code=action)
             .exclude(action_id__in=hidden_actions)
         )
@@ -250,19 +251,17 @@ def _build(user, data: dict[str, str], hidden_actions: set) -> m.FinancialEntry:
             )
         entry.reversal_of = sources[0]
         entry.supplier, entry.appropriation = entry.reversal_of.supplier, entry.reversal_of.appropriation
+    from governance.services.financial_access import require_entry_permission
+
+    entry.budget_exception_reason = data.get("budget_exception_reason", "")
+    require_entry_permission(user, entry, "create")
     return entry
 
 
 def _ensure_appropriation_scope(user, entry) -> None:
-    # Checked on the saved entry: a plan budget item fills in the appropriation it names.
-    if (
-        not entry.contract_id
-        and entry.appropriation_id
-        and not has_action_capability(
-            user, CapabilityCode.BUDGET_MANAGE, "create", unit_id=str(entry.appropriation.unit_id)
-        )
-    ):
-        raise PermissionDenied(gettext("The appropriation is outside the scope of your unit."))
+    from governance.services.financial_access import require_entry_permission
+
+    require_entry_permission(user, entry, "create")
 
 
 def import_entries(user, content: bytes, *, commit: bool) -> list[dict]:

@@ -1220,14 +1220,13 @@ def test_rejected_and_revoked_exceptions_show_no_validity(catalog_factory, user_
 
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
-def test_deleting_assessment_evidence_does_not_take_the_graph_lock_first(
+def test_deleting_assessment_evidence_takes_graph_before_dependent_rows(
     tmp_path, catalog_factory, user_factory
 ):
-    from django.db import connection
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows
 
-    from tests.support.lock_order import GRAPH_LOCK
-
-    # Assessment services lock assessment and campaign rows, then the graph: taking it first inverts.
+    # The program lifecycle guard takes the graph before dependent rows so
+    # evidence deletion serializes with archiving and task reconciliation.
     release, control, _ = catalog_factory()
     executor = user_factory(role=Role.GOVERNANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="INST", name="Institutional")
@@ -1247,16 +1246,7 @@ def test_deleting_assessment_evidence_does_not_take_the_graph_lock_first(
     evidence = create_evidence(
         actor=executor, program=program, assessment=assessment, title="Proof", url="https://example.org/p"
     )
-    graph_locked_first = []
-
-    def watch(execute, sql, params, many, context):
-        if "pg_advisory_xact_lock" in sql and list(params or ()) == [GRAPH_LOCK]:
-            graph_locked_first.append(sql)
-        if '"compliance_controlassessment"' in sql and "FOR UPDATE" in sql:
-            assert not graph_locked_first, "graph lock taken before the assessment row"
-        return execute(sql, params, many, context)
-
-    with connection.execute_wrapper(watch):
+    with advisory_lock_before_rows("compliance_controlassessment", GRAPH_LOCK):
         delete_evidence(actor=executor, evidence=evidence)
     assert not EvidenceArtifact.objects.filter(pk=evidence.pk).exists()
 

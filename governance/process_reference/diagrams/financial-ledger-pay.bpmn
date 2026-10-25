@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_financial-ledger-pay" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_financial-ledger-pay" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_financial-ledger-pay">
     <bpmn:participant id="Pool" name="Record payment" processRef="Process_financial-ledger-pay" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-ledger-pay" isExecutable="false">
-    <bpmn:documentation>Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item.</bpmn:documentation>
+    <bpmn:documentation>Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item. Payment and payment reversals require the payment permission in the payee unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Authorized financial recorder">
-        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_0" name="Authorized payment recorder">
         <bpmn:flowNodeRef>Activity_financial_ledger_pay_pay</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Authorized financial recorder">
+        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
@@ -17,7 +19,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_financial_ledger_pay_pay" name="Record the payment">
-      <bpmn:documentation>Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item.</bpmn:documentation>
+      <bpmn:documentation>Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item. Payment and payment reversals require the payment permission in the payee unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -31,33 +33,40 @@
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_financial-ledger-pay">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="900" height="220" />
+        <dc:Bounds x="40" y="40" width="900" height="440" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
         <dc:Bounds x="70" y="40" width="870" height="220" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="260" width="870" height="220" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <dc:Bounds x="160" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="105" y="170" width="150" height="48" />
+          <dc:Bounds x="105" y="390" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_financial_ledger_pay_pay_di" bpmnElement="Activity_financial_ledger_pay_pay">
         <dc:Bounds x="340" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <dc:Bounds x="700" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="645" y="170" width="150" height="48" />
+          <dc:Bounds x="645" y="390" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="200" y="140" />
+        <di:waypoint x="200" y="360" />
+        <di:waypoint x="320" y="360" />
+        <di:waypoint x="320" y="140" />
         <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
         <di:waypoint x="500" y="140" />
-        <di:waypoint x="700" y="140" />
+        <di:waypoint x="680" y="140" />
+        <di:waypoint x="680" y="360" />
+        <di:waypoint x="700" y="360" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

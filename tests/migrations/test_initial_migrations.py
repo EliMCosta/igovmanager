@@ -8,14 +8,18 @@ from core.access_control import (
     granular_capability_definitions,
     granular_codes_for_capability,
 )
-from core.models import AccessRole, AuditEvent
+from core.models import AccessRole, AuditEvent, Capability
 
 access_catalog = import_module("core.migrations.0002_access_catalog")
 
 
+@pytest.mark.django_db
 def test_seeded_access_catalog_matches_application_catalog():
-    # The migration seeds stored labels; post_migrate only adds missing rows from code.
-    assert set(access_catalog.CAPABILITIES) == set(granular_capability_definitions())
+    # Keep the historical seed intact; post_migrate installs resources added
+    # since that migration. Verify both the seed and the complete live catalog.
+    expected = set(granular_capability_definitions())
+    assert set(access_catalog.CAPABILITIES) <= expected
+    assert set(Capability.objects.values_list("code", flat=True)) == expected
     assert set(access_catalog.ROLES) == set(PROTECTED_ROLE_DEFINITIONS)
     labels = [(name, description) for name, _, description in access_catalog.CAPABILITIES.values()]
     assert all("baseline" not in name and "pool" not in description for name, description in labels)

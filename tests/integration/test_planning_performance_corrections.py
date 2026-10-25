@@ -166,7 +166,7 @@ def test_transfer_during_collection_keeps_the_new_owners_monitoring_tasks_open(
     planning_case, user_factory, monkeypatch, concurrent, transfer_point
 ):
     from concurrent.futures import ThreadPoolExecutor
-    from threading import get_ident
+    from threading import Event, get_ident
 
     from django.db import connections
 
@@ -192,11 +192,18 @@ def test_transfer_during_collection_keeps_the_new_owners_monitoring_tasks_open(
     original_collect = reconciliation.collect_open_responsibilities
     transferred = False
     main = get_ident()
+    ready = Event()
+    worker_pid, transfers = [], []
 
     def transfer():
         try:
             changed = PerformanceIndicator.objects.get(pk=indicator.pk)
             changed.owner = new
+            if concurrent:
+                with connections["default"].cursor() as cursor:
+                    cursor.execute("SELECT pg_backend_pid()")
+                    worker_pid.append(cursor.fetchone()[0])
+                ready.set()
             changed.save()
         finally:
             if concurrent:
@@ -212,7 +219,15 @@ def test_transfer_during_collection_keeps_the_new_owners_monitoring_tasks_open(
 
             def commit_transfer():
                 if concurrent:
-                    pool.submit(transfer).result(timeout=30)
+                    from tests.support.lock_order import wait_for_database_lock
+
+                    future = pool.submit(transfer)
+                    transfers.append(future)
+                    assert ready.wait(10)
+                    # Reconciliation owns the graph until it commits. Verify
+                    # a real wait instead of waiting for an impossible commit
+                    # from inside the transaction that blocks the transfer.
+                    wait_for_database_lock(worker_pid[0], future)
                 else:
                     transfer()
 
@@ -225,6 +240,8 @@ def test_transfer_during_collection_keeps_the_new_owners_monitoring_tasks_open(
 
         with patch.object(reconciliation, "collect_open_responsibilities", collect):
             result = reconciliation.reconcile_responsibilities({old.pk, new.pk})
+        for future in transfers:
+            future.result(timeout=30)
 
     assert transferred and result["failures"] == 0
     reminders = [

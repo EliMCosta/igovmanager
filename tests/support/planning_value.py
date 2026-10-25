@@ -64,8 +64,11 @@ def option(actor, need, **overrides):
 
 def prepared(case):
     manager, approver, cycle, foundation, need, revision, action = case
+    # Inventory approval updates another cycle instance. Keep its approved basis
+    # when this helper adjusts the deliberating body (also outside the SQLite world).
+    cycle.refresh_from_db()
     cycle.appraisal_body = cycle.final_body
-    cycle.save()
+    cycle.save(update_fields=["appraisal_body", "updated_at"])
     assurance.configure_authority(manager, revision.plan, cycle.final_body)
     action.monitoring_method = "Owner reviews approved indicator monthly; evaluate after 90 days."
     action.handover_requirements = "Service owner accepts support, knowledge, monitoring and recovery."

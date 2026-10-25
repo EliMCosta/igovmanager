@@ -35,6 +35,7 @@ from governance.services.oversight import (
 )
 from tests.support import releases as release_fixtures
 from tests.support.contract_integrity import month_period
+from tests.support.financial_permissions import grant_financial_operator
 from tests.support.governance_oversight import reference
 from tests.support.planning_helpers import plan_execution
 
@@ -159,6 +160,12 @@ def test_approved_review_prefills_a_settlement_with_consistency_warnings(client,
     client.force_login(inspector)
     detail = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
     settle_url = reverse("management:financial-create", args=[contract.pk])
+    assert f"{settle_url}?review={review.pk}" not in detail
+    assert client.get(settle_url).status_code == 403
+    executor = user_factory(role=Role.VIEWER, unit=unit)
+    grant_financial_operator(executor, unit)
+    client.force_login(executor)
+    detail = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
     assert f"{settle_url}?review={review.pk}" in detail
 
     form = client.get(settle_url, {"review": review.pk}).context["form"]
@@ -173,6 +180,7 @@ def test_approved_review_prefills_a_settlement_with_consistency_warnings(client,
         settle_url,
         {
             "entry_type": FinancialEntryType.SETTLEMENT,
+            "budget_exception_reason": "Test fixture: monitoring settlement without a budget allocation.",
             "reference": "NL-2026-0001",
             "amount": "950.00",
             "occurred_on": today.isoformat(),

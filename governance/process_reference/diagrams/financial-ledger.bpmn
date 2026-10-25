@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_financial-ledger" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_financial-ledger" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_financial-ledger">
     <bpmn:participant id="Pool" name="Financial commitment, recognition and payment" processRef="Process_financial-ledger" />
   </bpmn:collaboration>
@@ -35,32 +35,32 @@
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:callActivity id="Activity_commit" name="Record commitment or adjustment" calledElement="Process_financial-ledger-commit">
-      <bpmn:documentation>Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment. Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment.</bpmn:documentation>
+      <bpmn:documentation>Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged. Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_recognize" name="Recognize the obligation" calledElement="Process_financial-ledger-recognize">
-      <bpmn:documentation>Record SETTLEMENT for delivered goods or services with the accrual month and, optionally, the approved contract execution monitoring it recognizes, which caps the amount at what the monitoring accepted. When it charges a plan budget item, or is an expense without a contract, recognition cannot exceed the net commitment of the same payee and item; a contract entry without a plan budget item may be recognized before it is committed. The check uses current balances, not the entry date.</bpmn:documentation>
+      <bpmn:documentation>Record SETTLEMENT for delivered goods or services with the accrual month and, optionally, the approved contract execution monitoring it recognizes, which caps the amount at what the monitoring accepted. When it charges a plan budget item, or is an expense without a contract, recognition cannot exceed the net commitment of the same payee and item; a contract entry without a plan budget item may be recognized before it is committed. The check uses current balances, not the entry date. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
       <bpmn:incoming>Flow_9</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_pay" name="Record payment" calledElement="Process_financial-ledger-pay">
-      <bpmn:documentation>Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item.</bpmn:documentation>
+      <bpmn:documentation>Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item. Payment and payment reversals require the payment permission in the payee unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
       <bpmn:incoming>Flow_10</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_reverse" name="Correct through a linked reversal" calledElement="Process_financial-ledger-reverse">
-      <bpmn:documentation>Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot be dated before the original, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed. A reversal cannot itself be reversed: correct a wrong one by recording the original again as a new entry.</bpmn:documentation>
+      <bpmn:documentation>Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot be dated before the original, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed. A reversal cannot itself be reversed: correct a wrong one by recording the original again as a new entry. Require the permission for the original entry type: payment for payment reversals, financial execution for other reversals. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
       <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_edit" name="Edit an entry&#39;s references and notes" calledElement="Process_financial-ledger-edit">
-      <bpmn:documentation>Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal.</bpmn:documentation>
+    <bpmn:callActivity id="Activity_edit" name="Edit an entry's references and notes" calledElement="Process_financial-ledger-edit">
+      <bpmn:documentation>Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal. Require the permission for the recorded entry type. The budget exception justification also remains immutable.</bpmn:documentation>
       <bpmn:incoming>Flow_12</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_import" name="Preview and import ledger entries" calledElement="Process_financial-ledger-import">
-      <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown.</bpmn:documentation>
+      <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
       <bpmn:incoming>Flow_13</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:callActivity>
@@ -122,7 +122,7 @@
         <bpmn:condition xsi:type="bpmn:tFormalExpression">Request: Correct through a linked reversal</bpmn:condition>
       </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
-    <bpmn:startEvent id="Event_request_edit" name="A recorded entry&#39;s references or notes are wrong or incomplete">
+    <bpmn:startEvent id="Event_request_edit" name="A recorded entry's references or notes are wrong or incomplete">
       <bpmn:documentation>A recorded entry's references or notes are wrong or incomplete.</bpmn:documentation>
       <bpmn:outgoing>Flow_12</bpmn:outgoing>
       <bpmn:conditionalEventDefinition id="Condition_request_edit">
@@ -163,7 +163,7 @@
     <bpmn:participant id="financial-ledger-commit__Pool" name="Record commitment or adjustment" processRef="Process_financial-ledger-commit" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-ledger-commit" isExecutable="false">
-    <bpmn:documentation>Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment. Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment.</bpmn:documentation>
+    <bpmn:documentation>Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged. Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
     <bpmn:laneSet id="financial-ledger-commit__LaneSet">
       <bpmn:lane id="financial-ledger-commit__Lane_0" name="Authorized financial recorder">
         <bpmn:flowNodeRef>financial-ledger-commit__Event_start</bpmn:flowNodeRef>
@@ -179,7 +179,7 @@
       <bpmn:outgoing>financial-ledger-commit__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="financial-ledger-commit__Activity_financial_ledger_commit_commit" name="Commit expenditure">
-      <bpmn:documentation>Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment.</bpmn:documentation>
+      <bpmn:documentation>Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
       <bpmn:incoming>financial-ledger-commit__Flow_2</bpmn:incoming>
       <bpmn:outgoing>financial-ledger-commit__Flow_4</bpmn:outgoing>
     </bpmn:userTask>
@@ -188,7 +188,7 @@
       <bpmn:incoming>financial-ledger-commit__Flow_4</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:userTask id="financial-ledger-commit__Activity_financial_ledger_commit_adjust" name="Adjust the contract balance">
-      <bpmn:documentation>Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment.</bpmn:documentation>
+      <bpmn:documentation>Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
       <bpmn:incoming>financial-ledger-commit__Flow_3</bpmn:incoming>
       <bpmn:outgoing>financial-ledger-commit__Flow_5</bpmn:outgoing>
     </bpmn:userTask>
@@ -203,11 +203,11 @@
       <bpmn:incoming>financial-ledger-commit__Flow_5</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="financial-ledger-commit__Flow_1" sourceRef="financial-ledger-commit__Event_start" targetRef="financial-ledger-commit__Gateway_kind" />
-    <bpmn:sequenceFlow id="financial-ledger-commit__Flow_2" name="Commit expenditure" sourceRef="financial-ledger-commit__Gateway_kind" targetRef="financial-ledger-commit__Activity_financial_ledger_commit_commit">
-      <bpmn:conditionExpression>Financial operation? — Commit expenditure</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="financial-ledger-commit__Flow_2" sourceRef="financial-ledger-commit__Gateway_kind" targetRef="financial-ledger-commit__Activity_financial_ledger_commit_commit" name="Commit expenditure">
+      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Financial operation? — Commit expenditure</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="financial-ledger-commit__Flow_3" name="Adjust contract balance" sourceRef="financial-ledger-commit__Gateway_kind" targetRef="financial-ledger-commit__Activity_financial_ledger_commit_adjust">
-      <bpmn:conditionExpression>Financial operation? — Adjust contract balance</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="financial-ledger-commit__Flow_3" sourceRef="financial-ledger-commit__Gateway_kind" targetRef="financial-ledger-commit__Activity_financial_ledger_commit_adjust" name="Adjust contract balance">
+      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Financial operation? — Adjust contract balance</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="financial-ledger-commit__Flow_4" sourceRef="financial-ledger-commit__Activity_financial_ledger_commit_commit" targetRef="financial-ledger-commit__Event_end" />
     <bpmn:sequenceFlow id="financial-ledger-commit__Flow_5" sourceRef="financial-ledger-commit__Activity_financial_ledger_commit_adjust" targetRef="financial-ledger-commit__Event_end_adjust" />
@@ -216,7 +216,7 @@
     <bpmn:participant id="financial-ledger-recognize__Pool" name="Recognize the obligation" processRef="Process_financial-ledger-recognize" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-ledger-recognize" isExecutable="false">
-    <bpmn:documentation>Record SETTLEMENT for delivered goods or services with the accrual month and, optionally, the approved contract execution monitoring it recognizes, which caps the amount at what the monitoring accepted. When it charges a plan budget item, or is an expense without a contract, recognition cannot exceed the net commitment of the same payee and item; a contract entry without a plan budget item may be recognized before it is committed. The check uses current balances, not the entry date.</bpmn:documentation>
+    <bpmn:documentation>Record SETTLEMENT for delivered goods or services with the accrual month and, optionally, the approved contract execution monitoring it recognizes, which caps the amount at what the monitoring accepted. When it charges a plan budget item, or is an expense without a contract, recognition cannot exceed the net commitment of the same payee and item; a contract entry without a plan budget item may be recognized before it is committed. The check uses current balances, not the entry date. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
     <bpmn:laneSet id="financial-ledger-recognize__LaneSet">
       <bpmn:lane id="financial-ledger-recognize__Lane_0" name="Authorized financial recorder">
         <bpmn:flowNodeRef>financial-ledger-recognize__Event_start</bpmn:flowNodeRef>
@@ -229,7 +229,7 @@
       <bpmn:outgoing>financial-ledger-recognize__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="financial-ledger-recognize__Activity_financial_ledger_recognize_recognize" name="Record obligation recognition">
-      <bpmn:documentation>Record SETTLEMENT for delivered goods or services with the accrual month and, optionally, the approved contract execution monitoring it recognizes, which caps the amount at what the monitoring accepted. When it charges a plan budget item, or is an expense without a contract, recognition cannot exceed the net commitment of the same payee and item; a contract entry without a plan budget item may be recognized before it is committed. The check uses current balances, not the entry date.</bpmn:documentation>
+      <bpmn:documentation>Record SETTLEMENT for delivered goods or services with the accrual month and, optionally, the approved contract execution monitoring it recognizes, which caps the amount at what the monitoring accepted. When it charges a plan budget item, or is an expense without a contract, recognition cannot exceed the net commitment of the same payee and item; a contract entry without a plan budget item may be recognized before it is committed. The check uses current balances, not the entry date. Require financial execution permission in the payee unit; inspection and budget administration alone do not authorize this write. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
       <bpmn:incoming>financial-ledger-recognize__Flow_1</bpmn:incoming>
       <bpmn:outgoing>financial-ledger-recognize__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -244,11 +244,13 @@
     <bpmn:participant id="financial-ledger-pay__Pool" name="Record payment" processRef="Process_financial-ledger-pay" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-ledger-pay" isExecutable="false">
-    <bpmn:documentation>Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item.</bpmn:documentation>
+    <bpmn:documentation>Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item. Payment and payment reversals require the payment permission in the payee unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
     <bpmn:laneSet id="financial-ledger-pay__LaneSet">
-      <bpmn:lane id="financial-ledger-pay__Lane_0" name="Authorized financial recorder">
-        <bpmn:flowNodeRef>financial-ledger-pay__Event_start</bpmn:flowNodeRef>
+      <bpmn:lane id="financial-ledger-pay__Lane_0" name="Authorized payment recorder">
         <bpmn:flowNodeRef>financial-ledger-pay__Activity_financial_ledger_pay_pay</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="financial-ledger-pay__Lane_1" name="Authorized financial recorder">
+        <bpmn:flowNodeRef>financial-ledger-pay__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>financial-ledger-pay__Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
@@ -257,7 +259,7 @@
       <bpmn:outgoing>financial-ledger-pay__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="financial-ledger-pay__Activity_financial_ledger_pay_pay" name="Record the payment">
-      <bpmn:documentation>Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item.</bpmn:documentation>
+      <bpmn:documentation>Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item. Payment and payment reversals require the payment permission in the payee unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
       <bpmn:incoming>financial-ledger-pay__Flow_1</bpmn:incoming>
       <bpmn:outgoing>financial-ledger-pay__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -272,7 +274,7 @@
     <bpmn:participant id="financial-ledger-reverse__Pool" name="Correct through a linked reversal" processRef="Process_financial-ledger-reverse" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-ledger-reverse" isExecutable="false">
-    <bpmn:documentation>Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot be dated before the original, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed. A reversal cannot itself be reversed: correct a wrong one by recording the original again as a new entry.</bpmn:documentation>
+    <bpmn:documentation>Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot be dated before the original, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed. A reversal cannot itself be reversed: correct a wrong one by recording the original again as a new entry. Require the permission for the original entry type: payment for payment reversals, financial execution for other reversals. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
     <bpmn:laneSet id="financial-ledger-reverse__LaneSet">
       <bpmn:lane id="financial-ledger-reverse__Lane_0" name="Authorized financial recorder">
         <bpmn:flowNodeRef>financial-ledger-reverse__Event_start</bpmn:flowNodeRef>
@@ -285,7 +287,7 @@
       <bpmn:outgoing>financial-ledger-reverse__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="financial-ledger-reverse__Activity_financial_ledger_reverse_reverse" name="Reverse a financial entry">
-      <bpmn:documentation>Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot be dated before the original, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed. A reversal cannot itself be reversed: correct a wrong one by recording the original again as a new entry.</bpmn:documentation>
+      <bpmn:documentation>Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot be dated before the original, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed. A reversal cannot itself be reversed: correct a wrong one by recording the original again as a new entry. Require the permission for the original entry type: payment for payment reversals, financial execution for other reversals. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
       <bpmn:incoming>financial-ledger-reverse__Flow_1</bpmn:incoming>
       <bpmn:outgoing>financial-ledger-reverse__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -300,7 +302,7 @@
     <bpmn:participant id="financial-ledger-import__Pool" name="Preview and import ledger entries" processRef="Process_financial-ledger-import" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-ledger-import" isExecutable="false">
-    <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown.</bpmn:documentation>
+    <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
     <bpmn:laneSet id="financial-ledger-import__LaneSet">
       <bpmn:lane id="financial-ledger-import__Lane_0" name="Budget manager">
         <bpmn:flowNodeRef>financial-ledger-import__Event_start</bpmn:flowNodeRef>
@@ -322,7 +324,7 @@
       <bpmn:outgoing>financial-ledger-import__Flow_6</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="financial-ledger-import__Activity_financial_ledger_import_preview" name="Validate financial import">
-      <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again.</bpmn:documentation>
+      <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
       <bpmn:incoming>financial-ledger-import__Flow_6</bpmn:incoming>
       <bpmn:outgoing>financial-ledger-import__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -333,7 +335,7 @@
       <bpmn:outgoing>financial-ledger-import__Flow_4</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="financial-ledger-import__Activity_financial_ledger_import_commit" name="Commit the validated import">
-      <bpmn:documentation>Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown.</bpmn:documentation>
+      <bpmn:documentation>Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
       <bpmn:incoming>financial-ledger-import__Flow_3</bpmn:incoming>
       <bpmn:outgoing>financial-ledger-import__Flow_5</bpmn:outgoing>
     </bpmn:userTask>
@@ -343,20 +345,20 @@
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="financial-ledger-import__Flow_1" sourceRef="financial-ledger-import__Event_start" targetRef="financial-ledger-import__Gateway_join_preview" />
     <bpmn:sequenceFlow id="financial-ledger-import__Flow_2" sourceRef="financial-ledger-import__Activity_financial_ledger_import_preview" targetRef="financial-ledger-import__Gateway_rows" />
-    <bpmn:sequenceFlow id="financial-ledger-import__Flow_3" name="All rows accepted" sourceRef="financial-ledger-import__Gateway_rows" targetRef="financial-ledger-import__Activity_financial_ledger_import_commit">
-      <bpmn:conditionExpression>Every row accepted? — All rows accepted</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="financial-ledger-import__Flow_3" sourceRef="financial-ledger-import__Gateway_rows" targetRef="financial-ledger-import__Activity_financial_ledger_import_commit" name="All rows accepted">
+      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Every row accepted? — All rows accepted</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="financial-ledger-import__Flow_4" name="Rows rejected" sourceRef="financial-ledger-import__Gateway_rows" targetRef="financial-ledger-import__Gateway_join_preview">
-      <bpmn:conditionExpression>Every row accepted? — Rows rejected</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="financial-ledger-import__Flow_4" sourceRef="financial-ledger-import__Gateway_rows" targetRef="financial-ledger-import__Gateway_join_preview" name="Rows rejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Every row accepted? — Rows rejected</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="financial-ledger-import__Flow_5" sourceRef="financial-ledger-import__Activity_financial_ledger_import_commit" targetRef="financial-ledger-import__Event_end" />
     <bpmn:sequenceFlow id="financial-ledger-import__Flow_6" sourceRef="financial-ledger-import__Gateway_join_preview" targetRef="financial-ledger-import__Activity_financial_ledger_import_preview" />
   </bpmn:process>
   <bpmn:collaboration id="financial-ledger-edit__Collaboration_financial-ledger-edit">
-    <bpmn:participant id="financial-ledger-edit__Pool" name="Edit an entry&#39;s references and notes" processRef="Process_financial-ledger-edit" />
+    <bpmn:participant id="financial-ledger-edit__Pool" name="Edit an entry's references and notes" processRef="Process_financial-ledger-edit" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-ledger-edit" isExecutable="false">
-    <bpmn:documentation>Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal.</bpmn:documentation>
+    <bpmn:documentation>Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal. Require the permission for the recorded entry type. The budget exception justification also remains immutable.</bpmn:documentation>
     <bpmn:laneSet id="financial-ledger-edit__LaneSet">
       <bpmn:lane id="financial-ledger-edit__Lane_0" name="Authorized financial recorder">
         <bpmn:flowNodeRef>financial-ledger-edit__Event_start</bpmn:flowNodeRef>
@@ -368,8 +370,8 @@
       <bpmn:documentation>A recorded entry's references or notes are wrong or incomplete.</bpmn:documentation>
       <bpmn:outgoing>financial-ledger-edit__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="financial-ledger-edit__Activity_financial_ledger_edit_edit" name="Edit an entry&#39;s references and notes">
-      <bpmn:documentation>Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal.</bpmn:documentation>
+    <bpmn:userTask id="financial-ledger-edit__Activity_financial_ledger_edit_edit" name="Edit an entry's references and notes">
+      <bpmn:documentation>Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal. Require the permission for the recorded entry type. The budget exception justification also remains immutable.</bpmn:documentation>
       <bpmn:incoming>financial-ledger-edit__Flow_1</bpmn:incoming>
       <bpmn:outgoing>financial-ledger-edit__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -634,7 +636,7 @@
         <di:waypoint x="440" y="140" />
         <di:waypoint x="580" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="470.5" y="99" width="79" height="31" />
+          <dc:Bounds x="465" y="86" width="90" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="financial-ledger-commit__Flow_3_di" bpmnElement="financial-ledger-commit__Flow_3">
@@ -642,7 +644,7 @@
         <di:waypoint x="420" y="320" />
         <di:waypoint x="580" y="320" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="331" y="224.5" width="79" height="31" />
+          <dc:Bounds x="320" y="218" width="90" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="financial-ledger-commit__Flow_4_di" bpmnElement="financial-ledger-commit__Flow_4">
@@ -691,33 +693,40 @@
   <bpmndi:BPMNDiagram id="financial-ledger-pay__Diagram">
     <bpmndi:BPMNPlane id="financial-ledger-pay__Plane" bpmnElement="financial-ledger-pay__Collaboration_financial-ledger-pay">
       <bpmndi:BPMNShape id="financial-ledger-pay__Pool_di" bpmnElement="financial-ledger-pay__Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="900" height="220" />
+        <dc:Bounds x="40" y="40" width="900" height="440" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="financial-ledger-pay__Lane_0_di" bpmnElement="financial-ledger-pay__Lane_0" isHorizontal="true">
         <dc:Bounds x="70" y="40" width="870" height="220" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="financial-ledger-pay__Lane_1_di" bpmnElement="financial-ledger-pay__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="260" width="870" height="220" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="financial-ledger-pay__Event_start_di" bpmnElement="financial-ledger-pay__Event_start">
-        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <dc:Bounds x="160" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="105" y="170" width="150" height="48" />
+          <dc:Bounds x="105" y="390" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="financial-ledger-pay__Activity_financial_ledger_pay_pay_di" bpmnElement="financial-ledger-pay__Activity_financial_ledger_pay_pay">
         <dc:Bounds x="340" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="financial-ledger-pay__Event_end_di" bpmnElement="financial-ledger-pay__Event_end">
-        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <dc:Bounds x="700" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="645" y="170" width="150" height="48" />
+          <dc:Bounds x="645" y="390" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="financial-ledger-pay__Flow_1_di" bpmnElement="financial-ledger-pay__Flow_1">
-        <di:waypoint x="200" y="140" />
+        <di:waypoint x="200" y="360" />
+        <di:waypoint x="320" y="360" />
+        <di:waypoint x="320" y="140" />
         <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="financial-ledger-pay__Flow_2_di" bpmnElement="financial-ledger-pay__Flow_2">
         <di:waypoint x="500" y="140" />
-        <di:waypoint x="700" y="140" />
+        <di:waypoint x="680" y="140" />
+        <di:waypoint x="680" y="360" />
+        <di:waypoint x="700" y="360" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
@@ -801,7 +810,7 @@
         <di:waypoint x="980" y="140" />
         <di:waypoint x="1120" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1006.5" y="99" width="87" height="31" />
+          <dc:Bounds x="1005" y="86" width="90" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="financial-ledger-import__Flow_4_di" bpmnElement="financial-ledger-import__Flow_4">
@@ -810,7 +819,7 @@
         <di:waypoint x="420" y="80" />
         <di:waypoint x="420" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="648" y="52" width="84" height="18" />
+          <dc:Bounds x="651" y="52" width="78" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="financial-ledger-import__Flow_5_di" bpmnElement="financial-ledger-import__Flow_5">

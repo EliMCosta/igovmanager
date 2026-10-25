@@ -114,7 +114,7 @@ class DirectEntrySerializer(_ModelErrors, WriteScopedRelationsMixin, ValidatedMo
     )
 
     def scoped_relations(self, user, action):
-        appropriations = finance.appropriations_for(user, action)
+        appropriations = finance.ledger_appropriations_for(user, action)
         return {
             "appropriation": appropriations,
             "reversal_of": finance.entries_for(user, action),
@@ -131,6 +131,18 @@ class DirectEntrySerializer(_ModelErrors, WriteScopedRelationsMixin, ValidatedMo
         # Like the form: a blank fiscal year follows the entry date or what the entry charges.
         if not attrs.get("fiscal_year") and attrs.get("occurred_on"):
             attrs["fiscal_year"] = finance.blank_fiscal_year(attrs)
+        from governance.services.financial_access import require_entry_permission
+
+        values = (
+            {f.name: getattr(self.instance, f.name) for f in FinancialEntry._meta.fields if not f.primary_key}
+            if self.instance
+            else {}
+        )
+        candidate = FinancialEntry(**{**values, **attrs})
+        if candidate.appropriation_id or candidate.budget_item_id or candidate.reversal_of_id:
+            require_entry_permission(
+                self.context["request"].user, candidate, "update" if self.instance else "create"
+            )
         return super().validate(attrs)
 
 
@@ -211,6 +223,8 @@ class FinancialForecastViewSet(ScopedModelViewSet):
 
 
 class DirectEntryViewSet(_AppropriationScoped):
+    write_roles = (CapabilityCode.FINANCIAL_EXECUTE, CapabilityCode.FINANCIAL_PAY)
+    read_roles = (BUDGET,)
     queryset = FinancialEntry.objects.filter(contract__isnull=True).select_related(
         "supplier", "appropriation"
     )

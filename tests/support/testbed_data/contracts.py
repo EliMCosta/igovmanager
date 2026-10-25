@@ -214,6 +214,7 @@ def _seed_contracts(context: SyntheticContext):
             fiscal_year=occurred.year,
             process_reference="PROC-DEMO-FIN-001",
             notes="Lançamento fictício da demonstração.",
+            budget_exception_reason="Demonstração fictícia sem dotação; referência PROC-DEMO-FIN-001.",
         )
     frequency = ReferenceValue.objects.get(kind=ReferenceValueKind.OBLIGATION_FREQUENCY, code="MONTHLY")
     for title, description, status, offset in (

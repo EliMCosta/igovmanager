@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_financial-ledger-edit" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_financial-ledger-edit" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_financial-ledger-edit">
-    <bpmn:participant id="Pool" name="Edit an entry&#39;s references and notes" processRef="Process_financial-ledger-edit" />
+    <bpmn:participant id="Pool" name="Edit an entry's references and notes" processRef="Process_financial-ledger-edit" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-ledger-edit" isExecutable="false">
-    <bpmn:documentation>Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal.</bpmn:documentation>
+    <bpmn:documentation>Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal. Require the permission for the recorded entry type. The budget exception justification also remains immutable.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Authorized financial recorder">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -16,8 +16,8 @@
       <bpmn:documentation>A recorded entry's references or notes are wrong or incomplete.</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_financial_ledger_edit_edit" name="Edit an entry&#39;s references and notes">
-      <bpmn:documentation>Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal.</bpmn:documentation>
+    <bpmn:userTask id="Activity_financial_ledger_edit_edit" name="Edit an entry's references and notes">
+      <bpmn:documentation>Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal. Require the permission for the recorded entry type. The budget exception justification also remains immutable.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

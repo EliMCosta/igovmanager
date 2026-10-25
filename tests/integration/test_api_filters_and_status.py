@@ -125,6 +125,7 @@ def test_obligation_and_ledger_filters(contracts, user_factory):
 
     entries = {
         kind: FinancialEntry.objects.create(
+            budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
             contract=contract,
             entry_type=kind,
             amount=Decimal("10"),

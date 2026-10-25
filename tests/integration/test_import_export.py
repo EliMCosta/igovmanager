@@ -640,6 +640,7 @@ def test_import_keeps_lifecycle_cells_left_blank_and_refuses_closing(unit, user_
     assert batch.rows.get().status == ImportRowStatus.INVALID
 
     FinancialEntry.objects.create(
+        budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
         contract=contract,
         entry_type="COMMITMENT",
         amount=1,
@@ -663,6 +664,7 @@ def test_import_refuses_to_move_a_contract_with_dependents_to_another_unit(unit,
     confirm_import(stage_csv(header + b"MV-1;2026;Supplier A;Back;TIC\n", "c.csv", admin))
     contract = Contract.objects.get()
     FinancialEntry.objects.create(
+        budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
         contract=contract,
         entry_type="COMMITMENT",
         amount=1,
@@ -691,6 +693,7 @@ def test_import_confirmation_refuses_a_unit_move_once_the_contract_has_dependent
     batch = stage_csv(header + b"MC-1;2026;Supplier A;Service;ADM\n", "b.csv", admin)
     assert batch.rows.get().status != ImportRowStatus.INVALID  # no dependents at staging
     FinancialEntry.objects.create(
+        budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
         contract=Contract.objects.get(),
         entry_type="COMMITMENT",
         amount=1,
@@ -934,6 +937,7 @@ def reported_contracts(unit, other_unit):
 
     def entry(entry_type, amount, reference, **extra):
         return FinancialEntry.objects.create(
+            budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
             contract=dated,
             entry_type=entry_type,
             amount=Decimal(amount),
@@ -1019,6 +1023,7 @@ def test_contract_report_counts_past_ends_as_expired_and_leaves_unvalued_payment
     )
     for entry_type, reference in (("SETTLEMENT", "S2"), ("PAYMENT", "P2")):
         FinancialEntry.objects.create(
+            budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
             contract=Contract.objects.get(number="UNDATED"),
             entry_type=entry_type,
             amount=Decimal("5000"),
@@ -1121,6 +1126,7 @@ def test_contract_html_filters_recalculate_financial_totals(
     # Its payments contribute to the total, but have no base for the paid percentage.
     for entry_type in ("SETTLEMENT", "PAYMENT"):
         FinancialEntry.objects.create(
+            budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
             contract=Contract.objects.get(number="UNDATED"),
             entry_type=entry_type,
             amount=5000,

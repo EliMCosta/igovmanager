@@ -445,8 +445,8 @@ def delete_evidence(*, actor, evidence: EvidenceArtifact) -> None:
     if evidence.finding_action_id:
         from work.project_services import lock_graph
 
-        # Finding actions sync tasks: graph before their rows and the audit lock. Assessment
-        # evidence must not take it first, assessment services lock assessment rows, then the graph.
+        # Finding actions sync tasks and reuse the graph lock held by program_write.
+        # That lifecycle guard also precedes assessment and campaign row locks.
         lock_graph()
     evidence = (
         EvidenceArtifact.objects.select_for_update(of=("self",))

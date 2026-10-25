@@ -40,6 +40,8 @@ LEGACY_ACTIONS = {
 }
 
 LEGACY_CAPABILITY_ACTIONS = {
+    CapabilityCode.FINANCIAL_EXECUTE: ("read", "create", "update"),
+    CapabilityCode.FINANCIAL_PAY: ("read", "create", "update"),
     CapabilityCode.ACQUISITION_CATALOG_PUBLISH: ("read", "publish"),
     CapabilityCode.ACQUISITION_CATALOG_RECONCILE: ("read", "execute"),
     # These codes are already granular; their holder earns the action plus read.
@@ -70,6 +72,8 @@ def granular_codes_for_capability(code: str) -> tuple[str, ...]:
 
 
 RESOURCE_LABELS = {
+    "governance.financial-execution": gettext_lazy("Financial execution"),
+    "governance.payments": gettext_lazy("Payments"),
     "compliance": gettext_lazy("Compliance"),
     "compliance.assurance": gettext_lazy("Compliance assurance"),
     "compliance.catalog": gettext_lazy("Compliance catalog"),
@@ -181,6 +185,10 @@ VIEWER_READ_CAPABILITIES = {
     }
     and code
     not in {
+        # Financial resources are assigned explicitly; existing budget/contract
+        # reading remains available through those resources' read permissions.
+        CapabilityCode.FINANCIAL_EXECUTE,
+        CapabilityCode.FINANCIAL_PAY,
         CapabilityCode.COMPLIANCE_ASSURANCE_READ,
         CapabilityCode.ARCHITECTURE_MANAGE,
         CapabilityCode.ARCHITECTURE_REVIEW,
@@ -335,7 +343,9 @@ PROTECTED_ROLE_DEFINITIONS = {
     ),
     Role.BUDGET_MANAGER: (
         gettext_lazy("Budget and finance manager"),
-        gettext_lazy("Manages IT appropriations, financial entries and spending projections."),
+        gettext_lazy(
+            "Manages IT appropriations and spending projections. Financial writing requires separate permissions."
+        ),
         {
             CapabilityCode.BUDGET_MANAGE,
             "contracts.records.read",
@@ -431,6 +441,10 @@ def ensure_access_catalog() -> None:
 
 # Original built-in labels identify untouched metadata in existing installations.
 ORIGINAL_ROLE_LABELS = {
+    "BUDGET_MANAGER": (
+        "Budget and finance manager",
+        "Manages IT appropriations, financial entries and spending projections.",
+    ),
     "ADMIN": (
         "Administrador",
         "Administra a configuração de acesso; papéis de negócio são atribuídos separadamente.",

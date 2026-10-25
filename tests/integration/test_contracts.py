@@ -35,6 +35,7 @@ from governance.services.oversight import approve_contract_review, submit_contra
 from tests.support.contract_integrity import month_period
 from tests.support.contracts import contract as _fixture_contract
 from tests.support.contracts import supplier as _fixture_supplier
+from tests.support.financial_permissions import grant_financial_operator
 from tests.support.governance_oversight import reference
 from tests.support.planning_helpers import plan_execution
 
@@ -685,6 +686,7 @@ def test_financial_entries_only_go_negative_as_adjustments(contract, entry_type,
     from governance.models import FinancialEntry
 
     entry = FinancialEntry(
+        budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
         contract=contract,
         entry_type=entry_type,
         reference="NE-1",
@@ -703,6 +705,7 @@ def _ledger_entry(contract, entry_type, amount, **extra):
     from governance.models import FinancialEntry
 
     return FinancialEntry.objects.create(
+        budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
         contract=contract,
         entry_type=entry_type,
         reference=f"{entry_type}-{FinancialEntry.objects.count()}",
@@ -753,6 +756,7 @@ def test_commitment_above_contract_value_is_flagged(contract):
         value=Decimal("100.00"),
     )
     FinancialEntry.objects.create(
+        budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
         contract=contract,
         entry_type="COMMITMENT",
         reference="NE-1",
@@ -869,6 +873,9 @@ def test_closed_contract_page_names_no_next_responsible_and_only_offers_settleme
     client.force_login(manager)
     html = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
     assert "Contract closed" in html and "Next in charge:" not in html
+    assert "Add entry" not in html
+    grant_financial_operator(manager, contract.unit)
+    html = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
     assert 'aria-label="Add financial entry"' not in html and "Add entry" in html
 
 
@@ -1618,7 +1625,9 @@ def test_contract_entry_does_not_charge_the_appropriation_with_finance_off(
         fiscal_year=today.year, unit=unit, code="FIN-OFF", name="IT", initial_amount=Decimal("1000")
     )
     ModuleConfiguration.objects.create(pk=1, disabled_keys=["finance"])
-    client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=unit))
+    actor = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    grant_financial_operator(actor, unit)
+    client.force_login(actor)
     response = client.post(
         "/api/v1/portfolio/contracts/financial-entries/",
         {
@@ -1629,6 +1638,7 @@ def test_contract_entry_does_not_charge_the_appropriation_with_finance_off(
             "occurred_on": today.isoformat(),
             "fiscal_year": today.year,
             "appropriation": str(appropriation.pk),
+            "budget_exception_reason": "Test fixture: finance is disabled; no appropriation is charged.",
         },
         content_type="application/json",
     )
@@ -1636,6 +1646,7 @@ def test_contract_entry_does_not_charge_the_appropriation_with_finance_off(
     assert FinancialEntry.objects.get(reference="NE-FIN-OFF").appropriation_id is None
     # Any other path is refused the charge by the model as well.
     entry = FinancialEntry(
+        budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
         contract=contract,
         entry_type="COMMITMENT",
         amount=Decimal("50"),

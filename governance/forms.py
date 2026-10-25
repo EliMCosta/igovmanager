@@ -1815,6 +1815,7 @@ class FinancialEntryForm(StyledModelForm):
                 "reversal_of",
                 "budget_item",
                 "appropriation",
+                "budget_exception_reason",
                 "reference",
                 "amount",
                 "fiscal_year",
@@ -1877,6 +1878,16 @@ class FinancialEntryForm(StyledModelForm):
             contract_id=self.instance.contract_id,
             entry_type__in=["COMMITMENT", "SETTLEMENT", "PAYMENT"],
         ).exclude(pk=self.instance.pk)
+        from governance.services.financial_access import permitted_types
+
+        if self.user is not None:
+            unit_id = contract.unit_id if contract else None
+            allowed = permitted_types(
+                self.user, "update" if not self.instance._state.adding else "create", unit_id
+            )
+            self.fields["entry_type"].choices = [
+                c for c in self.fields["entry_type"].choices if not c[0] or c[0] in allowed
+            ]
         self._describe_entry_types()
         if self.instance.contract_id:
             contract = self.instance.contract
@@ -2026,6 +2037,18 @@ class FinancialEntryForm(StyledModelForm):
         from governance.services.finance import blank_fiscal_year
 
         cleaned_data = super().clean()
+        from governance.services.financial_access import require_entry_permission
+
+        if self.user is not None and cleaned_data.get("entry_type"):
+            entry = FinancialEntry(
+                **{
+                    k: v
+                    for k, v in cleaned_data.items()
+                    if k in {f.name for f in FinancialEntry._meta.fields}
+                }
+            )
+            entry.contract_id = self.instance.contract_id
+            require_entry_permission(self.user, entry, "create" if self.instance._state.adding else "update")
         if not cleaned_data.get("fiscal_year") and cleaned_data.get("occurred_on"):
             cleaned_data["fiscal_year"] = blank_fiscal_year(cleaned_data, self.instance.contract)
         return cleaned_data

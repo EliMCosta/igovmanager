@@ -1383,6 +1383,8 @@ def test_draft_revision_reason_stays_reachable_for_non_planners(
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
 def test_settling_coverage_requests_locks_the_task_graph_first(planning_case, user_factory):
+    from django.db import transaction
+
     from governance.services.planning import decide_plan_revision, submit_plan_revision
     from tests.support.lock_order import (
         GRAPH_LOCK,
@@ -1416,6 +1418,10 @@ def test_settling_coverage_requests_locks_the_task_graph_first(planning_case, us
     decide_plan_revision(revision, approver, **_decision("LOCK-APPRAISAL"))
     revision.refresh_from_db()
     with (
+        # Only the approval transaction needs the architecture lock. Its
+        # after-commit task reconciliation starts an independent graph-only
+        # transaction, checked separately by the canonical lock-order guard.
+        transaction.atomic(),
         advisory_lock_before_rows("governance_planningcoveragerequest", GRAPH_LOCK),
         advisory_lock_before_rows("governance_ictplanrevision", GRAPH_LOCK),
         graph_before_audit(),

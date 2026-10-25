@@ -215,6 +215,9 @@ def test_ledger_import_deadline_releases_the_audit_lock_without_partial_entries(
     )
     Supplier.objects.create(legal_name="Direct supplier", tax_id="TAX-1", tax_country="US")
     user = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    from tests.support.financial_permissions import grant_financial_operator
+
+    grant_financial_operator(user, unit)
     content = (
         "entry_type;reference;occurred_on;amount;supplier_tax_id;description;appropriation\n"
         f"COMMITMENT;NE-1;{timezone.localdate()};10;TAX-1;Licences;IT-01\n"

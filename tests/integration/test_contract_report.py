@@ -46,6 +46,7 @@ def report_records(unit):
     def entry(contract, kind, amount, *, on=None, reversal_of=None):
         on = on or timezone.localdate()
         return FinancialEntry.objects.create(
+            budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
             contract=contract,
             entry_type=kind,
             amount=Decimal(amount),

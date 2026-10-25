@@ -219,6 +219,11 @@ class CapabilityCode(models.TextChoices):
         "governance.supplier-evaluations.review",
         gettext_lazy("Review supplier reviews"),
     )
+    FINANCIAL_EXECUTE = (
+        "governance.financial-execution.manage",
+        gettext_lazy("Record commitments and recognized obligations"),
+    )
+    FINANCIAL_PAY = "governance.payments.manage", gettext_lazy("Record payments")
     BUDGET_MANAGE = "governance.budget.manage", gettext_lazy("Manage budget and finance")
     PAGES_MANAGE = "publication.pages.manage", gettext_lazy("Manage organizational pages")
     PUBLICATIONS_PREPARE = "publication.content.prepare", gettext_lazy("Prepare publications")
@@ -413,9 +418,17 @@ CAPABILITY_METADATA = {
         CapabilityCategory.GOVERNANCE,
         gettext_lazy("Review supplier reviews."),
     ),
+    CapabilityCode.FINANCIAL_EXECUTE: (
+        CapabilityCategory.GOVERNANCE,
+        gettext_lazy("Record commitments, recognized obligations, adjustments and their reversals."),
+    ),
+    CapabilityCode.FINANCIAL_PAY: (
+        CapabilityCategory.GOVERNANCE,
+        gettext_lazy("Record payments and their reversals."),
+    ),
     CapabilityCode.BUDGET_MANAGE: (
         CapabilityCategory.GOVERNANCE,
-        gettext_lazy("Manage appropriations, financial entries and spending projections."),
+        gettext_lazy("Manage appropriations and spending projections."),
     ),
     CapabilityCode.PAGES_MANAGE: (
         CapabilityCategory.PUBLICATION,

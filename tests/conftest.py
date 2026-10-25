@@ -301,6 +301,11 @@ def django_db_modify_db_settings(django_db_modify_db_settings_parallel_suffix, d
 
     management.call_command = call_command
     with ExitStack() as held:
+        connection = connections["default"]
+        if connection.vendor == "postgresql":
+            from tests.support.postgres_snapshot import preserve_serialized_state
+
+            held.enter_context(preserve_serialized_state(connection))
         yield
     management.call_command = original
 
@@ -389,4 +394,22 @@ def pytest_runtest_teardown(item, nextitem):
 
             with item.config.stash[blocking_manager_key].unblock():
                 _load_template(connection)
+    elif not _template:
+        from django.db import connection
+        from pytest_django.plugin import blocking_manager_key
+
+        from tests.support.planning_workspace import _transactional
+
+        if (
+            connection.vendor == "postgresql"
+            and _transactional(item)
+            and getattr(connection, "_govtic_snapshot_restore_active", False)
+        ):
+            # Work-stealing may run an ordinary rollback test after a
+            # transactional one. Its flush must not leave that test without
+            # migration-seeded roles and reference data. Keep the baseline
+            # even when nextitem is unknown until the worker receives work.
+            # Session teardown may already have destroyed the last worker DB.
+            with item.config.stash[blocking_manager_key].unblock():
+                connection.creation.deserialize_db_from_string(connection._test_serialized_contents)
     return result

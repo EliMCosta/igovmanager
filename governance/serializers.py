@@ -1222,6 +1222,18 @@ class FinancialEntrySerializer(WriteScopedRelationsMixin, ValidatedModelSerializ
             from governance.services.finance import blank_fiscal_year
 
             attrs["fiscal_year"] = blank_fiscal_year({**attrs, "occurred_on": occurred_on}, contract)
+        from governance.services.financial_access import require_entry_permission
+
+        values = (
+            {f.name: getattr(self.instance, f.name) for f in FinancialEntry._meta.fields if not f.primary_key}
+            if self.instance
+            else {}
+        )
+        require_entry_permission(
+            self.context["request"].user,
+            FinancialEntry(**{**values, **attrs}),
+            "update" if self.instance else "create",
+        )
         return super().validate(attrs)
 
 

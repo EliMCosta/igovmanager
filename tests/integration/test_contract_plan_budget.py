@@ -289,6 +289,9 @@ def test_contract_and_finance_screens_mask_a_restricted_plan_action(
     form = client.get(reverse("management:financial-create", args=[contract.pk])).context["form"]
     assert form.fields["budget_item"].label_from_instance(item).startswith("Restricted · ")
     reader = user_factory(role=Role.BUDGET_MANAGER, unit=contract.unit)
+    from core.models import RoleAssignment
+
+    RoleAssignment.objects.create(user=reader, role_id="TEST_CONTRACT_FINANCE", unit=contract.unit)
     m.BudgetAppropriation.objects.create(
         fiscal_year=item.fiscal_year,
         unit=contract.unit,
@@ -340,6 +343,9 @@ def test_the_import_reads_the_restricted_actions_once_per_file(charged, contract
     *_, action, item, contract = charged
     m.PlanningAction.objects.filter(pk=action.pk).update(visibility="RESTRICTED")
     reader = user_factory(role=Role.BUDGET_MANAGER, unit=contract.unit)
+    from core.models import RoleAssignment
+
+    RoleAssignment.objects.create(user=reader, role_id="TEST_CONTRACT_FINANCE", unit=contract.unit)
     header = "entry_type;reference;occurred_on;amount;contract;budget_action;budget_category"
 
     def queries(rows):
@@ -356,16 +362,23 @@ def test_the_import_reads_the_restricted_actions_once_per_file(charged, contract
 
     one, five = queries(1), queries(5)
     # Each further row costs only its own lookups, not the restricted-action check again.
-    assert (five - one) / 4 <= 9  # 8 per row; checking per row cost 20
+    assert (
+        five - one
+    ) / 4 <= 10  # Separate financial scopes add two lookups; repeated restricted-action checks cost 20.
 
 
 def test_a_listed_link_follows_the_revision_in_force_and_an_award_link_stays(planning_case, contract_case):
     from tests.support.planning_value import investment, procurement
 
-    manager, approver, _, _, _, revision, action = planning_case
+    manager, approver, cycle, foundation, _, revision, action = planning_case
+    assert m.PlanningCycle.objects.get(pk=cycle.pk).current_foundation_id == foundation.pk
+    # Match the stale instance returned by fresh PostgreSQL fixture preparation;
+    # the shared SQLite world otherwise hides this loss of the approved basis.
+    cycle.current_foundation = None
     listed = contract_case[2]
     action.contracts.add(listed)
     _, assessment, *_ = investment(planning_case)  # approves the revision
+    assert m.PlanningCycle.objects.get(pk=cycle.pk).current_foundation_id == foundation.pk
     item = revision.planningbudgetitems.get()
     record = procurement(planning_case, assessment, amount=60000)
     awarded = _second_contract(listed, "AWARDED-1")

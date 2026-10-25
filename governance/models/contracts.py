@@ -860,6 +860,7 @@ class FinancialEntry(TimeStampedUUIDModel):
         "occurred_on",
         "accrual_period",
         "performance_review",
+        "budget_exception_reason",
     )
 
     contract = models.ForeignKey(
@@ -895,6 +896,13 @@ class FinancialEntry(TimeStampedUUIDModel):
         max_length=100, blank=True, verbose_name=gettext_lazy("Case reference")
     )
     notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
+    budget_exception_reason = models.TextField(
+        blank=True,
+        verbose_name=gettext_lazy("Budget exception justification"),
+        help_text=gettext_lazy(
+            "Without a plan budget item or appropriation, explain the reason and identify the authorizing record."
+        ),
+    )
     reversal_of = models.ForeignKey(
         "self",
         on_delete=models.PROTECT,
@@ -1074,6 +1082,7 @@ class FinancialEntry(TimeStampedUUIDModel):
             # Cancelling an earlier year's commitment reduces that year, not the year of the cancellation.
             self.fiscal_year = original.fiscal_year
             self.description = self.description or original.description
+            self.budget_exception_reason = self.budget_exception_reason or original.budget_exception_reason
             # Commitment covers recognized obligations, which cover payments: a reversal keeps that order.
             following = {
                 FinancialEntryType.COMMITMENT: FinancialEntryType.SETTLEMENT,
@@ -1136,6 +1145,16 @@ class FinancialEntry(TimeStampedUUIDModel):
                 )
             self._clean_charges()
             self._clean_accrual()
+        if self._state.adding and not (
+            self.budget_item_id or self.appropriation_id or self.budget_exception_reason.strip()
+        ):
+            raise ValidationError(
+                {
+                    "budget_exception_reason": gettext(
+                        "Select a plan budget item or appropriation, or justify the budget exception."
+                    )
+                }
+            )
 
     def _clean_accrual(self) -> None:
         """A recognized obligation records its accrual month and, optionally, the monitoring that accepted it."""

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_financial-ledger-import" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_financial-ledger-import" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_financial-ledger-import">
     <bpmn:participant id="Pool" name="Preview and import ledger entries" processRef="Process_financial-ledger-import" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-ledger-import" isExecutable="false">
-    <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown.</bpmn:documentation>
+    <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Budget manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -26,7 +26,7 @@
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="Activity_financial_ledger_import_preview" name="Validate financial import">
-      <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again.</bpmn:documentation>
+      <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -37,7 +37,7 @@
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="Activity_financial_ledger_import_commit" name="Commit the validated import">
-      <bpmn:documentation>Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown.</bpmn:documentation>
+      <bpmn:documentation>Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:userTask>
@@ -47,11 +47,11 @@
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_join_preview" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_financial_ledger_import_preview" targetRef="Gateway_rows" />
-    <bpmn:sequenceFlow id="Flow_3" name="All rows accepted" sourceRef="Gateway_rows" targetRef="Activity_financial_ledger_import_commit">
-      <bpmn:conditionExpression>Every row accepted? — All rows accepted</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Gateway_rows" targetRef="Activity_financial_ledger_import_commit" name="All rows accepted">
+      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Every row accepted? — All rows accepted</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="Flow_4" name="Rows rejected" sourceRef="Gateway_rows" targetRef="Gateway_join_preview">
-      <bpmn:conditionExpression>Every row accepted? — Rows rejected</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Gateway_rows" targetRef="Gateway_join_preview" name="Rows rejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Every row accepted? — Rows rejected</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_financial_ledger_import_commit" targetRef="Event_end" />
     <bpmn:sequenceFlow id="Flow_6" sourceRef="Gateway_join_preview" targetRef="Activity_financial_ledger_import_preview" />
@@ -103,7 +103,7 @@
         <di:waypoint x="980" y="140" />
         <di:waypoint x="1120" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1006.5" y="99" width="87" height="31" />
+          <dc:Bounds x="1005" y="86" width="90" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
@@ -112,7 +112,7 @@
         <di:waypoint x="420" y="80" />
         <di:waypoint x="420" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="648" y="52" width="84" height="18" />
+          <dc:Bounds x="651" y="52" width="78" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">

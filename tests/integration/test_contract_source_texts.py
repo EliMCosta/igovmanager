@@ -13,6 +13,7 @@ from django.utils import translation
 from core.models import Role
 from governance import models as m
 from governance.services.oversight import submit_supplier_evaluation
+from tests.support.financial_permissions import grant_financial_operator
 
 pytest_plugins = ["tests.support.contracts"]
 pytestmark = pytest.mark.django_db
@@ -173,6 +174,7 @@ def test_carried_over_rows_are_ordered_by_label_within_a_year(unit, user_factory
     ]
     for item in contracts:
         m.FinancialEntry.objects.create(
+            budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
             contract=item,
             entry_type="COMMITMENT",
             amount=Decimal("5"),
@@ -200,7 +202,9 @@ def test_entry_type_has_one_hint_naming_the_types_it_offers(client, unit, user_f
     m.BudgetAppropriation.objects.create(
         fiscal_year=date.today().year, unit=unit, code="IT-01", name="IT", initial_amount=Decimal("1000")
     )
-    client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=unit))
+    actor = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    grant_financial_operator(actor, unit)
+    client.force_login(actor)
     html = _page(client, "management:financial-create", contract.pk)
     assert _hints(html, "entry_type") == [
         "Use Reversal to undo an identified entry. Adjustments change the available balance only."
@@ -208,7 +212,9 @@ def test_entry_type_has_one_hint_naming_the_types_it_offers(client, unit, user_f
     assert _label(html, "occurred_on").startswith("Entry date")
     assert "release" not in " ".join(_hints(html, "fiscal_year")).lower()
 
-    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    actor = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    grant_financial_operator(actor, unit)
+    client.force_login(actor)
     html = _page(client, "management:finance-entry-create")
     assert 'value="ADJUSTMENT"' not in html
     assert _hints(html, "entry_type") == ["Use Reversal to undo an identified entry."]
@@ -218,6 +224,7 @@ def test_recorded_entry_keeps_only_the_recorded_notice_on_its_locked_type(
     client, unit, user_factory, contract
 ):
     entry = m.FinancialEntry.objects.create(
+        budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
         contract=contract,
         entry_type="COMMITMENT",
         amount=Decimal("100"),
@@ -225,7 +232,9 @@ def test_recorded_entry_keeps_only_the_recorded_notice_on_its_locked_type(
         occurred_on=date.today(),
         fiscal_year=date.today().year,
     )
-    client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=unit))
+    actor = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    grant_financial_operator(actor, unit)
+    client.force_login(actor)
     hints = _hints(_page(client, "management:financial-edit", contract.pk, entry.pk), "entry_type")
     assert len(hints) == 1 and hints[0].startswith("A recorded entry keeps")
 

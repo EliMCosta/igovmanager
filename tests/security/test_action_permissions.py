@@ -21,6 +21,7 @@ from governance.models import (
     TopologyEdge,
 )
 from tests.support.client import staff_user
+from tests.support.financial_permissions import grant_financial_operator
 
 
 @pytest.fixture
@@ -664,6 +665,7 @@ def test_admin_cannot_bulk_delete_ledger_entries_or_contracts(client, user_facto
 
     contract = _contract(unit)
     entry = FinancialEntry.objects.create(
+        budget_exception_reason="Test fixture: immutable ledger deletion scenario.",
         contract=contract,
         entry_type="COMMITMENT",
         reference="NE-1",
@@ -796,7 +798,9 @@ def test_admin_adding_an_entry_without_a_contract_is_a_form_error(client, user_f
     appropriation = BudgetAppropriation.objects.create(
         fiscal_year=2026, unit=unit, code="IT-ADM", name="IT", initial_amount=1000
     )
-    client.force_login(staff_user(user_factory, unit))
+    actor = staff_user(user_factory, unit)
+    grant_financial_operator(actor, unit)
+    client.force_login(actor)
     response = client.post(
         reverse("admin:governance_financialentry_add"),
         {

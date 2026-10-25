@@ -25,6 +25,22 @@ planning_case = _planning_case
 
 pytestmark = [pytest.mark.django_db, pytest.mark.locale("en")]
 
+
+@pytest.fixture
+def user_factory(user_factory):
+    # These scenarios exercise ledger calculations and unit scope with explicitly authorized operators.
+    # The absence of automatic grants is covered separately in test_financial_separation.py.
+    from tests.support.financial_permissions import grant_financial_operator
+
+    def create(**kwargs):
+        user = user_factory(**kwargs)
+        if kwargs.get("role") in (Role.BUDGET_MANAGER, Role.CONTRACT_MANAGER, Role.CONTRACT_INSPECTOR):
+            grant_financial_operator(user, kwargs.get("unit"))
+        return user
+
+    return create
+
+
 YEAR = timezone.localdate().year
 FORECASTS = "/api/v1/management/finance/forecasts/"
 
@@ -142,6 +158,7 @@ def _theirs(other_unit):
     )
     supplier = m.Supplier.objects.create(legal_name="Their supplier")
     commitment = m.FinancialEntry.objects.create(
+        budget_exception_reason="Explicit isolated test exception.",
         supplier=supplier,
         appropriation=theirs,
         description="x",
@@ -274,6 +291,7 @@ def test_direct_entry_budget_item_of_another_units_appropriation_is_refused(
             "appropriation": str(mine.pk),
             "budget_item": str(item.pk),
             "description": "probe",
+            "budget_exception_reason": "Explicit isolated test exception.",
             "entry_type": "COMMITMENT",
             "reference": "NE-ITEM",
             "occurred_on": timezone.localdate().isoformat(),
@@ -293,6 +311,7 @@ def test_contract_entry_on_another_units_contract_is_refused_like_an_unknown_one
     foreign_contract = _contract(other_unit, "FOREIGN")
     for kind, amount, reference in (("COMMITMENT", "700", "NE-1"), ("SETTLEMENT", "300", "NL-1")):
         m.FinancialEntry.objects.create(
+            budget_exception_reason="Explicit isolated test exception.",
             contract=foreign_contract,
             entry_type=kind,
             amount=Decimal(amount),
@@ -309,6 +328,7 @@ def test_contract_entry_on_another_units_contract_is_refused_like_an_unknown_one
             CONTRACT_ENTRIES,
             {
                 "contract": str(pk),
+                "budget_exception_reason": "Explicit isolated test exception.",
                 "entry_type": "PAYMENT",
                 "reference": "OB-X",
                 "occurred_on": timezone.localdate().isoformat(),
@@ -346,6 +366,7 @@ def test_direct_entry_patch_cannot_clear_the_reversal_link(client, unit, user_fa
     supplier = m.Supplier.objects.create(legal_name="Our supplier")
     entry = {"supplier": supplier, "appropriation": mine, "occurred_on": timezone.localdate()}
     commitment = m.FinancialEntry.objects.create(
+        budget_exception_reason="Explicit isolated test exception.",
         **entry,
         description="x",
         entry_type="COMMITMENT",
@@ -354,6 +375,7 @@ def test_direct_entry_patch_cannot_clear_the_reversal_link(client, unit, user_fa
         fiscal_year=YEAR,
     )
     reversal = m.FinancialEntry.objects.create(
+        budget_exception_reason="Explicit isolated test exception.",
         **entry,
         description="x",
         entry_type="REVERSAL",
@@ -468,6 +490,7 @@ def test_supplier_page_links_list_only_that_suppliers_records(client, unit, user
     second = m.Supplier.objects.create(legal_name="Acme Services")
     for supplier, reference in ((first, "NE-ACME"), (second, "NE-SERVICES")):
         m.FinancialEntry.objects.create(
+            budget_exception_reason="Explicit isolated test exception.",
             supplier=supplier,
             appropriation=appropriation,
             description="Licences",
@@ -617,6 +640,7 @@ def test_scope_unit_narrows_direct_and_contract_records_of_a_two_unit_budget_man
     )
     own_movement, their_movement = _movement(mine), _movement(theirs)
     their_entry = m.FinancialEntry.objects.create(
+        budget_exception_reason="Explicit isolated test exception.",
         supplier=supplier,
         appropriation=theirs,
         description="x",

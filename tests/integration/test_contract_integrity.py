@@ -302,12 +302,12 @@ def test_reversal_api_and_form_scope_source_and_validate_remaining_amount(client
         "reversal_of": str(foreign.pk),
     }
     url = "/api/v1/portfolio/contracts/financial-entries/"
-    assert client.post(url, data, content_type="application/json").status_code == 400
+    assert client.post(url, data, content_type="application/json").status_code == 403
     data["reversal_of"] = str(original.pk)
     response = client.post(url, data, content_type="application/json")
     assert response.status_code == 201, response.content
     assert contract.available_balance == Decimal("700")
-    assert client.delete(f"{url}{original.pk}/").status_code == 400
+    assert client.delete(f"{url}{original.pk}/").status_code == 403
     # The ledger row offers "Reverse", which opens the reversal of that entry.
     create = reverse("management:financial-create", args=[contract.pk])
     detail = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()

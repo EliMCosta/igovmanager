@@ -413,6 +413,11 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     _attach_contract_review_workflows(request.user, performance_reviews)
     ledger = list(contract.financial_entries.all())
+    from governance.services.financial_access import can_write_entry
+
+    for entry in ledger:
+        entry.can_update_financial = can_write_entry(request.user, entry, "update")
+        entry.can_reverse_financial = can_write_entry(request.user, entry, "create")
     recognized = recognized_by_review(ledger)
     mark_fully_reversed(ledger)
     for review in performance_reviews:
@@ -460,6 +465,9 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "can_update_records": not contract.is_closed
             and has_action_capability(
                 request.user, CapabilityCode.CONTRACTS_INSPECT, "update", unit_id=str(contract.unit_id)
+            ),
+            "can_settle_financial": has_action_capability(
+                request.user, CapabilityCode.FINANCIAL_EXECUTE, "create", unit_id=str(contract.unit_id)
             ),
             "can_record_financial": any(
                 has_action_capability(request.user, role, "create", unit_id=str(contract.unit_id))
@@ -655,6 +663,10 @@ def _contract_child(
     if model is not FinancialEntry:
         _require_open(contract)
     child = get_object_or_404(model, pk=child_pk, contract=contract) if child_pk else model(contract=contract)
+    if model is FinancialEntry and child_pk:
+        from governance.services.financial_access import require_entry_permission
+
+        require_entry_permission(request.user, child, "update")
     form = form_class(
         request.POST or None, instance=child, initial=None if child_pk else initial, **(form_kwargs or {})
     )
@@ -793,8 +805,8 @@ def financial_consistency_warnings(contract) -> list[str]:
     )
 
 
-# Contract inspectors and the budget and finance office both record the contract ledger.
-FINANCIAL_WRITE_ROLES = (CapabilityCode.CONTRACTS_INSPECT, CapabilityCode.BUDGET_MANAGE)
+# Financial permissions are independent of inspection and budget administration.
+FINANCIAL_WRITE_ROLES = (CapabilityCode.FINANCIAL_EXECUTE, CapabilityCode.FINANCIAL_PAY)
 
 
 def _financial_saved(contract, entry) -> list[str]:

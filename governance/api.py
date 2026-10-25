@@ -1276,8 +1276,7 @@ class FinancialEntryViewSet(ContractChildViewSet):
             "Entries of this type.",
         ),
     }
-    # Contract inspectors and the budget and finance office both record the contract ledger.
-    write_roles = (CapabilityCode.CONTRACTS_INSPECT, CapabilityCode.BUDGET_MANAGE)
+    write_roles = (CapabilityCode.FINANCIAL_EXECUTE, CapabilityCode.FINANCIAL_PAY)
     # Whoever reads the contract reads its ledger, as on the contract page.
     read_roles = CONTRACT_READERS
 

@@ -377,6 +377,20 @@ class FinancialEntryAdminForm(forms.ModelForm):
 @admin.register(FinancialEntry)
 class FinancialEntryAdmin(InspectionDataAdmin):
     form = FinancialEntryAdminForm
+    read_capabilities = (
+        CapabilityCode.CONTRACTS_MANAGE,
+        CapabilityCode.CONTRACTS_INSPECT,
+        CapabilityCode.FINANCIAL_EXECUTE,
+        CapabilityCode.FINANCIAL_PAY,
+    )
+
+    def _has_permission(self, request, action, obj=None):
+        from core.permissions import has_action_capability
+        from governance.services.financial_access import WRITE_ROLES, can_write_entry
+
+        if obj is not None:
+            return can_write_entry(request.user, obj, action)
+        return any(has_action_capability(request.user, capability, action) for capability in WRITE_ROLES)
 
     def has_delete_permission(self, request, obj=None):
         # A recorded entry is never removed; the admin's bulk delete would skip FinancialEntry.delete().

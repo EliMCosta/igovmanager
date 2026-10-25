@@ -17,6 +17,32 @@ ROOT = REPO_ROOT
 
 
 @pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_serialized_fixture_restore_keeps_audit_history_and_guards():
+    event = AuditEvent.append(action="RESTORE_BASELINE", object_type="test")
+    expected = list(AuditEvent.objects.order_by("id").values_list("id", "entry_hash"))
+    snapshot = connection.creation.serialize_db_to_string()
+    for _ in range(2):
+        AuditEvent.append(action="AFTER_SNAPSHOT", object_type="test")
+        connection.creation.deserialize_db_from_string(snapshot)
+        assert AuditEvent.objects.filter(pk=event.pk, action="RESTORE_BASELINE").exists()
+        assert AuditEvent.objects.get(pk=event.pk).occurred_at == event.occurred_at
+        assert list(AuditEvent.objects.order_by("id").values_list("id", "entry_hash")) == expected
+        assert not AuditEvent.objects.filter(action="AFTER_SNAPSHOT").exists()
+        assert verify_chain()["status"] == "ok"
+        with pytest.raises(DatabaseError), transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute("UPDATE core_auditevent SET action='TAMPERED' WHERE id=%s", [event.pk])
+    AuditEvent.append(action="AFTER_RESTORE", object_type="test")
+    from core.models import AccessRole, Capability
+
+    role = AccessRole.objects.create(code="RESTORED_ROLE", name="Restored role")
+    role.capabilities.add(Capability.objects.get(code="contracts.records.read"))
+    assert AuditEvent.objects.filter(action="M2M_ADD", object_id=str(role.pk)).exists()
+    assert verify_chain()["status"] == "ok"
+
+
+@pytest.mark.postgres
 @pytest.mark.django_db
 def test_audited_updates_lock_only_base_rows_with_nullable_related_ordering(user_factory):
     if connection.vendor != "postgresql":

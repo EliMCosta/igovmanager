@@ -24,7 +24,13 @@ from governance import models as m
 
 ZERO = Decimal(0)
 BUDGET = CapabilityCode.BUDGET_MANAGE
-CONTRACT_READERS = (CapabilityCode.CONTRACTS_MANAGE, CapabilityCode.CONTRACTS_INSPECT, BUDGET)
+CONTRACT_READERS = (
+    CapabilityCode.CONTRACTS_MANAGE,
+    CapabilityCode.CONTRACTS_INSPECT,
+    BUDGET,
+    CapabilityCode.FINANCIAL_EXECUTE,
+    CapabilityCode.FINANCIAL_PAY,
+)
 ACCRUAL, CASH = "accrual", "cash"
 MONEY = DecimalField(max_digits=20, decimal_places=4)
 T = m.FinancialEntryType
@@ -88,8 +94,23 @@ def appropriations_for(user, action: str = "read"):
     )
 
 
+def ledger_appropriations_for(user, action="create"):
+    from governance.services.financial_access import WRITE_ROLES
+
+    return scope_queryset(
+        m.BudgetAppropriation.objects.select_related("unit"),
+        user,
+        "unit_id",
+        roles=roles(action, *WRITE_ROLES),
+    )
+
+
 def entries_for(user, action: str = "read"):
     """The ledger: contract entries by the contract's unit, direct expenses by the appropriation's unit."""
+
+    from governance.services.financial_access import WRITE_ROLES
+
+    write = action not in ("read", "export")
 
     def build():
         base = m.FinancialEntry.objects.all()
@@ -97,10 +118,13 @@ def entries_for(user, action: str = "read"):
             base.filter(contract__isnull=False),
             user,
             "contract__unit_id",
-            roles=roles(action, *CONTRACT_READERS),
+            roles=roles(action, *(WRITE_ROLES if write else CONTRACT_READERS)),
         )
         direct = scope_queryset(
-            base.filter(contract__isnull=True), user, "appropriation__unit_id", roles=roles(action, BUDGET)
+            base.filter(contract__isnull=True),
+            user,
+            "appropriation__unit_id",
+            roles=roles(action, *(WRITE_ROLES if write else (BUDGET,))),
         )
         return base.filter(Q(pk__in=contract.values("pk")) | Q(pk__in=direct.values("pk")))
 

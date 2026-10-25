@@ -24,6 +24,23 @@ planning_case = _planning_case
 pytestmark = pytest.mark.django_db
 
 TODAY = timezone.localdate()
+
+
+@pytest.fixture
+def user_factory(user_factory):
+    # These scenarios exercise ledger calculations and unit scope with explicitly authorized operators.
+    # The absence of automatic grants is covered separately in test_financial_separation.py.
+    from tests.support.financial_permissions import grant_financial_operator
+
+    def create(**kwargs):
+        user = user_factory(**kwargs)
+        if kwargs.get("role") in (Role.BUDGET_MANAGER, Role.CONTRACT_MANAGER, Role.CONTRACT_INSPECTOR):
+            grant_financial_operator(user, kwargs.get("unit"))
+        return user
+
+    return create
+
+
 YEAR = TODAY.year
 
 
@@ -52,6 +69,7 @@ def _movement(appropriation, kind, amount, target=None, reference="M-1"):
 
 def _direct(supplier, appropriation, entry_type, amount, reference, **kwargs):
     return m.FinancialEntry.objects.create(
+        budget_exception_reason="Explicit isolated test exception.",
         supplier=supplier,
         appropriation=appropriation,
         description=kwargs.pop("description", "Software subscription"),
@@ -138,6 +156,7 @@ def test_plan_budget_items_impose_their_appropriation_and_limit_plans(planning_c
     with pytest.raises(ValidationError, match="charges another appropriation"):
         _direct(supplier, other, "COMMITMENT", "10", "NE-X", budget_item=item, fiscal_year=item.fiscal_year)
     entry = m.FinancialEntry.objects.create(
+        budget_exception_reason="Explicit isolated test exception.",
         supplier=supplier,
         description="Licences",
         budget_item=item,
@@ -179,6 +198,7 @@ def test_direct_expenses_follow_the_ledger_rules(unit):
     with pytest.raises(ValidationError, match="belong to this contract"):
         financial_entry(contract, "REVERSAL", "1", "EST-1", reversal_of=commitment)
     reversal = m.FinancialEntry.objects.create(
+        budget_exception_reason="Explicit isolated test exception.",
         entry_type="REVERSAL",
         reversal_of=m.FinancialEntry.objects.get(reference="OB-1"),
         amount=Decimal("10"),
@@ -209,6 +229,7 @@ def test_ledger_is_scoped_by_contract_or_appropriation_unit(unit, other_unit, us
             "supplier": str(supplier.pk),
             "appropriation": str(appropriation.pk),
             "description": "Cloud credits",
+            "budget_exception_reason": "Explicit isolated test exception.",
             "entry_type": "COMMITMENT",
             "reference": "NE-API",
             "occurred_on": TODAY.isoformat(),
@@ -231,6 +252,7 @@ def test_api_entries_cannot_charge_another_units_budget(unit, other_unit, user_f
             "supplier": str(supplier.pk),
             "appropriation": str(_appropriation(unit).pk),
             "description": "Cancel",
+            "budget_exception_reason": "Explicit isolated test exception.",
             "entry_type": "REVERSAL",
             "reversal_of": str(their_commitment.pk),
             "reference": "EST-THEIRS",
@@ -245,6 +267,7 @@ def test_api_entries_cannot_charge_another_units_budget(unit, other_unit, user_f
         {
             "contract": str(_contract(unit).pk),
             "appropriation": str(theirs.pk),
+            "budget_exception_reason": "Explicit isolated test exception.",
             "entry_type": "COMMITMENT",
             "reference": "NE-CROSS",
             "occurred_on": TODAY.isoformat(),
@@ -417,7 +440,7 @@ def test_a_blank_fiscal_year_follows_the_payees_oldest_unpaid_earlier_commitment
 
     actor = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
     header = "entry_type;reference;occurred_on;amount;fiscal_year;contract"
-    content = f"{header}\nPAYMENT;OB-1;{january};400;;CO-FY/{YEAR}".encode()
+    content = f"{header};budget_exception_reason\nPAYMENT;OB-1;{january};400;;CO-FY/{YEAR};Isolated test authorization".encode()
     [result] = finance_imports.import_entries(actor, content, commit=True)
     assert not result["error"] and result["entry"].fiscal_year == YEAR - 1
     [row] = finance.carried_over(reader, YEAR)
@@ -440,6 +463,7 @@ def test_a_blank_fiscal_year_takes_an_earlier_year_only_when_its_open_remainder_
     response = client.post(
         reverse("management:financial-create", args=[contract.pk]),
         {
+            "budget_exception_reason": "Explicit isolated test exception.",
             "entry_type": "PAYMENT",
             "reference": "OB-2",
             "amount": "500",
@@ -476,6 +500,7 @@ def test_the_entry_form_pays_last_years_commitment_in_january_with_a_blank_fisca
     response = client.post(
         reverse("management:financial-create", args=[contract.pk]),
         {
+            "budget_exception_reason": "Explicit isolated test exception.",
             "entry_type": "PAYMENT",
             "reference": "OB-1",
             "amount": "1000",
@@ -600,7 +625,7 @@ def test_csv_import_previews_then_records_all_rows(unit, user_factory):
     rows = [
         f"COMMITMENT;NE-1;{TODAY};100;;TAX-1;Licences;IT-01",
         f"SETTLEMENT;NL-1;{TODAY};100;;TAX-1;Licences;IT-01",
-        f"COMMITMENT;NE-2;{TODAY};50;FIN-1/{YEAR};;;",
+        f"COMMITMENT;NE-2;{TODAY};50;FIN-1/{YEAR};;;IT-01",
     ]
     bad = "\n".join([header, *rows, f"PAYMENT;OB-1;{TODAY};999;;TAX-1;Licences;IT-01"]).encode()
     results = finance_imports.import_entries(actor, bad, commit=True)
@@ -617,7 +642,7 @@ def test_csv_import_previews_then_records_all_rows(unit, user_factory):
     finance_imports.import_entries(actor, good, commit=True)
     assert m.FinancialEntry.objects.filter(supplier=supplier).count() == 2
     assert m.FinancialEntry.objects.get(reference="NE-2").contract == contract
-    assert appropriation.committed() == Decimal("100")
+    assert appropriation.committed() == Decimal("150")
 
 
 @pytest.mark.parametrize("delimiter", [";", ","])
@@ -699,6 +724,7 @@ def test_overview_shows_contract_entries_without_appropriation(unit, other_unit,
         (elsewhere, "COMMITMENT", "999"),
     ):
         m.FinancialEntry.objects.create(
+            budget_exception_reason="Explicit isolated test exception.",
             contract=target,
             entry_type=entry_type,
             amount=Decimal(amount),
@@ -842,6 +868,7 @@ def test_the_database_refuses_ledger_values_the_model_refuses(unit):
     valid = {
         "supplier": supplier,
         "appropriation": appropriation,
+        "budget_exception_reason": "Explicit isolated test exception.",
         "entry_type": "COMMITMENT",
         "reference": "NE-1",
         "amount": Decimal("100"),
@@ -1294,6 +1321,7 @@ def test_settlement_from_monitoring_prefills_the_latest_unreversed_commitment_an
     response = client.post(
         url,
         {
+            "budget_exception_reason": "Explicit isolated test exception.",
             "entry_type": "SETTLEMENT",
             "reference": "NL-9",
             "amount": str(initial["amount"]),
@@ -1414,6 +1442,7 @@ def test_an_execution_dated_before_its_commitment_is_saved_with_a_warning(unit, 
             contract_url,
             follow=True,
             data={
+                "budget_exception_reason": "Explicit isolated test exception.",
                 "entry_type": "SETTLEMENT",
                 "reference": reference,
                 "amount": "100",
@@ -1438,6 +1467,7 @@ def test_an_execution_dated_before_its_commitment_is_saved_with_a_warning(unit, 
         reverse("management:finance-entry-create"),
         follow=True,
         data={
+            "budget_exception_reason": "Explicit isolated test exception.",
             "entry_type": "SETTLEMENT",
             "supplier": str(supplier.pk),
             "description": "Licences",
@@ -1474,6 +1504,7 @@ def test_settlement_warns_when_the_month_was_already_recognized_without_the_moni
     response = client.post(
         url,
         {
+            "budget_exception_reason": "Explicit isolated test exception.",
             "entry_type": "SETTLEMENT",
             "reference": "NL-2",
             "amount": "100",
@@ -1499,6 +1530,7 @@ def test_a_manual_settlement_warns_when_its_month_has_a_monitoring_to_recognize(
     response = client.post(
         reverse("management:financial-create", args=[contract.pk]),
         {
+            "budget_exception_reason": "Explicit isolated test exception.",
             "entry_type": "SETTLEMENT",
             "reference": "NL-MANUAL",
             "amount": "100",
@@ -1712,6 +1744,7 @@ def test_admin_ledger_form_applies_the_ledger_rules_to_year_zero_and_blank(clien
     client.force_login(staff)
     data = {
         "contract": str(contract.pk),
+        "budget_exception_reason": "Explicit isolated test exception.",
         "entry_type": "PAYMENT",
         "reference": "ADM-Z",
         "occurred_on": TODAY.isoformat(),
@@ -1812,6 +1845,9 @@ def test_blank_entry_type_on_a_direct_expense_is_a_form_error_in_admin(unit, use
 
 def test_blank_entry_type_on_a_contract_with_a_plan_item_is_a_form_error(charged, client):
     manager, approver, revision, action, item, contract = charged
+    from tests.support.financial_permissions import grant_financial_operator
+
+    grant_financial_operator(manager, contract.unit)
     client.force_login(manager)
     response = client.post(
         reverse("management:financial-create", args=[contract.pk]),
@@ -1868,6 +1904,7 @@ def test_an_old_entry_without_item_still_takes_a_text_edit_after_its_contract_is
     response = client.post(
         reverse("management:financial-edit", args=[contract.pk, entry.pk]),
         {
+            "budget_exception_reason": "Explicit isolated test exception.",
             "entry_type": "COMMITMENT",
             "reference": "NE-OLD-FIXED",
             "amount": "10",
@@ -1964,6 +2001,7 @@ def test_direct_reversal_through_the_api_needs_no_supplier_or_appropriation(unit
     response = client.post(
         "/api/v1/management/finance/entries/",
         {
+            "budget_exception_reason": "Explicit isolated test exception.",
             "entry_type": "REVERSAL",
             "reversal_of": str(original.pk),
             "reference": "EST-1",
@@ -1979,6 +2017,7 @@ def test_direct_reversal_through_the_api_needs_no_supplier_or_appropriation(unit
     bare = client.post(
         "/api/v1/management/finance/entries/",
         {
+            "budget_exception_reason": "Explicit isolated test exception.",
             "entry_type": "COMMITMENT",
             "reference": "NE-2",
             "occurred_on": TODAY.isoformat(),
@@ -2177,6 +2216,7 @@ def test_a_pending_allocation_lifts_the_projection_cap_only_for_its_year(plannin
 
     def commit(amount, reference):
         return m.FinancialEntry.objects.create(
+            budget_exception_reason="Explicit isolated test exception.",
             contract=contract,
             entry_type="COMMITMENT",
             reference=reference,
@@ -2408,6 +2448,12 @@ def test_a_kept_ledger_import_is_not_refused_when_its_task_sync_outlasts_the_dea
     monkeypatch.setattr(reconciliation, "reconcile_responsibilities", slow_sync)
     settings.LEDGER_IMPORT_MAX_SECONDS = 0.2
     content = f"entry_type;reference;occurred_on;amount;contract\nCOMMITMENT;NE-1;{TODAY};10;{contract.display_number}"
+    content = "\n".join(
+        [
+            line + (";budget_exception_reason" if i == 0 else ";Isolated test authorization")
+            for i, line in enumerate(content.splitlines())
+        ]
+    )
     results = finance_imports.import_entries(manager, content.encode(), commit=True)
     assert [result["error"] for result in results] == [""]
     assert synced == [1]
@@ -2422,7 +2468,13 @@ def test_csv_import_finds_a_contract_whose_number_contains_a_slash(unit, user_fa
     actor = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
     header = "entry_type;reference;occurred_on;amount;contract"
     rows = [f"COMMITMENT;NE-1;{TODAY};10;PE-12/2023/{YEAR}", f"COMMITMENT;NE-2;{TODAY};10;SLASH/7"]
-    results = finance_imports.import_entries(actor, "\n".join([header, *rows]).encode(), commit=True)
+    results = finance_imports.import_entries(
+        actor,
+        "\n".join(
+            [header + ";budget_exception_reason", *[row + ";Isolated test authorization" for row in rows]]
+        ).encode(),
+        commit=True,
+    )
     assert [result["error"] for result in results] == ["", ""]
     assert m.FinancialEntry.objects.get(reference="NE-1").contract == contract
     assert m.FinancialEntry.objects.get(reference="NE-2").contract == unnumbered

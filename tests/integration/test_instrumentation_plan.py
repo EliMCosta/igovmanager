@@ -147,12 +147,23 @@ def test_ledger_entries_are_counted_by_type_under_the_payee_unit(finance, unit, 
     today = timezone.localdate()
     dated = {"occurred_on": today, "fiscal_year": today.year}
     commitment = m.FinancialEntry.objects.create(
-        contract=contract, entry_type="COMMITMENT", amount=Decimal("100"), reference="NE-1", **dated
+        budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
+        contract=contract,
+        entry_type="COMMITMENT",
+        amount=Decimal("100"),
+        reference="NE-1",
+        **dated,
     )
     m.FinancialEntry.objects.create(
-        contract=contract, entry_type="ADJUSTMENT", amount=Decimal("-5"), reference="AJ-1", **dated
+        budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
+        contract=contract,
+        entry_type="ADJUSTMENT",
+        amount=Decimal("-5"),
+        reference="AJ-1",
+        **dated,
     )
     m.FinancialEntry.objects.create(
+        budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
         contract=contract,
         entry_type="REVERSAL",
         reversal_of=commitment,

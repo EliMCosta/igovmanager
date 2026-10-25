@@ -17,7 +17,9 @@ from tests.support.jobs import grant_job_operation
 @pytest.mark.django_db
 def test_audit_chain_is_append_only_at_model_boundary():
     unit = OrganizationUnit.objects.create(code="AUD", name="Audit")
-    first = AuditEvent.objects.order_by("id").first()
+    # Catalog synchronization can already have audited rows in a migrated DB.
+    first = AuditEvent.objects.order_by("id").last()
+    assert first.object_id == str(unit.pk) and first.action == "CREATE"
     unit.name = "Audit and Control"
     unit.save()
     second = AuditEvent.objects.order_by("id").last()

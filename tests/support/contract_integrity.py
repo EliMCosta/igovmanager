@@ -24,6 +24,21 @@ from tests.support.planning_helpers import plan_execution
 @pytest.fixture
 def contract_case(unit, user_factory):
     actor = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    from core.models import AccessRole, Capability, RoleAssignment
+
+    finance_role, _ = AccessRole.objects.get_or_create(
+        code="TEST_CONTRACT_FINANCE", defaults={"name": "Explicit financial test actor"}
+    )
+    finance_role.capabilities.set(
+        Capability.objects.filter(
+            code__in=[
+                f"governance.{resource}.{action}"
+                for resource in ("financial-execution", "payments")
+                for action in ("read", "create", "update")
+            ]
+        )
+    )
+    RoleAssignment.objects.create(user=actor, role=finance_role, unit=unit)
     supplier = Supplier.objects.create(legal_name="Contract integrity supplier")
     contract = Contract.objects.create(
         number="INTEGRITY-1", year=2026, object="Service", supplier=supplier, unit=unit
@@ -46,7 +61,12 @@ def financial_entry(contract, entry_type, amount, reference, **kwargs):
         entry_type=entry_type,
         amount=Decimal(amount),
         reference=reference,
-        **{"occurred_on": timezone.localdate(), "fiscal_year": timezone.localdate().year, **kwargs},
+        **{
+            "occurred_on": timezone.localdate(),
+            "fiscal_year": timezone.localdate().year,
+            "budget_exception_reason": "Isolated test fixture without budget allocation.",
+            **kwargs,
+        },
     )
 
 
