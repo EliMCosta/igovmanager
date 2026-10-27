@@ -10,7 +10,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
 from django.views.decorators.http import require_http_methods
 
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import choice_filter, filter_values, list_filter_context, search_filter
 from core.models import CapabilityCode
 from core.module_access import current_availability
 from core.navigation import READ_RULES, ROUTES, can_read_navigation
@@ -187,7 +187,9 @@ def catalog_groups(actor, params) -> tuple[list, list, str, str]:
     groups = []
     categories = [reference.localized(row) for row in reference.children("")]
     for category in categories:
-        if category_key and category_key != category["key"]:
+        if (selected_categories := filter_values(params, "category")) and category[
+            "key"
+        ] not in selected_categories:
             continue
         for group in map(reference.localized, reference.children(category["key"])):
             processes = map(reference.localized, reference.children(group["key"]))

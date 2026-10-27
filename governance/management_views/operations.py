@@ -39,6 +39,8 @@ from core.list_filters import (
     apply_sort,
     choice_filter,
     date_filter,
+    filter_field,
+    filter_values,
     list_filter_context,
     search_filter,
 )
@@ -253,8 +255,10 @@ def filter_jobs(user, params) -> tuple:
     selected_status = params.get("status", "").strip()
     if query:
         queryset = queryset.filter(Q(job_type__icontains=query) | Q(unique_key__icontains=query))
-    if selected_status in JobStatus.values:
-        queryset = queryset.filter(status=selected_status)
+
+    queryset = filter_field(
+        queryset, params, "status", "status", default=selected_status, allowed=JobStatus.values
+    )
     return queryset, query, selected_status
 
 
@@ -404,10 +408,14 @@ def filter_exports(user, params) -> tuple:
             | Q(requested_by__first_name__icontains=query)
             | Q(requested_by__last_name__icontains=query)
         )
-    if selected_status in ExportStatus.values:
-        queryset = queryset.filter(status=selected_status)
-    if selected_format in ExportFormat.values:
-        queryset = queryset.filter(format=selected_format)
+
+    queryset = filter_field(
+        queryset, params, "status", "status", default=selected_status, allowed=ExportStatus.values
+    )
+
+    queryset = filter_field(
+        queryset, params, "format", "format", default=selected_format, allowed=ExportFormat.values
+    )
     return queryset, query, selected_status, selected_format
 
 
@@ -580,7 +588,10 @@ def import_list(request: HttpRequest) -> HttpResponse:
         "import_type",
         "import_version",
     )
-    if can_view_contract_imports and import_type in {"", "contract"}:
+    if can_view_contract_imports and (
+        not filter_values(request.GET, "type", allowed=available_types)
+        or "contract" in filter_values(request.GET, "type", allowed=available_types)
+    ):
         contract_imports = ImportBatch.objects.all()
         if query:
             contract_imports = contract_imports.filter(
@@ -590,7 +601,9 @@ def import_list(request: HttpRequest) -> HttpResponse:
                 | Q(uploaded_by__last_name__icontains=query)
             )
         if status:
-            contract_imports = contract_imports.filter(status=status)
+            contract_imports = contract_imports.filter(
+                status__in=filter_values(request.GET, "status", allowed=status_labels)
+            )
         projections.append(
             contract_imports.annotate(
                 import_kind=Value("contract", output_field=CharField()),
@@ -600,7 +613,10 @@ def import_list(request: HttpRequest) -> HttpResponse:
             .values(*projection_fields)
             .order_by()
         )
-    if can_view_scf_imports and import_type in {"", "scf"}:
+    if can_view_scf_imports and (
+        not filter_values(request.GET, "type", allowed=available_types)
+        or "scf" in filter_values(request.GET, "type", allowed=available_types)
+    ):
         scf_imports = SCFCatalogImport.objects.all()
         if query:
             scf_imports = scf_imports.filter(
@@ -611,7 +627,9 @@ def import_list(request: HttpRequest) -> HttpResponse:
                 | Q(uploaded_by__last_name__icontains=query)
             )
         if status:
-            scf_imports = scf_imports.filter(status=status)
+            scf_imports = scf_imports.filter(
+                status__in=filter_values(request.GET, "status", allowed=status_labels)
+            )
         projections.append(
             scf_imports.annotate(
                 import_kind=Value("scf", output_field=CharField()),
@@ -722,8 +740,10 @@ def import_detail(request: HttpRequest, pk) -> HttpResponse:
     batch = get_object_or_404(ImportBatch, pk=pk)
     row_status = request.GET.get("row_status", "").strip()
     rows = batch.rows.select_related("contract")
-    if row_status in ImportRowStatus.values:
-        rows = rows.filter(status=row_status)
+    if filter_values(request.GET, "row_status", allowed=ImportRowStatus.values):
+        rows = rows.filter(
+            status__in=filter_values(request.GET, "row_status", allowed=ImportRowStatus.values)
+        )
     page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page"))
     return render(
         request,
@@ -858,7 +878,9 @@ def filter_audit_events(params) -> tuple:
                 matches |= Q(after__icontains=record_id) | Q(before__icontains=record_id)
         queryset = queryset.filter(matches)
     if source:
-        queryset = queryset.filter(source=source)
+        queryset = queryset.filter(
+            source__in=filter_values(params, "source", allowed=[value for value, _ in source_choices])
+        )
     if date_from:
         queryset = queryset.filter(occurred_at__date__gte=date_from)
     if date_to:

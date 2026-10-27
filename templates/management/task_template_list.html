@@ -1,4 +1,5 @@
 {% extends "management/base.html" %}
+{% load igovmanager %}
 {% load i18n %}
 {% block title %}{% translate "Task templates" %}{% endblock %}
 {% block content %}
@@ -13,9 +14,10 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter task templates" %}">{% scope_fields %}
-  <label class="ui-label" for="template-active">{% translate "Status" %}</label><select class="ui-select" id="template-active" name="active"><option value="">{% translate "All" %}</option><option value="1"{% if selected_active == '1' %} selected{% endif %}>{% translate "Active" %}</option><option value="0"{% if selected_active == '0' %} selected{% endif %}>{% translate "Inactive" %}</option></select>
+<form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter task templates" %}">{% scope_fields %}
+  <label class="ui-label" for="template-active">{% translate "Status" %}</label><input type="hidden" name="active" value=""><select class="ui-select" id="template-active" name="active" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% if selected_active == '1' %}{% filter_option_selected "active" '1' True as option_selected %}{% else %}{% filter_option_selected "active" '1' as option_selected %}{% endif %}<option value="1"{% if option_selected %} selected{% endif %}>{% translate "Active" %}</option>{% if selected_active == '0' %}{% filter_option_selected "active" '0' True as option_selected %}{% else %}{% filter_option_selected "active" '0' as option_selected %}{% endif %}<option value="0"{% if option_selected %} selected{% endif %}>{% translate "Inactive" %}</option></select>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 <section class="panel">
   <div data-scroll-region class="ui-table-scroll">

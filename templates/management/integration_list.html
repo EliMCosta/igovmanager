@@ -74,7 +74,7 @@
     </div>
     <span class="ui-badge ui-tone-warning">{{ conflict_page.paginator.count }}</span>
   </div>
-  <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
+  <form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="conflict-query">{% translate "Search conflict" %}</label><input class="ui-input" id="conflict-query" name="q" value="{{ query }}" placeholder="{% translate "Identifier, type or connection" %}">
   </div>
@@ -83,12 +83,13 @@
     <div class="filter-options-body">
       <div class="filter-fields">
         <div class="filter-field">
-          <label class="ui-label" for="conflict-connection">{% translate "Connection" %}</label><select class="ui-select" id="conflict-connection" name="connection"><option value="">{% translate "All connections" %}</option>{% for item in connections %}<option value="{{ item.pk }}"{% if connection_filter == item.pk|stringformat:"s" %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select>
+          <label class="ui-label" for="conflict-connection">{% translate "Connection" %}</label><input type="hidden" name="connection" value=""><select class="ui-select" id="conflict-connection" name="connection" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for item in connections %}{% if connection_filter == item.pk|stringformat:"s" %}{% filter_option_selected "connection" item.pk True as option_selected %}{% else %}{% filter_option_selected "connection" item.pk as option_selected %}{% endif %}<option value="{{ item.pk }}"{% if option_selected %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select>
         </div>
       </div>
     </div>
   </details>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
   <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-integration-list-heading">

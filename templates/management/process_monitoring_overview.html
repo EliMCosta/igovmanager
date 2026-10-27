@@ -18,16 +18,17 @@
     <h2 id="panel-heading">{% translate "Workflow panel" %}</h2>
     <p class="text-muted">{% blocktranslate with instrumented=matrix_counts.INSTRUMENTED volume=matrix_counts.VOLUME partial=matrix_counts.PARTIAL pending=matrix_counts.PENDING %}{{ instrumented }} instrumented with executions, {{ volume }} counted by volume, {{ partial }} partially covered, {{ pending }} pending.{% endblocktranslate %} {% blocktranslate with start=start|date:"SHORT_DATE_FORMAT" end=end|date:"SHORT_DATE_FORMAT" %}Figures for {{ start }} to {{ end }}.{% endblocktranslate %}{% if attention %} <span class="ui-badge ui-tone-danger">{% blocktranslate count counter=attention %}{{ counter }} workflow needs attention{% plural %}{{ counter }} workflows need attention{% endblocktranslate %}</span>{% endif %}</p>
   </div>
-  <form method="get" class="filter-toolbar items-end gap-3 mb-4" aria-label="{% translate 'Filter workflows' %}">
+  <form data-filter-manual method="get" class="filter-toolbar items-end gap-3 mb-4" aria-label="{% translate 'Filter workflows' %}">
     {% scope_fields %}<input type="hidden" name="start" value="{{ start|date:'Y-m-d' }}"><input type="hidden" name="end" value="{{ end|date:'Y-m-d' }}">
     <div>
-      <label class="block text-sm" for="panel-category">{% translate "Category" %}</label><select class="ui-select" id="panel-category" name="category"><option value="">{% translate "All categories" %}</option>{% for value, label in categories.items %}<option value="{{ value }}"{% if filters.category == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <label class="block text-sm" for="panel-category">{% translate "Category" %}</label><input type="hidden" name="category" value=""><select class="ui-select" id="panel-category" name="category" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for value, label in categories.items %}{% if filters.category == value %}{% filter_option_selected "category" value True as option_selected %}{% else %}{% filter_option_selected "category" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     </div>
     <div>
-      <label class="block text-sm" for="panel-health">{% translate "Health" %}</label><select class="ui-select" id="panel-health" name="health"><option value="">{% translate "Any" %}</option>{% for value, label in health_choices.items %}<option value="{{ value }}"{% if filters.health == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <label class="block text-sm" for="panel-health">{% translate "Health" %}</label><input type="hidden" name="health" value=""><select class="ui-select" id="panel-health" name="health" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for value, label in health_choices.items %}{% if filters.health == value %}{% filter_option_selected "health" value True as option_selected %}{% else %}{% filter_option_selected "health" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     </div>
     <label class="flex items-center gap-2"><input type="checkbox" name="mine" value="1"{% if filters.mine %} checked{% endif %}> {% translate "Only processes I own" %}</label>
-  </form>
+    <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
+</form>
   {% for group in groups %}
   <h3 class="mt-4" id="category-{{ group.category.key }}">{{ group.category.name }}</h3>
   <div data-scroll-region class="ui-table-scroll">

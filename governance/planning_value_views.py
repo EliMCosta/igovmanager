@@ -16,7 +16,14 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
-from core.list_filters import PAGE_SIZE, choice_filter, list_filter_context, search_filter
+from core.list_filters import (
+    PAGE_SIZE,
+    choice_filter,
+    filter_options,
+    filter_values,
+    list_filter_context,
+    search_filter,
+)
 from core.localization import display_value
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
@@ -102,12 +109,29 @@ def workspace(request, kind="needs"):
             rows = services.restricted_triage_demands(request.user, rows)
         state = request.GET.get("state", "")
         if state:
-            rows = rows.filter(state=state)
+            rows = rows.filter(
+                state__in=filter_values(
+                    request.GET,
+                    "state",
+                    allowed=m.PlanningDemand._meta.get_field("state").choices
+                    and [value for value, _ in m.PlanningDemand._meta.get_field("state").choices],
+                )
+            )
         triage = request.GET.get("triage", "")
-        if triage == "PENDING":  # as counted on the overview
-            rows = awaiting_triage(rows)
-        elif triage:
-            rows = rows.filter(triage=triage)
+
+        def filter_triage(rows, value):
+            if value == "PENDING":
+                return awaiting_triage(rows)
+            return rows.filter(triage=value) if value else rows
+
+        rows = filter_options(
+            rows,
+            request.GET,
+            "triage",
+            triage,
+            filter_triage,
+            allowed=[value for value, _ in m.PlanningDemand._meta.get_field("triage").choices],
+        )
         cycle = request.GET.get("cycle")
         if cycle:
             try:
@@ -803,9 +827,7 @@ def command(request, pk, operation):
             elif operation == "queue":
                 from governance.services import planning_assurance
 
-                planning_assurance.triage(
-                    request.user, demand, "DEFERRED", form.cleaned_data["reason"]
-                )
+                planning_assurance.triage(request.user, demand, "DEFERRED", form.cleaned_data["reason"])
             elif operation == "review":
                 services.review_result(request.user, demand, **form.cleaned_data)
             else:

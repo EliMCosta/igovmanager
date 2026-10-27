@@ -31,7 +31,13 @@ from compliance.permissions import (
     scoped_programs,
 )
 from compliance.services.findings import set_finding_risks
-from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
+from core.list_filters import (
+    apply_sort,
+    choice_filter,
+    filter_field,
+    list_filter_context,
+    search_filter,
+)
 from core.models import (
     CapabilityCode,
 )
@@ -236,8 +242,15 @@ def risk_policy_list(request: HttpRequest) -> HttpResponse:
         if query.isascii() and query.isdigit():
             condition |= Q(version=int(query))
         policies = policies.filter(condition)
-    if state:
-        policies = policies.filter(state=state)
+
+    policies = filter_field(
+        policies,
+        request.GET,
+        "state",
+        "state",
+        default=state,
+        allowed=(value for value, _label in RiskPolicyState.choices),
+    )
     from core.semver import parse
 
     page = _page(request, sorted(policies, key=lambda policy: parse(policy.semver), reverse=True))

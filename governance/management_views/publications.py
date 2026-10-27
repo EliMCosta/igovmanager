@@ -21,7 +21,14 @@ from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.audit import json_value
-from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
+from core.list_filters import (
+    apply_sort,
+    choice_filter,
+    filter_field,
+    filter_values,
+    list_filter_context,
+    search_filter,
+)
 from core.models import (
     CapabilityCode,
 )
@@ -92,8 +99,10 @@ def filter_pages(params) -> tuple:
             | Q(summary__icontains=query)
             | Q(body__icontains=query)
         )
-    if active:
-        queryset = queryset.filter(active=active == "yes")
+
+    queryset = filter_field(
+        queryset, params, "active", "active", default=active, allowed=("yes", "no"), true_value="yes"
+    )
     return queryset, query, active
 
 
@@ -249,8 +258,10 @@ def publication_list(request: HttpRequest) -> HttpResponse:
     query = request.GET.get("q", "").strip()
     if state not in {"", *PublicationState.values}:
         state = ""
-    if state:
-        queryset = queryset.filter(display_state=state)
+
+    queryset = filter_field(
+        queryset, request.GET, "state", "display_state", default=state, allowed={"", *PublicationState.values}
+    )
     if query:
         queryset = queryset.filter(display_title__icontains=query)
     queryset = apply_sort(queryset, request, PUBLICATION_SORT_FIELDS)
@@ -316,8 +327,8 @@ def publication_source_list(request: HttpRequest) -> HttpResponse:
     selected_type = request.GET.get("type", "").strip()
     query = request.GET.get("q", "").strip()
     selected_unit = request.GET.get("unit", "").strip()
-    if selected_type not in PublicationResource.values:
-        selected_type = ""
+    selected_types = filter_values(request.GET, "type", allowed=PublicationResource.values)
+    selected_type = selected_types[-1] if selected_types else ""
 
     source_querysets = {
         PublicationResource.SERVICE: Service.objects.select_related("unit"),
@@ -338,7 +349,9 @@ def publication_source_list(request: HttpRequest) -> HttpResponse:
     candidates = []
     unit_options: dict[str, str] = {}
     for resource_type, queryset in source_querysets.items():
-        if selected_type and resource_type != selected_type:
+        if selected_type and resource_type not in filter_values(
+            request.GET, "type", allowed=PublicationResource.values
+        ):
             continue
         for resource in queryset.iterator(chunk_size=200):
             if not any(
@@ -382,10 +395,14 @@ def publication_source_list(request: HttpRequest) -> HttpResponse:
                 }
             )
 
-    if selected_unit and selected_unit not in unit_options:
-        selected_unit = ""
+    selected_units = filter_values(request.GET, "unit", allowed=unit_options)
+    selected_unit = selected_units[-1] if selected_units else ""
     if selected_unit:
-        candidates = [item for item in candidates if selected_unit in item["unit_ids"]]
+        candidates = [
+            item
+            for item in candidates
+            if set(filter_values(request.GET, "unit", allowed=unit_options)) & set(item["unit_ids"])
+        ]
 
     existing = {
         (publication.resource_type, publication.resource_id): publication

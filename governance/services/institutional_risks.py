@@ -13,6 +13,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import AssessmentState, ConformityResult
 from core.issues import Issue
+from core.list_filters import filter_options, filter_values, query_params
 from core.localization import localized_choice_label, localized_date
 from core.models import CapabilityCode, NotificationSeverity
 from core.permissions import (
@@ -62,9 +63,11 @@ def filter_risks(queryset, params, user):
     """
     from governance.models import RiskPolicy, RiskStatus
 
+    params = query_params(params)
+
     def clean(name, allowed):
-        value = str(params.get(name) or "").strip()
-        return value if value in allowed else ""
+        values = filter_values(params, name, allowed=allowed)
+        return values[-1] if values else ""
 
     found = {
         "management_scope": clean("management_scope", {"departmental", "institutional"}),
@@ -75,7 +78,9 @@ def filter_risks(queryset, params, user):
         "impact": clean("impact", set("12345")),
     }
     if found["management_scope"]:
-        queryset = queryset.filter(program__isnull=found["management_scope"] == "departmental")
+        values = filter_values(params, "management_scope", allowed=("departmental", "institutional"))
+        if len(values) == 1:
+            queryset = queryset.filter(program__isnull=values[0] == "departmental")
     if query := found["q"]:
         queryset = queryset.filter(
             Q(code__icontains=query)
@@ -86,36 +91,43 @@ def filter_risks(queryset, params, user):
             | Q(unit__name__icontains=query)
         )
     if found["status"]:
-        queryset = queryset.filter(status=found["status"])
+        queryset = queryset.filter(status__in=filter_values(params, "status", allowed=RiskStatus.values))
     if found["probability"]:
-        queryset = queryset.filter(residual_probability=int(found["probability"]))
-    if found["impact"]:
-        queryset = queryset.filter(residual_impact=int(found["impact"]))
-    focus = found["focus"]
-    if focus:
-        queryset = queryset.exclude(status=RiskStatus.CLOSED)
-    if focus in {"high", "critical"}:
-        policy = RiskPolicy.current()
-        threshold = (
-            (policy.critical_threshold if focus == "critical" else policy.high_threshold)
-            if policy
-            else (20 if focus == "critical" else 12)
-        )
-        queryset = queryset.annotate(_residual=F("residual_probability") * F("residual_impact")).filter(
-            _residual__gte=threshold
-        )
-    elif focus == "overdue":
-        queryset = queryset.filter(next_review__lt=timezone.localdate())
-    elif focus == "treatment_overdue":
-        queryset = queryset.filter(status=RiskStatus.TREATING, due_date__lt=timezone.localdate())
-    elif focus == "acceptance_pending":
-        from governance.services.risks import acceptances_awaiting_approval
-
         queryset = queryset.filter(
-            pk__in=acceptances_awaiting_approval(user, RiskPolicy.current()).values("pk")
+            residual_probability__in=filter_values(params, "probability", allowed="12345")
         )
-    elif focus == "return_pending":
-        queryset = queryset.filter(pk__in=returns_to_record(user).values("risk_id"))
+    if found["impact"]:
+        queryset = queryset.filter(residual_impact__in=filter_values(params, "impact", allowed="12345"))
+    focus = found["focus"]
+
+    def _filter_focus(queryset, focus):
+        if focus:
+            queryset = queryset.exclude(status=RiskStatus.CLOSED)
+        if focus in {"high", "critical"}:
+            policy = RiskPolicy.current()
+            threshold = (
+                (policy.critical_threshold if focus == "critical" else policy.high_threshold)
+                if policy
+                else (20 if focus == "critical" else 12)
+            )
+            queryset = queryset.annotate(_residual=F("residual_probability") * F("residual_impact")).filter(
+                _residual__gte=threshold
+            )
+        elif focus == "overdue":
+            queryset = queryset.filter(next_review__lt=timezone.localdate())
+        elif focus == "treatment_overdue":
+            queryset = queryset.filter(status=RiskStatus.TREATING, due_date__lt=timezone.localdate())
+        elif focus == "acceptance_pending":
+            from governance.services.risks import acceptances_awaiting_approval
+
+            queryset = queryset.filter(
+                pk__in=acceptances_awaiting_approval(user, RiskPolicy.current()).values("pk")
+            )
+        elif focus == "return_pending":
+            queryset = queryset.filter(pk__in=returns_to_record(user).values("risk_id"))
+        return queryset
+
+    queryset = filter_options(queryset, params, "focus", focus, _filter_focus, allowed=RISK_FOCUSES)
     return queryset, found
 
 

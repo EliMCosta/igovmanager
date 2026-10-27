@@ -1,9 +1,30 @@
 import TomSelect from 'tom-select/base';
 import removeButton from 'tom-select/plugins/remove_button/plugin.js';
+import checkboxOptions from 'tom-select/plugins/checkbox_options/plugin.js';
 
 TomSelect.define('remove_button', removeButton);
+TomSelect.define('checkbox_options', checkboxOptions);
 
 const initialize = (root = document) => {
+  // Filter selects are complete native controls before this optional enhancement loads.
+  root.querySelectorAll('select[data-filter-multiple]').forEach(select => {
+    if (select.dataset.searchable || select.disabled) return;
+    const field = document.createElement('div');
+    field.dataset.fieldName = select.name;
+    select.before(field);
+    field.append(select);
+    const search = document.createElement('div');
+    search.dataset.searchableSearch = '';
+    search.dataset.removeLabel = gettext('Remove');
+    const query = document.createElement('input');
+    query.type = 'search';
+    query.id = `${select.id}_search`;
+    query.dataset.searchableQuery = '';
+    query.setAttribute('aria-label', select.labels?.[0]?.textContent.trim() || select.name);
+    search.append(query);
+    field.append(search);
+    select.dataset.searchable = 'true';
+  });
   const selects = Array.from(root.querySelectorAll('select[data-searchable]'));
   if (root.matches?.('select[data-searchable]')) selects.unshift(root);
   for (const select of selects) {
@@ -16,7 +37,7 @@ const initialize = (root = document) => {
     const emptyText = empty?.textContent.trim() || '—';
     const originKeys = new Map(Array.from(select.options, option => [option.value, option.dataset.originKey]));
     const initial = Array.from(select.options).filter(option => option.defaultSelected).map(option => option.value);
-    const placeholder = select.querySelector('option[value=""]')?.textContent.trim() || query.labels?.[0]?.textContent.trim();
+    const placeholder = select.dataset.placeholder || select.querySelector('option[value=""]')?.textContent.trim() || query.labels?.[0]?.textContent.trim();
     query.remove();
     query.classList.remove('ui-input');
     empty?.remove();
@@ -31,7 +52,8 @@ const initialize = (root = document) => {
       hideSelected: false,
       refreshThrottle: 0,
       maxOptions: null,
-      plugins: select.multiple ? { remove_button: { title: search.dataset.removeLabel } } : {},
+      closeAfterSelect: !select.multiple,
+      plugins: select.multiple ? { remove_button: { title: search.dataset.removeLabel }, ...(select.hasAttribute('data-filter-multiple') ? {checkbox_options: {}} : {}) } : {},
       render: {
         no_results() {
           const message = document.createElement('p');
@@ -61,6 +83,16 @@ const initialize = (root = document) => {
     status.className = 'sr-only';
     status.setAttribute('role', 'status');
     control.wrapper.append(status);
+    if (select.hasAttribute('data-filter-multiple')) {
+      // The listbox owns keyboard interaction; check marks are a visual selected state.
+      const decorateChecks = () => control.dropdown.querySelectorAll('.tomselect-checkbox').forEach(check => {
+        check.disabled = true;
+        check.tabIndex = -1;
+        check.setAttribute('aria-hidden', 'true');
+      });
+      control.hook('after', 'refreshOptions', decorateChecks);
+      control.on('dropdown_open', decorateChecks);
+    }
     control.on('type', text => {
       control.wrapper.classList.toggle('is-searching', Boolean(text));
       queueMicrotask(() => { status.textContent = control.dropdown.querySelector('.no-results') ? emptyText : ''; });

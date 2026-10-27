@@ -214,10 +214,11 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
           expect(bounds.x).toBeGreaterThanOrEqual(0);
           expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-          const firstControl = options.locator('input, select').first();
+          const firstControl = options.locator('input:not([type=hidden]), select:not(.tomselected)').first();
           await firstControl.focus();
           await firstControl.press('Escape');
-          await expect(options).toBeHidden();
+          if (await options.isVisible()) await firstControl.press('Escape');
+          await expect(options, `${name}: ${fixture} Escape at ${width}`).toBeHidden();
           await expect(toggle).toBeFocused();
           await toggle.click();
           await page.locator('h1').click();
@@ -229,7 +230,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
           }
         }
       }
-      // Filters apply by themselves. The fixture answers 204 to each application, so the page stays and every URL is seen.
+      // Draft selections are submitted together. A 204 keeps the fixture open so each submission is observed.
       const applications = async fixture => {
         const urls = [];
         await page.route(new RegExp(`^http://frontend\\.test/${fixture}\\.html\\?`), route => { urls.push(route.request().url()); return route.fulfill({ status: 204 }); });
@@ -238,28 +239,33 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       await page.goto('http://frontend.test/tasks.html');
       const applied = await applications('tasks');
       await page.locator('#task-q').fill('Update');
-      await expect.poll(() => applied.length).toBe(1);
+      await page.waitForTimeout(600);
+      expect(applied).toHaveLength(0);
       await page.locator('.filter-toggle').click();
-      await page.getByLabel('Status', { exact: true }).selectOption('TODO');
-      await page.getByLabel('Priority', { exact: true }).selectOption('HIGH');
+      await page.locator('#task-status').selectOption('TODO', {force: true});
+      await page.locator('#task-priority').selectOption('HIGH', {force: true});
       await expect(page.locator('[data-filter-count]')).toHaveText('2');
-      await expect.poll(() => applied.length).toBe(3);
+      expect(applied).toHaveLength(0);
+      await page.getByRole('button', {name: 'Apply filters', exact: true}).click();
+      await expect.poll(() => applied.length).toBe(1);
       expect(applied.at(-1)).toMatch(/tab=following/);
       const taskQuery = new URL(applied.at(-1)).searchParams;
       expect(taskQuery.get('q')).toBe('Update');
-      expect(taskQuery.get('status')).toBe('TODO');
-      expect(taskQuery.get('priority')).toBe('HIGH');
+      expect(taskQuery.getAll('status').filter(Boolean)).toEqual(['TODO']);
+      expect(taskQuery.getAll('priority').filter(Boolean)).toEqual(['HIGH']);
       await page.goto('http://frontend.test/project-workspace.html');
       await expect(page.getByRole('link', { name: 'New project item', exact: true })).toBeVisible();
       const projectApplied = await applications('project-workspace');
       await page.locator('.filter-toggle').click();
-      await page.getByLabel('Priority', { exact: true }).selectOption('HIGH');
+      await page.locator('#filter-priority').selectOption('HIGH', {force: true});
       await page.getByLabel('Deadline up to').fill('2026-10-01');
       await page.getByLabel('Show cancelled').check();
       await expect(page.locator('[data-filter-count]')).toHaveText('3');
+      expect(projectApplied).toHaveLength(0);
+      await page.getByRole('button', {name: 'Apply filters', exact: true}).click();
       await expect.poll(() => projectApplied.at(-1) || '').toMatch(/due=2026-10-01.*cancelled=1|cancelled=1.*due=2026-10-01/);
       const projectQuery = new URL(projectApplied.at(-1)).searchParams;
-      expect(projectQuery.get('priority')).toBe('HIGH');
+      expect(projectQuery.getAll('priority').filter(Boolean)).toEqual(['HIGH']);
       expect(projectQuery.get('due')).toBe('2026-10-01');
       expect(projectQuery.get('cancelled')).toBe('1');
       await page.goto('http://frontend.test/contract-reviews.html');
@@ -267,6 +273,8 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       const reviewApplied = await applications('contract-reviews');
       await page.locator('.filter-toggle').click();
       await page.getByLabel('Assigned to me').uncheck();
+      expect(reviewApplied).toHaveLength(0);
+      await page.getByRole('button', {name: 'Apply filters', exact: true}).click();
       await expect.poll(() => reviewApplied.length).toBe(1);
       expect(new URL(reviewApplied[0]).searchParams.getAll('mine')).toEqual(['0']);
       for (const width of [320, 1440]) {

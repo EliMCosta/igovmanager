@@ -1,7 +1,9 @@
-{% load i18n %}
+{% load i18n igovmanager %}
+{% selected_filter_controls filter_controls as filter_controls %}
+{% filter_controls_active filter_controls as controls_active %}
 {% include "management/_analysis_tabs.html" %}
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
-  {% if status_filter_selected != None %}<input type="hidden" name="{{ status_filter_parameter }}" value="{{ status_filter_selected }}">{% endif %}
+<form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
+
   {% for name, value in filter_hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
   {% if request.GET.sort %}<input type="hidden" name="sort" value="{{ request.GET.sort }}">{% endif %}
   {% for control in filter_controls %}
@@ -12,20 +14,21 @@
   </div>
   {% endif %}
   {% endfor %}
-  {% if filter_controls|length > 1 or filter_controls.0.type != 'search' or analysis.coverage %}
+  {% if filter_controls|length > 1 or filter_controls.0.type != 'search' or analysis.coverage or status_filter_choices %}
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
       <div class="filter-fields">
+        {% include "management/_status_filter.html" %}
         {% include "management/_coverage_filter.html" %}
         {% for control in filter_controls %}
         {% if not forloop.first or control.type != 'search' %}
         <div class="filter-field">
           <label class="ui-label" for="{{ control.id }}">{{ control.label }}</label>
           {% if control.type == "select" %}
-          <select class="ui-select" id="{{ control.id }}" name="{{ control.name }}">
-          <option value="">{{ control.empty_label }}</option>
-          {% for value, label in control.choices %}<option value="{{ value }}"{% if control.value == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          {% if control.multiple %}<input type="hidden" name="{{ control.name }}" value="">{% endif %}<select class="ui-select" id="{{ control.id }}" name="{{ control.name }}"{% if control.multiple %} multiple data-filter-multiple{% endif %} data-placeholder="{{ control.empty_label }}">
+          {% if not control.multiple %}<option value="">{{ control.empty_label }}</option>{% endif %}
+          {% for value, label in control.choices %}{% if value in control.values %}{% filter_option_selected control.name value True as option_selected %}{% else %}{% filter_option_selected control.name value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>
           {% else %}
           <input class="ui-input" id="{{ control.id }}" name="{{ control.name }}" type="{{ control.type }}" value="{{ control.value }}"{% if control.placeholder %} placeholder="{{ control.placeholder }}"{% endif %}>
@@ -37,15 +40,16 @@
     </div>
   </details>
   {% endif %}
-  {% if active_filter %}{% module_link status_filter_clear_url|default:clear_filter_url hide %}<a class="filter-clear" href="{% scope_link %}{{ status_filter_clear_url|default:clear_filter_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endmodule_link %}{% endif %}
+  {% if active_filter or controls_active %}{% module_link status_filter_clear_url|default:clear_filter_url hide %}<a class="filter-clear" href="{% scope_link %}{{ status_filter_clear_url|default:clear_filter_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endmodule_link %}{% endif %}
   {% if filter_total is not None %}<span class="filter-result-count"><strong>{{ filter_total }}</strong> {% blocktranslate count count=filter_total|default:0 %}result{% plural %}results{% endblocktranslate %}</span>{% endif %}
+  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
-{% if active_filter %}
+{% if active_filter or controls_active %}
 <ul class="filter-chips" aria-label="{% translate "Active filters" %}">
   {% for control in filter_controls %}
   {% if control.value %}
     {% if control.type == "select" %}
-      {% for option_value, option_label in control.choices %}{% if control.value == option_value %}{% include "management/_filter_chip.html" with label=control.label value=option_label param=control.name %}{% endif %}{% endfor %}
+      {% for option_value, option_label in control.choices %}{% filter_option_selected control.name option_value as selected_option %}{% if selected_option or option_value in control.values and control.name not in request.GET %}{% include "management/_filter_chip.html" with label=control.label value=option_label param=control.name param_value=option_value %}{% endif %}{% endfor %}
     {% else %}
       {% include "management/_filter_chip.html" with label=control.label value=control.value param=control.name %}
     {% endif %}

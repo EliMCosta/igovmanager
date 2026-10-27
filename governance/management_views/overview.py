@@ -20,7 +20,7 @@ from django.views.decorators.http import require_GET, require_POST, require_safe
 
 from compliance.permissions import can_access_compliance
 from compliance.services.dashboard import build_compliance_dashboard
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import choice_filter, filter_field, filter_options, list_filter_context, search_filter
 from core.models import (
     CapabilityCode,
     EmailDelivery,
@@ -238,21 +238,37 @@ def filter_notifications(user, params) -> tuple:
         severity = ""
     if query:
         notifications = notifications.filter(Q(title__icontains=query) | Q(message__icontains=query))
-    if read_state == "unread":
-        notifications = notifications.filter(read_at__isnull=True)
-    elif read_state == "read":
-        notifications = notifications.filter(read_at__isnull=False)
-    if severity == NotificationSeverity.ACTION:
-        # A return keeps its warning tone but asks its recipient to fix and resubmit: while unread,
-        # a warning that carries the record to act on (about) is still a request.
-        notifications = notifications.filter(
-            Q(severity=severity)
-            | (Q(severity=NotificationSeverity.WARNING, read_at__isnull=True) & ~Q(about=""))
-        )
-    elif severity:
-        notifications = notifications.filter(severity=severity)
-    if category:
-        notifications = notifications.filter(category=category)
+
+    def _filter_read_state(notifications, read_state):
+        if read_state == "unread":
+            notifications = notifications.filter(read_at__isnull=True)
+        elif read_state == "read":
+            notifications = notifications.filter(read_at__isnull=False)
+        return notifications
+
+    notifications = filter_options(
+        notifications, params, "read", read_state, _filter_read_state, allowed=("read", "unread")
+    )
+
+    def _filter_severity(notifications, severity):
+        if severity == NotificationSeverity.ACTION:
+            # A return keeps its warning tone but asks its recipient to fix and resubmit: while unread,
+            # a warning that carries the record to act on (about) is still a request.
+            notifications = notifications.filter(
+                Q(severity=severity)
+                | (Q(severity=NotificationSeverity.WARNING, read_at__isnull=True) & ~Q(about=""))
+            )
+        elif severity:
+            notifications = notifications.filter(severity=severity)
+        return notifications
+
+    notifications = filter_options(
+        notifications, params, "severity", severity, _filter_severity, allowed=NotificationSeverity.values
+    )
+
+    notifications = filter_field(
+        notifications, params, "category", "category", default=category, allowed=NotificationCategory.values
+    )
     return notifications, query, read_state, severity, category
 
 

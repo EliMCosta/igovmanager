@@ -109,7 +109,11 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await resetSession(page);
   await loginInEnglish(page, "marta.projetos");
   await page.goto(`${projectUrl}edit/`);
-  await page.locator('[data-task-workflow] [name="require_checklist"]').check();
+  const checklistRule = page.locator('[data-task-workflow] [name="require_checklist"]');
+  await expect(checklistRule).toBeChecked();
+  await expect(checklistRule).toBeDisabled();
+  await page.locator('[data-workflow-restore]').click();
+  await expect(checklistRule).toBeChecked();
   await page.locator('[data-task-workflow] button[type="submit"]').click();
   await page.locator('form[action*="/activate/"] button').click();
   await page.goto(`${projectUrl}views/work/`);

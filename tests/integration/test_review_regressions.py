@@ -471,3 +471,32 @@ def test_concurrent_observations_converge_on_one_measurement(actor, approved_agr
     assert ids[0] == ids[1]
     assert ServiceObservation.objects.count() == 2
     assert IndicatorMeasurement.objects.get().actual_value == Decimal("99")
+
+
+def test_topology_matrix_combines_dependency_kinds_and_keeps_export_parity(client, actor, unit):
+    from governance.models import Contract, Supplier
+
+    consumer = service(unit, "MULTI_SERVICE")
+    component = ConfigurationItem.objects.create(name="MULTI_CI", description="Dependency", unit=unit)
+    contract = Contract.objects.create(
+        number="MULTI",
+        year=2026,
+        object="Dependency",
+        supplier=Supplier.objects.create(legal_name="Matrix supplier"),
+        unit=unit,
+    )
+    for target, relation in (
+        (component.topology_node, RelationKind.DEPENDS_ON),
+        (contract.topology_node, RelationKind.SUPPORTED_BY),
+    ):
+        TopologyEdge.objects.create(source=consumer.topology_node, target=target, relation=relation)
+    client.force_login(actor)
+    params = {"kind": ["CI", "CONTRACT"]}
+    page = client.get(reverse("management:topology-matrix"), params)
+    assert {node.pk for node in page.context["matrix"]["dependencies"]} == {
+        component.topology_node.pk,
+        contract.topology_node.pk,
+    }
+    export = client.get(reverse("management:topology-matrix-export"), params)
+    contents = b"".join(export.streaming_content).decode("utf-8-sig")
+    assert "MULTI_CI" in contents and "MULTI/2026" in contents

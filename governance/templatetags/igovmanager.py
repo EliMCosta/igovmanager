@@ -174,6 +174,75 @@ def page_url(context, parameter: str, page_number: int) -> str:
 
 
 @register.simple_tag(takes_context=True)
+def selected_filter_controls(context, controls):
+    from core.list_filters import filter_values
+
+    request = context.get("request")
+    resolved = []
+    for source in controls:
+        control = {"value": "", "multiple": True, **source}
+        if control["type"] == "select":
+            control["values"] = filter_values(
+                request.GET if request else {},
+                control["name"],
+                control["value"],
+                allowed=[value for value, _ in control["choices"]],
+            )
+            control["value"] = control["values"]
+        resolved.append(control)
+    # Scalar legacy view labels describe only the last value. For a combination,
+    # derive the visible summary from the same selections used by the controls.
+    status_values = context.get("status_filter_values", [])
+    if len(status_values) > 1 or any(len(control.get("values", [])) > 1 for control in resolved):
+        labels = []
+        for control in resolved:
+            if control["type"] == "select":
+                choices = dict(control["choices"])
+                value = ", ".join(str(choices[item]) for item in control["values"])
+            else:
+                value = control["value"]
+            if value:
+                labels.append(f"{control['label']}: {value}")
+        status_choices = dict(context.get("status_filter_choices", []))
+        statuses = [str(status_choices[item]) for item in status_values if item in status_choices]
+        if statuses:
+            labels.append(f"{gettext('Status')}: {', '.join(statuses)}")
+        context["active_filter"] = " · ".join(labels)
+    return resolved
+
+
+@register.simple_tag
+def filter_controls_active(controls):
+    return any(control["value"] for control in controls)
+
+
+@register.simple_tag(takes_context=True)
+def filter_option_selected(context, name, value, fallback=False):
+    from core.list_filters import filter_values
+
+    request = context.get("request")
+    if request is None or name not in request.GET:
+        return fallback
+    return str(value) in filter_values(request.GET, name)
+
+
+@register.simple_tag(takes_context=True)
+def querystring_without_value(context, parameter, value):
+    """Remove one selected alternative, preserving the rest and resetting paging."""
+    request = context.get("request")
+    if request is None:
+        return ""
+    query = request.GET.copy()
+    from core.list_filters import filter_values
+
+    query.setlist(parameter, [v for v in filter_values(query, parameter) if v != str(value)] or [""])
+    for key in list(query):
+        if key.startswith("page") or key.endswith("_page") or key == "groups":
+            query.pop(key, None)
+    return f"?{query.urlencode()}"
+
+
+@register.simple_tag(takes_context=True)
 def querystring_without(context, *parameters: str) -> str:
     """Current query string without the given parameters, resetting pagination."""
     request = context.get("request")

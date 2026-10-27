@@ -16,7 +16,13 @@ from django.utils.http import content_disposition_header, url_has_allowed_host_a
 from django.utils.translation import gettext, ngettext, pgettext
 from django.views.decorators.http import require_POST
 
-from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
+from core.list_filters import (
+    apply_sort,
+    choice_filter,
+    filter_values,
+    list_filter_context,
+    search_filter,
+)
 from core.models import AuditEvent, CapabilityCode
 from core.module_access import availability_for_request
 from core.navigation import navigation_read_required
@@ -149,6 +155,7 @@ def appropriation_list(request: HttpRequest) -> HttpResponse:
                 str(year),
                 _year_choices(request.user, year),
                 empty_label=gettext("Current year"),
+                multiple=False,
             ),
         ],
         active_labels=[gettext("search: “{value0}”").format(value0=query) if query else None],
@@ -372,10 +379,10 @@ def entry_list(request: HttpRequest) -> HttpResponse:
     supplier = request.GET.get("supplier", "").strip()
     entries = finance.filter_entries(
         finance.entries_for(request.user),
-        year=year,
-        entry_type=entry_type,
+        year=filter_values(request.GET, "year"),
+        entry_type=filter_values(request.GET, "type", allowed=FinancialEntryType.values),
         query=query,
-        scope=scope,
+        scope=filter_values(request.GET, "scope", allowed=("contract", "direct")),
         item=item,
         supplier=supplier,
     ).select_related("contract__supplier", "supplier", "appropriation", "budget_item__action", "reversal_of")

@@ -83,13 +83,41 @@ class RecordIDSerializer(serializers.Serializer):
 
 class ManagementFilterSerializer(serializers.Serializer):
     q = serializers.CharField(required=False)
-    portfolio = serializers.UUIDField(required=False)
-    program = serializers.UUIDField(required=False)
-    unit = serializers.UUIDField(required=False)
-    manager = serializers.IntegerField(required=False)
-    status = serializers.CharField(required=False)
-    health = serializers.CharField(required=False)
-    automatic_health = serializers.CharField(required=False)
+    portfolio = serializers.ListField(
+        child=serializers.UUIDField(),
+        required=False,
+        help_text="Repeat this query parameter for multiple values (OR within the field).",
+    )
+    program = serializers.ListField(
+        child=serializers.UUIDField(),
+        required=False,
+        help_text="Repeat this query parameter for multiple values (OR within the field).",
+    )
+    unit = serializers.ListField(
+        child=serializers.UUIDField(),
+        required=False,
+        help_text="Repeat this query parameter for multiple values (OR within the field).",
+    )
+    manager = serializers.ListField(
+        child=serializers.IntegerField(),
+        required=False,
+        help_text="Repeat this query parameter for multiple values (OR within the field).",
+    )
+    status = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        help_text="Repeat this query parameter for multiple values (OR within the field).",
+    )
+    health = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        help_text="Repeat this query parameter for multiple values (OR within the field).",
+    )
+    automatic_health = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        help_text="Repeat this query parameter for multiple values (OR within the field).",
+    )
     start = serializers.DateField(required=False)
     end = serializers.DateField(required=False)
     unassigned = serializers.BooleanField(required=False)

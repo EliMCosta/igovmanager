@@ -14,7 +14,7 @@ from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.admission import AdmissionLimited, limited_response
-from core.list_filters import PAGE_SIZE
+from core.list_filters import PAGE_SIZE, filter_values
 from core.models import (
     BackgroundJob,
     CapabilityCode,
@@ -67,7 +67,7 @@ def integration_list(request: HttpRequest) -> HttpResponse:
             | Q(connection__name__icontains=query)
         )
     if connection_filter:
-        conflicts = conflicts.filter(connection_id=connection_filter)
+        conflicts = conflicts.filter(connection_id__in=filter_values(request.GET, "connection"))
     return render(
         request,
         "management/integration_list.html",

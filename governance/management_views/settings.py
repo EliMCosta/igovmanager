@@ -19,7 +19,14 @@ from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_http_methods, require_POST
 
-from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
+from core.list_filters import (
+    apply_sort,
+    choice_filter,
+    filter_field,
+    filter_options,
+    list_filter_context,
+    search_filter,
+)
 from core.models import (
     AccessRole,
     AssignmentSource,
@@ -269,8 +276,10 @@ def unit_list(request: HttpRequest) -> HttpResponse:
             | Q(parent__code__icontains=query)
             | Q(parent__name__icontains=query)
         )
-    if active:
-        units = units.filter(active=active == "yes")
+
+    units = filter_field(
+        units, request.GET, "active", "active", default=active, allowed={"", "yes", "no"}, true_value="yes"
+    )
     page = _page(request, apply_sort(units, request, UNIT_SORT_FIELDS))
     filters = list_filter_context(
         clear_url=reverse("management:unit-list"),
@@ -354,10 +363,12 @@ def job_position_list(request: HttpRequest) -> HttpResponse:
         active = ""
     if query:
         items = items.filter(Q(code__icontains=query) | Q(name__icontains=query))
-    if kind:
-        items = items.filter(kind=kind)
-    if active:
-        items = items.filter(active=active == "yes")
+
+    items = filter_field(items, request.GET, "kind", "kind", default=kind, allowed=JobPositionKind.values)
+
+    items = filter_field(
+        items, request.GET, "active", "active", default=active, allowed={"", "yes", "no"}, true_value="yes"
+    )
     page = _page(request, items)
     filters = list_filter_context(
         clear_url=reverse("management:job-position-list"),
@@ -599,20 +610,45 @@ def user_list(request: HttpRequest) -> HttpResponse:
             | Q(last_name__icontains=query)
             | Q(email__icontains=query)
         )
-    if state in {"active", "inactive"}:
-        queryset = queryset.filter(is_active=state == "active")
-    if source in UserIdentitySource.values:
-        queryset = queryset.filter(identity_metadata__source=source)
-    if role:
-        queryset = queryset.filter(role_assignments__role_id=role)
-    if unit == "global":
-        queryset = queryset.filter(role_assignments__unit__isnull=True)
-    elif unit:
-        queryset = queryset.filter(role_assignments__unit_id=unit)
-    if home_unit == "none":
-        queryset = queryset.filter(position__isnull=True)
-    elif home_unit:
-        queryset = queryset.filter(position__unit_id=home_unit)
+
+    queryset = filter_field(
+        queryset,
+        request.GET,
+        "state",
+        "is_active",
+        default=state,
+        allowed=("active", "inactive"),
+        true_value="active",
+    )
+
+    queryset = filter_field(
+        queryset,
+        request.GET,
+        "source",
+        "identity_metadata__source",
+        default=source,
+        allowed=UserIdentitySource.values,
+    )
+
+    queryset = filter_field(queryset, request.GET, "role", "role_assignments__role_id", default=role)
+
+    def _filter_unit(queryset, unit):
+        if unit == "global":
+            queryset = queryset.filter(role_assignments__unit__isnull=True)
+        elif unit:
+            queryset = queryset.filter(role_assignments__unit_id=unit)
+        return queryset
+
+    queryset = filter_options(queryset, request.GET, "unit", unit, _filter_unit)
+
+    def _filter_home_unit(queryset, home_unit):
+        if home_unit == "none":
+            queryset = queryset.filter(position__isnull=True)
+        elif home_unit:
+            queryset = queryset.filter(position__unit_id=home_unit)
+        return queryset
+
+    queryset = filter_options(queryset, request.GET, "home_unit", home_unit, _filter_home_unit)
     return render(
         request,
         "management/user_list.html",
@@ -767,10 +803,20 @@ def access_role_list(request: HttpRequest) -> HttpResponse:
             | Q(description__icontains=query)
             | Q(capabilities__name__icontains=query)
         ).distinct()
-    if role_type:
-        roles = roles.filter(protected=role_type == "protected")
-    if active:
-        roles = roles.filter(active=active == "yes")
+
+    roles = filter_field(
+        roles,
+        request.GET,
+        "type",
+        "protected",
+        default=role_type,
+        allowed={"", "protected", "custom"},
+        true_value="protected",
+    )
+
+    roles = filter_field(
+        roles, request.GET, "active", "active", default=active, allowed={"", "yes", "no"}, true_value="yes"
+    )
     roles = roles.order_by("name", "code")
     page = _page(request, roles)
     filters = list_filter_context(
@@ -871,8 +917,10 @@ def segregation_rule_list(request: HttpRequest) -> HttpResponse:
             | Q(role_b__code__icontains=query)
             | Q(reason__icontains=query)
         )
-    if active:
-        rules = rules.filter(active=active == "yes")
+
+    rules = filter_field(
+        rules, request.GET, "active", "active", default=active, allowed={"", "yes", "no"}, true_value="yes"
+    )
     filtered_rules = list(rules)
     incompatible = {
         tuple(sorted((rule.role_a_id, rule.role_b_id)))
@@ -1220,10 +1268,14 @@ def reference_value_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(
             Q(code__icontains=query) | Q(label__icontains=query) | Q(description__icontains=query)
         )
-    if kind:
-        queryset = queryset.filter(kind=kind)
-    if active:
-        queryset = queryset.filter(active=active == "yes")
+
+    queryset = filter_field(
+        queryset, request.GET, "kind", "kind", default=kind, allowed={"", *ReferenceValueKind.values}
+    )
+
+    queryset = filter_field(
+        queryset, request.GET, "active", "active", default=active, allowed={"", "yes", "no"}, true_value="yes"
+    )
     page = _page(request, queryset)
     filters = list_filter_context(
         clear_url=reverse("management:reference-value-list"),

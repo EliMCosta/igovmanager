@@ -31,7 +31,7 @@
   {% endif %}
 </section>
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter effective controls" %}">{% scope_fields %}
+<form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter effective controls" %}">{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="effective-q">{% translate "Search" %}</label>
     <input class="ui-input" id="effective-q" name="q" type="search" value="{{ query }}" placeholder="{% translate "Program, control or source" %}">
@@ -43,52 +43,53 @@
         {% include "management/_coverage_filter.html" %}
         <div class="filter-field">
           <label class="ui-label" for="effective-program-archived">{% translate "Programs" %}</label>
-          <select class="ui-select" id="effective-program-archived" name="program_archived">
-            <option value="false"{% if program_archived == 'false' %} selected{% endif %}>{% translate "Not archived" %}</option>
-            <option value="true"{% if program_archived == 'true' %} selected{% endif %}>{% translate "Archived" %}</option>
-            <option value=""{% if not program_archived %} selected{% endif %}>{% translate "All programs" %}</option>
+          <input type="hidden" name="program_archived" value=""><select class="ui-select" id="effective-program-archived" name="program_archived" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">
+            {% if program_archived == 'false' %}{% filter_option_selected "program_archived" 'false' True as option_selected %}{% else %}{% filter_option_selected "program_archived" 'false' as option_selected %}{% endif %}<option value="false"{% if option_selected %} selected{% endif %}>{% translate "Not archived" %}</option>
+            {% if program_archived == 'true' %}{% filter_option_selected "program_archived" 'true' True as option_selected %}{% else %}{% filter_option_selected "program_archived" 'true' as option_selected %}{% endif %}<option value="true"{% if option_selected %} selected{% endif %}>{% translate "Archived" %}</option>
+
           </select>
         </div>
         <div class="filter-field">
           <label class="ui-label" for="effective-evaluation">{% translate "Evaluation" %}</label>
-          <select class="ui-select" id="effective-evaluation" name="evaluation">
-          <option value="">{% translate "All" %}</option>{% for value, label in evaluation_choices %}<option value="{{ value }}"{% if evaluation == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          <input type="hidden" name="evaluation" value=""><select class="ui-select" id="effective-evaluation" name="evaluation" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">
+          {% for value, label in evaluation_choices %}{% if evaluation == value %}{% filter_option_selected "evaluation" value True as option_selected %}{% else %}{% filter_option_selected "evaluation" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>
         </div>
         <div class="filter-field">
           <label class="ui-label" for="effective-result">{% translate "Result" %}</label>
-          <select class="ui-select" id="effective-result" name="result">
-          <option value="">{% translate "All" %}</option>{% for value, label in result_choices %}<option value="{{ value }}"{% if result == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          <input type="hidden" name="result" value=""><select class="ui-select" id="effective-result" name="result" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">
+          {% for value, label in result_choices %}{% if result == value %}{% filter_option_selected "result" value True as option_selected %}{% else %}{% filter_option_selected "result" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>
         </div>
         <div class="filter-field">
           <label class="ui-label" for="effective-classification">{% translate "Class" %}</label>
-          <select class="ui-select" id="effective-classification" name="classification">
-          <option value="">{% translate "All" %}</option>{% for value, label in classification_choices %}<option value="{{ value }}"{% if classification == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          <input type="hidden" name="classification" value=""><select class="ui-select" id="effective-classification" name="classification" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">
+          {% for value, label in classification_choices %}{% if classification == value %}{% filter_option_selected "classification" value True as option_selected %}{% else %}{% filter_option_selected "classification" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>
         </div>
         <div class="filter-field">
           <label class="ui-label" for="effective-source">{% translate "Source" %}</label>
-          <select class="ui-select" id="effective-source" name="source">
-          <option value="">{% translate "All" %}</option>{% for value in source_choices %}<option value="{{ value }}"{% if source == value %} selected{% endif %}>{{ value }}</option>{% endfor %}
+          <input type="hidden" name="source" value=""><select class="ui-select" id="effective-source" name="source" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">
+          {% for value in source_choices %}{% if source == value %}{% filter_option_selected "source" value True as option_selected %}{% else %}{% filter_option_selected "source" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ value }}</option>{% endfor %}
           </select>
         </div>
         <div class="filter-field">
           <label class="ui-label" for="effective-issue">{% translate "Gap" %}</label>
-          <select class="ui-select" id="effective-issue" name="issue">
-          <option value="">{% translate "All" %}</option>{% for value, label in issue_choices %}<option value="{{ value }}"{% if issue == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          <input type="hidden" name="issue" value=""><select class="ui-select" id="effective-issue" name="issue" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">
+          {% for value, label in issue_choices %}{% if issue == value %}{% filter_option_selected "issue" value True as option_selected %}{% else %}{% filter_option_selected "issue" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>
         </div>
         <div class="filter-field">
           <label class="ui-label" for="effective-maturity">{% translate "Maturity" %}</label>
-          <select class="ui-select" id="effective-maturity" name="maturity">
-          <option value="">{% translate "All" %}</option>{% for value, label in maturity_choices %}<option value="{{ value }}"{% if maturity == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          <input type="hidden" name="maturity" value=""><select class="ui-select" id="effective-maturity" name="maturity" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">
+          {% for value, label in maturity_choices %}{% if maturity == value %}{% filter_option_selected "maturity" value True as option_selected %}{% else %}{% filter_option_selected "maturity" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>
         </div>
       </div>
     </div>
   </details>
   {% module_link "compliance:effective-control-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:effective-control-list' %}{% endscope_link %}" title="{% translate "Clear" %}" aria-label="{% translate "Clear" %}">{% include "_action_icon.html" with name="clear" label=_("Clear") %}</a>{% endmodule_link %}
+  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table operational-table--wide">

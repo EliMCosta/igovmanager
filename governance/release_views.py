@@ -25,7 +25,14 @@ from django.views.decorators.http import require_POST
 from rest_framework.exceptions import ValidationError as APIValidationError
 
 from core.issues import Issue
-from core.list_filters import PAGE_SIZE, apply_sort, choice_filter, list_filter_context, search_filter
+from core.list_filters import (
+    PAGE_SIZE,
+    apply_sort,
+    choice_filter,
+    filter_values,
+    list_filter_context,
+    search_filter,
+)
 from core.localization import display_value, format_date, stored_text
 from core.navigation import navigation_read_required
 from core.semver import automatic, suggest
@@ -147,8 +154,10 @@ def workspace(request, kind="releases"):
     if kind == "releases":
         if query:
             queryset = queryset.filter(Q(code__icontains=query) | Q(title__icontains=query))
-        if request.GET.get("state") in Release.State.values:
-            queryset = queryset.filter(state=request.GET["state"])
+        if filter_values(request.GET, "state", allowed=Release.State.values):
+            queryset = queryset.filter(
+                state__in=filter_values(request.GET, "state", allowed=Release.State.values)
+            )
         if request.GET.get("project"):
             from work.catalog_links import visible_releases
 

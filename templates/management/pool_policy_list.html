@@ -1,4 +1,5 @@
 {% extends "management/base.html" %}
+{% load igovmanager %}
 {% load i18n %}
 {% block title %}{% translate "Task pool policies" %}{% endblock %}
 {% block content %}
@@ -24,7 +25,7 @@
 </section>
 {% endif %}
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter task pool policies" %}">{% scope_fields %}
+<form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter task pool policies" %}">{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="pool-q">{% translate "Search" %}</label><input class="ui-input" id="pool-q" name="q" value="{{ query }}" placeholder="{% translate "Unit, role or permission" %}">
   </div>
@@ -33,12 +34,13 @@
     <div class="filter-options-body">
       <div class="filter-fields">
         <div class="filter-field">
-          <label class="ui-label" for="pool-claim">{% translate "Voluntary allocation" %}</label><select class="ui-select" id="pool-claim" name="claim"><option value="">{% translate "All" %}</option><option value="open"{% if selected_claim == 'open' %} selected{% endif %}>{% translate "Yes" %}</option><option value="closed"{% if selected_claim == 'closed' %} selected{% endif %}>{% translate "No" %}</option></select>
+          <label class="ui-label" for="pool-claim">{% translate "Voluntary allocation" %}</label><input type="hidden" name="claim" value=""><select class="ui-select" id="pool-claim" name="claim" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% if selected_claim == 'open' %}{% filter_option_selected "claim" 'open' True as option_selected %}{% else %}{% filter_option_selected "claim" 'open' as option_selected %}{% endif %}<option value="open"{% if option_selected %} selected{% endif %}>{% translate "Yes" %}</option>{% if selected_claim == 'closed' %}{% filter_option_selected "claim" 'closed' True as option_selected %}{% else %}{% filter_option_selected "claim" 'closed' as option_selected %}{% endif %}<option value="closed"{% if option_selected %} selected{% endif %}>{% translate "No" %}</option></select>
         </div>
       </div>
     </div>
   </details>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 <section class="panel">
   <div data-scroll-region class="ui-table-scroll">

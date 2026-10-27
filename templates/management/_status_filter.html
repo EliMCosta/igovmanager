@@ -1,0 +1,10 @@
+{% load i18n igovmanager %}
+{% if status_filter_choices %}
+<div class="filter-field">
+  <label class="ui-label" for="list-filter-status-tab">{% translate "Status" %}</label>
+  <input type="hidden" name="{{ status_filter_parameter }}" value="">
+  <select class="ui-select" id="list-filter-status-tab" name="{{ status_filter_parameter }}" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">
+    {% for value, label in status_filter_choices %}<option value="{{ value }}"{% if value in status_filter_values %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+</div>
+{% endif %}

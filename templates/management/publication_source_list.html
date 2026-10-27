@@ -14,7 +14,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
+<form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
   <label class="sr-only" for="publication-source-search">{% translate "Search sources" %}</label>
   <div class="filter-search search-input-wrap">
     <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
@@ -25,19 +25,20 @@
     <div class="filter-options-body">
       <div class="filter-fields">
         <div class="filter-field"><label class="ui-label" for="publication-source-type">{% translate "Type" %}</label>
-          <select class="ui-select" id="publication-source-type" name="type">
-          <option value="">{% translate "All types" %}</option>
-          {% for value, label in type_choices %}<option value="{{ value }}"{% if selected_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          <input type="hidden" name="type" value=""><select class="ui-select" id="publication-source-type" name="type" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">
+
+          {% for value, label in type_choices %}{% if selected_type == value %}{% filter_option_selected "type" value True as option_selected %}{% else %}{% filter_option_selected "type" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select></div>
         <div class="filter-field"><label class="ui-label" for="publication-source-unit">{% translate "Unit" %}</label>
-          <select class="ui-select" id="publication-source-unit" name="unit">
-          <option value="">{% translate "All units" %}</option>
-          {% for value, label in unit_options %}<option value="{{ value }}"{% if selected_unit == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          <input type="hidden" name="unit" value=""><select class="ui-select" id="publication-source-unit" name="unit" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">
+
+          {% for value, label in unit_options %}{% if selected_unit == value %}{% filter_option_selected "unit" value True as option_selected %}{% else %}{% filter_option_selected "unit" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select></div>
       </div>
     </div>
   </details>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">

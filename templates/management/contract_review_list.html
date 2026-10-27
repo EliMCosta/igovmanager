@@ -32,7 +32,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}{% if request.GET.sort %}<input type="hidden" name="sort" value="{{ request.GET.sort }}">{% endif %}
+<form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}{% if request.GET.sort %}<input type="hidden" name="sort" value="{{ request.GET.sort }}">{% endif %}
   <input type="hidden" name="mine" value="0">
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
@@ -43,19 +43,19 @@
           <label class="ui-choice-label" for="review-mine">{% translate "Assigned to me" %}</label>
         </div>
         <div class="filter-field"><label class="ui-label" for="review-state">{% translate "Status" %}</label>
-          <select class="ui-select" id="review-state" name="state">
-          <option value="">{% translate "All statuses" %}</option>
-          {% for value, label in state_choices %}<option value="{{ value }}"{% if selected_state == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          <input type="hidden" name="state" value=""><select class="ui-select" id="review-state" name="state" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">
+
+          {% for value, label in state_choices %}{% if selected_state == value %}{% filter_option_selected "state" value True as option_selected %}{% else %}{% filter_option_selected "state" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select></div>
         <div class="filter-field"><label class="ui-label" for="review-unit">{% translate "Unit" %}</label>
-          <select class="ui-select" id="review-unit" name="unit">
-          <option value="">{% translate "All units" %}</option>
-          {% for unit in units %}<option value="{{ unit.pk }}"{% if selected_unit == unit.pk|stringformat:'s' %} selected{% endif %}>{{ unit.code }} — {{ unit.name }}</option>{% endfor %}
+          <input type="hidden" name="unit" value=""><select class="ui-select" id="review-unit" name="unit" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">
+
+          {% for unit in units %}{% if selected_unit == unit.pk|stringformat:'s' %}{% filter_option_selected "unit" unit.pk True as option_selected %}{% else %}{% filter_option_selected "unit" unit.pk as option_selected %}{% endif %}<option value="{{ unit.pk }}"{% if option_selected %} selected{% endif %}>{{ unit.code }} — {{ unit.name }}</option>{% endfor %}
           </select></div>
         <div class="filter-field"><label class="ui-label" for="review-contract">{% translate "Contract" %}</label>
-          <select class="ui-select" id="review-contract" name="contract">
-          <option value="">{% translate "All contracts" %}</option>
-          {% for contract in contracts %}<option value="{{ contract.pk }}"{% if selected_contract == contract.pk|stringformat:'s' %} selected{% endif %}>{{ contract.display_number }} — {{ contract.supplier.legal_name }}</option>{% endfor %}
+          <input type="hidden" name="contract" value=""><select class="ui-select" id="review-contract" name="contract" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">
+
+          {% for contract in contracts %}{% if selected_contract == contract.pk|stringformat:'s' %}{% filter_option_selected "contract" contract.pk True as option_selected %}{% else %}{% filter_option_selected "contract" contract.pk as option_selected %}{% endif %}<option value="{{ contract.pk }}"{% if option_selected %} selected{% endif %}>{{ contract.display_number }} — {{ contract.supplier.legal_name }}</option>{% endfor %}
           </select></div>
         <div class="filter-field">
           <label class="ui-label" for="review-month">{% translate "Reference month" %}</label>
@@ -65,6 +65,7 @@
     </div>
   </details>
   {% if clearable %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">

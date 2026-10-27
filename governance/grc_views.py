@@ -14,7 +14,7 @@ from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
 from compliance.models import AssessmentState
-from core.list_filters import PAGE_SIZE
+from core.list_filters import PAGE_SIZE, filter_values
 from core.models import AuditEvent, CapabilityCode
 from core.permissions import has_action_capability
 from governance.grc_forms import (
@@ -240,7 +240,11 @@ def report_list(request):
             | Q(program__name__icontains=query)
         )
     if state in {"DRAFT", "REVIEW", "RETURNED", "VALIDATED"}:
-        queryset = queryset.filter(state=state)
+        queryset = queryset.filter(
+            state__in=filter_values(
+                request.GET, "state", allowed=("DRAFT", "REVIEW", "RETURNED", "VALIDATED")
+            )
+        )
     else:
         state = ""
     items = [r for r in queryset if reports.can_read_report(request.user, r)]

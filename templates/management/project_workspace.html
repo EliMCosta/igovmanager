@@ -15,7 +15,7 @@
 {% if tab == 'work' or tab == 'kanban' or tab == 'gantt' or tab == 'management' %}
 <div class="workspace-toolbar">
 {% if tab != 'management' %}{% include "management/_project_view_selector.html" %}{% endif %}
-<form method="get" class="filter-toolbar" aria-label="{% translate "Work filters" %}" data-project-filters>{% scope_fields %}
+<form data-filter-manual method="get" class="filter-toolbar" aria-label="{% translate "Work filters" %}" data-project-filters>{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="filter-q">{% translate "Search" %}</label><input id="filter-q" name="q" class="ui-input" value="{{ request.GET.q }}" placeholder="{% translate "Search project item..." %}" type="search">
   </div>
@@ -24,19 +24,19 @@
     <div class="filter-options-body">
       <div class="filter-fields">
         <div class="filter-field">
-          <label class="ui-label" for="filter-owner">{% translate "Owner" %}</label><select id="filter-owner" name="assignee" class="ui-select"><option value="">{% translate "All" %}</option>{% for member in members %}<option value="{{ member.user_id }}"{% if request.GET.assignee == member.user_id|stringformat:'s' %} selected{% endif %}>{{ member.user.get_full_name|default:member.user.username }}</option>{% endfor %}</select>
+          <label class="ui-label" for="filter-owner">{% translate "Owner" %}</label><input type="hidden" name="assignee" value=""><select id="filter-owner" name="assignee" class="ui-select" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for member in members %}{% if request.GET.assignee == member.user_id|stringformat:'s' %}{% filter_option_selected "assignee" member.user_id True as option_selected %}{% else %}{% filter_option_selected "assignee" member.user_id as option_selected %}{% endif %}<option value="{{ member.user_id }}"{% if option_selected %} selected{% endif %}>{{ member.user.get_full_name|default:member.user.username }}</option>{% endfor %}</select>
         </div>
         <div class="filter-field">
-          <label class="ui-label" for="filter-priority">{% translate "Priority" %}</label><select id="filter-priority" name="priority" class="ui-select"><option value="">{% translate "All" %}</option>{% for value,label in priorities %}<option value="{{ value }}"{% if request.GET.priority == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <label class="ui-label" for="filter-priority">{% translate "Priority" %}</label><input type="hidden" name="priority" value=""><select id="filter-priority" name="priority" class="ui-select" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for value,label in priorities %}{% if request.GET.priority == value %}{% filter_option_selected "priority" value True as option_selected %}{% else %}{% filter_option_selected "priority" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </div>
         <div class="filter-field">
           <label class="ui-label" for="filter-due">{% translate "Deadline up to" %}</label><input id="filter-due" name="due" type="date" class="ui-input" value="{{ request.GET.due }}">
         </div>
         <div class="filter-field">
-          <label class="ui-label" for="filter-delivery">{% translate "Group" %}</label><select id="filter-delivery" name="delivery" class="ui-select"><option value="">{% translate "All" %}</option>{% for row in deliveries %}<option value="{{ row.id }}"{% if request.GET.delivery == row.id %} selected{% endif %}>{{ row.title }}</option>{% endfor %}</select>
+          <label class="ui-label" for="filter-delivery">{% translate "Group" %}</label><input type="hidden" name="delivery" value=""><select id="filter-delivery" name="delivery" class="ui-select" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for row in deliveries %}{% if request.GET.delivery == row.id %}{% filter_option_selected "delivery" row.id True as option_selected %}{% else %}{% filter_option_selected "delivery" row.id as option_selected %}{% endif %}<option value="{{ row.id }}"{% if option_selected %} selected{% endif %}>{{ row.title }}</option>{% endfor %}</select>
         </div>
         <div class="filter-field">
-          <label class="ui-label" for="filter-unit">{% translate "Executor unit" %}</label><select id="filter-unit" name="unit" class="ui-select"><option value="">{% translate "All" %}</option>{% for member in members %}{% if member.unit_id %}<option value="{{ member.unit_id }}"{% if request.GET.unit == member.unit_id|stringformat:'s' %} selected{% endif %}>{{ member.unit.code }}</option>{% endif %}{% endfor %}</select>
+          <label class="ui-label" for="filter-unit">{% translate "Executor unit" %}</label><input type="hidden" name="unit" value=""><select id="filter-unit" name="unit" class="ui-select" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for member in members %}{% if member.unit_id %}{% if request.GET.unit == member.unit_id|stringformat:'s' %}{% filter_option_selected "unit" member.unit_id True as option_selected %}{% else %}{% filter_option_selected "unit" member.unit_id as option_selected %}{% endif %}<option value="{{ member.unit_id }}"{% if option_selected %} selected{% endif %}>{{ member.unit.code }}</option>{% endif %}{% endfor %}</select>
         </div>
         <div class="filter-field filter-checkbox">
           <label><input type="checkbox" name="cancelled" value="1"{% if request.GET.cancelled == '1' %} checked{% endif %}> {% translate "Show cancelled" %}</label>
@@ -45,6 +45,7 @@
     </div>
   </details>
   {% if has_workspace_filters %}{% module_link "management:project-workspace" hide %}<a class="filter-clear" href="{% scope_link %}{% url 'management:project-workspace' project.pk tab %}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endmodule_link %}{% endif %}{% if can_create_task %}{% module_link "management:project-task-create" hide %}<a data-task-create class="ui-button ui-button-primary ms-auto" href="{% scope_link %}{% url 'management:project-task-create' project.pk %}{% endscope_link %}">{% if project.is_agile %}{% translate "New task" %}{% else %}{% translate "New project item" %}{% endif %}</a>{% endmodule_link %}{% endif %}
+  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 </div>
 {% endif %}

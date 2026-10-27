@@ -494,6 +494,46 @@
     }
   }
 
+  // Applied alternatives have one removable chip each. Draft edits stay in the picker
+  // until Apply filters is submitted, so the chips continue to describe the shown rows.
+  document.querySelectorAll('form[data-filter-manual]').forEach(form => {
+    const selects = [...form.querySelectorAll('select[data-filter-multiple]')];
+    if (!selects.length) return;
+    let chips = form.nextElementSibling?.matches('.filter-chips') ? form.nextElementSibling : null;
+    if (!chips) {
+      chips = document.createElement('ul');
+      chips.className = 'filter-chips';
+      chips.setAttribute('aria-label', gettext('Active filters'));
+      form.after(chips);
+    }
+    for (const select of selects) {
+      [...chips.querySelectorAll('[data-filter-param]')].filter(chip => chip.dataset.filterParam === select.name).forEach(chip => chip.remove());
+      const label = select.labels?.[0]?.textContent.trim() || select.name;
+      for (const option of select.selectedOptions) {
+        if (!option.value) continue;
+        const chip = document.createElement('li');
+        chip.className = 'ui-chip';
+        chip.dataset.filterParam = select.name;
+        const value = document.createElement('strong');
+        value.textContent = option.textContent.trim();
+        const remove = document.createElement('a');
+        const target = new URL(location.href);
+        target.searchParams.delete(select.name);
+        const rest = [...select.selectedOptions].filter(item => item !== option && item.value);
+        if (!rest.length) target.searchParams.append(select.name, '');
+        for (const item of rest) target.searchParams.append(select.name, item.value);
+        for (const key of [...target.searchParams.keys()]) if (key.startsWith('page') || key.endsWith('_page') || key === 'groups') target.searchParams.delete(key);
+        remove.href = target.pathname + target.search;
+        remove.className = 'ui-chip-remove';
+        remove.textContent = '×';
+        remove.setAttribute('aria-label', `${gettext('Remove')}: ${label}: ${option.textContent.trim()}`);
+        chip.append(`${label}: `, value, remove);
+        chips.append(chip);
+      }
+    }
+    chips.hidden = !chips.children.length;
+  });
+
   const initializedFilters = new WeakSet();
   const initializeFilters = () => document.querySelectorAll(".filter-options").forEach((details) => {
     if (initializedFilters.has(details)) return;
@@ -502,7 +542,7 @@
     const count = details.querySelector("[data-filter-count]");
     const updateCount = () => {
       const selected = Array.from(details.querySelectorAll("input, select"))
-        .filter((control) => control.type !== "hidden" && !control.disabled
+        .filter((control) => control.name && control.type !== "hidden" && !control.disabled
           && (control.type === "checkbox" || control.type === "radio" ? control.checked
             // The first option of a filter select is its default ("All", "Unit and subordinate units").
             : control.type === "select-one" ? control.selectedIndex > 0 : control.value));
@@ -511,19 +551,25 @@
       count.setAttribute("aria-label", interpolate(ngettext("%s filter selected", "%s filters selected", selected.length), [selected.length]));
       summary.title = selected.map((control) => {
         const label = control.labels?.[0]?.textContent.trim() || control.getAttribute("aria-label");
-        const value = control.tagName === "SELECT" ? control.selectedOptions[0].textContent.trim() : control.value;
+        const value = control.tagName === "SELECT" ? Array.from(control.selectedOptions, option => option.textContent.trim()).join(", ") : control.value;
         return control.type === "checkbox" ? label : `${label}: ${value}`;
       }).join(" · ");
     };
+    if (!count || !summary) return;
     updateCount();
     details.addEventListener("change", updateCount);
     details.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && details.open) {
-        event.preventDefault();
-        details.open = false;
-        summary.focus();
+      if (event.key !== "Escape" || !details.open) return;
+      const picker = event.target.closest('[data-field-name]')?.querySelector('select')?.tomselect;
+      event.preventDefault();
+      event.stopPropagation();
+      if (picker?.isOpen) {
+        picker.close();
+        return;
       }
-    });
+      details.open = false;
+      summary.focus();
+    }, {capture: true});
     details.addEventListener("focusout", () => {
       requestAnimationFrame(() => {
         if (!details.contains(document.activeElement)) details.open = false;

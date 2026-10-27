@@ -440,9 +440,9 @@ class ManagementData:
     def filter_ids(self, filters):
         ids = set(self.objects["project"])
         if filters.get("portfolio"):
-            ids &= self.portfolio_projects[filters["portfolio"].pk]
+            ids &= set().union(*(self.portfolio_projects[item.pk] for item in filters["portfolio"]))
         if filters.get("program"):
-            ids &= self.program_projects[filters["program"].pk]
+            ids &= set().union(*(self.program_projects[item.pk] for item in filters["program"]))
         if filters.get("unassigned"):
             ids -= set().union(*self.program_projects.values(), *self.portfolio_projects.values())
         query = filters.get("q", "").casefold()
@@ -462,18 +462,20 @@ class ManagementData:
                 not in f"{obj.code} {obj.title} {obj.description if pk in self.detail_ids else ''}".casefold()
                 and pk not in matched_program_projects
                 or filters.get("unit")
-                and obj.unit_id != filters["unit"].pk
+                and obj.unit_id not in {item.pk for item in filters["unit"]}
                 or filters.get("manager")
-                and obj.manager_id != filters["manager"].pk
+                and obj.manager_id not in {item.pk for item in filters["manager"]}
                 or filters.get("status")
-                and obj.status != filters["status"]
+                and obj.status not in filters["status"]
                 or filters.get("health")
-                and (report or {}).get("health", "NONE") != filters["health"]
-                or filters.get("automatic_health") == "ACTION_REQUIRED"
-                and self.project_metrics[pk]["automatic_health"] not in {"OVERDUE", "ATTENTION"}
+                and (report or {}).get("health", "NONE") not in filters["health"]
                 or filters.get("automatic_health")
-                and filters["automatic_health"] != "ACTION_REQUIRED"
-                and self.project_metrics[pk]["automatic_health"] != filters["automatic_health"]
+                and not any(
+                    self.project_metrics[pk]["automatic_health"] in {"OVERDUE", "ATTENTION"}
+                    if value == "ACTION_REQUIRED"
+                    else self.project_metrics[pk]["automatic_health"] == value
+                    for value in filters["automatic_health"]
+                )
                 or filters.get("start")
                 and obj.planned_end < filters["start"]
                 or filters.get("end")
@@ -653,11 +655,14 @@ def dashboard_data(actor, params, subject=None):
         programs = []
     elif subject and kind_of(subject) == "program":
         programs = [subject]
-    portfolio = subject if subject and kind_of(subject) == "portfolio" else form.cleaned_data.get("portfolio")
-    if portfolio:
-        programs = [p for p in programs if p.pk in data.portfolio_programs[portfolio.pk]]
+    portfolios = (
+        [subject] if subject and kind_of(subject) == "portfolio" else form.cleaned_data.get("portfolio")
+    )
+    if portfolios:
+        program_ids = set().union(*(data.portfolio_programs[item.pk] for item in portfolios))
+        programs = [p for p in programs if p.pk in program_ids]
     if form.cleaned_data.get("program"):
-        programs = [p for p in programs if p.pk == form.cleaned_data["program"].pk]
+        programs = [p for p in programs if p.pk in {item.pk for item in form.cleaned_data["program"]}]
     if form.cleaned_data.get("unassigned"):
         programs = []
     has_project_filter = any(

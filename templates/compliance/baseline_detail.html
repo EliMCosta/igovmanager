@@ -134,7 +134,7 @@
   {% endif %}
 </div>
 {% endif %}
-<form class="filter-toolbar mb-4" method="get">{% scope_fields %}
+<form data-filter-manual class="filter-toolbar mb-4" method="get">{% scope_fields %}
 <div class="input-group">
   <input class="ui-input" name="q" value="{{ query }}" placeholder="{% translate "Code or title" %}" aria-label="{% translate "Code or title" %}"><button class="ui-button ui-button-secondary" title="{% translate "Search" %}" aria-label="{% translate "Search" %}">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
 </div>

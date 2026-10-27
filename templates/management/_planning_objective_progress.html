@@ -1,0 +1,14 @@
+{% load i18n %}
+<div data-objective-progress>
+  {{ values|json_script:"objective-progress-values" }}
+  <div role="status" aria-live="polite" aria-atomic="true">
+    <p data-progress-choose{% if selected %} hidden{% endif %}>{% translate "Select an objective to see its calculated progress." %}</p>
+    <div data-progress-available{% if computed is None %} hidden{% endif %}>
+      <p><strong>{% translate "Calculated progress:" %} <span data-progress-value>{{ computed|default_if_none:"" }}</span>%</strong></p>
+      <p>{% translate "Average progress of the objective's key results at the end of this monitoring period, rounded to a whole percentage. Key results without an approved measurement count as zero when at least one result has a measurement." %}</p>
+      <p data-progress-difference{% if difference is None %} hidden{% endif %}>{% translate "Difference from calculated progress (percentage points):" %} <strong data-progress-delta>{{ difference|default_if_none:"" }}</strong>.</p>
+      <p data-progress-reason{% if not requires_reason %} hidden{% endif %}><strong>{% translate "Explain this difference in the justification below." %}</strong></p>
+    </div>
+    <p data-progress-unavailable{% if not selected or computed is not None %} hidden{% endif %}>{% translate "Calculated progress is unavailable: no approved key result measurement is available for this objective in this period. Report the progress achieved; no deviation justification is required." %}</p>
+  </div>
+</div>

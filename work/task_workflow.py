@@ -37,6 +37,7 @@ def default_task_workflow():
             for source in STATUSES
         },
         **dict.fromkeys(RESTRICTIONS, False),
+        "require_checklist": True,
     }
 
 
@@ -214,7 +215,8 @@ def evaluate_project_transition(
             else task.checklist.filter(completed_at__isnull=True, not_applicable_reason="").exists()
         )
         if incomplete:
-            restriction("require_checklist", str(CHECKLIST_PENDING))
+            # Mandatory even for existing projects whose stored policy only warned.
+            raise ValidationError(CHECKLIST_PENDING)
         if task.structure_type == TaskStructure.MILESTONE and not task.acceptance_criteria.strip():
             restriction(
                 "require_milestone_criteria", gettext("Register the accept criteria for the milestone.")

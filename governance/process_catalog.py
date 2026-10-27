@@ -1,5 +1,6 @@
 """Read-only platform processes displayed alongside the organizational catalog."""
 
+from core.list_filters import filter_values
 from governance import process_reference as reference
 
 
@@ -7,10 +8,16 @@ def platform_process_groups(params, *, lifecycle, focus, invalid=False):
     # Organizational ownership/review metadata does not apply to platform definitions.
     if (
         invalid
-        or params.get("origin") == "organization"
-        or lifecycle not in {"", "ACTIVE"}
-        or focus not in {"", "active"}
-        or params.get("classification_level", "").strip() not in {"", "PROCESS"}
+        or filter_values(params, "origin") == ["organization"]
+        or (
+            filter_values(params, "lifecycle", lifecycle)
+            and "ACTIVE" not in filter_values(params, "lifecycle", lifecycle)
+        )
+        or (filter_values(params, "focus", focus) and "active" not in filter_values(params, "focus", focus))
+        or (
+            filter_values(params, "classification_level")
+            and "PROCESS" not in filter_values(params, "classification_level")
+        )
         or params.get("parent", "").strip()
         or params.get("owner", "").strip()
     ):

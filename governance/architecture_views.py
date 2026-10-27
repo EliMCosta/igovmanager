@@ -13,7 +13,13 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 
-from core.list_filters import PAGE_SIZE, choice_filter, list_filter_context, search_filter
+from core.list_filters import (
+    PAGE_SIZE,
+    choice_filter,
+    filter_values,
+    list_filter_context,
+    search_filter,
+)
 from core.localization import display_value
 from core.models import OrganizationUnit
 from core.navigation import navigation_read_required
@@ -188,7 +194,9 @@ def workspace(request, kind="elements"):
     domain = request.GET.get("domain", "") if kind == "elements" else ""
     pending = request.GET.get("pending", "") if kind in {"elements", "relations"} else ""
     if domain:
-        rows = rows.filter(kind=domain)
+        rows = rows.filter(
+            kind__in=filter_values(request.GET, "domain", allowed=m.ArchitectureElement.Kind.values)
+        )
     if pending:
         rows = rows.filter(
             pk__in=[row.pk for row in service.with_definitions(rows) if not service.is_current(row)]

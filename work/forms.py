@@ -1189,11 +1189,13 @@ class ProjectTaskWorkflowForm(forms.Form):
             gettext_lazy("Require acceptance criteria to finish milestones"),
         ]
         for name, label in zip(RESTRICTIONS, labels, strict=True):
+            mandatory = name == "require_checklist"
             self.fields[name] = forms.BooleanField(
                 required=False,
                 label=label,
-                initial=project.task_workflow[name],
-                widget=forms.CheckboxInput(attrs={"data-workflow-default": "false"}),
+                initial=True if mandatory else project.task_workflow[name],
+                disabled=mandatory,
+                widget=forms.CheckboxInput(attrs={"data-workflow-default": str(defaults[name]).lower()}),
             )
         self.restrictions = [self[name] for name in RESTRICTIONS]
         self.status_labels = [TaskStatus(status).label for status in STATUSES]

@@ -93,7 +93,8 @@ def test_status_tabs_preserve_filters_reset_pages_and_clear_secondary_filters(cl
     planned = next(tab for tab in response.context["status_filter_tabs"] if tab["value"] == Lifecycle.PLANNED)
     assert "q=network" in planned["url"]
     assert "page=" not in planned["url"]
-    assert response.context["status_filter_clear_url"].endswith("?lifecycle=ACTIVE")
+    assert "lifecycle=ACTIVE" in response.context["status_filter_clear_url"]
+    assert "scope_unit=" in response.context["status_filter_clear_url"]
 
 
 @pytest.mark.parametrize(

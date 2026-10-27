@@ -105,24 +105,24 @@ class ReportForm(forms.ModelForm):
 
 class FilterForm(forms.Form):
     q = forms.CharField(label=gettext_lazy("Search code or name"), required=False)
-    portfolio = forms.ModelChoiceField(
+    portfolio = forms.ModelMultipleChoiceField(
         label=gettext_lazy("Portfolio"), queryset=ManagementPortfolio.objects.none(), required=False
     )
-    program = forms.ModelChoiceField(
+    program = forms.ModelMultipleChoiceField(
         label=gettext_lazy("Program"), queryset=Program.objects.none(), required=False
     )
-    unit = forms.ModelChoiceField(
+    unit = forms.ModelMultipleChoiceField(
         label=gettext_lazy("Unit"), queryset=OrganizationUnit.objects.all(), required=False
     )
-    manager = forms.ModelChoiceField(
+    manager = forms.ModelMultipleChoiceField(
         label=gettext_lazy("Owner"), queryset=get_user_model().objects.none(), required=False
     )
-    status = forms.ChoiceField(
+    status = forms.MultipleChoiceField(
         label=gettext_lazy("Status"),
         choices=[("", gettext_lazy("All")), *ProjectStatus.choices],
         required=False,
     )
-    health = forms.ChoiceField(
+    health = forms.MultipleChoiceField(
         label=gettext_lazy("Assessment of the manager"),
         choices=[
             ("", gettext_lazy("All")),
@@ -131,7 +131,7 @@ class FilterForm(forms.Form):
         ],
         required=False,
     )
-    automatic_health = forms.ChoiceField(
+    automatic_health = forms.MultipleChoiceField(
         label=gettext_lazy("Automatic signals"),
         choices=[
             ("", gettext_lazy("All")),
@@ -151,7 +151,24 @@ class FilterForm(forms.Form):
     unassigned = forms.BooleanField(label=gettext_lazy("Only projects without grouping"), required=False)
 
     def __init__(self, *args, actor, **kwargs):
+        from core.list_filters import filter_values, query_params
+
+        if args and args[0] is not None:
+            args = (query_params(args[0]), *args[1:])
         super().__init__(*args, **kwargs)
+        if self.is_bound:
+            self.data = self.data.copy()
+            for name, field in self.fields.items():
+                if isinstance(field, (forms.MultipleChoiceField, forms.ModelMultipleChoiceField)):
+                    self.data.setlist(name, filter_values(self.data, name))
+
+        for field in self.fields.values():
+            if isinstance(field, (forms.MultipleChoiceField, forms.ModelMultipleChoiceField)):
+                if isinstance(field, forms.MultipleChoiceField):
+                    field.choices = [(value, label) for value, label in field.choices if value != ""]
+                field.widget.attrs.update(
+                    {"class": "ui-select", "data-filter-multiple": "", "data-placeholder": gettext("All")}
+                )
         self.fields["portfolio"].queryset = visible(actor, "portfolio")
         self.fields["program"].queryset = visible(actor, "program")
         self.fields["manager"].queryset = get_user_model().objects.filter(

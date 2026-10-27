@@ -19,7 +19,14 @@ from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
-from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
+from core.list_filters import (
+    apply_sort,
+    choice_filter,
+    filter_field,
+    filter_options,
+    list_filter_context,
+    search_filter,
+)
 from core.models import CapabilityCode
 from core.navigation import navigation_read_required
 from core.permissions import (
@@ -100,10 +107,19 @@ def change_list(request: HttpRequest) -> HttpResponse:
             | Q(unit__code__icontains=query)
             | Q(unit__name__icontains=query)
         )
-    if status:
-        queryset = queryset.filter(status=status)
-    if focus == "action-required":
-        queryset = queryset.filter(status=ChangeStatus.ASSESSED)
+
+    queryset = filter_field(
+        queryset, request.GET, "status", "status", default=status, allowed={"", *ChangeStatus.values}
+    )
+
+    def _filter_focus(queryset, focus):
+        if focus == "action-required":
+            queryset = queryset.filter(status=ChangeStatus.ASSESSED)
+        return queryset
+
+    queryset = filter_options(
+        queryset, request.GET, "focus", focus, _filter_focus, allowed={"", "action-required"}
+    )
     queryset = apply_sort(queryset, request, CHANGE_SORT_FIELDS)
     page = _page(request, queryset)
     focus_label = gettext("changes awaiting decision") if focus else None

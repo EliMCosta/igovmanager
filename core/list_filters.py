@@ -3,10 +3,96 @@ from __future__ import annotations
 from collections.abc import Iterable
 from urllib.parse import urlencode
 
+from django.db.models import Q, QuerySet
 from django.utils.translation import gettext
 
 # Rows per page on every management list, so paging feels the same everywhere.
 PAGE_SIZE = 30
+
+
+def filter_snapshot(params, keys):
+    """Persist repeated choices while keeping historical single-value snapshots readable."""
+    params = query_params(params)
+    result = {}
+    for key in keys:
+        if key not in params:
+            continue
+        values = filter_values(params, key)
+        result[key] = values if len(values) > 1 else (values[0] if values else "")
+    return result
+
+
+def query_params(params):
+    """Restore a query dictionary from JSON filter snapshots without flattening arrays."""
+    from django.http import QueryDict
+
+    if isinstance(params, QueryDict):
+        return params
+    query = QueryDict(mutable=True)
+    for key, value in (params or {}).items():
+        query.setlist(
+            key, [str(item) for item in value] if isinstance(value, (list, tuple)) else [str(value)]
+        )
+    return query
+
+
+def filter_values(params, name, default="", *, allowed=None):
+    """Read repeated query parameters or persisted scalar/list values, in stable order."""
+    if name not in params:
+        raw = default
+    else:
+        raw = params.getlist(name) if hasattr(params, "getlist") else params[name]
+    if not isinstance(raw, (list, tuple, set)):
+        raw = [raw]
+    values = list(
+        dict.fromkeys(str(value).strip() for value in raw if value is not None and str(value).strip())
+    )
+    if allowed is not None:
+        valid = {str(value) for value in allowed}
+        values = [value for value in values if value in valid]
+    return values
+
+
+def filter_field(records, params, name, field, *, default="", allowed=None, true_value=None):
+    """Use one IN predicate for direct fields, including two-valued boolean filters."""
+    values = filter_values(params, name, default, allowed=allowed)
+    if not values:
+        return records
+    if true_value is not None:
+        values = list(dict.fromkeys(value == true_value for value in values))
+    return records.filter(**{f"{field}__in": values})
+
+
+def filter_options(records, params, name, selected, predicate, *, allowed=None):
+    """Apply alternatives to the same authorized input, then intersect subsequent fields.
+
+    Existing scalar predicates can contain annotations, exclusions and computed sets.
+    A PK subquery preserves those semantics without multiplying rows or executing a
+    database query per option. In-memory lists keep their input order as well.
+    """
+    values = filter_values(params, name, selected, allowed=allowed)
+    if not values:
+        return predicate(records, "")
+    if len(values) == 1:
+        return predicate(records, values[0])
+    if isinstance(records, tuple) and all(isinstance(part, QuerySet) for part in records):
+        branches = [predicate(records, value) for value in values]
+        result = []
+        for index, source in enumerate(records):
+            condition = Q(pk__in=[])
+            for branch in branches:
+                condition |= Q(pk__in=branch[index].order_by().values("pk"))
+            result.append(source.filter(condition))
+        return tuple(result)
+    if isinstance(records, QuerySet):
+        condition = Q(pk__in=[])
+        for value in values:
+            branch = predicate(records.all(), value)
+            condition |= Q(pk__in=branch.order_by().values("pk"))
+        return records.filter(condition)
+    source = list(records)
+    selected_ids = {id(item) for value in values for item in predicate(list(source), value)}
+    return [item for item in source if id(item) in selected_ids]
 
 
 def search_filter(
@@ -42,13 +128,16 @@ def date_filter(name: str, label: str, value: str) -> dict:
 def choice_filter(
     name: str,
     label: str,
-    value: str,
+    value: str | list[str],
     choices: Iterable[tuple[object, object]],
     *,
     empty_label: str | None = None,
     wide: bool = False,
+    multiple: bool = True,
 ) -> dict:
     return {
+        "multiple": multiple,
+        "values": filter_values({"value": value}, "value"),
         "type": "select",
         "name": name,
         "id": f"list-filter-{name}",
@@ -119,30 +208,45 @@ def status_tabs_context(
     """Build canonical status tabs while preserving unrelated query filters."""
     choices = [(str(value), str(label)) for value, label in choices]
     values = {value for value, _ in choices}
-    raw_value = params.get(parameter) if parameter in params else default
-    invalid = raw_value not in {"", *values}
-    selected = None if invalid else raw_value
+    raw_values = filter_values(params, parameter, default)
+    invalid = any(value not in values for value in raw_values)
+    selected = None if invalid else (raw_values[-1] if raw_values else "")
 
     ordered = sorted(choices, key=lambda choice: choice[0] != default)
     ordered.append(("", all_label or gettext("All")))
     tabs = []
     for value, label in ordered:
         query = params.copy()
-        query.pop("page", None)
+        for key in list(query):
+            if key.startswith("page") or key.endswith("_page") or key == "groups":
+                query.pop(key, None)
         query[parameter] = value
         for conflict_parameter, requirements in (conflicts or {}).items():
-            conflict_value = query.get(conflict_parameter, "")
-            required_status = requirements.get(conflict_value)
-            if required_status is not None and required_status != value:
-                query.pop(conflict_parameter, None)
+            conflict_values = filter_values(query, conflict_parameter)
+            compatible = [item for item in conflict_values if requirements.get(item) in {None, value}]
+            if compatible != conflict_values:
+                if compatible:
+                    query.setlist(conflict_parameter, compatible)
+                else:
+                    query.pop(conflict_parameter, None)
         tabs.append(
-            {"value": value, "label": label, "url": f"?{query.urlencode()}", "active": value == selected}
+            {
+                "value": value,
+                "label": label,
+                "url": f"?{query.urlencode()}",
+                "active": not invalid and ((not raw_values and value == "") or raw_values == [value]),
+            }
         )
 
-    clear_query = {parameter: selected if selected is not None else default}
+    clear_query = {parameter: default}
+    for key in params:
+        if key.startswith("scope_") or key in {"view", "tab", "personal_unit", "personal_mode"}:
+            clear_query[key] = params.get(key)
     clear_filter_url = f"{clear_url}?{urlencode(clear_query)}"
     return {
         "status_filter_parameter": parameter,
+        "status_filter_choices": choices,
+        "status_filter_values": raw_values,
         "status_filter_selected": selected,
         "status_filter_invalid": invalid,
         "status_filter_tabs": tabs,

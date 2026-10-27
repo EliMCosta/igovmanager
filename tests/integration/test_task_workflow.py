@@ -57,24 +57,145 @@ def test_execution_is_preserved_and_reasons_required(project_setup):
     assert execution_start(Task.objects.get(pk=task.pk)) == started
 
 
-@pytest.mark.parametrize("restriction", ["require_checklist", "require_milestone_criteria"])
-def test_optional_completion_rules(project_setup, restriction):
+def test_optional_milestone_completion_rule(project_setup):
+    restriction = "require_milestone_criteria"
     actor, project = project_setup
     task = task_for(
         actor,
         project,
         "Rule",
-        structure_type="MILESTONE" if restriction.endswith("criteria") else "ACTIVITY",
+        structure_type="MILESTONE",
         due_date=timezone.localdate(),
     )
-    if restriction == "require_checklist":
-        task.checklist.create(title="Pending", position=1)
     result = transition_task(actor=actor, task=task, target_status="DONE")
     assert result.transition_warnings
     transition_task(actor=actor, task=result, target_status="TODO", justification="Reopen")
     policy(actor, project, **{restriction: True})
     with pytest.raises(ValidationError):
         transition_task(actor=actor, task=task, target_status="DONE")
+
+
+@pytest.mark.parametrize("required", [False, True])
+@pytest.mark.parametrize("entry", ["service", "authorized", "card", "board", "html", "api", "gantt"])
+def test_checklist_is_mandatory_at_every_entry(project_setup, client, required, entry):
+    from work.board_views import move_task
+    from work.gantt_services import apply_gantt, editor_data, simulate_gantt
+    from work.services import toggle_checklist_item
+
+    actor, project = project_setup
+    policy(actor, project, require_checklist=required)
+    task = task_for(actor, project, "Checklist required")
+    item = task.checklist.create(title="Validate result", position=1)
+    activity_count = task.activities.count()
+    client.force_login(actor)
+
+    def attempt():
+        task.refresh_from_db()
+        if entry in {"service", "authorized"}:
+            return transition_task(
+                actor=actor, task=task, target_status="DONE", authorized=entry == "authorized"
+            )
+        if entry in {"card", "board"}:
+            return (move_card if entry == "card" else move_task)(
+                actor=actor, task=task, version=task.updated_at.isoformat(), target_status="DONE"
+            )
+        if entry == "html":
+            return client.post(
+                reverse("management:task-transition", args=[task.pk, "transition"]),
+                {"target_status": "DONE"},
+                follow=True,
+            )
+        if entry == "api":
+            return client.post(
+                f"/api/v1/tasks/{task.pk}/transition/",
+                {"target_status": "DONE"},
+                content_type="application/json",
+            )
+        return simulate_gantt(
+            actor=actor,
+            project=project,
+            version=editor_data(actor=actor, project=project)["version"],
+            operations=[{"type": "transition", "ref": str(task.pk), "target_status": "DONE"}],
+        )
+
+    if entry in {"service", "authorized", "card", "board"}:
+        with pytest.raises(ValidationError, match="Complete all items in the checklist"):
+            attempt()
+    else:
+        result = attempt()
+        if entry == "api":
+            assert result.status_code == 400, result.content
+            assert "Complete all items in the checklist." in str(result.json())
+        elif entry == "gantt":
+            assert result["conflicts"] and not result["token"]
+        else:
+            assert [(m.level_tag, str(m)) for m in result.context["messages"]] == [
+                ("error", "Complete all items in the checklist.")
+            ]
+    task.refresh_from_db()
+    assert task.status == "TODO" and task.closed_at is None
+    assert task.activities.count() == activity_count
+
+    toggle_checklist_item(actor=actor, item=item)
+    result = attempt()
+    if entry == "api":
+        assert result.status_code == 200, result.content
+        assert not result.json()["warnings"]
+    elif entry == "gantt":
+        assert result["token"] and not result["conflicts"]
+        apply_gantt(actor=actor, project=project, token=result["token"])
+    task.refresh_from_db()
+    assert task.status == "DONE" and task.closed_at is not None
+    assert task.activities.filter(event_type="STATUS_CHANGED").count() == 1
+
+
+@pytest.mark.parametrize("with_project", [False, True])
+@pytest.mark.parametrize("resolution", ["pending", "completed", "not_applicable", "empty"])
+def test_checklist_completion_options_and_valid_resolutions(project_setup, with_project, resolution):
+    from work.services import set_checklist_item_not_applicable, toggle_checklist_item
+    from work.task_workflow import transition_options
+
+    actor, project = project_setup
+    policy(actor, project, require_checklist=False)
+    task = task_for(actor, project if with_project else None, "Checklist resolutions")
+    if resolution != "empty":
+        item = task.checklist.create(title="Check result", position=1)
+        if resolution == "completed":
+            toggle_checklist_item(actor=actor, item=item)
+        elif resolution == "not_applicable":
+            set_checklist_item_not_applicable(
+                actor=actor, item=item, not_applicable=True, reason="Outside this task's scope"
+            )
+    # Exercise the same prefetched checklist used to display transitions in task views.
+    task = Task.objects.prefetch_related("checklist").get(pk=task.pk)
+    option = next(o for o in transition_options(actor, task) if o["target_status"] == "DONE")
+    assert option["allowed"] == (resolution != "pending")
+    if resolution == "pending":
+        assert option["reason"] == "Complete all items in the checklist."
+        with pytest.raises(ValidationError, match="Complete all items in the checklist"):
+            transition_task(actor=actor, task=task, action="done")
+    else:
+        assert transition_task(actor=actor, task=task, action="done").status == "DONE"
+
+
+def test_checklist_requirement_cannot_be_disabled_in_project_form(project_setup, client):
+    from work.forms import ProjectTaskWorkflowForm
+
+    actor, project = project_setup
+    policy(actor, project, require_checklist=False)
+    project.refresh_from_db()
+    form = ProjectTaskWorkflowForm(project=project)
+    assert form.fields["require_checklist"].disabled
+    assert form["require_checklist"].value() is True
+    data = {name: form[name].value() for name in form.fields}
+    data["require_checklist"] = False
+    bound = ProjectTaskWorkflowForm(data=data, project=project)
+    assert bound.is_valid(), bound.errors
+    assert bound.cleaned_data["task_workflow"]["require_checklist"] is True
+    client.force_login(actor)
+    response = client.get(reverse("management:project-edit", args=[project.pk]))
+    assert response.status_code == 200
+    assert response.context["workflow_form"]["require_checklist"].value() is True
 
 
 @pytest.mark.parametrize(
@@ -443,7 +564,7 @@ def test_unrelated_project_update_preserves_workflow(project_setup, client):
 
 
 @pytest.mark.locale("en")
-def test_completing_with_warnings_shows_one_warning_and_no_success(project_setup, client):
+def test_pending_checklist_shows_error_and_preserves_task(project_setup, client):
     actor, project = project_setup
     task = task_for(actor, project, "Checklist pending", due_date=timezone.localdate())
     task.checklist.create(title="Pending", position=1)
@@ -456,4 +577,8 @@ def test_completing_with_warnings_shows_one_warning_and_no_success(project_setup
     )
 
     shown = [(message.level_tag, str(message)) for message in response.context["messages"]]
-    assert shown == [("warning", "Completed with a warning: Checklist items remain pending.")]
+    assert shown == [("error", "Complete all items in the checklist.")]
+    task.refresh_from_db()
+    assert task.status == "TODO"
+    assert task.closed_at is None
+    assert not task.activities.filter(event_type="STATUS_CHANGED").exists()

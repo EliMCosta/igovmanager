@@ -19,7 +19,14 @@ from django.views.decorators.http import require_POST
 from compliance.models import (
     ProgramControl,
 )
-from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
+from core.list_filters import (
+    apply_sort,
+    choice_filter,
+    filter_field,
+    filter_options,
+    list_filter_context,
+    search_filter,
+)
 from core.models import (
     CapabilityCode,
     OrganizationUnit,
@@ -234,16 +241,32 @@ def objective_list(request: HttpRequest) -> HttpResponse:
                 ]
             ).casefold()
         ]
-    if focus in {"current", "open", "attention"}:
-        items = [item for item in items if item.definition_state == "CURRENT"]
-    if focus in {"open", "attention"}:
-        items = [
-            item for item in items if item.status not in {ObjectiveStatus.ACHIEVED, ObjectiveStatus.CANCELLED}
-        ]
-    if focus == "attention":
-        items = [item for item in items if item.status == ObjectiveStatus.AT_RISK or item.is_overdue]
-    if status:
-        items = [item for item in items if item.status == status]
+
+    def _filter_focus(items, focus):
+        if focus in {"current", "open", "attention"}:
+            items = [item for item in items if item.definition_state == "CURRENT"]
+        if focus in {"open", "attention"}:
+            items = [
+                item
+                for item in items
+                if item.status not in {ObjectiveStatus.ACHIEVED, ObjectiveStatus.CANCELLED}
+            ]
+        if focus == "attention":
+            items = [item for item in items if item.status == ObjectiveStatus.AT_RISK or item.is_overdue]
+        return items
+
+    items = filter_options(
+        items, request.GET, "focus", focus, _filter_focus, allowed={"", "current", "open", "attention"}
+    )
+
+    def _filter_status(items, status):
+        if status:
+            items = [item for item in items if item.status == status]
+        return items
+
+    items = filter_options(
+        items, request.GET, "status", status, _filter_status, allowed={"", *ObjectiveStatus.values}
+    )
     sort = request.GET.get("sort", "")
     if sort_key := OBJECTIVE_SORT_KEYS.get(sort.removeprefix("-")):
         items = sorted(items, key=sort_key, reverse=sort.startswith("-"))
@@ -372,12 +395,21 @@ def decision_list(request: HttpRequest) -> HttpResponse:
             | Q(owner__last_name__icontains=query)
             | Q(owner__username__icontains=query)
         )
-    if status:
-        queryset = queryset.filter(status=status)
-    if focus in {"open", "overdue"}:
-        queryset = queryset.exclude(status__in=[DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED])
-        if focus == "overdue":
-            queryset = queryset.filter(due_date__lt=timezone.localdate())
+
+    queryset = filter_field(
+        queryset, request.GET, "status", "status", default=status, allowed={"", *DecisionStatus.values}
+    )
+
+    def _filter_focus(queryset, focus):
+        if focus in {"open", "overdue"}:
+            queryset = queryset.exclude(status__in=[DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED])
+            if focus == "overdue":
+                queryset = queryset.filter(due_date__lt=timezone.localdate())
+        return queryset
+
+    queryset = filter_options(
+        queryset, request.GET, "focus", focus, _filter_focus, allowed={"", "open", "overdue"}
+    )
     queryset = apply_sort(queryset, request, DECISION_SORT_FIELDS)
     page = _page(request, queryset)
     for item in page:

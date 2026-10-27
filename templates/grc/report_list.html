@@ -12,7 +12,7 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
+<form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="report-search">{% translate "Consignee, unit or program" %}</label><input id="report-search" name="q" type="search" value="{{ query }}" class="ui-input" placeholder="{% translate "Consignee, unit or program" %}">
   </div>
@@ -21,12 +21,13 @@
     <div class="filter-options-body">
       <div class="filter-fields">
         <div class="filter-field">
-          <label class="ui-label" for="report-state">{% translate "Status" %}</label><select id="report-state" name="state" class="ui-select"><option value="">{% translate "All" %}</option>{% for value,label in states %}<option value="{{ value }}"{% if state == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <label class="ui-label" for="report-state">{% translate "Status" %}</label><input type="hidden" name="state" value=""><select id="report-state" name="state" class="ui-select" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for value,label in states %}{% if state == value %}{% filter_option_selected "state" value True as option_selected %}{% else %}{% filter_option_selected "state" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </div>
       </div>
     </div>
   </details>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 {% if can_prepare %}<details class="panel mb-4">
   <summary>{% translate "Reporting templates" %}</summary>

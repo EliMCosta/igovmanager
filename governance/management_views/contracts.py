@@ -3,7 +3,6 @@ from __future__ import annotations
 import re
 from datetime import date, timedelta
 from decimal import Decimal
-from uuid import UUID
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -30,6 +29,7 @@ from core.forms import person_label
 from core.list_filters import (
     apply_sort,
     choice_filter,
+    filter_values,
     list_filter_context,
     search_filter,
 )
@@ -954,21 +954,24 @@ def contract_review_list(request: HttpRequest) -> HttpResponse:
 
     if mine:
         reviews = reviews.filter(Q(prepared_by=request.user) | Q(reviewer=request.user))
-    if selected_state in MeasurementState.values:
-        reviews = reviews.filter(state=selected_state)
+    if filter_values(request.GET, "state", allowed=MeasurementState.values):
+        reviews = reviews.filter(
+            state__in=filter_values(request.GET, "state", allowed=MeasurementState.values)
+        )
     else:
         selected_state = ""
-    if selected_unit in visible_unit_ids:
-        reviews = reviews.filter(contract__unit_id=selected_unit)
+    if filter_values(request.GET, "unit", allowed=visible_unit_ids):
+        reviews = reviews.filter(
+            contract__unit_id__in=filter_values(request.GET, "unit", allowed=visible_unit_ids)
+        )
     else:
         selected_unit = ""
-    try:
-        selected_contract_uuid = UUID(selected_contract) if selected_contract else None
-    except ValueError:
-        selected_contract_uuid = None
-        selected_contract = ""
-    if selected_contract_uuid and visible_contracts.filter(pk=selected_contract_uuid).exists():
-        reviews = reviews.filter(contract_id=selected_contract_uuid)
+    selected_contracts = filter_values(
+        request.GET, "contract", allowed=(str(pk) for pk in visible_contracts.values_list("pk", flat=True))
+    )
+    if selected_contracts:
+        reviews = reviews.filter(contract_id__in=selected_contracts)
+        selected_contract = selected_contracts[-1]
     else:
         selected_contract = ""
     month_match = re.fullmatch(r"(\d{4})-(\d{2})", selected_month)

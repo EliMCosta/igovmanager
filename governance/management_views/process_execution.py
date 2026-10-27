@@ -21,7 +21,7 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import choice_filter, filter_options, filter_values, list_filter_context, search_filter
 from core.models import CapabilityCode
 from core.navigation import can_read_navigation
 from core.permissions import authorized_queryset, has_action_capability
@@ -180,10 +180,18 @@ def _engine_scope(request, key, queryset):
         for code in sorted(set(instances.exclude(context="").values_list("context", flat=True)))
     ]
     values = {}
-    if (project := request.GET.get("project", "")) in dict(projects):
-        instances, values["project"] = instances.filter(project_id=project), project
-    if (context := request.GET.get("context", "")) in dict(contexts):
-        instances, values["context"] = instances.filter(context=context), context
+    if selected_projects := filter_values(request.GET, "project", allowed=dict(projects)):
+        project = selected_projects[-1]
+        instances, values["project"] = (
+            instances.filter(project_id__in=filter_values(request.GET, "project", allowed=dict(projects))),
+            project,
+        )
+    if selected_contexts := filter_values(request.GET, "context", allowed=dict(contexts)):
+        context = selected_contexts[-1]
+        instances, values["context"] = (
+            instances.filter(context__in=filter_values(request.GET, "context", allowed=dict(contexts))),
+            context,
+        )
     if values:
         queryset = _executions_of(queryset, instances)
     open_runs = instances.filter(state__in=OPEN_STATES)
@@ -194,7 +202,14 @@ def _engine_scope(request, key, queryset):
         reverse("management:process-instance-list")
         + "?"
         + urlencode(
-            {"process": key.removeprefix(monitoring.EXECUTABLE), "incident": "open", "test": "real"} | values
+            {"process": key.removeprefix(monitoring.EXECUTABLE), "incident": "open", "test": "real"}
+            | {
+                name: filter_values(
+                    request.GET, name, allowed=dict(projects if name == "project" else contexts)
+                )
+                for name in values
+            },
+            doseq=True,
         )
     )
     return queryset, {
@@ -264,15 +279,18 @@ def overview_data(request) -> dict:
         )
     categories = {row["category"]["key"]: row["category"]["name"] for row in rows}
     filters = {
-        "category": request.GET.get("category", "") if request.GET.get("category") in categories else "",
-        "health": request.GET.get("health", "") if request.GET.get("health") in HEALTH else "",
+        "category": (filter_values(request.GET, "category", allowed=categories) or [""])[-1],
+        "health": (filter_values(request.GET, "health", allowed=HEALTH) or [""])[-1],
         "mine": request.GET.get("mine") == "1",
     }
     shown = [
         row
         for row in rows
-        if (not filters["category"] or row["category"]["key"] == filters["category"])
-        and (not filters["health"] or row["health"] == filters["health"])
+        if (
+            not filters["category"]
+            or row["category"]["key"] in filter_values(request.GET, "category", allowed=categories)
+        )
+        and (not filters["health"] or row["health"] in filter_values(request.GET, "health", allowed=HEALTH))
         and (not filters["mine"] or row["mine"])
     ]
     grouped = {}
@@ -569,24 +587,41 @@ def execution_list_data(request, key) -> dict:
     targets = set(found["activities"])
     waiting = {activity: name for activity, name in names.items() if activity in targets}
     filters = {}
-    if (state := request.GET.get("state", "")) in FILTER_STATES:
-        queryset, filters["state"] = queryset.filter(state=state), state
-    if (activity := request.GET.get("activity", "")) in waiting:
+    if selected_states := filter_values(request.GET, "state", allowed=FILTER_STATES):
+        state = selected_states[-1]
+        queryset, filters["state"] = (
+            queryset.filter(state__in=filter_values(request.GET, "state", allowed=FILTER_STATES)),
+            state,
+        )
+    if selected_activities := filter_values(request.GET, "activity", allowed=waiting):
+        activity = selected_activities[-1]
         queryset = queryset.filter(
-            state=ExecutionState.RUNNING, occurrences__activity=activity, occurrences__exited_at__isnull=True
+            state=ExecutionState.RUNNING,
+            occurrences__activity__in=filter_values(request.GET, "activity", allowed=waiting),
+            occurrences__exited_at__isnull=True,
         ).distinct()
         filters["activity"] = activity
-    if request.GET.get("coverage") in ExecutionCoverage.values:
+    if filter_values(request.GET, "coverage", allowed=ExecutionCoverage.values):
         queryset, filters["coverage"] = (
-            queryset.filter(coverage=request.GET["coverage"]),
+            queryset.filter(
+                coverage__in=filter_values(request.GET, "coverage", allowed=ExecutionCoverage.values)
+            ),
             request.GET["coverage"],
         )
-    if request.GET.get("attention") == "divergent":
-        queryset, filters["attention"] = queryset.exclude(divergence=""), "divergent"
-    elif request.GET.get("attention") == "rework":
-        queryset, filters["attention"] = queryset.filter(rework_count__gt=0), "rework"
-    elif request.GET.get("attention") == "overdue":
-        queryset, filters["attention"] = monitoring.overdue(queryset, monitoring.targets(key)), "overdue"
+
+    def filter_attention(rows, value):
+        if value == "divergent":
+            return rows.exclude(divergence="")
+        if value == "rework":
+            return rows.filter(rework_count__gt=0)
+        if value == "overdue":
+            return monitoring.overdue(rows, monitoring.targets(key))
+        return rows
+
+    queryset = filter_options(
+        queryset, request.GET, "attention", "", filter_attention, allowed=("divergent", "rework", "overdue")
+    )
+    filters["attention"] = request.GET.get("attention", "")
     if q := request.GET.get("q", "").strip():
         queryset, filters["q"] = queryset.filter(subject_label__icontains=q), q
     measure = request.GET.get("measure", "")

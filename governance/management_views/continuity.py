@@ -15,7 +15,14 @@ from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
-from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
+from core.list_filters import (
+    apply_sort,
+    choice_filter,
+    filter_field,
+    filter_options,
+    list_filter_context,
+    search_filter,
+)
 from core.localization import localized_date
 from core.models import CapabilityCode
 from core.navigation import navigation_read_required
@@ -97,16 +104,25 @@ def continuity_list(request: HttpRequest) -> HttpResponse:
             | Q(strategy__label__icontains=query)
             | Q(unit__code__icontains=query)
         )
-    if status:
-        queryset = queryset.filter(status=status)
-    if focus in {"active", "overdue"}:
-        queryset = queryset.filter(
-            status__in=[ContinuityPlanStatus.APPROVED, ContinuityPlanStatus.REVIEW_REQUIRED]
-        )
-    if focus == "attention":
-        queryset = queryset.filter(continuity_attention(timezone.localdate()))
-    elif focus == "overdue":
-        queryset = queryset.filter(next_review__lt=timezone.localdate())
+
+    queryset = filter_field(
+        queryset, request.GET, "status", "status", default=status, allowed={"", *ContinuityPlanStatus.values}
+    )
+
+    def _filter_focus(queryset, focus):
+        if focus in {"active", "overdue"}:
+            queryset = queryset.filter(
+                status__in=[ContinuityPlanStatus.APPROVED, ContinuityPlanStatus.REVIEW_REQUIRED]
+            )
+        if focus == "attention":
+            queryset = queryset.filter(continuity_attention(timezone.localdate()))
+        elif focus == "overdue":
+            queryset = queryset.filter(next_review__lt=timezone.localdate())
+        return queryset
+
+    queryset = filter_options(
+        queryset, request.GET, "focus", focus, _filter_focus, allowed={"", "active", "attention", "overdue"}
+    )
     queryset = apply_sort(queryset, request, CONTINUITY_SORT_FIELDS)
     page = _page(request, queryset)
     labels = {

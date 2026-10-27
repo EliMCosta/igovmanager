@@ -22,7 +22,15 @@ class TopologyMatrixViewSet(viewsets.ViewSet):
         parameters=[
             OpenApiParameter("consumer", str, description="Process or business service name contains"),
             OpenApiParameter("dependency", str, description="CI or contract name contains"),
-            OpenApiParameter("kind", str, enum=["CI", "CONTRACT"], description="Dependency type"),
+            OpenApiParameter(
+                "kind",
+                str,
+                enum=["CI", "CONTRACT"],
+                many=True,
+                style="form",
+                explode=True,
+                description="Dependency types; repeat the parameter to combine types with OR",
+            ),
             OpenApiParameter("scope_unit", str, description="Optional analysis unit: all or a unit UUID"),
             OpenApiParameter("scope_mode", str, enum=["own", "subtree"]),
             OpenApiParameter("scope_content", str, enum=["all", "local", "institutional"]),
@@ -46,7 +54,7 @@ class TopologyMatrixViewSet(viewsets.ViewSet):
         parameters=[
             OpenApiParameter("consumer", str),
             OpenApiParameter("dependency", str),
-            OpenApiParameter("kind", str, enum=["CI", "CONTRACT"]),
+            OpenApiParameter("kind", str, enum=["CI", "CONTRACT"], many=True, style="form", explode=True),
         ],
         responses={200: OpenApiTypes.BINARY},
     )

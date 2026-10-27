@@ -141,7 +141,15 @@ def program_write(*arguments):
 
 
 def archive_filter(queryset, params, *, default="false"):
-    value = params.get("program_archived", "true" if params.get("status") == "ARCHIVED" else default)
+    from core.list_filters import filter_values
+
+    values = filter_values(
+        params,
+        "program_archived",
+        "true" if params.get("status") == "ARCHIVED" else default,
+        allowed=("true", "false"),
+    )
+    value = values[0] if len(values) == 1 else ""
     if value == "true":
         return queryset.filter(**{program_status_lookup(queryset.model): "ARCHIVED"})
     if value == "false":

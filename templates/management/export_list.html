@@ -12,7 +12,7 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
+<form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="export-query">{% translate "Search" %}</label><input class="ui-input" id="export-query" name="q" value="{{ query }}" placeholder="{% translate "File or author" %}">
   </div>
@@ -21,15 +21,16 @@
     <div class="filter-options-body">
       <div class="filter-fields">
         <div class="filter-field">
-          <label class="ui-label" for="export-status">{% translate "Status" %}</label><select class="ui-select" id="export-status" name="status"><option value="">{% translate "All statuses" %}</option>{% for value, label in status_choices %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <label class="ui-label" for="export-status">{% translate "Status" %}</label><input type="hidden" name="status" value=""><select class="ui-select" id="export-status" name="status" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for value, label in status_choices %}{% if selected_status == value %}{% filter_option_selected "status" value True as option_selected %}{% else %}{% filter_option_selected "status" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </div>
         <div class="filter-field">
-          <label class="ui-label" for="export-format">{% translate "Format" %}</label><select class="ui-select" id="export-format" name="format"><option value="">{% translate "All formats" %}</option>{% for value, label in format_choices %}<option value="{{ value }}"{% if selected_format == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <label class="ui-label" for="export-format">{% translate "Format" %}</label><input type="hidden" name="format" value=""><select class="ui-select" id="export-format" name="format" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for value, label in format_choices %}{% if selected_format == value %}{% filter_option_selected "format" value True as option_selected %}{% else %}{% filter_option_selected "format" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </div>
       </div>
     </div>
   </details>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-export-list-heading">

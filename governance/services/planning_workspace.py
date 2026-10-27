@@ -17,6 +17,7 @@ from django.utils.text import Truncator
 from django.utils.translation import gettext, gettext_lazy, pgettext
 
 from core.issues import Issue
+from core.list_filters import query_params
 from core.localization import display_value
 from core.models import CapabilityCode
 from core.permissions import scope_queryset
@@ -189,7 +190,7 @@ def cycle_url(
 ):
     params = {
         key: value
-        for key, value in (filters or {}).items()
+        for key, value in query_params(filters).lists()
         if key in {"q", "cycle", "year", "state", "focus"} and value
     }
     params["tab"] = tab
@@ -215,7 +216,7 @@ def cycle_url(
         target = reverse(route, args=[plan.pk])
     else:
         target = reverse("management:planning-cycle-detail", args=[getattr(cycle, "pk", cycle)])
-    return target + "?" + urlencode(params)
+    return target + "?" + urlencode(params, doseq=True)
 
 
 def planning_form_return_url(request, *, cycle=None, template=None):
@@ -251,7 +252,13 @@ def planning_form_return_url(request, *, cycle=None, template=None):
         return cycle_url(plan.cycle, plan=plan, revision=revision, filters=request.GET)
     target = reverse("management:planning-list")
     query = urlencode(
-        {k: v for k, v in request.GET.items() if k in {"q", "cycle", "year", "state", "focus"} and v}
+        [
+            (k, v)
+            for k in request.GET
+            if k in {"q", "cycle", "year", "state", "focus"}
+            for v in request.GET.getlist(k)
+            if v
+        ]
     )
     return target + ("?" + query if query else "")
 
@@ -1493,21 +1500,32 @@ def workspace(request, cycle):
         "planning_list_url": reverse("management:planning-list")
         + "?"
         + urlencode(
-            {k: v for k, v in request.GET.items() if k in {"q", "cycle", "year", "state", "focus"} and v}
+            [
+                (k, v)
+                for k in request.GET
+                if k in {"q", "cycle", "year", "state", "focus"}
+                for v in request.GET.getlist(k)
+                if v
+            ]
         ),
         "list_filters": [
-            (k, v) for k, v in request.GET.items() if k in {"q", "cycle", "year", "state", "focus"} and v
+            (k, v)
+            for k in request.GET
+            if k in {"q", "cycle", "year", "state", "focus"}
+            for v in request.GET.getlist(k)
+            if v
         ],
         "planning_context_query": urlencode(
             {
                 **{
                     k: v
-                    for k, v in request.GET.items()
+                    for k, v in request.GET.lists()
                     if k in {"q", "cycle", "year", "state", "focus"} and v
                 },
                 **({"plan": str(focused_plan.pk)} if focused_plan else {}),
                 **({"revision": str(revision.pk)} if revision else {}),
-            }
+            },
+            doseq=True,
         ),
         "workspace_title": gettext("IT planning"),
         "linked_strategy_url": cycle_url(

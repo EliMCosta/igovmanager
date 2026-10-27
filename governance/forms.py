@@ -13,6 +13,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import NON_FIELD_ERRORS
 from django.db.models import Q
 from django.forms.models import ModelChoiceIterator
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format, number_format
@@ -4494,9 +4495,52 @@ class PlanningLegacyPlanForm(forms.Form):
 
 
 class PlanningObjectiveUpdateForm(StyledModelForm):
+    field_presentation = {"progress_percent": {"size": "full"}}
     field_descriptions = {
         "objective_version": gettext_lazy("Select the target for the follow-up period."),
     }
+
+    class Media:
+        js = ("js/planning-objective-progress.js",)
+
+    def configure_progress(self, period):
+        # The view has already limited choices to objectives this actor can update.
+        values = {
+            str(objective.pk): objective.key_result_progress(period)
+            for objective in self.fields["objective_version"].queryset
+        }
+        selected = str(self["objective_version"].value() or "")
+        computed = values.get(selected)
+        if not self.is_bound and self.instance._state.adding and computed is not None:
+            self.initial["progress_percent"] = computed
+        progress = self.fields["progress_percent"]
+        raw_progress = (
+            progress.widget.value_from_datadict(self.data, self.files, self.add_prefix("progress_percent"))
+            if self.is_bound
+            else self.get_initial_for_field(progress, "progress_percent")
+        )
+        try:
+            reported = progress.clean(raw_progress)
+        except forms.ValidationError:
+            reported = None
+        difference = abs(reported - computed) if reported is not None and computed is not None else None
+        self.fields["progress_percent"].help_text = render_to_string(
+            "management/_planning_objective_progress.html",
+            {
+                "values": values,
+                "selected": selected in values,
+                "computed": computed,
+                "difference": difference,
+                "requires_reason": difference is not None and difference > 5,
+            },
+        )
+        self.fields["deviation_reason"].help_text = gettext(
+            "Required only when the reported progress differs from the calculated progress by more than "
+            "5 percentage points. If no calculation is available, no deviation justification is required."
+        )
+        self.fields["deviation_reason"].widget.attrs["aria-describedby"] = (
+            "id_deviation_reason_helptext id_progress_percent_helptext"
+        )
 
     class Meta:
         model = PlanningObjectiveUpdate

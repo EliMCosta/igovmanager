@@ -58,12 +58,13 @@
       {% else %}<input type="hidden" name="enabled" value="1"><button class="ui-button ui-button-primary">{% translate "Turn on" %}</button>{% endif %}
     </form>{% endif %}
   </div>
-  <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
+  <form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
     <div class="filter-search">
       <label class="sr-only" for="mcp-q">{% translate "Search" %}</label><input class="ui-input" id="mcp-q" name="q" value="{{ query }}" placeholder="{% translate "Person or key name" %}">
     </div>
     {% if query %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
-  </form>
+    <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
+</form>
   <div data-scroll-region class="ui-table-scroll">
     <table class="ui-table align-middle" aria-label="{% translate "Active MCP keys" %}">
       <thead>

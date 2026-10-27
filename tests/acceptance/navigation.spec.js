@@ -196,7 +196,7 @@ test("inspectors and editors enter the consolidated lists directly", async ({
   await login(page, "gina.editorial");
   response = await page.goto("/manage/operation/publications/prepare/");
   expect(response.status()).toBe(200);
-  await expect(page.getByLabel("Type", { exact: true }).locator("option")).toHaveCount(9);
+  await expect(page.locator("#publication-source-type option")).toHaveCount(8);
   if (await page.locator("details.filter-options:not([open]) > summary").count()) await page.locator("details.filter-options:not([open]) > summary").click();
   await expect(page.locator("#content").getByLabel("Unit", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^(Ready|Update draft)$/ }).first()).toBeVisible();

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from datetime import timedelta
 from urllib.parse import urlencode
 from uuid import UUID
 
@@ -25,7 +24,13 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 
 from core.audit import audit_request_id, audit_source
-from core.list_filters import PAGE_SIZE, apply_sort, status_tabs_context
+from core.list_filters import (
+    PAGE_SIZE,
+    apply_sort,
+    filter_field,
+    filter_values,
+    status_tabs_context,
+)
 from core.models import AccessRole, AuditEvent, Capability, CapabilityCode, OrganizationUnit
 from core.navigation import navigation_read_required
 from core.permissions import (
@@ -236,10 +241,10 @@ def project_list(request: HttpRequest) -> HttpResponse:
     if ppm_visible and request.GET.get("view") in {"list", "gantt"}:
         request.session["ppm_view"] = selected_view
     params = request.GET.copy()
-    params["status"] = selected_status or ""
+    params.setlist("status", status_tabs["status_filter_values"])
     if "automatic_health" not in params and params.get("health"):
-        params["automatic_health"] = params["health"]
-    params["health"] = params.get("report_health", "")
+        params.setlist("automatic_health", params.getlist("health"))
+    params.setlist("health", params.getlist("report_health"))
 
     filter_form = None
     filter_invalid = status_tabs["status_filter_invalid"]
@@ -263,7 +268,9 @@ def project_list(request: HttpRequest) -> HttpResponse:
                 ("end", "planned_start__lte"),
             ):
                 if value := filter_form.cleaned_data.get(name):
-                    project_filters[field] = value
+                    project_filters[f"{field}__in" if name in {"status", "unit", "manager"} else field] = (
+                        value
+                    )
         data = ManagementData(request.user, project_filters=project_filters, defer_task_facts=True)
         if not filter_invalid and filter_form.cleaned_data.get("automatic_health"):
             data.load_task_facts(data.objects["project"])
@@ -333,15 +340,25 @@ def project_list(request: HttpRequest) -> HttpResponse:
         if status_tabs["status_filter_invalid"]:
             queryset = queryset.none()
         elif selected_status:
-            queryset = queryset.filter(status=selected_status)
+            queryset = queryset.filter(status__in=status_tabs["status_filter_values"])
         if unit_id:
-            queryset = queryset.filter(unit_id=unit_id)
+            queryset = queryset.filter(unit_id__in=filter_values(request.GET, "unit"))
         queryset = apply_sort(queryset, request, PROJECT_SORT_FIELDS)
         projects = list(queryset) if automatic_health else queryset
-        if automatic_health == "ACTION_REQUIRED":
-            projects = [project for project in projects if project.health in {"OVERDUE", "ATTENTION"}]
-        elif automatic_health in {"OVERDUE", "ATTENTION", "ON_TRACK"}:
-            projects = [project for project in projects if project.health == automatic_health]
+        health_values = filter_values(
+            params, "automatic_health", allowed=("ACTION_REQUIRED", "OVERDUE", "ATTENTION", "ON_TRACK")
+        )
+        if health_values:
+            projects = [
+                project
+                for project in projects
+                if any(
+                    project.health in {"OVERDUE", "ATTENTION"}
+                    if value == "ACTION_REQUIRED"
+                    else project.health == value
+                    for value in health_values
+                )
+            ]
         page = _page(request, projects)
 
     from .project_queries import project_outcomes
@@ -409,7 +426,7 @@ def project_list(request: HttpRequest) -> HttpResponse:
         "filter_form": filter_form,
         "filter_invalid": filter_invalid,
         "advanced_filters": advanced_filters,
-        "project_clear_url": f"{reverse('management:project-list')}?status={selected_status or ''}&view={selected_view}",
+        "project_clear_url": status_tabs["status_filter_clear_url"],
         # The default "ACTIVE" status tab is the plain landing page, not a user-picked filter.
         "has_filters": bool(query) or advanced_filters,
         "selected_view": selected_view,
@@ -736,7 +753,6 @@ def task_list(request: HttpRequest) -> HttpResponse:
     tasks = Task.objects.filter(structure_type="ACTIVITY")
 
     tab = personal_task_tab(request.GET)
-    legacy_group = request.GET.get("group", "").strip()
     if tab == "mine":
         tasks = tasks.filter(assignee=request.user).exclude(origin=TaskOrigin.OPERATION)
     elif tab == "pools":
@@ -752,86 +768,23 @@ def task_list(request: HttpRequest) -> HttpResponse:
     # Domain choices and counters cover the whole tab, not the narrowed filter result.
     tab_tasks = tasks
 
-    query = request.GET.get("q", "").strip()
-    status = request.GET.get("status", "").strip()
-    priority = request.GET.get("priority", "").strip()
-    project_id = request.GET.get("project", "").strip()
     from work.source_adapters import domain_label
 
-    domain = request.GET.get("domain", "").strip()
-    kind = request.GET.get("kind", "").strip()
-    due = request.GET.get("due", "").strip()
-    deadline_filter = request.GET.get("deadline", "").strip()
-    assignee = request.GET.get("assignee", "").strip()
-    selected_assignee = (
-        get_user_model().objects.filter(pk=assignee).first()
-        if assignee.isascii() and assignee.isdigit()
-        else None
-    )
-    if query:
-        tasks = tasks.filter(Q(title__icontains=query) | Q(description__icontains=query))
-    from .task_query import compile_query
+    from .task_filters import filter_tasks
 
-    advanced_query, query_error, query_order, query_fields = (
-        request.GET.get("query", "").strip(),
-        "",
-        [],
-        set(),
-    )
-    if advanced_query:
-        try:
-            condition, query_order, query_fields = compile_query(advanced_query, request.user)
-            tasks = tasks.filter(condition)
-        except ValidationError as exc:
-            query_error = " ".join(exc.messages)
-            tasks = tasks.none()
-    if status in TaskStatus.values:
-        tasks = tasks.filter(status=status)
-    else:
-        status = ""
-        # A query that names the status decides it; otherwise the list shows open work.
-        if not board_view and "status" not in query_fields:
-            tasks = tasks.exclude(status__in=TERMINAL_TASK_STATUSES)
-    if priority in WorkPriority.values:
-        tasks = tasks.filter(priority=priority)
-    else:
-        priority = ""
-    if project_id:
-        try:
-            project_id = str(UUID(project_id))
-        except ValueError as exc:
-            raise BadRequest(gettext("Invalid project.")) from exc
-        tasks = tasks.filter(project_id=project_id)
-    if domain:
-        tasks = tasks.filter(domain=domain)
-    if selected_assignee:
-        # Narrows the tab; task_queryset_for_user below still limits it to what the viewer may see.
-        tasks = tasks.filter(assignee=selected_assignee)
-    if legacy_group == "execute":
-        tasks = tasks.filter(kind=TaskKind.EXECUTE)
-    elif legacy_group == "review":
-        tasks = tasks.filter(kind=TaskKind.REVIEW)
-    if kind in TaskKind.values:
-        tasks = tasks.filter(kind=kind)
-    elif kind:
-        kind = ""
-    today = timezone.localdate()
-    if due == "overdue":
-        tasks = tasks.exclude(status__in=TERMINAL_TASK_STATUSES).filter(due_date__lt=today)
-    elif due == "soon":
-        tasks = tasks.exclude(status__in=TERMINAL_TASK_STATUSES).filter(
-            due_date__range=(today, today + timedelta(days=14))
-        )
-    elif due != "":
-        due = ""
-    if deadline_filter == "overdue":
-        tasks = tasks.exclude(status__in=TERMINAL_TASK_STATUSES).filter(deadline__lt=today)
-    elif deadline_filter == "soon":
-        tasks = tasks.exclude(status__in=TERMINAL_TASK_STATUSES).filter(
-            deadline__range=(today, today + timedelta(days=7))
-        )
-    elif deadline_filter != "":
-        deadline_filter = ""
+    tasks, selected_filters = filter_tasks(tasks, request.GET, request.user, board_view=board_view)
+    query = selected_filters["query"]
+    status = selected_filters["status"]
+    priority = selected_filters["priority"]
+    project_id = selected_filters["project_id"]
+    domain = selected_filters["domain"]
+    kind = selected_filters["kind"]
+    due = selected_filters["due"]
+    deadline_filter = selected_filters["deadline_filter"]
+    selected_assignee = selected_filters["selected_assignee"]
+    advanced_query = selected_filters["advanced_query"]
+    query_error = selected_filters["query_error"]
+    query_order = selected_filters["query_order"]
 
     access = {"claimable_only": tab == "pools", "managed_only": tab == "managed"}
     tasks = task_queryset_for_user(request.user, tasks, **access)
@@ -858,7 +811,15 @@ def task_list(request: HttpRequest) -> HttpResponse:
     if query_order:
         tasks = tasks.order_by(*query_order, "pk")
     accessible = accessible.distinct()
+    today = timezone.localdate()
     open_tasks = accessible.exclude(status__in=TERMINAL_TASK_STATUSES)
+    available_assignees = (
+        get_user_model()
+        .objects.filter(pk__in=accessible.values("assignee_id"))
+        .order_by("first_name", "last_name", "username")
+    )
+    if selected_assignee:
+        selected_assignee = available_assignees.filter(pk=selected_assignee.pk).first()
     context = {
         "page": _page(request, tasks.distinct()),
         "selected_tab": tab,
@@ -876,6 +837,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
         "selected_due": due,
         "selected_deadline": deadline_filter,
         "selected_assignee": selected_assignee,
+        "assignees": available_assignees,
         "statuses": TaskStatus.choices,
         "priorities": WorkPriority.choices,
         "projects": apply_active_unit_scope(
@@ -1527,16 +1489,6 @@ def task_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
     else:
         # One message: a success beside warnings reads as if the warnings had blocked it (PLAN2-06).
         if warnings := getattr(changed, "transition_warnings", []):
-            if changed.status == TaskStatus.DONE:
-                from work.task_workflow import CHECKLIST_PENDING
-
-                # The advice to complete the checklist reads as a fact once the task is done.
-                warnings = [
-                    gettext("Checklist items remain pending.")
-                    if warning == str(CHECKLIST_PENDING)
-                    else warning
-                    for warning in warnings
-                ]
             label = (
                 ngettext("Completed with a warning:", "Completed with warnings:", len(warnings))
                 if changed.status == TaskStatus.DONE
@@ -1955,7 +1907,11 @@ def pool_policy_list(request: HttpRequest) -> HttpResponse:
             | Q(required_capability__name__icontains=query)
         )
     if claim in {"open", "closed"}:
-        policies = policies.filter(self_claim_enabled=claim == "open")
+        policies = policies.filter(
+            self_claim_enabled__in=[
+                value == "open" for value in filter_values(request.GET, "claim", allowed=("open", "closed"))
+            ]
+        )
     else:
         claim = ""
     return render(
@@ -2075,8 +2031,10 @@ def task_template_list(request: HttpRequest) -> HttpResponse:
     templates = TaskTemplate.objects.annotate(
         field_count=count(TaskFieldDefinition), task_count=count(Task)
     ).order_by("name", "pk")
-    if active in {"0", "1"}:
-        templates = templates.filter(active=active == "1")
+
+    templates = filter_field(
+        templates, request.GET, "active", "active", default=active, allowed=("0", "1"), true_value="1"
+    )
     return render(
         request,
         "management/task_template_list.html",
@@ -2129,8 +2087,10 @@ def project_template_list(request: HttpRequest) -> HttpResponse:
     templates = ProjectTemplate.objects.annotate(
         item_count=count(ProjectTemplateItem), project_count=count(Project)
     ).order_by("name", "pk")
-    if active in {"0", "1"}:
-        templates = templates.filter(active=active == "1")
+
+    templates = filter_field(
+        templates, request.GET, "active", "active", default=active, allowed=("0", "1"), true_value="1"
+    )
     return render(
         request,
         "management/project_template_list.html",

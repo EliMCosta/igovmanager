@@ -8,7 +8,13 @@ from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
-from core.list_filters import apply_sort, list_filter_context, search_filter, status_tabs_context
+from core.list_filters import (
+    apply_sort,
+    filter_options,
+    list_filter_context,
+    search_filter,
+    status_tabs_context,
+)
 from core.models import CapabilityCode
 from core.navigation import can_read_navigation
 from core.permissions import has_action_capability, scope_queryset
@@ -82,7 +88,13 @@ def portfolio_list(request, *, kind):
     if status_tabs["status_filter_invalid"]:
         records = records.none()
     elif lifecycle:
-        records = records.filter(lifecycle=lifecycle)
+        records = filter_options(
+            records,
+            request.GET,
+            "lifecycle",
+            lifecycle,
+            lambda rows, value: rows.filter(lifecycle=value) if value else rows,
+        )
     records = apply_sort(records, request, PORTFOLIO_SORT_FIELDS)
     page = _page(request, records)
     filters = list_filter_context(

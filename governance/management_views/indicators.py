@@ -17,7 +17,14 @@ from django.utils.translation import gettext, gettext_lazy, pgettext
 from django.views.decorators.http import require_POST
 
 from core.forms import person_label
-from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
+from core.list_filters import (
+    apply_sort,
+    choice_filter,
+    filter_field,
+    filter_options,
+    list_filter_context,
+    search_filter,
+)
 from core.localization import format_number, localized_date
 from core.models import CapabilityCode
 from core.navigation import navigation_read_required
@@ -150,22 +157,55 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
             | Q(contract__object__icontains=query)
             | Q(objective__code__icontains=query)
         )
-    if focus in {"active", "attention", "measured"}:
-        queryset = queryset.filter(active=True)
-    elif focus == "inactive":
-        queryset = queryset.filter(active=False)
-    if focus == "attention":
-        queryset = queryset.filter(
-            _dashboard_result__in=[MeasurementResult.WARNING, MeasurementResult.MISSED]
-        )
-    elif focus == "measured":
-        queryset = queryset.exclude(_dashboard_result="NO_DATA")
-    if result:  # as the overview counts results: active indicators only
-        queryset = queryset.filter(active=True, _dashboard_result=result)
-    if level:
-        queryset = queryset.filter(management_level=level)
-    if nature:
-        queryset = queryset.filter(nature=nature)
+
+    def _filter_focus(queryset, focus):
+        if focus in {"active", "attention", "measured"}:
+            queryset = queryset.filter(active=True)
+        elif focus == "inactive":
+            queryset = queryset.filter(active=False)
+        if focus == "attention":
+            queryset = queryset.filter(
+                _dashboard_result__in=[MeasurementResult.WARNING, MeasurementResult.MISSED]
+            )
+        elif focus == "measured":
+            queryset = queryset.exclude(_dashboard_result="NO_DATA")
+        return queryset
+
+    queryset = filter_options(
+        queryset,
+        request.GET,
+        "focus",
+        focus,
+        _filter_focus,
+        allowed={"", "active", "inactive", "attention", "measured"},
+    )
+
+    def _filter_result(queryset, result):
+        if result:  # as the overview counts results: active indicators only
+            queryset = queryset.filter(active=True, _dashboard_result=result)
+        return queryset
+
+    queryset = filter_options(
+        queryset,
+        request.GET,
+        "result",
+        result,
+        _filter_result,
+        allowed={"", *MeasurementResult.values, "NO_DATA"},
+    )
+
+    queryset = filter_field(
+        queryset,
+        request.GET,
+        "level",
+        "management_level",
+        default=level,
+        allowed={"", *IndicatorManagementLevel.values},
+    )
+
+    queryset = filter_field(
+        queryset, request.GET, "nature", "nature", default=nature, allowed={"", *IndicatorNature.values}
+    )
     queryset = apply_sort(queryset, request, INDICATOR_SORT_FIELDS)
     page = _page(request, queryset)
     result_labels = {**dict(MeasurementResult.choices), "NO_DATA": gettext("No measurement approved")}

@@ -491,9 +491,10 @@ def test_a_step_no_longer_waiting_for_its_task_is_neither_started_nor_finished(w
     )
 
 
-def test_the_checklist_blocks_a_step_even_when_the_project_only_warns(world):
+def test_the_checklist_blocks_a_step_even_with_a_legacy_project_policy(world):
     w = world
-    assert not w.project.task_workflow["require_checklist"]  # the project's policy only warns
+    w.project.task_workflow["require_checklist"] = False
+    w.project.save(update_fields=["task_workflow"])
     task = task_at(begin(w), "Prepare")
     item = TaskChecklistItem.objects.create(task=task, title="Check the inputs")
     refused(w.member, task, "DONE", "Complete all items in the checklist.")

@@ -14,7 +14,14 @@ from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
-from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
+from core.list_filters import (
+    apply_sort,
+    choice_filter,
+    filter_field,
+    filter_options,
+    list_filter_context,
+    search_filter,
+)
 from core.localization import localized_date
 from core.models import CapabilityCode
 from core.navigation import navigation_read_required
@@ -105,23 +112,37 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
             | Q(evaluator__last_name__icontains=query)
             | Q(evaluator__username__icontains=query)
         )
-    if state:
-        queryset = queryset.filter(state=state)
+
+    queryset = filter_field(
+        queryset, request.GET, "state", "state", default=state, allowed={"", *EvaluationState.values}
+    )
     if supplier_id := request.GET.get("supplier", "").strip():
         # Reached from the supplier page; an unknown value lists nothing.
         queryset = queryset.filter(supplier_id=supplier_id) if _is_uuid(supplier_id) else queryset.none()
     if contract_id := request.GET.get("contract", "").strip():
         # Reached from the contract page; an unknown value lists nothing.
         queryset = queryset.filter(contract_id=contract_id) if _is_uuid(contract_id) else queryset.none()
-    if focus == "latest-approved":
-        queryset = latest_approved_evaluations(queryset)
-    elif focus in {"action-required", "overdue"}:
-        queryset = queryset.filter(
-            state=EvaluationState.APPROVED,
-            action_completed_at__isnull=True,
-        ).exclude(action_plan="")
-        if focus == "overdue":
-            queryset = queryset.filter(action_due__lt=timezone.localdate())
+
+    def _filter_focus(queryset, focus):
+        if focus == "latest-approved":
+            queryset = latest_approved_evaluations(queryset)
+        elif focus in {"action-required", "overdue"}:
+            queryset = queryset.filter(
+                state=EvaluationState.APPROVED,
+                action_completed_at__isnull=True,
+            ).exclude(action_plan="")
+            if focus == "overdue":
+                queryset = queryset.filter(action_due__lt=timezone.localdate())
+        return queryset
+
+    queryset = filter_options(
+        queryset,
+        request.GET,
+        "focus",
+        focus,
+        _filter_focus,
+        allowed={"", "action-required", "overdue", "latest-approved"},
+    )
     score_rows = (
         list(
             queryset.values_list(

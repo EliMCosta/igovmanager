@@ -31,7 +31,7 @@
   {% endif %}
 </section>
 
-<form method="get" action="{% url 'compliance:tracking-list' %}" class="filter-toolbar mb-4" aria-label="{% translate "Filter findings and audit requests" %}">{% scope_fields %}
+<form data-filter-manual method="get" action="{% url 'compliance:tracking-list' %}" class="filter-toolbar mb-4" aria-label="{% translate "Filter findings and audit requests" %}">{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="tracking-q">{% translate "Search" %}</label><input class="ui-input" id="tracking-q" name="q" type="search" value="{{ query }}" placeholder="{% translate "Reference, title or program" %}">
   </div>
@@ -41,18 +41,19 @@
       <div class="filter-fields">
         {% include "management/_coverage_filter.html" %}
         <div class="filter-field">
-          <label class="ui-label" for="tracking-focus">{% translate "Focus" %}</label><select class="ui-select" id="tracking-focus" name="focus"><option value="">{% translate "All" %}</option><option value="decision"{% if focus == "decision" %} selected{% endif %}>{% translate "Awaiting my decision" %}</option></select>
+          <label class="ui-label" for="tracking-focus">{% translate "Focus" %}</label><input type="hidden" name="focus" value=""><select class="ui-select" id="tracking-focus" name="focus" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% if focus == "decision" %}{% filter_option_selected "focus" 'decision' True as option_selected %}{% else %}{% filter_option_selected "focus" 'decision' as option_selected %}{% endif %}<option value="decision"{% if option_selected %} selected{% endif %}>{% translate "Awaiting my decision" %}</option></select>
         </div>
         <div class="filter-field">
-          <label class="ui-label" for="tracking-type">{% translate "Type" %}</label><select class="ui-select" id="tracking-type" name="type"><option value="">{% translate "All" %}</option>{% for value, label in type_choices %}<option value="{{ value }}"{% if tracking_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <label class="ui-label" for="tracking-type">{% translate "Type" %}</label><input type="hidden" name="type" value=""><select class="ui-select" id="tracking-type" name="type" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for value, label in type_choices %}{% if tracking_type == value %}{% filter_option_selected "type" value True as option_selected %}{% else %}{% filter_option_selected "type" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </div>
         <div class="filter-field">
-          <label class="ui-label" for="tracking-deadline">{% translate "Deadline" %}</label><select class="ui-select" id="tracking-deadline" name="deadline"><option value="">{% translate "All" %}</option>{% for value, label in deadline_choices %}<option value="{{ value }}"{% if deadline == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <label class="ui-label" for="tracking-deadline">{% translate "Deadline" %}</label><input type="hidden" name="deadline" value=""><select class="ui-select" id="tracking-deadline" name="deadline" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for value, label in deadline_choices %}{% if deadline == value %}{% filter_option_selected "deadline" value True as option_selected %}{% else %}{% filter_option_selected "deadline" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </div>
       </div>
     </div>
   </details>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table operational-table--wide">

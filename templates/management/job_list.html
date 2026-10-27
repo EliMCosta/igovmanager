@@ -12,7 +12,7 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
+<form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="job-query">{% translate "Search" %}</label><input class="ui-input" id="job-query" name="q" value="{{ query }}" placeholder="{% translate "Type or key of work" %}">
   </div>
@@ -21,12 +21,13 @@
     <div class="filter-options-body">
       <div class="filter-fields">
         <div class="filter-field">
-          <label class="ui-label" for="job-status">{% translate "Status" %}</label><select class="ui-select" id="job-status" name="status"><option value="">{% translate "All statuses" %}</option>{% for value, label in status_choices %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <label class="ui-label" for="job-status">{% translate "Status" %}</label><input type="hidden" name="status" value=""><select class="ui-select" id="job-status" name="status" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for value, label in status_choices %}{% if selected_status == value %}{% filter_option_selected "status" value True as option_selected %}{% else %}{% filter_option_selected "status" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </div>
       </div>
     </div>
   </details>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-job-list-heading">

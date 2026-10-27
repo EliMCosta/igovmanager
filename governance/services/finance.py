@@ -17,6 +17,7 @@ from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from django.utils.translation import gettext
 
+from core.list_filters import filter_values
 from core.localization import format_date, format_money, money_quantum, organization_settings
 from core.models import CapabilityCode
 from core.permissions import action_capability_candidates, scope_queryset
@@ -144,13 +145,16 @@ def filter_entries(entries, *, year="", entry_type="", query="", scope="", item=
         # A plan budget item and its earlier revisions; an unknown item lists nothing.
         found = m.PlanningBudgetItem.objects.filter(pk=item).first() if _is_uuid(item) else None
         entries = entries.filter(budget_item__in=m.budget_item_lineage(found)) if found else entries.none()
-    if str(year).isascii() and str(year).isdigit():
-        entries = entries.filter(fiscal_year=int(year))
+    years = filter_values({"year": year}, "year")
+    years = [int(value) for value in years if value.isascii() and value.isdigit()]
+    if years:
+        entries = entries.filter(fiscal_year__in=years)
     if entry_type:
-        entries = entries.filter(entry_type=entry_type)
-    if scope == "contract":
+        entries = entries.filter(entry_type__in=filter_values({"type": entry_type}, "type"))
+    scopes = filter_values({"scope": scope}, "scope")
+    if scopes == ["contract"]:
         entries = entries.filter(contract__isnull=False)
-    elif scope == "direct":
+    elif scopes == ["direct"]:
         entries = entries.filter(contract__isnull=True)
     if query := query.strip():
         entries = entries.filter(

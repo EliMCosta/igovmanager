@@ -7,7 +7,7 @@
   form.addEventListener('change', warn);
   form.querySelector('[data-workflow-restore]').addEventListener('click', () => {
     form.querySelectorAll('[data-workflow-default]').forEach(control => {
-      if (control.type === 'checkbox') control.checked = false;
+      if (control.type === 'checkbox') control.checked = control.dataset.workflowDefault === 'true';
       else control.value = control.dataset.workflowDefault;
       control.dispatchEvent(new Event('change', {bubbles: true}));
     });

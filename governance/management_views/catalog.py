@@ -24,6 +24,8 @@ from core.forms import picker_label
 from core.list_filters import (
     apply_sort,
     choice_filter,
+    filter_options,
+    filter_values,
     list_filter_context,
     search_filter,
     status_tabs_context,
@@ -105,13 +107,26 @@ def service_list(request: HttpRequest) -> HttpResponse:
     if status_tabs["status_filter_invalid"]:
         queryset = queryset.none()
     elif lifecycle:
-        queryset = queryset.filter(lifecycle=lifecycle)
-    if focus == "active":
-        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE)
-    elif focus == "high":
-        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality__in=["HIGH", "CRITICAL"])
-    elif focus == "critical":
-        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality="CRITICAL")
+        queryset = filter_options(
+            queryset,
+            request.GET,
+            "lifecycle",
+            lifecycle,
+            lambda rows, value: rows.filter(lifecycle=value) if value else rows,
+        )
+
+    def _filter_focus(queryset, focus):
+        if focus == "active":
+            queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE)
+        elif focus == "high":
+            queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality__in=["HIGH", "CRITICAL"])
+        elif focus == "critical":
+            queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality="CRITICAL")
+        return queryset
+
+    queryset = filter_options(
+        queryset, request.GET, "focus", focus, _filter_focus, allowed={"", "active", "high", "critical"}
+    )
     queryset = apply_sort(queryset, request, SERVICE_SORT_FIELDS)
     page = _page(request, queryset)
     labels = {
@@ -305,8 +320,6 @@ def _tree(processes):
 
 @navigation_read_required("processes")
 def process_list(request: HttpRequest) -> HttpResponse:
-    from governance.services import bpm
-
     queryset = scope_queryset(
         ITProcess.objects.select_related("unit", "owner", "category", "parent"),
         request.user,
@@ -316,6 +329,8 @@ def process_list(request: HttpRequest) -> HttpResponse:
     origins = [("platform", gettext("iGovManager")), ("organization", gettext("Organization"))]
     if origin not in {"", "platform", "organization"}:
         raise Http404
+    if len(filter_values(request.GET, "origin", allowed=("platform", "organization"))) > 1:
+        origin = ""
     if origin == "platform":
         queryset = queryset.none()
     query = request.GET.get("q", "").strip()
@@ -342,24 +357,44 @@ def process_list(request: HttpRequest) -> HttpResponse:
     if status_tabs["status_filter_invalid"]:
         queryset = queryset.none()
     elif lifecycle:
-        queryset = queryset.filter(lifecycle=lifecycle)
-    if focus == "active":
-        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE)
-    elif focus == "high":
-        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality__in=["HIGH", "CRITICAL"])
-    elif focus == "critical":
-        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality="CRITICAL")
-    elif focus == "overdue":
-        queryset = queryset.exclude(lifecycle=Lifecycle.RETIRED).filter(next_review__lt=timezone.localdate())
-    if focus == "priority":
-        from governance.services import bpm
-
-        priority_cycles = (
-            bpm.visible(request.user)
-            .exclude(state__in=bpm.TERMINAL)
-            .filter(priority__in=["HIGH", "CRITICAL"])
+        queryset = filter_options(
+            queryset,
+            request.GET,
+            "lifecycle",
+            lifecycle,
+            lambda rows, value: rows.filter(lifecycle=value) if value else rows,
         )
-        queryset = queryset.filter(pk__in=priority_cycles.values("process_id"))
+
+    def _filter_focus(queryset, focus):
+        if focus == "active":
+            queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE)
+        elif focus == "high":
+            queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality__in=["HIGH", "CRITICAL"])
+        elif focus == "critical":
+            queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality="CRITICAL")
+        elif focus == "overdue":
+            queryset = queryset.exclude(lifecycle=Lifecycle.RETIRED).filter(
+                next_review__lt=timezone.localdate()
+            )
+        if focus == "priority":
+            from governance.services import bpm
+
+            priority_cycles = (
+                bpm.visible(request.user)
+                .exclude(state__in=bpm.TERMINAL)
+                .filter(priority__in=["HIGH", "CRITICAL"])
+            )
+            queryset = queryset.filter(pk__in=priority_cycles.values("process_id"))
+        return queryset
+
+    queryset = filter_options(
+        queryset,
+        request.GET,
+        "focus",
+        focus,
+        _filter_focus,
+        allowed={"", "active", "high", "critical", "overdue", "priority"},
+    )
     extra_controls = []
     extra_labels = []
     filter_choices = {
@@ -395,14 +430,19 @@ def process_list(request: HttpRequest) -> HttpResponse:
         if value:
             if value not in options:
                 raise Http404
-            queryset = queryset.filter(**{key: "" if value == "unclassified" else value})
+            selected_values = filter_values(request.GET, key)
+            if any(item not in options for item in selected_values):
+                raise Http404
+            queryset = queryset.filter(
+                **{f"{key}__in": ["" if item == "unclassified" else item for item in selected_values]}
+            )
             extra_labels.append(f"{filter_titles[key]}: {options[value]}")
-    queryset = apply_sort(queryset, request, PROCESS_SORT_FIELDS)
     if not (query or focus or request.GET.get("sort") or any(request.GET.get(key) for key in filter_choices)):
         queryset = _tree(list(queryset))
+    queryset = apply_sort(queryset, request, PROCESS_SORT_FIELDS)
     page = _page(request, queryset)
     platform_groups = platform_process_groups(
-        {**request.GET.dict(), "origin": origin},
+        request.GET,
         lifecycle=lifecycle,
         focus=focus,
         invalid=status_tabs["status_filter_invalid"],
@@ -735,9 +775,22 @@ def supplier_list(request: HttpRequest) -> HttpResponse:
     if status_tabs["status_filter_invalid"]:
         queryset = queryset.none()
     elif status:
-        queryset = queryset.filter(status=status)
-    if focus == "blocked":
-        queryset = queryset.currently_blocked()
+        queryset = filter_options(
+            queryset,
+            request.GET,
+            "status",
+            status,
+            lambda rows, value: rows.filter(status=value) if value else rows,
+        )
+
+    def _filter_focus(queryset, focus):
+        if focus == "blocked":
+            queryset = queryset.currently_blocked()
+        return queryset
+
+    queryset = filter_options(
+        queryset, request.GET, "focus", focus, _filter_focus, allowed={"", "visible", "blocked"}
+    )
     queryset = apply_sort(queryset, request, SUPPLIER_SORT_FIELDS)
     page = _page(request, queryset)
     focus_labels = {

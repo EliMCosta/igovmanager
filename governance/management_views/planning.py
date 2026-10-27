@@ -30,7 +30,7 @@ from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
 from core.issues import Issue
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import choice_filter, filter_options, list_filter_context, search_filter
 from core.localization import format_money, localized_date
 from core.models import (
     AuditEvent,
@@ -299,15 +299,29 @@ def planning_list(request: HttpRequest) -> HttpResponse:
             | Q(plans__title__icontains=query)
         )
     state = request.GET.get("state", "")
-    if state in ICTPlanRevisionState.values:
-        # A plan answers for its version in force and for the one in preparation, as listed.
-        cycles = cycles.filter(
-            pk__in=plans.filter(Q(display_state=state) | Q(current_revision__state=state)).values("cycle_id")
-        )
-    elif state == "UNAPPROVED":
-        cycles = cycles.filter(plans__current_revision__isnull=True)
-    else:
-        state = ""
+
+    def _filter_state(cycles, state):
+        if state in ICTPlanRevisionState.values:
+            # A plan answers for its version in force and for the one in preparation, as listed.
+            cycles = cycles.filter(
+                pk__in=plans.filter(Q(display_state=state) | Q(current_revision__state=state)).values(
+                    "cycle_id"
+                )
+            )
+        elif state == "UNAPPROVED":
+            cycles = cycles.filter(plans__current_revision__isnull=True)
+        else:
+            state = ""
+        return cycles
+
+    cycles = filter_options(
+        cycles,
+        request.GET,
+        "state",
+        state,
+        _filter_state,
+        allowed=(*ICTPlanRevisionState.values, "UNAPPROVED"),
+    )
     focus = request.GET.get("focus", "")
     if focus == "approved-plans":
         cycles = cycles.filter(plans__current_revision__isnull=False)
@@ -2992,7 +3006,9 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
     form = form_class(
         request.POST if request.method == "POST" else None,
         instance=item,
-        initial={target_field: request.GET.get("target")} if request.GET.get("target") else None,
+        initial={target_field: request.GET.get("target")}
+        if item is None and request.GET.get("target")
+        else None,
     )
     form.instance.period = period
     if kind == "action" and item is None and request.method == "GET" and request.GET.get("target"):
@@ -3024,27 +3040,6 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
                         for row in evidence
                     )
                 )
-    if kind == "objective":
-        objective = item.objective_version if item else None
-        selected = request.POST.get("objective_version") or request.GET.get("target")
-        if objective is None and selected:
-            try:
-                objective = (
-                    monitoring_targets(
-                        period, kind, request.user, editable_only=True, action=permission_action
-                    )
-                    .filter(pk=selected)
-                    .first()
-                )
-            except ValidationError:
-                objective = None
-        computed = objective.key_result_progress(period) if objective else None
-        if computed is not None:
-            form.fields["progress_percent"].help_text = gettext(
-                "Calculated from key results: %(value)s%%. Confirm or explain the difference."
-            ) % {"value": computed}
-            if item is None and request.method == "GET":
-                form.initial["progress_percent"] = computed
     if "linked_risk" in form.fields:
         form.fields["linked_risk"].queryset = _scoped(GovernanceRisk.objects.all(), request)
         if not form.is_bound:
@@ -3101,6 +3096,8 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
                     ) % {"code": source.code}
     if item is not None:
         form.fields[target_field].disabled = True
+    if kind == "objective":
+        form.configure_progress(period)
     if request.method == "POST" and form.is_valid():
         saved = form.save(commit=False)
         saved.period = period

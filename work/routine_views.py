@@ -10,7 +10,13 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 
-from core.list_filters import PAGE_SIZE, choice_filter, list_filter_context, search_filter
+from core.list_filters import (
+    PAGE_SIZE,
+    choice_filter,
+    filter_field,
+    list_filter_context,
+    search_filter,
+)
 from core.localization import organization_settings
 from core.models import CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
@@ -143,8 +149,8 @@ def routine_list(request):
         rows = rows.filter(title__icontains=request.GET["q"])
     states = Routine._meta.get_field("state").choices
     selected_state = request.GET.get("state", "")
-    if selected_state in dict(states):
-        rows = rows.filter(state=selected_state)
+
+    rows = filter_field(rows, request.GET, "state", "state", default=selected_state)
     query = request.GET.get("q", "")
     page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page"))
     return render(

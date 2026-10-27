@@ -951,3 +951,38 @@ def test_ppm_project_page_shows_description_only_to_detail_viewers(ppm, client, 
         response = client.get(url)
         assert response.status_code == 200
         assert ("unique-ppm-description" in response.content.decode()) is shown
+
+
+def test_dashboard_combines_multiple_programs_and_portfolios(ppm):
+    from django.http import QueryDict
+
+    actor, first, program, portfolio, values, _role = ppm
+    second = create_project(actor=actor, code="MULTI-P2", **values)
+    create_project(actor=actor, code="MULTI-OUTSIDE", **values)
+    second_program = save_group(
+        actor=actor, kind="program", values={**values, "code": "MULTI-G2", "objective": "Second"}
+    )
+    second_portfolio = save_group(
+        actor=actor, kind="portfolio", values={**values, "code": "MULTI-F2", "objective": "Second"}
+    )
+    for parent, child in (
+        (program, first),
+        (second_program, second),
+        (portfolio, program),
+        (second_portfolio, second_program),
+    ):
+        associate(actor=actor, parent=parent, child=child)
+    params = QueryDict(mutable=True)
+    params.setlist("program", ["", str(program.pk), str(second_program.pk)])
+    params.setlist("portfolio", ["", str(portfolio.pk), str(second_portfolio.pk)])
+    params.setlist("status", ["", "PLANNED", "ACTIVE"])
+    result = dashboard_data(actor, params)[-1]
+    assert {
+        child["id"]
+        for row in result["rows"]
+        for child in row.get("children", [row])
+        if child["kind"] == "project"
+    } == {
+        str(first.pk),
+        str(second.pk),
+    }

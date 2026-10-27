@@ -390,7 +390,7 @@ def dependency_matrix(
     *,
     consumer_query: str = "",
     dependency_query: str = "",
-    dependency_kind: str = "",
+    dependency_kind: str | list[str] = "",
     limit: int = 50,
 ) -> dict:
     """Build a bounded, accessible service-by-dependency traceability matrix."""
@@ -411,8 +411,11 @@ def dependency_matrix(
     )
     if dependency_query:
         dependencies_queryset = dependencies_queryset.filter(label__icontains=dependency_query)
-    if dependency_kind in {NodeKind.CI, NodeKind.CONTRACT}:
-        dependencies_queryset = dependencies_queryset.filter(kind=dependency_kind)
+    from core.list_filters import filter_values
+
+    kinds = filter_values({"kind": dependency_kind}, "kind", allowed=(NodeKind.CI, NodeKind.CONTRACT))
+    if kinds:
+        dependencies_queryset = dependencies_queryset.filter(kind__in=kinds)
     dependencies = list(dependencies_queryset.order_by("kind", "label")[:limit])
     pairs = set(
         TopologyReachability.objects.filter(

@@ -26,7 +26,16 @@ from compliance.models import (
     SCFControl,
 )
 from compliance.permissions import can_access_compliance
-from core.list_filters import PAGE_SIZE, apply_sort, choice_filter, list_filter_context, search_filter
+from core.list_filters import (
+    PAGE_SIZE,
+    apply_sort,
+    choice_filter,
+    filter_field,
+    filter_options,
+    filter_values,
+    list_filter_context,
+    search_filter,
+)
 from core.models import CapabilityCode
 from core.module_access import availability_for_request
 from core.navigation import navigation_read_required
@@ -141,29 +150,43 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
             | Q(revisions__title__icontains=query)
             | Q(revisions__reference__icontains=query)
         )
-    if kind:
-        queryset = queryset.filter(kind=kind)
+
+    queryset = filter_field(queryset, request.GET, "kind", "kind", default=kind, allowed={"", *allowed_kinds})
     if status_filter:
-        revision_filters &= Q(revisions__state=status_filter)
-    queryset = queryset.filter(revision_filters).distinct()
-    if focus == "review":
-        queryset = queryset.filter(pk__in=revisions_awaiting_review(request.user).values("document_id"))
-    elif focus == "attention":
-        today = timezone.localdate()
-        queryset = queryset.filter(
-            Q(
-                current_revision__state=GuidingDocumentRevisionState.APPROVED,
-                current_revision__next_review__lte=today,
-            )
-            | Q(
-                current_revision__state=GuidingDocumentRevisionState.APPROVED,
-                current_revision__effective_to__lt=today,
+        revision_filters &= Q(
+            revisions__state__in=filter_values(
+                request.GET, "status", allowed=GuidingDocumentRevisionState.values
             )
         )
+    queryset = queryset.filter(revision_filters).distinct()
+
+    def _filter_focus(queryset, focus):
+        if focus == "review":
+            queryset = queryset.filter(pk__in=revisions_awaiting_review(request.user).values("document_id"))
+        elif focus == "attention":
+            today = timezone.localdate()
+            queryset = queryset.filter(
+                Q(
+                    current_revision__state=GuidingDocumentRevisionState.APPROVED,
+                    current_revision__next_review__lte=today,
+                )
+                | Q(
+                    current_revision__state=GuidingDocumentRevisionState.APPROVED,
+                    current_revision__effective_to__lt=today,
+                )
+            )
+        return queryset
+
+    queryset = filter_options(
+        queryset, request.GET, "focus", focus, _filter_focus, allowed={"", "attention", "review"}
+    )
     scf_catalog_is_eligible = (
         not status_filter
         and not focus
-        and kind in {"", GuidingDocumentKind.FRAMEWORK}
+        and (
+            not filter_values(request.GET, "kind")
+            or GuidingDocumentKind.FRAMEWORK in filter_values(request.GET, "kind")
+        )
         and can_access_compliance(request.user)
         and availability_for_request(request).route_enabled("compliance:catalog-list")
     )

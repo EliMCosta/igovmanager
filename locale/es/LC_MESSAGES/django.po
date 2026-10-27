@@ -73130,3 +73130,24 @@ msgstr "Ir a los resultados de tareas"
 
 msgid "Go to comment form"
 msgstr "Ir al formulario de comentarios"
+
+msgid "Select an objective to see its calculated progress."
+msgstr "Seleccione un objetivo para consultar su progreso calculado."
+
+msgid "Calculated progress:"
+msgstr "Progreso calculado:"
+
+msgid "Average progress of the objective's key results at the end of this monitoring period, rounded to a whole percentage. Key results without an approved measurement count as zero when at least one result has a measurement."
+msgstr "Promedio del progreso de los resultados clave del objetivo al final de este período de seguimiento, redondeado a un porcentaje entero. Los resultados clave sin medición aprobada cuentan como cero cuando al menos un resultado tiene una medición."
+
+msgid "Difference from calculated progress (percentage points):"
+msgstr "Diferencia respecto al progreso calculado (puntos porcentuales):"
+
+msgid "Explain this difference in the justification below."
+msgstr "Explique esta diferencia en la justificación a continuación."
+
+msgid "Calculated progress is unavailable: no approved key result measurement is available for this objective in this period. Report the progress achieved; no deviation justification is required."
+msgstr "Progreso calculado no disponible: no hay ninguna medición aprobada de resultado clave disponible para este objetivo en este período. Indique el progreso alcanzado; no es necesario justificar la diferencia."
+
+msgid "Required only when the reported progress differs from the calculated progress by more than 5 percentage points. If no calculation is available, no deviation justification is required."
+msgstr "Obligatoria solo cuando el progreso indicado difiere del calculado en más de 5 puntos porcentuales. Si no hay cálculo disponible, no es necesario justificar la diferencia."

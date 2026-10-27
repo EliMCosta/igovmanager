@@ -16,7 +16,7 @@ from django.urls import reverse
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import choice_filter, filter_values, list_filter_context, search_filter
 from core.models import (
     AuditEvent,
     CapabilityCode,
@@ -114,12 +114,22 @@ def topology(request: HttpRequest) -> HttpResponse:
     closed_stages = Q(state__in=["ACCEPTED", "ROLLED_BACK", "FAILED"]) | Q(
         release__state__in=["COMPLETED", "CANCELLED"]
     )
+    interventions = filter_values(request.GET, "intervention_state", "ongoing", allowed=("ongoing", "closed"))
     changes = (
         changes.filter(status__in=closed_changes)
         if intervention_state == "closed"
         else changes.exclude(status__in=closed_changes)
     )
     stages = stages.filter(closed_stages) if intervention_state == "closed" else stages.exclude(closed_stages)
+    if len(interventions) != 1:
+        changes = (
+            scope_queryset(ChangeAssessment.objects.all(), request.user).filter(target_nodes=root)
+            if root
+            else changes.none()
+        )
+        stages = (
+            release_scoped(request.user, ReleaseStage).filter(targets).distinct() if root else stages.none()
+        )
     change_page = Paginator(changes.order_by("-planned_start", "pk"), 10).get_page(
         request.GET.get("change_page")
     )
@@ -210,6 +220,7 @@ def topology_inventory_list(request: HttpRequest) -> HttpResponse:
                 inventory_type,
                 [("nodes", gettext("Active nodes")), ("relations", gettext("Visible relations"))],
                 empty_label=gettext("Active nodes"),
+                multiple=False,
             ),
         ],
         active_labels=[
@@ -247,7 +258,13 @@ def filter_topology_matrix(user, params) -> tuple[dict, dict]:
         "dependency_query": params.get("dependency", "").strip(),
         "dependency_kind": params.get("kind", "").strip(),
     }
-    return dependency_matrix(scoped_topology_nodes(user), **filters), filters
+    return dependency_matrix(
+        scoped_topology_nodes(user),
+        **{
+            **filters,
+            "dependency_kind": filter_values(params, "kind", allowed=(NodeKind.CI, NodeKind.CONTRACT)),
+        },
+    ), filters
 
 
 @navigation_read_required("topology")
@@ -287,9 +304,8 @@ def topology_matrix_export(request: HttpRequest) -> StreamingHttpResponse:
         consumers = consumers.filter(label__icontains=query)
     if query := request.GET.get("dependency", "").strip():
         dependencies = dependencies.filter(label__icontains=query)
-    if kind := request.GET.get("kind", "").strip():
-        if kind in {NodeKind.CI, NodeKind.CONTRACT}:
-            dependencies = dependencies.filter(kind=kind)
+    if kinds := filter_values(request.GET, "kind", allowed=(NodeKind.CI, NodeKind.CONTRACT)):
+        dependencies = dependencies.filter(kind__in=kinds)
     relations = (
         TopologyReachability.objects.filter(
             ancestor_id__in=consumers.values("id"),

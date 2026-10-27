@@ -16,7 +16,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <section class="panel">
-  <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
+  <form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="user-q">{% translate "Search" %}</label><input class="ui-input" id="user-q" name="q" value="{{ query }}" placeholder="{% translate "Name, identifier or email" %}">
   </div>
@@ -25,24 +25,25 @@
     <div class="filter-options-body">
       <div class="filter-fields">
         <div class="filter-field">
-          <label class="ui-label" for="user-state">{% translate "Status" %}</label><select class="ui-select" id="user-state" name="state"><option value="">{% translate "All statuses" %}</option><option value="active"{% if state_filter == 'active' %} selected{% endif %}>{% translate "Assets" %}</option><option value="inactive"{% if state_filter == 'inactive' %} selected{% endif %}>{% translate "Inactive" %}</option></select>
+          <label class="ui-label" for="user-state">{% translate "Status" %}</label><input type="hidden" name="state" value=""><select class="ui-select" id="user-state" name="state" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% if state_filter == 'active' %}{% filter_option_selected "state" 'active' True as option_selected %}{% else %}{% filter_option_selected "state" 'active' as option_selected %}{% endif %}<option value="active"{% if option_selected %} selected{% endif %}>{% translate "Assets" %}</option>{% if state_filter == 'inactive' %}{% filter_option_selected "state" 'inactive' True as option_selected %}{% else %}{% filter_option_selected "state" 'inactive' as option_selected %}{% endif %}<option value="inactive"{% if option_selected %} selected{% endif %}>{% translate "Inactive" %}</option></select>
         </div>
         <div class="filter-field">
-          <label class="ui-label" for="user-source">{% translate "Origin" %}</label><select class="ui-select" id="user-source" name="source"><option value="">{% translate "All origins" %}</option>{% for value,label in identity_sources %}<option value="{{ value }}"{% if source_filter == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <label class="ui-label" for="user-source">{% translate "Origin" %}</label><input type="hidden" name="source" value=""><select class="ui-select" id="user-source" name="source" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for value,label in identity_sources %}{% if source_filter == value %}{% filter_option_selected "source" value True as option_selected %}{% else %}{% filter_option_selected "source" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </div>
         <div class="filter-field">
-          <label class="ui-label" for="user-role">{% translate "Role" %}</label><select class="ui-select" id="user-role" name="role"><option value="">{% translate "All roles" %}</option>{% for item in roles %}<option value="{{ item.code }}"{% if role_filter == item.code %} selected{% endif %}>{{ item.display_name }}</option>{% endfor %}</select>
+          <label class="ui-label" for="user-role">{% translate "Role" %}</label><input type="hidden" name="role" value=""><select class="ui-select" id="user-role" name="role" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for item in roles %}{% if role_filter == item.code %}{% filter_option_selected "role" item.code True as option_selected %}{% else %}{% filter_option_selected "role" item.code as option_selected %}{% endif %}<option value="{{ item.code }}"{% if option_selected %} selected{% endif %}>{{ item.display_name }}</option>{% endfor %}</select>
         </div>
         <div class="filter-field">
-          <label class="ui-label" for="user-unit">{% translate "Unit" %}</label><select class="ui-select" id="user-unit" name="unit"><option value="">{% translate "All units" %}</option><option value="global"{% if unit_filter == 'global' %} selected{% endif %}>{% translate "Global scope" %}</option>{% for item in units %}<option value="{{ item.pk }}"{% if unit_filter == item.pk|stringformat:'s' %} selected{% endif %}>{{ item.code }}</option>{% endfor %}</select>
+          <label class="ui-label" for="user-unit">{% translate "Unit" %}</label><input type="hidden" name="unit" value=""><select class="ui-select" id="user-unit" name="unit" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% if unit_filter == 'global' %}{% filter_option_selected "unit" 'global' True as option_selected %}{% else %}{% filter_option_selected "unit" 'global' as option_selected %}{% endif %}<option value="global"{% if option_selected %} selected{% endif %}>{% translate "Global scope" %}</option>{% for item in units %}{% if unit_filter == item.pk|stringformat:'s' %}{% filter_option_selected "unit" item.pk True as option_selected %}{% else %}{% filter_option_selected "unit" item.pk as option_selected %}{% endif %}<option value="{{ item.pk }}"{% if option_selected %} selected{% endif %}>{{ item.code }}</option>{% endfor %}</select>
         </div>
         <div class="filter-field">
-          <label class="ui-label" for="user-home-unit">{% translate "Home unit" %}</label><select class="ui-select" id="user-home-unit" name="home_unit"><option value="">{% translate "All units" %}</option><option value="none"{% if home_unit_filter == 'none' %} selected{% endif %}>{% translate "Without position" %}</option>{% for item in units %}<option value="{{ item.pk }}"{% if home_unit_filter == item.pk|stringformat:'s' %} selected{% endif %}>{{ item.code }}</option>{% endfor %}</select>
+          <label class="ui-label" for="user-home-unit">{% translate "Home unit" %}</label><input type="hidden" name="home_unit" value=""><select class="ui-select" id="user-home-unit" name="home_unit" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% if home_unit_filter == 'none' %}{% filter_option_selected "home_unit" 'none' True as option_selected %}{% else %}{% filter_option_selected "home_unit" 'none' as option_selected %}{% endif %}<option value="none"{% if option_selected %} selected{% endif %}>{% translate "Without position" %}</option>{% for item in units %}{% if home_unit_filter == item.pk|stringformat:'s' %}{% filter_option_selected "home_unit" item.pk True as option_selected %}{% else %}{% filter_option_selected "home_unit" item.pk as option_selected %}{% endif %}<option value="{{ item.pk }}"{% if option_selected %} selected{% endif %}>{{ item.code }}</option>{% endfor %}</select>
         </div>
       </div>
     </div>
   </details>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
   <div data-scroll-region class="ui-table-scroll">
     <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-user-list-heading">

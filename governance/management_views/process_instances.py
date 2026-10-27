@@ -20,7 +20,7 @@ from django.utils import formats
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import choice_filter, filter_values, list_filter_context, search_filter
 from core.models import CapabilityCode, OrganizationUnit
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability, read_capability_snapshot, scope_queryset, unit_tree_scope
@@ -266,16 +266,24 @@ def instance_list(request: HttpRequest) -> HttpResponse:
     queryset = visible
     if values["q"]:
         queryset = queryset.filter(business_key__icontains=values["q"])
-    if values["process"] in {str(p.pk) for p in processes}:
-        queryset = queryset.filter(process_id=values["process"])
-    if values["project"] in {str(p.pk) for p in projects}:
-        queryset = queryset.filter(project_id=values["project"])
-    if values["context"] in dict(contexts):
-        queryset = queryset.filter(context=values["context"])
-    if values["state"] in ProcessInstance.State.values:
-        queryset = queryset.filter(state=values["state"])
-    if values["test"] in dict(tests):
-        queryset = queryset.filter(is_test=values["test"] == "test")
+    if filter_values(request.GET, "process", allowed=[str(p.pk) for p in processes]):
+        queryset = queryset.filter(
+            process_id__in=filter_values(request.GET, "process", allowed=[str(p.pk) for p in processes])
+        )
+    if filter_values(request.GET, "project", allowed=[str(p.pk) for p in projects]):
+        queryset = queryset.filter(
+            project_id__in=filter_values(request.GET, "project", allowed=[str(p.pk) for p in projects])
+        )
+    if filter_values(request.GET, "context", allowed=dict(contexts)):
+        queryset = queryset.filter(context__in=filter_values(request.GET, "context", allowed=dict(contexts)))
+    if filter_values(request.GET, "state", allowed=ProcessInstance.State.values):
+        queryset = queryset.filter(
+            state__in=filter_values(request.GET, "state", allowed=ProcessInstance.State.values)
+        )
+    if filter_values(request.GET, "test", allowed=dict(tests)):
+        queryset = queryset.filter(
+            is_test__in=[value == "test" for value in filter_values(request.GET, "test", allowed=dict(tests))]
+        )
     if values["incident"] == "open":
         queryset = queryset.filter(incidents__state=ProcessIncident.State.OPEN).distinct()
     page = _page(request, listed(queryset))
@@ -791,8 +799,12 @@ def filter_connectors(params):
     connectors = ProcessConnector.objects.select_related("unit")
     if values["q"]:
         connectors = connectors.filter(Q(code__icontains=values["q"]) | Q(name__icontains=values["q"]))
-    if values["status"] in dict(statuses):
-        connectors = connectors.filter(enabled=values["status"] == "enabled")
+    if filter_values(params, "status", allowed=dict(statuses)):
+        connectors = connectors.filter(
+            enabled__in=[
+                value == "enabled" for value in filter_values(params, "status", allowed=dict(statuses))
+            ]
+        )
     return connectors, values, statuses
 
 

@@ -223,7 +223,16 @@ from compliance.services.workflow import (
     withdraw_assessment,
 )
 from core.forms import person_label
-from core.list_filters import PAGE_SIZE, apply_sort, choice_filter, list_filter_context, search_filter
+from core.list_filters import (
+    PAGE_SIZE,
+    apply_sort,
+    choice_filter,
+    filter_field,
+    filter_options,
+    filter_values,
+    list_filter_context,
+    search_filter,
+)
 from core.localization import localized_date
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.module_access import require_modules
@@ -232,6 +241,16 @@ from governance.services import export_registry
 from governance.services.institutional_risks import visible_risks
 
 from .view_helpers import _error_message, _page, compliance_access, login_required
+
+
+def _canonical_filter_params(params, name, aliases):
+    """Keep links saved before the English codes usable, including repeated values."""
+    from core.list_filters import query_params
+
+    params = query_params(params).copy()
+    if name in params:
+        params.setlist(name, [aliases.get(value, value) for value in params.getlist(name)])
+    return params
 
 
 def _filtered_url(route_name: str, **filters) -> str:
@@ -370,6 +389,7 @@ def filter_effective_controls(user, params) -> tuple:
     Returns the rows (with their result label), the posture they come from and the cleaned values. The page
     and the API share it so they list the same controls.
     """
+    params = _canonical_filter_params(params, "result", LEGACY_CONFORMITY_RESULTS)
     posture = compliance_posture(archive_filter(scoped_programs(user), params))
     rows = posture["rows"]
     query = params.get("q", "").strip()
@@ -413,44 +433,94 @@ def filter_effective_controls(user, params) -> tuple:
                 ]
             ).casefold()
         ]
-    if evaluation == "evaluated":
-        rows = [row for row in rows if row["assessment"]]
-    elif evaluation == "pending":
-        rows = [row for row in rows if not row["assessment"]]
-    if result == "attention":
-        rows = [
-            row for row in rows if row["result"] in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
-        ]
-    elif result:
-        rows = [row for row in rows if row["result"] == result]
-    if classification:
-        rows = [row for row in rows if row["classification"] == classification]
-    if source:
-        rows = [row for row in rows if source in row["sources"]]
-    if issue == "no-approved-test":
-        rows = [row for row in rows if row["approved_test_count"] == 0]
-    if issue == "no-test":
-        rows = [row for row in rows if row["test_count"] == 0]
-    elif issue == "rasci-gap":
-        rows = [row for row in rows if row["rasci_gap"]]
-    elif issue == "exception":
-        rows = [row for row in rows if row["exception"]]
-    elif issue == "retest-due":
-        rows = [row for row in rows if row["retest_due"]]
-    if maturity == "measured":
-        rows = [row for row in rows if row["actual_maturity"] is not None]
-    elif maturity == "target-defined":
-        rows = [row for row in rows if row["assessment"] and row["target_maturity"] is not None]
-    elif maturity == "below-target":
-        rows = [
-            row
-            for row in rows
-            if row["actual_maturity"] is not None
-            and row["target_maturity"] is not None
-            and row["actual_maturity"] < row["target_maturity"]
-        ]
-    elif maturity:
-        rows = [row for row in rows if row["actual_maturity"] == int(maturity)]
+
+    def _filter_evaluation(rows, evaluation):
+        if evaluation == "evaluated":
+            rows = [row for row in rows if row["assessment"]]
+        elif evaluation == "pending":
+            rows = [row for row in rows if not row["assessment"]]
+        return rows
+
+    rows = filter_options(
+        rows, params, "evaluation", evaluation, _filter_evaluation, allowed=("evaluated", "pending")
+    )
+
+    def _filter_result(rows, result):
+        if result == "attention":
+            rows = [
+                row
+                for row in rows
+                if row["result"] in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
+            ]
+        elif result:
+            rows = [row for row in rows if row["result"] == result]
+        return rows
+
+    rows = filter_options(
+        rows, params, "result", result, _filter_result, allowed=(*ConformityResult.values, "attention")
+    )
+
+    def _filter_classification(rows, classification):
+        if classification:
+            rows = [row for row in rows if row["classification"] == classification]
+        return rows
+
+    rows = filter_options(
+        rows,
+        params,
+        "classification",
+        classification,
+        _filter_classification,
+        allowed=RequirementClass.values,
+    )
+
+    def _filter_source(rows, source):
+        if source:
+            rows = [row for row in rows if source in row["sources"]]
+        return rows
+
+    rows = filter_options(rows, params, "source", source, _filter_source, allowed=available_sources)
+
+    def _filter_issue(rows, issue):
+        if issue == "no-approved-test":
+            rows = [row for row in rows if row["approved_test_count"] == 0]
+        if issue == "no-test":
+            rows = [row for row in rows if row["test_count"] == 0]
+        elif issue == "rasci-gap":
+            rows = [row for row in rows if row["rasci_gap"]]
+        elif issue == "exception":
+            rows = [row for row in rows if row["exception"]]
+        elif issue == "retest-due":
+            rows = [row for row in rows if row["retest_due"]]
+        return rows
+
+    rows = filter_options(
+        rows,
+        params,
+        "issue",
+        issue,
+        _filter_issue,
+        allowed=("no-test", "no-approved-test", "rasci-gap", "exception", "retest-due"),
+    )
+
+    def _filter_maturity(rows, maturity):
+        if maturity == "measured":
+            rows = [row for row in rows if row["actual_maturity"] is not None]
+        elif maturity == "target-defined":
+            rows = [row for row in rows if row["assessment"] and row["target_maturity"] is not None]
+        elif maturity == "below-target":
+            rows = [
+                row
+                for row in rows
+                if row["actual_maturity"] is not None
+                and row["target_maturity"] is not None
+                and row["actual_maturity"] < row["target_maturity"]
+            ]
+        elif maturity:
+            rows = [row for row in rows if row["actual_maturity"] == int(maturity)]
+        return rows
+
+    rows = filter_options(rows, params, "maturity", maturity, _filter_maturity, allowed=allowed_maturity)
 
     result_labels = dict(ConformityResult.choices)
     for row in rows:
@@ -470,6 +540,7 @@ def filter_effective_controls(user, params) -> tuple:
 
 @compliance_access
 def effective_control_list(request: HttpRequest) -> HttpResponse:
+    request.GET = _canonical_filter_params(request.GET, "result", LEGACY_CONFORMITY_RESULTS)
     from core.unit_scope import remember_collection
 
     controls = ProgramControl.objects.filter(
@@ -690,33 +761,58 @@ def filter_tracking_rows(user, params, *, decisions: bool = False) -> tuple:
         )
         findings = findings.filter(finding_query)
         diligences = diligences.filter(diligence_query)
-    if tracking_type == "internal-finding":
-        findings = findings.filter(assessment__isnull=False)
-        diligences = diligences.none()
-    elif tracking_type == "external-finding":
-        findings = findings.filter(external_report__isnull=False)
-        diligences = diligences.none()
-    elif tracking_type == "finding":
-        diligences = diligences.none()
-    elif tracking_type == "external-diligence":
-        findings = findings.none()
 
-    if deadline == "response-overdue":
-        findings = (
-            findings.filter(
-                external_report__isnull=False,
-                response_due_date__lt=today,
+    def _filter_tracking_type(records, tracking_type):
+        findings, diligences = records
+        if tracking_type == "internal-finding":
+            findings = findings.filter(assessment__isnull=False)
+            diligences = diligences.none()
+        elif tracking_type == "external-finding":
+            findings = findings.filter(external_report__isnull=False)
+            diligences = diligences.none()
+        elif tracking_type == "finding":
+            diligences = diligences.none()
+        elif tracking_type == "external-diligence":
+            findings = findings.none()
+        return findings, diligences
+
+    findings, diligences = filter_options(
+        (findings, diligences),
+        {} if decisions else params,
+        "type",
+        tracking_type,
+        _filter_tracking_type,
+        allowed=allowed_types,
+    )
+
+    def _filter_deadline(records, deadline):
+        findings, diligences = records
+        if deadline == "response-overdue":
+            findings = (
+                findings.filter(
+                    external_report__isnull=False,
+                    response_due_date__lt=today,
+                )
+                .exclude(responses__status=FindingResponseStatus.SENT)
+                .distinct()
             )
-            .exclude(responses__status=FindingResponseStatus.SENT)
-            .distinct()
-        )
-        diligences = diligences.none()
-    elif deadline == "remediation-overdue":
-        findings = findings.filter(remediation_due_date__lt=today)
-        diligences = diligences.none()
-    elif deadline == "diligence-overdue":
-        findings = findings.none()
-        diligences = diligences.filter(response_due_date__lt=today)
+            diligences = diligences.none()
+        elif deadline == "remediation-overdue":
+            findings = findings.filter(remediation_due_date__lt=today)
+            diligences = diligences.none()
+        elif deadline == "diligence-overdue":
+            findings = findings.none()
+            diligences = diligences.filter(response_due_date__lt=today)
+        return findings, diligences
+
+    findings, diligences = filter_options(
+        (findings, diligences),
+        {} if decisions else params,
+        "deadline",
+        deadline,
+        _filter_deadline,
+        allowed=allowed_deadlines,
+    )
     if focus:
         findings, diligences = findings.none(), diligences.none()
 
@@ -867,8 +963,13 @@ def exception_list(request: HttpRequest) -> HttpResponse:
             | Q(program_control__control__title__icontains=query)
             | Q(program_control__baseline__program__code__icontains=query)
         )
-    if focus:
-        exceptions = exceptions.filter(focuses[focus])
+
+    def _filter_focus(exceptions, focus):
+        if focus:
+            exceptions = exceptions.filter(focuses[focus])
+        return exceptions
+
+    exceptions = filter_options(exceptions, request.GET, "focus", focus, _filter_focus, allowed=focuses)
     page = _page(request, exceptions.order_by("valid_until", "program_control__control__code"))
     page.object_list = link_renewals(page.object_list)
     filters = list_filter_context(
@@ -919,10 +1020,19 @@ def program_list(request: HttpRequest) -> HttpResponse:
             | Q(unit__code__icontains=query)
             | Q(unit__name__icontains=query)
         )
-    if status:
-        programs = programs.filter(status=status)
-    if focus == "active":
-        programs = programs.exclude(status=ProgramStatus.ARCHIVED)
+
+    programs = filter_field(
+        programs, request.GET, "status", "status", default=status, allowed={"", *ProgramStatus.values}
+    )
+
+    def _filter_focus(programs, focus):
+        if focus == "active":
+            programs = programs.exclude(status=ProgramStatus.ARCHIVED)
+        return programs
+
+    programs = filter_options(
+        programs, request.GET, "focus", focus, _filter_focus, allowed={"", "scope", "active"}
+    )
     programs = apply_sort(programs, request, PROGRAM_SORT_FIELDS)
     page = _page(request, programs)
     # Both actions create records in the program's own unit; reading it is not enough.
@@ -1683,15 +1793,24 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
             | Q(program__name__icontains=query)
             | Q(baseline__release__version__icontains=query)
         )
-    if status:
-        campaigns = campaigns.filter(status=status)
-    if deadline == "overdue":
-        campaigns = campaigns.filter(due_date__lt=timezone.localdate())
-    elif deadline == "next-30":
-        campaigns = campaigns.filter(
-            due_date__gte=timezone.localdate(),
-            due_date__lte=timezone.localdate() + timedelta(days=30),
-        )
+
+    campaigns = filter_field(
+        campaigns, request.GET, "status", "status", default=status, allowed={"", *CampaignStatus.values}
+    )
+
+    def _filter_deadline(campaigns, deadline):
+        if deadline == "overdue":
+            campaigns = campaigns.filter(due_date__lt=timezone.localdate())
+        elif deadline == "next-30":
+            campaigns = campaigns.filter(
+                due_date__gte=timezone.localdate(),
+                due_date__lte=timezone.localdate() + timedelta(days=30),
+            )
+        return campaigns
+
+    campaigns = filter_options(
+        campaigns, request.GET, "deadline", deadline, _filter_deadline, allowed={"", "overdue", "next-30"}
+    )
     manageable_programs = list(
         scoped_programs(
             request.user,
@@ -2170,6 +2289,7 @@ ASSESSMENT_SORT_FIELDS = {
 
 @compliance_access
 def assessment_list(request: HttpRequest) -> HttpResponse:
+    request.GET = _canonical_filter_params(request.GET, "state", LEGACY_ASSESSMENT_STATES)
     queryset = scoped_assessments(request.user)
     queryset = archive_filter(queryset, request.GET)
     query = request.GET.get("q", "").strip()
@@ -2199,34 +2319,48 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
             | Q(executor__last_name__icontains=query)
             | Q(executor__username__icontains=query)
         )
-    if state:
-        queryset = queryset.filter(state=state)
-    if campaign_id:
-        queryset = queryset.filter(campaign_id=campaign_id)
-    if focus in {"open", "overdue"}:
-        queryset = queryset.filter(campaign__status=CampaignStatus.ACTIVE).exclude(
-            state__in=CLOSED_ASSESSMENT_STATES
-        )
-        if focus == "overdue":
-            queryset = queryset.filter(due_date__lt=timezone.localdate())
-    elif focus == "latest-approved":
-        # Keyed by program and SCF control, so a new baseline revision doesn't hide earlier results.
-        latest_approved = ControlAssessment.objects.filter(
-            program_control__baseline__program_id=OuterRef("program_control__baseline__program_id"),
-            program_control__control_id=OuterRef("program_control__control_id"),
-            state=AssessmentState.APPROVED,
-        ).order_by("-approved_at", "-pk")
-        queryset = queryset.filter(
-            state=AssessmentState.APPROVED,
-            pk=Subquery(latest_approved.values("pk")[:1]),
-        )
-    elif focus == "mine":
-        queryset = queryset.filter(
-            executor=request.user,
-            campaign__status=CampaignStatus.ACTIVE,
-        ).exclude(state__in=CLOSED_ASSESSMENT_STATES)
-    elif focus == "review":
-        queryset = queryset.filter(pk__in=review_queue_assessments(request.user).values("pk"))
+
+    queryset = filter_field(
+        queryset, request.GET, "state", "state", default=state, allowed={"", *AssessmentState.values}
+    )
+
+    queryset = filter_field(queryset, request.GET, "campaign", "campaign_id", default=campaign_id)
+
+    def _filter_focus(queryset, focus):
+        if focus in {"open", "overdue"}:
+            queryset = queryset.filter(campaign__status=CampaignStatus.ACTIVE).exclude(
+                state__in=CLOSED_ASSESSMENT_STATES
+            )
+            if focus == "overdue":
+                queryset = queryset.filter(due_date__lt=timezone.localdate())
+        elif focus == "latest-approved":
+            # Keyed by program and SCF control, so a new baseline revision doesn't hide earlier results.
+            latest_approved = ControlAssessment.objects.filter(
+                program_control__baseline__program_id=OuterRef("program_control__baseline__program_id"),
+                program_control__control_id=OuterRef("program_control__control_id"),
+                state=AssessmentState.APPROVED,
+            ).order_by("-approved_at", "-pk")
+            queryset = queryset.filter(
+                state=AssessmentState.APPROVED,
+                pk=Subquery(latest_approved.values("pk")[:1]),
+            )
+        elif focus == "mine":
+            queryset = queryset.filter(
+                executor=request.user,
+                campaign__status=CampaignStatus.ACTIVE,
+            ).exclude(state__in=CLOSED_ASSESSMENT_STATES)
+        elif focus == "review":
+            queryset = queryset.filter(pk__in=review_queue_assessments(request.user).values("pk"))
+        return queryset
+
+    queryset = filter_options(
+        queryset,
+        request.GET,
+        "focus",
+        focus,
+        _filter_focus,
+        allowed={"", "open", "overdue", "latest-approved", "mine", "review"},
+    )
     eligible_programs = [
         program
         for program in scoped_programs(
@@ -2428,10 +2562,20 @@ def evidence_list(request: HttpRequest) -> HttpResponse:
             | Q(program__name__icontains=query)
             | Q(assessment__program_control__control__code__icontains=query)
         )
-    if kind:
-        evidence = evidence.filter(kind=kind)
-    if sharing:
-        evidence = evidence.filter(shared_with_descendants=sharing == "shared")
+
+    evidence = filter_field(
+        evidence, request.GET, "kind", "kind", default=kind, allowed={"", *EvidenceKind.values}
+    )
+
+    evidence = filter_field(
+        evidence,
+        request.GET,
+        "sharing",
+        "shared_with_descendants",
+        default=sharing,
+        allowed={"", "shared", "restricted"},
+        true_value="shared",
+    )
     editable_assessments = scoped_assessments(request.user).filter(
         executor=request.user,
         campaign__status=CampaignStatus.ACTIVE,
@@ -2927,8 +3071,15 @@ def external_audit_engagement_list(request: HttpRequest) -> HttpResponse:
             | Q(program__code__icontains=query)
             | Q(program__name__icontains=query)
         )
-    if status:
-        engagements = engagements.filter(status=status)
+
+    engagements = filter_field(
+        engagements,
+        request.GET,
+        "status",
+        "status",
+        default=status,
+        allowed={"", *ExternalAuditEngagementStatus.values},
+    )
     eligible_programs = scoped_programs(
         request.user,
         capability=CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE,
@@ -3405,13 +3556,20 @@ def external_report_list(request: HttpRequest) -> HttpResponse:
             | Q(program__code__icontains=query)
             | Q(program__name__icontains=query)
         )
-    if deadline == "overdue":
-        reports = reports.filter(response_due_date__lt=timezone.localdate())
-    elif deadline == "next-30":
-        reports = reports.filter(
-            response_due_date__gte=timezone.localdate(),
-            response_due_date__lte=timezone.localdate() + timedelta(days=30),
-        )
+
+    def _filter_deadline(reports, deadline):
+        if deadline == "overdue":
+            reports = reports.filter(response_due_date__lt=timezone.localdate())
+        elif deadline == "next-30":
+            reports = reports.filter(
+                response_due_date__gte=timezone.localdate(),
+                response_due_date__lte=timezone.localdate() + timedelta(days=30),
+            )
+        return reports
+
+    reports = filter_options(
+        reports, request.GET, "deadline", deadline, _filter_deadline, allowed={"", "overdue", "next-30"}
+    )
     eligible_engagements = (
         ExternalAuditEngagement.objects.filter(
             program__in=scoped_programs(
@@ -3655,14 +3813,16 @@ def finding_list(request: HttpRequest) -> HttpResponse:
     query = request.GET.get("q", "").strip()
     origin = request.GET.get("origin", "").strip()
     severity = request.GET.get("severity", "").strip()
-    if origin not in {"", "internal", "external"}:
-        origin = ""
+    origins = filter_values(request.GET, "origin", allowed=("internal", "external"))
+    origin = origins[0] if len(origins) == 1 else ""
     if severity not in {"", *FindingSeverity.values}:
         severity = ""
     if query:
         findings = findings.filter(finding_search_q(query))
-    if severity:
-        findings = findings.filter(severity=severity)
+
+    findings = filter_field(
+        findings, request.GET, "severity", "severity", default=severity, allowed={"", *FindingSeverity.values}
+    )
     internal_queryset = findings.filter(assessment__isnull=False)
     external_queryset = findings.filter(external_report__isnull=False)
     if origin == "internal":
@@ -4293,10 +4453,14 @@ def report_list(request: HttpRequest) -> HttpResponse:
             | Q(requested_by__first_name__icontains=query)
             | Q(requested_by__last_name__icontains=query)
         )
-    if status:
-        reports = reports.filter(status=status)
-    if report_format:
-        reports = reports.filter(format=report_format)
+
+    reports = filter_field(
+        reports, request.GET, "status", "status", default=status, allowed={"", *ReportStatus.values}
+    )
+
+    reports = filter_field(
+        reports, request.GET, "format", "format", default=report_format, allowed={"", *ReportFormat.values}
+    )
     reports = apply_sort(reports, request, REPORT_SORT_FIELDS)
     page = _page(request, reports)
     filters = list_filter_context(

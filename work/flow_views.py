@@ -9,7 +9,13 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from core.list_filters import PAGE_SIZE, choice_filter, list_filter_context, search_filter
+from core.list_filters import (
+    PAGE_SIZE,
+    choice_filter,
+    filter_values,
+    list_filter_context,
+    search_filter,
+)
 from core.models import CapabilityCode
 from governance.management_views.common import global_capabilities_required
 
@@ -138,12 +144,23 @@ def filter_flow_runs(user, params):
         "state": params.get("state", FlowRunState.RUNNING),
         "schedule": params.get("schedule", ""),
     }
-    if selected["flow_type"] in flow_types():
-        instances = instances.filter(context=selected["flow_type"])
-    if selected["state"] in FlowRunState.values:
-        instances = instances.filter(state__in=flows.INSTANCE_STATES[selected["state"]])
-    if selected["schedule"] in ScheduleStatus.values:
-        instances = instances.filter(schedule_status=selected["schedule"])
+    if filter_values(params, "flow_type", allowed=flow_types()):
+        instances = instances.filter(context__in=filter_values(params, "flow_type", allowed=flow_types()))
+    if filter_values(params, "state", FlowRunState.RUNNING, allowed=FlowRunState.values):
+        instances = instances.filter(
+            state__in=set().union(
+                *(
+                    flows.INSTANCE_STATES[value]
+                    for value in filter_values(
+                        params, "state", FlowRunState.RUNNING, allowed=FlowRunState.values
+                    )
+                )
+            )
+        )
+    if filter_values(params, "schedule", allowed=ScheduleStatus.values):
+        instances = instances.filter(
+            schedule_status__in=filter_values(params, "schedule", allowed=ScheduleStatus.values)
+        )
     # Without a projection yet, last on both databases (PostgreSQL would put nulls first descending only).
     instances = instances.select_related("process", "deployment", "unit").order_by(
         F("projected_end").asc(nulls_last=True), "pk"

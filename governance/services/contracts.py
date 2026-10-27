@@ -8,7 +8,6 @@ from babel.dates import format_skeleton
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import OuterRef, Q, Subquery, Sum
-from django.http import QueryDict
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
@@ -482,20 +481,26 @@ def contracts_expiring_within(queryset, days: int, today):
 def filter_contracts(queryset, actor, params, *, today=None):
     """Shared contract-list/export filters over an already authorized queryset."""
 
-    from core.list_filters import status_tabs_context
+    from core.list_filters import (
+        filter_field,
+        filter_options,
+        filter_values,
+        query_params,
+        status_tabs_context,
+    )
     from governance.services.dashboard import _critical_contracts_requiring_action
 
-    if not isinstance(params, QueryDict):
-        query_params = QueryDict(mutable=True)
-        query_params.update(params)
-        params = query_params
+    params = query_params(params)
     today = today or timezone.localdate()
     queryset = _with_contract_renewal_state(queryset, today=today, settings=GovernanceSettings.load())
     query = params.get("q", "").strip()
     state = params.get("state", "").strip()
     horizon = params.get("horizon", "").strip()
     focus = params.get("focus", "").strip()
-    if "status" not in params and (state == RenewalState.EXPIRED or horizon.startswith("expired-")):
+    if "status" not in params and (
+        RenewalState.EXPIRED in filter_values(params, "state")
+        or any(value.startswith("expired-") for value in filter_values(params, "horizon"))
+    ):
         # An expired contract is not 'Active': asking for the expired ones must not meet the default tab.
         params = params.copy()
         params["status"] = ""
@@ -527,39 +532,71 @@ def filter_contracts(queryset, actor, params, *, today=None):
     if status_tabs["status_filter_invalid"]:
         queryset = queryset.none()
     elif contract_status:
-        queryset = contracts_with_status(queryset, contract_status, today)
-    if focus in {"active", "action-required", "critical-action"}:
-        queryset = queryset.filter(active=True)
-    if focus == "active":
-        queryset = queryset.exclude(contract_expired_q(today))
-    if focus == "action-required":
-        queryset = queryset.filter(
-            _dashboard_renewal_state__in=[
-                RenewalState.START,
-                RenewalState.URGENT,
-                RenewalState.EXPIRED,
-                RenewalState.NO_DATE,
-            ]
-        )
-    elif focus == "critical-action":
-        queryset = _critical_contracts_requiring_action(
+        queryset = filter_options(
             queryset,
-            services=authorized_queryset(Service.objects.all(), actor),
+            params,
+            "status",
+            contract_status,
+            lambda rows, value: contracts_with_status(rows, value, today) if value else rows,
         )
     recent_start = today - timedelta(days=RECENT_EXPIRY_DAYS)
     recently_expired = Q(current_end_date__gte=recent_start, current_end_date__lt=today)
-    if focus == "renewals":
-        queryset = queryset.filter(active=True)
-        if state:
-            queryset = queryset.exclude(recently_expired)
-    if state:
-        queryset = queryset.filter(_dashboard_renewal_state=state)
-    if horizon == "expired-recent":
-        queryset = queryset.filter(current_end_date__gte=recent_start, current_end_date__lt=today)
-    elif horizon == "expired-older":
-        queryset = queryset.filter(current_end_date__lt=recent_start)
-    elif horizon:
-        queryset = contracts_expiring_within(queryset, int(horizon), today)
+
+    def _filter_focus(queryset, focus):
+        if focus in {"active", "action-required", "critical-action"}:
+            queryset = queryset.filter(active=True)
+        if focus == "active":
+            queryset = queryset.exclude(contract_expired_q(today))
+        if focus == "action-required":
+            queryset = queryset.filter(
+                _dashboard_renewal_state__in=[
+                    RenewalState.START,
+                    RenewalState.URGENT,
+                    RenewalState.EXPIRED,
+                    RenewalState.NO_DATE,
+                ]
+            )
+        elif focus == "critical-action":
+            queryset = _critical_contracts_requiring_action(
+                queryset,
+                services=authorized_queryset(Service.objects.all(), actor),
+            )
+        if focus == "renewals":
+            queryset = queryset.filter(active=True)
+            if state:
+                queryset = queryset.exclude(recently_expired)
+        return queryset
+
+    queryset = filter_options(
+        queryset,
+        params,
+        "focus",
+        focus,
+        _filter_focus,
+        allowed=("active", "renewals", "action-required", "critical-action"),
+    )
+
+    queryset = filter_field(
+        queryset, params, "state", "_dashboard_renewal_state", default=state, allowed=RenewalState.values
+    )
+
+    def _filter_horizon(queryset, horizon):
+        if horizon == "expired-recent":
+            queryset = queryset.filter(current_end_date__gte=recent_start, current_end_date__lt=today)
+        elif horizon == "expired-older":
+            queryset = queryset.filter(current_end_date__lt=recent_start)
+        elif horizon:
+            queryset = contracts_expiring_within(queryset, int(horizon), today)
+        return queryset
+
+    queryset = filter_options(
+        queryset,
+        params,
+        "horizon",
+        horizon,
+        _filter_horizon,
+        allowed=("90", "180", "365", "expired-recent", "expired-older"),
+    )
     return queryset, {
         "query": query,
         "state": state,

@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-from django.db.models import Case, Q, QuerySet, Value, When
+from django.db.models import Case, QuerySet, Value, When
 from django.utils.translation import gettext, gettext_lazy
 
 from core.localization import format_date, money_label, money_number
@@ -37,7 +37,9 @@ class ExportResource:
 
 
 def _filters(parameters) -> dict:
-    return (parameters or {}).get("filters", {})
+    from core.list_filters import query_params
+
+    return query_params((parameters or {}).get("filters", {}))
 
 
 # Tasks -------------------------------------------------------------------------------------
@@ -48,7 +50,7 @@ def _can_export_tasks(user) -> bool:
 
 
 def _task_records(user, parameters=None) -> QuerySet:
-    from work.models import Task, TaskStatus, WorkPriority
+    from work.models import Task
     from work.permissions import task_queryset_for_user
 
     # The task list's analysis scope (bound from the export's snapshot), as on the page.
@@ -59,12 +61,43 @@ def _task_records(user, parameters=None) -> QuerySet:
         queryset, user, roles=action_capability_candidates(CapabilityCode.TASKS_MANAGE, "export")
     )
     filters = _filters(parameters)
-    if query := filters.get("q", "").strip():
-        queryset = queryset.filter(Q(title__icontains=query) | Q(description__icontains=query))
-    if filters.get("status") in TaskStatus.values:
-        queryset = queryset.filter(status=filters["status"])
-    if filters.get("priority") in WorkPriority.values:
-        queryset = queryset.filter(priority=filters["priority"])
+    from work.models import TaskOrigin
+    from work.task_filters import filter_tasks
+
+    if "tab" in filters:
+        tab = filters.get("tab")
+        if tab == "mine":
+            queryset = queryset.filter(assignee=user).exclude(origin=TaskOrigin.OPERATION)
+        elif tab == "following":
+            queryset = queryset.filter(followers__user=user).exclude(origin=TaskOrigin.OPERATION)
+        elif tab == "pools":
+            queryset = task_queryset_for_user(
+                user,
+                queryset.filter(assignee__isnull=True).exclude(origin=TaskOrigin.OPERATION),
+                claimable_only=True,
+            )
+        elif tab == "managed":
+            queryset = task_queryset_for_user(
+                user, queryset.exclude(origin=TaskOrigin.OPERATION), managed_only=True
+            )
+        elif tab == "operation":
+            queryset = queryset.filter(origin=TaskOrigin.OPERATION)
+    if filters.get("tab") in {"mine", "following"} and any(
+        key in filters for key in ("personal_unit", "personal_mode")
+    ):
+        from core.unit_scope import apply_analysis_scope, parse_scope
+
+        personal_scope, _ = parse_scope(
+            user,
+            {
+                "scope_unit": filters.get("personal_unit", "all"),
+                "scope_mode": filters.get("personal_mode", "subtree"),
+            },
+        )
+        queryset = apply_analysis_scope(queryset, personal_scope)
+    queryset, _selected = filter_tasks(
+        queryset, filters, user, board_view=filters.get("view", "kanban") == "kanban"
+    )
     return (
         queryset.select_related("project", "unit", "assignee", "required_role", "required_capability")
         .distinct()
@@ -154,7 +187,9 @@ def _can_export_findings(user) -> bool:
 
 
 def _finding_records(user, parameters=None) -> QuerySet:
+    from compliance.models import FindingSeverity
     from compliance.permissions import scoped_findings
+    from core.list_filters import filter_values
 
     queryset = authorized_queryset(
         scoped_findings(user),
@@ -162,9 +197,21 @@ def _finding_records(user, parameters=None) -> QuerySet:
         field="program__unit_id",
         roles=action_capability_candidates(_finding_capability(user), "export"),
     )
+    from compliance.lifecycle import archive_filter
+    from compliance.services.findings import finding_search_q
+
     filters = _filters(parameters)
+    if "program_archived" in filters:
+        queryset = archive_filter(queryset, filters)
     if query := filters.get("q", "").strip():
-        queryset = queryset.filter(Q(title__icontains=query) | Q(reference__icontains=query))
+        queryset = queryset.filter(finding_search_q(query))
+    if severities := filter_values(filters, "severity", allowed=FindingSeverity.values):
+        queryset = queryset.filter(severity__in=severities)
+    origins = filter_values(filters, "origin", allowed=("internal", "external"))
+    if origins == ["internal"]:
+        queryset = queryset.filter(assessment__isnull=False)
+    elif origins == ["external"]:
+        queryset = queryset.filter(external_report__isnull=False)
     return queryset.select_related("program", "owner", "external_report").order_by("-created_at", "pk")
 
 
@@ -190,16 +237,15 @@ def _can_export_entries(user) -> bool:
 
 
 def _entry_records(user, parameters=None) -> QuerySet:
-    from governance.models import FinancialEntryType
     from governance.services.finance import entries_for, filter_entries, signed_amount
 
     filters = _filters(parameters)
     queryset = filter_entries(
         entries_for(user, "export"),
-        year=filters.get("year", ""),
-        entry_type=filters.get("type", "") if filters.get("type") in FinancialEntryType.values else "",
+        year=filters.getlist("year"),
+        entry_type=filters.getlist("type"),
         query=filters.get("q", ""),
-        scope=filters.get("scope", ""),
+        scope=filters.getlist("scope"),
         item=filters.get("item", ""),
         supplier=filters.get("supplier", ""),
     )
@@ -265,7 +311,25 @@ RESOURCES = {
             can_export=_can_export_tasks,
             records=_task_records,
             rows=_task_rows,
-            filter_keys=frozenset({"q", "status", "priority"}),
+            filter_keys=frozenset(
+                {
+                    "q",
+                    "status",
+                    "priority",
+                    "project",
+                    "domain",
+                    "kind",
+                    "due",
+                    "deadline",
+                    "assignee",
+                    "query",
+                    "tab",
+                    "view",
+                    "group",
+                    "personal_unit",
+                    "personal_mode",
+                }
+            ),
         ),
         ExportResource(
             key="RISKS",
@@ -306,7 +370,7 @@ RESOURCES = {
             can_export=_can_export_findings,
             records=_finding_records,
             rows=_finding_rows,
-            filter_keys=frozenset({"q"}),
+            filter_keys=frozenset({"q", "severity", "origin", "program_archived"}),
         ),
         ExportResource(
             key="FINANCIAL_ENTRIES",

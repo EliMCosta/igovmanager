@@ -15,7 +15,7 @@ from django.utils.http import content_disposition_header
 from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
-from core.list_filters import PAGE_SIZE
+from core.list_filters import PAGE_SIZE, filter_values
 from core.localization import display_value
 from core.models import CapabilityCode
 from core.module_access import availability_for_request
@@ -196,11 +196,15 @@ def workspace(request, pk, tab):
         ("unit", "unit"),
         ("priority", "priority"),
     ]:
-        value = request.GET.get(key, "")
-        if value:
-            rows = [row for row in rows if str(row[field]) == value]
-    if delivery := request.GET.get("delivery"):
-        rows = [row for row in rows if row["id"] == delivery or delivery in row["ancestors"].split()]
+        values = filter_values(request.GET, key)
+        if values:
+            rows = [row for row in rows if str(row[field]) in values]
+    if deliveries := filter_values(request.GET, "delivery"):
+        rows = [
+            row
+            for row in rows
+            if any(row["id"] == delivery or delivery in row["ancestors"].split() for delivery in deliveries)
+        ]
     if request.GET.get("due"):
         try:
             due = date.fromisoformat(request.GET["due"])

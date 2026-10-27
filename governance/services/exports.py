@@ -12,6 +12,7 @@ from django.utils.translation import gettext, gettext_lazy
 from openpyxl import Workbook
 from weasyprint import HTML
 
+from core.list_filters import filter_snapshot
 from core.localization import format_date, locale_snapshot, money_label, money_number, snapshot_locale
 from core.models import BackgroundJob, CapabilityCode, lock_user
 from core.permissions import (
@@ -341,17 +342,13 @@ def request_export(*, actor, format, unit_id="", scope=None, filters=None, resou
         )
     if resource != "CONTRACTS":
         keys = RESOURCES[resource].filter_keys
-        parameters["filters"] = {key: value for key, value in (filters or {}).items() if key in keys}
+        parameters["filters"] = filter_snapshot(filters, keys)
         export = ExportRequest.objects.create(
             requested_by=actor, format=format, resource=resource, parameters=parameters
         )
         return export, _enqueue(export, actor)
     if scope is not None:
-        parameters["filters"] = {
-            key: value
-            for key, value in (filters or {}).items()
-            if key in {"q", "state", "horizon", "focus", "status"}
-        }
+        parameters["filters"] = filter_snapshot(filters, {"q", "state", "horizon", "focus", "status"})
     export = ExportRequest.objects.create(requested_by=actor, format=format, parameters=parameters)
     return export, _enqueue(export, actor)
 

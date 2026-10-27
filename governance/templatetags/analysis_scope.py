@@ -100,11 +100,19 @@ def export_filter_fields(context):
     request = context.get("request")
     if request is None:
         return ""
+    params = request.GET.copy()
+    # Include implicit page defaults so a new export captures the displayed population.
+    if "board_view" in context:
+        params.setdefault("tab", context.get("selected_tab", "mine"))
+        params.setdefault("view", "kanban" if context["board_view"] else "list")
+    for control in context.get("filter_controls", ()):
+        if control.get("name") == "program_archived" and "program_archived" not in params:
+            params["program_archived"] = control.get("value", "false")
     return format_html_join(
         "",
         '<input type="hidden" name="{}" value="{}">',
         (
-            (key, request.GET[key])
+            (key, value)
             for key in (
                 "q",
                 "state",
@@ -113,6 +121,8 @@ def export_filter_fields(context):
                 "status",
                 "priority",
                 "probability",
+                "severity",
+                "origin",
                 "impact",
                 "management_scope",
                 "year",
@@ -120,8 +130,21 @@ def export_filter_fields(context):
                 "scope",
                 "item",
                 "supplier",
+                "project",
+                "domain",
+                "kind",
+                "due",
+                "deadline",
+                "assignee",
+                "query",
+                "tab",
+                "view",
+                "group",
+                "program_archived",
+                "personal_unit",
+                "personal_mode",
             )
-            if key in request.GET
+            for value in params.getlist(key)
         ),
     )
 
