@@ -88,9 +88,16 @@ const initialize = (root = document) => {
     let syncing = false;
     const sync = () => {
       if (syncing) return;
-      syncing = true;
-      control.sync();
-      syncing = false;
+      const selected = Array.from(select.selectedOptions, option => option.value);
+      // Widget changes already update the select. Rebuilding during that same
+      // change event detaches the option its keyboard focus still references.
+      if (selected.length !== control.items.length || selected.some(value => !control.items.includes(value))) {
+        syncing = true;
+        control.clearActiveOption();
+        control.sync();
+        control.refreshOptions(false);
+        syncing = false;
+      }
       query.setAttribute('aria-invalid', select.getAttribute('aria-invalid') || 'false');
     };
     select.addEventListener('change', sync);

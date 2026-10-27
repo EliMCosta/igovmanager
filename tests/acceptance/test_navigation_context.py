@@ -86,7 +86,7 @@ def test_navigation_context_in_all_browsers(
         "compliance": [
             {
                 "path": reverse("compliance:test-revisions", args=[procedure.pk]),
-                "selected": "Programs",
+                "selected": "Prepare",
                 # Programs have a second row (programs and baselines | exceptions); the phone menu
                 # marks the sub-item under "In this section", as for every branch with sub-items.
                 "mobileSelected": "Programs and baselines",
@@ -94,7 +94,7 @@ def test_navigation_context_in_all_browsers(
             },
             {
                 "path": reverse("compliance:finding-disposition", args=[finding.pk]),
-                "selected": "Findings",
+                "selected": "Correct and verify",
                 "parent": reverse("compliance:finding-detail", args=[finding.pk]),
             },
         ],

@@ -33,6 +33,7 @@ def test_upgrade_and_reverse_preserve_procedure_guards(catalog_factory, user_fac
     original = type(revision).objects.filter(pk=revision.pk).values().get()
     original.pop("approval_context")
     current_apps = MigrationExecutor(connection).loader.project_state(CURRENT).apps
+    latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
     assert_revision_guards(current_apps.get_model("compliance", "ControlTestRevision"), revision, other_test)
     try:
         for targets in (PREVIOUS, CURRENT, PREVIOUS, CURRENT):
@@ -59,6 +60,6 @@ def test_upgrade_and_reverse_preserve_procedure_guards(catalog_factory, user_fac
             assert stored == original
             assert_revision_guards(historical_revision, revision, other_test)
     finally:
-        MigrationExecutor(connection).migrate(CURRENT)
+        MigrationExecutor(connection).migrate(latest)
     test.refresh_from_db()
     assert approved_procedure(test).pk == revision.pk

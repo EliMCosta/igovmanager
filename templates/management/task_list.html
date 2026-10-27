@@ -3,6 +3,7 @@
 {% load static %}
 {% load igovmanager %}
 {% block title %}{% translate "Tasks" %}{% endblock %}
+{% block skip_links %}{% if not board_view %}<a class="skip-link" href="#task-results">{% translate "Go to task results" %}</a>{% endif %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
@@ -166,7 +167,7 @@
           {% sort_header "status" _("Status") %}{% sort_header "priority" _("Priority") %}{% sort_header "due" _("Due date") "ui-cell-numeric" %}
         </tr>
       </thead>
-      <tbody>
+      <tbody id="task-results" tabindex="-1">
         {% for task in page %}
           <tr>
             {% if bulk_actions %}

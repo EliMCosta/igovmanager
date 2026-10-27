@@ -689,6 +689,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
     print(result.stdout)
     command[-1] = "tests/acceptance/ui-refresh.browser.cjs"
-    result = subprocess.run(command, capture_output=True, text=True, timeout=300)
+    # This matrix renders 900 pages plus screenshots and accessibility audits.
+    result = subprocess.run(command, capture_output=True, text=True, timeout=900)
     assert result.returncode == 0, result.stdout + result.stderr
     print(result.stdout)

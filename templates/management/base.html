@@ -20,6 +20,8 @@
 </head>
 <body class="management-body" data-icon-sprite="{% static 'img/icons.svg' %}">
   <a class="skip-link" href="#content">{% translate "Go to content" %}</a>
+  {% block skip_links %}{% endblock %}
+  <a class="skip-link" href="#account-menu-toggle">{% translate "Go to account menu" %}</a>
   <div class="management-shell">
     <aside class="sidebar" id="managementSidebar" aria-label="{% translate "Management menu" %}" tabindex="-1">
       <div class="sidebar-head">
@@ -104,7 +106,7 @@
             <span id="notification-pill-wrap">{% if unread_notifications %}<span class="notification-pill" aria-hidden="true">{% if unread_notifications > 99 %}99+{% else %}{{ unread_notifications }}{% endif %}</span>{% endif %}</span>
           </a>
           <div class="user-menu">
-            <button class="user-menu-toggle" type="button" data-menu-toggle aria-controls="user-menu-popup" aria-expanded="false" aria-label="{% translate "Account menu" %}" title="{% translate "Account menu" %}">
+            <button id="account-menu-toggle" class="user-menu-toggle" type="button" data-menu-toggle aria-controls="user-menu-popup" aria-expanded="false" aria-label="{% translate "Account menu" %}" title="{% translate "Account menu" %}">
               <span class="ui-avatar" aria-hidden="true">{{ user_name|slice:':1' }}</span>
             </button>
             <div class="ui-menu-popup user-menu-popup" id="user-menu-popup" popover="auto">

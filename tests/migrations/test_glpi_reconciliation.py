@@ -21,7 +21,7 @@ def test_intention_column_round_trip_preserves_conflicts_and_identity_guard():
         conflict={"local": {"legal_name": "Local"}, "external": {"legal_name": "Remote"}},
     )
     previous = [("integrations", "0001_initial")]
-    current = [("integrations", "0002_externalmapping_reconciliation")]
+    latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
     try:
         MigrationExecutor(connection).migrate(previous)
         old_apps = MigrationExecutor(connection).loader.project_state(previous).apps
@@ -29,7 +29,7 @@ def test_intention_column_round_trip_preserves_conflicts_and_identity_guard():
         assert stored.conflict == mapping.conflict
         assert not hasattr(stored, "reconciliation")
     finally:
-        MigrationExecutor(connection).migrate(current)
+        MigrationExecutor(connection).migrate(latest)
     mapping.refresh_from_db()
     assert mapping.reconciliation == {} and mapping.state == "CONFLICT"
     with (

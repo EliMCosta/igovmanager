@@ -24,7 +24,7 @@ const { chromium, expect } = require('@playwright/test');
     } else {
       await page.goto(s.procedureURL);
       await page.locator('[name=reviewer]').selectOption(s.reviewer);
-      await page.getByRole('button',{name:'Commit procedure',exact:true}).click();
+      await Promise.all([page.waitForNavigation(), page.getByRole('button',{name:'Commit procedure',exact:true}).click()]);
       await login(s.reviewerSession);
       await page.reload();
       await page.getByRole('button',{name:'Approving procedure',exact:true}).click();
@@ -73,7 +73,7 @@ const { chromium, expect } = require('@playwright/test');
       await expect(page.getByRole('heading',{name:'Preview',exact:true})).toBeVisible();
       const reportURL = page.url();
       await page.locator('[name=reviewer]').selectOption(s.reportReviewer);
-      await page.getByRole('button',{name:'Submit for review',exact:true}).click();
+      await Promise.all([page.waitForNavigation(), page.getByRole('button',{name:'Submit for review',exact:true}).click()]);
       await login(s.reportReviewerSession);
       await page.reload();
       await page.getByRole('button',{name:'Validate report',exact:true}).click();

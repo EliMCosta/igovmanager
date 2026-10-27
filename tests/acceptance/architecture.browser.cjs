@@ -41,6 +41,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await page.locator('main form.panel button[type=submit]').first().click();
     await expect(page.locator('input[name=preview_digest]')).not.toHaveValue('');
     await page.locator('button[name=confirm]').click();
+    await expect(page.locator('h1')).toHaveText('Architecture elements');
     for (const key of ['list','detail','edit','matrices']) {
       await page.setViewportSize({width:1440,height:1000});
       await go(data[key]);

@@ -10,6 +10,7 @@ def test_budget_exception_migration_forward_and_reverse():
     before = [("governance", "0007_initial_partial_and_contextual_coverage")]
     after = [("governance", "0008_financial_budget_exception")]
     executor = MigrationExecutor(connection)
+    latest = executor.loader.graph.leaf_nodes()
     try:
         executor.migrate(before)
         old = executor.loader.project_state(before).apps
@@ -60,4 +61,4 @@ def test_budget_exception_migration_forward_and_reverse():
                 with pytest.raises(IntegrityError), transaction.atomic():
                     model.objects.filter(pk=key).update(budget_exception_reason="Rewritten")
     finally:
-        MigrationExecutor(connection).migrate(after)
+        MigrationExecutor(connection).migrate(latest)

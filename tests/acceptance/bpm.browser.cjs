@@ -76,14 +76,14 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await page.setViewportSize({ width: 1440, height: 1000 });
     await go(data.model);
     await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
-    await page.getByRole('button', { name: 'Submit saved model for review', exact: true }).click();
+    await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Submit saved model for review', exact: true }).click()]);
     await expect(page).toHaveURL(url => url.pathname === data.cycle);
     const reviewContext = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'en-US' });
     await reviewContext.addCookies([{ name: 'sessionid', value: data.reviewerSession, url: data.base }]);
     const review = await reviewContext.newPage();
     await review.goto(new URL(data.model, data.base).href);
     await review.locator('[name=evidence]').fill('Independent process review with owner evidence');
-    await review.getByRole('button', { name: 'Approve model', exact: true }).click();
+    await Promise.all([review.waitForNavigation(), review.getByRole('button', { name: 'Approve model', exact: true }).click()]);
     await expect(review).toHaveURL(url => url.pathname === data.cycle);
     await go(data.cycle);
     await page.getByRole('link', { name: 'TO BE v1', exact: true }).click();
@@ -94,10 +94,10 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await page.screenshot({ path: `${data.artifacts}/baseline-comparison.png`, fullPage: true });
     // The fixture created the delivery task referral; it is an unlinked plain task, which runs free of the planning gate.
     const futureModel = new URL(page.url()).pathname;
-    await page.getByRole('button', { name: 'Submit saved model for review', exact: true }).click();
+    await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Submit saved model for review', exact: true }).click()]);
     await review.goto(new URL(futureModel, data.base).href);
     await review.locator('[name=evidence]').fill('Implementation scope independently reviewed');
-    await review.getByRole('button', { name: 'Approve model', exact: true }).click();
+    await Promise.all([review.waitForNavigation(), review.getByRole('button', { name: 'Approve model', exact: true }).click()]);
     await go(data.cycle);
     await expect(page.locator('.workflow-next-action')).toContainText('Complete the delivery work required before adoption');
     const taskLink = page.locator('main a[href*="/tasks/"]').first();
@@ -105,7 +105,14 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     const taskStatus = page.locator('.detail-header-meta .ui-badge');
     await page.getByRole('button', { name: 'Start/resume', exact: true }).click();
     await expect(taskStatus).toHaveText('In progress');
-    await page.getByRole('button', { name: 'Finish', exact: true }).click();
+    const finish = page.locator('button, summary').filter({hasText: /^Finish$/});
+    if (await finish.evaluate(node => node.tagName === 'SUMMARY')) {
+      await finish.click();
+      await page.locator('#task-completion-note').fill('Delivery completed and independently checked.');
+      await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Confirm finish', exact: true }).click()]);
+    } else {
+      await Promise.all([page.waitForNavigation(), finish.click()]);
+    }
     await expect(taskStatus).toHaveText('Completed');
     await go(data.cycle);
     // Adoption is the owner's next action: its decision is already open.

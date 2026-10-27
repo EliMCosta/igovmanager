@@ -234,6 +234,9 @@ def _process_creation_context(form, request, *capabilities):
     _check_action_unit(request.user, process.unit_id, "create", *capabilities)
     form.fields["process"].disabled = True
     form.initial["process"] = process.pk
+    if "target_kind" in form.fields:
+        form.fields["target_kind"].disabled = True
+        form.initial["target_kind"] = "process"
     if "unit" in form.fields:
         form.initial["unit"] = process.unit_id
     return process

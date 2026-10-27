@@ -171,7 +171,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
       await go('GovernanceDecisionForm');
       await expect(visibleSections).toHaveCount(4);
       await links.last().click();
-      await page.locator('details.form-section > summary').click();
+      await expect(page.locator('details.form-section')).toHaveAttribute('open', '');
       await expect(page.locator('#id_evidence_url')).toBeVisible();
       expect(errors).toEqual([]);
       console.log(`${name}: 12 forms, section visibility, mandatory marks, keyboard, validation, payload, fragments, HTMX and responsive checks passed`);

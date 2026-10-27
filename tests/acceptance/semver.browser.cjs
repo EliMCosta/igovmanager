@@ -55,9 +55,11 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await candidate.goto(new URL(data.path, data.base).href);
       await candidate.locator('input[name="label"]').fill('2.0.0');
     }));
-    await Promise.all(contenders.map(candidate => candidate.locator('form')
-      .filter({has: candidate.locator('input[name="label"]')})
-      .locator('button[type="submit"]').click()));
+    await Promise.all(contenders.map(candidate => Promise.all([
+      candidate.waitForNavigation(),
+      candidate.locator('form').filter({has: candidate.locator('input[name="label"]')})
+        .locator('button[type="submit"]').click(),
+    ])));
     const conflicts = await Promise.all(contenders.map(candidate => candidate
       .getByText('This version already exists for this item.', {exact: true}).count()));
     expect(conflicts.filter(count => count > 0)).toHaveLength(1);

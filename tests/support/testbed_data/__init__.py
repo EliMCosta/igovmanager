@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+from collections import Counter
 from contextlib import contextmanager
 from datetime import UTC, datetime, time
 from pathlib import Path
@@ -341,6 +342,41 @@ def _cleanup_failed_files():
         raise
 
 
+def _verify_process_projection(execution):
+    from governance.services.process_execution import BY_PROCESS, EXECUTABLE, replay
+
+    events = list(execution.events.all())
+    fields = ("activity", "attempt", "entered_at", "exited_at")
+    if execution.process_key.startswith(EXECUTABLE):
+        # The BPMN engine keeps its occurrences and records each entry/exit;
+        # it does not use the catalog workflow's replay function.
+        expected = {}
+        for event in events:
+            if event.code == "ENTERED":
+                key = (event.attributes.get("activity"), event.attributes.get("attempt"))
+                if not all(key) or key in expected:
+                    raise CommandError(f"Invalid demo process projection: {execution.pk}")
+                expected[key] = dict(zip(fields, (*key, event.occurred_at, None), strict=True))
+        for event in events:
+            if event.code == "LEFT":
+                key = (event.attributes.get("activity"), event.attributes.get("attempt"))
+                if key not in expected or expected[key]["exited_at"] is not None:
+                    raise CommandError(f"Invalid demo process projection: {execution.pk}")
+                expected[key]["exited_at"] = event.occurred_at
+        expected = list(expected.values())
+    elif execution.process_key in BY_PROCESS:
+        expected = replay(events, BY_PROCESS[execution.process_key].steps)["occurrences"]
+        fields += ("responsible_id",)
+    else:
+        raise CommandError(f"Unsupported demo process projection: {execution.process_key}")
+    expected_rows = Counter(tuple(row[field] for field in fields) for row in expected)
+    actual_rows = Counter(
+        tuple(getattr(row, field) for field in fields) for row in execution.occurrences.all()
+    )
+    if execution.needs_rebuild or expected_rows != actual_rows:
+        raise CommandError(f"Invalid demo process projection: {execution.pk}")
+
+
 def verify_demo(*, manifest=None):
     _require_testbed()
     initial_load = manifest is not None
@@ -360,10 +396,23 @@ def verify_demo(*, manifest=None):
     for unit in units.values():
         unit.full_clean()
     for label, ids in manifest.get("objects", {}).items():
+        # Catalog replay replaces occurrence identities. Both catalog and engine
+        # projections are checked against their durable events below instead.
+        if label == "governance.ActivityOccurrence" and not initial_load:
+            continue
         model = apps.get_model(label)
         missing = set(ids) - {str(pk) for pk in model.objects.filter(pk__in=ids).values_list("pk", flat=True)}
         if missing:
             raise CommandError(f"Demo objects missing in {label}: {sorted(missing)[:5]}")
+    if not initial_load:
+        from governance.models import ProcessExecution
+
+        execution_ids = manifest.get("objects", {}).get("governance.ProcessExecution", [])
+        executions = ProcessExecution.objects.filter(pk__in=execution_ids).prefetch_related(
+            "events", "occurrences"
+        )
+        for execution in executions:
+            _verify_process_projection(execution)
     for username in manifest.get("users", []):
         if not get_user_model().objects.filter(username=username).exists():
             raise CommandError(f"Demo user missing: {username}")

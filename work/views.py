@@ -1735,7 +1735,9 @@ def task_comment(request: HttpRequest, pk) -> HttpResponse:
             )
     else:
         messages.error(request, gettext("Write a comment."))
-    return redirect("management:task-detail", pk=task.pk)
+    if request.headers.get("X-Project-Dialog") == "1":
+        return redirect("management:task-detail", pk=task.pk)
+    return redirect(f"{reverse('management:task-detail', args=[task.pk])}#content")
 
 
 @login_required

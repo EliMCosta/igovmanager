@@ -3192,6 +3192,8 @@ form:has(.form-fields-grid), .form-fields-block { container: form-layout / inlin
 .select-picker.single.is-searching .ts-control > .item { display: none; }
 .select-picker.single.is-searching .ts-control > input { width: 100%; }
 .select-picker .ts-control > input { color: var(--gov-ink); font: inherit; cursor: text; }
+/* Preserve a wrapped search row on blur so buttons do not move during a click. */
+.select-picker.multi.input-hidden .ts-control > input { position: static; left: auto; }
 .select-picker.focus .ts-control { border-color: var(--gov-primary-solid); box-shadow: var(--gov-focus-ring); }
 .select-picker .ts-control:has([aria-invalid=true]) { border-color: var(--gov-danger); }
 .select-picker .ts-dropdown { background: var(--gov-surface); color: var(--gov-ink); border: 1px solid var(--gov-border-strong); box-shadow: var(--gov-shadow-sm); font: inherit; border-radius: var(--gov-radius-sm); }

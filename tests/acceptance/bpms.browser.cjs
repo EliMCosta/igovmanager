@@ -204,8 +204,15 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(page.getByText('Custom fields saved.')).toBeVisible();
       const start = page.getByRole('button', { name: 'Start/resume', exact: true });
-      if (await start.isVisible()) await start.click();
-      await page.getByRole('button', { name: 'Finish', exact: true }).click();
+      if (await start.isVisible()) await Promise.all([page.waitForNavigation(), start.click()]);
+      const finish = page.locator('button, summary').filter({hasText: /^Finish$/});
+      if (await finish.evaluate(node => node.tagName === 'SUMMARY')) {
+        await finish.click();
+        await page.locator('#task-completion-note').fill('Request approved after reviewing its fields.');
+        await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Confirm finish', exact: true }).click()]);
+      } else {
+        await Promise.all([page.waitForNavigation(), finish.click()]);
+      }
       await expect(page.locator('.detail-header-meta .ui-badge').first()).toHaveText('Completed');
     } else if (data.step === 'incident') {
       await go(data.instance);

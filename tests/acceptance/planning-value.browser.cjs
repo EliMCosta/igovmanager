@@ -51,7 +51,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await page.screenshot({path:'/artifacts/benefit-mobile.png',fullPage:true});
     await go(data.list);
     await page.locator('#list-filter-q').fill(data.title);
-    await page.locator('#list-filter-q').press('Enter');
+    await Promise.all([page.waitForNavigation(), page.locator('#list-filter-q').press('Enter')]);
     await expect(page.locator('.ui-table tbody tr')).toHaveCount(1);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({path:'/artifacts/needs-mobile.png',fullPage:true});

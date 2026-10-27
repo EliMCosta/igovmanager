@@ -183,5 +183,9 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await check('improvement-origin');
     }
     expect(errors).toEqual([]);
+  } catch (error) {
+    console.error(page.url(), await page.locator('main').innerText());
+    await page.screenshot({path: `${data.artifacts}/failure.png`, fullPage: true});
+    throw error;
   } finally { await context.close(); await browser.close(); }
 })().catch(error => { console.error(error); process.exit(1); });

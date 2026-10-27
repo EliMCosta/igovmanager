@@ -28,7 +28,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
   }
   async function save(values) {
     await fields(values);
-    await page.locator('.form-actions-sticky button[type="submit"]').click();
+    await Promise.all([page.waitForNavigation(), page.locator('.form-actions-sticky button[type="submit"]').click()]);
     await expect(page.locator('.error-summary')).toHaveCount(0);
   }
   try {
@@ -55,7 +55,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(page.getByRole('button', { name: 'Enable revision', exact: true })).toBeDisabled();
     await go(data.approval);
     await page.locator('#recorder-plan').selectOption(data.approver);
-    await page.getByRole('button', { name: 'Submit for approval', exact: true }).click();
+    await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Submit for approval', exact: true }).click()]);
     await identity('approver');
     await go(data.approval);
     for (const reference of ['ATA-PDCA-APPRAISAL', 'ATA-PDCA-APPROVAL']) {

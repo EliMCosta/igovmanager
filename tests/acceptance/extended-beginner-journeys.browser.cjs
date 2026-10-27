@@ -35,7 +35,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1),{message:JSON.stringify(overflow)}).toBe(true);
     await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
   };
-  const submit = async (page, form) => Promise.all([page.waitForNavigation(), form.getByRole('button').last().click()]);
+  const submit = async (page, form) => Promise.all([page.waitForNavigation(), form.locator('button[type="submit"], button:not([type])').last().click()]);
   const post = async (page,url,form) => {
     const cookie = (await page.context().cookies()).find(c => c.name==='csrftoken');
     return page.context().request.post(url,{headers:{'X-CSRFToken':cookie.value,Referer:page.url()},form});
@@ -118,15 +118,16 @@ const AxeBuilder = require('@axe-core/playwright').default;
         }
         await expect(field).toBeVisible();
       }
-      await manager.locator('#id_services_picker').click();
+      await manager.locator('#id_services_search').press('ArrowDown');
       await manager.locator('#id_services_search').fill('protecao');
-      await expect(manager.locator('[data-field-name="services"] .ts-dropdown [data-selectable]')).toHaveCount(2);
-      for (const value of data.services) await manager.locator(`[data-field-name="services"] .ts-dropdown [data-value="${value}"]`).click();
+      await expect(manager.locator('[data-field-name="services"] .ts-dropdown [data-selectable]'))
+        .toHaveText(['SVC-PROTECAO · Proteção de dados']);
+      await manager.locator('#id_services_search').press('Enter');
       await manager.locator('#id_services_search').fill('nenhuma-correspondencia');
       await expect(manager.locator('#id_services option:checked')).toHaveCount(2);
       await expect(manager.locator('[data-field-name="services"] [data-searchable-empty]')).toBeVisible();
       await expect(manager.locator(`#id_services option[value="${data.foreignService}"]`)).toHaveCount(0);
-      await manager.locator('#id_contracts_picker').click();
+      await manager.locator('#id_contracts_search').press('ArrowDown');
       await manager.locator('#id_contracts_search').fill('INTEGRITY-1');
       await manager.locator(`[data-field-name="contracts"] .ts-dropdown [data-value="${data.contractID}"]`).click();
       await capture(manager,'control-link-search');

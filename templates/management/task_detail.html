@@ -1,6 +1,7 @@
 {% extends task_dialog_base|default:"management/base.html" %}
 {% load i18n igovmanager static %}
 {% block title %}{{ task.display_title }}{% endblock %}
+{% block skip_links %}{% if can_comment %}{% module_link "management:task-comment" hide %}<a class="skip-link" href="#id_body">{% translate "Go to comment form" %}</a>{% endmodule_link %}{% endif %}{% endblock %}
 {% block content %}
 {% if planning_link_required %}
 <div class="ui-alert ui-alert-warning mb-4" role="status" id="planning-link-required">

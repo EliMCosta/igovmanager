@@ -139,6 +139,44 @@ def test_failure_rolls_back_data_and_new_files_then_retry_succeeds(demo_environm
     assert existing.read_text() == "arquivo anterior"
 
 
+def test_replayed_occurrences_are_verified_by_content_not_original_ids(demo_environment, monkeypatch):
+    from governance.models import ProcessExecution
+    from governance.services.process_execution import BY_PROCESS, EXECUTABLE, rebuild
+
+    monkeypatch.setenv("TESTBED_TESTERS", "1")
+    demo.load_demo()
+    manifest = demo._marker().metadata
+    executions = ProcessExecution.objects.filter(pk__in=manifest["objects"]["governance.ProcessExecution"])
+    execution = next(
+        item
+        for item in executions
+        if item.process_key in BY_PROCESS
+        and not item.process_key.startswith(EXECUTABLE)
+        and item.occurrences.exists()
+    )
+    old_ids = set(execution.occurrences.values_list("pk", flat=True))
+    rebuild(execution)
+    assert old_ids.isdisjoint(execution.occurrences.values_list("pk", flat=True))
+    assert demo.verify_demo()
+    assert demo.load_demo()["created"] is False
+    with pytest.raises(CommandError, match="Demo objects missing in governance.ActivityOccurrence"):
+        demo.verify_demo(manifest=manifest)
+
+    execution.occurrences.first().delete()
+    with pytest.raises(CommandError, match="Invalid demo process projection"):
+        demo.verify_demo()
+    rebuild(execution)
+    from tests.support.bpms import run_jobs
+
+    run_jobs()
+    executable = executions.filter(process_key__startswith=EXECUTABLE).get()
+    assert executable.occurrences.exists()
+    assert demo.verify_demo()
+    executable.occurrences.first().delete()
+    with pytest.raises(CommandError, match="Invalid demo process projection"):
+        demo.verify_demo()
+
+
 def test_contract_deduplication_requires_same_content_and_completed_state(demo_environment):
     from tests.support.acceptance import _bootstrap_units_and_role_admin
 

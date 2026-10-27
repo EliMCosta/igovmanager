@@ -73121,3 +73121,12 @@ msgstr "Separar el registro de pagos de la fiscalización contractual."
 
 msgid "Budget manager"
 msgstr "Gestor de presupuesto"
+
+msgid "Go to account menu"
+msgstr "Ir al menú de la cuenta"
+
+msgid "Go to task results"
+msgstr "Ir a los resultados de tareas"
+
+msgid "Go to comment form"
+msgstr "Ir al formulario de comentarios"

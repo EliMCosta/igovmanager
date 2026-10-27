@@ -98,6 +98,8 @@ podman-compose --env-file deploy/testbed/testbed.env -f compose.testbed.yml logs
 
 A verificação não altera dados. Reexecuções preservam senhas, estados e alterações dos testers. Uma mudança de escopo pode exigir reconfirmação no planejamento pelo fluxo normal; reiniciar não aprova essa mudança automaticamente. O comando recusa uma base antiga sem marcador ou uma versão incompatível, para não misturar dados privados com a demo. Também recusa o ambiente de aceitação. Para importar exemplos adicionais, use a interface de importação da aplicação.
 
+As ocorrências de atividades dos processos observados são projeções reconstruídas quando os eventos avançam. Após a carga inicial, a verificação compara seu conteúdo com a reprodução dos eventos, sem exigir os identificadores originais dessas ocorrências. Nos processos BPMN executáveis, as ocorrências são conferidas pelos eventos de entrada e saída registrados pelo motor. Eventos, execuções, demais objetos registrados e a cadeia de auditoria continuam sujeitos às verificações de integridade.
+
 Após atualizar código de produção, reconstrua a imagem antes de iniciar:
 
 ```sh

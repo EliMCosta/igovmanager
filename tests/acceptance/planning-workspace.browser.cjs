@@ -51,11 +51,20 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(page.locator('.error-summary')).toHaveCount(0);
     expect(await page.locator('body').innerText()).not.toContain('Server Error');
   }
-  async function link(name) { await page.getByRole('link', {name, exact: true}).first().click(); }
+  async function follow(locator) {
+    const ancestors = locator.locator('xpath=ancestor::details');
+    for (let index = 0; index < await ancestors.count(); index++) {
+      const disclosure = ancestors.nth(index);
+      if (!await disclosure.evaluate(node => node.open)) await disclosure.locator(':scope > summary').click();
+    }
+    await Promise.all([page.waitForNavigation(), locator.click()]);
+  }
+  async function link(name) { await follow(page.getByRole('link', {name, exact: true, includeHidden: true}).first()); }
+  async function action(name) { await Promise.all([page.waitForNavigation(), page.getByRole('button', {name, exact: true}).click()]); }
   // Cycle-level actions live in the header's overflow menu.
   async function cycleAction(name) { await page.getByRole('button', {name:'More cycle actions', exact:true}).click(); await link(name); }
-  async function area(name) { await page.getByRole('navigation', {name:'Planning phases'}).getByRole('link', {name,exact:true}).click(); }
-  async function section(name) { await page.getByRole('navigation', {name:'Content of the plan'}).getByRole('link', {name,exact:true}).click(); }
+  async function area(name) { await follow(page.getByRole('navigation', {name:'Planning phases'}).getByRole('link', {name,exact:true})); }
+  async function section(name) { await follow(page.getByRole('navigation', {name:'Content of the plan'}).getByRole('link', {name,exact:true})); }
   // Gate submissions must finish before decide() swaps the session to the approver.
   async function submit(recorder, button) {
     await page.locator(recorder).selectOption(data.approver, {force: true});
@@ -85,7 +94,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       });
       await submission.locator('summary').click();
       await submission.locator('select[name="reviewer"]').selectOption(data.approver);
-      await submission.locator('form').getByRole('button').click();
+      await Promise.all([page.waitForNavigation(), submission.locator('form').getByRole('button').click()]);
       const publicationUrl = page.url();
       await identity('approver'); await go(publicationUrl);
       await page.getByRole('button',{name:'Approve and publish',exact:true}).click();
@@ -106,12 +115,14 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await link('Start preparation');
       await save({ict_mission:'Enable the institutional objectives',ict_vision:'Be a benchmark in digital government',methodology:'Participatory workshops',organizational_strategies:'Available services',work_plan:'Prepare, prioritize and execute',work_start:data.today,work_end:data.review});
       await link('Select document'); await save({document_revision:data.source,visibility:'PUBLIC'});
+      await page.locator('summary').filter({hasText:'Principles and guidelines'}).click();
       await link('Add principles and guidelines'); await save({code:'VALOR',title:'Public value',description:'Prioritize institutional benefits',visibility:'PUBLIC'});
       await submit('#recorder-work','Submit work plan');
       await decide();
       await area('Needs'); await link('Create campaign');
       await save({title:'Participatory collection',instructions:'Describe the expected benefit',starts_on:data.today,ends_on:data.collectionEnd});
-      await page.getByRole('button',{name:'Open collection',exact:true}).click();
+      await page.locator('[name="confirm_manager_only"]').check();
+      await Promise.all([page.waitForNavigation(), page.getByRole('button',{name:'Open collection',exact:true}).click()]);
       // Redirects back to #need-<pk> already open that need (app.js revealDisclosure), so only open it when closed.
       const need = page.locator('details[id^="need-"]').filter({has:page.locator('summary',{hasText:'NEC-BROWSER'})});
       const openNeed = async () => { if (!await need.evaluate(el => el.open)) await need.locator('summary').first().click(); };
@@ -122,15 +133,15 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await link('Link organizational goal');
       await save({institutional_objective_version:data.oei,rationale:'Contribute to institutional continuity',visibility:'PUBLIC'});
       await openNeed();
-      await page.getByRole('button',{name:'Send need',exact:true}).click();
+      await action('Send need');
       await openNeed();
-      await page.getByRole('button',{name:'Accept in inventory',exact:true}).click();
+      await action('Accept in inventory');
       await link('Add criterion');await save({code:'VALOR',name:'Public value',description:'Institutional benefit',weight:'100',visibility:'PUBLIC'});
-      await page.getByRole('button',{name:'Close collection',exact:true}).click();
+      await action('Close collection');
       await openNeed();
       await page.locator('[name="score_VALOR"]').fill('5');
-      await page.getByRole('button',{name:'Save score',exact:true}).click();
-      await page.getByRole('button',{name:'Consolidate inventory and classification',exact:true}).click();
+      await action('Save score');
+      await action('Consolidate inventory and classification');
       await submit('#recorder-inventory','Submit inventory');
       await decide();
       async function newRevision(kind) {
@@ -148,8 +159,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
         if (kind === 'TACTICAL') await pick('strategic_plan_revision',{index:1});
         await save({start_date:data.today,end_date:data.end,next_review:data.review,presentation:'Results-oriented plan',introduction:'Integrated strategy and execution',narrative_visibility:'PUBLIC',no_personnel_reason:'',no_budget_reason:''});
         const returnUrl = page.url();
-        await page.locator('a[href*="/assurance/"]').click();
-        await page.locator('a[href*="/authority/"]').click();
+        await follow(page.locator('a[href*="/assurance/"]'));
+        await follow(page.locator('a[href*="/authority/"]'));
         await save({body:data.body});
         await go(returnUrl);
       }
@@ -168,7 +179,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
         for(const name of await page.locator('textarea[name$="_conclusion"],textarea[name$="_evidence"]').evaluateAll(nodes=>nodes.map(n=>n.name))) {
           await (await reveal(page.locator(`[name="${name}"]`))).fill('Inventory, capacity, cost and risks analyzed; the result will be measured quarterly.');
         }
-        await save({}); await page.locator('form[action*="/consolidate/"] button').click();
+        await save({}); await Promise.all([page.waitForNavigation(), page.locator('form[action*="/consolidate/"] button').click()]);
         await expect(page.locator('.ui-alert-danger')).toHaveCount(0);
         await link('Choose the solution'); await pick('option',{index:1});
         await save({reason:'The existing capability meets the scope, with tracked risk and results to verify.'});
@@ -201,7 +212,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
         chosen = await chooseSolution();
       }
       await section('Actions and delivery');
-      await pick('state','INCLUDED');await page.getByRole('button',{name:'Save decision',exact:true}).click();
+      await pick('state','INCLUDED');await action('Save decision');
       // Tactical hierarchy: IT strategic objective → tactical objective → operational objective → action.
       await link('Add tactical objectives');await pick('strategic_objective',{index:1});
       await save({code:'OT-BROWSER',title:'Resilient services',description:'Tactical breakdown of the strategic objective',owner:data.manager,visibility:'PUBLIC'});
@@ -215,7 +226,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await save({execution_unit:data.unit,code:'ACAO-BROWSER',title:'Deploy redundancy',description:'Assess the existing redundancy and track its sufficiency before investing.',owner:data.manager,planned_start:data.today,planned_end:data.end,execution_scope:'Redundancy, operator training and service availability verification.',execution_mode:'SUSTAIN',estimated_person_days:'2',monitoring_method:'The owner assesses availability quarterly with approved measurements.',handover_requirements:'Owner acceptance, support and operations documentation.',visibility:'PUBLIC'});
       const actionUrl = chosen.workspaceUrl;
       await go(actionUrl);
-      await page.locator('a[href*="/assurance/"]').click();
+      await follow(page.locator('a[href*="/assurance/"]'));
       const assuranceUrl = page.url();
       const revisionId = new URL(assuranceUrl).pathname.split('/').at(-3);
       await go('/manage/management/planning/content/resource-envelope/'+revisionId+'/create/');

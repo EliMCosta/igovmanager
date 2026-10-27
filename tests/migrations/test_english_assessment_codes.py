@@ -27,6 +27,7 @@ def _stored(assessment):
 def test_assessment_codes_convert_both_ways(catalog_factory, user_factory, unit):
     *_, assessment = running_campaign(catalog_factory, user_factory, unit)
     ControlAssessment.objects.filter(pk=assessment.pk).update(state="SUBMITTED", result="NONCONFORMING")
+    latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
     try:
         MigrationExecutor(connection).migrate(PREVIOUS)
         assert _stored(assessment) == ("SUBMETIDA", "NAO_CONFORME")
@@ -36,7 +37,7 @@ def test_assessment_codes_convert_both_ways(catalog_factory, user_factory, unit)
                 [_key(assessment)],
             )
     finally:
-        MigrationExecutor(connection).migrate(CURRENT)
+        MigrationExecutor(connection).migrate(latest)
     assert _stored(assessment) == ("APPROVED", "PARTIAL")
     if connection.vendor == "sqlite":
         # Altering the field rebuilt the table; its identifier trigger is back.

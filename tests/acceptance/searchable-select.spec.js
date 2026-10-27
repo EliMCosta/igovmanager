@@ -35,6 +35,40 @@ async function mount(page, { multiple = false, enhanced = true, errorTarget = 'i
   if (enhanced) await page.addScriptTag({ path: 'static/js/searchable-select.js' });
 }
 
+test('selection keeps the combobox active option attached to its listbox', async ({ page }) => {
+  await mount(page, { multiple: true });
+  await page.locator('summary').click();
+  const query = page.locator('#id_target_search');
+  await query.fill('alpha');
+  await page.locator('.ts-dropdown [data-value="a"]').click();
+  expect(await page.locator('form').evaluate(form => new FormData(form).getAll('target'))).toEqual(['b', 'a']);
+  await query.fill('beta');
+  await page.locator('#id_target').evaluate(select => {
+    select.querySelector('[value="a"]').selected = false;
+    select.dispatchEvent(new Event('change', {bubbles: true}));
+  });
+  await expect.poll(() => query.evaluate(input => {
+    const active = input.getAttribute('aria-activedescendant');
+    return !active || Boolean(document.getElementById(active)?.closest('[role="listbox"]'));
+  })).toBe(true);
+});
+
+test('pointer submission survives leaving a wrapped multiple selection', async ({ page }) => {
+  await page.setViewportSize({width: 320, height: 900});
+  await mount(page, {multiple: true});
+  await page.addStyleTag({content: '#target-field { width: 180px; } .ts-control > input { flex-basis: 100% !important; }'});
+  await page.locator('summary').click();
+  await page.locator('#id_target_search').fill('alpha');
+  await page.locator('.ts-dropdown [data-value="a"]').click();
+  await page.locator('#id_target_search').press('Escape');
+  await page.locator('form').evaluate(form => form.addEventListener('submit', event => {
+    event.preventDefault();
+    form.dataset.saved = 'true';
+  }));
+  await page.getByRole('button', {name: 'Save', exact: true}).click();
+  await expect(page.locator('form')).toHaveAttribute('data-saved', 'true');
+});
+
 for (const multiple of [false, true]) {
   test(`origin filters ${multiple ? 'multiple' : 'single'} choices with an empty search`, async ({ page }) => {
     await mount(page, { multiple });

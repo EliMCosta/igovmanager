@@ -238,7 +238,7 @@
     };
 
     const background = document.querySelector(".management-main");
-    const skipLink = document.querySelector(".skip-link");
+    const skipLinks = document.querySelectorAll(".skip-link");
     const setSidebar = (open, restoreFocus = false) => {
       const mobile = mobileViewport.matches;
       open = open && mobile;
@@ -247,7 +247,7 @@
       document.body.classList.toggle("sidebar-open", open);
       sidebar.inert = mobile && !open;
       if (background) background.inert = open;
-      if (skipLink) skipLink.inert = open;
+      skipLinks.forEach((link) => { link.inert = open; });
       if (open) {
         sidebar.setAttribute("role", "dialog");
         sidebar.setAttribute("aria-modal", "true");

@@ -912,6 +912,9 @@ def test_process_related_creation_context(client, unit, other_unit, user_factory
     assert response.status_code == 200
     assert response.context["form"].fields["process"].disabled
     assert response.context["form"].initial["process"] == process.pk
+    if route == "indicator-create":
+        assert response.context["form"].initial["target_kind"] == "process"
+        assert response.context["form"].fields["target_kind"].disabled
     assert response.context["cancel_url"] == reverse("management:process-detail", args=[process.pk])
     assert client.get(reverse("management:" + route), {"process": hidden.pk}).status_code == 404
 
