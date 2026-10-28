@@ -109,10 +109,12 @@ test('list splitter resizes by drag and keyboard, persists, and survives draft r
   const initial = await width(), handle = await splitter.boundingBox();
   await page.mouse.move(handle.x, handle.y + 20); await page.mouse.down();
   await page.mouse.move(handle.x + 100, handle.y + 20, {steps: 4}); await page.mouse.up();
-  expect(await width()).toBeCloseTo(initial + 100, 0);
+  // Pointer coordinates and the saved CSS width are rounded to whole pixels.
+  const dragged = await width();
+  expect(Math.abs(dragged - (initial + 100))).toBeLessThanOrEqual(1);
   await splitter.focus(); await page.keyboard.press('ArrowLeft');
   const resized = await width();
-  expect(resized).toBeCloseTo(initial + 84, 0);
+  expect(resized).toBe(dragged - 16);
   await page.evaluate(() => document.querySelector('.project-timeline').ganttColumns.render(document.querySelector('[data-gantt-list]'), JSON.parse(document.getElementById('project-gantt-data').textContent)));
   await expect(page.locator('.project-gantt-layout > .gantt-list-resizer')).toHaveCount(1);
   await setup(page);

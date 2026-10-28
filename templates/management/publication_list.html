@@ -5,8 +5,8 @@
     <h1 id="management-publication-list-heading">{% translate "Publications" %}</h1>
     <p class="page-header-description">{% translate "Drafts and versions approved for the public portal." %}</p>
   </div>
-  <div class="page-header-actions">
-    {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-source-list" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:publication-source-list' %}{% endscope_link %}">{% translate "Prepare content" %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-source-list" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:publication-source-list' %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Prepare content") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

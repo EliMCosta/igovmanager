@@ -1,0 +1,4 @@
+{% load igovmanager %}
+{% action_icon_names as action_icons %}
+{% for icon_name in action_icons %}<template data-action-icon="{{ icon_name }}">{% include "_action_icon.html" with name=icon_name label="" action_context="" only %}</template>{% endfor %}
+<template data-action-icon="close">{% include "_action_icon.html" with name="clear" label="" only %}</template>

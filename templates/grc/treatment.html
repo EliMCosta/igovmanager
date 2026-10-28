@@ -7,7 +7,7 @@
     <h1>{% translate "Treatment" %}</h1>
     <p class="page-header-description">{{ risk.title }} {% translate "· Owner:" %} {{ risk.owner|person_label }}</p>
   </div>
-  {% if not assignee_view %}<div class="page-header-actions">
+  {% if not assignee_view %}<div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{% translate "Back to risk" %}</a>{% endmodule_link %}
   </div>{% endif %}
 </header>
@@ -33,14 +33,14 @@
   <details>
     <summary>{% translate "Cancel action" %}</summary>
     {% if treatment_decision_required %}<p class="ui-hint">{% translate "When an external decision is required, cancelling this action requires a new decision on the updated treatment before execution." %}</p>{% endif %}
-    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="cancel-task"><input type="hidden" name="item" value="{{ item.pk }}"><label class="ui-label" for="cancel-reason-{{ item.pk }}">{% translate "Reason for cancellation" %}</label><input class="ui-input" id="cancel-reason-{{ item.pk }}" name="reason" required><button class="ui-button">{% translate "Cancel action" %}</button></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="cancel-task"><input type="hidden" name="item" value="{{ item.pk }}"><label class="ui-label" for="cancel-reason-{{ item.pk }}">{% translate "Reason for cancellation" %}</label><input class="ui-input" id="cancel-reason-{{ item.pk }}" name="reason" required><button class="ui-button">{% include "_action_icon.html" with name="delete" label=_("Cancel action") %}</button></form>
   </details>
   {% endif %}
   {% empty %}{% include "management/_empty_state.html" with icon="queue" title=_("No registered action.") variant="compact" %}{% endfor %}{% if can_edit and risk.status != 'CLOSED' %}
   <details>
     <summary>{% translate "Add mitigation action" %}</summary>
     {% if treatment_decision_required %}<p class="ui-alert ui-alert-warning" id="treatment-change-warning">{% translate "Changes to the treatment or its actions require an external decision on the updated treatment before execution. If it has already been sent, submit it again. Planning approval does not renew that decision." %}</p>{% endif %}
-    <form method="post"{% if treatment_decision_required %} aria-describedby="treatment-change-warning"{% endif %}>{% csrf_token %}<input type="hidden" name="action" value="task">{% include "management/_form_fields.html" with form=task_form %}<button class="ui-button ui-button-primary">{% translate "Create action" %}</button></form>
+    <form method="post"{% if treatment_decision_required %} aria-describedby="treatment-change-warning"{% endif %}>{% csrf_token %}<input type="hidden" name="action" value="task">{% include "management/_form_fields.html" with form=task_form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="add" label=_("Create action") %}</button></form>
   </details>
   {% endif %}
 </section>
@@ -49,7 +49,7 @@
   <summary class="text-base">{% translate "Send for external decision" %}</summary>
   {% if awaiting_return %}<p>{% translate "A referral is already awaiting external return" %}</p>{% else %}
   <p>{% translate "The document will be formalized externally. Register here the treatment protocol sent." %} {% translate "Another risk manager records the return when it arrives." %}</p>
-  <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="send">{% include "management/_form_fields.html" with form=referral_form %}<button class="ui-button ui-button-primary">{% translate "Register submission" %}</button></form>{% endif %}
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="send">{% include "management/_form_fields.html" with form=referral_form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="send" label=_("Register submission") %}</button></form>{% endif %}
 </details>
 {% endif %}
 {% if not assignee_view %}
@@ -65,7 +65,7 @@
     <p class="ui-hint">{% translate "You sent this treatment." %} {{ return_recorders }} {% translate "The sender does not record the return, so a second person checks the decision received." %}</p>{% else %}
     <details id="referral-return-{{ referral.pk }}"{% if return_open == referral.pk|stringformat:"s" %} open{% endif %}>
       <summary>{% translate "Register return" %}</summary>
-      <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="return"><input type="hidden" name="referral" value="{{ referral.pk }}">{% include "management/_form_fields.html" with form=return_form %}<button class="ui-button ui-button-primary">{% translate "Record the decision received" %}</button></form>
+      <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="return"><input type="hidden" name="referral" value="{{ referral.pk }}">{% include "management/_form_fields.html" with form=return_form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Record the decision received") %}</button></form>
     </details>{% endif %}
     {% endif %}{% endif %}
   </article>

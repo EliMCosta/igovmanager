@@ -11,6 +11,7 @@ from governance import models as m
 from governance.services.planning import create_plan_revision
 from tests.support import compliance as compliance_cases
 from tests.support import planning_workspace as planning_cases
+from tests.support.frontend import has_control
 from tests.support.pdca import approve
 
 planning_case = planning_cases.planning_case
@@ -144,7 +145,9 @@ def test_open_collection_is_disabled_with_its_reason_before_the_work_plan_is_app
     client.force_login(manager)
     html = client.get(cycle_url(cycle, "needs", foundation=foundation)).content.decode()
 
-    assert 'disabled aria-describedby="campaign-open-issue">Open collection' in html
+    assert has_control(
+        html, "Open collection", tag="button", disabled=None, **{"aria-describedby": "campaign-open-issue"}
+    )
     assert "Submit the work plan and have it approved before opening the collection." in html
 
 

@@ -10,9 +10,9 @@
     <h1>{{ process.name }}</h1>
     <div class="detail-header-meta"><span class="ui-chip">{{ process.unit }}</span></div>
   </div>
-  <div class="page-header-actions">
-    {% if bpms.can_start %}{% if bpms.blocker %}<button class="ui-button ui-button-primary" type="button" disabled title="{{ bpms.blocker }}" aria-describedby="start-blocked">{% translate "Start instance" %}</button>{% else %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:process-instance-start' process.pk %}{% endscope_link %}">{% translate "Start instance" %}</a>{% endif %}{% endif %}
-    {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'PROCESS' process.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if bpms.can_start %}{% if bpms.blocker %}<button class="ui-button ui-button-primary" type="button" disabled title="{{ bpms.blocker }}" aria-describedby="start-blocked">{% include "_action_icon.html" with name="play" label=_("Start instance") %}</button>{% else %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:process-instance-start' process.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="play" label=_("Start instance") %}</a>{% endif %}{% endif %}
+    {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'PROCESS' process.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-workspace' process.pk %}{% endscope_link %}">{% translate "Process improvement" %}</a>
     {% module_link "management:process-lifecycle" hide %}{% if critical %}{% translate "Critical processes retire through an implemented normal change covering them; first announce the retirement." as lifecycle_hint %}{% else %}{% translate "The process owner retires a process that is not critical; first announce the retirement." as lifecycle_hint %}{% endif %}{% include "management/_lifecycle_action.html" with targets=lifecycle_targets url=lifecycle_url changes=retirement_changes ask_change=ask_retirement_change hint=lifecycle_hint %}{% endmodule_link %}
     {% if can_edit %}{% module_link "management:process-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-edit' process.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
@@ -82,7 +82,7 @@
 <section id="improvement" class="panel mb-4">
   <div class="panel-heading">
     <h2>{% translate "Improvement" %}</h2>
-    {% if can_create %}{% module_link "management:bpm-start" hide %}{% if open_cycle %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-cycle' open_cycle.pk %}{% endscope_link %}">{% translate "Continue current improvement" %}</a>{% else %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-start' process.pk %}{% endscope_link %}">{% translate "Start improvement" %}</a>{% endif %}{% endmodule_link %}{% endif %}
+    {% if can_create %}{% module_link "management:bpm-start" hide %}{% if open_cycle %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-cycle' open_cycle.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Continue current improvement") %}</a>{% else %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-start' process.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="play" label=_("Start improvement") %}</a>{% endif %}{% endmodule_link %}{% endif %}
   </div>
   {% include "management/_process_improvement_summary.html" %}
 </section>
@@ -101,7 +101,7 @@
   <div class="panel-heading mt-4">
     <h3>{% translate "Children" %}</h3>
     <div class="flex gap-2 flex-wrap">
-      <a href="{% scope_link %}{% url 'management:process-list' %}?parent={{ process.pk }}&amp;lifecycle={% endscope_link %}">{% translate "Browse children" %}</a>{% if can_add_child %}{% module_link "management:process-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:process-create' %}?parent={{ process.pk }}{% endscope_link %}">{% translate "Add child" %}</a>{% endmodule_link %}{% endif %}
+      <a href="{% scope_link %}{% url 'management:process-list' %}?parent={{ process.pk }}&amp;lifecycle={% endscope_link %}">{% translate "Browse children" %}</a>{% if can_add_child %}{% module_link "management:process-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:process-create' %}?parent={{ process.pk }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Add child") %}</a>{% endmodule_link %}{% endif %}
     </div>
   </div>
   {% for item in process.subprocesses.all %}

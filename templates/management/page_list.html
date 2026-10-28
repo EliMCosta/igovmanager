@@ -7,8 +7,8 @@
     <h1 id="management-page-list-heading">{% translate "Organizational pages" %}</h1>
     <p class="page-header-description">{% translate "Public content submitted to the same review flow." %}</p>
   </div>
-  <div class="page-header-actions">
-    {% if 'publication.pages.create' in global_capabilities %}{% module_link "management:page-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:page-create' %}{% endscope_link %}">{% translate "New page" %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if 'publication.pages.create' in global_capabilities %}{% module_link "management:page-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:page-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New page") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -36,7 +36,7 @@
   <td data-label="{% translate "Order" %}" class="ui-cell-numeric">{{ page.navigation_order }}</td>
   <td data-label="{% translate "Active" %}">{{ page.active|yesno:_("Yes,No") }}</td>
   <td data-label="{% translate "Action" %}" class="ui-cell-actions">
-    {% if 'publication.content.create' in global_capabilities or 'publication.content.update' in global_capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'PAGE' page.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
+    {% if 'publication.content.create' in global_capabilities or 'publication.content.update' in global_capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'PAGE' page.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}
   </td>
 </tr>
 {% empty %}

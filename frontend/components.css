@@ -33,6 +33,7 @@
     transition: background-color var(--gov-dur-fast) var(--gov-ease), border-color var(--gov-dur-fast) var(--gov-ease), box-shadow var(--gov-dur-fast) var(--gov-ease), transform var(--gov-dur-fast) var(--gov-ease);
   }
   .ui-button:hover { background: var(--gov-bg-strong); text-decoration: none; }
+  .ui-button [data-action-label] { min-width: 0; overflow-wrap: anywhere; }
   .ui-button:active:not(:disabled) { transform: translateY(.5px); box-shadow: none; }
   .ui-button-primary { color: var(--gov-on-solid); background: var(--gov-primary-solid); border-color: var(--gov-primary-solid); }
   .ui-button-primary:hover, .ui-button-primary:active { background: var(--gov-primary-pressed); border-color: var(--gov-primary-pressed); color: var(--gov-on-solid); }
@@ -40,6 +41,10 @@
   .ui-button-danger:hover, .ui-button-danger:active { color: var(--gov-on-solid); background: color-mix(in srgb, var(--gov-danger-solid) 88%, #000); border-color: color-mix(in srgb, var(--gov-danger-solid) 88%, #000); }
   .ui-button-destructive { color: var(--gov-danger); border-color: var(--gov-danger-border); }
   .ui-button-destructive:hover { background: var(--gov-danger-soft); }
+  .ui-button-success { color: var(--gov-success); background: var(--gov-success-soft); border-color: var(--gov-success); box-shadow: none; }
+  .ui-button-success:hover { background: color-mix(in srgb, var(--gov-success-soft) 88%, var(--gov-success)); }
+  .ui-button-warning { color: var(--gov-warning); background: var(--gov-warning-soft); border-color: var(--gov-warning); box-shadow: none; }
+  .ui-button-warning:hover { background: color-mix(in srgb, var(--gov-warning-soft) 88%, var(--gov-warning)); }
   .ui-button-quiet { border-color: transparent; background: transparent; color: var(--gov-primary); box-shadow: none; }
   .ui-button-quiet:hover { background: var(--gov-primary-soft); }
   .ui-button:disabled, .ui-button[aria-disabled=true] { opacity: .6; pointer-events: none; }
@@ -126,9 +131,11 @@
    --------------------------------------------------------------------- */
 @layer components {
   /* Buttons: loading state + spinner */
-  .ui-button.is-loading { position: relative; pointer-events: none; color: transparent !important; }
-  .ui-button.is-loading > * { visibility: hidden; }
-  .ui-button.is-loading::after {
+  :is(.ui-button, .ui-menu-item).is-loading { position: relative; pointer-events: none; color: transparent !important; }
+  :is(.ui-button, .ui-menu-item).is-loading > * { visibility: hidden; }
+  /* Keep the real label in the accessibility tree while the spinner replaces it visually. */
+  :is(.ui-button, .ui-menu-item).is-loading > [data-action-label] { visibility: visible; color: transparent; }
+  :is(.ui-button, .ui-menu-item).is-loading::after {
     content: ""; position: absolute; inset: 0; margin: auto; width: 1.1rem; height: 1.1rem;
     border: 2px solid var(--gov-primary-solid); border-top-color: transparent; border-radius: 50%;
     animation: gov-spin .7s linear infinite;

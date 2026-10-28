@@ -8,8 +8,8 @@
     <h1 id="management-planning-value-list-heading">{{ title }}</h1>
     <p class="page-header-description">{% translate "Connect organizational outcomes, demands, deliveries and verified results across planning periods." %}</p>
   </div>
-  <div class="page-header-actions">
-    {% if can_create and kind != 'options' and kind != 'procurements' and kind != 'lots' %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-value-create' kind %}{% endscope_link %}">{% if kind == 'needs' %}{% translate "New demand" %}{% elif kind == 'solutions' %}{% translate "New solution" %}{% else %}{% translate "New value stream" %}{% endif %}</a>{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if can_create and kind != 'options' and kind != 'procurements' and kind != 'lots' %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-value-create' kind %}{% endscope_link %}">{% action_icon "add" %}<span data-action-label>{% if kind == 'needs' %}{% translate "New demand" %}{% elif kind == 'solutions' %}{% translate "New solution" %}{% else %}{% translate "New value stream" %}{% endif %}</span></a>{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

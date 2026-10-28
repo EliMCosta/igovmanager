@@ -4,7 +4,7 @@
 <section data-work-board="scrum" aria-label="{% translate "Backlog board and sprints" %}">
 <p>{% translate "Drag deliveries between the backlog and the sprints or use Delivery Actions. Drop on a card to insert before it." %}</p>
 <p data-work-announcement role="status" aria-live="polite"></p>
-<button type="button" class="ui-button ui-button-secondary mb-2" data-work-refresh hidden>{% translate "Refresh board" %}</button>
+<button type="button" class="ui-button ui-button-secondary mb-2" data-work-refresh hidden>{% include "_action_icon.html" with name="refresh" label=_("Refresh board") %}</button>
 <div class="project-board" tabindex="0" role="region" aria-label="{% translate "Sprint planning" %}">
 {% for column in columns %}
 <section class="project-column {% if column.sprint.state == 'ACTIVE' %}project-status-in_progress{% else %}project-status-todo{% endif %}" data-work-column="{{ column.id }}" aria-label="{{ column.label }}">
@@ -30,7 +30,7 @@
 {% csrf_token %}<input type="hidden" name="operation" value="move"><input type="hidden" name="item" value="{{ item.pk }}"><input type="hidden" name="source" value="{{ column.id }}"><input type="hidden" name="version" value="{% if item.allocation %}{{ item.allocation.updated_at|date:'c' }}{% else %}{{ item.updated_at|date:'c' }}{% endif %}">
 <label for="destination-{{ item.pk }}">{% translate "Destination" %}</label><select class="ui-select" name="destination" id="destination-{{ item.pk }}">{% for destination in columns %}{% if item.state == 'PENDING' or destination.id == column.id or not destination.id %}<option value="{{ destination.id }}"{% if destination.id == column.id %} selected{% endif %}>{{ destination.label }}</option>{% endif %}{% endfor %}</select>
 <label for="before-{{ item.pk }}">{% translate "Position" %}</label><select class="ui-select" name="before" id="before-{{ item.pk }}"><option value="">{% translate "At the end of column" %}</option>{% for destination in columns %}{% for other in destination.cards %}{% if other.pk != item.pk %}<option value="{{ other.pk }}" data-destination="{{ destination.id }}">{% translate "Before" %} {{ other.title }} ({{ destination.label }})</option>{% endif %}{% endfor %}{% endfor %}</select>
-<button class="ui-button ui-button-small ui-button-secondary mt-2" type="submit">{% translate "Move delivery" %}</button>
+<button class="ui-button ui-button-small ui-button-secondary mt-2" type="submit">{% include "_action_icon.html" with name="next" label=_("Move delivery") %}</button>
 </form></details>
 {% endif %}
 </article>

@@ -11,7 +11,7 @@
 <section class="panel mb-4" aria-labelledby="project-processes-heading">
   <div class="panel-heading">
     <h2 id="project-processes-heading">{% translate "Processes" %}</h2>
-    {% if can_start %}{% module_link "management:project-process-start" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:project-process-start' project.pk %}{% endscope_link %}">{% translate "Start process" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_start %}{% module_link "management:project-process-start" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:project-process-start' project.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="play" label=_("Start process") %}</a>{% endmodule_link %}{% endif %}
   </div>
   <p class="text-sm text-muted">{% translate "Runs of the organization's processes in this project. Their steps are project tasks, marked “Process step”." %}</p>
   {% if instances %}
@@ -51,7 +51,7 @@
           <td data-label="{% translate 'Status' %}">{% include "management/_process_instance_state.html" %}</td>
           <td data-label="{% translate 'Actions' %}">{% if instance.can_act %}<div class="flex flex-wrap gap-2">
             {% if instance.responsibility_fields %}<details class="workflow-action">
-              <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Change who performs" %}</summary>
+              <summary class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="assign" label=_("Change who performs") %}</summary>
               <div class="workflow-popover">
                 {% for item in instance.responsibility_fields %}
                 <form method="post" action="{% scope_link %}{% url 'management:project-process-responsibility' project.pk instance.pk %}{% endscope_link %}" class="mb-2">{% csrf_token %}
@@ -64,13 +64,13 @@
               </div>
             </details>{% endif %}
             <details class="workflow-action">
-              <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Cancel" %}</summary>
+              <summary class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="back" label=_("Cancel") %}</summary>
               <form method="post" action="{% scope_link %}{% url 'management:project-process-cancel' project.pk instance.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
                 <label class="ui-label" for="cancel-reason-{{ instance.pk }}">{% translate "Reason" %}</label>
                 <textarea class="ui-input" id="cancel-reason-{{ instance.pk }}" name="reason" rows="3" required></textarea>
                 <p class="text-muted">{% translate "Don't write case or personal data here: it is kept in the audit trail." %}</p>
                 <p class="text-muted">{% translate "Cancelling ends the instance and its open tasks." %}</p>
-                <button class="ui-button ui-button-danger" type="submit" data-confirm="{% translate "Cancel this process run and its open tasks?" %}">{% translate "Cancel instance" %}</button>
+                <button class="ui-button ui-button-danger" type="submit" data-confirm="{% translate "Cancel this process run and its open tasks?" %}">{% include "_action_icon.html" with name="delete" label=_("Cancel instance") %}</button>
               </form>
             </details>
           </div>{% else %}—{% endif %}</td>

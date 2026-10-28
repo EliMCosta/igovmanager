@@ -19,7 +19,7 @@
   {% if form.errors %}
   <div data-error-message class="ui-alert ui-alert-danger" role="alert">{{ form.errors }}</div>
   {% endif %}
-  <button type="button" class="ui-button ui-button-secondary mb-4" data-enable-all-modules hidden>{% translate "Enable all" %}</button>
+  <button type="button" class="ui-button ui-button-secondary mb-4" data-enable-all-modules hidden>{% include "_action_icon.html" with name="check" label=_("Enable all") %}</button>
   <div class="settings-grid">
     {% for section in sections %}
     <fieldset class="panel p-4">
@@ -35,8 +35,8 @@
     {% endfor %}
   </div>
   <div class="flex flex-wrap gap-2 mt-4">
-    <button type="submit" class="ui-button ui-button-primary">{% translate "Save" %}</button>
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:settings-overview' %}{% endscope_link %}">{% translate "Back to settings" %}</a>
+    <button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="save" label=_("Save") %}</button>
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:settings-overview' %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to settings") %}</a>
   </div>
 </form>
 {% endblock %}

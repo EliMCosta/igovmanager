@@ -18,7 +18,7 @@
     <input type="hidden" name="field" value="{{ field }}">
     {% include "management/_form_fields.html" with form=form %}
     <div class="form-actions">
-      <button class="ui-button ui-button-primary" type="submit">{% translate "Confirm reallocation" %}</button>{% module_link "compliance:assessment-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}{% endscope_link %}">{% translate "Cancel" %}</a>{% endmodule_link %}
+      <button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="check" label=_("Confirm reallocation") %}</button>{% module_link "compliance:assessment-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Cancel") %}</a>{% endmodule_link %}
     </div>
   </form>
 </section>

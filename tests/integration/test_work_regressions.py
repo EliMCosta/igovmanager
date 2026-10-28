@@ -492,6 +492,36 @@ def _module_pool_task(unit, role=None, capability=None):
     )
 
 
+@pytest.mark.parametrize("requirement_kind", ["role", "capability"])
+def test_pool_policy_edit_action_names_the_available_requirement(
+    client, unit, user_factory, requirement_kind
+):
+    from core.models import AccessRole, Capability
+    from tests.support.frontend import Elements
+    from work.services import configure_pool_policy
+
+    manager = user_factory(role=Role.VIEWER)
+    grant_work_management(manager, unit=unit)
+    requirement = (
+        AccessRole.objects.get(code=Role.SERVICE_ARCHITECT)
+        if requirement_kind == "role"
+        else Capability.objects.get(code="governance.planning.update")
+    )
+    policy = configure_pool_policy(actor=manager, unit=unit, **{f"required_{requirement_kind}": requirement})
+    client.force_login(manager)
+    response = client.get(reverse("management:pool-policy-list"))
+    assert response.status_code == 200
+    edit = reverse("management:pool-policy-edit", args=[policy.pk])
+    links = [
+        attrs
+        for tag, attrs in Elements(response.text).elements
+        if tag == "a" and attrs.get("href", "").startswith(edit)
+    ]
+    assert len(links) == 1
+    assert requirement.display_name in links[0]["aria-label"]
+    assert str(unit) in links[0]["aria-label"]
+
+
 def test_administrator_lists_and_edits_pool_policies(client, unit, other_unit, user_factory):
     from core.models import AccessRole
     from work.models import TaskPoolPolicy

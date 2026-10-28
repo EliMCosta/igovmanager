@@ -6,7 +6,7 @@
 <p>{% translate "Review changes before applying. Tasks initiated, closed and external remain fixed." %}</p>
 {% if error %}<div data-error-message class="ui-alert ui-alert-danger" role="alert">{{ error }}</div>{% endif %}
 <div class="panel mb-4">
-  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% translate "Simulate" %}</button></form>
+  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="search" label=_("Simulate") %}</button></form>
 </div>
 {% if simulation %}
 <section class="panel">
@@ -53,7 +53,7 @@
     {% for conflict in simulation.conflicts %}<li>{{ conflict }}</li>{% endfor %}
   </ul>
 </div>
-{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ simulation.token }}"><button class="ui-button ui-button-primary">{% translate "Apply schedule" %}</button></form>{% endif %}
+{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ simulation.token }}"><button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Apply schedule") %}</button></form>{% endif %}
 </section>
 {% endif %}
 {% module_link "management:project-workspace" hide %}<a class="ui-button-icon ui-button ui-button-secondary my-4" href="{% scope_link %}{% url 'management:project-workspace' project.pk project.default_work_view %}{% endscope_link %}" title="{% translate "Return to tasks" %}" aria-label="{% translate "Return to tasks" %}">{% include "_action_icon.html" with name="back" label=_("Return to tasks") %}</a>{% endmodule_link %}{% endblock %}

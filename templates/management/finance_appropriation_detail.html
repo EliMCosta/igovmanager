@@ -10,8 +10,8 @@
       <span class="ui-chip">{{ appropriation.unit }}</span>{% if appropriation.funding_source %}<span class="ui-chip">{{ appropriation.funding_source }}</span>{% endif %}{% if appropriation.expense_nature %}<span class="ui-chip">{{ appropriation.expense_nature }}</span>{% endif %}
     </div>
     </div>
-  <div class="page-header-actions">
-    {% if can_edit %}{% module_link "management:finance-movement-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:finance-movement-create' appropriation.pk %}{% endscope_link %}">{% translate "New budget movement" %}</a>{% endmodule_link %}{% module_link "management:finance-appropriation-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:finance-appropriation-edit' appropriation.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if can_edit %}{% module_link "management:finance-movement-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:finance-movement-create' appropriation.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New budget movement") %}</a>{% endmodule_link %}{% module_link "management:finance-appropriation-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:finance-appropriation-edit' appropriation.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_finance_tabs.html" %}

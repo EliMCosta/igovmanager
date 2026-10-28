@@ -10,8 +10,8 @@
     <h1>{{ report.reference|record_code }} — {{ report.title }}</h1>
     <p class="page-header-description">{{ report.issuer }} {% translate "· issued on" %} {{ report.issued_on|date:"SHORT_DATE_FORMAT" }} {% translate "· received at" %} {{ report.received_on|date:"SHORT_DATE_FORMAT" }}</p>
   </div>
-  <div class="page-header-actions">{% audit_history_link report %}
-    {% if can_register %}{% module_link "compliance:external-finding-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:external-finding-create' report.pk %}{% endscope_link %}">{% translate "Register finding" %}</a>{% endmodule_link %}{% endif %}{% if can_download %}{% module_link "compliance:external-report-download" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:external-report-download' report.pk %}{% endscope_link %}" title="{% translate "Original download" %}" aria-label="{% translate "Original download" %}">{% include "_action_icon.html" with name="download" label=_("Original download") %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">{% audit_history_link report %}
+    {% if can_register %}{% module_link "compliance:external-finding-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:external-finding-create' report.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Register finding") %}</a>{% endmodule_link %}{% endif %}{% if can_download %}{% module_link "compliance:external-report-download" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:external-report-download' report.pk %}{% endscope_link %}" title="{% translate "Original download" %}" aria-label="{% translate "Original download" %}">{% include "_action_icon.html" with name="download" label=_("Original download") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

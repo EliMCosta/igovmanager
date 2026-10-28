@@ -44,6 +44,7 @@ from governance.services.grc_work import close_stale
 from tests.support import compliance as compliance_cases
 from tests.support.compliance import _passive_pdf_bytes
 from tests.support.compliance_campaigns import running_campaign
+from tests.support.frontend import has_control
 from tests.support.grc_integration import local_baseline as _fixture_local_baseline
 from work.models import TERMINAL_TASK_STATUSES, Task, TaskStatus
 
@@ -719,8 +720,8 @@ def test_finding_response_page_names_the_preparer_and_labels_the_first_version(c
     client.force_login(owner)
     url = reverse("compliance:finding-detail", args=[finding.pk])
     first = html.unescape(client.get(url).content.decode())
-    assert "Submit to second-line review</button>" in first
-    assert "Submit new response revision</button>" not in first
+    assert has_control(first, "Submit to second-line review", tag="button")
+    assert not has_control(first, "Submit new response revision", tag="button")
 
     submit_finding_response(finding, owner, response_text="Answer")
     page = html.unescape(client.get(url).content.decode())

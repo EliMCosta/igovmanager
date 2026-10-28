@@ -8,9 +8,9 @@
     <h1 id="management-project-list-heading">{% translate "Projects" %}</h1>
     <p class="page-header-description">{% translate "Consolidated vision of execution, health and portfolio progress." %}</p>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% if can_manage_project_templates %}{% module_link "management:project-template-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-template-list' %}{% endscope_link %}">{% translate "Project templates" %}</a>{% endmodule_link %}{% endif %}
-    {% if can_create %}{% module_link "management:project-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:project-create' %}{% endscope_link %}">{% translate "New project" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_create %}{% module_link "management:project-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:project-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New project") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -86,7 +86,7 @@
 {% if selected_view == 'gantt' %}
 <section class="panel mb-4">
   <div class="ppm-timeline-toolbar flex flex-wrap gap-2 items-center mb-4">
-    <label for="ppm-scale">{% translate "Scale" %}</label><select id="ppm-scale" class="ui-select"><option value="Month">{% translate "Monthly" %}</option><option value="Quarter">{% translate "Quarterly" %}</option></select><button class="ui-button ui-button-secondary" type="button" id="ppm-expand">{% translate "Expand all" %}</button><button class="ui-button ui-button-secondary" type="button" id="ppm-collapse">{% translate "Collapse all" %}</button>
+    <label for="ppm-scale">{% translate "Scale" %}</label><select id="ppm-scale" class="ui-select"><option value="Month">{% translate "Monthly" %}</option><option value="Quarter">{% translate "Quarterly" %}</option></select><button class="ui-button ui-button-secondary" type="button" id="ppm-expand">{% include "_action_icon.html" with name="expand_all" label=_("Expand all") %}</button><button class="ui-button ui-button-secondary" type="button" id="ppm-collapse">{% include "_action_icon.html" with name="collapse_all" label=_("Collapse all") %}</button>
   </div>
   <p>{% translate "Expand items to inspect deliveries and milestones. Open a project to edit dates." %}</p>
   <div class="ppm-timeline">
@@ -160,7 +160,7 @@
     <section class="col-span-12 md:col-span-6">
       <div class="panel-heading">
         <h2>{% translate "Portfolios" %}</h2>
-        {% if can_create_portfolio %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:ppm-create' 'portfolio' %}{% endscope_link %}">{% translate "New portfolio" %}</a>{% endif %}
+        {% if can_create_portfolio %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:ppm-create' 'portfolio' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New portfolio") %}</a>{% endif %}
       </div>
       {% for record in portfolios %}
       <p>
@@ -173,7 +173,7 @@
     <section class="col-span-12 md:col-span-6">
       <div class="panel-heading">
         <h2>{% translate "Programs" %}</h2>
-        {% if can_create_program %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:ppm-create' 'program' %}{% endscope_link %}">{% translate "New program" %}</a>{% endif %}
+        {% if can_create_program %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:ppm-create' 'program' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New program") %}</a>{% endif %}
       </div>
       {% for record in programs %}
       <p>

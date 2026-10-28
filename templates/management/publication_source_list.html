@@ -66,11 +66,11 @@
           </td>
           <td data-label="{% translate "Action" %}" class="ui-cell-actions">
             {% if item.publication.state == 'REVIEW' %}
-              {% module_link "management:publication-detail" hide %}<a class="ui-button ui-button-small ui-button-secondary" title="{% translate "Open review" %}" aria-label="{% blocktranslate with value0=item.title %}Open review: {{ value0 }}{% endblocktranslate %}" href="{% scope_link %}{% url 'management:publication-detail' item.publication.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open review") %}</a>{% endmodule_link %}
+              {% module_link "management:publication-detail" hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" title="{% translate "Open review" %}" aria-label="{% blocktranslate with value0=item.title %}Open review: {{ value0 }}{% endblocktranslate %}" href="{% scope_link %}{% url 'management:publication-detail' item.publication.pk %}{% endscope_link %}" data-action-touch-label>{% include "_action_icon.html" with name="open" label=_("Open review") %}</a>{% endmodule_link %}
             {% else %}
               {% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' item.resource_type item.resource_id %}{% endscope_link %}">
                 {% csrf_token %}
-                <button class="ui-button ui-button-small ui-button-primary" type="submit">{% if item.publication %}{% translate "Update draft" %}{% else %}{% translate "Prepare" %}{% endif %}</button>
+                <button class="ui-button ui-button-small ui-button-primary" type="submit">{% action_icon "publish" %}<span data-action-label>{% if item.publication %}{% translate "Update draft" %}{% else %}{% translate "Prepare" %}{% endif %}</span></button>
               </form>{% endmodule_link %}
             {% endif %}
           </td>

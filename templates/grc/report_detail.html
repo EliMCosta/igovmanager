@@ -11,7 +11,7 @@
       <span class="ui-chip">{% translate "Responsible:" %} {{ report.created_by|person_label }}</span>
     </div>
   </div>
-  <div class="page-header-actions">{% audit_history_link report %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">{% audit_history_link report %}
     {% module_link "management:grc-report-list" %}<a href="{% scope_link %}{% url 'management:grc-report-list' %}{% endscope_link %}">{% translate "Back to reports" %}</a>{% endmodule_link %}
   </div>
 </header>
@@ -28,10 +28,10 @@
       title="{% translate "Edit details" %}"
       aria-label="{% translate "Edit details" %}">{% include "_action_icon.html" with name="edit" label=_("Edit details") %}</a>{% endmodule_link %}<form method="post"
       action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'submit' %}{% endscope_link %}"
-      class="mt-4">{% csrf_token %}<label for="reviewer">{% translate "Internal reviewer" %}</label><select id="reviewer" name="reviewer" required class="ui-select"><option value="">{% translate "Select another IT user" %}</option>{% for user in reviewers %}<option value="{{ user.pk }}">{{ user|picker_label }}</option>{% endfor %}</select><button class="ui-button ui-button-primary mt-2">{% translate "Submit for review" %}</button></form>{% endif %}{% elif report.state == 'REVIEW' %}
-  {% if report.reviewer_id == request.user.pk %}<form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'approve' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Validate report" %}</button></form><form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'return' %}{% endscope_link %}" class="mt-4">{% csrf_token %}<label for="review-notes">{% translate "Reason for return" %}</label><textarea id="review-notes" name="notes" required class="ui-input"></textarea><button class="ui-button ui-button-destructive mt-2">{% translate "Return for adjustments" %}</button></form>{% endif %}
+      class="mt-4">{% csrf_token %}<label for="reviewer">{% translate "Internal reviewer" %}</label><select id="reviewer" name="reviewer" required class="ui-select"><option value="">{% translate "Select another IT user" %}</option>{% for user in reviewers %}<option value="{{ user.pk }}">{{ user|picker_label }}</option>{% endfor %}</select><button class="ui-button ui-button-primary mt-2" data-action-keep>{% include "_action_icon.html" with name="send" label=_("Submit for review") %}</button></form>{% endif %}{% elif report.state == 'REVIEW' %}
+  {% if report.reviewer_id == request.user.pk %}<form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'approve' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Validate report") %}</button></form><form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'return' %}{% endscope_link %}" class="mt-4">{% csrf_token %}<label for="review-notes">{% translate "Reason for return" %}</label><textarea id="review-notes" name="notes" required class="ui-input"></textarea><button class="ui-button ui-button-destructive mt-2">{% include "_action_icon.html" with name="back" label=_("Return for adjustments") %}</button></form>{% endif %}
   {% if can_reassign %}<details class="mt-4">
-    <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Reassign" %}</summary>
+    <summary class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="assign" label=_("Reassign") %}</summary>
     <form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'reassign' %}{% endscope_link %}">{% csrf_token %}
       <label class="ui-label">{% translate "New reviewer" %}
         <select class="ui-select" name="reviewer" required><option value="">{% translate "Select" %}</option>{% for user in reviewers %}{% if user.pk != report.reviewer_id %}<option value="{{ user.pk }}">{{ user|picker_label }}</option>{% endif %}{% endfor %}</select>
@@ -39,7 +39,7 @@
       <label class="ui-label">{% translate "Reason for reassignment" %}
         <textarea class="ui-input" name="reason" rows="3" required></textarea>
       </label>
-      <button class="ui-button ui-button-small ui-button-secondary">{% translate "Confirm reallocation" %}</button>
+      <button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Confirm reallocation") %}</button>
     </form>
   </details>{% endif %}{% else %}{% if report.generation_state == 'READY' %}
   <div class="inline-flex" data-action-menu="{% translate "Export report" %}" data-action-menu-icon="download">
@@ -49,7 +49,7 @@
   <p class="text-danger">{% translate "Generation failed:" %} {{ report.error }}</p>
   {% else %}
   <p role="status">{% translate "Files in preparation. Update the page to follow." %}</p>
-  {% endif %}{% if can_prepare %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'revise' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Create corrected version" %}</button></form>{% endif %}{% endif %}
+  {% endif %}{% if can_prepare %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'revise' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="add" label=_("Create corrected version") %}</button></form>{% endif %}{% endif %}
 </section>{% endif %}
 <section class="panel mb-4">
   <h2>{% translate "Preview" %}</h2>
@@ -104,7 +104,7 @@
       {% for risk in suggested_risks %}<label class="person-row"><input class="ui-choice" type="checkbox" name="risks" value="{{ risk.pk }}"{% if risk.blocker %} disabled aria-describedby="suggestion-blocker-{{ risk.pk }}"{% endif %}><span>{{ risk.code|record_code }} — {{ risk.title }}</span></label>{% if risk.blocker %}
       <p class="ui-hint" id="suggestion-blocker-{{ risk.pk }}">{{ risk.blocker }} {% module_link "management:risk-edit" %}<a href="{% scope_link %}{% url 'management:risk-edit' risk.pk %}{% endscope_link %}">{% translate "Edit the risk" %}</a>{% endmodule_link %}</p>{% endif %}{% endfor %}
     </fieldset>
-    <button class="ui-button ui-button-primary mt-2">{% translate "Include selected" %}</button>
+    <button class="ui-button ui-button-primary mt-2">{% include "_action_icon.html" with name="check" label=_("Include selected") %}</button>
   </form>
 </details>
 {% endif %}
@@ -114,7 +114,7 @@
   {% for item in correspondence %}
   <p>{{ item.get_direction_display }} · {{ item.authority }} · {{ item.reference|record_code }} · {{ item.occurred_on|date:"SHORT_DATE_FORMAT" }}<br>{{ item.notes }}{% if item.document %} {% module_link "management:grc-correspondence-download" %}<a href="{% scope_link %}{% url 'management:grc-correspondence-download' item.pk %}{% endscope_link %}">{% translate "Document" %}</a>{% endmodule_link %}{% endif %}
   </p>
-  {% endfor %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'correspondence' %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=correspondence_form %}<button class="ui-button ui-button-primary">{% translate "Register communication" %}</button></form>
+  {% endfor %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'correspondence' %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=correspondence_form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Register communication") %}</button></form>
 </details>
 {% endwith %}{% endif %}{% endblock %}
 

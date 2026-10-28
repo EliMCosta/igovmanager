@@ -27,6 +27,7 @@ from tests.support.bpms import (
     wait,
 )
 from tests.support.client import without_analysis_html
+from tests.support.frontend import has_control
 from work.models import Task, TaskFieldDefinition, TaskFollower, TaskTemplate
 
 actors = _fixture_actors
@@ -85,8 +86,10 @@ def test_the_start_button_and_page_follow_permission_and_blockers(client, actors
     client.force_login(owner)
     page = without_analysis_html(detail(client, process))
     # The header button opens the start page; the Execution section links each start event a person starts.
-    assert f'<a class="ui-button ui-button-primary" href="{start_url}">Start instance</a>' in page
-    assert f'href="{start_url}?element=SE-0601">Start instance</a>' in page
+    assert has_control(
+        page, "Start instance", tag="a", href=start_url, **{"class": "ui-button ui-button-primary"}
+    )
+    assert has_control(page, "Start instance", tag="a", href=f"{start_url}?element=SE-0601")
     form = client.get(start_url).content.decode()
     assert 'name="business_key"' in form and "Reference (optional)" in form and 'name="test"' in form
     assert (
@@ -133,7 +136,12 @@ def test_the_start_page_takes_the_fields_of_its_start_form_as_typed_variables(cl
     page = without_analysis_html(client.get(start_url).content.decode())
     assert all(f"{link}{name}</a>" in page for link, name in links) and 'name="cf_amount"' not in page
     page = without_analysis_html(detail(client, process))
-    assert all(f"{link}Start instance · {name}</a>" in page for link, name in links)
+    assert all(
+        has_control(
+            page, f"Start instance · {name}", tag="a", href=link.removeprefix('href="').removesuffix('">')
+        )
+        for link, name in links
+    )
     form = client.get(start_url, {"element": "SE-0601"}).content.decode()
     assert 'name="cf_amount"' in form and 'name="cf_due"' in form and "Request received" in form
     assert 'name="cf_amount"' not in client.get(start_url, {"element": "SE-0611"}).content.decode()

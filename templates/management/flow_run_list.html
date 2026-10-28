@@ -6,7 +6,7 @@
     <h1>{% translate "Flows" %}</h1>
     <p>{% translate "Processes run for records, projected from the actual progress of their steps." %}</p>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:task-list' %}{% endscope_link %}">{% translate "Tasks" %}</a>
   </div>
 </header>

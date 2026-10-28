@@ -170,6 +170,14 @@
     }
     if (document.readyState === "complete") restore();
   });
+  // Secondary commands retain their original handlers, including after editor controls are cloned.
+  document.querySelectorAll("[data-gantt-more]").forEach(menu => {
+    menu.addEventListener("click", event => {
+      if (event.target.closest(".action-menu-popup button")) {
+        menu.querySelector(".action-menu-popup:popover-open")?.hidePopover();
+      }
+    });
+  });
   const hierarchyRows = [...document.querySelectorAll("[data-hierarchy-row]")];
   const collapsed = new Set();
   const ancestors = new Map(hierarchyRows.map(row => [row.dataset.hierarchyRow, row.dataset.ancestors.split(" ").filter(Boolean)]));
@@ -305,6 +313,10 @@
         button.type = "button";
         button.className = "ui-button ui-button-small ui-button-secondary";
         button.textContent = text; button.title = label; button.setAttribute("aria-label", label);
+        if (value) {
+          button.classList.add("ui-button-icon");
+          window.GovActionUI.setIcon(button, value < 0 ? "zoom_out" : "zoom_in", label);
+        }
         button.dataset.ganttZoom = String(value);
         button.addEventListener("click", () => {
           const container = root.querySelector(".gantt-container");
@@ -446,7 +458,7 @@
     form.elements.justification.disabled = !form.elements.target_status.value;
     const button = form.querySelector("[data-action-submit]");
     button.disabled = option.disabled;
-    button.textContent = option.textContent;
+    window.GovActionUI.setIcon(button, "next", option.textContent);
     form.querySelector("[data-action-help]").textContent = option.dataset.warnings || "";
   };
   const initializeForm = form => {

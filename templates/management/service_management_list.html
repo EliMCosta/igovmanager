@@ -8,8 +8,8 @@
     <h1>{{ title }}</h1>
     <p class="page-header-description">{% translate "Responsibilities, evidence and results across the service lifecycle." %}</p>
   </div>
-  <div class="page-header-actions">
-    {% if can_create %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:service-management-create' kind %}{% endscope_link %}">{% translate "Create record" %}</a>{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if can_create %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:service-management-create' kind %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Create record") %}</a>{% endif %}
   </div>
 </header>
 {% include "management/_service_management_tabs.html" %}

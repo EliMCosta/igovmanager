@@ -8,8 +8,8 @@
     <h1 id="need-scores-heading">{% translate "Score needs" %}</h1>
     <p class="page-header-description">{% translate "Score each accepted need from 0 to 5 on every criterion. Rows you leave blank are not saved; a row with an error keeps what you typed." %}</p>
   </div>
-  <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% translate "Back to needs" %}</a>
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to needs") %}</a>
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -53,7 +53,7 @@
     </tbody>
   </table>
 </div>
-{% if editable and rows %}<button class="ui-button ui-button-primary mt-4">{% translate "Save scores" %}</button>{% endif %}
+{% if editable and rows %}<button class="ui-button ui-button-primary mt-4">{% include "_action_icon.html" with name="save" label=_("Save scores") %}</button>{% endif %}
 </form>{% endif %}
 {% endblock %}
 {% block local_navigation %}{% endblock %}

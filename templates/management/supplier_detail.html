@@ -9,8 +9,8 @@
       <span class="ui-chip">{{ supplier.tax_id }}</span>
     </div>
   </div>
-  <div class="page-header-actions">
-    {% if 'publication.content.create' in global_capabilities or 'publication.content.update' in global_capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'SUPPLIER' supplier.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if 'publication.content.create' in global_capabilities or 'publication.content.update' in global_capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'SUPPLIER' supplier.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}
     {% if 'contracts.suppliers.update' in global_capabilities %}{% module_link "management:supplier-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:supplier-edit' supplier.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>

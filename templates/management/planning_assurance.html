@@ -8,8 +8,8 @@
     <h1>{{ title }}</h1>
     <p class="page-header-description">{% translate "The formal cycle team prepares the evidence. Coordination consolidates it for committee appraisal with the plan." %}</p>
   </div>
-  <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ workspace_url }}{% endscope_link %}">{% translate "Back to plan" %}</a>{% if editable %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-assessment-create' revision.pk %}{% endscope_link %}">{% translate "Assess a solution" %}</a>{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ workspace_url }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to plan") %}</a>{% if editable %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-assessment-create' revision.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="search" label=_("Assess a solution") %}</a>{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -76,7 +76,7 @@
   </ul>
   {% endif %}{% if editable %}
   <div class="flex flex-wrap gap-3 mt-3">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-assessment-edit' revision.pk row.item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% if can_consolidate %}<form method="post" action="{% scope_link %}{% url 'management:planning-assessment-consolidate' row.item.pk %}?origin=assurance{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Consolidate technical assessment" %}</button></form>{% endif %}
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-assessment-edit' revision.pk row.item.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% if can_consolidate %}<form method="post" action="{% scope_link %}{% url 'management:planning-assessment-consolidate' row.item.pk %}?origin=assurance{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="search" label=_("Consolidate technical assessment") %}</button></form>{% endif %}
   </div>
   {% endif %}
 </section>

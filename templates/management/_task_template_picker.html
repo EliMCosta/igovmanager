@@ -6,7 +6,7 @@
     <option value="">{% translate "No template" %}</option>
     {% for item in task_templates %}<option value="{{ item.pk }}"{% if item.pk == selected_template.pk %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
   </select>
-  <button class="ui-button ui-button-secondary">{% translate "Apply template" %}</button>
+  <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Apply template") %}</button>
   {% if selected_template.description %}<p class="text-muted mb-0">{{ selected_template.description }}</p>{% endif %}
 </form>
 {% endif %}

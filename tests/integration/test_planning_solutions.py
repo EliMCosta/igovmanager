@@ -9,6 +9,7 @@ from governance import models as m
 from governance.services import planning_assurance as assurance
 from governance.services import planning_solutions as solutions
 from tests.support.contract_integrity import contract_case as _contract_case
+from tests.support.frontend import has_control
 from tests.support.planning_workspace import planning_case as _planning_case
 
 planning_case = _planning_case
@@ -39,7 +40,9 @@ def test_assessment_precedes_actions(planning_case, client):
     html = client.get(detail).content.decode()
     reason = "Consolidate the assessment of the proposed alternative before selecting it."
     assert 'disabled aria-describedby="choice-blocked"' in html and reason in html
-    assert 'ui-button-primary">Consolidate assessment<' in html
+    assert has_control(
+        html, "Consolidate assessment", tag="button", **{"class": "ui-button ui-button-primary"}
+    )
     # One sentence asks to consolidate (R6-PLAN-05).
     assert assurance.unconsolidated() not in html
     response = client.get(reverse("management:planning-solution-select", args=[solution.pk]), follow=True)
@@ -101,7 +104,13 @@ def test_a_conclusion_that_does_not_fit_the_alternative_says_what_fits(planning_
     ).content.decode()
     # Consolidating would be refused: editing the assessment leads, the reason beside it (R7-PLAN-04).
     assert f'class="ui-button ui-button-primary" href="{edit}' in html
-    assert 'disabled aria-describedby="consolidate-blocked">Consolidate assessment<' in html
+    assert has_control(
+        html,
+        "Consolidate assessment",
+        tag="button",
+        disabled=None,
+        **{"aria-describedby": "consolidate-blocked"},
+    )
     assert (
         f'<span class="ui-hint" id="consolidate-blocked"><a href="{edit}?' in html
         and f">{advice}</a>" in html

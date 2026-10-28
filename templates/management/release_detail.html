@@ -8,8 +8,8 @@
     <span class="page-header-eyebrow">{% if kind == "documents" %}{{ catalog_type }}{% elif catalog_item %}{{ catalog_versions_label }}{% else %}{% translate "Releases" %}{% endif %}</span>
     <h1>{{ title }}</h1>
   </div>
-  <div class="page-header-actions">
-    {% if new_version_url %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ new_version_url }}{% endscope_link %}">{% translate "Create next version" %}</a>{% endif %}{% if edit_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ edit_url }}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}{% if new_project_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ new_project_url }}{% endscope_link %}">{% translate "Create project" %}</a>{% endif %}{% if download_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ download_url }}{% endscope_link %}">{% translate "Download artifact" %}</a>{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if new_version_url %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ new_version_url }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Create next version") %}</a>{% endif %}{% if edit_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ edit_url }}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endif %}{% if new_project_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ new_project_url }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Create project") %}</a>{% endif %}{% if download_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ download_url }}{% endscope_link %}">{% include "_action_icon.html" with name="download" label=_("Download artifact") %}</a>{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -52,11 +52,11 @@
 <section class="panel mt-4">
   <div class="panel-heading">
     <h2>{{ group.title }} ({{ group.rows|length }})</h2>
-    {% if group.create or group.new_version %}<div class="flex gap-2">{% if group.new_version %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ group.new_version }}{% endscope_link %}">{% translate "New version" %}</a>{% endif %}{% if group.create %}<a class="ui-button {% if group.next_step %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ group.create }}{% endscope_link %}">{% translate "Add" %}</a>{% endif %}</div>{% endif %}
+    {% if group.create or group.new_version %}<div class="flex gap-2">{% if group.new_version %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ group.new_version }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New version") %}</a>{% endif %}{% if group.create %}<a class="ui-button {% if group.next_step %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ group.create }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Add") %}</a>{% endif %}</div>{% endif %}
   </div>
   {% for row in group.rows %}
   <p>
-    {% if row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.label }}</a>{% else %}{{ row.label }}{% endif %}{% if row.state %} · {{ row.state }}{% endif %}{% if row.create_change_url %} · <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ row.create_change_url }}{% endscope_link %}">{% translate "Create change from this stage" %}</a>{% endif %}
+    {% if row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.label }}</a>{% else %}{{ row.label }}{% endif %}{% if row.state %} · {{ row.state }}{% endif %}{% if row.create_change_url %} · <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ row.create_change_url }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Create change from this stage") %}</a>{% endif %}
   </p>
   {% empty %}
   <p>{% translate "No associated records." %}</p>
@@ -126,7 +126,7 @@
 {% if baseline_versions %}
 <section class="panel mt-4">
   <h2>{% translate "Confirm initial status" %}</h2>
-  <form method="post" action="{% scope_link %}{% url 'management:release-action' kind object.pk 'confirm' %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="baseline-version">{% translate "Version observed at destination" %}</label><select id="baseline-version" class="ui-select" name="version">{% for version in baseline_versions %}<option value="{{ version.pk }}">{{ version }}</option>{% endfor %}</select><label class="ui-label mt-2" for="baseline-notes">{% translate "Evidence of the current situation" %}</label><textarea id="baseline-notes" class="ui-input mb-2" name="notes" required></textarea><button class="ui-button ui-button-secondary">{% translate "Confirm initial status" %}</button></form>
+  <form method="post" action="{% scope_link %}{% url 'management:release-action' kind object.pk 'confirm' %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="baseline-version">{% translate "Version observed at destination" %}</label><select id="baseline-version" class="ui-select" name="version">{% for version in baseline_versions %}<option value="{{ version.pk }}">{{ version }}</option>{% endfor %}</select><label class="ui-label mt-2" for="baseline-notes">{% translate "Evidence of the current situation" %}</label><textarea id="baseline-notes" class="ui-input mb-2" name="notes" required></textarea><button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Confirm initial status") %}</button></form>
 </section>
 {% endif %}
 {% if executions %}
@@ -150,7 +150,7 @@
   {% if acceptance_note %}<p class="ui-hint" id="stage-acceptance-owner">{{ acceptance_note }}</p>{% endif %}
   <div class="grid grid-cols-12 gap-4">
     {% for operation,label,notes in actions %}
-    {% if operation == "cancel" or operation == "replan" %}<details class="workflow-action col-span-12 md:col-span-6"><summary class="ui-button ui-button-secondary">{{ label }}</summary>{% endif %}
+    {% if operation == "cancel" or operation == "replan" %}<details class="workflow-action col-span-12 md:col-span-6"><summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="next" label=label %}</summary>{% endif %}
     <form class="min-w-0 {% if operation == 'confirm-result' %}col-span-12{% elif operation == 'cancel' or operation == 'replan' %}workflow-popover{% else %}col-span-12 md:col-span-6{% endif %}" method="post" action="{% scope_link %}{% url 'management:release-action' kind object.pk operation %}{% endscope_link %}">
       {% csrf_token %}
       {% if operation == 'confirm-result' %}
@@ -178,7 +178,7 @@
         </div>
       </div>
       {% endif %}
-      <button class="ui-button {% if operation == 'confirm-result' %}ui-button-primary{% else %}ui-button-secondary{% endif %}"{% if operation == "execute" and planning_gate %} disabled aria-describedby="planning-gate"{% elif operation == "execute" and window_closed %} disabled aria-describedby="stage-readiness"{% endif %}>{{ label }}</button>
+      <button class="ui-button {% if operation == 'confirm-result' %}ui-button-primary{% else %}ui-button-secondary{% endif %}"{% if operation == "execute" and planning_gate %} disabled aria-describedby="planning-gate"{% elif operation == "execute" and window_closed %} disabled aria-describedby="stage-readiness"{% endif %}>{% include "_action_icon.html" with name="next" label=label %}</button>
     </form>
     {% if operation == "cancel" or operation == "replan" %}</details>{% endif %}
     {% endfor %}

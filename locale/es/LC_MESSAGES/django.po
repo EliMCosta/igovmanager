@@ -71786,6 +71786,18 @@ msgstr "Iniciar sesión en otra pestaña"
 msgid "Check session"
 msgstr "Verificar sesión"
 
+#: templates/_session_lifetime.html
+msgid "Checking your session…"
+msgstr "Verificando su sesión…"
+
+#: templates/_session_lifetime.html
+msgid "Your session is still expired. Sign in in another tab using the same account, then try again here."
+msgstr "Su sesión sigue caducada. Inicie sesión en otra pestaña con la misma cuenta e inténtelo de nuevo aquí."
+
+#: templates/_session_lifetime.html
+msgid "Your session is active."
+msgstr "Su sesión está activa."
+
 msgctxt "process reference"
 msgid "A later conforming assessment verifies correction and freezes the remediation deadline. Risk linkage, corrective-measures decisions, unfinished actions and external replies remain actionable until fulfilled. Follow-up is complete only when every applicable obligation is satisfied."
 msgstr "Una evaluación posterior conforme verifica la corrección y fija el plazo de remediación. Los vínculos con riesgos, las decisiones sobre medidas correctivas, las acciones sin finalizar y las respuestas externas siguen pendientes hasta su cumplimiento. El seguimiento solo queda sin pendientes cuando se cumplen todas las obligaciones aplicables."
@@ -73169,3 +73181,9 @@ msgid "%(value0)s item would change. Review before applying."
 msgid_plural "%(value0)s items would change. Review before applying."
 msgstr[0] "%(value0)s elemento cambiaría. Revise antes de aplicar."
 msgstr[1] "%(value0)s elementos cambiarían. Revise antes de aplicar."
+
+#: templates/management/_project_gantt.html
+msgid "%(count)s scheduled item, including groups"
+msgid_plural "%(count)s scheduled items, including groups"
+msgstr[0] "%(count)s elemento en el cronograma, incluidos los grupos"
+msgstr[1] "%(count)s elementos en el cronograma, incluidos los grupos"

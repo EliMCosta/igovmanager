@@ -9,8 +9,8 @@
     <h1>{{ title }}</h1>
     <p class="page-header-description">{{ action }}</p>
   </div>
-  <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% translate "Back to plan" %}</a>
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to plan") %}</a>
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -23,7 +23,7 @@
 </section>
 <form method="post" class="panel">{% csrf_token %}{% include "management/_form_fields.html" %}{% if not record.accepted_at %}
 <div class="flex flex-wrap gap-3">
-  <button class="ui-button ui-button-secondary">{% translate "Save handover" %}</button>{% if saved %}<button class="ui-button ui-button-primary" name="accept" value="1">{% translate "Accept operational responsibility" %}</button>{% endif %}
+  <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="save" label=_("Save handover") %}</button>{% if saved %}<button class="ui-button ui-button-success" name="accept" value="1">{% include "_action_icon.html" with name="check" label=_("Accept operational responsibility") %}</button>{% endif %}
 </div>
 {% endif %}</form>
 {% endblock %}

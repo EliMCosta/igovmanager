@@ -17,7 +17,7 @@
   <p>{% translate "Use an existing action or define its owner and deadline. Keeping the plan does not accept risk or prove conformity." %}</p>
   {% module_link "compliance:finding-disposition" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:finding-disposition' finding.pk %}{% endscope_link %}">{% csrf_token %}
     {% include "management/_form_fields.html" with form=disposition_form %}
-    <button class="ui-button ui-button-primary">{% translate "Record decision" %}</button>
+    <button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Record decision") %}</button>
   </form>{% endmodule_link %}
   </div>
 </details>

@@ -10,23 +10,23 @@
       <span class="ui-chip">{{ decision.decision_body.display_name }}</span>
     </div>
   </div>
-  <div class="page-header-actions">{% audit_history_link decision %}
-  {% if can_propose_need %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'decision' decision.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Register as a demand" %}</button></form>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">{% audit_history_link decision %}
+  {% if can_propose_need %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'decision' decision.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Register as a demand") %}</button></form>{% endmodule_link %}{% endif %}
   {% if can_edit %}
   {% module_link "management:decision-implement" hide %}<details class="workflow-action">
-    <summary class="ui-button ui-button-secondary">{% translate "Mark implemented" %}</summary>
+    <summary class="ui-button ui-button-success">{% include "_action_icon.html" with name="check" label=_("Mark implemented") %}</summary>
     <form method="post" action="{% scope_link %}{% url 'management:decision-implement' decision.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
       <label class="ui-label" for="decision-evidence-url">{% translate "Evidence address" %}</label>
       <input class="ui-input mb-4" id="decision-evidence-url" type="url" name="evidence_url" value="{{ decision.evidence_url }}" required>
-      <button class="ui-button ui-button-primary" type="submit">{% translate "Confirm implementation" %}</button>
+      <button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="check" label=_("Confirm implementation") %}</button>
     </form>
   </details>{% endmodule_link %}
   {% module_link "management:decision-cancel" hide %}<details class="workflow-action" data-destructive>
-    <summary class="ui-button ui-button-destructive">{% translate "Cancel decision" %}</summary>
+    <summary class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="delete" label=_("Cancel decision") %}</summary>
     <form method="post" action="{% scope_link %}{% url 'management:decision-cancel' decision.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
       <label class="ui-label" for="decision-cancel-reason">{% translate "Reason for cancellation" %}</label>
       <textarea class="ui-input mb-4" id="decision-cancel-reason" name="reason" rows="3" minlength="3" required></textarea>
-      <button class="ui-button ui-button-danger" type="submit" data-confirm="{% translate "Do you confirm the cancellation of this decision?" %}">{% translate "Confirm cancellation" %}</button>
+      <button class="ui-button ui-button-danger" type="submit" data-confirm="{% translate "Do you confirm the cancellation of this decision?" %}">{% include "_action_icon.html" with name="delete" label=_("Confirm cancellation") %}</button>
     </form>
   </details>{% endmodule_link %}
     {% module_link "management:decision-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:decision-edit' decision.pk %}#id_owner_section{% endscope_link %}" title="{% translate "Edit follow-up" %}" aria-label="{% translate "Edit follow-up" %}">{% include "_action_icon.html" with name="edit" label=_("Edit follow-up") %}</a>{% endmodule_link %}

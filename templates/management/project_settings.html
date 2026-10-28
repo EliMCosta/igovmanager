@@ -13,7 +13,7 @@
 {% if form.schedule_preview %}<div class="ui-alert ui-alert-warning" role="alert"><a href="#schedule-preview">{% translate "Review the schedule changes below, then confirm to save." %}</a></div>{% endif %}
 {% if 'portfolio.processes.create' in capabilities %}{% module_link 'management:bpm-launch' hide %}
 <p class="mb-4">
-  <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-launch' %}?project={{ project.pk }}{% endscope_link %}">{% translate "Start process improvement from this project" %}</a>
+  <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-launch' %}?project={{ project.pk }}{% endscope_link %}">{% include "_action_icon.html" with name="play" label=_("Start process improvement from this project") %}</a>
 </p>
 {% endmodule_link %}{% endif %}
 {% include "management/_project_portfolio.html" with hide_portfolio_rows=can_manage %}
@@ -22,14 +22,14 @@
 <section class="panel mb-4">
   <div class="panel-heading"><h2>{% translate "Calendar exceptions" %}</h2></div>
   <p>{% translate "The project uses Monday to Friday as working days. Register holidays, days off or extra working days to adjust its schedule." %}</p>
-  <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-records' project.pk 'calendar' %}{% endscope_link %}">{% translate "View calendar exceptions" %}</a>
+  <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-records' project.pk 'calendar' %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("View calendar exceptions") %}</a>
 </section>
 {% endmodule_link %}
 {% if can_manage %}
 {% include "management/_project_task_workflow.html" %}
 {% if not form.schedule_preview %}{% include "management/_project_settings_form.html" %}{% endif %}
 {% endif %}
-{% if can_create_task %}{% module_link "management:project-task-create" hide %}<a class="ui-button ui-button-primary mb-4" href="{% scope_link %}{% url 'management:project-task-create' project.pk %}{% endscope_link %}">{% translate "New task" %}</a>{% endmodule_link %}{% endif %}
+{% if can_create_task %}{% module_link "management:project-task-create" hide %}<a class="ui-button ui-button-primary mb-4" href="{% scope_link %}{% url 'management:project-task-create' project.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New task") %}</a>{% endmodule_link %}{% endif %}
 <section class="panel">
   <div class="panel-heading"><h2>{% translate "Team" %}</h2></div>
   {% if can_assign_members %}{% module_link "management:project-member-add" hide %}
@@ -39,7 +39,7 @@
     <div class="col-span-12 md:col-span-4">{{ member_form.unit.label_tag }}{{ member_form.unit }}</div>
     <div class="col-span-12 md:col-span-2">{{ member_form.allocation_percent.label_tag }}{{ member_form.allocation_percent }}</div>
     <div class="col-span-12 md:col-span-2 self-end">
-      <button class="ui-button ui-button-secondary w-full" type="submit">{% translate "Add" %}</button>
+      <button class="ui-button ui-button-secondary w-full" type="submit">{% include "_action_icon.html" with name="add" label=_("Add") %}</button>
     </div>
   </form>
   {% endmodule_link %}{% endif %}
@@ -57,13 +57,13 @@
       {% endif %}
       {% if project.status == 'ACTIVE' %}
       <details class="workflow-action" name="project-transition" data-secondary-action>
-        <summary class="ui-button ui-button-secondary">{% translate "Pause project" %}</summary>
+        <summary class="ui-button ui-button-warning">{% include "_action_icon.html" with name="pause" label=_("Pause project") %}</summary>
         {% module_link "management:project-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-transition' project.pk 'pause' %}{% endscope_link %}" class="workflow-popover">
           {% csrf_token %}
           <p class="text-sm text-muted">{% translate "The project can be resumed later." %}</p>
           <label class="ui-label" for="project-pause-reason">{% translate "Reason for pause (required)" %}</label>
           <textarea class="ui-input mb-4" id="project-pause-reason" name="justification" rows="3" required></textarea>
-          <button class="ui-button ui-button-secondary" type="submit">{% translate "Confirm pause" %}</button>
+          <button class="ui-button ui-button-warning" type="submit">{% include "_action_icon.html" with name="pause" label=_("Confirm pause") %}</button>
         </form>{% endmodule_link %}
       </details>
       {% if close_issues %}
@@ -76,24 +76,24 @@
       {% endif %}
       {% module_link "management:project-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-transition' project.pk 'complete' %}{% endscope_link %}">
         {% csrf_token %}
-        <button class="ui-button ui-button-primary" type="submit"{% if close_issues %} disabled aria-describedby="project-close-issues"{% endif %} data-confirm="{% translate "Confirm the completion of the project? It becomes read-only and pending change requests are rejected; it can be reopened with a justification." %}">{% translate "Conclude project" %}</button>
+        <button class="ui-button ui-button-success" type="submit"{% if close_issues %} disabled aria-describedby="project-close-issues"{% endif %} data-confirm="{% translate "Confirm the completion of the project? It becomes read-only and pending change requests are rejected; it can be reopened with a justification." %}" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Conclude project") %}</button>
       </form>{% endmodule_link %}
       {% endif %}
       {% if project.status == 'COMPLETED' %}
       <details class="workflow-action" name="project-transition" data-secondary-action>
-        <summary class="ui-button ui-button-secondary">{% translate "Reopen project" %}</summary>
+        <summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="undo" label=_("Reopen project") %}</summary>
         {% module_link "management:project-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-transition' project.pk 'activate' %}{% endscope_link %}" class="workflow-popover">
           {% csrf_token %}
           <p class="text-sm text-muted">{% translate "Reopening returns the project to active status." %}</p>
           <label class="ui-label" for="project-reopen-reason">{% translate "Reason for reopening (required)" %}</label>
           <textarea class="ui-input mb-4" id="project-reopen-reason" name="justification" rows="3" required></textarea>
-          <button class="ui-button ui-button-primary" type="submit">{% translate "Confirm reopening" %}</button>
+          <button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="check" label=_("Confirm reopening") %}</button>
         </form>{% endmodule_link %}
       </details>
       {% endif %}
       {% if project.status != 'COMPLETED' %}
       <details class="workflow-action" name="project-transition" data-secondary-action data-destructive>
-        <summary class="ui-button ui-button-destructive">{% translate "Cancel project" %}</summary>
+        <summary class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="delete" label=_("Cancel project") %}</summary>
         {% module_link "management:project-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-transition' project.pk 'cancel' %}{% endscope_link %}" class="workflow-popover">
           {% csrf_token %}
           <p class="text-sm text-muted">{% translate "This action closes the project and cannot be undone. All tasks need to be closed." %}</p>
@@ -104,7 +104,7 @@
           {% if source_task_count %}
           <p class="text-sm text-danger mb-4">{% blocktranslate count count=source_task_count %}{{ count }} open task is managed by another module and must be closed there first.{% plural %}{{ count }} open tasks are managed by other modules and must be closed there first.{% endblocktranslate %}</p>
           {% endif %}
-          <button class="ui-button ui-button-danger" type="submit" data-confirm="{% translate "Do you confirm the cancellation of the project?" %}">{% translate "Confirm cancellation" %}</button>
+          <button class="ui-button ui-button-danger" type="submit" data-confirm="{% translate "Do you confirm the cancellation of the project?" %}">{% include "_action_icon.html" with name="delete" label=_("Confirm cancellation") %}</button>
         </form>{% endmodule_link %}
       </details>
       {% endif %}

@@ -7,7 +7,7 @@
   <label class="ui-label mt-4" for="{{ field.auto_id }}">{% translate "Search in catalog" %}</label>
   <input class="ui-input" id="{{ field.auto_id }}" name="q" type="search" placeholder="{% translate "Code, title or domain" %}" autocomplete="off" data-control-query{% if field.errors %} aria-invalid="true"{% endif %}{% if field.aria_describedby %} aria-describedby="{{ field.aria_describedby }}"{% endif %} hx-get="{% scope_link %}{{ form.control_picker.search_url }}{% endscope_link %}" hx-trigger="input changed delay:300ms, search" hx-sync="closest form:replace" hx-target="#{{ field.auto_id }}_results" hx-include="{% if form.control_picker.release_field_id %}#{{ form.control_picker.release_field_id }}, {% endif %}{% if form.control_picker.extra_include %}{{ form.control_picker.extra_include }}, {% endif %}#{{ field.auto_id }}_selected input">
   <p class="text-sm text-muted mt-2" role="status" data-control-status></p>
-  <button class="ui-button ui-button-small ui-button-secondary" type="button" data-control-retry hidden>{% translate "Try again" %}</button>
+  <button class="ui-button ui-button-small ui-button-secondary" type="button" data-control-retry hidden>{% include "_action_icon.html" with name="refresh" label=_("Try again") %}</button>
   <div id="{{ field.auto_id }}_results" class="control-picker-results mt-4" data-control-results aria-live="polite" aria-busy="false">
     <p class="text-muted text-sm">{{ form.control_picker.help }}</p>
   </div>

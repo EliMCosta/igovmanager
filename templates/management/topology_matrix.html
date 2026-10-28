@@ -9,7 +9,7 @@
     <h1>{% translate "Consumer × dependency matrix" %}</h1>
     <p class="page-header-description">{% translate "Transitive tracing between processes, business services, CIs and contracts within its scope." %}</p>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% module_link "management:topology" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology' %}{% endscope_link %}" title="{% translate "Return to graph" %}" aria-label="{% translate "Return to graph" %}">{% include "_action_icon.html" with name="back" label=_("Return to graph") %}</a>{% endmodule_link %}
   </div>
 </header>
@@ -37,7 +37,7 @@
       </div>
     </div>
   </details>
-  <button class="ui-button ui-button-secondary" formaction="{% url 'management:topology-matrix-export' %}">{% translate "Export CSV" %}</button>
+  <button class="ui-button ui-button-secondary" formaction="{% url 'management:topology-matrix-export' %}">{% include "_action_icon.html" with name="download" label=_("Export CSV") %}</button>
 </form>
 {% if matrix.truncated %}
 <div class="ui-alert ui-alert-info">{% translate "The view was limited to the first 50 processes, services and dependencies. The CSV exports all the relationships that correspond to the filters." %}</div>

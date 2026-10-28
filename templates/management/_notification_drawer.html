@@ -4,7 +4,7 @@
 <div id="notification-drawer-list" class="notification-drawer-list">
   {% if unread_count %}
     <form class="notification-drawer-actions" method="post" action="{% scope_link %}{% url 'management:notification-read-all' %}{% endscope_link %}" hx-post="{% scope_link %}{% url 'management:notification-read-all' %}{% endscope_link %}" hx-target="#notification-drawer-list" hx-swap="outerHTML">
-      {% csrf_token %}<button class="ui-button ui-button-small ui-button-quiet" type="submit">{% translate "Mark all as read" %}</button>
+      {% csrf_token %}<button class="ui-button ui-button-small ui-button-quiet" type="submit">{% include "_action_icon.html" with name="check" label=_("Mark all as read") %}</button>
     </form>
   {% endif %}
   {% for item in notifications %}

@@ -56,6 +56,7 @@ from tests.support.compliance import _passive_pdf_bytes as _passive_pdf_bytes
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 from tests.support.compliance import complete_control_test as complete_control_test
 from tests.support.compliance import configured_baseline as configured_baseline
+from tests.support.frontend import Elements
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.procedure_helpers import prepare_procedures as prepare_procedures
 
@@ -786,6 +787,27 @@ def test_report_exports_preserve_program_scope(client, user_factory, unit, other
     assert list(listing.context["reports"]) == [local_report]
     assert client.get(reverse("compliance:report-request", args=[other.pk])).status_code == 403
     assert client.get(reverse("compliance:report-download", args=[other_report.pk])).status_code == 403
+
+
+@pytest.mark.django_db
+def test_report_download_links_identify_the_report(client, user_factory):
+    manager = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="ACCESSIBLE-REPORT", name="Accessible reports")
+    reports = [
+        ComplianceReport.objects.create(program=program, format=fmt, requested_by=manager, status="READY")
+        for fmt in (ReportFormat.CSV, ReportFormat.PDF, ReportFormat.CSV)
+    ]
+    client.force_login(manager)
+    elements = Elements(client.get(reverse("compliance:report-list")).content.decode()).elements
+    names = set()
+    for report in reports:
+        url = reverse("compliance:report-download", args=[report.pk])
+        links = [attrs for tag, attrs in elements if tag == "a" and url in attrs.get("href", "")]
+        assert len(links) == 1
+        assert "ACCESSIBLE-REPORT" in links[0]["aria-label"]
+        assert report.format in links[0]["aria-label"]
+        names.add(links[0]["aria-label"])
+    assert len(names) == len(reports)
 
 
 @pytest.mark.django_db

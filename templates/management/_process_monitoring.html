@@ -5,7 +5,7 @@
       <h2 id="monitoring-title">{% translate "Continuous monitoring" %}</h2>
       <p>{% translate "Approved measurements only. Performance monitoring continues between improvement cycles." %}</p>
     </div>
-    {% if can_create_indicator %}{% module_link "management:indicator-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:indicator-create' %}?process={{ process.pk }}{% endscope_link %}">{% translate "Add indicator" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_create_indicator %}{% module_link "management:indicator-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:indicator-create' %}?process={{ process.pk }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Add indicator") %}</a>{% endmodule_link %}{% endif %}
   </div>
   <p>{% translate "Indicators with deviations" %}: <strong>{{ deviation_count }}</strong> · {% translate "Missing or outdated measurements" %}: <strong>{{ measurement_gap_count }}</strong>
   </p>
@@ -53,7 +53,7 @@
       </ul>
     </details>
     <div class="flex flex-wrap gap-2 mt-4">
-      {% if can_create %}{% module_link "management:bpm-start" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-start' process.pk %}?measurement={{ row.latest.pk }}{% endscope_link %}">{% translate "Improve from this measurement" %}</a>{% endmodule_link %}{% endif %}
+      {% if can_create %}{% module_link "management:bpm-start" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-start' process.pk %}?measurement={{ row.latest.pk }}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Improve from this measurement") %}</a>{% endmodule_link %}{% endif %}
       {% for cycle in row.cycles %}<a href="{% scope_link %}{% url 'management:bpm-cycle' cycle.pk %}{% endscope_link %}">{{ cycle.title }} · {{ cycle.get_state_display }}</a>{% endfor %}
     </div>
     {% else %}

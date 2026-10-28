@@ -13,6 +13,7 @@ from compliance.models import ControlException, ExceptionStatus, ProgramControl
 from core.models import Role
 from tests.support import compliance as compliance_cases
 from tests.support.compliance_campaigns import running_campaign
+from tests.support.frontend import has_control
 
 catalog_factory = compliance_cases.catalog_factory
 pytestmark = pytest.mark.django_db
@@ -91,7 +92,11 @@ def test_exception_list_focuses_and_links_the_decision(client, user_factory, req
     assert listed(focus="expired") == {expired.pk}
     body = client.get(url, {"focus": "decision"}).content.decode()
     program = assessment.program_control.baseline.program
-    decide = re.findall(r'href="([^"]*)">Decide exception request<', body)
+    decide = [
+        re.search(r'href="([^"]*)"', anchor)[1]
+        for anchor in re.findall(r"<a\b[^>]*>.*?</a>", body, re.S)
+        if has_control(anchor, "Decide exception request", tag="a")
+    ]
     assert len(decide) == 1
     assert decide[0].startswith(reverse("compliance:program-detail", args=[program.pk]))
     assert decide[0].endswith(f"#exception-{waiting.pk}")

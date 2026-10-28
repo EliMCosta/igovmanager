@@ -7,8 +7,8 @@
     <h1 id="grc-report-list-heading">{% translate "Periodic reports" %}</h1>
     <p class="page-header-description">{% translate "Risk management, compliance and performance. Documents for the governance bodies and other recipients." %}</p>
   </div>
-  <div class="page-header-actions">
-    {% if can_prepare %}{% module_link "management:grc-report-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:grc-report-create' %}{% endscope_link %}">{% translate "Prepare report" %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if can_prepare %}{% module_link "management:grc-report-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:grc-report-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Prepare report") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

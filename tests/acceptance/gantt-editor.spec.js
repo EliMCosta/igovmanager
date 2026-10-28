@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { loadTranslations } = require("./helpers");
+const { loadActionUI, loadTranslations } = require("./helpers");
 
 test.beforeEach(async ({ page }) => loadTranslations(page));
 
@@ -45,6 +45,7 @@ async function setup(page, overrides = {}, edit = true) {
   await page.addStyleTag({ path: "static/vendor/frappe-gantt.css" });
   await page.addStyleTag({ path: "static/css/igovmanager.css" });
   await page.addStyleTag({ path: "static/css/project-workspace.css" });
+  await loadActionUI(page);
   await page.addScriptTag({ path: "static/vendor/frappe-gantt.umd.js" });
   await page.addScriptTag({ path: "static/js/gantt-dependencies.js" });
   await page.addScriptTag({ path: "static/js/gantt-groups.js" });

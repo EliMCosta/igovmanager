@@ -3,7 +3,7 @@
 {% static 'img/icons.svg' as icon_sprite %}
 <section data-work-board="tasks" aria-label="{% translate "Task Kanban" %}">
 <p data-work-announcement role="status" aria-live="polite"></p>
-<button type="button" class="ui-button ui-button-secondary mb-2" data-work-refresh hidden>{% translate "Refresh board" %}</button>
+<button type="button" class="ui-button ui-button-secondary mb-2" data-work-refresh hidden>{% include "_action_icon.html" with name="refresh" label=_("Refresh board") %}</button>
 <div class="project-board" tabindex="0" role="region" aria-label="{% translate "Tasks by status" %}">
 {% for column in columns %}
 <section class="project-column project-status-{{ column.id|lower }}" data-work-column="{{ column.id }}" aria-label="{{ column.label }}">
@@ -31,13 +31,13 @@
 <label for="action-{{ task.pk }}">{% translate "Action" %}</label>{% if task.project_id %}<select class="ui-select" id="action-{{ task.pk }}" name="target_status">{% for option in task.transitions %}<option value="{{ option.target_status }}" data-reason-required="{{ option.reason_required|yesno:'true,false' }}" data-denial="{{ option.reason }}" {% if not option.allowed %}disabled{% endif %}>{{ option.label }}{% if option.reason %} — {{ option.reason }}{% endif %}</option>{% endfor %}</select>{% else %}<select class="ui-select" id="action-{{ task.pk }}" name="action">{% for value,label in task.board_actions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>{% endif %}
 <div data-work-reason>
   <label for="reason-{{ task.pk }}">{% translate "Reason" %}</label><textarea class="ui-input" id="reason-{{ task.pk }}" name="justification"></textarea></div>
-<button class="ui-button ui-button-small ui-button-secondary mt-2" type="submit">{% translate "Apply" %}</button>
+<button class="ui-button ui-button-small ui-button-secondary mt-2" type="submit">{% include "_action_icon.html" with name="check" label=_("Apply") %}</button>
 </form></details>
 {% endif %}
 </article>
 {% empty %}<p class="project-column-empty">{% translate "No assignments found." %}</p>{% endfor %}
 {% if column.more_url %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ column.more_url }}{% endscope_link %}" data-work-more>{% translate "Load more —" %} {{ column.label }}</a>{% endif %}
-{% if column.view_all_url %}{% module_link "management:task-list" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ column.view_all_url }}{% endscope_link %}">{% translate "View all —" %} {{ column.label }}</a>{% endmodule_link %}{% endif %}
+{% if column.view_all_url %}{% module_link "management:task-list" hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{{ column.view_all_url }}{% endscope_link %}" data-action-touch-label>{% action_icon "open" %}<span data-action-label>{% translate "View all —" %} {{ column.label }}</span></a>{% endmodule_link %}{% endif %}
 </div></section>
 {% endfor %}
 </div>

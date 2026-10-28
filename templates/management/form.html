@@ -23,7 +23,7 @@
 <form method="get" class="flex flex-wrap items-end gap-2 mb-4">{% scope_fields %}
   <div><label class="ui-label" for="heading-choice">{{ heading_choice.label }}</label>
   <select class="ui-select" id="heading-choice" name="{{ heading_choice.name }}" required>{% if not heading_choice.value %}<option value="">{% translate "Select…" %}</option>{% endif %}{% for value, label in heading_choice.choices %}<option value="{{ value }}"{% if value == heading_choice.value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-  <button class="ui-button ui-button-secondary" type="submit">{% translate "Choose" %}</button>
+  <button class="ui-button ui-button-secondary" type="submit">{% include "_action_icon.html" with name="check" label=_("Choose") %}</button>
 </form>
 {% endif %}
 
@@ -49,7 +49,7 @@
     {% csrf_token %}
     {% if contract_review_form %}
     <p>{% translate "Choose the period to load its eligible approved measurements." %}</p>
-    <button class="ui-button ui-button-secondary" type="submit" name="action" value="load_measurements" formnovalidate>{% translate "Load measurements for the period" %}</button>
+    <button class="ui-button ui-button-secondary" type="submit" name="action" value="load_measurements" formnovalidate>{% include "_action_icon.html" with name="calendar" label=_("Load measurements for the period") %}</button>
     <p data-measurement-error role="alert" hidden>{% translate "Could not load measurements. Check the period and try again before saving." %}</p>
     {% endif %}
     {% if form.schedule_preview %}{% include "management/_schedule_preview.html" with preview=form.schedule_preview %}{% endif %}

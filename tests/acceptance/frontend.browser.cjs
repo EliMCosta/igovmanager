@@ -231,8 +231,18 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
           const firstControl = options.locator('input:not([type=hidden]), select:not(.tomselected)').first();
           await firstControl.focus();
-          await firstControl.press('Escape');
-          if (await options.isVisible()) await firstControl.press('Escape');
+          // Let searchable-select focus and its deferred dropdown settle.
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          const dropdownWasOpen = await firstControl.getAttribute('aria-expanded') === 'true';
+          await page.keyboard.press('Escape');
+          if (await options.isVisible()) {
+            // A searchable select consumes the first Escape. Wait for its
+            // dropdown to finish closing before sending Escape to the filter.
+            if (dropdownWasOpen) {
+              await expect(firstControl).toHaveAttribute('aria-expanded', 'false');
+            }
+            await page.keyboard.press('Escape');
+          }
           await expect(options, `${name}: ${fixture} Escape at ${width}`).toBeHidden();
           await expect(toggle).toBeFocused();
           await toggle.click();
@@ -353,9 +363,11 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         expect((await gear.boundingBox()).y).toBeCloseTo(before.y, 0);
         await gear.focus();
         await expect(gear).toBeFocused();
-        await expect(page.getByRole('tooltip')).toHaveText('Settings');
+        // The visual tooltip repeats the accessible name and is hidden from
+        // the accessibility tree to prevent duplicate screen-reader speech.
+        await expect(page.locator('.ui-tooltip:popover-open')).toHaveText('Settings');
         await page.keyboard.press('Tab');
-        await expect(page.getByRole('tooltip')).toBeHidden();
+        await expect(page.locator('.ui-tooltip:popover-open')).toHaveCount(0);
         if (name === 'chromium') {
           await page.screenshot({ path: `/screenshots/sidebar-${width}.png` });
         }

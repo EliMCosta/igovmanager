@@ -7,8 +7,8 @@
     <h1 id="notification-settings-heading">{% translate "Notification settings" %}</h1>
     <p class="page-header-description">{% translate "Every notification stays in the platform. Choose how each kind also reaches your e-mail." %}</p>
   </div>
-  <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}">{% translate "Back to notifications" %}</a>
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to notifications") %}</a>
   </div>
 </header>
 <form method="post" class="panel">{% csrf_token %}
@@ -34,7 +34,7 @@
     </tbody>
   </table>
   </div>
-  <button class="ui-button ui-button-primary mt-4">{% translate "Save" %}</button>
+  <button class="ui-button ui-button-primary mt-4">{% include "_action_icon.html" with name="save" label=_("Save") %}</button>
 </form>
 {% endblock %}
 {% block local_navigation %}{% endblock %}

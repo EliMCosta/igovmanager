@@ -3,24 +3,21 @@
   <div class="project-view-toolbar">
     <div class="project-gantt-heading">
       <h2>{% translate "Timetable" %}</h2>
-      <p title="{% translate "Expand deliveries and work packages to explore tasks. Select a bar to see details." %}">{{ scheduled_rows|length }} {% translate "items · Click on the bars for details." %}</p>
+      <p title="{% translate "Expand deliveries and work packages to explore tasks. Select a bar to see details." %}">{% blocktranslate count count=scheduled_rows|length %}{{ count }} scheduled item, including groups{% plural %}{{ count }} scheduled items, including groups{% endblocktranslate %}</p>
     </div>
     <div class="project-timeline-controls">
       <div class="gantt-navigation-controls">
-        <div class="gantt-navigation-buttons">
-          {% include "management/_project_hierarchy_controls.html" %}
-        </div>
         <div class="gantt-scale-control">
           <label for="gantt-scale">{% translate "Scale" %}</label><select id="gantt-scale" class="ui-select" data-gantt-scale{% if not gantt_data %} disabled{% endif %}><option value="Day">{% translate "Day" %}</option><option value="Week" selected>{% translate "Week" %}</option><option value="Month">{% translate "Month" %}</option></select>
         </div>
         <div class="gantt-navigation-buttons">
-          <button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-gantt-start{% if not gantt_data %} disabled{% endif %} data-ui-tooltip title="{% translate "Start" %}" aria-label="{% translate "Start" %}">{% include "_action_icon.html" with name="start" label=_("Start") %}</button><button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-gantt-today{% if not gantt_data %} disabled{% endif %} data-ui-tooltip title="{% translate "Today" %}" aria-label="{% translate "Today" %}">{% include "_action_icon.html" with name="calendar" label=_("Today") %}</button>
+          <button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-gantt-today{% if not gantt_data %} disabled{% endif %} data-ui-tooltip title="{% translate "Today" %}" aria-label="{% translate "Today" %}">{% include "_action_icon.html" with name="calendar" label=_("Today") %}</button>
         </div>
       </div>
       {% module_link "management:project-task-create" hide %}
       <div class="gantt-editor-toolbar" data-gantt-editor-toolbar data-data-url="{% scope_link %}{% url 'project-gantt-data' project.pk %}{% endscope_link %}" data-simulate-url="{% url 'project-gantt-simulate' project.pk %}" data-apply-url="{% url 'project-gantt-apply' project.pk %}">
         {% csrf_token %}
-        <button type="button" class="ui-button-icon ui-button ui-button-small ui-button-primary" data-gantt-edit{% if not gantt_editor_data.can_edit %} disabled title="{{ gantt_editor_data.reason }}"{% else %} data-ui-tooltip title="{% translate "Edit Gantt" %}"{% endif %} aria-label="{% translate "Edit Gantt" %}">{% include "_action_icon.html" with name="edit" label=_("Edit Gantt") %}</button>
+        <button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-gantt-edit{% if not gantt_editor_data.can_edit %} disabled{% if gantt_editor_data.reason %} aria-describedby="gantt-edit-reason-{{ project.pk }}"{% endif %}{% else %} data-ui-tooltip title="{% translate "Edit Gantt" %}"{% endif %} aria-label="{% translate "Edit Gantt" %}">{% include "_action_icon.html" with name="edit" label=_("Edit Gantt") %}</button>
         <div data-gantt-edit-actions hidden>
           <div class="gantt-edit-tools">
           <button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-gantt-new data-ui-tooltip title="{% translate "New task" %}" aria-label="{% translate "New task" %}">{% include "_action_icon.html" with name="add" label=_("New task") %}</button>
@@ -28,22 +25,24 @@
           <button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-gantt-redo disabled data-ui-tooltip title="{% translate "Redo" %}" aria-label="{% translate "Redo" %}">{% include "_action_icon.html" with name="redo" label=_("Redo") %}</button>
           </div>
           <div class="gantt-edit-submit">
-          <button type="button" class="ui-button ui-button-small ui-button-secondary" data-gantt-discard>{% translate "Quit edit" %}</button>
-          <button type="button" class="ui-button ui-button-small ui-button-primary" data-gantt-review disabled>{% translate "Review and apply" %}</button>
+          <button type="button" class="ui-button ui-button-small ui-button-secondary" data-gantt-discard>{% include "_action_icon.html" with name="back" label=_("Quit edit") %}</button>
+          <button type="button" class="ui-button ui-button-small ui-button-primary" data-gantt-review disabled>{% include "_action_icon.html" with name="search" label=_("Review and apply") %}</button>
           </div>
         </div>
         <span data-gantt-editor-message role="status" aria-live="polite"></span>
       </div>{% endmodule_link %}
       <div class="gantt-toolbar-overflow">
-      {% module_link "management:project-task-create" hide %}<button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-gantt-help data-ui-tooltip title="{% translate "Shortcuts" %}" aria-label="{% translate "Shortcuts" %}">{% include "_action_icon.html" with name="keyboard" label=_("Shortcuts") %}</button>{% endmodule_link %}
-      <div data-action-menu="{% translate "More schedule actions" %}">
+      <div data-gantt-more data-action-menu="{% translate "More actions" %}" role="group" aria-label="{% translate "More schedule actions" %}">
+        <button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-gantt-start{% if not gantt_data %} disabled{% endif %} data-ui-tooltip title="{% translate "Start" %}" aria-label="{% translate "Start" %}">{% include "_action_icon.html" with name="start" label=_("Start") %}</button>
+        {% include "management/_project_hierarchy_controls.html" with gantt_menu=True %}
+        {% module_link "management:project-task-create" hide %}<button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-gantt-help data-ui-tooltip title="{% translate "Shortcuts" %}" aria-label="{% translate "Shortcuts" %}">{% include "_action_icon.html" with name="keyboard" label=_("Shortcuts") %}</button>{% endmodule_link %}
         {% if can_manage %}{% module_link "management:project-schedule" hide %}<a class="ui-button ui-button-primary"
-            href="{% scope_link %}{% url 'management:project-schedule' project.pk %}{% endscope_link %}">{% translate "Simulate rescheduling" %}</a>{% endmodule_link %}{% module_link "management:project-dependency-create" hide %}<a class="ui-button ui-button-secondary"
-            href="{% scope_link %}{% url 'management:project-dependency-create' project.pk %}{% endscope_link %}">{% translate "Add dependency" %}</a>{% endmodule_link %}{% module_link "management:project-baseline-create" hide %}<a class="ui-button ui-button-secondary"
-            href="{% scope_link %}{% url 'management:project-baseline-create' project.pk %}{% endscope_link %}">{% translate "Register baseline" %}</a>{% endmodule_link %}{% module_link "management:project-msproject-import" hide %}<a class="ui-button ui-button-secondary"
-            href="{% scope_link %}{% url 'management:project-msproject-import' project.pk %}{% endscope_link %}">{% translate "Import from MS Project" %}</a>{% endmodule_link %}{% endif %}{% module_link "management:project-msproject-export" hide %}<a class="ui-button ui-button-secondary"
+            href="{% scope_link %}{% url 'management:project-schedule' project.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="search" label=_("Simulate rescheduling") %}</a>{% endmodule_link %}{% module_link "management:project-dependency-create" hide %}<a class="ui-button ui-button-secondary"
+            href="{% scope_link %}{% url 'management:project-dependency-create' project.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Add dependency") %}</a>{% endmodule_link %}{% module_link "management:project-baseline-create" hide %}<a class="ui-button ui-button-secondary"
+            href="{% scope_link %}{% url 'management:project-baseline-create' project.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Register baseline") %}</a>{% endmodule_link %}{% module_link "management:project-msproject-import" hide %}<a class="ui-button ui-button-secondary"
+            href="{% scope_link %}{% url 'management:project-msproject-import' project.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="upload" label=_("Import from MS Project") %}</a>{% endmodule_link %}{% endif %}{% module_link "management:project-msproject-export" hide %}<a class="ui-button ui-button-secondary"
             href="{% url 'management:project-msproject-export' project.pk %}"
-            download>{% translate "Export to MS Project" %}</a>{% endmodule_link %}
+            download>{% include "_action_icon.html" with name="download" label=_("Export to MS Project") %}</a>{% endmodule_link %}
       </div>
       <button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-gantt-expand data-project-expand aria-pressed="false" hidden data-ui-tooltip title="{% translate "Expand Gantt" %}" aria-label="{% translate "Expand Gantt" %}">{% include "_action_icon.html" with name="expand" label=_("Expand Gantt") %}</button>
       <span class="sr-only" data-gantt-expand-message data-project-expand-message role="status"></span>
@@ -79,12 +78,16 @@
     <p>{% translate "Set start and end of the items or adjust the filters to view the schedule." %}</p>
   </div>
   {% endif %}
-  <div class="project-gantt-legend" aria-label="{% translate "Schedule legend" %}">
+  <details class="project-gantt-legend">
+    <summary>{% translate "Schedule legend" %}</summary>
+    <div class="project-gantt-legend-body">
     {% for status,label in status_choices %}<span class="project-status-{{ status|lower }}"><i class="project-status-dot" aria-hidden="true"></i>{{ label }}</span>{% endfor %}<span><i class="project-gantt-kind project-gantt-kind-delivery" aria-hidden="true"></i>{% translate "Delivery / phase" %}</span><span><i class="project-gantt-kind project-gantt-kind-work_package" aria-hidden="true"></i>{% translate "Work package and its tasks" %}</span><span>{% translate "◆ Milestone" %}</span><span><i class="project-legend-today" aria-hidden="true"></i>{% translate "Today" %}</span>
-  </div>
+    </div>
+  </details>
   <div class="project-gantt-selection" data-gantt-selection aria-live="polite">
     <span>{% translate "Use the list to open a task or locate your bar on the schedule." %}</span>
   </div>
+  {% if not gantt_editor_data.can_edit and gantt_editor_data.reason %}<p class="gantt-editor-readonly" id="gantt-edit-reason-{{ project.pk }}">{{ gantt_editor_data.reason }}</p>{% endif %}
 </section>
 {% module_link "management:project-task-create" hide %}{{ gantt_editor_data|json_script:'project-gantt-editor-data' }}{% endmodule_link %}{{ gantt_data|json_script:'project-gantt-data' }}{{ calendar_data|json_script:'project-calendar-data' }}
 {% if unscheduled_rows %}

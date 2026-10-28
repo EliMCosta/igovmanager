@@ -1,6 +1,6 @@
 const fs = require("node:fs");
 const { test, expect } = require("@playwright/test");
-const { loadTranslations } = require("./helpers");
+const { loadActionUI, loadTranslations } = require("./helpers");
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -154,6 +154,7 @@ test("collapsing hierarchy keeps groups, selection, and bars synchronized", asyn
     <div data-gantt-selection></div><script type="application/json" id="project-gantt-data">${JSON.stringify(tasks)}</script><script type="application/json" id="project-calendar-data">[]</script></div>`);
   await page.addStyleTag({ path: "static/vendor/frappe-gantt.css" });
   await page.addStyleTag({ path: "static/css/project-workspace.css" });
+  await loadActionUI(page);
   await page.addScriptTag({ path: "static/vendor/frappe-gantt.umd.js" });
   await page.addScriptTag({ path: "static/js/gantt-groups.js" });
   await page.addScriptTag({ path: "static/js/gantt-row-window.js" });
@@ -194,6 +195,7 @@ test("Kanban fits the viewport, scrolls by column, and restores expansion", asyn
       <div class="project-board" data-project-board>${["To do", "Done"].map(label => `<section class="project-column project-status-todo"><header class="project-column-heading"><h3>${label}</h3></header><div class="project-column-cards" tabindex="0">${Array.from({ length: 15 }, (_, index) => `<article class="project-card"><h4>Task ${index}</h4><p>Task description</p></article>`).join("")}</div></section>`).join("")}</div>
     </section></main>`);
   for (const path of ["static/css/igovmanager.css", "static/css/project-workspace.css"]) await page.addStyleTag({ path });
+  await loadActionUI(page);
   await page.addScriptTag({ path: "static/js/project-workspace.js" });
   const viewport = page.locator("[data-project-viewport]");
   const cards = page.locator(".project-column-cards").first();

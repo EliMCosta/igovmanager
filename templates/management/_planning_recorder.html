@@ -2,7 +2,7 @@
 {% if recorders %}
 <label class="ui-label" for="recorder-{{ gate }}">{% translate "Responsible for registering the decision" %}</label>
 <select class="ui-select mb-2" id="recorder-{{ gate }}" name="recorder" required><option value="">{% translate "Select" %}</option>{% for person in recorders %}<option value="{{ person.pk }}"{% if recorders|length == 1 %} selected{% endif %}>{{ person.get_full_name|default:person.username }}</option>{% endfor %}</select>
-<button class="ui-button ui-button-primary">{{ button_label }}</button>
+<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="send" label=button_label %}</button>
 {% elif body and not cycle.external_decisions %}
 <div class="ui-alert ui-alert-warning" role="status">
   <p>{% blocktranslate with body=body stage=stage %}No one in {{ body }} can record the decision ({{ stage }}): it needs an active member or chair with approval permission in the cycle's units, other than the submitter.{% endblocktranslate %}</p>

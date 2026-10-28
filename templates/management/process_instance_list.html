@@ -7,7 +7,7 @@
     <h1 id="process-instance-list-heading">{% translate "Process instances" %}</h1>
     <p class="page-header-description">{% translate "Runs of the processes executed by the platform." %}</p>
   </div>
-  {% if can_manage_connectors %}<div class="page-header-actions">
+  {% if can_manage_connectors %}<div class="page-header-actions" data-action-overflow data-action-limit="3">
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-connector-list' %}{% endscope_link %}">{% translate "Connectors" %}</a>
   </div>{% endif %}
 </header>

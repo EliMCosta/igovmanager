@@ -8,13 +8,13 @@
     <p class="page-header-eyebrow">{% translate "Enterprise architecture" %}</p>
     <h1>{{ title }}</h1>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
     <a class="ui-button ui-button-secondary"
-        href="{% scope_link %}{% url 'management:architecture-list' kind %}{% endscope_link %}">{% translate "Back" %}</a>{% if can_edit %}<a class="ui-button ui-button-secondary"
-        href="{% scope_link %}{% url 'management:architecture-edit' kind item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}{% if can_verify %}<a class="ui-button ui-button-primary"
-        href="{% scope_link %}{% url 'management:architecture-command' kind item.pk 'verify' %}{% endscope_link %}">{% translate "Verify realized architecture" %}</a>{% endif %}{% if can_verify and kind == 'relations' %}<a class="ui-button ui-button-secondary"
-        href="{% scope_link %}{% url 'management:architecture-command' kind item.pk 'retire' %}{% endscope_link %}">{% translate "Retire" %}</a>{% endif %}{% if can_realize %}<a class="ui-button ui-button-primary"
-        href="{% scope_link %}{% url 'management:architecture-command' kind item.pk 'realize' %}{% endscope_link %}">{% translate "Confirm transition acceptance" %}</a>{% endif %}
+        href="{% scope_link %}{% url 'management:architecture-list' kind %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back") %}</a>{% if can_edit %}<a class="ui-button ui-button-secondary"
+        href="{% scope_link %}{% url 'management:architecture-edit' kind item.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endif %}{% if can_verify %}<a class="ui-button ui-button-primary"
+        href="{% scope_link %}{% url 'management:architecture-command' kind item.pk 'verify' %}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Verify realized architecture") %}</a>{% endif %}{% if can_verify and kind == 'relations' %}<a class="ui-button ui-button-destructive"
+        href="{% scope_link %}{% url 'management:architecture-command' kind item.pk 'retire' %}{% endscope_link %}">{% include "_action_icon.html" with name="archive" label=_("Retire") %}</a>{% endif %}{% if can_realize %}<a class="ui-button ui-button-primary"
+        href="{% scope_link %}{% url 'management:architecture-command' kind item.pk 'realize' %}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Confirm transition acceptance") %}</a>{% endif %}
   </div>
 </header>
 {% if current == False %}

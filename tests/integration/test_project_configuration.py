@@ -8,6 +8,7 @@ from django.urls import reverse
 from core.models import ModuleConfiguration, Role, RoleAssignment
 from governance.models import Service
 from tests.support.client import without_analysis, without_analysis_html
+from tests.support.frontend import has_control
 from tests.support.planning_helpers import link_project_product as link_project_product
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.work import grant_work_management as grant_work_management
@@ -279,7 +280,7 @@ def test_settings_say_a_rescheduling_save_waits_for_confirmation(setup_project, 
         < html.index('id="schedule-preview"')
         < html.index("Calendar exceptions")
     )
-    assert ">Confirm schedule changes</button>" in html and "Save settings" not in html
+    assert has_control(html, "Confirm schedule changes", tag="button") and "Save settings" not in html
     # The heading still shows the stored dates.
     heading = html.split('<div class="page-header-main">')[1].split("</header>")[0]
     assert "01/01/2026 – 12/31/2027" in heading

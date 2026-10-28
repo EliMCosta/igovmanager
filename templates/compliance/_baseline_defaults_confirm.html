@@ -27,8 +27,8 @@
 {% csrf_token %}
 {% for name, value in hidden_fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
 <input type="hidden" name="confirm" value="1">
-<button class="ui-button ui-button-primary" type="submit" {% if not affected %}disabled{% endif %}>{% translate "Confirm and apply" %}</button>
-<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:baseline-detail' baseline.pk %}{% endscope_link %}">{% translate "Cancel" %}</a>
+<button class="ui-button ui-button-primary" type="submit" {% if not affected %}disabled{% endif %}>{% include "_action_icon.html" with name="check" label=_("Confirm and apply") %}</button>
+<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:baseline-detail' baseline.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Cancel") %}</a>
 </form>
 {% endmodule_link %}
 </div>

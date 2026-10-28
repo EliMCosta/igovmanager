@@ -16,7 +16,7 @@
   <div class="panel-heading">
     <h2>{{ plan.code|record_code }} {% translate "· Plan documents" %}</h2>
     <div class="flex flex-wrap gap-2">
-      {% if can_manage and not plan.has_open_revision %}{% module_link "management:planning-plan-history-register" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-plan-history-register' plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Register historical plan" %}</a>{% endmodule_link %}{% endif %}{% if can_publish and plan.current_revision %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'PLAN' plan.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
+      {% if can_manage and not plan.has_open_revision %}{% module_link "management:planning-plan-history-register" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-plan-history-register' plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Register historical plan") %}</a>{% endmodule_link %}{% endif %}{% if can_publish and plan.current_revision %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'PLAN' plan.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}
     </div>
   </div>
   {% for revision in plan.revisions.all|semver_order %}
@@ -29,7 +29,7 @@
         </details>
         {% endif %}
       </div>
-      {% if can_manage and revision.state == 'APPROVED' %}{% module_link "management:planning-artifact-upload" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-artifact-upload' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Attach signed" %}</a>{% endmodule_link %}{% endif %}
+      {% if can_manage and revision.state == 'APPROVED' %}{% module_link "management:planning-artifact-upload" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-artifact-upload' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% include "_action_icon.html" with name="upload" label=_("Attach signed") %}</a>{% endmodule_link %}{% endif %}
     </div>
     {% for artifact in revision.artifacts.all %}
     <div class="flex justify-between items-center gap-2 mt-2">
@@ -40,10 +40,10 @@
       </details>
       {% endif %}</span>
       <div class="flex gap-2">
-        {% if artifact.state == 'READY' %}{% module_link "management:planning-artifact-download" hide %}<a class="ui-button ui-button-small ui-button-secondary"
+        {% if artifact.state == 'READY' %}{% module_link "management:planning-artifact-download" hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary"
             href="{% scope_link %}{% url 'management:planning-artifact-download' artifact.pk %}?{{ planning_context_query }}{% endscope_link %}"
             title="{% translate "Download" %}"
-            aria-label="{% translate "Download" %}">{% include "_action_icon.html" with name="download" label=_("Download") %}</a>{% endmodule_link %}{% if can_manage and artifact.kind == 'SIGNED_INTERNAL' or can_manage and artifact.kind == 'SIGNED_PUBLIC' %}{% module_link "management:planning-artifact-withdraw" hide %}<form method="post"
+            aria-label="{% translate "Download" %}" data-action-touch-label>{% include "_action_icon.html" with name="download" label=_("Download") %}</a>{% endmodule_link %}{% if can_manage and artifact.kind == 'SIGNED_INTERNAL' or can_manage and artifact.kind == 'SIGNED_PUBLIC' %}{% module_link "management:planning-artifact-withdraw" hide %}<form method="post"
             action="{% scope_link %}{% url 'management:planning-artifact-withdraw' artifact.pk %}?{{ planning_context_query }}{% endscope_link %}"
             class="flex gap-1">{% csrf_token %}<label class="sr-only" for="artifact-withdraw-{{ artifact.pk }}">{% translate "Justification of withdrawal" %}</label><input id="artifact-withdraw-{{ artifact.pk }}"
             class="ui-input"
@@ -51,7 +51,7 @@
             placeholder="{% translate "Justification of withdrawal" %}"
             minlength="3"
             required><button class="ui-button ui-button-small ui-button-destructive"
-            data-confirm="{% translate "Remove this signed artifact? Bytes and checksum will be preserved." %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}{% endif %}
+            data-confirm="{% translate "Remove this signed artifact? Bytes and checksum will be preserved." %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endmodule_link %}{% endif %}{% endif %}
       </div>
     </div>
     {% endfor %}

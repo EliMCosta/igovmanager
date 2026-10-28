@@ -52,9 +52,13 @@ const AxeBuilder = require('@axe-core/playwright').default;
             }
             if (fixture === 'project-gantt') {
               for (const control of await page.locator('[data-gantt-start], [data-gantt-today], [data-gantt-scale]').all()) {
+                const secondary = await control.evaluate(el => el.hasAttribute('data-gantt-start'));
+                if (secondary) await page.locator('[data-gantt-more] .action-menu > button').click();
                 const bounds = await control.boundingBox();
+                expect(bounds).not.toBeNull();
                 expect(bounds.x).toBeGreaterThanOrEqual(0);
                 expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+                if (secondary) await page.keyboard.press('Escape');
               }
             }
             if (fixture.startsWith('public')) {

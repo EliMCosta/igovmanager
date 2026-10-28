@@ -20,6 +20,18 @@ async function loadTranslations(page) {
   await page.addScriptTag({ content });
 }
 
+// Standalone setContent fixtures must use the same action assets as the shells.
+async function loadActionUI(page) {
+  const response = await page.request.get("/");
+  expect(response.status()).toBe(200);
+  const templates = (await response.text()).match(/<template\b[^>]*\bdata-action-icon="[^"]+"[^>]*>[\s\S]*?<\/template>/g);
+  expect(templates?.length).toBeGreaterThan(0);
+  await page.evaluate(markup => document.body.insertAdjacentHTML("beforeend", markup), templates.join("\n"));
+  for (const path of ["static/vendor/floating-ui.core.min.js", "static/vendor/floating-ui.dom.min.js", "static/js/action-ui.js"]) {
+    await page.addScriptTag({ path });
+  }
+}
+
 async function login(page, username, { totp = "" } = {}) {
   await page.goto("/account/login/");
   const usernameField = page.getByLabel(/^username/i);
@@ -155,6 +167,7 @@ function localDate(days = 0) {
 module.exports = {
   apiList,
   loadTranslations,
+  loadActionUI,
   PASSWORD,
   csrfToken,
   DEFAULT_SCOPE,

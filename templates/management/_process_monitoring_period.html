@@ -12,7 +12,7 @@
   {% if engine_scope.contexts %}<div>
     <label class="block text-sm" for="monitoring-context">{% translate "Runs for" %}</label><select class="ui-select" id="monitoring-context" name="context"><option value="">{% translate "All" %}</option>{% for value, label in engine_scope.contexts %}<option value="{{ value }}"{% if value == engine_scope.values.context %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
   </div>{% endif %}
-  <button class="ui-button ui-button-secondary">{% translate "Apply period" %}</button>
+  <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Apply period") %}</button>
   {% if period_form.errors %}
   <p class="text-danger" role="alert">{{ period_form.non_field_errors|join:" " }} {% blocktranslate with start=start|date:"SHORT_DATE_FORMAT" end=end|date:"SHORT_DATE_FORMAT" %}Showing the default period, {{ start }} to {{ end }}.{% endblocktranslate %}</p>
   {% endif %}

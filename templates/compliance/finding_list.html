@@ -9,7 +9,7 @@
     <p class="page-header-description">{% translate "Joint management of the 1st and 2nd lines for internal findings and external reports." %}</p>
   </div>
   {% if can_export %}
-  <div class="page-header-actions">{% translate "Export findings" as export_label %}{% include "management/_export_menu.html" with resource="FINDINGS" label=export_label %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">{% translate "Export findings" as export_label %}{% include "management/_export_menu.html" with resource="FINDINGS" label=export_label %}
   </div>
   {% endif %}
 </header>

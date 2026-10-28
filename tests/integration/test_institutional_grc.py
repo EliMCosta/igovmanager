@@ -937,9 +937,10 @@ def test_mitigation_finish_is_a_primary_action_with_a_required_note_and_optional
     finish = reverse("management:task-transition", args=[task.pk, "done"])
     detail = client.get(reverse("management:task-detail", args=[task.pk])).text
     panel = re.search(
-        r'<details class="workflow-action task-action"[^>]*>\s*<summary[^<]*</summary>\s*<form[^>]*'
+        r'<details class="workflow-action task-action"[^>]*>\s*<summary\b[^>]*>.*?</summary>\s*<form[^>]*'
         + re.escape(finish),
         detail,
+        re.S,
     )
     # Not moved into "More actions": the note-taking finish stays beside the other primary buttons.
     assert panel and "data-secondary-action" not in panel[0]

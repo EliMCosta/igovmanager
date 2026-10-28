@@ -13,7 +13,7 @@
       <form class="public-service-search" role="search" method="get" action="{% url 'public:services' %}">
         <label class="ui-label" for="home-service-search">{% translate "Search services" %}</label>
         <div class="flex gap-2">
-          <input class="ui-input" type="search" id="home-service-search" name="q" placeholder="{% translate "Search by name or description" %}"><button class="ui-button ui-button-primary" type="submit">{% translate "Search" %}</button>
+          <input class="ui-input" type="search" id="home-service-search" name="q" placeholder="{% translate "Search by name or description" %}"><button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
         </div>
       </form>
       <nav class="public-shortcuts" aria-label="{% translate "Public catalogs" %}">

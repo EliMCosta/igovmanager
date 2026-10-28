@@ -20,7 +20,7 @@
   {% csrf_token %}
   <a class="ui-button" href="{% url 'management:my-mcp-keys' %}">{% translate "My MCP keys" %}</a>
   {# Tells the waiting assistant the request was refused instead of leaving it to time out. #}
-  <button class="ui-button" type="submit" name="deny" value="1">{% translate "Cancel" %}</button>
+  <button class="ui-button" type="submit" name="deny" value="1">{% include "_action_icon.html" with name="back" label=_("Cancel") %}</button>
 </form>
 {% else %}
 <section class="panel">
@@ -29,8 +29,8 @@
     {% include "management/_form_fields.html" %}
     <p class="text-sm text-muted">{% translate "This creates a key in My MCP keys. Revoke it there to disconnect the assistant." %}</p>
     <div class="flex gap-2">
-      <button class="ui-button ui-button-primary" type="submit">{% translate "Allow" %}</button>
-      <button class="ui-button" type="submit" name="deny" value="1" formnovalidate>{% translate "Cancel" %}</button>
+      <button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="check" label=_("Allow") %}</button>
+      <button class="ui-button" type="submit" name="deny" value="1" formnovalidate>{% include "_action_icon.html" with name="back" label=_("Cancel") %}</button>
     </div>
   </form>
 </section>

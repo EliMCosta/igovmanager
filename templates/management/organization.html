@@ -7,8 +7,8 @@
     <h1>{% translate "Organization" %}</h1>
     <p class="page-header-description">{% translate "Organizational profile, decision-making structure and RASCI responsibilities of SCF controls." %}</p>
   </div>
-  <div class="page-header-actions">
-    {% if 'governance.strategy.create' in capabilities %}{% module_link "management:governance-body-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:governance-body-create' %}{% endscope_link %}">{% translate "New governance body" %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if 'governance.strategy.create' in capabilities %}{% module_link "management:governance-body-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:governance-body-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New governance body") %}</a>{% endmodule_link %}{% endif %}
     {% if can_edit_profile %}{% module_link "management:governance-profile-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:governance-profile-edit' %}{% endscope_link %}" title="{% translate "Edit profile" %}" aria-label="{% translate "Edit profile" %}">{% include "_action_icon.html" with name="edit" label=_("Edit profile") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>

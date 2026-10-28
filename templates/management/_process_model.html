@@ -3,8 +3,8 @@
   <div class="panel-heading">
     <h2 id="model-title">{% translate "Model" %}</h2>
     {% if steps_model.can_edit %}<div class="flex flex-wrap gap-2">
-      {% if not steps_model.problems and not steps_model.grouping %}{% module_link "management:process-steps" hide %}<form method="post" action="{% scope_link %}{% url 'management:process-steps' process.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="operation" value="open"><button class="ui-button ui-button-primary">{% translate "Edit steps" %}</button></form>{% endmodule_link %}{% endif %}
-      {% with revision=steps_model.draft|default:steps_model.shown %}{% if revision %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-model' revision.pk %}{% endscope_link %}">{% translate "Open in modeler" %}</a>{% endif %}{% endwith %}
+      {% if not steps_model.problems and not steps_model.grouping %}{% module_link "management:process-steps" hide %}<form method="post" action="{% scope_link %}{% url 'management:process-steps' process.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="operation" value="open"><button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="edit" label=_("Edit steps") %}</button></form>{% endmodule_link %}{% endif %}
+      {% with revision=steps_model.draft|default:steps_model.shown %}{% if revision %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-model' revision.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open in modeler") %}</a>{% endif %}{% endwith %}
     </div>{% endif %}
   </div>
   {% if steps_model.shown %}

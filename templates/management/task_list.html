@@ -11,7 +11,7 @@
     <h1 id="management-task-list-heading">{% translate "Tasks" %}</h1>
     <p class="page-header-description">{% translate "Personal responsibilities, task pools and synchronized platform tasks." %}</p>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
     <div data-action-menu="{% translate "More actions" %}">
     {% if can_create_task %}{% module_link "management:routine-list" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:routine-list' %}">{% translate "Routines" %}</a>{% endmodule_link %}{% endif %}
     {% if can_operate_flows %}<a class="ui-button ui-button-secondary" href="{% url 'management:flow-run-list' %}">{% translate "Flows" %}</a>{% endif %}
@@ -19,7 +19,7 @@
     {% if can_manage_pools %}{% module_link "management:pool-policy-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:pool-policy-list' %}{% endscope_link %}">{% translate "Task pool policies" %}</a>{% endmodule_link %}{% endif %}
     </div>
     {% if can_export %}{% translate "Export tasks" as export_label %}{% include "management/_export_menu.html" with resource="TASKS" label=export_label %}{% endif %}
-    {% if can_create_task %}{% module_link "management:task-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:task-create' %}{% endscope_link %}">{% translate "New task" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_create_task %}{% module_link "management:task-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:task-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New task") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -57,7 +57,7 @@
 {% if saved_filters or advanced_query and not query_error %}
 <div class="task-saved-filters mb-3" aria-label="{% translate "Saved filters" %}">
   {% for saved in saved_filters %}<span class="ui-chip"><a href="{% scope_link %}{% url 'management:task-list' %}?query={{ saved.query|urlencode }}{% endscope_link %}"{% if saved.query == advanced_query %} aria-current="true"{% endif %}>{{ saved.name }}</a>{% module_link "management:task-filter-delete" hide %}<form method="post" action="{% url 'management:task-filter-delete' saved.pk %}" class="inline">{% csrf_token %}<button type="submit" class="ui-button-link" aria-label="{% blocktranslate with name=saved.name %}Remove filter {{ name }}{% endblocktranslate %}">×</button></form>{% endmodule_link %}</span>{% endfor %}
-  {% if advanced_query and not query_error %}{% module_link "management:task-filter-save" hide %}<form method="post" action="{% url 'management:task-filter-save' %}" class="inline-flex gap-2">{% csrf_token %}<input type="hidden" name="query" value="{{ advanced_query }}"><label class="sr-only" for="task-filter-name">{% translate "Filter name" %}</label><input class="ui-input" id="task-filter-name" name="name" required maxlength="120" placeholder="{% translate "Filter name" %}"><button class="ui-button ui-button-secondary" type="submit">{% translate "Save filter" %}</button></form>{% endmodule_link %}{% endif %}
+  {% if advanced_query and not query_error %}{% module_link "management:task-filter-save" hide %}<form method="post" action="{% url 'management:task-filter-save' %}" class="inline-flex gap-2">{% csrf_token %}<input type="hidden" name="query" value="{{ advanced_query }}"><label class="sr-only" for="task-filter-name">{% translate "Filter name" %}</label><input class="ui-input" id="task-filter-name" name="name" required maxlength="120" placeholder="{% translate "Filter name" %}"><button class="ui-button ui-button-secondary" type="submit">{% include "_action_icon.html" with name="save" label=_("Save filter") %}</button></form>{% endmodule_link %}{% endif %}
 </div>{% endif %}
 <form data-filter-manual method="get" class="filter-toolbar task-toolbar mb-3" aria-label="{% translate "Filter tasks" %}">{% scope_fields %}
   <input type="hidden" name="view" value="{% if board_view %}kanban{% else %}list{% endif %}">
@@ -162,7 +162,7 @@
   <select class="ui-select" id="task-bulk-assignee" name="assignee" data-searchable="true"><option value="">{% translate "Owner (for assign to)" %}</option>{% for person in bulk_assignees %}<option value="{{ person.pk }}"{% if person.pk|stringformat:"s" == bulk_retry.assignee %} selected{% endif %}>{{ person.get_full_name|default:person.username }}</option>{% endfor %}</select>
   <label class="sr-only" for="task-bulk-reason">{% translate "Reason (required to assign or cancel)" %}</label>
   <input class="ui-input" id="task-bulk-reason" name="justification" maxlength="500" value="{{ bulk_retry.justification }}" placeholder="{% translate "Reason (required to assign or cancel)" %}">
-  <button class="ui-button ui-button-primary" type="submit">{% translate "Apply to selected" %}</button>
+  <button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="check" label=_("Apply to selected") %}</button>
 </form>
 {% endmodule_link %}{% endif %}
   <div data-scroll-region class="ui-table-scroll operational-table">

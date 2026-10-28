@@ -8,8 +8,8 @@
     <h1>{{ record.title }}</h1>
     <div class="detail-header-meta"><span class="ui-chip">{{ title }}</span><span class="ui-chip">{{ record.unit }}</span></div>
   </div>
-  <div class="page-header-actions">
-    {% if can_edit %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:service-management-edit' kind record.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}{% if can_list %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:service-management-list' kind %}{% endscope_link %}">{% translate "Back" %}</a>{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if can_edit %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:service-management-edit' kind record.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endif %}{% if can_list %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:service-management-list' kind %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back") %}</a>{% endif %}
   </div>
 </header>
 {% if next_action %}{% include "management/_workflow_next_action.html" with steps=next_action.steps %}{% endif %}
@@ -35,10 +35,10 @@
       </section>
       {% endfor %}
     </section>{% endif %}
-    {% if demand %}{% module_link 'management:planning-value-detail' hide %}<p><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-detail' 'needs' demand.pk %}{% endscope_link %}">{% translate "View demand" %}</a></p>{% endmodule_link %}{% elif can_refer %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'improvement' record.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Register as a demand" %}</button></form>{% endmodule_link %}{% endif %}
+    {% if demand %}{% module_link 'management:planning-value-detail' hide %}<p><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-detail' 'needs' demand.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("View demand") %}</a></p>{% endmodule_link %}{% elif can_refer %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'improvement' record.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Register as a demand") %}</button></form>{% endmodule_link %}{% endif %}
     {% if kind == 'benefits' %}{% if can_edit and record.owner_id == request.user.pk %}
     <p>
-      <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-benefit-review' record.pk %}{% endscope_link %}">{% translate "Review realized benefit" %}</a>
+      <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-benefit-review' record.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="search" label=_("Review realized benefit") %}</a>
     </p>
     {% endif %}{% include 'management/_planning_result_reviews.html' with reviews=result_reviews %}{% endif %}
     {% if actions %}
@@ -46,14 +46,14 @@
       <h2 id="next-action-title">{% translate "Next action" %}</h2>
       <form method="post">{% csrf_token %}{% include "management/_form_fields.html" %}
       <div class="flex flex-wrap gap-2">
-        {% for operation,label in actions %}<button name="operation" value="{{ operation }}" class="ui-button ui-button-primary">{{ label }}</button>{% endfor %}
+        {% for operation,label in actions %}<button name="operation" value="{{ operation }}" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="next" label=label %}</button>{% endfor %}
       </div>
       </form>
     </section>
     {% endif %}
     {% if can_create_change %}
     <p>
-      <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:change-create' %}?source={{ record.pk }}{% endscope_link %}">{% translate "Create change" %}</a>
+      <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:change-create' %}?source={{ record.pk }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Create change") %}</a>
     </p>
     {% endif %}
     {% if operational_context %}

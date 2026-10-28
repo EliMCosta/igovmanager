@@ -159,8 +159,11 @@
 .project-text-critical { color: var(--gov-warning); font-weight: 600; }
 #project-gantt .gantt .bar-wrapper.is-selected .bar, #project-gantt .gantt .bar-wrapper:focus .bar { stroke-width: 3; filter: drop-shadow(0 2px 3px #22364c22); }
 #project-gantt .gantt .bar-wrapper:focus { outline: none; }
-.project-gantt-legend { display: flex; flex-wrap: wrap; gap: .6rem 1rem; padding: .8rem 1.2rem; border-top: 1px solid var(--gov-border); color: var(--gov-muted); font-size: .875rem; }
-.project-gantt-legend > span { display: inline-flex; align-items: center; gap: .4rem; }
+.project-gantt-legend { padding: .8rem 1.2rem; border-top: 1px solid var(--gov-border); color: var(--gov-muted); font-size: .875rem; }
+.project-gantt-legend-body { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding-top: .5rem; }
+.project-gantt-legend > summary { cursor: pointer; width: fit-content; min-height: 1.5rem; }
+.project-gantt-legend > summary:focus-visible { outline: 2px solid var(--gov-primary); outline-offset: 2px; }
+.project-gantt-legend-body > span { display: inline-flex; align-items: center; gap: .4rem; }
 .project-legend-today { display: inline-block; width: 2px; height: .8rem; background: var(--gov-primary-solid); }
 .project-gantt-selection { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem 1rem; padding: .8rem 1.2rem; min-height: 3.2rem; background: var(--gov-bg); border-top: 1px solid var(--gov-border); font-size: .875rem; color: var(--gov-muted); }
 .project-gantt-selection a { font-weight: 650; }
@@ -453,8 +456,25 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
   .gantt-columns-name, .project-gantt-row-copy { min-width: 8rem; }
   /* Below the toolbar and legend, keep several rows visible; the page scrolls past the chart. */
   :where(.project-timeline)[data-project-viewport]:not([data-project-view-mode="workspace"]) { height: calc(var(--project-gantt-min-height, 22rem) + 40dvh); }
-  /* Toolbar controls flow in one wrapping row; expand/collapse become icon buttons (they keep their aria-label). */
+  /* Toolbar controls wrap to the available width. */
   .project-timeline-controls, .gantt-navigation-controls, .gantt-navigation-buttons, .gantt-toolbar-overflow { display: contents; }
   .project-timeline .project-view-toolbar > .project-timeline-controls { display: flex; flex-wrap: wrap; gap: .4rem; }
-  .project-timeline-controls [data-hierarchy-all] [data-action-label] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* The schedule is the main working surface; keep its chrome compact and allow reflow. */
+.project-schedule-header .page-header-eyebrow { font-size: var(--gov-text-xs); margin-bottom: .125rem; }
+.project-schedule-header .page-header-main h1 { font-size: clamp(1.125rem, 1rem + .5vw, 1.5rem); line-height: 1.25; }
+.project-timeline > .project-view-toolbar { padding-inline: .75rem; }
+.project-timeline .project-timeline-controls { flex: 1 1 auto; justify-content: flex-end; }
+.project-timeline .project-gantt-heading p { font-size: var(--gov-text-xs); }
+.project-timeline .gantt-scale-control { flex-wrap: wrap; }
+.project-timeline .gantt-scale-control > label { margin-inline-start: 0; }
+.project-timeline .gantt-editor-toolbar:has([data-gantt-edit-actions]:not([hidden])) { flex-basis: 100%; }
+.project-timeline .gantt-editor-toolbar:has([data-gantt-edit-actions]:not([hidden])) [data-gantt-edit-actions] { flex: 1; }
+.project-timeline .gantt-editor-toolbar [data-gantt-editor-message]:not(:empty) { flex-basis: 100%; font-size: var(--gov-text-sm); }
+.project-timeline [data-gantt-more] .ui-menu-item { white-space: normal; }
+.project-timeline .gantt-editor-readonly { margin: 0; padding: .375rem .8rem; border-top: 1px solid var(--gov-border); color: var(--gov-muted); font-size: var(--gov-text-xs); }
+@media (max-width: 767.98px) {
+  .project-timeline .project-timeline-controls { justify-content: flex-start; }
+  .project-timeline .gantt-toolbar-overflow { display: flex; margin-inline-start: 0; }
 }

@@ -7,8 +7,8 @@
     <p class="page-header-eyebrow">{{ title }}</p>
     <h1>{{ record }}</h1>
   </div>
-  <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% translate "Back" %}</a>{% if can_edit %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-edit' kind record.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back") %}</a>{% if can_edit %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-edit' kind record.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -32,7 +32,7 @@
 {% endif %}
 {% if can_control %}
 <div class="flex flex-wrap gap-2 mb-4">
-  {% if can_appraise %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-command' record.pk 'adopt' %}{% endscope_link %}">{% translate "Propose to a needs collection" %}</a>{% endif %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-command' record.pk 'transition' %}{% endscope_link %}">{% translate "Update demand status" %}</a>{% if can_review %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-value-command' record.pk 'review' %}{% endscope_link %}">{% translate "Verify the outcome" %}</a>{% endif %}
+  {% if can_appraise %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-command' record.pk 'adopt' %}{% endscope_link %}">{% include "_action_icon.html" with name="send" label=_("Propose to a needs collection") %}</a>{% endif %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-command' record.pk 'transition' %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Update demand status") %}</a>{% if can_review %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-value-command' record.pk 'review' %}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Verify the outcome") %}</a>{% endif %}
 </div>
 {% endif %}
 {% endif %}
@@ -57,7 +57,7 @@
 {% if kind == 'lots' %}
 {% if can_award or can_close %}
 <div class="flex flex-wrap gap-2 mb-4">
-  {% if can_award %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-lot-command' record.pk 'award' %}{% endscope_link %}">{% translate "Award the lot" %}</a>{% endif %}{% if can_close %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-lot-command' record.pk 'close' %}{% endscope_link %}">{% translate "Conclude the lot without an award" %}</a>{% endif %}
+  {% if can_award %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-lot-command' record.pk 'award' %}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Award the lot") %}</a>{% endif %}{% if can_close %}<a class="ui-button ui-button-success" href="{% scope_link %}{% url 'management:planning-lot-command' record.pk 'close' %}{% endscope_link %}" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Conclude the lot without an award") %}</a>{% endif %}
 </div>
 {% endif %}
 {% module_link "management:acquisition-items" hide %}
@@ -188,13 +188,13 @@
       {% else %}
       <p>{% translate "Authorization conditions met. They will be checked again before advancement." %}</p>
       {% endif %}{% for allocation in allocations %}
-      <p>{{ allocation.action }} · {{ allocation.fiscal_year }} · {% if allocation.budget_item %}{{ allocation.budget_item.category }}{% else %}{% translate "pending distribution among budget items" %}{% endif %} · {{ allocation.amount|money }} · {{ allocation.scope }}{% if can_organize_lots %} · <a href="{% scope_link %}{% url 'management:planning-allocation-edit' record.pk allocation.pk %}{% endscope_link %}">{% translate "Edit" %}</a> · <form class="inline" method="post" action="{% scope_link %}{% url 'management:planning-allocation-delete' record.pk allocation.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this allocation?" %}">{% translate "Remove" %}</button></form>{% endif %}
+      <p>{{ allocation.action }} · {{ allocation.fiscal_year }} · {% if allocation.budget_item %}{{ allocation.budget_item.category }}{% else %}{% translate "pending distribution among budget items" %}{% endif %} · {{ allocation.amount|money }} · {{ allocation.scope }}{% if can_organize_lots %} · <a href="{% scope_link %}{% url 'management:planning-allocation-edit' record.pk allocation.pk %}{% endscope_link %}">{% translate "Edit" %}</a> · <form class="inline" method="post" action="{% scope_link %}{% url 'management:planning-allocation-delete' record.pk allocation.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this allocation?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endif %}
       </p>
       {% empty %}{% if not hidden_allocations %}
       <p>{% translate "No approved allocation linked." %}</p>
       {% endif %}{% endfor %}{% if hidden_allocations %}
       <p>{% blocktranslate count counter=hidden_allocations %}{{ counter }} approved allocation belongs to a technical assessment outside your access.{% plural %}{{ counter }} approved allocations belong to technical assessments outside your access.{% endblocktranslate %}</p>
-      {% endif %}{% if can_organize_lots %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-allocation-create' record.pk %}{% endscope_link %}">{% translate "Allocate approved procurement scope" %}</a>{% endif %}
+      {% endif %}{% if can_organize_lots %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-allocation-create' record.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="link" label=_("Allocate approved procurement scope") %}</a>{% endif %}
     </section>
     <details class="panel"{% if lots|length <= 5 %} open{% endif %}>
       <summary>{% translate "Lots" %} ({{ lots|length }})</summary>

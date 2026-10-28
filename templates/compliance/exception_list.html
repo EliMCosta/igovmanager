@@ -40,7 +40,7 @@
           <td data-label="{% translate "Decided by" %}">{{ item.decided_by|person_label|default:"—" }}</td>
           <td data-label="{% translate "Actions" %}">
             {# The decision form, with its notes, lives on the program page. #}
-            {% if not item|program_archived and can_decide and item.status == "REQUESTED" and item.requested_by_id != request.user.pk %}{% module_link "compliance:exception-decide" hide %}<a class="ui-button ui-button-small ui-button-primary" href="{% scope_link %}{{ program_url }}{% endscope_link %}#exception-{{ item.pk }}">{% translate "Decide exception request" %}</a>{% endmodule_link %}{% else %}—{% endif %}
+            {% if not item|program_archived and can_decide and item.status == "REQUESTED" and item.requested_by_id != request.user.pk %}{% module_link "compliance:exception-decide" hide %}<a class="ui-button ui-button-small ui-button-primary" href="{% scope_link %}{{ program_url }}{% endscope_link %}#exception-{{ item.pk }}">{% include "_action_icon.html" with name="check" label=_("Decide exception request") %}</a>{% endmodule_link %}{% else %}—{% endif %}
           </td>
         </tr>
       {% empty %}

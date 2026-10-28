@@ -34,12 +34,12 @@
           {% csrf_token %}
           {% include "management/_form_errors.html" %}
           {% include "management/_form_field.html" with field=form.totp field_class="mb-3" %}
-          <button class="ui-button ui-button-primary ui-button-large w-full mt-2" type="submit">{% translate "Confirm and continue" %}</button>
+          <button class="ui-button ui-button-primary ui-button-large w-full mt-2" type="submit">{% include "_action_icon.html" with name="check" label=_("Confirm and continue") %}</button>
         </form>
 
         <form method="post" action="{% url 'logout' %}" class="mt-4 text-center">
           {% csrf_token %}
-          <button class="ui-button ui-button-quiet" type="submit">{% translate "Quit and configure later" %}</button>
+          <button class="ui-button ui-button-quiet" type="submit">{% include "_action_icon.html" with name="back" label=_("Quit and configure later") %}</button>
         </form>
       </div>
     </div>

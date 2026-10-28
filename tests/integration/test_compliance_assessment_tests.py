@@ -26,6 +26,7 @@ from tests.support.client import institutional_url, without_analysis, without_an
 from tests.support.compliance import configured_baseline as configured_baseline
 from tests.support.compliance_assessment_tests import assessment_setup as _fixture_assessment_setup
 from tests.support.compliance_assessment_tests import create_test as create_test
+from tests.support.frontend import has_control
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.procedure_helpers import approve_test as approve_test
 from tests.support.procedure_helpers import prepare_procedures as prepare_procedures
@@ -553,7 +554,7 @@ def test_campaign_ui_requires_tests_before_creation(client, assessment_setup):
     response = client.get(url)
     assert response.status_code == 200
     assert "1. Prepare the controls tests" in without_analysis_html(response.text)
-    assert "Create campaign</button>" in without_analysis_html(response.text)
+    assert has_control(without_analysis_html(response.text), "Create campaign", tag="button")
     response = client.get(search_url)
     assert "No active test" in without_analysis_html(response.text)
     assert f'href="{create_test_url}"' in without_analysis_html(response.text)

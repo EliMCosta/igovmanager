@@ -661,7 +661,7 @@
       return;
     }
     form.dataset.submitted = "true";
-    if (submitter?.classList.contains("ui-button")) {
+    if (submitter?.matches(".ui-button, .ui-menu-item")) {
       submitter.classList.add("is-loading");
       submitter.setAttribute("aria-busy", "true");
     }
@@ -670,7 +670,7 @@
   });
   const releaseSubmit = (form) => {
     delete form.dataset.submitted;
-    form.querySelectorAll(".ui-button.is-loading").forEach((button) => {
+    form.querySelectorAll(".ui-button.is-loading, .ui-menu-item.is-loading").forEach((button) => {
       button.classList.remove("is-loading");
       button.removeAttribute("aria-busy");
     });

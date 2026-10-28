@@ -72631,6 +72631,18 @@ msgstr "Entrar em outra aba"
 msgid "Check session"
 msgstr "Verificar sessão"
 
+#: templates/_session_lifetime.html
+msgid "Checking your session…"
+msgstr "Verificando sua sessão…"
+
+#: templates/_session_lifetime.html
+msgid "Your session is still expired. Sign in in another tab using the same account, then try again here."
+msgstr "Sua sessão continua expirada. Entre em outra aba com a mesma conta e tente novamente aqui."
+
+#: templates/_session_lifetime.html
+msgid "Your session is active."
+msgstr "Sua sessão está ativa."
+
 #: templates/management/_planning_progress.html:3
 msgid "Revision roadmap"
 msgstr "Roteiro da revisão"
@@ -73650,3 +73662,9 @@ msgid "%(value0)s item would change. Review before applying."
 msgid_plural "%(value0)s items would change. Review before applying."
 msgstr[0] "%(value0)s item seria alterado. Revise antes de aplicar."
 msgstr[1] "%(value0)s itens seriam alterados. Revise antes de aplicar."
+
+#: templates/management/_project_gantt.html
+msgid "%(count)s scheduled item, including groups"
+msgid_plural "%(count)s scheduled items, including groups"
+msgstr[0] "%(count)s item no cronograma, incluindo agrupadores"
+msgstr[1] "%(count)s itens no cronograma, incluindo agrupadores"

@@ -13,8 +13,8 @@
       <span class="ui-chip">{% blocktranslate with start=period.period_start|date:"SHORT_DATE_FORMAT" end=period.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %} {% translate "· due" %} {{ period.due_date|date:"SHORT_DATE_FORMAT" }}</span>
     </div>
   </div>
-  <div class="page-header-actions">
-    {% module_link back_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% translate "Back to plan" %}</a>{% endmodule_link %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% module_link back_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to plan") %}</a>{% endmodule_link %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -37,11 +37,11 @@
     <h2>{{ group.title }}</h2>
     <span>{% if group.required %}{% translate "Required before submission" %}{% else %}{% translate "Additional update" %}{% endif %}</span>
   </div>
-{% if group.can_carry_over %}{% module_link "management:planning-monitoring-carry-over" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-monitoring-carry-over' period.pk %}?{{ monitoring_query }}{% endscope_link %}" class="mb-4">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary" type="submit" data-confirm="{% translate "Record 'no change' for every pending action you can update, repeating its last approved status and progress?" %}">{% translate "Carry over unchanged actions" %}</button> <span class="ui-hint">{% translate "Repeats the last approved status and progress of each pending action you can update. Edit any that changed." %}</span></form>{% endmodule_link %}{% endif %}
+{% if group.can_carry_over %}{% module_link "management:planning-monitoring-carry-over" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-monitoring-carry-over' period.pk %}?{{ monitoring_query }}{% endscope_link %}" class="mb-4">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary" type="submit" data-confirm="{% translate "Record 'no change' for every pending action you can update, repeating its last approved status and progress?" %}">{% include "_action_icon.html" with name="undo" label=_("Carry over unchanged actions") %}</button> <span class="ui-hint">{% translate "Repeats the last approved status and progress of each pending action you can update. Edit any that changed." %}</span></form>{% endmodule_link %}{% endif %}
 {% for row in group.rows %}
 <article class="version-row">
   <div class="flex justify-between gap-4">
-    <strong>{% if group.kind == 'indicator' %}{{ row.item.definition_snapshot.code|record_code }} — {{ row.item.definition_snapshot.name }}{% else %}{{ row.title }}{% endif %}</strong>{% if row.ledger %}<span class="text-sm">{% blocktranslate with committed=row.ledger.committed|money settled=row.ledger.settled|money paid=row.ledger.paid|money %}Ledger: {{ committed }} committed, {{ settled }} recognized, {{ paid }} paid{% endblocktranslate %}</span>{% endif %}{% if row.editable %}{% module_link row.url hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ row.url }}{% endscope_link %}">{% if row.update %}{% translate "Edit update" %}{% else %}{% translate "Update" %}{% endif %}</a>{% endmodule_link %}{% endif %}
+    <strong>{% if group.kind == 'indicator' %}{{ row.item.definition_snapshot.code|record_code }} — {{ row.item.definition_snapshot.name }}{% else %}{{ row.title }}{% endif %}</strong>{% if row.ledger %}<span class="text-sm">{% blocktranslate with committed=row.ledger.committed|money settled=row.ledger.settled|money paid=row.ledger.paid|money %}Ledger: {{ committed }} committed, {{ settled }} recognized, {{ paid }} paid{% endblocktranslate %}</span>{% endif %}{% if row.editable %}{% module_link row.url hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{{ row.url }}{% endscope_link %}" data-action-touch-label>{% action_icon "edit" %}<span data-action-label>{% if row.update %}{% translate "Edit update" %}{% else %}{% translate "Update" %}{% endif %}</span></a>{% endmodule_link %}{% endif %}
   </div>
   {% if group.kind != 'budget' and not row.editable and period.state == 'OPEN' or group.kind != 'budget' and not row.editable and period.state == 'RETURNED' %}
   <p class="ui-hint">{% translate "Updates are available to authorized item owners and cycle team members. Contact the responsible person below." %}</p>
@@ -161,13 +161,13 @@
 {% endif %}
 <p>{% translate "The authorized monitoring team submits the period after checking all required updates and evidence." %} {% translate "Cycle coordinator:" %} {{ period.plan_revision.plan.cycle.owner|person_label }}.</p>
 {% endif %}
-{% if can_monitor and period.state == 'OPEN' and not period.has_ended %}<p class="ui-hint">{% blocktranslate with end=period.period_end|date:"SHORT_DATE_FORMAT" %}The period can only be closed after it ends on {{ end }}.{% endblocktranslate %}</p><button class="ui-button ui-button-primary" type="button" disabled>{% translate "Close period and submit" %}</button>{% elif can_monitor and period.state == 'OPEN' or can_monitor and period.state == 'RETURNED' %}{% module_link "management:planning-monitoring-submit" hide %}<form method="post"
+{% if can_monitor and period.state == 'OPEN' and not period.has_ended %}<p class="ui-hint">{% blocktranslate with end=period.period_end|date:"SHORT_DATE_FORMAT" %}The period can only be closed after it ends on {{ end }}.{% endblocktranslate %}</p><button class="ui-button ui-button-primary" type="button" disabled>{% include "_action_icon.html" with name="archive" label=_("Close period and submit") %}</button>{% elif can_monitor and period.state == 'OPEN' or can_monitor and period.state == 'RETURNED' %}{% module_link "management:planning-monitoring-submit" hide %}<form method="post"
     action="{% scope_link %}{% url 'management:planning-monitoring-submit' period.pk %}?{{ monitoring_query }}{% endscope_link %}">{% csrf_token %}{% if missing_analyses or not period.management_reviews.exists %}<p class="ui-hint">{% translate "Record the PDCA analysis before submitting; it cannot be changed afterwards." %} {% module_link "management:planning-pdca" hide %}<a href="{% scope_link %}{% url 'management:planning-pdca' period.plan_revision_id %}?period={{ period.pk }}&{{ monitoring_query }}{% endscope_link %}">{% translate "Evaluations, PDCA analysis and improvements" %}</a>{% endmodule_link %}</p>{% endif %}{% if period.is_final %}<label for="lessons-learned">{% translate "Lessons learned" %}</label><textarea class="ui-input mb-4"
     id="lessons-learned"
     name="lessons_learned"
     rows="5"
     required>{{ period.lessons_learned }}</textarea>{% endif %}{% include "management/_planning_recorder.html" with gate="monitoring" body=period.plan_revision.plan.cycle.final_body cycle=period.plan_revision.plan.cycle stage=_("Monitoring report") button_label=_("Close period and submit") %}</form>{% endmodule_link %}{% elif period.state == 'REVIEW' and can_approve and period.decision_recorder_id == request.user.pk %}{% module_link "management:planning-monitoring-decide" hide %}<a class="ui-button ui-button-primary"
-    href="{% scope_link %}{% url 'management:planning-monitoring-decide' period.pk %}?{{ monitoring_query }}{% endscope_link %}">{% translate "Register deliberation" %}</a>{% endmodule_link %}{% endif %}{% include "management/_planning_decisions.html" with decisions=period.decisions.all %}
+    href="{% scope_link %}{% url 'management:planning-monitoring-decide' period.pk %}?{{ monitoring_query }}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Register deliberation") %}</a>{% endmodule_link %}{% endif %}{% include "management/_planning_decisions.html" with decisions=period.decisions.all %}
 </section>
 {% endblock %}
 

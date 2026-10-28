@@ -9,8 +9,8 @@
     <h1 id="management-project-template-list-heading">{% translate "Project templates" %}</h1>
     <p class="page-header-description">{% translate "Project models with their plan, charter, stakeholders, risks and costs, offered when creating a project." %}</p>
   </div>
-  <div class="page-header-actions">
-    {% module_link "management:project-template-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:project-template-create' %}{% endscope_link %}">{% translate "New template" %}</a>{% endmodule_link %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% module_link "management:project-template-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:project-template-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New template") %}</a>{% endmodule_link %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -45,7 +45,7 @@
           <td>{{ template.project_count }}</td>
           <td>{% if template.active %}<span class="ui-badge ui-tone-success">{% translate "Active" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}</td>
           <td class="ui-cell-actions">
-            {% module_link "management:project-template-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:project-template-edit' template.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
+            {% module_link "management:project-template-edit" hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{% url 'management:project-template-edit' template.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}: {{ template.name }}" data-action-touch-label>{% include "_action_icon.html" with name="edit" label=_("Edit") action_context=template.name %}</a>{% endmodule_link %}
           </td>
         </tr>
         {% empty %}

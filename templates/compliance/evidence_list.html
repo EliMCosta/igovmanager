@@ -8,7 +8,7 @@
     <h1 id="compliance-evidence-list-heading">{% translate "Evidence" %}</h1>
     <p class="page-header-description">{% translate "Private files and links, with hash, ERL and selective sharing." %}</p>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% include "compliance/_creation_menu.html" with label=_("Add evidence") prompt=_("Choose an assessment you are responsible for.") options=creation_options only %}
   </div>
 </header>
@@ -49,7 +49,7 @@
           {% if item.shared_with_descendants %}{% translate "Shareable" %}{% else %}{% translate "Restricted" %}{% endif %}
         </td>
         <td data-label="{% translate "Actions" %}" class="ui-cell-actions">
-          {% if item.file %}{% if item.pk in downloadable_evidence %}{% module_link "compliance:evidence-download" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'compliance:evidence-download' item.pk %}{% endscope_link %}" title="{% translate "Download evidence" %}" aria-label="{% blocktranslate with value0=item.title %}Download evidence: {{ value0 }}{% endblocktranslate %}">{% include "_action_icon.html" with name="download" label=_("Download") %}</a>{% endmodule_link %}{% endif %}{% else %}{% module_link item.access_url hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ item.access_url }}{% endscope_link %}" rel="external" title="{% translate "Open external evidence" %}" aria-label="{% blocktranslate with value0=item.title %}Open external evidence: {{ value0 }}{% endblocktranslate %}">{% include "_action_icon.html" with name="external" label=_("Open external evidence") %}</a>{% endmodule_link %}{% endif %}
+          {% if item.file %}{% if item.pk in downloadable_evidence %}{% module_link "compliance:evidence-download" hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{% url 'compliance:evidence-download' item.pk %}{% endscope_link %}" title="{% translate "Download evidence" %}" aria-label="{% blocktranslate with value0=item.title %}Download evidence: {{ value0 }}{% endblocktranslate %}" data-action-touch-label>{% include "_action_icon.html" with name="download" label=_("Download") %}</a>{% endmodule_link %}{% endif %}{% else %}{% module_link item.access_url hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{{ item.access_url }}{% endscope_link %}" rel="external" title="{% translate "Open external evidence" %}" aria-label="{% blocktranslate with value0=item.title %}Open external evidence: {{ value0 }}{% endblocktranslate %}" data-action-touch-label>{% include "_action_icon.html" with name="external" label=_("Open external evidence") %}</a>{% endmodule_link %}{% endif %}
         </td>
       </tr>
       {% empty %}

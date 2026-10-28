@@ -12,6 +12,7 @@ from django.urls import resolve, reverse
 from core.models import Role, RoleAssignment
 from core.navigation import management_navigation_state
 from tests.support.client import compact_html
+from tests.support.frontend import has_control
 from tests.support.navigation_ui import _breadcrumbs, _render_management_base, _request_for, _sidebar
 
 
@@ -410,7 +411,7 @@ def test_contextual_creation_menu_uses_native_expansion_only_when_selection_is_n
         request=request,
     )
     assert '<details class="creation-menu">' in multiple
-    assert '<summary class="ui-button ui-button-primary">New campaign</summary>' in multiple
+    assert has_control(multiple, "New campaign", tag="summary", **{"class": "ui-button ui-button-primary"})
     assert 'href="/p1/"' in multiple
     assert 'href="/p2/"' in multiple
 
@@ -424,7 +425,9 @@ def test_contextual_creation_menu_uses_native_expansion_only_when_selection_is_n
         request=request,
     )
     assert "<details" not in single
-    assert '<a class="ui-button ui-button-primary" href="/p1/">New campaign</a>' in single
+    assert has_control(
+        single, "New campaign", tag="a", href="/p1/", **{"class": "ui-button ui-button-primary"}
+    )
 
 
 def test_sidebar_preserves_role_visibility_without_empty_sections():

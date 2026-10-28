@@ -1,4 +1,5 @@
 import hashlib
+import re
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -38,6 +39,7 @@ from governance.services.releases import (
 )
 from integrations.release_models import ReleaseExecution, ReleaseExecutor
 from tests.support.client import without_analysis_html
+from tests.support.frontend import has_control
 from tests.support.releases import callback as callback
 from tests.support.releases import dispatch as dispatch
 from tests.support.releases import release_actor as _fixture_release_actor
@@ -868,11 +870,13 @@ def test_new_release_leads_to_items_and_versions_inside_releases(release_setup, 
     html = response.content.decode()
     assert f'class="ui-button ui-button-primary" href="{items["create"]}' in html.replace("&amp;", "&")
     # Tucked away in a closed workflow popover, as on the other screens (R5-XCUT-04).
-    popover = '<details class="workflow-action col-span-12 md:col-span-6"><summary class="ui-button ui-button-secondary">'
-    assert f"{popover}Cancel release</summary>" in html
+    popover = r'<details class="workflow-action col-span-12 md:col-span-6">(<summary\b[^>]*>.*?</summary>)'
+    assert any(
+        has_control(summary, "Cancel release", tag="summary") for summary in re.findall(popover, html, re.S)
+    )
     Release.objects.filter(pk=release.pk).update(state="APPROVED")
     html = client.get(reverse("management:release-record", args=["releases", release.pk])).content.decode()
-    assert f"{popover}Replan</summary>" in html
+    assert any(has_control(summary, "Replan", tag="summary") for summary in re.findall(popover, html, re.S))
     Release.objects.filter(pk=release.pk).update(state="DRAFT")
 
     response = client.get(version_url + f"&target={s['new'].target_key}")

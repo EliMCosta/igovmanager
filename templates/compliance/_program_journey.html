@@ -27,8 +27,8 @@
     </section>
   </div>
   </details>
-  <div class="page-header-actions mt-4">
-    {% for action in journey.actions %}{% module_link action.url hide %}<a class="ui-button {% if forloop.first %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ action.url }}{% endscope_link %}">{{ action.label }}</a>{% endmodule_link %}{% endfor %}
+  <div class="page-header-actions mt-4" data-action-overflow data-action-limit="3">
+    {% for action in journey.actions %}{% module_link action.url hide %}<a class="ui-button {% if forloop.first %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ action.url }}{% endscope_link %}">{% include "_action_icon.html" with name="next" label=action.label %}</a>{% endmodule_link %}{% endfor %}
   </div>
   {% if journey.decisions %}<ul>{% for decision in journey.decisions %}<li><a href="{% scope_link %}{{ decision.url }}{% endscope_link %}">{{ decision.label }}</a></li>{% endfor %}</ul>{% endif %}
   {% if not journey.actions and not journey.decisions %}<p>{% translate "Waiting for Program managers" %}. {% translate "Read-only access. Program management coordinates the next steps." %}</p>{% endif %}

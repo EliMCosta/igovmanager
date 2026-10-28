@@ -9,8 +9,8 @@
     <h1 id="management-user-list-heading">{% translate "Users" %}</h1>
     <p class="page-header-description">{% translate "Reference identities and local or synchronized access assignments." %}</p>
   </div>
-  <div class="page-header-actions">
-    <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:responsible-create' %}{% endscope_link %}">{% translate "New user" %}</a>
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:responsible-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New user") %}</a>
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

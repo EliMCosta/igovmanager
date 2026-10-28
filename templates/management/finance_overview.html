@@ -8,7 +8,7 @@
     <h1>{% translate "Overview" %}</h1>
     <p class="page-header-description">{% translate "IT appropriations, their execution from commitment to payment, and the projected accrual and cash flow. Personnel costs are managed elsewhere." %}</p>
   </div>
-  <div class="page-header-actions">{% include "management/_finance_year.html" %}</div>
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">{% include "management/_finance_year.html" %}</div>
 </header>
 {% include "management/_finance_tabs.html" %}
 <div class="grid grid-cols-12 gap-4 mb-4">

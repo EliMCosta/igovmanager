@@ -4,5 +4,5 @@
 {% block content %}
 <h1>{% translate "Module disabled" %}</h1>
 <p>{{ message }}</p>
-<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:index' %}{% endscope_link %}">{% translate "Return to the management area" %}</a>
+<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:index' %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Return to the management area") %}</a>
 {% endblock %}

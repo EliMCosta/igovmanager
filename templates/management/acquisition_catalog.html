@@ -11,8 +11,8 @@
     </div>
   </div>
   {% if can_import %}
-  <div class="page-header-actions">
-    <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:acquisition-upload' catalog.pk %}{% endscope_link %}">{% translate 'Upload version' %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-catalog-edit' catalog.pk %}{% endscope_link %}">{% translate 'Settings' %}</a>
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:acquisition-upload' catalog.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="upload" label=_("Upload version") %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-catalog-edit' catalog.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="settings" label=_("Settings") %}</a>
   </div>
   {% endif %}
 </header>

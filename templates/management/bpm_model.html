@@ -13,8 +13,8 @@
       {% if deployment %}{% with live=deployment.is_live %}<span class="ui-badge ui-tone-{% if live %}success{% else %}secondary{% endif %}">{% if live %}{% translate "Deployed · live" %}{% else %}{% translate "Deployed · not live" %}{% endif %}</span>{% endwith %}{% endif %}
     </div>
   </div>
-  <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-cycle' cycle.pk %}{% endscope_link %}">{% translate "Back to cycle" %}</a>
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-cycle' cycle.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to cycle") %}</a>
   </div>
 </header>
 <p class="mb-4">
@@ -33,11 +33,11 @@
   {% if editable %}<button class="ui-button ui-button-primary"
       type="button"
       data-bpm-save
-      disabled>{% translate "Save model" %}</button><button class="ui-button ui-button-secondary" type="button" data-bpm-tools>{% translate "Modeling tools" %}</button><label class="ui-button ui-button-secondary">{% translate "Import BPMN" %}<input type="file"
+      disabled>{% include "_action_icon.html" with name="save" label=_("Save model") %}</button><button class="ui-button ui-button-secondary" type="button" data-bpm-tools>{% translate "Modeling tools" %}</button><label class="ui-button ui-button-secondary">{% translate "Import BPMN" %}<input type="file"
       accept=".bpmn,.xml"
       data-bpm-import
-      aria-label="{% translate 'Import BPMN file' %}"></label>{% endif %}{% if can_export %}<button class="ui-button ui-button-secondary" type="button" data-bpm-download>{% translate "Download working copy" %}</button><button class="ui-button ui-button-secondary" type="button" data-bpm-svg>{% translate "Export SVG" %}</button>{% endif %}<button class="ui-button ui-button-secondary" type="button" data-bpm-fit>{% translate "Fit diagram" %}</button>{% if can_export %}<a class="ui-button ui-button-secondary"
-      href="{% scope_link %}{% url 'management:bpm-model-data' revision.pk %}{% endscope_link %}">{% translate "Download saved BPMN" %}</a>{% endif %}
+      aria-label="{% translate 'Import BPMN file' %}"></label>{% endif %}{% if can_export %}<button class="ui-button ui-button-secondary" type="button" data-bpm-download>{% include "_action_icon.html" with name="download" label=_("Download working copy") %}</button><button class="ui-button ui-button-secondary" type="button" data-bpm-svg>{% include "_action_icon.html" with name="download" label=_("Export SVG") %}</button>{% endif %}<button class="ui-button ui-button-secondary" type="button" data-bpm-fit>{% include "_action_icon.html" with name="fullscreen" label=_("Fit diagram") %}</button>{% if can_export %}<a class="ui-button ui-button-secondary"
+      href="{% scope_link %}{% url 'management:bpm-model-data' revision.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="download" label=_("Download saved BPMN") %}</a>{% endif %}
 </div>
 <p role="status" aria-live="polite" data-bpm-status>{% translate "Loading diagram…" %}</p>
 <noscript>
@@ -70,7 +70,7 @@
 {% if editable %}
 <details class="mt-4">
   <summary>{% translate "Edit BPMN source without dragging" %}</summary>
-  <label for="bpm-source">{% translate "BPMN XML" %}</label><textarea id="bpm-source" class="ui-input" rows="12" data-bpm-source spellcheck="false"></textarea><button class="ui-button ui-button-secondary" type="button" data-bpm-apply>{% translate "Apply XML to diagram" %}</button>
+  <label for="bpm-source">{% translate "BPMN XML" %}</label><textarea id="bpm-source" class="ui-input" rows="12" data-bpm-source spellcheck="false"></textarea><button class="ui-button ui-button-secondary" type="button" data-bpm-apply>{% include "_action_icon.html" with name="check" label=_("Apply XML to diagram") %}</button>
 </details>
 {% endif %}
 </section>
@@ -93,9 +93,9 @@
   {% for link in element_links %}
   <p>{{ link.element|record_code }} · {% if link.url %}<a href="{% scope_link %}{{ link.url }}{% endscope_link %}">{{ link.name }}</a>{% else %}{{ link.name }}{% endif %}
   </p>
-  {% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="reference" value="{{ link.id }}"><input type="hidden" name="version" value="{{ revision.version }}" data-bpm-version><button class="ui-button ui-button-secondary" name="operation" value="unlink">{% translate "Remove context link" %}</button></form>{% endif %}{% empty %}
+  {% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="reference" value="{{ link.id }}"><input type="hidden" name="version" value="{{ revision.version }}" data-bpm-version><button class="ui-button ui-button-destructive" name="operation" value="unlink">{% include "_action_icon.html" with name="delete" label=_("Remove context link") %}</button></form>{% endif %}{% empty %}
   <p>{% translate "Reuse the cycle's practices, controls and delivery records for individual activities." %}</p>
-  {% endfor %}{% if editable %}<p data-bpm-element-code hidden>{% translate "Selected element:" %} <span class="record-code" translate="no"></span></p><a class="ui-button ui-button-secondary" data-bpm-context href="{% scope_link %}{% url 'management:bpm-element-link' revision.pk %}{% endscope_link %}">{% translate "Link element to context" %}</a>{% endif %}
+  {% endfor %}{% if editable %}<p data-bpm-element-code hidden>{% translate "Selected element:" %} <span class="record-code" translate="no"></span></p><a class="ui-button ui-button-secondary" data-bpm-context href="{% scope_link %}{% url 'management:bpm-element-link' revision.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="link" label=_("Link element to context") %}</a>{% endif %}
 </section>
 {% if editable or can_approve or can_return or can_derive %}
 <section class="panel mt-4">
@@ -104,7 +104,7 @@
   {% if needs_analysis %}<p><a href="{% scope_link %}{% url 'management:bpm-edit' cycle.pk %}#id_analysis_section{% endscope_link %}">{% translate "Record the analysis and baseline evidence" %}</a></p>{% endif %}
   <form method="post" data-bpm-decision>{% csrf_token %}{% include "management/_form_fields.html" %}
   <div class="flex flex-wrap gap-2">
-    {% if editable %}<button class="ui-button ui-button-primary" name="operation" value="submit">{% translate "Submit saved model for review" %}</button>{% endif %}{% if can_approve %}<button class="ui-button ui-button-primary" name="operation" value="approve">{% translate "Approve model" %}</button>{% endif %}{% if can_return %}<button class="ui-button ui-button-secondary" name="operation" value="return">{% translate "Return for revision" %}</button>{% endif %}{% if can_derive %}<button class="ui-button ui-button-secondary" name="operation" value="derive">{% translate "Create alternative or revision" %}</button>{% endif %}
+    {% if editable %}<button class="ui-button ui-button-primary" name="operation" value="submit" data-action-keep>{% include "_action_icon.html" with name="send" label=_("Submit saved model for review") %}</button>{% endif %}{% if can_approve %}<button class="ui-button ui-button-success" name="operation" value="approve" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Approve model") %}</button>{% endif %}{% if can_return %}<button class="ui-button ui-button-secondary" name="operation" value="return">{% include "_action_icon.html" with name="back" label=_("Return for revision") %}</button>{% endif %}{% if can_derive %}<button class="ui-button ui-button-secondary" name="operation" value="derive">{% include "_action_icon.html" with name="add" label=_("Create alternative or revision") %}</button>{% endif %}
   </div>
   </form>
 </section>

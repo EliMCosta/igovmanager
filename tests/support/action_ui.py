@@ -17,8 +17,7 @@ from tests.support.paths import REPO_ROOT as REPO_ROOT
 from work.forms import TaskAssignmentForm
 
 
-@pytest.fixture
-def action_pages():
+def render_action_pages():
     request = RequestFactory().get("/manage/")
     request.resolver_match = resolve("/manage/")
     request.user = AnonymousUser()
@@ -86,4 +85,105 @@ def action_pages():
       {% include "management/_pagination.html" %}
       {% endblock %}""")
     pages["components"] = component.render(Context(common | {"page": Paginator(range(30), 10).page(2)}))
+    page_wrapper = Template("""{% extends "management/base.html" %}{% block content %}
+      {% include partial %}
+    {% endblock %}""")
+    pages["gantt-blocked"] = page_wrapper.render(
+        Context(
+            common
+            | {
+                "partial": "management/_project_gantt.html",
+                "project": SimpleNamespace(pk=key),
+                "gantt_editor_data": {"can_edit": False, "reason": "Management access is required."},
+                "gantt_data": [],
+                "calendar_data": [],
+            }
+        )
+    )
+    pages["gantt-editable"] = page_wrapper.render(
+        Context(
+            common
+            | {
+                "partial": "management/_project_gantt.html",
+                "project": SimpleNamespace(pk=key),
+                "gantt_editor_data": {
+                    "project": key,
+                    "can_edit": True,
+                    "can_create": True,
+                    "tasks": [],
+                    "dependencies": [],
+                    "users": [],
+                },
+                "gantt_data": [],
+                "calendar_data": [],
+            }
+        )
+    )
+    pages["planning-downloads"] = page_wrapper.render(
+        Context(
+            common
+            | {
+                "partial": "management/_planning_plan.html",
+                "section": "actions",
+                "can_export_planning": True,
+                "revision": SimpleNamespace(pk=key, plan=SimpleNamespace(kind="TACTICAL")),
+            }
+        )
+    )
+    checklist = SimpleNamespace(
+        pk=key,
+        title="Check the institutional service inventory and its evidence",
+        completed=False,
+        not_applicable=False,
+    )
+    full_task = SimpleNamespace(**(vars(task) | {"checklist": SimpleNamespace(all=[checklist], count=1)}))
+    pages["task-full"] = render_to_string(
+        "management/task_detail.html",
+        task_context
+        | {
+            "task": full_task,
+            "can_edit_content": True,
+            "can_work_checklist": True,
+            "checklist_total": 1,
+            "checklist_done": 0,
+            "task_level_attachments": [
+                SimpleNamespace(
+                    pk=key,
+                    available=True,
+                    original_name="Institutional service inventory.pdf",
+                    size=2048,
+                    can_remove=True,
+                )
+            ],
+        },
+    )
+    showcase = Template("""{% extends "management/base.html" %}{% load i18n %}{% block content %}
+      <header class="page-header"><h1>Action controls</h1>
+        <div id="overflow-header" class="page-header-actions" data-action-overflow data-action-limit="3">
+          <a class="ui-button ui-button-secondary" href="/task.html">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>
+          <a class="ui-button ui-button-secondary" href="/task.html">{% include "_action_icon.html" with name="history" label=_("History") %}</a>
+          <form method="post" action="/remove/">{% csrf_token %}<button class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>
+          <a class="ui-button ui-button-secondary" href="/download/">{% include "_action_icon.html" with name="download" label=_("Download") %}</a>
+          <form method="post" action="/approve/">{% csrf_token %}<button class="ui-button ui-button-success" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Approve") %}</button></form>
+        </div>
+      </header>
+      <section class="panel"><h2>Functional colors</h2><div class="flex flex-wrap gap-2" id="tones">
+        <button class="ui-button ui-button-success" type="button">{% include "_action_icon.html" with name="check" label=_("Finish") %}</button>
+        <button class="ui-button ui-button-warning" type="button">{% include "_action_icon.html" with name="warning" label=_("Block") %}</button>
+        <button class="ui-button ui-button-destructive" type="button">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button>
+        <button class="ui-button ui-button-primary" type="button">{% include "_action_icon.html" with name="save" label=_("Save") %}</button>
+      </div></section>
+      <section class="panel"><h2>Record actions</h2><div id="overflow-row" class="flex flex-wrap gap-2" data-action-overflow data-action-row data-action-limit="2">
+        <a class="ui-button ui-button-secondary ui-button-icon" data-action-touch-label href="/task.html">{% include "_action_icon.html" with name="edit" label=_("Edit") action_context="Institutional service inventory" %}</a>
+        <a class="ui-button ui-button-secondary ui-button-icon" data-action-touch-label href="/download/">{% include "_action_icon.html" with name="download" label=_("Download") action_context="Institutional service inventory.pdf" %}</a>
+        <form method="post" action="/remove/">{% csrf_token %}<button class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>
+      </div></section>
+      {% include "management/_pagination.html" %}
+    {% endblock %}""")
+    pages["showcase"] = showcase.render(Context(common | {"page": Paginator(range(30), 10).page(2)}))
     return pages
+
+
+@pytest.fixture
+def action_pages():
+    return render_action_pages()

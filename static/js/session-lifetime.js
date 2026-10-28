@@ -9,11 +9,15 @@
   let absolute = Date.now() + config.absolute * 1000;
   let expired = false;
   let pending = null;
+  let checking = false;
   let lastActivity = 0;
   let dismissedUntil = 0;
   const allowedSubmissions = new WeakSet();
   const open = () => { if (!dialog.open) dialog.showModal(); };
   const close = () => { if (dialog.open) dialog.close(); };
+  const clearFeedback = () => {
+    for (const name of ["error", "account", "signed-out", "confirmed"]) find(name).hidden = true;
+  };
   const render = () => {
     const now = Date.now();
     expired ||= Math.min(idle, absolute) <= now;
@@ -34,11 +38,13 @@
         headers: activity ? {"X-CSRFToken": config.csrf} : {},
       });
       if (response.status === 401 || response.status === 403) {
+        clearFeedback(); find("signed-out").hidden = false;
         expired = true; render(); return false;
       }
       if (!response.ok || response.redirected) throw new Error("Session check failed");
       const state = await response.json();
       if (state.user !== config.user) {
+        clearFeedback();
         expired = true; find("account").hidden = false; render(); return false;
       }
       idle = Date.now() + state.idle * 1000;
@@ -47,12 +53,13 @@
       // Login rotates CSRF. Keep existing form values, files and editor state in memory.
       document.querySelectorAll('input[name="csrfmiddlewaretoken"]').forEach(input => { input.value = state.csrf; });
       expired = false;
-      find("error").hidden = true; find("account").hidden = true;
+      clearFeedback(); find("confirmed").hidden = !checking;
       if (activity) lastActivity = Date.now();
       if (Math.min(idle, absolute) - Date.now() > config.warning * 1000) close();
       render();
       return true;
     } catch {
+      clearFeedback();
       find("error").hidden = false; open(); return false;
     }
   };
@@ -68,10 +75,35 @@
       if (Date.now() - lastActivity >= 60000) void status(true);
     }, {capture: true, passive: true});
   }
-  find("continue").addEventListener("click", async () => {
-    if (await status(true)) { dismissedUntil = 0; close(); }
-  });
-  find("check").addEventListener("click", () => { void status(); });
+  const verify = async (activity = false) => {
+    if (checking) return;
+    const trigger = find(activity ? "continue" : "check");
+    const restoreFocus = document.activeElement === trigger;
+    checking = true;
+    clearFeedback(); find("checking").hidden = false;
+    for (const name of ["check", "continue"]) {
+      find(name).disabled = true;
+      find(name).setAttribute("aria-busy", "true");
+    }
+    try {
+      if (await status(activity) && activity) { dismissedUntil = 0; close(); }
+    } finally {
+      checking = false; find("checking").hidden = true;
+      for (const name of ["check", "continue"]) {
+        find(name).disabled = false;
+        find(name).removeAttribute("aria-busy");
+      }
+      // Disabling the focused button moves focus to body. Restore its place
+      // only while this dialog remains open and the user has not moved on.
+      if (restoreFocus && dialog.open && [document.body, dialog].includes(document.activeElement)) {
+        const target = [trigger, find("check"), find("continue"), find("login")]
+          .find(control => !control.disabled && control.getClientRects().length);
+        target?.focus();
+      }
+    }
+  };
+  find("continue").addEventListener("click", () => { void verify(true); });
+  find("check").addEventListener("click", () => { void verify(); });
   find("dismiss").addEventListener("click", () => { dismissedUntil = Date.now() + 30000; close(); });
   dialog.addEventListener("cancel", event => {
     if (expired) event.preventDefault();

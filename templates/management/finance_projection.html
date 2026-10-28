@@ -12,8 +12,8 @@
       {% if basis == 'cash' %}{% blocktranslate with days=payment_term %}Expenses in the month the payment leaves: actual payments in past months; recognized obligations awaiting payment and forecast accruals {{ days }} days after recognition in the coming months.{% endblocktranslate %}{% else %}{% translate "Expenses in the month the service or goods are delivered: recognized obligations by accrual month, otherwise the contract's monthly rate or its adjusted month, and procurements in progress from their expected start." %}{% endif %}
     </p>
     </div>
-  <div class="page-header-actions">
-    {% include "management/_finance_year.html" %}{% if can_export %}{% module_link "management:finance-export-projection" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:finance-export-projection' %}?year={{ year }}&amp;basis={{ basis }}{% endscope_link %}">{% translate "Export XLSX" %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% include "management/_finance_year.html" %}{% if can_export %}{% module_link "management:finance-export-projection" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:finance-export-projection' %}?year={{ year }}&amp;basis={{ basis }}{% endscope_link %}">{% include "_action_icon.html" with name="download" label=_("Export XLSX") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_finance_tabs.html" %}

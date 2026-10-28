@@ -5,7 +5,7 @@
 <header class="page-header"><h1>{{ title }}</h1></header>
 <form method="post" class="panel">{% csrf_token %}{% include "management/_form_fields.html" %}
 <div class="flex flex-wrap gap-3">
-  <button type="submit" class="ui-button ui-button-secondary">{% translate "Preview" %}</button>{% if preview %}<button type="submit" name="confirm" value="1" class="ui-button ui-button-primary">{% translate "Import validated rows" %}</button>{% endif %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:architecture-list' 'elements' %}{% endscope_link %}">{% translate "Cancel" %}</a>
+  <button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="open" label=_("Preview") %}</button>{% if preview %}<button type="submit" name="confirm" value="1" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="upload" label=_("Import validated rows") %}</button>{% endif %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:architecture-list' 'elements' %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Cancel") %}</a>
 </div>
 </form>
 {% if preview %}

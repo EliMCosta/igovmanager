@@ -35,7 +35,7 @@
   {% endfor %}
 </fieldset>
 <div class="flex flex-wrap gap-2 mt-4">
-  <button type="submit" class="ui-button ui-button-primary">{% translate "Save task workflow" %}</button><button type="button" class="ui-button ui-button-secondary" data-workflow-restore>{% translate "Restore defaults" %}</button><span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
+  <button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="save" label=_("Save task workflow") %}</button><button type="button" class="ui-button ui-button-secondary" data-workflow-restore>{% include "_action_icon.html" with name="undo" label=_("Restore defaults") %}</button><span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
 </div>
 </form>
 </section>

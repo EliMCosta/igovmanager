@@ -146,7 +146,7 @@
       <p>{% translate "Duration:" %} {% blocktranslate with start=payload.start_date|localized_date end=payload.end_date|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}</p>
       <p class="preline detail-prose">{{ payload.content.plan.presentation }}</p>
       {% include "public/_planning_content.html" with payload=payload only %}
-      {% module_link "management:publication-plan-preview-download" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:publication-plan-preview-download' publication.pk %}{% endscope_link %}">{% translate "Check out public PDF of this publication" %}</a>{% endmodule_link %}
+      {% module_link "management:publication-plan-preview-download" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:publication-plan-preview-download' publication.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="download" label=_("Check out public PDF of this publication") %}</a>{% endmodule_link %}
     {% elif publication.resource_type == 'PAGE' %}
       <p class="lead detail-prose">{{ payload.summary }}</p><div class="preline">{{ payload.body }}</div>
     {% endif %}

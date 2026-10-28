@@ -9,10 +9,10 @@
     <h1 id="management-contract-review-list-heading">{% translate "Contract execution monitoring" %}</h1>
     <p class="page-header-description">{% translate "Follow measurements, deductions, recommendations and approvals among all contracts of your scope." %}</p>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
   {% if eligible_contracts %}
     <details class="creation-menu">
-      <summary class="ui-button ui-button-primary">{% translate "New monitoring record" %}</summary>
+      <summary class="ui-button ui-button-primary">{% include "_action_icon.html" with name="add" label=_("New monitoring record") %}</summary>
       <div class="creation-menu-popover">
         <strong>{% translate "Choose the contract" %}</strong>
         <span>{% translate "The monitoring record will be created in the context of the selected contract." %}</span>

@@ -8,7 +8,7 @@
     <h1 id="compliance-campaign-list-heading">{% translate "Campaigns" %}</h1>
     <p class="page-header-description">{% translate "Assessments of the full baseline or a subset." %}</p>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% include "compliance/_creation_menu.html" with label=_("New campaign") prompt=_("Choose the program to assess.") options=creation_options only %}
   </div>
 </header>

@@ -5,7 +5,7 @@
       {# Django admin retains its own error tag. #}
       <div class="ui-alert ui-alert-{% if message.level == 40 %}danger{% else %}{{ message.level_tag }}{% endif %} ui-alert-dismissible" role="alert"{% if message.level == 40 %} data-error-message{% endif %}>
         {{ message }}
-        <button type="button" class="ui-dismiss ui-button ui-button-icon" data-dismiss-message aria-label="{% translate "Close" %}"><span aria-hidden="true">×</span></button>
+        <button type="button" class="ui-dismiss ui-button ui-button-icon" data-dismiss-message aria-label="{% translate "Close" %}">{% include "_action_icon.html" with name="clear" label=_("Close") %}</button>
       </div>
     {% endfor %}
   </div>

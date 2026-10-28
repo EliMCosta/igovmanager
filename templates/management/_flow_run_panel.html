@@ -12,7 +12,7 @@
   {% for step in next_steps %}<li><a href="{% scope_link %}{% url 'management:task-detail' step.task.pk %}{% endscope_link %}">{{ step.title }}</a> · {{ step.task.get_status_display }} · {% translate "until" %} {{ step.projected_end|date:"SHORT_DATE_FORMAT" }}{% if step.projected_end < today %} <span class="ui-badge ui-tone-danger">{% translate "Overdue" %}</span>{% endif %}</li>{% endfor %}
 </ul>
 {% endif %}{% if can_cancel %}
-<form method="post" action="{% scope_link %}{% url 'management:flow-cancel' flow_type.code subject.pk %}{% endscope_link %}">{% csrf_token %}<label for="flow-cancel-reason">{% translate "Reason" %}</label><input id="flow-cancel-reason" name="reason" class="ui-input" required><button class="ui-button ui-button-destructive" data-confirm="{% translate "Cancel this flow and all its open tasks?" %}">{% translate "Cancel flow and its open tasks" %}</button></form>
+<form method="post" action="{% scope_link %}{% url 'management:flow-cancel' flow_type.code subject.pk %}{% endscope_link %}">{% csrf_token %}<label for="flow-cancel-reason">{% translate "Reason" %}</label><input id="flow-cancel-reason" name="reason" class="ui-input" required><button class="ui-button ui-button-destructive" data-confirm="{% translate "Cancel this flow and all its open tasks?" %}">{% include "_action_icon.html" with name="delete" label=_("Cancel flow and its open tasks") %}</button></form>
 {% endif %}
 {% else %}{% if run %}
 <p>{% translate "Last flow" %}: {% include "management/_flow_status_badge.html" %} {{ run.label }} · {{ run.started_on|date:"SHORT_DATE_FORMAT" }}</p>
@@ -21,7 +21,7 @@
 <p>{% translate "Latest start to finish before the target date" %}: <strong{% if deadline < today %} class="text-danger"{% endif %}>{{ deadline|date:"SHORT_DATE_FORMAT" }}</strong>
 </p>
 {% endif %}
-{% if can_start %}<a class="ui-button {% if has_target %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{% url 'management:flow-run-start' flow_type.code subject.pk %}{% endscope_link %}">{% translate "Start flow" %}</a>{% else %}{% if not run %}
+{% if can_start %}<a class="ui-button {% if has_target %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{% url 'management:flow-run-start' flow_type.code subject.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="play" label=_("Start flow") %}</a>{% else %}{% if not run %}
 <p class="text-sm text-muted">{% translate "No flow started." %}</p>
 {% endif %}{% if start_blocker %}
 <p class="text-sm text-muted">{{ start_blocker }}</p>

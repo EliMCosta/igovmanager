@@ -7,7 +7,7 @@
     <span class="page-header-eyebrow">{{ catalog_type }}</span>
     <h1>{{ catalog_item }}</h1>
   </div>
-  {% if catalog_create_url %}<div class="page-header-actions"><a class="ui-button ui-button-primary" href="{% scope_link %}{{ catalog_create_url }}{% endscope_link %}">{{ catalog_create_version_label }}</a></div>{% endif %}
+  {% if catalog_create_url %}<div class="page-header-actions" data-action-overflow data-action-limit="3"><a class="ui-button ui-button-primary" href="{% scope_link %}{{ catalog_create_url }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=catalog_create_version_label %}</a></div>{% endif %}
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_catalog_version_tabs.html" %}

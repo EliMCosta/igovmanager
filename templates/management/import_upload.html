@@ -9,7 +9,7 @@
     </div>
   </div>
   <p>
-    <a class="ui-button ui-button-secondary" href="{% url 'management:import-template' %}">{% translate "Download template CSV" %}</a>
+    <a class="ui-button ui-button-secondary" href="{% url 'management:import-template' %}">{% include "_action_icon.html" with name="download" label=_("Download template CSV") %}</a>
   </p>
   <div data-scroll-region class="ui-table-scroll">
     <table class="ui-table ui-table-sticky" aria-labelledby="import-columns-heading">

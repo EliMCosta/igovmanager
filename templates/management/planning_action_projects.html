@@ -6,7 +6,7 @@
 {% if 'management.acquisition-catalogs.read' in capabilities %}{% module_link 'management:acquisition-items' hide %}
 <section class="panel mb-4">
   <h2>{% translate "Acquisition items" %}</h2>
-  <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-items' %}?action={{ action.pk }}{% endscope_link %}">{% translate "View classified goods and services" %}</a>
+  <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-items' %}?action={{ action.pk }}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("View classified goods and services") %}</a>
 </section>
 {% endmodule_link %}{% endif %}
 <header class="page-header content-heading">
@@ -14,7 +14,7 @@
     <h1>{{ action.code|record_code }} {% translate "— Action execution" %}</h1>
     <p class="page-header-description">{{ action.title }} · {{ action.plan_revision.plan.code|record_code }} {% translate "· review" %} {{ action.plan_revision.revision }}</p>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% module_link cancel_url hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}" title="{% translate "Back to plan" %}" aria-label="{% translate "Back to plan" %}">{% include "_action_icon.html" with name="back" label=_("Back to plan") %}</a>{% endmodule_link %}
   </div>
 </header>
@@ -30,7 +30,7 @@
   <div class="version-row">
     {% module_link "management:project-detail" %}<a href="{% scope_link %}{% url 'management:project-detail' project.pk %}{% endscope_link %}">{{ project.code|record_code }} — {{ project.title }}</a>{% endmodule_link %}
     <p>{{ project.get_status_display }} · {{ project.progress_percent }}{% translate "% · time limit" %} {{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</p>
-    {% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="operation" value="remove"><button class="ui-button ui-button-destructive ui-button-small" data-confirm="{% translate "Remove the operational link? The project will be preserved." %}">{% translate "Unlink" %}</button></form>{% endif %}
+    {% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="operation" value="remove"><button class="ui-button ui-button-destructive ui-button-small" data-confirm="{% translate "Remove the operational link? The project will be preserved." %}">{% include "_action_icon.html" with name="unlink" label=_("Unlink") %}</button></form>{% endif %}
   </div>
   {% release_relations project %}{% empty %}
   <p>{% translate "No linked project visible." %}</p>
@@ -39,13 +39,13 @@
 {% if editable %}
 <section class="panel mb-4">
   <h2>{% translate "Link existing project" %}</h2>
-  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% translate "Link project" %}</button></form>{% if can_create %}{% module_link "management:planning-action-project-create" hide %}<a class="ui-button ui-button-secondary mt-4" href="{% scope_link %}{% url 'management:planning-action-project-create' action.pk %}{% endscope_link %}">{% translate "Create project from action" %}</a>{% endmodule_link %}{% endif %}
+  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="link" label=_("Link project") %}</button></form>{% if can_create %}{% module_link "management:planning-action-project-create" hide %}<a class="ui-button ui-button-secondary mt-4" href="{% scope_link %}{% url 'management:planning-action-project-create' action.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Create project from action") %}</a>{% endmodule_link %}{% endif %}
 </section>
 {% if predecessor_projects %}
 <section class="panel">
   <h2>{% translate "Projects from the previous action" %}</h2>
   <p>{% translate "Confirm which projects continue to comply with this review." %}</p>
-  {% for project in predecessor_projects %}<form method="post" class="version-row">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><span>{{ project }}</span> <button class="ui-button ui-button-small ui-button-secondary">{% translate "Reuse link" %}</button></form>{% endfor %}
+  {% for project in predecessor_projects %}<form method="post" class="version-row">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><span>{{ project }}</span> <button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="undo" label=_("Reuse link") %}</button></form>{% endfor %}
 </section>
 {% endif %}{% endif %}
 {% endif %}

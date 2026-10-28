@@ -7,7 +7,7 @@
     <h1>{% translate "Copy SCF catalog controls" %}</h1>
     <p class="page-header-description">{{ revision.plan.code|record_code }} {% translate "· review" %} {{ revision.revision }} · {{ baseline.program }} {% translate "· SCF" %} {{ baseline.release.version }}</p>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% module_link "management:planning-pdca" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-pdca' revision.pk %}{% endscope_link %}" title="{% translate "Back to PDCA" %}" aria-label="{% translate "Back to PDCA" %}">{% include "_action_icon.html" with name="back" label=_("Back to PDCA") %}</a>{% endmodule_link %}
   </div>
 </header>
@@ -48,10 +48,10 @@
 {% endfor %}
 <div class="mt-4">
   <label for="{{ form.rationale.id_for_label }}" class="ui-label">{{ form.rationale.label }}</label>{{ form.rationale }}{{ form.rationale.errors }}</div>
-<button class="ui-button ui-button-primary mt-4">{% translate "Copy selected controls" %}</button>
+<button class="ui-button ui-button-primary mt-4">{% include "_action_icon.html" with name="copy" label=_("Copy selected controls") %}</button>
 </form>
 {% include "management/_pagination.html" %}
-{% module_link "compliance:baseline-detail" hide %}<a class="ui-button ui-button-secondary mt-4" href="{% scope_link %}{% url 'compliance:baseline-detail' baseline.pk %}{% endscope_link %}">{% translate "Configure controls, guardians and evaluations" %}</a>{% endmodule_link %}
+{% module_link "compliance:baseline-detail" hide %}<a class="ui-button ui-button-secondary mt-4" href="{% scope_link %}{% url 'compliance:baseline-detail' baseline.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Configure controls, guardians and evaluations") %}</a>{% endmodule_link %}
 </section>
 {% endblock %}
 

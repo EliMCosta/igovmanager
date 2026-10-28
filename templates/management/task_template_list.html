@@ -9,8 +9,8 @@
     <h1 id="management-task-template-list-heading">{% translate "Task templates" %}</h1>
     <p class="page-header-description">{% translate "Task types with their own fields and defaults, offered when creating any task." %}</p>
   </div>
-  <div class="page-header-actions">
-    {% module_link "management:task-template-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:task-template-create' %}{% endscope_link %}">{% translate "New template" %}</a>{% endmodule_link %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% module_link "management:task-template-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:task-template-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New template") %}</a>{% endmodule_link %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -43,7 +43,7 @@
           <td>{{ template.task_count }}</td>
           <td>{% if template.active %}<span class="ui-badge ui-tone-success">{% translate "Active" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}</td>
           <td class="ui-cell-actions">
-            {% module_link "management:task-template-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:task-template-edit' template.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
+            {% module_link "management:task-template-edit" hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{% url 'management:task-template-edit' template.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}: {{ template.name }}" data-action-touch-label>{% include "_action_icon.html" with name="edit" label=_("Edit") action_context=template.name %}</a>{% endmodule_link %}
           </td>
         </tr>
         {% empty %}

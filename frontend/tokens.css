@@ -181,6 +181,8 @@
 
   /* Density (comfortable default; compact overrides below) */
   --gov-control-height: 2.5rem;
+  --gov-action-size: 2.5rem;
+  --gov-action-icon-size: 1.125rem;
   --gov-table-cell-padding-block: .75rem;
   --gov-table-cell-padding-inline: .75rem;
 

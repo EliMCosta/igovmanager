@@ -11,8 +11,8 @@
       <span class="ui-chip">{{ service.unit }}</span>
     </div>
   </div>
-  <div class="page-header-actions">
-    {% if service.lifecycle == "ACTIVE" %}{% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'SERVICE' service.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if service.lifecycle == "ACTIVE" %}{% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'SERVICE' service.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}{% endif %}
     {% if 'portfolio.services.read' in capabilities %}{% module_link "management:service-management-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:service-management-list' 'benefits' %}?service={{ service.pk }}{% endscope_link %}">{% translate "Service governance" %}</a>{% endmodule_link %}{% endif %}
     {% if can_edit %}{% module_link "management:service-lifecycle" hide %}{% include "management/_lifecycle_action.html" with targets=lifecycle_targets url=lifecycle_url %}{% endmodule_link %}{% endif %}
     {% if can_edit %}{% module_link "management:service-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:service-edit' service.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}

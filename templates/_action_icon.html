@@ -1,1 +1,2 @@
-{% load igovmanager %}{% action_icon name %}{% if name == "expand" %}{% action_icon "collapse" %}{% endif %}<span data-action-label>{{ label }}</span>
+{% load igovmanager %}
+{% action_icon name %}{% if name == "expand" %}{% action_icon "collapse" %}{% endif %}<span data-action-label>{{ label }}{% if action_context %}<span class="sr-only">: {{ action_context }}</span>{% endif %}</span>

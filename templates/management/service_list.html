@@ -8,8 +8,8 @@
     <h1 id="management-service-list-heading">{% translate "Services" %}</h1>
     <p class="page-header-description">{% translate "Catalog of business and technical services." %}</p>
   </div>
-  <div class="page-header-actions">
-    {% if 'portfolio.services.create' in capabilities %}{% module_link "management:service-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:service-create' %}{% endscope_link %}">{% translate "New service" %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if 'portfolio.services.create' in capabilities %}{% module_link "management:service-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:service-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New service") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

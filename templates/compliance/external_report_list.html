@@ -9,7 +9,7 @@
     <h1 id="compliance-external-report-list-heading">{% translate "Audit reports" %}</h1>
     <p class="page-header-description">{% translate "Unchangeable external sources used to record findings, responses and measures." %}</p>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% include "compliance/_creation_menu.html" with label=_("Register report") prompt=_("Choose the external audit that received the report.") options=creation_options only %}
   </div>
 </header>

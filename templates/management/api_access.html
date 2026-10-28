@@ -8,8 +8,8 @@
     <h1>{% translate "API and MCP access" %}</h1>
     <p class="page-header-description">{% translate "Service accounts let other systems use the REST API with the roles you assign. MCP keys let each person connect AI assistants with their own permissions." %}</p>
   </div>
-  {% if can_create %}<div class="page-header-actions">
-    <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:service-account-create' %}{% endscope_link %}">{% translate "New service account" %}</a>
+  {% if can_create %}<div class="page-header-actions" data-action-overflow data-action-limit="3">
+    <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:service-account-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New service account") %}</a>
   </div>{% endif %}
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -54,8 +54,8 @@
       <p class="mb-0 text-muted">{% if mcp_enabled %}{% translate "On: people can create personal keys in My MCP keys." %}{% else %}{% translate "Off: nobody can create keys and existing keys do not work." %}{% endif %}</p>
     </div>
     {% if can_update %}<form method="post" action="{% scope_link %}{% url 'management:mcp-access-toggle' %}{% endscope_link %}">{% csrf_token %}
-      {% if mcp_enabled %}<input type="hidden" name="enabled" value="0"><button class="ui-button ui-button-destructive" data-confirm="{% translate "Turn MCP access off? Every key stops working until it is turned on again." %}">{% translate "Turn off" %}</button>
-      {% else %}<input type="hidden" name="enabled" value="1"><button class="ui-button ui-button-primary">{% translate "Turn on" %}</button>{% endif %}
+      {% if mcp_enabled %}<input type="hidden" name="enabled" value="0"><button class="ui-button ui-button-destructive" data-confirm="{% translate "Turn MCP access off? Every key stops working until it is turned on again." %}">{% include "_action_icon.html" with name="reject" label=_("Turn off") %}</button>
+      {% else %}<input type="hidden" name="enabled" value="1"><button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="play" label=_("Turn on") %}</button>{% endif %}
     </form>{% endif %}
   </div>
   <form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}

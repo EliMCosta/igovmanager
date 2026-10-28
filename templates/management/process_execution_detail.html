@@ -10,8 +10,8 @@
       {% include "management/_execution_state_badge.html" %}
     </p>
   </div>
-  <div class="page-header-actions">
-    {% if source_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ source_url }}{% endscope_link %}">{% translate "Open source record" %}</a>{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if source_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ source_url }}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open source record") %}</a>{% endif %}
   </div>
 </header>
 {% include "management/_process_catalog_tabs.html" %}
@@ -120,7 +120,7 @@
         <form method="post" action="{% url 'management:process-execution-event-correct' execution.pk event.pk %}" class="grid gap-2 mt-2 max-w-md">{% csrf_token %}
           <label for="occurred-{{ event.pk }}">{% translate "When it actually happened" %}</label><input class="ui-input" type="datetime-local" id="occurred-{{ event.pk }}" name="occurred_at" required>
           <label for="reason-{{ event.pk }}">{% translate "Reason" %}</label><textarea class="ui-input" id="reason-{{ event.pk }}" name="reason" rows="2" maxlength="500" required></textarea>
-          <button class="ui-button ui-button-secondary">{% translate "Record correction" %}</button>
+          <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Record correction") %}</button>
         </form>
       </details>{% endif %}
     </li>

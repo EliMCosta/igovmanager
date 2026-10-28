@@ -28,6 +28,7 @@ from governance.models import ExportFormat, PlanningRisk, RiskStatus
 from governance.services.exports import generate_export, request_export
 from governance.templatetags.igovmanager import person_label, render_field
 from tests.support.compliance import _passive_pdf_bytes
+from tests.support.frontend import has_control
 from tests.support.risk_governance import create_risk
 
 pytestmark = pytest.mark.django_db
@@ -245,8 +246,8 @@ def test_diligence_names_what_each_decision_button_decides_and_who_decided(clien
     text = client.get(page).text
     # The extension and the response each say what they decide: no bare "Approve" to confuse.
     for label in ("Approve extension", "Reject extension", "Approve reply", "Return reply"):
-        assert f">{label}</button>" in text
-    assert ">Approve</button>" not in text
+        assert has_control(text, label, tag="button")
+    assert not has_control(text, "Approve", tag="button")
     assert f"Requested by {person_label(audit['owner'])} on " in text
 
     decide_diligence_extension(extension, audit["second_line"], approve=True)
@@ -266,7 +267,7 @@ def test_finding_extension_shows_who_decided_it(client, audit):
     )
     client.force_login(audit["second_line"])
     page = reverse("compliance:finding-detail", args=[finding.pk])
-    assert ">Approve extension</button>" in client.get(page).text
+    assert has_control(client.get(page).text, "Approve extension", tag="button")
     decide_deadline_extension(extension, audit["second_line"], approve=False, notes="Not needed")
     assert f"Decided by {person_label(audit['second_line'])} on " in client.get(page).text
 

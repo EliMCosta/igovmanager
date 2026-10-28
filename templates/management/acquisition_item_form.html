@@ -5,8 +5,8 @@
     <h1>{% translate 'Acquisition item' %}</h1>
     <p class="page-header-description">{{ parent }}</p>
   </div>
-  <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-items' %}?{{ kind }}={{ parent.pk }}{% endscope_link %}">{% translate 'Back to items' %}</a>
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-items' %}?{{ kind }}={{ parent.pk }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to items") %}</a>
   </div>
 </header>
 {% if selected %}
@@ -27,22 +27,22 @@
   </fieldset>
   {% endif %}{% if selected_planned %}
   <p>{% translate 'Planned source' %}: {{ selected_planned.original_item.code|record_code }} — {{ selected_planned.description }}</p>
-  {% endif %}<button class="ui-button ui-button-primary">{% translate 'Save' %}</button></form>
+  {% endif %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="save" label=_("Save") %}</button></form>
 </section>
 {% endif %}
 {% if not editing %}
 <section class="panel">
   <h2>{% translate 'Find an eligible item' %}</h2>
-  <form method="get">{% scope_fields %}<input type="hidden" name="{{ kind }}" value="{{ parent.pk }}">{% if selected_planned %}<input type="hidden" name="planned" value="{{ selected_planned.pk }}">{% endif %}<label for="search">{% translate 'Code or description' %}</label><input class="ui-input" id="search" name="q" value="{{ q }}"><button class="ui-button ui-button-secondary">{% translate 'Search' %}</button></form>
+  <form method="get">{% scope_fields %}<input type="hidden" name="{{ kind }}" value="{{ parent.pk }}">{% if selected_planned %}<input type="hidden" name="planned" value="{{ selected_planned.pk }}">{% endif %}<label for="search">{% translate 'Code or description' %}</label><input class="ui-input" id="search" name="q" value="{{ q }}"><button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="search" label=_("Search") %}</button></form>
   <ul>
-    {% for choice in page %}<li class="person-row"><span>{{ choice.code|record_code }} — {{ choice.description }}</span><a class="ui-button ui-button-secondary" href="{% scope_link %}{% querystring select=choice.pk %}{% endscope_link %}">{% translate 'Select' %} {{ choice.code|record_code }}</a></li>{% empty %}<li>{% if can_import %}{% translate 'No eligible items found. Publish a catalog version first.' %}{% else %}{% translate 'No eligible items found. Ask a governance manager to publish a catalog.' %}{% endif %}</li>{% endfor %}
+    {% for choice in page %}<li class="person-row"><span>{{ choice.code|record_code }} — {{ choice.description }}</span><a class="ui-button ui-button-secondary" href="{% scope_link %}{% querystring select=choice.pk %}{% endscope_link %}">{% action_icon "check" %}<span data-action-label>{% translate 'Select' %} {{ choice.code|record_code }}</span></a></li>{% empty %}<li>{% if can_import %}{% translate 'No eligible items found. Publish a catalog version first.' %}{% else %}{% translate 'No eligible items found. Ask a governance manager to publish a catalog.' %}{% endif %}</li>{% endfor %}
   </ul>
   {% include "management/_pagination.html" %}
 </section>
 {% if kind == 'contract' or kind == 'action' %}
 <details class="panel mt-4">
   <summary>{% translate 'Link to a source acquisition (optional)' %}</summary>
-  <form method="get">{% scope_fields %}<input type="hidden" name="{{ kind }}" value="{{ parent.pk }}">{% if selected %}<input type="hidden" name="select" value="{{ selected.pk }}">{% endif %}<label for="planned-search">{% translate 'Search source acquisitions' %}</label><input class="ui-input" id="planned-search" name="planned_q" value="{{ planned_q }}"><button class="ui-button ui-button-secondary">{% translate 'Search' %}</button></form>
+  <form method="get">{% scope_fields %}<input type="hidden" name="{{ kind }}" value="{{ parent.pk }}">{% if selected %}<input type="hidden" name="select" value="{{ selected.pk }}">{% endif %}<label for="planned-search">{% translate 'Search source acquisitions' %}</label><input class="ui-input" id="planned-search" name="planned_q" value="{{ planned_q }}"><button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="search" label=_("Search") %}</button></form>
   <ul>
     {% for choice in planned_page %}<li><a href="{% scope_link %}{% querystring planned=choice.pk %}{% endscope_link %}">{{ choice.original_item.code|record_code }} — {{ choice.description }} · {{ choice.action }}</a></li>{% empty %}<li>{% translate 'No planned items found.' %}</li>{% endfor %}
   </ul>

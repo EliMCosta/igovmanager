@@ -8,8 +8,8 @@
     <h1 id="process-connector-list-heading">{% translate "Process connectors" %}</h1>
     <p class="page-header-description">{% translate "HTTPS destinations that service tasks and sends call by their code. Their secrets never appear in models." %}</p>
   </div>
-  <div class="page-header-actions">
-    <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:process-connector-create' %}{% endscope_link %}">{% translate "New connector" %}</a>
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:process-connector-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New connector") %}</a>
   </div>
 </header>
 {% include "management/_list_filters.html" %}
@@ -35,7 +35,7 @@
           <td>{{ connector.unit }}</td>
           <td>{% if connector.enabled %}<span class="ui-badge ui-tone-success">{% translate "Enabled" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Disabled" %}</span>{% endif %}</td>
           <td class="ui-cell-actions">
-            <a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:process-connector-edit' connector.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>
+            <a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{% url 'management:process-connector-edit' connector.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}: {{ connector.name|default:connector.pk }}" data-action-touch-label>{% include "_action_icon.html" with name="edit" label=_("Edit") action_context=connector.name|default:connector.pk %}</a>
           </td>
         </tr>
         {% empty %}

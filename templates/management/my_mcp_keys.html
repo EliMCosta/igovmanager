@@ -21,7 +21,7 @@
         {% csrf_token %}
         {{ form.key_id }}
         {% include "management/_form_fields.html" %}
-        <button class="ui-button ui-button-primary" type="submit">{% translate "Create key" %}</button>
+        <button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="add" label=_("Create key") %}</button>
       </form>
       {% else %}
       <h2>{% translate "New key" %}</h2>
@@ -72,7 +72,7 @@
           <td>{{ token.expires_at|date:"SHORT_DATE_FORMAT" }}</td>
           <td>{{ token.last_used_at|date:"SHORT_DATETIME_FORMAT"|default:_("Never") }}</td>
           <td>{% include "management/_access_token_status.html" %}</td>
-          <td>{% if token.is_active %}<form method="post" action="{% scope_link %}{% url 'management:my-mcp-key-revoke' token.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Revoke this key? Assistants using it lose access immediately." %}">{% translate "Revoke" %}</button></form>{% endif %}</td>
+          <td>{% if token.is_active %}<form method="post" action="{% scope_link %}{% url 'management:my-mcp-key-revoke' token.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Revoke this key? Assistants using it lose access immediately." %}">{% include "_action_icon.html" with name="reject" label=_("Revoke") %}</button></form>{% endif %}</td>
         </tr>
         {% empty %}
         <tr><td colspan="6">

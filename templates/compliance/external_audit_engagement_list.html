@@ -10,7 +10,7 @@
     <h1 id="compliance-external-audit-engagement-list-heading">{% translate "External audits" %}</h1>
     <p class="page-header-description">{% translate "Independent audits, their earlier audit requests and the reports received afterwards." %}</p>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% include "compliance/_creation_menu.html" with label=_("New external audit") prompt=_("Choose the audited program.") options=creation_options only %}
   </div>
 </header>

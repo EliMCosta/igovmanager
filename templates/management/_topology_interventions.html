@@ -2,7 +2,7 @@
 <section class="panel mt-4" aria-labelledby="topology-interventions">
   <div class="panel-heading">
     <h2 id="topology-interventions">{% translate "Interventions affecting this item" %}</h2>
-    {% if can_create_change %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:change-create' %}?topology_node={{ root.pk }}{% endscope_link %}">{% translate "New change for this item" %}</a>{% endif %}
+    {% if can_create_change %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:change-create' %}?topology_node={{ root.pk }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New change for this item") %}</a>{% endif %}
   </div>
   <p>{% translate "Direct changes and deployment steps for this item, limited to your access." %}</p>
   <form data-filter-manual method="get" class="filter-toolbar mb-4">{% scope_fields %}

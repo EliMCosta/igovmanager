@@ -24,6 +24,7 @@ from integrations.release_transport import apply_callback
 from tests.support import grc_integration as grc_fixtures
 from tests.support import releases as release_fixtures
 from tests.support.client import without_analysis, without_analysis_html
+from tests.support.frontend import has_control
 from tests.support.planning_helpers import plan_source_execution
 
 catalog_factory = grc_fixtures.catalog_factory
@@ -686,8 +687,13 @@ def test_stage_readiness_checks_the_window_and_completed_waits_for_the_mandatory
     with patch("governance.management_views.changes._change_gate", return_value=None):
         change_page = client.get(reverse("management:change-detail", args=[change.pk]))
     assert change_page.context["stages_pending"] and not change_page.context["window_pending"]
-    completed = re.search(r"<button[^>]*>\s*Completed\s*</button>", change_page.content.decode())
-    assert completed and 'disabled aria-describedby="change-stages-pending"' in completed[0]
+    assert has_control(
+        change_page.text,
+        "Completed",
+        tag="button",
+        disabled=None,
+        **{"aria-describedby": "change-stages-pending"},
+    )
 
     # Once the stage has run, its panel says where it stands instead of listing prerequisites.
     ReleaseStage.objects.filter(pk=s["stage"].pk).update(state="DEPLOYED", functional_accepted_at=None)

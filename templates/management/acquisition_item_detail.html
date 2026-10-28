@@ -6,8 +6,8 @@
     <h1>{{ item.original_item.code|record_code }} — {% translate 'Acquisition item' %}</h1>
     <p class="page-header-description">{{ item.description }}</p>
   </div>
-  <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ list_url }}{% endscope_link %}">{% translate 'Back to items' %}</a>
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ list_url }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to items") %}</a>
   </div>
 </header>
 {% if pending %}<div class="ui-alert ui-alert-info mb-4" role="status" id="item-pending">
@@ -77,7 +77,7 @@
   </ul>
   {% endif %}
   <div class="flex flex-wrap gap-2">
-    {% for path,label,blocked in commands %}{% if blocked %}<button type="button" class="ui-button ui-button-secondary" disabled aria-describedby="item-pending">{{ label }}</button><span class="text-sm text-muted">{{ blocked }}</span>{% else %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-execution-command' item.pk path %}{% endscope_link %}">{{ label }}</a>{% endif %}{% endfor %}
+    {% for path,label,blocked in commands %}{% if blocked %}<button type="button" class="ui-button ui-button-secondary" disabled aria-describedby="item-pending">{% include "_action_icon.html" with name="next" label=label %}</button><span class="text-sm text-muted">{{ blocked }}</span>{% else %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-execution-command' item.pk path %}{% endscope_link %}">{% include "_action_icon.html" with name="next" label=label %}</a>{% endif %}{% endfor %}
   </div>
 </section>
 {% if related %}
@@ -91,7 +91,7 @@
 {% endif %}
 <section class="panel">
   <h2>{% translate 'History' %}</h2>
-  <form method="get">{% scope_fields %}<label for="history-kind">{% translate 'Record type' %}</label><select class="ui-select" name="history" id="history-kind">{% for kind,label in histories %}<option value="{{ kind }}" {% if history == kind %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="ui-button ui-button-secondary">{% translate 'Show' %}</button></form>
+  <form method="get">{% scope_fields %}<label for="history-kind">{% translate 'Record type' %}</label><select class="ui-select" name="history" id="history-kind">{% for kind,label in histories %}<option value="{{ kind }}" {% if history == kind %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="open" label=_("Show") %}</button></form>
   <div class="ui-table-scroll operational-table" data-scroll-region>
     <table class="ui-table">
       <thead>

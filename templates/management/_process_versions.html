@@ -23,21 +23,21 @@
       <label class="ui-label" for="publish-note">{% translate "Note (optional)" %}</label>
       <textarea class="ui-input" id="publish-note" name="note" rows="2"></textarea>
       <p class="ui-hint" id="publish-hint">{% translate "Publishing puts this version in force at once, without an independent reviewer, and records a standard change." %}</p>
-      <div><button class="ui-button ui-button-primary" aria-describedby="publish-hint">{% translate "Publish" %}</button></div>
+      <div><button class="ui-button ui-button-primary" aria-describedby="publish-hint" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Publish") %}</button></div>
     </form>
     {% elif steps_model.reasons %}
     <p id="publish-reasons">{% translate "This version can't be published by the owner without review:" %}</p>
     <ul>{% for reason in steps_model.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>
-    {% module_link "management:bpm-model" %}<a class="ui-button ui-button-secondary mt-2" href="{% scope_link %}{% url 'management:bpm-model' draft.pk %}{% endscope_link %}">{% translate "Submit for review" %}</a>{% endmodule_link %}
+    {% module_link "management:bpm-model" %}<a class="ui-button ui-button-secondary mt-2" href="{% scope_link %}{% url 'management:bpm-model' draft.pk %}{% endscope_link %}" data-action-keep>{% include "_action_icon.html" with name="send" label=_("Submit for review") %}</a>{% endmodule_link %}
     {% else %}
     <p class="ui-hint" id="request-hint">{% translate "Only the process owner publishes a list of steps without review." %}</p>
-    <form method="post" action="{% scope_link %}{% url 'management:process-steps' process.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="operation" value="request"><button class="ui-button ui-button-primary" aria-describedby="request-hint">{% translate "Ask the owner to publish" %}</button></form>
+    <form method="post" action="{% scope_link %}{% url 'management:process-steps' process.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="operation" value="request"><button class="ui-button ui-button-primary" aria-describedby="request-hint">{% include "_action_icon.html" with name="send" label=_("Ask the owner to publish") %}</button></form>
     {% endif %}
     {% if steps_model.author and draft.cycle.light %}
     <form method="post" action="{% scope_link %}{% url 'management:process-steps' process.pk %}{% endscope_link %}" class="mt-2">{% csrf_token %}
       <input type="hidden" name="operation" value="discard"><input type="hidden" name="version" value="{{ draft.cycle.version }}">
       {% translate "The draft is dropped and the version in force stays. A full improvement can start afterwards." as discard_warning %}
-      <button class="ui-button ui-button-secondary" data-confirm="{{ discard_warning }}">{% translate "Discard simplified edit" %}</button>
+      <button class="ui-button ui-button-destructive" data-confirm="{{ discard_warning }}">{% include "_action_icon.html" with name="delete" label=_("Discard simplified edit") %}</button>
     </form>
     {% endif %}
   </div>

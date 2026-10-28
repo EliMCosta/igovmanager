@@ -14,12 +14,12 @@
       <span class="ui-chip">{% translate "Started at" %} {{ engagement.starts_on|date:"SHORT_DATE_FORMAT" }}</span>
     </div>
   </div>
-  <div class="page-header-actions">{% audit_history_link engagement %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">{% audit_history_link engagement %}
   {% if can_manage %}
     {% if engagement.status != 'CLOSED' %}{% module_link "compliance:external-audit-diligence-create" hide %}<a class="ui-button ui-button-primary"
-        href="{% scope_link %}{% url 'compliance:external-audit-diligence-create' engagement.pk %}{% endscope_link %}">{% translate "Record audit request" %}</a>{% endmodule_link %}{% module_link "compliance:external-report-create" hide %}<a class="ui-button ui-button-secondary"
-        href="{% scope_link %}{% url 'compliance:external-report-create' engagement.pk %}{% endscope_link %}">{% translate "Register report" %}</a>{% endmodule_link %}{% endif %}{% if engagement.status == 'REPORT_RECEIVED' or engagement.status == 'IN_PROGRESS' %}{% module_link "compliance:external-audit-engagement-close" hide %}<details class="workflow-action" data-secondary-action>
-        <summary class="ui-button ui-button-secondary">{% translate "Close audit" %}</summary>
+        href="{% scope_link %}{% url 'compliance:external-audit-diligence-create' engagement.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Record audit request") %}</a>{% endmodule_link %}{% module_link "compliance:external-report-create" hide %}<a class="ui-button ui-button-secondary"
+        href="{% scope_link %}{% url 'compliance:external-report-create' engagement.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Register report") %}</a>{% endmodule_link %}{% endif %}{% if engagement.status == 'REPORT_RECEIVED' or engagement.status == 'IN_PROGRESS' %}{% module_link "compliance:external-audit-engagement-close" hide %}<details class="workflow-action" data-secondary-action>
+        <summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="archive" label=_("Close audit") %}</summary>
         <form method="post"
         action="{% scope_link %}{% url 'compliance:external-audit-engagement-close' engagement.pk %}{% endscope_link %}"
         class="workflow-popover">{% csrf_token %}<label class="ui-label" for="audit-close-justification">{% if engagement.status == 'IN_PROGRESS' %}{% translate "Closure justification" %}{% else %}{% translate "Closure notes" %}{% endif %}</label><textarea id="audit-close-justification"
@@ -28,7 +28,7 @@
         rows="2"
         {% if engagement.status == 'IN_PROGRESS' %}required{% endif %}></textarea><button class="ui-button ui-button-primary" data-confirm="{% translate "Closing the audit cannot be undone. Do you confirm the closure of this external audit?" %}"{% if closure_issues %}
         disabled
-        aria-describedby="audit-closure-issues"{% endif %}>{% translate "Close audit" %}</button></form>
+        aria-describedby="audit-closure-issues"{% endif %}>{% include "_action_icon.html" with name="archive" label=_("Close audit") %}</button></form>
       </details>{% endmodule_link %}{% endif %}
   {% endif %}
   </div>

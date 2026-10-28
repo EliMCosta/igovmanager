@@ -14,8 +14,8 @@
         <span class="ui-chip">{% blocktranslate count count=batch.summary.rows|default:0 %}{{ count }} line{% plural %}{{ count }} lines{% endblocktranslate %}</span>
       </div>
     </div>
-    <div class="page-header-actions">
-      {% if batch.status == 'VALIDATED' and not batch.summary.INVALID %}{% module_link "management:import-confirm" hide %}<form method="post" action="{% scope_link %}{% url 'management:import-confirm' batch.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-confirm="{% translate "Do you confirm the definitive application of validated lines?" %}">{% translate "Confirm import" %}</button></form>{% endmodule_link %}{% endif %}
+    <div class="page-header-actions" data-action-overflow data-action-limit="3">
+      {% if batch.status == 'VALIDATED' and not batch.summary.INVALID %}{% module_link "management:import-confirm" hide %}<form method="post" action="{% scope_link %}{% url 'management:import-confirm' batch.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-confirm="{% translate "Do you confirm the definitive application of validated lines?" %}">{% include "_action_icon.html" with name="check" label=_("Confirm import") %}</button></form>{% endmodule_link %}{% endif %}
       {% module_link "management:import-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:import-list' %}{% endscope_link %}" title="{% translate "Back to imports" %}" aria-label="{% translate "Back to imports" %}">{% include "_action_icon.html" with name="back" label=_("Back to imports") %}</a>{% endmodule_link %}
     </div>
   </header>

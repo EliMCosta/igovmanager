@@ -8,8 +8,8 @@
     <h1>{% translate "Process improvement" %}</h1>
     <p class="page-header-description">{{ process.name }}</p>
   </div>
-  <div class="page-header-actions">
-    {% if can_create %}{% if open_cycle %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-cycle' open_cycle.pk %}{% endscope_link %}">{% translate "Continue current improvement" %}</a>{% else %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-start' process.pk %}{% endscope_link %}">{% translate "Start improvement" %}</a>{% endif %}{% endif %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-detail' process.pk %}{% endscope_link %}">{% translate "Process overview" %}</a>
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if can_create %}{% if open_cycle %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-cycle' open_cycle.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Continue current improvement") %}</a>{% else %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-start' process.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="play" label=_("Start improvement") %}</a>{% endif %}{% endif %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-detail' process.pk %}{% endscope_link %}">{% translate "Process overview" %}</a>
   </div>
 </header>
 <section class="panel">{% include "management/_process_improvement_summary.html" %}</section>

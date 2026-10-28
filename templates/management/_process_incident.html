@@ -10,14 +10,14 @@
     {% if incident.details.note %}<p class="text-muted">{% translate "Note" %}: {{ incident.details.note }}</p>{% endif %}
     {% endif %}
     {% if can_operate and incident.state == 'OPEN' %}<div class="flex flex-wrap gap-2">
-      {% if incident.retryable %}<form method="post" action="{% scope_link %}{% url 'management:process-incident-retry' incident.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Retry" %}</button></form>{% endif %}
+      {% if incident.retryable %}<form method="post" action="{% scope_link %}{% url 'management:process-incident-retry' incident.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="refresh" label=_("Retry") %}</button></form>{% endif %}
       <details class="workflow-action">
-        <summary class="ui-button ui-button-secondary">{% translate "Resolve" %}</summary>
+        <summary class="ui-button ui-button-success">{% include "_action_icon.html" with name="check" label=_("Resolve") %}</summary>
         <form method="post" action="{% scope_link %}{% url 'management:process-incident-resolve' incident.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
           <label class="ui-label">{% translate "Note" %}<textarea class="ui-input" name="note" rows="3" required></textarea></label>
           <p class="text-muted">{% translate "Don't write case or personal data here: it is kept in the audit trail." %}</p>
           <p class="text-muted">{% translate "Resolving ends this path here, as settled by hand." %}</p>
-          <button class="ui-button ui-button-primary">{% translate "Resolve" %}</button>
+          <button class="ui-button ui-button-success">{% include "_action_icon.html" with name="check" label=_("Resolve") %}</button>
         </form>
       </details>
     </div>{% endif %}

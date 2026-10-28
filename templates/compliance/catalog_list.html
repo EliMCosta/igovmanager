@@ -6,8 +6,8 @@
     <h1 id="compliance-catalog-list-heading">{% translate "SCF catalog" %}</h1>
     <p class="page-header-description">{% translate "Imported and immutable versions." %}</p>
   </div>
-  <div class="page-header-actions">
-    {% if can_import %}{% module_link "management:import-list" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:import-list' %}{% endscope_link %}">{% translate "Go to imports" %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if can_import %}{% module_link "management:import-list" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:import-list' %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Go to imports") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

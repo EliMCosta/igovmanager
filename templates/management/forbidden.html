@@ -21,9 +21,9 @@
   <p>{% translate "If you need this access, contact your unit administrator." %} {% translate "Your access page lists the roles and units you already hold, which speeds up that request." %}</p>
   {% endif %}
   <div class="flex gap-2 flex-wrap">
-    {% if related_url %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ related_url }}{% endscope_link %}">{% translate "Open the record" %}</a>{% endif %}
-    <a class="ui-button ui-button-{% if related_url %}secondary{% else %}primary{% endif %}" href="{% scope_link %}{% url 'management:my-access' %}{% endscope_link %}">{% translate "Review my access" %}</a>
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:index' %}{% endscope_link %}">{% translate "Return to the management area" %}</a>
+    {% if related_url %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ related_url }}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open the record") %}</a>{% endif %}
+    <a class="ui-button ui-button-{% if related_url %}secondary{% else %}primary{% endif %}" href="{% scope_link %}{% url 'management:my-access' %}{% endscope_link %}">{% include "_action_icon.html" with name="search" label=_("Review my access") %}</a>
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:index' %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Return to the management area") %}</a>
   </div>
 </section>
 {% endblock %}

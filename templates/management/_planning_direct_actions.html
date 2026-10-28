@@ -1,6 +1,6 @@
 {% load i18n igovmanager %}
 <div class="ms-4 mt-2">
-  {% if editable %}{% module_link 'management:planning-content-create' hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'action' revision.pk %}?{{ param }}={{ node.pk }}&amp;{{ planning_context_query }}{% endscope_link %}">{% translate "Add action" %}</a>{% endmodule_link %}{% endif %}
+  {% if editable %}{% module_link 'management:planning-content-create' hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'action' revision.pk %}?{{ param }}={{ node.pk }}&amp;{{ planning_context_query }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Add action") %}</a>{% endmodule_link %}{% endif %}
   <ul>
     {% for action in node.ui_actions %}<li>{{ action.code|record_code }} — {{ action.title }} · {% module_link 'management:planning-action-projects' hide %}<a href="{% scope_link %}{% url 'management:planning-action-projects' action.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Action execution" %}</a>{% endmodule_link %}</li>{% endfor %}
   </ul>

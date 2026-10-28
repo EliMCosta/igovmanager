@@ -9,8 +9,8 @@
     <h1>{% translate "Topology and impact" %}</h1>
     <p class="page-header-description">{% translate "Explore dependencies from any node. The arrow points from the consumer to the dependency." %}</p>
   </div>
-  <div class="page-header-actions">
-    {% if can_edit_edges %}{% module_link "management:edge-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:edge-create' %}{% endscope_link %}">{% translate "New relationship" %}</a>{% endmodule_link %}{% endif %}{% module_link "management:topology-inventory-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-inventory-list' %}{% endscope_link %}">{% translate "View topology inventory" %}</a>{% endmodule_link %}{% module_link "management:topology-matrix" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-matrix' %}{% endscope_link %}">{% translate "Traceability matrix" %}</a>{% endmodule_link %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if can_edit_edges %}{% module_link "management:edge-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:edge-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New relationship") %}</a>{% endmodule_link %}{% endif %}{% module_link "management:topology-inventory-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-inventory-list' %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("View topology inventory") %}</a>{% endmodule_link %}{% module_link "management:topology-matrix" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-matrix' %}{% endscope_link %}">{% translate "Traceability matrix" %}</a>{% endmodule_link %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -40,7 +40,7 @@
       </div>
     </div>
   </details>
-  <button class="ui-button ui-button-primary">{% translate "Explore" %}</button>{% if query %}{% module_link "management:topology" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology' %}{% endscope_link %}" title="{% translate "Clear search" %}" aria-label="{% translate "Clear search" %}">{% include "_action_icon.html" with name="clear" label=_("Clear search") %}</a>{% endmodule_link %}{% endif %}{% if can_scope_node and can_edit_edges %}{% module_link "management:topology-node-scope" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-node-scope' root.pk %}{% endscope_link %}">{% translate "Set unit" %}</a>{% endmodule_link %}{% endif %}</form>
+  <button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="open" label=_("Explore") %}</button>{% if query %}{% module_link "management:topology" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology' %}{% endscope_link %}" title="{% translate "Clear search" %}" aria-label="{% translate "Clear search" %}">{% include "_action_icon.html" with name="clear" label=_("Clear search") %}</a>{% endmodule_link %}{% endif %}{% if can_scope_node and can_edit_edges %}{% module_link "management:topology-node-scope" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-node-scope' root.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="assign" label=_("Set unit") %}</a>{% endmodule_link %}{% endif %}</form>
 
 {% if root %}
 <div class="grid grid-cols-12 gap-4">
@@ -85,7 +85,7 @@
           </div>
           {% if can_edit_edges %}
           <div class="flex gap-2 flex-wrap">
-            {% module_link "management:edge-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:edge-edit' edge.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% module_link "management:edge-delete" hide %}<a class="ui-button ui-button-small ui-button-destructive" href="{% scope_link %}{% url 'management:edge-delete' edge.pk %}{% endscope_link %}">{% translate "Remove" %}</a>{% endmodule_link %}
+            {% module_link "management:edge-edit" hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{% url 'management:edge-edit' edge.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}" data-action-touch-label>{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% module_link "management:edge-delete" hide %}<a class="ui-button ui-button-small ui-button-destructive" href="{% scope_link %}{% url 'management:edge-delete' edge.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</a>{% endmodule_link %}
           </div>
           {% endif %}
         </article>

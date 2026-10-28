@@ -14,6 +14,24 @@
 
 Follow `task_list.html` and `project_list.html` for page headers, active filter chips, sticky tables, numeric cells, and empty states. Detail pages use `.detail-layout` with a summary rail at widths of at least 1200px. Use the current components above; the [historical proposal](../archive/ui-ux-redesign-plan.md) is retained only for context.
 
+### Action icons and functional colors
+
+Use `_action_icon.html` with `name` and a translated `label`. It renders a decorative SVG and a real text label; optional `action_context` adds the record or filename to the accessible name. Keep contextual `aria-label` values consistent with that complete name. The registered glyphs are shared with JavaScript through `_action_icon_templates.html`, in both application shells. New glyphs belong in the existing action registry; do not introduce an icon library or infer an action from its displayed text.
+
+- Primary actions (create, save, submit, attach) and institutional decisions (approve, reject, publish, archive, pay) keep visible text alongside their icon. Navigation, filters and empty-state guidance retain their labels.
+- Repeated edit, download and copy actions can use `ui-button-icon`. Add `data-action-touch-label` to show their label on narrow screens or coarse pointers. Give repeated controls a record-specific name. Close, pagination and fullscreen controls may stay icon-only.
+- Use neutral secondary buttons for utilities, blue `ui-button-primary` for the principal action, soft green `ui-button-success` for approval/completion, soft amber `ui-button-warning` for attention, and `ui-button-destructive` for destructive choices. Reserve solid `ui-button-danger` for destructive confirmations. Never convey a state using color alone.
+- An explicitly opted-in group with `data-action-overflow data-action-limit="3"` keeps three direct actions and moves the remainder into More actions. Rows use `data-action-row data-action-limit="2"`; their opener is an accessible ellipsis. Mark the next workflow step with `data-action-keep`. Required workflow steps, existing submenus and forms with editable fields stay directly available even if the normal limit is exceeded. Read-only groups produce no empty menu.
+- Existing `data-action-menu` and `data-action-menu-scope` contracts still work. Secondary actions retain their native links, forms, CSRF fields and confirmation attributes. Destructive choices move to the end with a divider. A details-based form opens as a labeled panel outside the popup. Labels remain visible inside menus.
+
+`GovActionUI.setIcon(control, name, label)` changes the glyph and accessible label while preserving presentation classes, disabled/busy/pressed state and event handlers. JavaScript-created actions must choose an icon explicitly. `updateLabel` synchronizes the label and tooltip. HTMX initialization and cleanup remain idempotent. Tooltips open on focus or hover and close with Escape; essential explanations must remain in visible content or a labeled menu on touch.
+
+When a tooltip repeats the control's accessible name, it is visual only: exposing the same text as a description makes a screen reader repeat it. A tooltip with additional information remains an accessible description. For repeated records, include the record title or filename in the accessible name of each action, including destructive actions and actions inside menus; the visible label can remain concise.
+
+Keep reasons for unavailable actions visible and associate them with the control; a disabled button cannot reliably reveal a tooltip. When JavaScript creates and later removes or replaces controls initialized by `GovActionUI`, call `GovActionUI.dispose` before removing them and initialize replacements. Actions that remain available without JavaScript must retain distinguishable visible labels.
+
+Action targets are at least 40 CSS pixels, including compact density, and 44 on touch/narrow screens. Verify themes, translations, keyboard focus, 200% text, menu recovery and actual submissions after changing actions. The action-browser suite records a 108-case browser/language/width/theme/density matrix with measured text contrast, alongside representative page screenshots.
+
 Keep the chrome quiet so the data leads:
 - Links use the medium weight. Inside running text (`p`, `li`, `dd`, hints, alerts) a plain link is underlined, so it never relies on colour alone; chart legends are exempt.
 - In a table, the row's first linked cell is its title, in ink. Links after it (references, counts, actions) keep the accent. Every link takes the accent and an underline on hover and focus.

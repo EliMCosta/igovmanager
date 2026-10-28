@@ -13,9 +13,9 @@
       <span class="ui-chip">{{ indicator.get_periodicity_display }}</span>
     </div>
   </div>
-  <div class="page-header-actions">
-    {% if improvement_url %}{% module_link improvement_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ improvement_url }}{% endscope_link %}">{% translate "Open improvement" %}</a>{% endmodule_link %}{% endif %}
-    {% if can_measure %}{% module_link "management:measurement-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:measurement-create' indicator.pk %}{% endscope_link %}">{% translate "New measurement" %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if improvement_url %}{% module_link improvement_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ improvement_url }}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open improvement") %}</a>{% endmodule_link %}{% endif %}
+    {% if can_measure %}{% module_link "management:measurement-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:measurement-create' indicator.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New measurement") %}</a>{% endmodule_link %}{% endif %}
     {% if can_edit %}
       {% module_link "management:indicator-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:indicator-edit' indicator.pk %}{% endscope_link %}" title="{% translate "Edit indicator" %}" aria-label="{% translate "Edit indicator" %}">{% include "_action_icon.html" with name="edit" label=_("Edit indicator") %}</a>{% endmodule_link %}
     {% endif %}
@@ -91,7 +91,7 @@
       {% for item in improvements %}
         <div class="version-row flex justify-between gap-4">
           <div>{% module_link "management:service-management-detail" %}<a href="{% scope_link %}{% url 'management:service-management-detail' 'improvements' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}<span class="block">{% translate "Due date" %} {{ item.due_date|date:"SHORT_DATE_FORMAT" }}{% if item.effective is True %} · {% translate "Effective" %}{% elif item.effective is False %} · {% translate "Ineffective" %}{% endif %}</span></div>
-          {% if item.can_refer %}{% module_link "management:planning-value-refer" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'improvement' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary">{% translate "Register as a demand" %}</button></form>{% endmodule_link %}{% endif %}
+          {% if item.can_refer %}{% module_link "management:planning-value-refer" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'improvement' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Register as a demand") %}</button></form>{% endmodule_link %}{% endif %}
         </div>
       {% endfor %}
     </details>
@@ -105,7 +105,7 @@
               <strong>{{ item.plan_revision.plan.get_kind_display }} · {{ item.plan_revision.plan.code|record_code }} · {% translate "Revision" %} {{ item.plan_revision.revision }} · {{ item.plan_revision.get_state_display }}</strong><span class="block">{% translate "Contextual target" %} {{ item.target_value|localized_number }} {{ item.definition_snapshot.unit_of_measure.display_label }} {% translate "· deadline" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }}{% if item.objective_id %} {% translate "· IT strategic goal" %} {{ item.objective.code|record_code }}{% endif %}</span>
             </div>
             <div>
-              {% if item.definition_stale %}<span class="ui-badge ui-tone-warning">{% translate "Out of date definition" %}</span>{% else %}<span class="ui-badge ui-tone-success">{% translate "Synchronized definition" %}</span>{% endif %}{% module_link "management:planning-cycle-detail" hide %}<a class="ui-button ui-button-small ui-button-secondary ms-2" href="{% scope_link %}{% url 'management:planning-cycle-detail' item.plan_revision.plan.cycle_id %}?tab=plan&amp;section=strategy&amp;revision={{ item.plan_revision_id }}{% endscope_link %}">{% translate "Open plan" %}</a>{% endmodule_link %}
+              {% if item.definition_stale %}<span class="ui-badge ui-tone-warning">{% translate "Out of date definition" %}</span>{% else %}<span class="ui-badge ui-tone-success">{% translate "Synchronized definition" %}</span>{% endif %}{% module_link "management:planning-cycle-detail" hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary ms-2" href="{% scope_link %}{% url 'management:planning-cycle-detail' item.plan_revision.plan.cycle_id %}?tab=plan&amp;section=strategy&amp;revision={{ item.plan_revision_id }}{% endscope_link %}" data-action-touch-label>{% include "_action_icon.html" with name="open" label=_("Open plan") %}</a>{% endmodule_link %}
             </div>
           </div>
         </div>
@@ -156,7 +156,7 @@
               {% url 'management:measurement-approve' item.pk as approve_url %}
               {% url 'management:measurement-reassign' item.pk as reassign_url %}
               {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url csrf_token=csrf_token only %}
-              {% if item.workflow.can_edit %}{% module_link "management:measurement-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:measurement-delete' item.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Delete this measurement?" %}">{% translate "Delete" %}</button></form>{% endmodule_link %}{% endif %}
+              {% if item.workflow.can_edit %}{% module_link "management:measurement-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:measurement-delete' item.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Delete this measurement?" %}">{% include "_action_icon.html" with name="delete" label=_("Delete") %}</button></form>{% endmodule_link %}{% endif %}
             </td>
           </tr>
           {% if item.notes %}

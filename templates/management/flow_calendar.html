@@ -7,7 +7,7 @@
     <p>{% translate "Holidays and other non-working days (or exceptional working days) used by every flow. Project calendars are kept per project." %}</p>
   </div>
 </header>
-<form method="post" class="panel mb-4">{% csrf_token %}<input type="hidden" name="operation" value="add">{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% translate "Add day" %}</button></form>
+<form method="post" class="panel mb-4">{% csrf_token %}<input type="hidden" name="operation" value="add">{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="add" label=_("Add day") %}</button></form>
 {% include "management/_list_filters.html" %}
 <section class="panel">
   <div data-scroll-region class="ui-table-scroll">
@@ -30,7 +30,7 @@
     {% if day.working %}{% translate "Working day" %}{% else %}{% translate "Non-working day" %}{% endif %}
   </td>
   <td>
-    <form method="post">{% csrf_token %}<input type="hidden" name="operation" value="remove"><input type="hidden" name="day" value="{{ day.pk }}"><button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this calendar day?" %}">{% translate "Remove" %}</button></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="operation" value="remove"><input type="hidden" name="day" value="{{ day.pk }}"><button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this calendar day?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>
   </td>
 </tr>
 {% empty %}

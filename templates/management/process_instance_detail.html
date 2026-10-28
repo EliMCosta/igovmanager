@@ -18,25 +18,25 @@
       {% for child in children %}<a href="{% scope_link %}{% url 'management:process-instance-detail' child.pk %}{% endscope_link %}">{% translate "Called instance" %} {{ child.started_at|date:"SHORT_DATETIME_FORMAT" }}</a>{% endfor %}
     </div>
   </div>
-  <div class="page-header-actions">
-    {% if reads_process %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-detail' process.pk %}#execution{% endscope_link %}">{% translate "Back to process" %}</a>{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if reads_process %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-detail' process.pk %}#execution{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to process") %}</a>{% endif %}
     {% if instance.project_id %}{% module_link "management:project-processes" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-processes' instance.project_id %}{% endscope_link %}">{% translate "Project processes" %}</a>{% endmodule_link %}{% endif %}
     {% if can_suspend or can_resume %}<details class="workflow-action">
-      <summary class="ui-button ui-button-secondary">{% if can_suspend %}{% translate "Suspend instance" %}{% else %}{% translate "Resume instance" %}{% endif %}</summary>
+      <summary class="ui-button ui-button-secondary">{% if can_suspend %}{% include "_action_icon.html" with name="pause" label=_("Suspend instance") %}{% else %}{% include "_action_icon.html" with name="play" label=_("Resume instance") %}{% endif %}</summary>
       <form method="post" action="{% scope_link %}{% if can_suspend %}{% url 'management:process-instance-suspend' instance.pk %}{% else %}{% url 'management:process-instance-resume' instance.pk %}{% endif %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
         <label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" required></textarea></label>
         <p class="text-muted">{% translate "Don't write case or personal data here: it is kept in the audit trail." %}</p>
         <p class="text-muted">{% if can_suspend %}{% translate "Its steps wait and its tasks can't be completed until it resumes; what reaches it meanwhile applies then." %}{% else %}{% translate "Its steps go on, and what reached it while suspended applies now." %}{% endif %}</p>
-        <button class="ui-button ui-button-primary">{% if can_suspend %}{% translate "Suspend instance" %}{% else %}{% translate "Resume instance" %}{% endif %}</button>
+        <button class="ui-button ui-button-primary">{% if can_suspend %}{% include "_action_icon.html" with name="pause" label=_("Suspend instance") %}{% else %}{% include "_action_icon.html" with name="play" label=_("Resume instance") %}{% endif %}</button>
       </form>
     </details>{% endif %}
     {% if can_cancel %}<details class="workflow-action">
-      <summary class="ui-button ui-button-secondary">{% translate "Cancel instance" %}</summary>
+      <summary class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="delete" label=_("Cancel instance") %}</summary>
       <form method="post" action="{% scope_link %}{% url 'management:process-instance-cancel' instance.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
         <label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" required></textarea></label>
         <p class="text-muted">{% translate "Don't write case or personal data here: it is kept in the audit trail." %}</p>
         <p class="text-muted">{% translate "Cancelling ends the instance and its open tasks." %}</p>
-        <button class="ui-button ui-button-primary">{% translate "Cancel instance" %}</button>
+        <button class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="delete" label=_("Cancel instance") %}</button>
       </form>
     </details>{% endif %}
   </div>
@@ -66,14 +66,14 @@
 <section class="panel mb-4" id="process-open-incidents" aria-labelledby="open-incidents-heading">
   <h2 id="open-incidents-heading">{% translate "Open incidents" %} ({{ open_incidents|length }})</h2>
   {% if can_correct %}<details class="workflow-action mb-3">
-    <summary class="ui-button ui-button-secondary">{% translate "Correct a variable" %}</summary>
+    <summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="edit" label=_("Correct a variable") %}</summary>
     <form method="post" action="{% scope_link %}{% url 'management:process-instance-correct' instance.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
       <label class="ui-label">{% translate "Variable" %}<input class="ui-input" name="name" required></label>
       <label class="ui-label">{% translate "Value" %}<input class="ui-input" name="value"></label>
       <p class="text-muted">{% translate "Text is taken as written; {name} inserts a value; start with = to compute, such as =1200 for a number." %}</p>
       <label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" required></textarea></label>
       <p class="text-muted">{% translate "Auditors read the variable's name and the reason, not the value." %}</p>
-      <button class="ui-button ui-button-primary">{% translate "Correct" %}</button>
+      <button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="edit" label=_("Correct") %}</button>
     </form>
   </details>{% endif %}
   {% for incident in open_incidents %}{% include "management/_process_incident.html" %}{% empty %}<p>{% translate "No open incidents." %}</p>{% endfor %}
@@ -83,9 +83,9 @@
 <section class="panel bpm-editor mb-4" data-bpm-editor data-ready="{% translate 'Model ready.' %}" data-load-error="{% translate 'The diagram could not be displayed.' %}" data-incident="{% translate 'Incident' %}">
   <h2>{% translate "BPMN 2.0 diagram" %}</h2>
   <div class="flex flex-wrap gap-2 my-4">
-    <button class="ui-button ui-button-secondary" type="button" data-bpm-fit>{% translate "Fit diagram" %}</button>
-    <button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="1.25">{% translate "Zoom in" %}</button>
-    <button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="0.8">{% translate "Zoom out" %}</button>
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-fit>{% include "_action_icon.html" with name="fullscreen" label=_("Fit diagram") %}</button>
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="1.25">{% include "_action_icon.html" with name="zoom_in" label=_("Zoom in") %}</button>
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="0.8">{% include "_action_icon.html" with name="zoom_out" label=_("Zoom out") %}</button>
   </div>
   <p role="status" aria-live="polite" data-bpm-status>{% translate "Loading diagram…" %}</p>
   <div class="bpm-model-layout">

@@ -112,7 +112,7 @@
   </dl>
 </div>
 {% endfor %}
-{% if process and can_create_indicator %}<a class="ui-button ui-button-secondary mt-4" href="{% scope_link %}{% url 'management:indicator-create' %}?process={{ process.pk }}{% endscope_link %}">{% translate "Add indicator" %}</a>{% endif %}
+{% if process and can_create_indicator %}<a class="ui-button ui-button-secondary mt-4" href="{% scope_link %}{% url 'management:indicator-create' %}?process={{ process.pk }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Add indicator") %}</a>{% endif %}
 </section>{% endif %}
 {% if reference_document.related %}
 <section class="panel mb-4">

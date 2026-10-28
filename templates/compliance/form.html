@@ -41,8 +41,8 @@
     </table></div>
   </section>{% endif %}
   <div class="form-actions-sticky">
-    {% if campaign_preparation %}<button class="ui-button ui-button-secondary" type="submit" name="intent" value="preview">{% translate "Preview selection" %}</button>{% endif %}
-    <button class="ui-button ui-button-primary" type="submit">{% if submit_label %}{{ submit_label }}{% elif campaign_preparation %}{% translate "Create campaign" %}{% else %}{% translate "Save" %}{% endif %}</button>{% module_link cancel_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}">{% translate "Cancel" %}</a>{% endmodule_link %}<span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
+    {% if campaign_preparation %}<button class="ui-button ui-button-secondary" type="submit" name="intent" value="preview">{% include "_action_icon.html" with name="open" label=_("Preview selection") %}</button>{% endif %}
+    <button class="ui-button ui-button-primary" type="submit">{% if submit_label %}{% include "_action_icon.html" with name="save" label=submit_label %}{% elif campaign_preparation %}{% include "_action_icon.html" with name="add" label=_("Create campaign") %}{% else %}{% include "_action_icon.html" with name="save" label=_("Save") %}{% endif %}</button>{% module_link cancel_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Cancel") %}</a>{% endmodule_link %}<span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
   </div>
 </form></div>{% include "compliance/_attribution.html" %}{% endblock %}
 

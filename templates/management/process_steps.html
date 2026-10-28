@@ -8,9 +8,9 @@
     <h1>{% blocktranslate with name=process.name %}Steps of {{ name }}{% endblocktranslate %}</h1>
     <p class="page-header-description">{% translate "Each step becomes a task when the process runs. Durations are working days of the institutional calendar." %}</p>
   </div>
-  <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-detail' process.pk %}#versions{% endscope_link %}">{% translate "Back to process" %}</a>
-    {% module_link "management:bpm-model" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-model' draft.pk %}{% endscope_link %}">{% translate "Open in modeler" %}</a>{% endmodule_link %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-detail' process.pk %}#versions{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to process") %}</a>
+    {% module_link "management:bpm-model" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-model' draft.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open in modeler") %}</a>{% endmodule_link %}
   </div>
 </header>
 {% if problems %}
@@ -41,7 +41,7 @@
     {% include "management/_form_fields.html" with form=formset.empty_form %}
   </section>
   </template>
-  <button type="button" class="ui-button ui-button-secondary mb-4" data-formset-add="steps" hidden>{% translate "Add step" %}</button>
+  <button type="button" class="ui-button ui-button-secondary mb-4" data-formset-add="steps" hidden>{% include "_action_icon.html" with name="add" label=_("Add step") %}</button>
   <hr>
   <h2 class="text-base">{% translate "Responsibilities" %}</h2>
   <p class="text-sm text-muted">{% translate "People chosen by whoever starts the process, from a default pool. After saving, a step can name one as its performer." %}</p>
@@ -55,7 +55,7 @@
   <hr>
   {% include "management/_form_fields.html" with form=margin_form %}
   <div class="form-actions-sticky">
-    <button class="ui-button ui-button-primary">{% translate "Save" %}</button><span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
+    <button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="save" label=_("Save") %}</button><span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
   </div>
 </form>
 {% else %}

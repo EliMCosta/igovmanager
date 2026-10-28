@@ -3,7 +3,7 @@
 </p>
 {% if editable %}
 <div class="flex flex-wrap gap-2 mt-2">
-  {% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'indicator' revision.pk %}?{{ param }}={{ node.pk }}&amp;{{ planning_context_query }}{% endscope_link %}">{% translate "Add indicator" %}</a><a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'goal' revision.pk %}?{{ param }}={{ node.pk }}&amp;{{ planning_context_query }}{% endscope_link %}">{% translate "Add target" %}</a>{% endmodule_link %}
+  {% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'indicator' revision.pk %}?{{ param }}={{ node.pk }}&amp;{{ planning_context_query }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Add indicator") %}</a><a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'goal' revision.pk %}?{{ param }}={{ node.pk }}&amp;{{ planning_context_query }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Add target") %}</a>{% endmodule_link %}
 </div>
 {% endif %}
 <p class="text-sm mt-2">

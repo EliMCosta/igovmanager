@@ -44,7 +44,12 @@
   };
   const say = text => { message.textContent = text; };
   const node = (tag, text, attrs = {}) => { const element = document.createElement(tag); if (text !== null) element.textContent = text; for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value); return element; };
-  const button = (text, callback) => { const element = node("button", text, { type: "button", class: "ui-button ui-button-small ui-button-secondary" }); element.addEventListener("click", callback); return element; };
+  const button = (text, callback, icon) => {
+    const element = node("button", text, { type: "button", class: "ui-button ui-button-small ui-button-secondary" });
+    if (icon) window.GovActionUI.setIcon(element, icon, text);
+    element.addEventListener("click", callback);
+    return element;
+  };
   const svg = (tag, attrs) => { const element = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value); return element; };
   let taskIndex = new Map(), childrenIndex = new Map();
   const indexTasks = () => {
@@ -184,7 +189,7 @@
     if (task) {
       const selection = $("[data-gantt-selection]");
       selection.replaceChildren(node("span", interpolate(gettext("%(value0)s selected · Ctrl + click to select"), {value0: selectedIds.size}, true)), node("strong", task.title), node("span", `${task.structure_label ? `${task.structure_label} · ` : ""}${task.status_label} · ${task.assignee_name} · ${task.start || gettext("No start date")} → ${task.end || gettext("No end date")}`),
-        button(gettext("Edit task"), () => taskPanel(id)), button(gettext("Dependencies"), () => dependencyPanel(id)));
+        button(gettext("Edit task"), () => taskPanel(id), "edit"), button(gettext("Dependencies"), () => dependencyPanel(id), "link"));
       if (detailURLs.get(id)) selection.append(node("a", gettext("View details"), { href: detailURLs.get(id) }));
       if (!canDates(task)) selection.append(node("span", isGroup(task) ? gettext("Dates calculated by the children.") : task.capabilities.reason || gettext("This task does not allow rescheduling.")));
     }
@@ -302,7 +307,7 @@
     if (selected && current(selected)) { if (!selectedIds.size) selectedIds.add(selected); choose(selected, false, false, true); }
   }
 
-  function closePanel() { if (dialog) { dialog.close(); dialog.remove(); dialog = null; host?.focus({ preventScroll: true }); } }
+  function closePanel() { if (dialog) { window.GovActionUI.dispose(dialog); dialog.close(); dialog.remove(); dialog = null; host?.focus({ preventScroll: true }); } }
   function panel(title) {
     closePanel();
     dialog = node("dialog", null, { class: "gantt-editor-dialog", "aria-labelledby": "gantt-panel-title" });
@@ -393,7 +398,7 @@
       if (task.type === "MILESTONE") { end.disabled = true; start.addEventListener("change", () => { end.value = start.value; }); }
       action = field(form, gettext("Change status"), "action", "", [{ id: "", label: gettext("Keep status") }, ...draftActions(task).map(option => ({ id: option.target_status, label: option.label }))]);
       for (const option of task.capabilities.transitions || []) if (!option.allowed) form.append(node("p", `${option.label}: ${option.reason}`));
-      content.append(button(gettext("Dependencies"), () => dependencyPanel(id)));
+      content.append(button(gettext("Dependencies"), () => dependencyPanel(id), "link"));
       if (!canDates(task)) form.append(node("p", task.capabilities.reason || gettext("Dates unavailable for this task.")));
     }
     // The project's fields, then those of the task's template (chosen here for a new task).
@@ -431,7 +436,7 @@
       if (criteria.value === templateCriteria) criteria.value = templateCriteria = templatesById[templateSelect.value]?.acceptance_criteria || "";
     });
     const error = node("p", "", { role: "alert", class: "project-text-overdue" }); form.append(error);
-    form.append(node("button", gettext("Add to draft"), { type: "submit", class: "ui-button ui-button-primary" }), button(gettext("Close"), closePanel));
+    form.append(node("button", gettext("Add to draft"), { type: "submit", class: "ui-button ui-button-primary" }), button(gettext("Close"), closePanel, "close"));
     form.addEventListener("submit", event => {
       event.preventDefault();
       if (busy) return;
@@ -490,7 +495,7 @@
     form.append(node("button", remove ? gettext("Maintain and edit connection") : gettext("Add to draft"), { type: "submit", class: "ui-button ui-button-primary" }));
     form.addEventListener("submit", event => { event.preventDefault(); commit(false); });
     if (dep) form.append(button(gettext("Remove link from draft"), () => commit(true)));
-    form.append(button(gettext("Close"), closePanel));
+    form.append(button(gettext("Close"), closePanel, "close"));
     if (!dep) {
       content.append(node("h4", gettext("Existing links")));
       for (const item of dependencies.filter(item => item.predecessor === id || item.successor === id)) {
@@ -621,7 +626,7 @@
         });
         content.append(apply);
       }
-      const back = button(gettext("Back to draft"), closePanel); content.append(back);
+      const back = button(gettext("Back to draft"), closePanel, "back"); content.append(back);
       say(result.conflicts.length ? gettext("Correct the conflicts to apply.") : gettext("Review ready. Check the impacts before applying."));
     } catch (error) {
       say(error.message);
@@ -641,7 +646,7 @@
         } catch (failure) { say(failure.message); }
         finally { busy = false; controls(); }
       }));
-      content.append(button(gettext("Back to draft"), closePanel));
+      content.append(button(gettext("Back to draft"), closePanel, "back"));
     } finally { busy = false; controls(); }
   }
 
@@ -860,7 +865,13 @@
     collapsed = new Set(root.ganttCollapsedIds || [...root.querySelectorAll("[data-hierarchy-toggle][aria-expanded='false']")].map(element => element.dataset.hierarchyToggle));
     root.classList.add("gantt-is-editing"); root.setAttribute("tabindex", "-1");
     $("[data-gantt-edit]").hidden = true; $("[data-gantt-edit-actions]").hidden = false;
-    const replaceControl = selector => { const previous = $(selector), replacement = previous.cloneNode(true); if (previous instanceof HTMLSelectElement) replacement.value = previous.value; previous.replaceWith(replacement); replacement.disabled = false; return replacement; };
+    const replaceControl = selector => {
+      const previous = $(selector), replacement = previous.cloneNode(true);
+      if (previous instanceof HTMLSelectElement) replacement.value = previous.value;
+      window.GovActionUI.dispose(previous); previous.replaceWith(replacement);
+      replacement.disabled = false; window.GovActionUI.initialize(replacement);
+      return replacement;
+    };
     scale = replaceControl("[data-gantt-scale]"); startButton = replaceControl("[data-gantt-start]"); todayButton = replaceControl("[data-gantt-today]");
     const oldContainer = $(".gantt-container");
     const oldScroll = oldContainer ? { left: oldContainer.scrollLeft, top: oldContainer.scrollTop } : null;
@@ -891,11 +902,11 @@
     if (busy) return;
     if (!history.length) { reloadSaved(); return; }
     const content = panel(gettext("Discard pending changes?"));
-    content.append(node("p", gettext("Changes to this draft will be lost and Gantt will return to display mode.")), button(gettext("Discard and exit"), reloadSaved), button(gettext("Continue editing"), closePanel));
+    content.append(node("p", gettext("Changes to this draft will be lost and Gantt will return to display mode.")), button(gettext("Discard and exit"), reloadSaved, "delete"), button(gettext("Continue editing"), closePanel, "edit"));
   });
   $("[data-gantt-help]").addEventListener("click", () => {
     const content = panel(gettext("Gantt shortcuts"));
-    content.append(node("p", gettext("Ctrl + click: multiselection · Ctrl + node: link selection; click on destinations and drop Ctrl · ↑ / ↓: select task · Alt + ← / →: move a business day · Alt + Shift + ← / →: adjust termination · Enter: edit selection · N: new task · L: connect to successor · Delete: remove link · Ctrl/Cmd + Z: undo · Ctrl/Cmd + Shift + Z: redo · Ctrl/Cmd + Enter: review · Escape: cancel interaction.")), button(gettext("Close"), closePanel));
+    content.append(node("p", gettext("Ctrl + click: multiselection · Ctrl + node: link selection; click on destinations and drop Ctrl · ↑ / ↓: select task · Alt + ← / →: move a business day · Alt + Shift + ← / →: adjust termination · Enter: edit selection · N: new task · L: connect to successor · Delete: remove link · Ctrl/Cmd + Z: undo · Ctrl/Cmd + Shift + Z: redo · Ctrl/Cmd + Enter: review · Escape: cancel interaction.")), button(gettext("Close"), closePanel, "close"));
   });
   root.addEventListener("keydown", shortcuts);
   // Links such as "Schedule needs recalculation" open the editor with the recalculation ready to review.

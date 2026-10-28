@@ -4,11 +4,11 @@
 <section class="panel bpm-editor mb-4" data-bpm-editor data-ready="{% translate 'Model ready.' %}" data-load-error="{% translate 'Could not open the diagram. The BPMN file and text view remain available below.' %}">
   <h2>{% translate "BPMN 2.0 diagram" %}</h2>
   <div class="flex flex-wrap gap-2 my-4">
-    <button class="ui-button ui-button-secondary" type="button" data-bpm-fit>{% translate "Fit diagram" %}</button>
-    <button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="1.25">{% translate "Zoom in" %}</button>
-    <button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="0.8">{% translate "Zoom out" %}</button>
-    {% if template_graph %}<button class="ui-button ui-button-secondary" type="button" data-bpm-download>{% translate "Download BPMN" %}</button>{% elif process %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-reference-snapshot' process.pk %}{% endscope_link %}">{% translate "Download BPMN" %}</a>{% else %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-reference-diagram' reference_document.key %}{% endscope_link %}">{% translate "Download BPMN" %}</a>{% endif %}
-    <button class="ui-button ui-button-secondary" type="button" data-bpm-svg>{% translate "Export SVG" %}</button>
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-fit>{% include "_action_icon.html" with name="fullscreen" label=_("Fit diagram") %}</button>
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="1.25">{% include "_action_icon.html" with name="zoom_in" label=_("Zoom in") %}</button>
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="0.8">{% include "_action_icon.html" with name="zoom_out" label=_("Zoom out") %}</button>
+    {% if template_graph %}<button class="ui-button ui-button-secondary" type="button" data-bpm-download>{% include "_action_icon.html" with name="download" label=_("Download BPMN") %}</button>{% elif process %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-reference-snapshot' process.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="download" label=_("Download BPMN") %}</a>{% else %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-reference-diagram' reference_document.key %}{% endscope_link %}">{% include "_action_icon.html" with name="download" label=_("Download BPMN") %}</a>{% endif %}
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-svg>{% include "_action_icon.html" with name="download" label=_("Export SVG") %}</button>
     <a href="#reference-steps">{% translate "Read the steps" %}</a>
   </div>
   <p role="status" aria-live="polite" data-bpm-status>{% translate "Loading diagram…" %}</p>

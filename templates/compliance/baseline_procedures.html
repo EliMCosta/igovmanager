@@ -9,8 +9,8 @@
     <h1 id="baseline-procedures-heading">{% translate "Test procedures" %}</h1>
     <p class="page-header-description">{% translate "Every control needs an approved procedure before a campaign. Start from the SCF text, then submit and approve several at once." %}</p>
   </div>
-  <div class="page-header-actions">
-    {% module_link "compliance:baseline-detail" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:baseline-detail' baseline.pk %}{% endscope_link %}">{% translate "Back to baseline" %}</a>{% endmodule_link %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% module_link "compliance:baseline-detail" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:baseline-detail' baseline.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to baseline") %}</a>{% endmodule_link %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -26,7 +26,7 @@
 <section class="panel mb-4" aria-labelledby="procedures-generate-heading">
   <h2 class="text-base" id="procedures-generate-heading">{% blocktranslate count count=untested_count %}{{ count }} control has no test yet{% plural %}{{ count }} controls have no test yet{% endblocktranslate %}</h2>
   <p class="text-sm text-muted">{% translate "Drafts use the SCF question as the procedure and the maturity criteria of the target level as the expected result. You become their author." %}</p>
-  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="generate"><button class="ui-button ui-button-primary">{% translate "Create draft procedures from SCF" %}</button></form>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="generate"><button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="add" label=_("Create draft procedures from SCF") %}</button></form>
 </section>
 {% endif %}
 
@@ -38,7 +38,7 @@
     <span class="text-sm text-muted" data-bulk-count aria-live="polite">{% translate "Select drafts to submit them for review." %}</span>
     <label class="sr-only" for="procedure-reviewer">{% translate "Internal reviewer" %}</label>
     <select id="procedure-reviewer" name="reviewer" required class="ui-select"><option value="">{% translate "Internal reviewer" %}</option>{% for user in reviewers %}<option value="{{ user.pk }}">{{ user|picker_label }}</option>{% endfor %}</select>
-    <button class="ui-button ui-button-primary">{% translate "Submit selected" %}</button>
+    <button class="ui-button ui-button-primary" data-action-keep>{% include "_action_icon.html" with name="send" label=_("Submit selected") %}</button>
   </form>
   <div class="ui-table-scroll">
     <table class="ui-table ui-table-compact" aria-labelledby="procedures-drafts-heading">
@@ -76,7 +76,7 @@
   <form id="procedure-approve-form" method="post" class="filter-toolbar mb-4" data-bulk-form>{% csrf_token %}
     <input type="hidden" name="action" value="approve">
     <span class="text-sm text-muted" data-bulk-count aria-live="polite">{% translate "Open a procedure to return it with a reason." %}</span>
-    <button class="ui-button ui-button-primary">{% translate "Approve selected" %}</button>
+    <button class="ui-button ui-button-success" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Approve selected") %}</button>
   </form>
   <div class="ui-table-scroll">
     <table class="ui-table ui-table-compact" aria-labelledby="procedures-reviews-heading">

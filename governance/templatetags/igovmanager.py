@@ -95,7 +95,36 @@ ACTION_ICON_PATHS = {
     "expand_all": "m7 8 5-5 5 5M7 16l5 5 5-5",
     "collapse_all": "m7 3 5 5 5-5M7 21l5-5 5 5",
     "process": "M3 5h6v5H3zM15 14h6v5h-6zM6 10v6.5h9M9 7.5h9V14",
+    "save": "M5 3h12l4 4v14H3V3zM7 3v6h10V3M7 21v-8h10v8",
+    "delete": "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7",
+    "copy": "M9 9h12v12H9zM5 15H3V3h12v2",
+    "refresh": "M20 7v5h-5M4 17v-5h5M6 6a8 8 0 0 1 14 6M4 12a8 8 0 0 0 14 6",
+    "upload": "M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5",
+    "send": "m3 3 18 9-18 9 4-9-4-9Zm4 9h14",
+    "check": "m5 12 4 4L19 6",
+    "reject": "M6 6l12 12M6 18 18 6M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",
+    "archive": "M3 3h18v5H3zM5 8v13h14V8M9 12h6",
+    "publish": "M4 10v4h4l9 5V5l-9 5H4ZM8 14l2 7h3M20 9v6",
+    "pause": "M7 4h3v16H7zM14 4h3v16h-3z",
+    "play": "m7 3 14 9-14 9V3Z",
+    "warning": "m12 3 10 18H2L12 3ZM12 9v5m0 3v1",
+    "assign": "M15 21v-3a5 5 0 0 0-10 0v3M14 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0M17 11h6m-3-3v6",
+    "link": "m10 14 4-4M8 16l-1 1a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m0 12a4 4 0 0 0 6 0l5-5a4 4 0 0 0-6-6l-1 1",
+    "unlink": "m4 4 16 16M8 16l-1 1a4 4 0 0 1-6-6l3-3m8 10a4 4 0 0 0 6 0l5-5a4 4 0 0 0-6-6l-1 1",
+    "up": "M12 20V4m-6 6 6-6 6 6",
+    "down": "M12 4v16m-6-6 6 6 6-6",
+    "zoom_in": "M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0M6 10h8m-4-4v8",
+    "zoom_out": "M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0M6 10h8",
+    "settings": "M4 7h16M4 17h16M8 4v6m8 4v6",
+    "comment": "M3 3h18v14H9l-6 4V3Zm4 5h10M7 12h7",
+    "lock": "M5 10h14v11H5zM8 10V6a4 4 0 0 1 8 0v4M12 14v3",
+    "history": "M3 3v6h6M3 9a9 9 0 1 1 0 6M12 7v5l3 2",
 }
+
+
+@register.simple_tag
+def action_icon_names():
+    return ACTION_ICON_PATHS
 
 
 @register.simple_tag

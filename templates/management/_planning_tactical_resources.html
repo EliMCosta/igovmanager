@@ -196,7 +196,7 @@
           <span class="ui-badge ui-tone-{{ row.state|status_class }}">{{ row.state_label }}</span>
         </td>
         <td>
-          {% if row.covered %}{% translate "Covered" %}{% elif row.uncovered %}<strong class="text-warning">{% translate "Not covered" %}</strong>{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'contract' row.contract.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary">{% translate "Register renewal demand" %}</button></form>{% endmodule_link %}{% else %}{% translate "Not required" %}{% endif %}
+          {% if row.covered %}{% translate "Covered" %}{% elif row.uncovered %}<strong class="text-warning">{% translate "Not covered" %}</strong>{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'contract' row.contract.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Register renewal demand") %}</button></form>{% endmodule_link %}{% else %}{% translate "Not required" %}{% endif %}
         </td>
       </tr>
       {% empty %}

@@ -3,6 +3,7 @@
 .session-dialog .ui-dialog-header, .session-dialog .ui-dialog-body, .session-dialog .ui-dialog-footer { padding: 1rem 1.5rem; }
 .session-dialog h2, .session-dialog p { margin: 0; }
 .session-dialog p + p { margin-top: 1rem; }
+.session-dialog [role="status"] p:not([hidden]) { margin-top: 1rem; }
 .session-dialog .ui-dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .session-dialog :is(button, a) { min-height: 44px; }
 .session-dialog [hidden] { display: none !important; }

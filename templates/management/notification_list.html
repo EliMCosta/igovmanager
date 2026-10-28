@@ -9,7 +9,7 @@
     <p class="page-header-description">{% translate "Renewal alerts and events that require your attention." %}</p>
   </div>
 <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:notification-settings' %}{% endscope_link %}">{% translate "E-mail settings" %}</a>
-<form method="post" action="{% scope_link %}{% url 'management:notification-read-all' %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="ui-button ui-button-secondary">{% translate "Mark all as read" %}</button></form>
+<form method="post" action="{% scope_link %}{% url 'management:notification-read-all' %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Mark all as read") %}</button></form>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 

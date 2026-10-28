@@ -8,8 +8,8 @@
     <h1 id="finance-entry-heading">{% translate "Financial entries" %}</h1>
     <p class="page-header-description">{% translate "Commitments, recognized obligations and payments of contracts and of expenses without a contract. Contract entries are recorded on the contract." %}</p>
   </div>
-  <div class="page-header-actions">
-    {% if can_export %}{% module_link "management:export-create" hide %}{% translate "Export financial entries" as export_label %}{% include "management/_export_menu.html" with resource="FINANCIAL_ENTRIES" label=export_label %}{% endmodule_link %}{% endif %}{% if can_import %}{% module_link "management:finance-import" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:finance-import' %}{% endscope_link %}">{% translate "Import CSV" %}</a>{% endmodule_link %}{% endif %}{% if can_create %}{% module_link "management:finance-entry-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:finance-entry-create' %}{% endscope_link %}">{% translate "New expense without a contract" %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if can_export %}{% module_link "management:export-create" hide %}{% translate "Export financial entries" as export_label %}{% include "management/_export_menu.html" with resource="FINANCIAL_ENTRIES" label=export_label %}{% endmodule_link %}{% endif %}{% if can_import %}{% module_link "management:finance-import" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:finance-import' %}{% endscope_link %}">{% include "_action_icon.html" with name="upload" label=_("Import CSV") %}</a>{% endmodule_link %}{% endif %}{% if can_create %}{% module_link "management:finance-entry-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:finance-entry-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New expense without a contract") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_finance_tabs.html" %}

@@ -4914,7 +4914,22 @@ a.panel:focus-visible {
 .management-content:has([data-project-viewport]) { max-width: none; }
 @media (max-width: 767.98px) {  .management-content .form-panel { --panel-padding: 1rem; } }
 /* Kept after .filter-toolbar .ui-button so icon buttons there keep 2.5rem instead of 2.25rem; the base padding must stay before that rule's padding. */
-.ui-button.ui-button-icon { height: auto; min-height: 2.5rem; }
+.ui-button { min-height: max(var(--gov-control-height), var(--gov-action-size)); }
+.ui-button .icon, .ui-menu-item .icon, .ui-page-link .icon { width: var(--gov-action-icon-size); height: var(--gov-action-icon-size); }
+.ui-button.ui-button-icon { height: auto; min-height: var(--gov-action-size); min-width: var(--gov-action-size); box-shadow: none; }
+.ui-button-icon.ui-button-secondary { border-color: transparent; background: transparent; color: var(--gov-ink-soft); }
+.ui-button-icon.ui-button-secondary:hover { color: var(--gov-ink); background: var(--gov-bg-strong); }
+.ui-menu-item [data-action-label] { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; white-space: normal; }
+.ui-page-link [data-action-label] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.action-menu-popup form { margin: 0; }
+.action-menu-popup .ui-menu-item { box-shadow: none; }
+.ui-menu-item.text-danger { color: var(--gov-danger); }
+.ui-menu-item.text-danger:is(:hover, :focus-visible) { background: var(--gov-danger-soft); }
+@media (pointer: coarse), (max-width: 767.98px) {
+  :root { --gov-action-size: 2.75rem; }
+  .ui-button-icon[data-action-touch-label] { width: auto; gap: .5rem; padding-inline: .625rem; }
+  .ui-button-icon[data-action-touch-label] [data-action-label] { position: static; width: auto; height: auto; padding: 0; margin: 0; overflow: visible; clip-path: none; white-space: normal; }
+}
 .ui-button-icon [data-action-label],
 /* A metric's help keeps its icon only: the word "Help" beside every label wraps narrow cards. */
 .metric-card [data-ui-tooltip="help"] [data-action-label] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
@@ -5173,7 +5188,7 @@ a.panel:focus-visible {
 .workspace-toolbar .project-view-selector { flex: 0 1 auto; margin: 0; min-width: 0; }
 .workspace-toolbar .filter-toolbar { flex: 1 1 32rem; margin: 0; padding: 0; }
 .workspace-toolbar .filter-search { flex: 1 1 12rem; max-width: 26rem; }
-.workspace-toolbar .ui-button { min-height: 2.25rem; padding: .375rem .75rem; font-size: var(--gov-text-sm); }
+.workspace-toolbar .ui-button { min-height: var(--gov-action-size); padding: .375rem .75rem; font-size: var(--gov-text-sm); }
 @media (max-width: 767.98px), (pointer: coarse) {
   :is(.workspace-toolbar, .project-view-toolbar) :is(.ui-button, .ui-input, .ui-select, .filter-toggle) { min-height: 2.75rem; }
 }

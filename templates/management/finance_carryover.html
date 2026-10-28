@@ -8,7 +8,7 @@
     <h1 id="finance-carryover-heading">{% translate "Carried-over commitments" %}</h1>
     <p class="page-header-description">{% translate "Commitments of earlier fiscal years still unpaid on 1 January: what was already recognized, what was paid or cancelled during the year, and what remains." %}</p>
   </div>
-  <div class="page-header-actions">{% include "management/_finance_year.html" %}</div>
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">{% include "management/_finance_year.html" %}</div>
 </header>
 {% include "management/_finance_tabs.html" %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">

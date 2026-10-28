@@ -5,7 +5,7 @@
     <span class="page-header-eyebrow">{{ finding.display_title }}</span>
     <h1>{% translate "Analyze need for control adjustment" %}</h1>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{% translate "Back to finding" %}</a>{% endmodule_link %}
   </div>
 </header>

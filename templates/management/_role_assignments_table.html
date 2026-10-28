@@ -18,7 +18,7 @@
         <td>{{ item.unit|default:_("Global") }}</td>
         <td>{{ item.get_source_display }}</td>
         {% if not read_only %}<td>
-          {% if item.source == 'LOCAL' and can_update_assignment %}<a class="me-2" href="{% scope_link %}{% url 'management:role-assignment-edit' item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}{% if item.source == 'LOCAL' and can_delete_assignment %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:role-assignment-delete' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-quiet text-danger p-0" data-confirm="{% translate "Remove this local assignment?" %}">{% translate "Remove" %}</button></form>{% elif item.source != 'LOCAL' %}<span class="text-muted">{% translate "Read only" %}</span>{% endif %}
+          {% if item.source == 'LOCAL' and can_update_assignment %}<a class="me-2" href="{% scope_link %}{% url 'management:role-assignment-edit' item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}{% if item.source == 'LOCAL' and can_delete_assignment %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:role-assignment-delete' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-quiet text-danger p-0" data-confirm="{% translate "Remove this local assignment?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% elif item.source != 'LOCAL' %}<span class="text-muted">{% translate "Read only" %}</span>{% endif %}
         </td>{% endif %}
       </tr>
       {% empty %}

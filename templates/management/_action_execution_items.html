@@ -7,11 +7,11 @@
     <div class="version-row">
       {% module_link 'management:task-detail' %}<a href="{% url 'management:task-detail' item.id %}">{{ item.title }}</a>{% endmodule_link %}
       <span>{{ item.status_label }} · {{ item.due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</span>
-      {% if editable and item.drifted %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="tasks"><input type="hidden" name="target" value="{{ item.id }}"><button class="ui-button ui-button-small ui-button-primary">{% translate "Confirm link" %}</button></form>{% endif %}
-      {% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="tasks"><input type="hidden" name="target" value="{{ item.id }}"><input type="hidden" name="operation" value="remove"><button class="ui-button ui-button-small ui-button-secondary">{% translate "Unlink" %}</button></form>{% endif %}
+      {% if editable and item.drifted %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="tasks"><input type="hidden" name="target" value="{{ item.id }}"><button class="ui-button ui-button-small ui-button-primary">{% include "_action_icon.html" with name="link" label=_("Confirm link") %}</button></form>{% endif %}
+      {% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="tasks"><input type="hidden" name="target" value="{{ item.id }}"><input type="hidden" name="operation" value="remove"><button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="unlink" label=_("Unlink") %}</button></form>{% endif %}
     </div>
   {% empty %}<p>{% translate "No linked activity visible." %}</p>{% endfor %}
-  {% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="tasks">{% include 'management/_form_fields.html' with form=task_form %}<button class="ui-button ui-button-primary">{% translate "Link activity" %}</button></form>{% endif %}
+  {% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="tasks">{% include 'management/_form_fields.html' with form=task_form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="link" label=_("Link activity") %}</button></form>{% endif %}
 </section>
 <section class="panel mb-4" aria-labelledby="execution-routines">
   <h2 id="execution-routines">{% translate "Routines" %}</h2>
@@ -41,17 +41,17 @@
           <dd>{{ item.occurrences.cancelled }}</dd>
         </div>
       </dl>
-      {% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="routines"><input type="hidden" name="target" value="{{ item.id }}"><input type="hidden" name="operation" value="remove"><button class="ui-button ui-button-small ui-button-secondary">{% translate "Unlink" %}</button></form>{% endif %}
+      {% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="routines"><input type="hidden" name="target" value="{{ item.id }}"><input type="hidden" name="operation" value="remove"><button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="unlink" label=_("Unlink") %}</button></form>{% endif %}
     </div>
   {% empty %}<p>{% translate "No linked routine visible." %}</p>{% endfor %}
-  {% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="routines">{% include 'management/_form_fields.html' with form=routine_form %}<button class="ui-button ui-button-primary">{% translate "Link routine" %}</button></form>{% endif %}
+  {% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="routines">{% include 'management/_form_fields.html' with form=routine_form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="link" label=_("Link routine") %}</button></form>{% endif %}
 </section>
 <section class="panel mb-4">
   <h2>{% translate "Context references" %}</h2>
   <p>{% translate "Approvals, authorizations and follow-up responsibilities do not represent execution." %}</p>
   {% for item in execution_context %}
   <div class="version-row">
-    {% module_link 'management:task-detail' %}<a href="{% url 'management:task-detail' item.id %}">{{ item.title }}</a>{% endmodule_link %}{% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="tasks"><input type="hidden" name="target" value="{{ item.id }}"><input type="hidden" name="operation" value="remove"><button class="ui-button ui-button-small ui-button-secondary">{% translate "Unlink" %}</button></form>{% endif %}
+    {% module_link 'management:task-detail' %}<a href="{% url 'management:task-detail' item.id %}">{{ item.title }}</a>{% endmodule_link %}{% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="tasks"><input type="hidden" name="target" value="{{ item.id }}"><input type="hidden" name="operation" value="remove"><button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="unlink" label=_("Unlink") %}</button></form>{% endif %}
   </div>
   {% empty %}
   <p>{% translate "No context references visible." %}</p>
@@ -61,6 +61,6 @@
 <section class="panel">
   <h2>{% translate "Execution from the previous action" %}</h2>
   <p>{% translate "Confirm each link to reuse. Reusing a routine preserves its calendar." %}</p>
-  {% for item in predecessor_execution.tasks %}<form method="post" class="version-row">{% csrf_token %}<input type="hidden" name="kind" value="tasks"><input type="hidden" name="target" value="{{ item.id }}"><span>{{ item.title }}</span><button class="ui-button ui-button-small ui-button-secondary">{% translate "Reuse link" %}</button></form>{% endfor %}
-  {% for item in predecessor_execution.routines %}<form method="post" class="version-row">{% csrf_token %}<input type="hidden" name="kind" value="routines"><input type="hidden" name="target" value="{{ item.id }}"><span>{{ item.title }}</span><button class="ui-button ui-button-small ui-button-secondary">{% translate "Reuse link" %}</button></form>{% endfor %}
+  {% for item in predecessor_execution.tasks %}<form method="post" class="version-row">{% csrf_token %}<input type="hidden" name="kind" value="tasks"><input type="hidden" name="target" value="{{ item.id }}"><span>{{ item.title }}</span><button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="undo" label=_("Reuse link") %}</button></form>{% endfor %}
+  {% for item in predecessor_execution.routines %}<form method="post" class="version-row">{% csrf_token %}<input type="hidden" name="kind" value="routines"><input type="hidden" name="target" value="{{ item.id }}"><span>{{ item.title }}</span><button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="undo" label=_("Reuse link") %}</button></form>{% endfor %}
 </section>{% endif %}

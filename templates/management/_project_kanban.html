@@ -55,7 +55,7 @@
             <div data-action-reason>
             <label class="ui-label" for="reason-{{ row.id }}">{% translate "Reason" %}</label><input class="ui-input mb-2" id="reason-{{ row.id }}" name="justification" placeholder="{% translate "Tell the reason, if required by the action" %}">
             </div>
-            <button class="ui-button ui-button-small ui-button-secondary" type="submit" data-action-submit>{% translate "Move to the end" %}</button>
+            <button class="ui-button ui-button-small ui-button-icon ui-button-secondary" type="submit" data-action-submit data-action-touch-label>{% include "_action_icon.html" with name="down" label=_("Move to the end") %}</button>
           </form>
         </details>{% endmodule_link %}
         {% endif %}
@@ -85,7 +85,7 @@
     </p>
     <label class="ui-label" for="move-dialog-reason">{% translate "Reason for moving" %}</label><textarea class="ui-input" id="move-dialog-reason" name="reason" required autofocus></textarea></div>
   <div class="ui-dialog-footer">
-    <button class="ui-button ui-button-primary" value="confirm">{% translate "Confirm move" %}</button><button class="ui-button ui-button-secondary" value="cancel" formnovalidate>{% translate "Cancel" %}</button>
+    <button class="ui-button ui-button-primary" value="confirm">{% include "_action_icon.html" with name="check" label=_("Confirm move") %}</button><button class="ui-button ui-button-secondary" value="cancel" formnovalidate>{% include "_action_icon.html" with name="back" label=_("Cancel") %}</button>
   </div>
   </form>
 </dialog>

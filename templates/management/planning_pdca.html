@@ -13,8 +13,8 @@
       <span class="ui-chip">{% blocktranslate with start=revision.start_date|date:"SHORT_DATE_FORMAT" end=revision.end_date|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</span>
     </div>
   </div>
-  <div class="page-header-actions">
-    {% module_link back_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% translate "Back to plan" %}</a>{% endmodule_link %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% module_link back_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to plan") %}</a>{% endmodule_link %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -23,9 +23,9 @@
 <section class="panel mb-4"><h2>{% translate "Planning commitments" %}</h2>
 {% if editable %}
 <div class="flex flex-wrap gap-2 mb-4">
-  {% module_link "management:planning-baseline-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-baseline-create' revision.pk %}{% endscope_link %}">{% translate "Create compliance baseline" %}</a>{% endmodule_link %}
+  {% module_link "management:planning-baseline-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-baseline-create' revision.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Create compliance baseline") %}</a>{% endmodule_link %}
   <div data-action-menu="{% translate "More commitment actions" %}">
-    {% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'commitment' revision.pk %}{% endscope_link %}">{% translate "Link baseline or continuity" %}</a>{% endmodule_link %}{% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'annex' revision.pk %}{% endscope_link %}">{% translate "Create theme attachment" %}</a>{% endmodule_link %}{% module_link "management:planning-authorization-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-authorization-request' revision.pk %}{% endscope_link %}">{% translate "Request urgent start" %}</a>{% endmodule_link %}
+    {% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'commitment' revision.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="link" label=_("Link baseline or continuity") %}</a>{% endmodule_link %}{% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'annex' revision.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Create theme attachment") %}</a>{% endmodule_link %}{% module_link "management:planning-authorization-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-authorization-request' revision.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="send" label=_("Request urgent start") %}</a>{% endmodule_link %}
   </div>
 </div>
 {% endif %}
@@ -66,11 +66,11 @@
 </section>
 <section class="panel mb-4">
   <h2>{% translate "Check" %}</h2>
-  <form method="get">{% scope_fields %}{% if request.GET.mine == "1" %}<input type="hidden" name="mine" value="1">{% endif %}<label for="period" class="ui-label">{% translate "Follow-up period" %}</label><select id="period" name="period" class="ui-select">{% for item in periods %}<option value="{{ item.pk }}"{% if item.pk == period.pk %} selected{% endif %}>{% blocktranslate with start=item.period_start|date:"SHORT_DATE_FORMAT" end=item.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %} · {{ item.state_label }}</option>{% endfor %}</select><button class="ui-button ui-button-secondary mt-2">{% translate "Open period" %}</button></form>
+  <form method="get">{% scope_fields %}{% if request.GET.mine == "1" %}<input type="hidden" name="mine" value="1">{% endif %}<label for="period" class="ui-label">{% translate "Follow-up period" %}</label><select id="period" name="period" class="ui-select">{% for item in periods %}<option value="{{ item.pk }}"{% if item.pk == period.pk %} selected{% endif %}>{% blocktranslate with start=item.period_start|date:"SHORT_DATE_FORMAT" end=item.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %} · {{ item.state_label }}</option>{% endfor %}</select><button class="ui-button ui-button-secondary mt-2">{% include "_action_icon.html" with name="play" label=_("Open period") %}</button></form>
 {% if period %}
 <p class="mt-4">{{ period.state_label }} · {% if period.state == 'APPROVED' %}{% translate "Results approved" %}{% else %}{% translate "Provisional results" %}{% endif %} · {% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' period.pk %}?{{ monitoring_query }}{% endscope_link %}">{% translate "Indicators, risks and closure" %}</a>{% endmodule_link %}
 </p>
-{% if can_monitor and period.state == 'OPEN' or can_monitor and period.state == 'RETURNED' %}{% module_link "management:planning-review-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-review-create' revision.pk period.pk %}{% endscope_link %}">{% translate "Analyze results and decide" %}</a>{% endmodule_link %}{% endif %}
+{% if can_monitor and period.state == 'OPEN' or can_monitor and period.state == 'RETURNED' %}{% module_link "management:planning-review-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-review-create' revision.pk period.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="search" label=_("Analyze results and decide") %}</a>{% endmodule_link %}{% endif %}
 {% for row in evidence %}
 <article class="version-row">
   <strong>{{ row.action_code }}</strong>{% for assessment in row.assessments %}

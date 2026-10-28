@@ -106,7 +106,7 @@
     <p>
       {% for code in snapshot.payload.controls %}<span class="ui-badge ui-tone-light me-1">{{ code }}</span>{% empty %}{% translate "Not provided." %}{% endfor %}
     </p>
-    {% endif %}{% if snapshot.payload.has_file %}<a class="ui-button ui-button-primary mt-4" href="{% url 'public:guiding-document-download' snapshot.slug %}" title="{% translate "Download official PDF" %}" aria-label="{% translate "Download official PDF" %}">{% include "_action_icon.html" with name="download" label=_("Download official PDF") %}</a>{% elif snapshot.payload.source_url %}<a class="ui-button ui-button-primary mt-4" href="{{ snapshot.payload.source_url }}" rel="noopener">{% translate "Access official source" %}</a>{% endif %}
+    {% endif %}{% if snapshot.payload.has_file %}<a class="ui-button ui-button-primary mt-4" href="{% url 'public:guiding-document-download' snapshot.slug %}" title="{% translate "Download official PDF" %}" aria-label="{% translate "Download official PDF" %}">{% include "_action_icon.html" with name="download" label=_("Download official PDF") %}</a>{% elif snapshot.payload.source_url %}<a class="ui-button ui-button-primary mt-4" href="{{ snapshot.payload.source_url }}" rel="noopener">{% include "_action_icon.html" with name="open" label=_("Access official source") %}</a>{% endif %}
   </div>
   <a class="ui-button ui-button-secondary mt-6" href="{% url 'public:guiding-documents' %}" title="{% translate "Back to guiding documents" %}" aria-label="{% translate "Back to guiding documents" %}">{% include "_action_icon.html" with name="back" label=_("Back to guiding documents") %}</a>
 </section>

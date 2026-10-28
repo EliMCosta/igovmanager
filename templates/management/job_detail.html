@@ -13,7 +13,7 @@
         <span class="ui-chip">{{ job.pk }}</span>
       </div>
     </div>
-    <div class="page-header-actions">
+    <div class="page-header-actions" data-action-overflow data-action-limit="3">
       {% module_link "management:job-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:job-list' %}{% endscope_link %}" title="{% translate "Back to the queue" %}" aria-label="{% translate "Back to the queue" %}">{% include "_action_icon.html" with name="back" label=_("Back to the queue") %}</a>{% endmodule_link %}
     </div>
   </header>
@@ -72,8 +72,8 @@
   </div>
   {% if can_retry %}
   <details class="panel mt-4 sensitive-action">
-    <summary class="ui-button ui-button-destructive">{% translate "Repeat job" %}</summary>
-    {% module_link "management:job-retry" hide %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'management:job-retry' job.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="job-retry-reason">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label><textarea class="ui-input" id="job-retry-reason" name="reason" rows="3" required></textarea><button class="ui-button ui-button-danger mt-4" data-confirm="{% translate "Do you confirm a new attempt on this job?" %}">{% translate "Confirm new attempt" %}</button></form>{% endmodule_link %}
+    <summary class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="refresh" label=_("Repeat job") %}</summary>
+    {% module_link "management:job-retry" hide %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'management:job-retry' job.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="job-retry-reason">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label><textarea class="ui-input" id="job-retry-reason" name="reason" rows="3" required></textarea><button class="ui-button ui-button-danger mt-4" data-confirm="{% translate "Do you confirm a new attempt on this job?" %}">{% include "_action_icon.html" with name="check" label=_("Confirm new attempt") %}</button></form>{% endmodule_link %}
   </details>
   {% endif %}
 </div>

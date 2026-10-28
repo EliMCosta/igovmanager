@@ -19,7 +19,7 @@
   <label class="ui-label" for="issued-key">{% translate "Key" %}</label>
   <div class="flex gap-2">
     <input class="ui-input font-mono" id="issued-key" value="{{ raw }}" readonly autocomplete="off" spellcheck="false">
-    <button class="ui-button ui-button-primary" type="button" data-copy="issued-key">{% translate "Copy" %}</button>
+    <button class="ui-button ui-button-primary" type="button" data-copy="issued-key">{% include "_action_icon.html" with name="copy" label=_("Copy") %}</button>
   </div>
   <p class="text-sm text-muted mt-2">{% if token.allow_write %}{% translate "Access: read and change." %}{% else %}{% translate "Access: read only." %}{% endif %} {% translate "Key id" %}: <code>{{ token.key_id }}</code></p>
 </section>
@@ -31,17 +31,17 @@
   <label class="ui-label" for="claude-command">{% translate "Claude Code" %}</label>
   <div class="flex gap-2 mb-4">
     <input class="ui-input font-mono" id="claude-command" value="{{ claude_command }}" readonly>
-    <button class="ui-button ui-button-secondary" type="button" data-copy="claude-command">{% translate "Copy" %}</button>
+    <button class="ui-button ui-button-secondary" type="button" data-copy="claude-command">{% include "_action_icon.html" with name="copy" label=_("Copy") %}</button>
   </div>
   <p class="ui-label" id="client-config-label">{% translate "Other MCP clients (JSON configuration)" %}</p>
   <pre class="payload-preview compact-json" id="client-config" aria-labelledby="client-config-label" tabindex="0">{{ client_config }}</pre>
-  <button class="ui-button ui-button-secondary mt-2" type="button" data-copy="client-config">{% translate "Copy configuration" %}</button>
+  <button class="ui-button ui-button-secondary mt-2" type="button" data-copy="client-config">{% include "_action_icon.html" with name="copy" label=_("Copy configuration") %}</button>
   {% else %}
   <p>{% blocktranslate %}Send the key in the <code>Authorization: Bearer</code> header of every request to {{ api_url }}. The account's roles decide what it can see and do.{% endblocktranslate %}</p>
   <label class="ui-label" for="curl-command">{% translate "Test from a terminal" %}</label>
   <div class="flex gap-2">
     <input class="ui-input font-mono" id="curl-command" value="{{ curl_command }}" readonly>
-    <button class="ui-button ui-button-secondary" type="button" data-copy="curl-command">{% translate "Copy" %}</button>
+    <button class="ui-button ui-button-secondary" type="button" data-copy="curl-command">{% include "_action_icon.html" with name="copy" label=_("Copy") %}</button>
   </div>
   {% endif %}
 </section>

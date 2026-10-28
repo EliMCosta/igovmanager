@@ -25,7 +25,7 @@
   </td>
   {% if can_assign_members %}
   <td>
-    {% if row.membership and row.user.pk != project.manager_id %}{% module_link "management:project-member-remove" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-member-remove' project.pk row.membership.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" type="submit" data-confirm="{% translate "Remove this person from the project team?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}
+    {% if row.membership and row.user.pk != project.manager_id %}{% module_link "management:project-member-remove" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-member-remove' project.pk row.membership.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" type="submit" data-confirm="{% translate "Remove this person from the project team?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endmodule_link %}{% endif %}
   </td>
   {% endif %}
 </tr>

@@ -9,9 +9,9 @@
     <h1 id="management-integration-list-heading">{% translate "GLPI integrations" %}</h1>
     <p class="page-header-description">{% translate "Versioned connections, synchronization monitoring and conflicts without silent overwriting." %}</p>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% module_link "management:job-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:job-list' %}?q=glpi.{% endscope_link %}">{% translate "Processing queue" %}</a>{% endmodule_link %}
-    {% if 'settings.integrations.create' in global_capabilities %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:integration-create' %}{% endscope_link %}">{% translate "New connection" %}</a>{% endif %}
+    {% if 'settings.integrations.create' in global_capabilities %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:integration-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New connection") %}</a>{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -49,7 +49,7 @@
     {% endif %}
     {% if 'settings.integrations.execute' in global_capabilities %}
     <div class="flex gap-2 flex-wrap" data-action-menu="{% translate "Connection actions:" %} {{ item.name }}">
-      <form method="post" action="{% scope_link %}{% url 'management:integration-test' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" data-confirm="{% translate "Test authentication and reading in GLPI now?" %}">{% translate "Test connection" %}</button></form><form method="post" action="{% scope_link %}{% url 'management:integration-sync' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" {% if not item.enabled %}disabled{% endif %}>{% translate "Synchronize now" %}</button></form>
+      <form method="post" action="{% scope_link %}{% url 'management:integration-test' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" data-confirm="{% translate "Test authentication and reading in GLPI now?" %}">{% include "_action_icon.html" with name="search" label=_("Test connection") %}</button></form><form method="post" action="{% scope_link %}{% url 'management:integration-sync' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" {% if not item.enabled %}disabled{% endif %}>{% include "_action_icon.html" with name="refresh" label=_("Synchronize now") %}</button></form>
     </div>
     {% endif %}
     {% if item.direction == 'READ_ONLY' %}

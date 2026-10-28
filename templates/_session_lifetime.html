@@ -11,7 +11,12 @@
       <span data-session-absolute hidden>{% translate "The eight-hour session limit is approaching. Save your changes and sign in again." %}</span>
       <span data-session-expired hidden>{% translate "Your session expired. Your work remains in this tab. Sign in again in another tab using the same account, then check your session here." %}</span>
     </p>
-    <p data-session-error role="status" hidden>{% translate "Unable to confirm your session. Check your connection and try again." %}</p>
+    <div role="status" aria-atomic="true">
+      <p data-session-checking hidden>{% translate "Checking your session…" %}</p>
+      <p data-session-signed-out hidden>{% translate "Your session is still expired. Sign in in another tab using the same account, then try again here." %}</p>
+      <p data-session-confirmed hidden>{% translate "Your session is active." %}</p>
+      <p data-session-error hidden>{% translate "Unable to confirm your session. Check your connection and try again." %}</p>
+    </div>
     <p data-session-account role="alert" hidden>{% translate "A different account is signed in. Sign in with the original account to continue editing here." %}</p>
   </div>
   <div class="ui-dialog-footer">

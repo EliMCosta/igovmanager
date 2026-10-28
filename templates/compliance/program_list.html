@@ -9,8 +9,8 @@
     <h1 id="compliance-program-list-heading">{% translate "Programs and baselines" %}</h1>
     <p class="page-header-description">{% translate "Organizational and unit scope, fixed to immutable revisions." %}</p>
   </div>
-  <div class="page-header-actions">
-    {% if can_manage %}{% module_link "compliance:program-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:program-create' %}{% endscope_link %}">{% translate "New program" %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if can_manage %}{% module_link "compliance:program-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:program-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New program") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

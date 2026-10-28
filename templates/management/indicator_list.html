@@ -9,8 +9,8 @@
     <h1 id="indicator-list-heading">{% translate "Indicators and SLAs" %}</h1>
     <p class="page-header-description">{% translate "Operational, tactical and strategic indicators, including contract SLAs, in a single canonical record." %}</p>
   </div>
-  <div class="page-header-actions">
-    {% if 'governance.indicators.create' in capabilities %}{% module_link "management:indicator-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:indicator-create' %}{% endscope_link %}">{% translate "New indicator" %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if 'governance.indicators.create' in capabilities %}{% module_link "management:indicator-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:indicator-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New indicator") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

@@ -198,7 +198,7 @@
     </div>
     {% endfor %}
     <p class="text-sm text-muted md:col-span-3" id="target-hint">{% translate "Leave a field empty for no target." %}</p>
-    <div class="md:col-span-3"><button class="ui-button ui-button-secondary">{% translate "Save targets" %}</button></div>
+    <div class="md:col-span-3"><button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="save" label=_("Save targets") %}</button></div>
   </form>
   {% else %}
   <dl class="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -274,7 +274,7 @@
       <div>
         <label class="block text-sm" for="measure-{{ indicator.pk }}">{% translate "Operational measure" %}</label><select class="ui-select" id="measure-{{ indicator.pk }}" name="measure"><option value="">{% translate "None" %}</option>{% for value, label in measure_choices %}<option value="{{ value }}"{% if row.source and row.source.measure == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
       </div>
-      <button class="ui-button ui-button-secondary">{% translate "Save link" %}</button></form>{% endif %}
+      <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="save" label=_("Save link") %}</button></form>{% endif %}
       {% if row.source and row.can_measure %}<form method="post" action="{% url 'management:process-monitoring-measurement-prepare' key %}" class="flex flex-wrap items-end gap-2">{% csrf_token %}<input type="hidden" name="indicator" value="{{ indicator.pk }}">
       <div>
         <label class="block text-sm" for="prepare-start-{{ indicator.pk }}">{% translate "From" %}</label><input class="ui-input" type="date" id="prepare-start-{{ indicator.pk }}" name="start" value="{{ default_period.0|date:'Y-m-d' }}" required>
@@ -282,7 +282,7 @@
       <div>
         <label class="block text-sm" for="prepare-end-{{ indicator.pk }}">{% translate "To" %}</label><input class="ui-input" type="date" id="prepare-end-{{ indicator.pk }}" name="end" value="{{ default_period.1|date:'Y-m-d' }}" required>
       </div>
-      <button class="ui-button ui-button-primary">{% translate "Prepare draft measurement" %}</button></form>{% endif %}
+      <button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="open" label=_("Prepare draft measurement") %}</button></form>{% endif %}
     </div>
   </article>{% endwith %}
   {% endfor %}
@@ -298,7 +298,7 @@
   <h2 id="diagram-heading">{% translate "Where executions are waiting" %}</h2>
   {% if entry.url %}<p class="text-sm text-muted">{% translate "The version in force, as the platform executes it. Badges show the instances waiting in each activity." %}</p>{% else %}<p class="text-sm text-muted">{% blocktranslate with version=definition.catalog_version %}Catalog {{ version }}. Only activities whose events are validated against this diagram carry badges; the diagram documents the process and does not control it.{% endblocktranslate %}</p>{% endif %}
   <div class="flex flex-wrap gap-2 my-4">
-    <button class="ui-button ui-button-secondary" type="button" data-bpm-fit>{% translate "Fit diagram" %}</button><button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="1.25">{% translate "Zoom in" %}</button><button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="0.8">{% translate "Zoom out" %}</button>
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-fit>{% include "_action_icon.html" with name="fullscreen" label=_("Fit diagram") %}</button><button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="1.25">{% include "_action_icon.html" with name="zoom_in" label=_("Zoom in") %}</button><button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="0.8">{% include "_action_icon.html" with name="zoom_out" label=_("Zoom out") %}</button>
   </div>
   <p role="status" aria-live="polite" data-bpm-status>{% translate "Loading diagram…" %}</p>
   <noscript><p>{% translate "The queue table above has the same figures without JavaScript." %}</p></noscript>

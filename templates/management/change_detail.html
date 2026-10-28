@@ -14,11 +14,11 @@
       <span class="ui-chip">{{ change.unit }}</span>
     </div>
   </div>
-  <div class="page-header-actions">
-    {% if topology_return %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ topology_return }}{% endscope_link %}">{% translate "Back to topology" %}</a>{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if topology_return %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ topology_return }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to topology") %}</a>{% endif %}
     {% if workflow.can_submit %}
       <details class="workflow-action">
-        <summary class="ui-button ui-button-primary">{% if authorization_issues %}{% translate "Resubmit for decision" %}{% else %}{% translate "Submit for decision" %}{% endif %}</summary>
+        <summary class="ui-button ui-button-primary">{% action_icon "send" %}<span data-action-label>{% if authorization_issues %}{% translate "Resubmit for decision" %}{% else %}{% translate "Submit for decision" %}{% endif %}</span></summary>
         {% module_link "management:change-assess" hide %}<form method="post" action="{% scope_link %}{% url 'management:change-assess' change.pk %}{% endscope_link %}" class="workflow-popover">
           {% csrf_token %}
           {% if change.operational_class != "STANDARD" %}<label class="ui-label">{% if board %}{% blocktranslate with board=board.name %}Member of {{ board }} who records the deliberation{% endblocktranslate %}{% else %}{% translate "Responsible for the decision" %}{% endif %}
@@ -27,23 +27,23 @@
               {% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}"{% if reviewer.pk == workflow.preselected_reviewer_id %} selected{% endif %}>{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}
             </select>
           </label>{% else %}<p>{{ change.policy }}</p>{% endif %}
-          <button class="ui-button ui-button-primary">{% translate "Assess impact and send" %}</button>
+          <button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="search" label=_("Assess impact and send") %}</button>
         </form>{% endmodule_link %}
       </details>
     {% endif %}
     {% if can_withdraw %}
       <details class="workflow-action">
-        <summary class="ui-button ui-button-secondary">{% translate "Withdraw change" %}</summary>
+        <summary class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="delete" label=_("Withdraw change") %}</summary>
         {% module_link "management:change-close" hide %}<form method="post" action="{% scope_link %}{% url 'management:change-close' change.pk 'cancelled' %}{% endscope_link %}" class="workflow-popover">
           {% csrf_token %}
           <label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="notes" rows="3" minlength="3" required></textarea></label>
-          <button class="ui-button ui-button-destructive">{% translate "Confirm withdrawal" %}</button>
+          <button class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="delete" label=_("Confirm withdrawal") %}</button>
         </form>{% endmodule_link %}
       </details>
     {% endif %}
-    {% if can_duplicate %}{% module_link "management:change-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:change-create' %}?copy={{ change.pk }}{% endscope_link %}">{% translate "Duplicate as new draft" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_duplicate %}{% module_link "management:change-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:change-create' %}?copy={{ change.pk }}{% endscope_link %}">{% include "_action_icon.html" with name="copy" label=_("Duplicate as new draft") %}</a>{% endmodule_link %}{% endif %}
     {% if workflow.is_in_review and workflow.reviewer %}<span class="workflow-assignee">{% blocktranslate with person=workflow.reviewer|person_label %}Waiting for {{ person }}{% endblocktranslate %}</span>{% endif %}
-    {% if change.glpi_url %}{% module_link change.glpi_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ change.glpi_url }}{% endscope_link %}" rel="noopener">{% translate "Open in GLPI" %}</a>{% endmodule_link %}{% endif %}
+    {% if change.glpi_url %}{% module_link change.glpi_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ change.glpi_url }}{% endscope_link %}" rel="noopener">{% include "_action_icon.html" with name="open" label=_("Open in GLPI") %}</a>{% endmodule_link %}{% endif %}
     {% if workflow.can_edit %}{% module_link "management:change-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:change-edit' change.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
@@ -206,16 +206,16 @@
           <label class="ui-label field-label-help" for="decision-notes" tabindex="0" title="{% translate "Explain the reasons and criteria for approving or rejecting the change." %}">{% translate "Reason" %}</label>
           <textarea class="ui-input mb-4" id="decision-notes" name="notes" rows="3" required></textarea>
           <div class="flex gap-2 flex-wrap">
-            <button class="ui-button ui-button-primary" formaction="{% url 'management:change-decide' change.pk 'approve' %}" data-confirm="{% translate "Do you confirm the approval of this change?" %}">{% translate "Approve" %}</button>
-            <button class="ui-button ui-button-destructive" formaction="{% url 'management:change-decide' change.pk 'reject' %}" data-confirm="{% translate "Do you confirm the rejection of this change?" %}">{% translate "Reject" %}</button>
+            <button class="ui-button ui-button-success" formaction="{% url 'management:change-decide' change.pk 'approve' %}" data-confirm="{% translate "Do you confirm the approval of this change?" %}" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Approve") %}</button>
+            <button class="ui-button ui-button-destructive" formaction="{% url 'management:change-decide' change.pk 'reject' %}" data-confirm="{% translate "Do you confirm the rejection of this change?" %}">{% include "_action_icon.html" with name="reject" label=_("Reject") %}</button>
           </div>
         </form>
         <details class="workflow-action mt-4">
-          <summary class="ui-button ui-button-secondary">{% translate "Return for correction" %}</summary>
+          <summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="back" label=_("Return for correction") %}</summary>
           {% module_link "management:change-return" hide %}<form method="post" action="{% scope_link %}{% url 'management:change-return' change.pk %}{% endscope_link %}" class="workflow-popover">
             {% csrf_token %}
             <label class="ui-label">{% translate "Reason for return" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label>
-            <button class="ui-button ui-button-secondary">{% translate "Confirm return" %}</button>
+            <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Confirm return") %}</button>
           </form>{% endmodule_link %}
         </details>
       </section>
@@ -233,7 +233,7 @@
             <label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="2" minlength="3" required></textarea></label>
           </div>
           <div class="col-span-12 lg:col-span-2">
-            <button class="ui-button ui-button-secondary">{% translate "Reassign" %}</button>
+            <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="assign" label=_("Reassign") %}</button>
           </div>
         </form>{% endmodule_link %}
       </section>
@@ -256,7 +256,7 @@
         {% if window_pending %}<p class="ui-hint" id="change-window-pending">{% translate "The window has not started yet; record the result after the planned start." %}</p>{% endif %}
         {% if stages_pending %}<p class="ui-hint" id="change-stages-pending">{% translate "The change closes by itself when its mandatory release stages are accepted." %}</p>{% endif %}
         <form method="post">{% csrf_token %}<label class="ui-label" for="implementation-notes">{% translate "Result of implementation or justification of cancellation/replanning" %}</label><textarea class="ui-input mb-4" id="implementation-notes" name="notes" rows="3" required></textarea><div class="flex gap-2 flex-wrap">
-          <button class="ui-button ui-button-primary" formaction="{% url 'management:change-close' change.pk 'implemented' %}"{% if planning_gate %} disabled aria-describedby="planning-gate"{% elif window_pending %} disabled aria-describedby="change-window-pending"{% elif stages_pending %} disabled aria-describedby="change-stages-pending"{% endif %} data-confirm="{% translate "Do you confirm the conclusion of the change?" %}">{% translate "Completed" %}</button><button class="ui-button ui-button-destructive" formaction="{% url 'management:change-close' change.pk 'failed' %}"{% if window_pending %} disabled aria-describedby="change-window-pending"{% endif %} data-confirm="{% translate "Do you confirm the failure log of the change?" %}">{% translate "Failed" %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:change-close' change.pk 'cancelled' %}" data-confirm="{% translate "Do you confirm the cancellation of this change?" %}">{% translate "Cancel change" %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:change-close' change.pk 'replan' %}" data-confirm="{% translate "The change returns to editing and will need a new assessment and approval. Continue?" %}">{% translate "Replan" %}</button>
+          <button class="ui-button ui-button-primary" formaction="{% url 'management:change-close' change.pk 'implemented' %}"{% if planning_gate %} disabled aria-describedby="planning-gate"{% elif window_pending %} disabled aria-describedby="change-window-pending"{% elif stages_pending %} disabled aria-describedby="change-stages-pending"{% endif %} data-confirm="{% translate "Do you confirm the conclusion of the change?" %}">{% include "_action_icon.html" with name="check" label=_("Completed") %}</button><button class="ui-button ui-button-destructive" formaction="{% url 'management:change-close' change.pk 'failed' %}"{% if window_pending %} disabled aria-describedby="change-window-pending"{% endif %} data-confirm="{% translate "Do you confirm the failure log of the change?" %}">{% include "_action_icon.html" with name="warning" label=_("Failed") %}</button><button class="ui-button ui-button-destructive" formaction="{% url 'management:change-close' change.pk 'cancelled' %}" data-confirm="{% translate "Do you confirm the cancellation of this change?" %}">{% include "_action_icon.html" with name="delete" label=_("Cancel change") %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:change-close' change.pk 'replan' %}" data-confirm="{% translate "The change returns to editing and will need a new assessment and approval. Continue?" %}">{% include "_action_icon.html" with name="edit" label=_("Replan") %}</button>
         </div>
         </form>
       </section>

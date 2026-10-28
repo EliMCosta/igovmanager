@@ -7,8 +7,8 @@
     <span class="page-header-eyebrow">{% translate "Portfolio" %}</span>
     <h1 id="management-portfolio-list-heading">{{ title }}</h1>
   </div>
-  <div class="page-header-actions">
-    {% if can_create %}{% module_link create_route hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ create_url }}{% endscope_link %}">{{ create_label }}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if can_create %}{% module_link create_route hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ create_url }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=create_label %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

@@ -8,7 +8,7 @@
     <h1>{{ managed_user.get_full_name|default:managed_user.username }}</h1>
     <div class="detail-header-meta"><span class="ui-chip">{{ managed_user.username }}</span><span class="ui-chip">{{ managed_user.email|default:_("No email") }}</span></div>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% if can_edit_user and not managed_user.is_superuser %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:responsible-edit' managed_user.pk %}{% endscope_link %}" title="{% translate "Edit user" %}" aria-label="{% translate "Edit user" %}">{% include "_action_icon.html" with name="edit" label=_("Edit user") %}</a>{% endif %}
   </div>
 </header>

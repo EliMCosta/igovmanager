@@ -9,7 +9,10 @@ from core.models import Role
 
 @pytest.mark.browser
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.parametrize("browser_engine", ["chromium", "firefox"])
+@pytest.mark.parametrize(
+    "browser_engine",
+    [pytest.param("chromium", marks=pytest.mark.locale("pt-br")), "firefox"],
+)
 def test_session_warning_expiry_and_editing_recovery(
     client, user_factory, unit, live_server, settings, tmp_path, browser_engine
 ):

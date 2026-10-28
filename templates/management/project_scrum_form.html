@@ -11,7 +11,7 @@
 <p role="alert">{{ error }}</p>
 <a href="{% scope_link %}{{ return_url }}{% endscope_link %}">{% translate "Backlog" %}</a>
 {% else %}<h2>{% if tab == 'backlog' %}{% translate "Backlog item" %}{% else %}{% translate "Sprint" %}{% endif %}</h2>
-<form method="post">{% csrf_token %}{% include "management/_form_fields.html" %}<button class="ui-button ui-button-primary" type="submit">{% translate "Save" %}</button> <a href="{% scope_link %}{% url 'management:project-workspace' project.pk tab %}{% endscope_link %}">{% translate "Back" %}</a></form>{% endif %}
+<form method="post">{% csrf_token %}{% include "management/_form_fields.html" %}<button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="save" label=_("Save") %}</button> <a href="{% scope_link %}{% url 'management:project-workspace' project.pk tab %}{% endscope_link %}">{% translate "Back" %}</a></form>{% endif %}
 </section>
 {% endblock %}
 

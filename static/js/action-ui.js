@@ -12,17 +12,23 @@
     });
   };
   function initializeTooltips(root) {
-    within(root, '.ui-button-icon[title], [data-action-tooltip], [data-ui-tooltip]').forEach(trigger => {
+    within(root, '.ui-button-icon, [data-action-tooltip], [data-ui-tooltip]').forEach(trigger => {
       if (tips.has(trigger)) return;
-      const label = trigger.getAttribute('title') || trigger.getAttribute('aria-label');
+      const label = trigger.getAttribute('title') || trigger.getAttribute('aria-label') || trigger.querySelector('[data-action-label]')?.textContent.trim();
       if (!label) return;
       trigger.removeAttribute('title');
       const tip = document.createElement('div');
       tip.className = 'ui-tooltip'; tip.id = `ui-tooltip-${++sequence}`;
       tip.setAttribute('role', 'tooltip'); tip.setAttribute('popover', 'manual'); tip.textContent = label;
+      // Icon tooltips usually repeat the accessible name. Exposing that same
+      // text as a description makes screen readers announce it twice.
+      const accessibleName = trigger.getAttribute('aria-label') || trigger.querySelector('[data-action-label]')?.textContent.trim() || trigger.textContent.trim();
+      const normalizedName = accessibleName.replace(/\s+/g, ' ').trim();
+      const repeatsName = normalizedName.includes(label.replace(/\s+/g, ' ').trim());
+      if (repeatsName) tip.setAttribute('aria-hidden', 'true');
       const previousDescription = trigger.getAttribute('aria-describedby');
       const controller = new AbortController();
-      const record = { tip, controller, stop: null, hideTimer: null };
+      const record = { tip, controller, stop: null, hideTimer: null, repeatsName };
       const hide = () => {
         clearTimeout(record.hideTimer);
         record.stop?.(); record.stop = null;
@@ -35,10 +41,10 @@
         clearTimeout(record.hideTimer);
         if (trigger.getAttribute('aria-expanded') === 'true' || tip.isConnected) return;
         (trigger.closest('dialog, [data-project-viewport]') || document.body).append(tip);
-        trigger.setAttribute('aria-describedby', [previousDescription, tip.id].filter(Boolean).join(' '));
+        if (!record.repeatsName) trigger.setAttribute('aria-describedby', [previousDescription, tip.id].filter(Boolean).join(' '));
         tip.showPopover(); record.stop = floating(trigger, tip, 'top');
       };
-      record.hide = hide;
+      record.hide = hide; record.show = show;
       for (const event of ['mouseenter', 'focus']) trigger.addEventListener(event, show, { signal: controller.signal });
       const leave = () => {
         record.hideTimer = setTimeout(() => {
@@ -58,15 +64,36 @@
     button.setAttribute('aria-label', label);
     const span = button.querySelector('[data-action-label]');
     if (span) span.textContent = label;
-    if (tips.has(button)) tips.get(button).tip.textContent = label;
+    if (tips.has(button)) {
+      const record = tips.get(button);
+      const wasVisible = record.tip.isConnected;
+      record.hide(); record.repeatsName = true;
+      record.tip.textContent = label; record.tip.setAttribute('aria-hidden', 'true');
+      if (wasVisible) record.show();
+    }
     else if (button.classList.contains('ui-button-icon')) button.title = label;
   }
   function setIcon(button, name, label) {
     const template = document.querySelector(`template[data-action-icon="${name}"]`);
     if (!template) throw new Error(interpolate(gettext('Unregistered action icon: %(value0)s'), {value0: name}, true));
     button.replaceChildren(template.content.cloneNode(true));
-    button.classList.toggle('ui-button-icon', ['close', 'fullscreen', 'exit_fullscreen'].includes(name));
+    // Presentation belongs to the caller, not to the chosen glyph.
+    if (name === 'close' && !button.classList.contains('ui-menu-item')) button.classList.add('ui-button-icon');
     updateLabel(button, label); initializeTooltips(button);
+  }
+  function overflowActions(group) {
+    if (group.dataset.actionMenuReady) return;
+    group.setAttribute('data-action-menu-scope', '');
+    const actions = [...group.children].filter(item => item.matches('a.ui-button, button.ui-button, form, details.workflow-action, .ui-menu'));
+    const limit = Number(group.dataset.actionLimit || 3);
+    if (actions.length <= limit) return;
+    // Templates explicitly opt in. Workflow steps and existing submenus stay direct.
+    const keep = new Set(actions.filter(item => item.matches('[data-action-keep], .ui-menu') || item.querySelector('[data-action-keep]')
+      || (item.matches('form') && item.querySelector('input:not([type=hidden]), select, textarea'))));
+    const primary = actions.find(item => item.matches('.ui-button-primary') || item.querySelector('.ui-button-primary'));
+    if (primary) keep.add(primary);
+    for (const item of actions) if (keep.size < limit && !item.hasAttribute('data-secondary-action')) keep.add(item);
+    for (const item of actions) if (!keep.has(item)) item.setAttribute('data-secondary-action', '');
   }
   function attachMenu(trigger, popup) {
     if (menus.has(trigger)) return;
@@ -123,19 +150,23 @@
     if (group.dataset.actionMenuReady) return;
     group.dataset.actionMenuReady = 'true';
     // The template explicitly marks secondary actions; an unscoped group declares all its children secondary.
-    const items = [...group.querySelectorAll(group.hasAttribute('data-action-menu-scope') ? '[data-secondary-action]' : ':scope > a, :scope > form, :scope > details')];
+    const items = [...group.querySelectorAll(group.hasAttribute('data-action-menu-scope') ? ':scope > [data-secondary-action]' : ':scope > a, :scope > button, :scope > form, :scope > details')];
     if (!items.length) { if (!group.hasAttribute('data-action-menu-scope')) group.hidden = true; return; }
     const wrapper = document.createElement('div'); wrapper.className = 'ui-menu action-menu';
     const trigger = document.createElement('button'); trigger.type = 'button'; trigger.className = 'ui-button ui-button-secondary';
     const label = group.dataset.actionMenu || gettext('More actions');
-    trigger.textContent = label; trigger.setAttribute('aria-label', label);
+    setIcon(trigger, 'more', label);
+    if (group.hasAttribute('data-action-row')) trigger.classList.add('ui-button-icon');
     const popup = document.createElement('div'); popup.className = 'ui-menu-popup action-menu-popup';
     wrapper.append(trigger, popup); group.append(wrapper);
     const panels = document.createElement('div'); panels.className = 'action-panels'; group.after(panels);
     const record = attachMenu(trigger, popup);
+    const destructive = item => item.hasAttribute('data-destructive') || item.matches('.ui-button-destructive, .ui-button-danger') || !!item.querySelector('.ui-button-destructive, .ui-button-danger');
+    const ordered = [...items.filter(item => !destructive(item)), ...items.filter(destructive)];
     let divided = false;
-    items.forEach(item => {
-      if (item.hasAttribute('data-destructive') && !divided) {
+    ordered.forEach(item => {
+      const isDestructive = destructive(item);
+      if (isDestructive && !divided) {
         if (popup.children.length) { const separator = document.createElement('hr'); separator.className = 'ui-menu-divider'; popup.append(separator); }
         divided = true;
       }
@@ -143,13 +174,14 @@
       if (item.tagName === 'DETAILS') {
         const summary = item.querySelector(':scope > summary');
         const text = summary.textContent.trim();
-        control = document.createElement('button'); control.type = 'button'; control.textContent = text;
+        control = document.createElement('button'); control.type = 'button';
+        control.append(...[...summary.childNodes].map(node => node.cloneNode(true)));
         item.id ||= `action-panel-${++sequence}`;
         control.setAttribute('aria-controls', item.id); control.setAttribute('aria-expanded', 'false');
         summary.hidden = true; item.classList.add('action-panel'); item.hidden = true;
         item.setAttribute('role', 'region'); item.setAttribute('aria-label', text);
         const heading = document.createElement('h3'); heading.className = 'text-base'; heading.textContent = text; summary.after(heading);
-        const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'ui-button ui-button-secondary mt-2'; cancel.textContent = gettext('Cancel');
+        const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'ui-button ui-button-secondary mt-2'; setIcon(cancel, 'back', gettext('Cancel'));
         const closePanel = () => { item.open = false; item.hidden = true; control.setAttribute('aria-expanded', 'false'); };
         cancel.addEventListener('click', () => { closePanel(); trigger.focus(); });
         item.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closePanel(); trigger.focus(); } });
@@ -165,12 +197,14 @@
       if (control) {
         [...control.classList].filter(name => name.startsWith('ui-button')).forEach(name => control.classList.remove(name));
         control.classList.add('ui-menu-item');
-        if (item.hasAttribute('data-destructive')) control.classList.add('text-danger');
+        if (isDestructive) control.classList.add('text-danger');
       }
     });
     if (!panels.children.length) panels.remove();
   }
   function initialize(root = document) {
+    within(root, '[data-action-overflow]').forEach(overflowActions);
+    within(root, '[data-action-overflow]').forEach(enhanceMenu);
     within(root, '[data-action-menu], [data-action-menu-scope]').forEach(enhanceMenu);
     within(root, '[data-menu-toggle]').forEach(trigger => attachMenu(trigger, document.getElementById(trigger.getAttribute('aria-controls'))));
     initializeTooltips(root);

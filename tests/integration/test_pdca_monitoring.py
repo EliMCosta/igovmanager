@@ -13,6 +13,7 @@ from governance.services import pdca
 from tests.support import compliance as compliance_cases
 from tests.support import planning_workspace as planning_cases
 from tests.support.client import institutional_url, without_analysis_html
+from tests.support.frontend import has_control
 from tests.support.pdca import _dashboard_authorization as _dashboard_authorization
 from tests.support.pdca import _executive_metrics as _executive_metrics
 from tests.support.pdca import approve as approve
@@ -703,7 +704,8 @@ def test_monitoring_period_closes_only_after_it_ends(planning_case, catalog_fact
         submit_monitoring_period(period, manager, approver)
     client.force_login(manager)
     html = client.get(reverse("management:planning-monitoring-detail", args=[period.pk])).content.decode()
-    assert "disabled>Close period and submit" in html and "can only be closed after it ends" in html
+    assert has_control(html, "Close period and submit", tag="button", disabled=None)
+    assert "can only be closed after it ends" in html
     future = revision.monitoring_periods.filter(period_start__gt=today).first()
     assert future.is_future and not revision.monitoring_periods.get(pk=period.pk).is_future
     # The PDCA selector names a period not started yet as the monitoring tab does (PLAN2-03).

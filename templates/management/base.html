@@ -174,7 +174,7 @@
             <span class="ui-spinner" aria-hidden="true"></span> {% translate "Loading" %}…</p>
         </div>
         <div class="ui-dialog-footer notification-drawer-footer">
-          <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}">{% translate "View all notifications" %}</a>
+          <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("View all notifications") %}</a>
         </div>
       </dialog>
 
@@ -188,7 +188,7 @@
         {% if request.grc_journey %}
         <nav class="ui-alert ui-alert-info flex flex-wrap items-center gap-2" aria-label="{% translate 'Risk planning journey' %}">
           <span>{% blocktranslate with code=request.grc_journey.code %}Planning for risk {{ code }}{% endblocktranslate %}</span>
-          {% module_link "management:risk-detail" %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ request.grc_journey.url }}{% endscope_link %}">{% translate "Return to risk and check pending items" %}</a>{% endmodule_link %}
+          {% module_link "management:risk-detail" %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ request.grc_journey.url }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Return to risk and check pending items") %}</a>{% endmodule_link %}
         </nav>
         {% endif %}
         {# Lists render the coverage tabs in their toolbar, below the page header. #}
@@ -207,19 +207,7 @@
   <script src="{% static 'vendor/floating-ui.core.min.js' %}"></script>
   <script src="{% static 'vendor/floating-ui.dom.min.js' %}"></script>
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
-  <template data-action-icon="more">
-    {% include "_action_icon.html" with name="more" label=_("More actions") %}
-  </template>
-  <template data-action-icon="download">
-    {% include "_action_icon.html" with name="download" label=_("Export") %}
-  </template>
-  <template data-action-icon="close">{% include "_action_icon.html" with name="clear" label=_("Close") %}</template>
-  <template data-action-icon="fullscreen">
-    {% include "_action_icon.html" with name="fullscreen" label=_("Full screen") %}
-  </template>
-  <template data-action-icon="exit_fullscreen">
-    {% include "_action_icon.html" with name="exit_fullscreen" label=_("Back to project") %}
-  </template>
+  {% include "_action_icon_templates.html" %}
   <script src="{% static 'js/action-ui.js' %}"></script>
   <script src="{% static 'js/dialog.js' %}"></script>
   <script src="{% static 'js/app.js' %}"></script>

@@ -6,8 +6,8 @@
     <h1 id="management-guiding-document-list-heading">{% translate "Guiding documents" %}</h1>
     <p class="page-header-description">{% translate "Organizational plans, policies, standards, procedures and other sources that guide governance." %}</p>
   </div>
-  <div class="page-header-actions">
-    {% if 'governance.guiding_documents.create' in capabilities %}{% module_link "management:guiding-document-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:guiding-document-create' %}{% endscope_link %}">{% translate "New document" %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    {% if 'governance.guiding_documents.create' in capabilities %}{% module_link "management:guiding-document-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:guiding-document-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New document") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

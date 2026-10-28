@@ -47,7 +47,7 @@
         </td>
         {% if can_manage and not scope_readonly %}
         <td class="project-scope-actions">
-          {% if row.can_order %}{% module_link "management:task-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:task-edit' row.id %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}{% module_link "management:project-resource-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:project-resource-create' project.pk 'costs' %}?delivery={{ row.id }}{% endscope_link %}" aria-label="{% blocktranslate with value0=row.title %}Add cost to {{ value0 }}{% endblocktranslate %}"><span aria-hidden="true">+</span> {% translate "Add cost" %}</a>{% endmodule_link %}
+          {% if row.can_order %}{% module_link "management:task-edit" hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{% url 'management:task-edit' row.id %}{% endscope_link %}" data-action-touch-label>{% include "_action_icon.html" with name="edit" label=_("Edit") action_context=row.title %}</a>{% endmodule_link %}{% endif %}{% module_link "management:project-resource-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:project-resource-create' project.pk 'costs' %}?delivery={{ row.id }}{% endscope_link %}" aria-label="{% blocktranslate with value0=row.title %}Add cost to {{ value0 }}{% endblocktranslate %}">{% include "_action_icon.html" with name="add" label=_("Add cost") %}</a>{% endmodule_link %}
         </td>
         {% endif %}
       </tr>

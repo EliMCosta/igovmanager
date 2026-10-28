@@ -21,14 +21,14 @@
     <h2 class="text-sm">{% translate "Columns and order of presentation" %}</h2>
     <label class="ui-label" for="column-search">{% translate "Search info" %}</label>
     <input id="column-search" type="search" class="ui-input mb-2">
-    <button type="button" class="ui-button ui-button-small ui-button-secondary mb-2" id="columns-reset">{% translate "Restore default" %}</button>
+    <button type="button" class="ui-button ui-button-small ui-button-secondary mb-2" id="columns-reset">{% include "_action_icon.html" with name="undo" label=_("Restore default") %}</button>
     <div id="report-columns"></div>
     <p class="ui-hint">{% translate "Use Up and Down to sort the columns. Selected fields will be preserved in CSV and PDF." %}</p>
   </details>
   <p class="ui-alert ui-alert-warning" id="restricted-column-warning" data-columns="{{ restricted_columns|join:',' }}" hidden>{% translate "The decision reference column restricts the report to those who prepare or review it: auditors and readers will not open it." %}</p>
   <div class="form-actions-sticky">
-    <button class="ui-button ui-button-primary" type="submit">{{ button_label|default:_("Save and preview") }}</button>
-    {% module_link "management:grc-report-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:grc-report-list' %}{% endscope_link %}">{% translate "Cancel" %}</a>{% endmodule_link %}
+    <button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="save" label=button_label|default:_("Save and preview") %}</button>
+    {% module_link "management:grc-report-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:grc-report-list' %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Cancel") %}</a>{% endmodule_link %}
     <span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
   </div>
 </form>
