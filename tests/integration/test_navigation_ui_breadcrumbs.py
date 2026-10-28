@@ -195,10 +195,6 @@ def test_strategy_tactics_and_demands_share_one_planning_navigation(route_name, 
                 "compliance:external-report-list",
             ),
         ),
-        (
-            "compliance:finding-list",
-            ("compliance:finding-list",),
-        ),
     ],
 )
 def test_compliance_local_navigation_reaches_every_contextual_list(route_name, expected_links):
@@ -236,7 +232,7 @@ def test_compliance_review_forms_keep_local_selection_and_parent_breadcrumbs(rou
     label, destination = (
         ("Programs and baselines", "compliance:program-list")
         if route == "test-revisions"
-        else ("Correct and verify", "compliance:finding-list")
+        else ("Control assessments", "compliance:assessment-list")
     )
     desktop = body.index('<div class="module-navigation-desktop">')
     mobile = body.index('<details class="module-navigation-mobile">', desktop)
@@ -269,24 +265,27 @@ def test_compliance_review_forms_keep_local_selection_and_parent_breadcrumbs(rou
         ("compliance:tracking-list", None),
     ],
 )
-def test_compliance_separates_audits_and_results_into_focused_groups(route_name, kwargs):
+def test_compliance_has_no_dedicated_findings_tab(route_name, kwargs):
     body = _render_management_base(route_name, kwargs=kwargs)
     start = body.index('<div class="module-navigation-desktop">')
     end = body.index('<details class="module-navigation-mobile">', start)
     desktop = body[start:end]
 
     assert ">External audits</a>" in desktop
-    assert desktop.count(">Correct and verify</a>") == 1
-    assert desktop.count('class="module-navigation-row') == 1
-    assert "module-navigation-secondary" not in body
+    assert "Correct and verify" not in body
+    assert f'href="{reverse("compliance:finding-list")}"' not in desktop
+    is_record = route_name in {"compliance:finding-detail", "compliance:finding-edit"}
+    assert desktop.count('class="module-navigation-row') == (2 if is_record else 1)
     mobile = body[end : body.index("</details>", end)]
-    assert "<summary>Compliance: Correct and verify</summary>" in compact_html(mobile)
-    assert "In this section" not in mobile
-    for navigation in (desktop, mobile):
-        assert navigation.count('aria-current="page"') == 1
-        assert (
-            f'class="active" aria-current="page" href="{reverse("compliance:finding-list")}">Correct and verify</a>'
-        ) in navigation
+    assert f'href="{reverse("compliance:finding-list")}"' not in mobile
+    if is_record:
+        assert "<summary>Compliance: Control assessments</summary>" in compact_html(mobile)
+        for navigation in (desktop, mobile):
+            assert (
+                f'class="active" aria-current="page" href="{reverse("compliance:assessment-list")}">Control assessments</a>'
+            ) in navigation
+    else:
+        assert 'aria-current="page"' not in desktop + mobile
     for label in ("Exports", "Audits", "Audit reports"):
         assert f">{label}</a>" not in desktop
 

@@ -19,7 +19,10 @@ pytestmark = pytest.mark.django_db
 def test_later_assessment_verifies_a_finding(client, catalog_factory, user_factory, unit, result, state):
     manager, _campaign_obj, first = running_campaign(catalog_factory, user_factory, unit)
     finding = ComplianceFinding.objects.create(
-        program=first.campaign.program, assessment=first, title="Weak passwords", description="D"
+        program=first.campaign.program,
+        assessment=first,
+        title="Weak passwords",
+        description="D",
     )
     assert finding_verifications([finding])[finding.pk]["state"] is None
     second = _later_assessment(manager, first, result)
@@ -33,6 +36,21 @@ def test_later_assessment_verifies_a_finding(client, catalog_factory, user_facto
     action = page.context["next_action"]
     assert b'class="workflow-stepper"' in page.content
     assert action["step"] == 1
+    source = reverse("compliance:assessment-detail", args=[first.pk])
+    detail = reverse("compliance:finding-detail", args=[finding.pk])
+    assessment_page = client.get(source)
+    assert detail in assessment_page.text
+    assert page.context["management_navigation"]["item"] == "compliance-assessments"
+    assert source in page.text.split('aria-label="Navigation trail"', 1)[1].split("</nav>", 1)[0]
+    assert 'id="finding-actions"' in page.text
+    assert 'id="finding-verification"' in page.text
+    assert "Correct and verify" not in page.text
+    ComplianceFinding.objects.filter(pk=finding.pk).update(owner=manager)
+    for route in ("finding-action-create", "finding-disposition", "finding-edit"):
+        form_page = client.get(reverse("compliance:" + route, args=[finding.pk]))
+        assert form_page.status_code == 200
+        assert form_page.context["management_navigation"]["item"] == "compliance-assessments"
+        assert source in form_page.text.split('aria-label="Navigation trail"', 1)[1].split("</nav>", 1)[0]
 
 
 def test_not_applicable_does_not_verify(catalog_factory, user_factory, unit):

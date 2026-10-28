@@ -162,6 +162,9 @@ def finding_disposition(request, pk):
         raise PermissionDenied(
             gettext("Only the finding owner, coordinating findings in its program, decides its destination.")
         )
+    request.finding_navigation_source = (
+        "compliance-external-reports" if finding.external_report_id else "compliance-assessments"
+    )
     form = DispositionForm(request.POST or None, actor=request.user, finding=finding)
     if request.method == "POST" and form.is_valid():
         if form.cleaned_data["decision"] == "REPLAN":

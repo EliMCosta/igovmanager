@@ -314,7 +314,7 @@ def _assessment_for_user(request, pk):
 def _finding_for_user(request, pk):
     from compliance.services.followup import with_followup
 
-    return get_object_or_404(
+    finding = get_object_or_404(
         with_followup(scoped_findings(request.user))
         .select_related(
             "program",
@@ -336,6 +336,10 @@ def _finding_for_user(request, pk):
         ),
         pk=pk,
     )
+    request.finding_navigation_source = (
+        "compliance-external-reports" if finding.external_report_id else "compliance-assessments"
+    )
+    return finding
 
 
 def _external_audit_engagement_for_user(request, pk):
@@ -4179,6 +4183,9 @@ def finding_action_edit(request: HttpRequest, pk) -> HttpResponse:
     )
     if not can_handle_finding_action(request.user, action, permission_action="update"):
         raise PermissionDenied
+    request.finding_navigation_source = (
+        "compliance-external-reports" if action.finding.external_report_id else "compliance-assessments"
+    )
     form = FindingActionForm(request.POST or None, instance=action, finding=action.finding)
     if request.method == "POST" and form.is_valid():
         try:

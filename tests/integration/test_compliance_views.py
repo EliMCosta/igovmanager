@@ -199,7 +199,22 @@ def test_external_audit_lists_expose_the_next_allowed_creation_step(
             reference="ACH-NAV-01",
             title="Audit observation",
             description="External finding used to validate the list grouping.",
+            owner=second_line,
         )
+        report_page = client.get(reverse("compliance:external-report-detail", args=[report.pk]))
+        finding_url = reverse("compliance:finding-detail", args=[external_finding.pk])
+        assert finding_url in report_page.text
+        for route in ("finding-detail", "finding-edit", "finding-action-create", "finding-disposition"):
+            finding_page = client.get(reverse("compliance:" + route, args=[external_finding.pk]))
+            assert finding_page.status_code == 200
+            assert finding_page.context["management_navigation"]["item"] == "compliance-external-reports"
+            breadcrumbs = finding_page.text.split('aria-label="Navigation trail"', 1)[1].split("</nav>", 1)[0]
+            assert reverse("compliance:external-report-detail", args=[report.pk]) in breadcrumbs
+            assert f'href="{reverse("compliance:finding-list")}"' not in without_analysis_html(breadcrumbs)
+            assert "Correct and verify" not in finding_page.text
+            if route == "finding-detail":
+                assert 'id="finding-actions"' in finding_page.text
+                assert 'id="finding-verification"' in finding_page.text
         findings_response = client.get(institutional_url(reverse("compliance:finding-list")))
         findings_page = without_analysis_html(findings_response.content.decode())
     assert "Register external finding" in findings_page

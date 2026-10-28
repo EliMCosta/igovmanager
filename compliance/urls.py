@@ -31,6 +31,34 @@ register_converter(VerdictConverter, "verdict")
 app_name = "compliance"
 compliance_path = partial(nav_path, namespace="compliance")
 
+# Findings retain their source context on the detail and all corrective-work forms.
+FINDING_SOURCE_PARENTS = (
+    BreadcrumbSpec(
+        gettext_lazy("Program"),
+        url_name="compliance:program-detail",
+        label_source="finding.program.code",
+        url_arg_sources=("finding.program_id",),
+    ),
+    BreadcrumbSpec(
+        gettext_lazy("Audit"),
+        url_name="compliance:external-audit-engagement-detail",
+        label_source="finding.external_report.engagement.reference",
+        url_arg_sources=("finding.external_report.engagement_id",),
+    ),
+    BreadcrumbSpec(
+        gettext_lazy("Report"),
+        url_name="compliance:external-report-detail",
+        label_source="finding.external_report.reference",
+        url_arg_sources=("finding.external_report_id",),
+    ),
+    BreadcrumbSpec(
+        gettext_lazy("Assessment"),
+        url_name="compliance:assessment-detail",
+        label_source="finding.assessment.program_control.control.code",
+        url_arg_sources=("finding.assessment_id",),
+    ),
+)
+
 urlpatterns = [
     compliance_path("", views.dashboard, name="dashboard", item="compliance-dashboard"),
     compliance_path(
@@ -84,6 +112,7 @@ urlpatterns = [
         item="compliance-findings",
         label=gettext_lazy("Finding disposition"),
         context_parents=(
+            *FINDING_SOURCE_PARENTS,
             BreadcrumbSpec(
                 gettext_lazy("Finding"),
                 url_name="compliance:finding-detail",
@@ -811,26 +840,7 @@ urlpatterns = [
         item="compliance-findings",
         label=gettext_lazy("Finding"),
         label_source="finding.display_title",
-        context_parents=(
-            BreadcrumbSpec(
-                gettext_lazy("Program"),
-                url_name="compliance:program-detail",
-                label_source="finding.program.code",
-                url_arg_sources=("finding.program_id",),
-            ),
-            BreadcrumbSpec(
-                gettext_lazy("Audit"),
-                url_name="compliance:external-audit-engagement-detail",
-                label_source="finding.external_report.engagement.reference",
-                url_arg_sources=("finding.external_report.engagement_id",),
-            ),
-            BreadcrumbSpec(
-                gettext_lazy("Report"),
-                url_name="compliance:external-report-detail",
-                label_source="finding.external_report.reference",
-                url_arg_sources=("finding.external_report_id",),
-            ),
-        ),
+        context_parents=(*FINDING_SOURCE_PARENTS,),
     ),
     compliance_path(
         "findings/<uuid:pk>/edit/",
@@ -840,24 +850,7 @@ urlpatterns = [
         label=gettext_lazy("Edit finding"),
         label_source="title",
         context_parents=(
-            BreadcrumbSpec(
-                gettext_lazy("Program"),
-                url_name="compliance:program-detail",
-                label_source="finding.program.code",
-                url_arg_sources=("finding.program_id",),
-            ),
-            BreadcrumbSpec(
-                gettext_lazy("Audit"),
-                url_name="compliance:external-audit-engagement-detail",
-                label_source="finding.external_report.engagement.reference",
-                url_arg_sources=("finding.external_report.engagement_id",),
-            ),
-            BreadcrumbSpec(
-                gettext_lazy("Report"),
-                url_name="compliance:external-report-detail",
-                label_source="finding.external_report.reference",
-                url_arg_sources=("finding.external_report_id",),
-            ),
+            *FINDING_SOURCE_PARENTS,
             BreadcrumbSpec(
                 gettext_lazy("Finding"),
                 url_name="compliance:finding-detail",
@@ -907,24 +900,7 @@ urlpatterns = [
         label=gettext_lazy("New action"),
         label_source="title",
         context_parents=(
-            BreadcrumbSpec(
-                gettext_lazy("Program"),
-                url_name="compliance:program-detail",
-                label_source="finding.program.code",
-                url_arg_sources=("finding.program_id",),
-            ),
-            BreadcrumbSpec(
-                gettext_lazy("Audit"),
-                url_name="compliance:external-audit-engagement-detail",
-                label_source="finding.external_report.engagement.reference",
-                url_arg_sources=("finding.external_report.engagement_id",),
-            ),
-            BreadcrumbSpec(
-                gettext_lazy("Report"),
-                url_name="compliance:external-report-detail",
-                label_source="finding.external_report.reference",
-                url_arg_sources=("finding.external_report_id",),
-            ),
+            *FINDING_SOURCE_PARENTS,
             BreadcrumbSpec(
                 gettext_lazy("Finding"),
                 url_name="compliance:finding-detail",
@@ -947,24 +923,7 @@ urlpatterns = [
         label=gettext_lazy("Edit action"),
         label_source="title",
         context_parents=(
-            BreadcrumbSpec(
-                gettext_lazy("Program"),
-                url_name="compliance:program-detail",
-                label_source="finding.program.code",
-                url_arg_sources=("finding.program_id",),
-            ),
-            BreadcrumbSpec(
-                gettext_lazy("Audit"),
-                url_name="compliance:external-audit-engagement-detail",
-                label_source="finding.external_report.engagement.reference",
-                url_arg_sources=("finding.external_report.engagement_id",),
-            ),
-            BreadcrumbSpec(
-                gettext_lazy("Report"),
-                url_name="compliance:external-report-detail",
-                label_source="finding.external_report.reference",
-                url_arg_sources=("finding.external_report_id",),
-            ),
+            *FINDING_SOURCE_PARENTS,
             BreadcrumbSpec(
                 gettext_lazy("Finding"),
                 url_name="compliance:finding-detail",
@@ -1017,24 +976,7 @@ urlpatterns = [
         label=gettext_lazy("Request extension"),
         label_source="title",
         context_parents=(
-            BreadcrumbSpec(
-                gettext_lazy("Program"),
-                url_name="compliance:program-detail",
-                label_source="finding.program.code",
-                url_arg_sources=("finding.program_id",),
-            ),
-            BreadcrumbSpec(
-                gettext_lazy("Audit"),
-                url_name="compliance:external-audit-engagement-detail",
-                label_source="finding.external_report.engagement.reference",
-                url_arg_sources=("finding.external_report.engagement_id",),
-            ),
-            BreadcrumbSpec(
-                gettext_lazy("Report"),
-                url_name="compliance:external-report-detail",
-                label_source="finding.external_report.reference",
-                url_arg_sources=("finding.external_report_id",),
-            ),
+            *FINDING_SOURCE_PARENTS,
             BreadcrumbSpec(
                 gettext_lazy("Finding"),
                 url_name="compliance:finding-detail",

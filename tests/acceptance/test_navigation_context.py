@@ -7,7 +7,10 @@ import pytest
 from django.forms.models import model_to_dict
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
+from compliance.services.diligences import create_external_audit_engagement
+from compliance.services.findings import create_external_audit_report, create_external_finding
 from core.models import AccessRole, Capability, RoleAssignment, UserIdentity
 from tests.support import institutional_grc, scrum
 from tests.support.paths import REPO_ROOT
@@ -23,7 +26,7 @@ scrum_setup = scrum.scrum_setup
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.locale("en")
 def test_navigation_context_in_all_browsers(
-    client, user_factory, unit, live_server, grc_case, scrum_setup, tmp_path
+    client, user_factory, unit, live_server, grc_case, scrum_setup, tmp_path, settings
 ):
     manager = user_factory(superuser=True)
     manager.set_unusable_password()
@@ -66,6 +69,34 @@ def test_navigation_context_in_all_browsers(
             assert response.status_code == 200
             forms.append({"path": path, "destination": response.context["cancel_url"], "kind": route})
     _, _, baseline, procedure, _ = grc_case
+    settings.MEDIA_ROOT = tmp_path / "media"
+    engagement = create_external_audit_engagement(
+        program=baseline.program,
+        actor=manager,
+        reference="AUD-NAV",
+        title="Navigation audit",
+        audit_firm="Independent audit",
+        scope="Control findings",
+        starts_on=timezone.localdate(),
+    )
+    report = create_external_audit_report(
+        engagement=engagement,
+        actor=manager,
+        reference="REP-NAV",
+        title="Navigation report",
+        issued_on=timezone.localdate(),
+        received_on=timezone.localdate(),
+        response_due_date=timezone.localdate(),
+        upload=institutional_grc.pdf_upload(),
+    )
+    external_finding = create_external_finding(
+        report=report,
+        actor=manager,
+        reference="EXT-NAV",
+        title="External control finding",
+        description="Finding reached from its source report.",
+        owner=manager,
+    )
     project_actor, project = scrum_setup
     RoleAssignment.objects.create(user=project_actor, role=role)
     UserIdentity.objects.filter(user=project_actor).update(preferred_language="")
@@ -94,11 +125,30 @@ def test_navigation_context_in_all_browsers(
             },
             {
                 "path": reverse("compliance:finding-disposition", args=[finding.pk]),
-                "selected": "Correct and verify",
+                "selected": "Assess",
+                "mobileSelected": "Control assessments",
                 "parent": reverse("compliance:finding-detail", args=[finding.pk]),
             },
         ],
         "scrum": reverse("management:project-workspace", args=[project.pk, "backlog"]),
+        "findingJourneys": [
+            {
+                "source": reverse("compliance:assessment-detail", args=[assessment.pk]),
+                "sourceLabel": assessment.program_control.control.code,
+                "detail": reverse("compliance:finding-detail", args=[finding.pk]),
+                "title": finding.display_title,
+                "selected": "Assess",
+                "mobileSelected": "Control assessments",
+            },
+            {
+                "source": reverse("compliance:external-report-detail", args=[report.pk]),
+                "sourceLabel": report.reference,
+                "detail": reverse("compliance:finding-detail", args=[external_finding.pk]),
+                "title": external_finding.display_title,
+                "selected": "External audits",
+                "mobileSelected": "Audit reports",
+            },
+        ],
         "projects": reverse("management:project-list"),
     }
     result = subprocess.run(

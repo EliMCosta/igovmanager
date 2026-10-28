@@ -116,6 +116,21 @@ const unscoped = href => {
         await expect(page.locator(`.management-breadcrumbs a[href="${route.parent}"], .management-breadcrumbs a[href^="${route.parent}?scope_unit="]`)).toBeVisible();
         await page.screenshot({ path: `/screenshots/${name}-${width}-${route.selected}.png`, fullPage: true });
       }
+      for (const [index, journey] of data.findingJourneys.entries()) {
+        await visit(journey.source);
+        await expect(page.locator('.module-navigation-desktop, .module-navigation-mobile').getByText('Correct and verify', { exact: true })).toHaveCount(0);
+        await keyboard(page.getByRole('link', { name: journey.title, exact: true }));
+        await expect(page).toHaveURL(url => unscoped(url.href) === journey.detail);
+        await selected(width < 600 ? journey.mobileSelected : journey.selected);
+        await expect(page.locator('#finding-actions')).toBeVisible();
+        await expect(page.locator('#finding-verification')).toBeVisible();
+        await expect(page.locator('section').filter({ has: page.locator('#finding-actions') }).getByRole('link', { name: 'Add', exact: true })).toBeVisible();
+        await page.screenshot({ path: `/screenshots/${name}-${width}-finding-${index}.png`, fullPage: true });
+        const sourceLink = page.locator('.management-breadcrumbs').getByRole('link', { name: journey.sourceLabel, exact: true });
+        expect(unscoped(await sourceLink.getAttribute('href'))).toBe(journey.source);
+        await keyboard(sourceLink);
+        await expect(page).toHaveURL(url => unscoped(url.href) === journey.source);
+      }
       for (const [language, board, table, management] of [
         ['en', 'Kanban board', 'Table', 'Management'],
         ['pt-br', 'Quadro Kanban', 'Tabela', 'Gestão'],

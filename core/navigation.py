@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import wraps
 from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID
@@ -915,13 +915,16 @@ LOCAL_ITEMS = {
 RISK_TABS = ("risk-program", "risk-reports", "risk-policies")
 # Tabs the quick navigation lists under their menu entry.
 PALETTE_TABS = {
-    "compliance": tuple(key for key, entry in ITEMS.items() if entry.area == "compliance" and not entry.icon),
+    "compliance": tuple(
+        key
+        for key, entry in ITEMS.items()
+        if entry.area == "compliance" and not entry.icon and key != "compliance-findings"
+    ),
     "risks": RISK_TABS,
 }
 # Lists reached from a tab that people look for by their own name, listed after it.
 PALETTE_PAGES = {
     "compliance-dashboard": ("compliance:awaiting-decision-list",),
-    "compliance-findings": ("compliance:tracking-list",),
 }
 
 
@@ -997,7 +1000,6 @@ def _local_navigation(state: dict[str, object]) -> dict[str, object]:
             secondary = []
         branch_items = {
             "compliance-assessment": "compliance-campaigns",
-            "compliance-results": "compliance-findings",
             "compliance-external-audit": "compliance-external-audits",
         }
         primary = [
@@ -1019,7 +1021,6 @@ def _local_navigation(state: dict[str, object]) -> dict[str, object]:
                     label={
                         "compliance-assessment": gettext("Assess"),
                         "compliance-external-audit": gettext("External audits"),
-                        "compliance-results": gettext("Correct and verify"),
                     }[key],
                     active=branch == key,
                     mobile_current=branch == key and not secondary,
@@ -1190,6 +1191,12 @@ def management_navigation_state(
     owner = ROUTES.get((resolver_match.namespace or "", resolver_match.url_name or ""))
     if owner is None:
         return _empty_state()
+
+    # Keep finding URLs and module permissions, but place record pages under their source.
+    # Views set this only after loading a finding the reader is authorized to access.
+    if owner.item == "compliance-findings" and owner.current_label is not None and resolver_match.kwargs:
+        source = getattr(request, "finding_navigation_source", "compliance-assessments")
+        owner = replace(owner, item=source)
 
     item = ITEMS[owner.item]
     nav_section = "" if item.pinned else (item.section or "")

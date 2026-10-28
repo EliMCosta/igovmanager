@@ -31,6 +31,12 @@ def _render_management_base(route_name, *, kwargs=None, extra=None):
         "unread_notifications": 0,
     }
     context.update(extra or {})
+    if finding := context.get("finding"):
+        request.finding_navigation_source = (
+            "compliance-external-reports"
+            if getattr(finding, "external_report_id", None)
+            else "compliance-assessments"
+        )
     context["management_navigation"] = management_navigation_state(
         request,
         compliance_access=context["show_compliance_navigation"],

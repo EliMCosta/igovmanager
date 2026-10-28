@@ -369,6 +369,9 @@ def test_management_sections_are_collapsible_and_keep_the_existing_order():
     )
     assert [entry["label"] for entry in destinations[:2]] == ["Tasks", "Overview"]
     assert destinations[0]["section"] == ""
+    assert not {reverse("compliance:finding-list"), reverse("compliance:tracking-list")} & {
+        entry["url"] for entry in destinations
+    }
     assert destinations[0]["url"] == reverse("management:task-list")
     assert destinations[0]["icon"] == "inbox"
 
@@ -531,7 +534,13 @@ def test_every_list_destination_is_reachable_from_the_section_overviews(client, 
     RoleAssignment.objects.create(user=admin, role=data_role, unit=None)
     client.force_login(admin)
     # CONTEXTUAL_LISTS take their scope as a URL argument, so only their parent record links them.
-    lists = {reverse(name): name for name in NAVIGABLE_LIST_DESTINATIONS if name not in CONTEXTUAL_LISTS}
+    # The retired findings tab keeps its URL for old links; records are reached through their sources.
+    legacy_lists = {"compliance:finding-list"}
+    lists = {
+        reverse(name): name
+        for name in NAVIGABLE_LIST_DESTINATIONS
+        if name not in CONTEXTUAL_LISTS and name not in legacy_lists
+    }
     # Follow links between the menu destinations and list pages, starting from the section hubs.
     pages = set(lists) | {reverse(item.url_name) for item in ITEMS.values() if item.section}
     pending = [reverse(f"management:{section}-overview") for section in (*OVERVIEW_SECTIONS, "settings")]

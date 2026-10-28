@@ -4,7 +4,7 @@
 
 ## Guided compliance journey
 
-The workspace groups existing routes into Overview, Prepare, Assess, Correct and verify, External audits, and Reports. My work precedes scoped indicators. A program shows its draft preparation independently of the active revision and running campaigns. Activation readiness, assessment eligibility, and recurrence dates are separate facts; activation never automatically starts or schedules a campaign.
+The workspace groups existing routes into Overview, Prepare, Assess, External audits, and Reports. Findings are reached from their source control assessment or external audit report; corrective actions, evidence, decisions and correction verification remain on the finding detail. Finding pages and their forms retain the navigation context of their source. The consolidated findings URL remains available for existing links, without a dedicated tab or quick-navigation entry. My work precedes scoped indicators. A program shows its draft preparation independently of the active revision and running campaigns. Activation readiness, assessment eligibility, and recurrence dates are separate facts; activation never automatically starts or schedules a campaign.
 
 The program journey read API is available at `/api/v1/management/compliance/programs/{id}/journey/`, with `/api/v1/compliance/programs/{id}/journey/` as an alias. It returns authorized preparation and operational information and permitted action links. Finding APIs also expose read-only `followup` dimensions and `next_action`; assessment APIs expose `next_action`. Control test APIs expose read-only reuse provenance and `procedure_compatible`. Existing status codes and routes remain available.
 
