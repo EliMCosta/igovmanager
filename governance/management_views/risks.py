@@ -513,7 +513,7 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("Governance risk"),
+            "title": gettext_lazy("Edit risk") if risk else gettext_lazy("New risk"),
             "risk_planning": risk_planning,
             "treatment_decision_required": bool(planning_risk and requires_external_decision(planning_risk)),
             "description": (

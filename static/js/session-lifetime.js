@@ -81,6 +81,8 @@
     const restoreFocus = document.activeElement === trigger;
     checking = true;
     clearFeedback(); find("checking").hidden = false;
+    find("check-ready").hidden = true;
+    find("check-pending").hidden = false;
     for (const name of ["check", "continue"]) {
       find(name).disabled = true;
       find(name).setAttribute("aria-busy", "true");
@@ -89,6 +91,8 @@
       if (await status(activity) && activity) { dismissedUntil = 0; close(); }
     } finally {
       checking = false; find("checking").hidden = true;
+      find("check-ready").hidden = false;
+      find("check-pending").hidden = true;
       for (const name of ["check", "continue"]) {
         find(name).disabled = false;
         find(name).removeAttribute("aria-busy");

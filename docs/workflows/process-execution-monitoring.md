@@ -43,7 +43,7 @@ It is separate from institutional monitoring. Operational figures are calculated
 | GOVTIC-4.2.2 `contract-review` | Instrumented | Contract monitoring record (hidden with its measurements) | prepare → review |
 | GOVTIC-4.2.3 `supplier-evaluation` | Instrumented | Supplier evaluation | prepare → review |
 | GOVTIC-4.2.4 `contract-renewal` | Counted by volume | Renewal decisions, planning requests, renewal flows and term extensions | — |
-| GOVTIC-5.1.1 `risk-assessment` | Partially covered | Governance risk, from identification or reopening until monitoring or closure | assess → treat |
+| GOVTIC-5.1.1 `risk-assessment` | Partially covered | Risk, from identification or reopening until monitoring or closure | assess → treat |
 | GOVTIC-5.1.2 `risk-treatment` | Counted by volume | Treatment actions, referrals and returns, follow-up tasks and program inclusions | — |
 | GOVTIC-5.2.1 `compliance-baseline` | Instrumented | Compliance baseline revision | prepare |
 | GOVTIC-5.2.2 `control-assessment` | Instrumented | Control assessment in a campaign | prepare → review |

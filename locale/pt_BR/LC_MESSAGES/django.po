@@ -4764,8 +4764,8 @@ msgstr "Planejamento de TIC"
 msgid "Compliance and audits"
 msgstr "Conformidade e auditorias"
 
-msgid "Risks, decisions and other governance"
-msgstr "Riscos, decisões e demais temas de governança"
+msgid "Risks and governance"
+msgstr "Riscos e governança"
 
 msgid "System and integrations"
 msgstr "Sistema e integrações"
@@ -13456,23 +13456,17 @@ msgstr "Depende de decisão externa"
 msgid "Resources requested"
 msgstr "Recursos solicitados"
 
-msgid "Governance risk"
-msgstr "Risco de governança"
-
-msgid "Governance risks"
-msgstr "Riscos de governança"
-
 msgid "Entrance and organizational risk ID are immutable."
 msgstr "O ingresso e o ID organizacional do risco são imutáveis."
 
 msgid "Linked by"
 msgstr "Ligado por"
 
-msgid "Governance risk control"
-msgstr "Controle de risco de governança"
+msgid "Risk control"
+msgstr "Controle de risco"
 
-msgid "Governance risk controls"
-msgstr "Controles do risco de governança"
+msgid "Risk controls"
+msgstr "Controles de risco"
 
 msgid "Control must belong to the risk unit."
 msgstr "O controle deve pertencer à unidade do risco."
@@ -13510,11 +13504,8 @@ msgstr "Impacto inerente"
 msgid "Accepted until"
 msgstr "Aceito até"
 
-msgid "Governance risk assessment"
-msgstr "Avaliação do risco de governança"
-
-msgid "Governance risk assessments"
-msgstr "Avaliações dos riscos de governança"
+msgid "Risk assessments"
+msgstr "Avaliações de risco"
 
 msgid "The evaluation should use an approved policy."
 msgstr "A avaliação deve usar uma política aprovada."
@@ -24835,7 +24826,7 @@ msgid "Delivery / phase"
 msgstr "Entrega / fase"
 
 msgid "Work package and its tasks"
-msgstr "┌─┐ Pacote de trabalho e suas tarefas"
+msgstr "Pacote de trabalho e suas tarefas"
 
 msgid "◆ Milestone"
 msgstr "◆ Marco"
@@ -72608,8 +72599,8 @@ msgid "The eight-hour session limit is approaching. Save your changes and sign i
 msgstr "O limite de oito horas da sessão está próximo. Salve as alterações e entre novamente."
 
 #: templates/_session_lifetime.html
-msgid "Your session expired. Your work remains in this tab. Sign in again in another tab using the same account, then check your session here."
-msgstr "Sua sessão expirou. Seu trabalho permanece nesta aba. Entre novamente em outra aba com a mesma conta e depois verifique sua sessão aqui."
+msgid "Your session expired. To continue, select “Sign in again” and sign in with the same account in the other tab. Then return here. Your work remains in this tab."
+msgstr "Sua sessão expirou. Para continuar, clique em “Entrar novamente” e faça login com a mesma conta na outra aba. Depois volte aqui. Seu trabalho permanece nesta aba."
 
 #: templates/_session_lifetime.html
 msgid "Unable to confirm your session. Check your connection and try again."
@@ -72624,20 +72615,20 @@ msgid "Return to form"
 msgstr "Voltar ao formulário"
 
 #: templates/_session_lifetime.html
-msgid "Sign in in another tab"
-msgstr "Entrar em outra aba"
+msgid "Sign in again"
+msgstr "Entrar novamente"
 
 #: templates/_session_lifetime.html
-msgid "Check session"
-msgstr "Verificar sessão"
+msgid "I signed in, check session"
+msgstr "Já entrei, verificar sessão"
 
 #: templates/_session_lifetime.html
 msgid "Checking your session…"
 msgstr "Verificando sua sessão…"
 
 #: templates/_session_lifetime.html
-msgid "Your session is still expired. Sign in in another tab using the same account, then try again here."
-msgstr "Sua sessão continua expirada. Entre em outra aba com a mesma conta e tente novamente aqui."
+msgid "No active session was found. Select “Sign in again” and use the same account. Checking alone does not sign you in."
+msgstr "Nenhuma sessão ativa foi encontrada. Clique em “Entrar novamente” e use a mesma conta. Apenas verificar não faz login."
 
 #: templates/_session_lifetime.html
 msgid "Your session is active."

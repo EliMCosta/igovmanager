@@ -9,11 +9,11 @@
     <p id="session-description">
       <span data-session-warning>{% translate "Your session will expire in less than two minutes. Save your changes or continue editing." %}</span>
       <span data-session-absolute hidden>{% translate "The eight-hour session limit is approaching. Save your changes and sign in again." %}</span>
-      <span data-session-expired hidden>{% translate "Your session expired. Your work remains in this tab. Sign in again in another tab using the same account, then check your session here." %}</span>
+      <span data-session-expired hidden>{% translate "Your session expired. To continue, select “Sign in again” and sign in with the same account in the other tab. Then return here. Your work remains in this tab." %}</span>
     </p>
     <div role="status" aria-atomic="true">
       <p data-session-checking hidden>{% translate "Checking your session…" %}</p>
-      <p data-session-signed-out hidden>{% translate "Your session is still expired. Sign in in another tab using the same account, then try again here." %}</p>
+      <p data-session-signed-out hidden>{% translate "No active session was found. Select “Sign in again” and use the same account. Checking alone does not sign you in." %}</p>
       <p data-session-confirmed hidden>{% translate "Your session is active." %}</p>
       <p data-session-error hidden>{% translate "Unable to confirm your session. Check your connection and try again." %}</p>
     </div>
@@ -21,8 +21,11 @@
   </div>
   <div class="ui-dialog-footer">
     <button class="ui-button" type="button" data-session-dismiss>{% translate "Return to form" %}</button>
-    <a class="ui-button" href="{% url 'login' %}" target="_blank" rel="noopener" data-session-login hidden>{% translate "Sign in in another tab" %}</a>
-    <button class="ui-button ui-button-primary" type="button" data-session-check hidden>{% translate "Check session" %}</button>
+    <button class="ui-button" type="button" data-session-check hidden>
+      <span data-session-check-ready>{% translate "I signed in, check session" %}</span>
+      <span data-session-check-pending hidden>{% translate "Checking your session…" %}</span>
+    </button>
+    <a class="ui-button ui-button-primary" href="{% url 'login' %}" target="_blank" rel="noopener" data-session-login hidden>{% translate "Sign in again" %}</a>
     <button class="ui-button ui-button-primary" type="button" data-session-continue>{% translate "Continue editing" %}</button>
   </div>
 </dialog>

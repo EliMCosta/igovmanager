@@ -348,8 +348,8 @@ class GovernanceRisk(TimeStampedUUIDModel):
     )
 
     class Meta:
-        verbose_name = gettext_lazy("Governance risk")
-        verbose_name_plural = gettext_lazy("Governance risks")
+        verbose_name = gettext_lazy("Risk")
+        verbose_name_plural = gettext_lazy("Risks")
         ordering = ["status", "-impact", "-probability", "code"]
         constraints = [models.UniqueConstraint(fields=["unit", "code"], name="uniq_risk_unit_code")]
 
@@ -456,8 +456,8 @@ class GovernanceRiskControl(TimeStampedUUIDModel):
     )
 
     class Meta:
-        verbose_name = gettext_lazy("Governance risk control")
-        verbose_name_plural = gettext_lazy("Governance risk controls")
+        verbose_name = gettext_lazy("Risk control")
+        verbose_name_plural = gettext_lazy("Risk controls")
         ordering = ["risk", "program_control"]
         constraints = [
             models.UniqueConstraint(
@@ -542,8 +542,8 @@ class GovernanceRiskAssessment(TimeStampedUUIDModel):
     accepted_until = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Accepted until"))
 
     class Meta:
-        verbose_name = gettext_lazy("Governance risk assessment")
-        verbose_name_plural = gettext_lazy("Governance risk assessments")
+        verbose_name = gettext_lazy("Risk assessment")
+        verbose_name_plural = gettext_lazy("Risk assessments")
         ordering = ["-created_at"]
 
     def clean(self) -> None:

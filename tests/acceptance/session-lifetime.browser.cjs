@@ -49,6 +49,11 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     expect(page.url()).toBe(originalURL);
     // An unsuccessful check must give fresh feedback, including after a connection error.
     const check = dialog.locator('[data-session-check]');
+    const loginLink = dialog.locator('[data-session-login]');
+    await expect(loginLink).toHaveClass(/ui-button-primary/);
+    await expect(loginLink).toHaveAccessibleName(data.login_label);
+    await expect(check).not.toHaveClass(/ui-button-primary/);
+    await expect(check).toHaveAccessibleName(data.check_label);
     const sessionURL = '**/account/session/';
     await page.route(sessionURL, route => route.abort());
     await check.click();
@@ -71,16 +76,18 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(dialog.locator('[data-session-checking]')).toBeVisible();
     await expect(check).toBeDisabled();
     await expect(check).toHaveAttribute('aria-busy', 'true');
+    await expect(check.locator('[data-session-check-ready]')).not.toBeVisible();
+    await expect(check.locator('[data-session-check-pending]')).toBeVisible();
     await page.screenshot({path: `${data.artifacts}/session-checking.png`});
     await finishCheck();
     await expect(check).toBeEnabled();
     await expect(dialog.locator('[data-session-checking]')).not.toBeVisible();
     await expect(check).not.toHaveAttribute('aria-busy');
+    await expect(check).toHaveAccessibleName(data.check_label);
     await expect(dialog.locator('[data-session-signed-out]')).toBeVisible();
     await expect(check).toBeFocused();
     // A user who moves to another control while waiting keeps that focus.
     await Promise.all([page.waitForRequest('**/account/session/'), check.click()]);
-    const loginLink = dialog.locator('[data-session-login]');
     await loginLink.focus();
     await finishCheck();
     await expect(check).toBeEnabled();
@@ -117,9 +124,10 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.screenshot({path: `${data.artifacts}/session-expired-${width}.png`});
     }
     const reauthenticate = async username => {
-      const tab = await context.newPage();
+      // Exercise the actual recovery action, including its new-tab behavior.
+      const [tab] = await Promise.all([context.waitForEvent('page'), loginLink.click()]);
       tab.on('pageerror', error => errors.push(`Login tab: ${error.message}`));
-      await tab.goto(data.base + '/account/login/');
+      await expect(tab).toHaveURL(data.base + '/account/login/');
       await tab.locator('[name=username]').fill(username);
       await tab.locator('[name=password]').fill('correct-horse-battery-staple');
       await tab.locator('form:has([name=username]) button[type=submit]').click();

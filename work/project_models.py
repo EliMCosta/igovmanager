@@ -209,7 +209,7 @@ class ProjectRisk(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Project"),
     )
     title = models.CharField(gettext_lazy("Risk"), max_length=220)
-    # The same 1–5 probability × impact scale as governance risks.
+    # The same 1–5 probability × impact scale as the central risk register.
     probability = models.PositiveSmallIntegerField(
         gettext_lazy("Probability (1–5)"), default=3, validators=RISK_SCALE
     )

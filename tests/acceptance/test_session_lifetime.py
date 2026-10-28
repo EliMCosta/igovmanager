@@ -36,6 +36,12 @@ def test_session_warning_expiry_and_editing_recovery(
                 "other": other.username,
                 "artifacts": str(tmp_path),
                 "browser": browser_engine,
+                "check_label": (
+                    "Já entrei, verificar sessão"
+                    if browser_engine == "chromium"
+                    else "I signed in, check session"
+                ),
+                "login_label": "Entrar novamente" if browser_engine == "chromium" else "Sign in again",
             }
         ),
         capture_output=True,

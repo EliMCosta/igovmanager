@@ -1591,7 +1591,7 @@ class NotificationCategory(models.TextChoices):
     PLANNING = "PLANNING", gettext_lazy("ICT planning")
     COMPLIANCE = "COMPLIANCE", gettext_lazy("Compliance and audits")
     CONTRACTS = "CONTRACTS", gettext_lazy("Contracts and suppliers")
-    GOVERNANCE = "GOVERNANCE", gettext_lazy("Risks, decisions and other governance")
+    GOVERNANCE = "GOVERNANCE", gettext_lazy("Risks and governance")
     SYSTEM = "SYSTEM", gettext_lazy("System and integrations")
 
 

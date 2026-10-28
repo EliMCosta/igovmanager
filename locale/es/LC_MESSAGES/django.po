@@ -4739,8 +4739,8 @@ msgstr "Planificación de TIC"
 msgid "Compliance and audits"
 msgstr "Cumplimiento y auditorías"
 
-msgid "Risks, decisions and other governance"
-msgstr "Riesgos, decisiones y otros temas de gobernanza"
+msgid "Risks and governance"
+msgstr "Riesgos y gobernanza"
 
 msgid "System and integrations"
 msgstr "Sistema e integraciones"
@@ -13418,23 +13418,17 @@ msgstr "Depende de la decisión externa"
 msgid "Resources requested"
 msgstr "Recursos solicitados"
 
-msgid "Governance risk"
-msgstr "Riesgo de gobernanza"
-
-msgid "Governance risks"
-msgstr "Riesgos de gobernanza"
-
 msgid "Entrance and organizational risk ID are immutable."
 msgstr "El ingreso y el ID organizacional del riesgo son inmutables."
 
 msgid "Linked by"
 msgstr "Vinculado por"
 
-msgid "Governance risk control"
-msgstr "Control de los riesgos de gobernanza"
+msgid "Risk control"
+msgstr "Control de riesgo"
 
-msgid "Governance risk controls"
-msgstr "Controles de los riesgos de gobernanza"
+msgid "Risk controls"
+msgstr "Controles de riesgo"
 
 msgid "Control must belong to the risk unit."
 msgstr "El control debe pertenecer a la unidad del riesgo."
@@ -13472,11 +13466,8 @@ msgstr "Impacto inherente"
 msgid "Accepted until"
 msgstr "Aceptado hasta"
 
-msgid "Governance risk assessment"
-msgstr "Evaluación de los riesgos de gobernanza"
-
-msgid "Governance risk assessments"
-msgstr "Evaluaciones de los riesgos de gobernanza"
+msgid "Risk assessments"
+msgstr "Evaluaciones de riesgo"
 
 msgid "The evaluation should use an approved policy."
 msgstr "La evaluación debe utilizar una política aprobada."
@@ -71763,8 +71754,8 @@ msgid "The eight-hour session limit is approaching. Save your changes and sign i
 msgstr "Se acerca el límite de ocho horas de la sesión. Guarde los cambios e inicie sesión de nuevo."
 
 #: templates/_session_lifetime.html
-msgid "Your session expired. Your work remains in this tab. Sign in again in another tab using the same account, then check your session here."
-msgstr "Su sesión caducó. Su trabajo permanece en esta pestaña. Inicie sesión de nuevo en otra pestaña con la misma cuenta y luego verifique su sesión aquí."
+msgid "Your session expired. To continue, select “Sign in again” and sign in with the same account in the other tab. Then return here. Your work remains in this tab."
+msgstr "Su sesión caducó. Para continuar, seleccione “Iniciar sesión de nuevo” e inicie sesión con la misma cuenta en la otra pestaña. Luego vuelva aquí. Su trabajo permanece en esta pestaña."
 
 #: templates/_session_lifetime.html
 msgid "Unable to confirm your session. Check your connection and try again."
@@ -71779,20 +71770,20 @@ msgid "Return to form"
 msgstr "Volver al formulario"
 
 #: templates/_session_lifetime.html
-msgid "Sign in in another tab"
-msgstr "Iniciar sesión en otra pestaña"
+msgid "Sign in again"
+msgstr "Iniciar sesión de nuevo"
 
 #: templates/_session_lifetime.html
-msgid "Check session"
-msgstr "Verificar sesión"
+msgid "I signed in, check session"
+msgstr "Ya inicié sesión, verificar sesión"
 
 #: templates/_session_lifetime.html
 msgid "Checking your session…"
 msgstr "Verificando su sesión…"
 
 #: templates/_session_lifetime.html
-msgid "Your session is still expired. Sign in in another tab using the same account, then try again here."
-msgstr "Su sesión sigue caducada. Inicie sesión en otra pestaña con la misma cuenta e inténtelo de nuevo aquí."
+msgid "No active session was found. Select “Sign in again” and use the same account. Checking alone does not sign you in."
+msgstr "No se encontró ninguna sesión activa. Seleccione “Iniciar sesión de nuevo” y use la misma cuenta. Verificar por sí solo no inicia sesión."
 
 #: templates/_session_lifetime.html
 msgid "Your session is active."
