@@ -73151,3 +73151,21 @@ msgstr "Progreso calculado no disponible: no hay ninguna medición aprobada de r
 
 msgid "Required only when the reported progress differs from the calculated progress by more than 5 percentage points. If no calculation is available, no deviation justification is required."
 msgstr "Obligatoria solo cuando el progreso indicado difiere del calculado en más de 5 puntos porcentuales. Si no hay cálculo disponible, no es necesario justificar la diferencia."
+
+msgid "Recalculating schedule..."
+msgstr "Recalculando cronograma…"
+
+msgid "Schedule recalculation pending review."
+msgstr "Recálculo del cronograma pendiente de revisión."
+
+msgid "The schedule is already up to date. No items need to change."
+msgstr "El cronograma ya está actualizado. No es necesario modificar ningún elemento."
+
+msgid "The draft does not change any items. There is nothing to apply."
+msgstr "El borrador no modifica ningún elemento. No hay cambios que aplicar."
+
+#, python-format
+msgid "%(value0)s item would change. Review before applying."
+msgid_plural "%(value0)s items would change. Review before applying."
+msgstr[0] "%(value0)s elemento cambiaría. Revise antes de aplicar."
+msgstr[1] "%(value0)s elementos cambiarían. Revise antes de aplicar."

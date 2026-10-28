@@ -21,6 +21,26 @@ project_setup = _fixture_project_setup
 pytestmark = pytest.mark.django_db
 
 
+def test_recalculation_without_changes_confirms_schedule_without_changing_tasks(project_setup):
+    actor, project = project_setup
+    day = date.fromisoformat(working(project))
+    task = task_for(
+        actor, project, "Current schedule", start_date=day, due_date=day, scheduling_mode="MANUAL"
+    )
+    type(project).objects.filter(pk=project.pk).update(schedule_needs_recalculation=True)
+    project.refresh_from_db()
+    before = editor_data(actor=actor, project=project)
+    result = review(actor, project, [{"type": "recalculate", "ref": str(project.pk)}])
+    assert result["changes"] == []
+    assert result["conflicts"] == []
+    project.refresh_from_db()
+    task.refresh_from_db()
+    assert not project.schedule_needs_recalculation
+    assert (task.start_date, task.due_date) == (day, day)
+    assert result["version"] != before["version"]
+    assert result["version"] == editor_data(actor=actor, project=project)["version"]
+
+
 @pytest.mark.parametrize("permission", ["create", "reassign"])
 def test_preview_rejects_missing_operation_permission(project_setup, permission):
     actor, project = project_setup

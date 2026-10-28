@@ -48,10 +48,12 @@ Overviews (`dashboard.html` and the compliance dashboard) share one anatomy:
 - **Rows:** charts pair up from 1024px wide. A chart alone in its row takes the whole row.
 
 Lists and work views:
-- **Filters apply by themselves.** In the management shell, every `form.filter-toolbar` and `form.ppm-filters` sent by GET applies as it changes (`static/js/app.js`).
-  - A choice applies at once. Search text (`type=search` or `name=q`), dates and numbers apply after a pause or on Enter. Other text fields apply when they lose focus.
-  - The page reloads with the filters in its URL, then gets back the open filter panel, the focused control and any text typed while it loaded.
-  - Lists have no Apply or Filter button. A form that should wait for an explicit submit (the topology explorer) carries `data-filter-manual`. A lone selector, such as the fiscal year, uses `data-auto-submit`.
+- **List filters use explicit Apply.** GET forms carry `data-filter-manual`: editing choices keeps a draft until the person submits. Active chips continue to describe the displayed results.
+  - Put a `.filter-actions` footer after the fields, inside `.filter-options-body`. It contains the secondary Clear filters link when available, followed by `management/_filter_apply.html` as the primary action. The footer remains reachable when a long panel scrolls.
+  - Forms without a filter disclosure keep the same footer inside the form, after the fields. Search-only lists retain a submit action; Enter in the search field also submits.
+  - Keep record creation, exports, view switches and applied-filter chips outside the filter panel. Preserve repeated query values, analysis context and the current view when applying or clearing.
+  - Put applied-filter chips immediately after the Filters disclosure in the toolbar, before record creation and view actions. Chips wrap beside or below Filters on narrow screens and continue to show only the applied state.
+  - A lone context selector, such as the fiscal year, can still use `data-auto-submit`.
 - **Deadlines:** `{{ date|due_hint }}` beside the date says "5 days overdue", "Due today", "Due tomorrow" or "Due in 3 days". It says nothing more than a week ahead. Show it only for open records.
 - **Kanban cards** (tasks, project and Scrum boards) are on neutral columns; the status colour stays in the heading dot.
   - A card holds an optional context line (the parent), the title, and one meta line: high or urgent priority, context, owner avatar, date and its hint.

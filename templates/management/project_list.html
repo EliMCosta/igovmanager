@@ -43,14 +43,18 @@
         <label class="ui-label" for="project-end">{{ filter_form.end.label }}</label><input class="ui-input" id="project-end" name="end" type="date" value="{{ filter_form.end.value|default:'' }}">{{ filter_form.end.errors }}</div>
       <div class="filter-field">
         <label><input name="unassigned" type="checkbox"{% if filter_form.unassigned.value %} checked{% endif %}> {{ filter_form.unassigned.label }}</label>{{ filter_form.unassigned.errors }}</div>
-    </div>{{ filter_form.non_field_errors }}</div>
+    </div>{{ filter_form.non_field_errors }}
+      <div class="filter-actions">
+        {% if advanced_filters or filter_form.q.value %}<a class="filter-clear" href="{% scope_link %}{{ project_clear_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+        {% include "management/_filter_apply.html" %}
+      </div>
+    </div>
   </details>
-  {% if advanced_filters or filter_form.q.value %}<a class="filter-clear" href="{% scope_link %}{{ project_clear_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+
   <span class="filter-result-count"><strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %}</span>
   <nav class="ui-tabs ui-tabs-pills task-view-switch" aria-label="{% translate 'View' %}">
     <a class="ui-tab{% if selected_view == 'list' %} active{% endif %}"{% if selected_view == 'list' %} aria-current="page"{% endif %} href="{% scope_link %}?{{ list_query }}{% endscope_link %}">{% translate "Table" %}</a><a class="ui-tab{% if selected_view == 'gantt' %} active{% endif %}"{% if selected_view == 'gantt' %} aria-current="page"{% endif %} href="{% scope_link %}?{{ gantt_query }}{% endscope_link %}">{% translate "Gantt" %}</a>
   </nav>
-  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 {% else %}
 <form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate 'Filter projects' %}">{% scope_fields %}
@@ -70,9 +74,12 @@
           <label class="ui-label" for="project-unit">{% translate "Unit" %}</label><input type="hidden" name="unit" value=""><select class="ui-select" id="project-unit" name="unit" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for unit in units %}{% if selected_unit == unit.pk|stringformat:'s' %}{% filter_option_selected "unit" unit.pk True as option_selected %}{% else %}{% filter_option_selected "unit" unit.pk as option_selected %}{% endif %}<option value="{{ unit.pk }}"{% if option_selected %} selected{% endif %}>{{ unit.code }}</option>{% endfor %}</select>
         </div>
       </div>
+
+      <div class="filter-actions">
+        {% include "management/_filter_apply.html" %}
+      </div>
     </div>
   </details>
-  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 {% endif %}
 

@@ -25,7 +25,11 @@
 <p>
   {% module_link "management:planning-pdca" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-pdca' period.plan_revision_id %}?period={{ period.pk }}&{{ monitoring_query }}{% endscope_link %}">{% translate "Evaluations, PDCA analysis and improvements" %}</a>{% endmodule_link %}
 </p>
-<form data-filter-manual method="get" class="filter-toolbar mb-4">{% scope_fields %}{% for key,value in monitoring_context.items %}{% if key != "mine" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}<label><input type="checkbox" name="mine" value="1"{% if mine %} checked{% endif %}> {% translate "My pending updates" %}</label><a class="ms-2" href="{% scope_link %}{% querystring mine=None %}{% endscope_link %}">{% translate "Show all" %}</a>  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
+<form data-filter-manual method="get" class="filter-toolbar mb-4">{% scope_fields %}{% for key,value in monitoring_context.items %}{% if key != "mine" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}<label><input type="checkbox" name="mine" value="1"{% if mine %} checked{% endif %}> {% translate "My pending updates" %}</label><a class="ms-2" href="{% scope_link %}{% querystring mine=None %}{% endscope_link %}">{% translate "Show all" %}</a>
+
+      <div class="filter-actions">
+        {% include "management/_filter_apply.html" %}
+      </div>
 </form>
 {% for group in monitoring_groups %}
 <section class="panel mb-4">

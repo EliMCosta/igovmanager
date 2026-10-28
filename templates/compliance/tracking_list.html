@@ -50,10 +50,13 @@
           <label class="ui-label" for="tracking-deadline">{% translate "Deadline" %}</label><input type="hidden" name="deadline" value=""><select class="ui-select" id="tracking-deadline" name="deadline" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for value, label in deadline_choices %}{% if deadline == value %}{% filter_option_selected "deadline" value True as option_selected %}{% else %}{% filter_option_selected "deadline" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </div>
       </div>
+
+      <div class="filter-actions">
+        {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+        {% include "management/_filter_apply.html" %}
+      </div>
     </div>
   </details>
-  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
-  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table operational-table--wide">

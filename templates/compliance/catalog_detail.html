@@ -21,10 +21,13 @@
           <label class="ui-label" for="catalog-domain">{% translate "Domain" %}</label><input type="hidden" name="domain" value=""><select class="ui-select" id="catalog-domain" name="domain" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for item in domains %}{% if domain == item.pk|stringformat:'s' %}{% filter_option_selected "domain" item.pk True as option_selected %}{% else %}{% filter_option_selected "domain" item.pk as option_selected %}{% endif %}<option value="{{ item.pk }}"{% if option_selected %} selected{% endif %}>{{ item.code }} — {{ item.name }}</option>{% endfor %}</select>
         </div>
       </div>
+
+      <div class="filter-actions">
+        {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+        {% include "management/_filter_apply.html" %}
+      </div>
     </div>
   </details>
-  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
-  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-compact">

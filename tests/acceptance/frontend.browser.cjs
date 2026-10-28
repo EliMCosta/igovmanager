@@ -210,6 +210,21 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
           await toggle.focus();
           await toggle.press('Enter');
           await expect(options).toBeVisible();
+          const apply = options.getByRole('button', { name: 'Apply filters', exact: true });
+          await expect(apply).toHaveCount(1);
+          await expect(toolbar.locator(':scope > .filter-apply')).toHaveCount(0);
+          await expect.poll(async () => {
+            const box = await apply.boundingBox();
+            return box.y + box.height <= 900;
+          }).toBe(true);
+          await apply.focus();
+          await expect(apply).toBeFocused();
+          await expect(apply).toBeInViewport();
+          // The action stays reachable even when a long panel scrolls on mobile.
+          const actionBounds = await apply.boundingBox();
+          const panelBounds = await options.boundingBox();
+          expect(actionBounds.y).toBeGreaterThanOrEqual(panelBounds.y);
+          expect(actionBounds.y + actionBounds.height).toBeLessThanOrEqual(panelBounds.y + panelBounds.height + 1);
           const bounds = await options.boundingBox();
           expect(bounds.x).toBeGreaterThanOrEqual(0);
           expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);

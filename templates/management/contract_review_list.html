@@ -62,10 +62,13 @@
           <input class="ui-input" id="review-month" type="month" name="month" value="{{ selected_month }}">
         </div>
       </div>
+
+      <div class="filter-actions">
+        {% if clearable %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+        {% include "management/_filter_apply.html" %}
+      </div>
     </div>
   </details>
-  {% if clearable %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
-  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">

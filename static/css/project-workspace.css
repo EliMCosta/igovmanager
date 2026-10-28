@@ -136,8 +136,9 @@
 .project-gantt-row:is([data-structure-role="DELIVERY"], [data-structure-role="WORK_PACKAGE"]) .project-gantt-row-title :is(a, .gantt-editor-title) { font-size: inherit; font-weight: inherit; }
 .project-gantt-kind { position: relative; display: inline-block; width: 12px; height: 10px; margin-right: 4px; vertical-align: -1px; }
 .project-gantt-kind::before { content: ""; position: absolute; inset: 3px 0 0; }
-.project-gantt-kind-delivery::before { background: var(--gov-primary); clip-path: polygon(0 0, 100% 0, 100% 100%, 75% 45%, 25% 45%, 0 100%); }
-.project-gantt-kind-work_package::before { border: solid var(--gov-violet); border-width: 3px 2px 0; }
+.project-gantt-kind-delivery::before { background: var(--gov-structure-matte); clip-path: polygon(0 0, 100% 0, 100% 100%, 75% 45%, 25% 45%, 0 100%); }
+.project-gantt-kind-work_package::before { border: solid var(--gov-structure-matte); border-width: 3px 2px 0; }
+:root[data-theme=dark] .project-gantt-kind { background: var(--gov-structure-edge); border-radius: 1px; }
 .project-gantt-row-copy small { display: block; font-size: var(--gov-text-xs); color: var(--gov-ink-soft); padding-left: 1rem; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .project-gantt-locate { border: 0; background: transparent; color: var(--gov-muted); font-size: var(--gov-text-sm); flex-shrink: 0; border-radius: var(--gov-radius-sm); padding: .15rem .2rem; }
 .project-gantt-row .project-hierarchy-toggle { flex-basis: 1.5rem; width: 1.5rem; height: 1.5rem; padding: 0; border-color: transparent; background: transparent; color: var(--gov-muted); line-height: 1; }
@@ -215,7 +216,7 @@
 .project-scope-table .project-structure-item { gap: .65rem; padding-left: calc(var(--task-depth) * 1.5rem); }
 .project-scope-item-copy { min-width: 0; }
 .project-scope-table .project-structure-label { display: inline-block; margin-bottom: .35rem; padding: .12rem .45rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius-sm); color: var(--gov-muted); background: var(--gov-bg); font-size: .875rem; font-weight: 600; }
-.project-scope-delivery .project-structure-label { border-color: var(--gov-border); background: var(--gov-primary-soft); color: var(--gov-primary-dark); }
+.project-scope-delivery .project-structure-label { border-color: var(--gov-border); background: var(--gov-bg); color: var(--gov-ink); }
 .project-scope-table td .project-scope-item-copy a { display: block; color: var(--gov-ink); text-decoration: none; overflow-wrap: anywhere; line-height: 1.5; }
 .project-scope-table td .project-scope-item-copy a:hover { color: var(--gov-primary); text-decoration: underline; text-underline-offset: .2em; }
 .project-scope .project-hierarchy-toggle { border-color: var(--gov-border); color: var(--gov-primary); border-radius: var(--gov-radius-sm); }
@@ -330,24 +331,30 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 }
 
 /* Delivery summaries and work-package envelopes share the same SVG geometry in both modes. */
+#project-gantt .gantt :is(.project-delivery, .project-work-package) { --project-color: var(--gov-structure-matte); }
+.project-gantt-row:is([data-structure-role="DELIVERY"], [data-structure-role="WORK_PACKAGE"]) { --project-soft: color-mix(in srgb, var(--gov-structure-matte) 8%, var(--gov-surface)); background: var(--gov-bg); }
 #project-gantt .gantt .project-delivery .bar { fill: var(--project-color); stroke: none; }
 #project-gantt .gantt .project-delivery .bar-progress,
 #project-gantt .gantt .project-delivery .bar-label:not(.project-delivery-label) { display: none; }
-#project-gantt .gantt .project-delivery-summary { fill: var(--project-color); }
+#project-gantt .gantt .project-delivery-summary { fill: var(--gov-structure-matte); stroke: var(--gov-structure-edge); stroke-width: 1; }
 #project-gantt .gantt .project-delivery-label { dominant-baseline: text-after-edge; }
 #project-gantt .gantt .project-delivery .bar-label { fill: var(--gov-ink); font-weight: 650; }
 #project-gantt .gantt .project-delivery.is-selected .project-delivery-summary,
-#project-gantt .gantt .project-delivery:focus .project-delivery-summary { stroke: var(--gov-primary); stroke-width: 2; }
+#project-gantt .gantt .project-delivery:focus .project-delivery-summary { stroke: var(--gov-structure-edge); stroke-width: 2; }
 #project-gantt .gantt .project-work-package .bar { fill: transparent; stroke: none; }
 #project-gantt .gantt .project-work-package .bar-progress,
 #project-gantt .gantt .project-work-package .bar-label:not(.project-package-label) { display: none; }
-#project-gantt .gantt .project-package-summary { fill: none; stroke: var(--project-color); stroke-width: 3; stroke-linejoin: round; }
+#project-gantt .gantt .project-package-summary { fill: none; stroke: var(--gov-structure-matte); stroke-width: 3; stroke-linejoin: round; }
+#project-gantt .gantt .project-package-outline { display: none; fill: none; stroke: var(--gov-structure-edge); stroke-width: 5; stroke-linejoin: round; }
+:root[data-theme=dark] #project-gantt .gantt .project-package-outline { display: block; }
 #project-gantt .gantt .project-work-package .project-package-label { fill: var(--gov-ink); font-weight: 650; font-style: normal; dominant-baseline: central; }
 #project-gantt .gantt .project-work-package.is-selected .project-package-summary,
-#project-gantt .gantt .project-work-package:focus .project-package-summary { stroke: var(--gov-primary); stroke-width: 3; }
+#project-gantt .gantt .project-work-package:focus .project-package-summary { stroke: var(--gov-structure-matte); stroke-width: 3; }
+#project-gantt .gantt :is(.project-delivery, .project-work-package):focus { outline: 2px solid var(--gov-ink); outline-offset: 3px; }
+#project-gantt .gantt :is(.project-delivery, .project-work-package) .bar { filter: none; }
 #project-gantt .gantt .project-deadline-marker { stroke: var(--gov-danger); stroke-width: 2; stroke-dasharray: 3 2; }
 #project-gantt .gantt .project-forecast .bar { fill: transparent; stroke: var(--project-color); stroke-dasharray: 4 3; }
-#project-gantt .gantt .project-package-shadow { fill: var(--project-color); fill-opacity: .08; stroke: var(--project-color); stroke-opacity: .25; stroke-width: 1; }
+#project-gantt .gantt .project-package-shadow { fill: var(--gov-structure-matte); fill-opacity: .08; stroke: var(--gov-structure-matte); stroke-opacity: .25; stroke-width: 1; }
 
 :where(.project-timeline)[data-project-viewport] { height: max(var(--project-gantt-min-height, 22rem), calc(100dvh - var(--project-viewport-top, 22rem) - 1.5rem)); }
 [data-project-viewport] .project-gantt-layout { min-height: 200px; }

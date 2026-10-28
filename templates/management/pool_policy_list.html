@@ -37,10 +37,13 @@
           <label class="ui-label" for="pool-claim">{% translate "Voluntary allocation" %}</label><input type="hidden" name="claim" value=""><select class="ui-select" id="pool-claim" name="claim" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% if selected_claim == 'open' %}{% filter_option_selected "claim" 'open' True as option_selected %}{% else %}{% filter_option_selected "claim" 'open' as option_selected %}{% endif %}<option value="open"{% if option_selected %} selected{% endif %}>{% translate "Yes" %}</option>{% if selected_claim == 'closed' %}{% filter_option_selected "claim" 'closed' True as option_selected %}{% else %}{% filter_option_selected "claim" 'closed' as option_selected %}{% endif %}<option value="closed"{% if option_selected %} selected{% endif %}>{% translate "No" %}</option></select>
         </div>
       </div>
+
+      <div class="filter-actions">
+        {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+        {% include "management/_filter_apply.html" %}
+      </div>
     </div>
   </details>
-  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
-  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 <section class="panel">
   <div data-scroll-region class="ui-table-scroll">

@@ -147,15 +147,24 @@
     $("[data-gantt-review]").disabled = busy || !history.length;
     $("[data-gantt-new]").disabled = busy || !base.can_create;
     $("[data-gantt-discard]").disabled = busy;
+    const recalculate = $("[data-gantt-recalculate]");
+    if (recalculate) recalculate.disabled = busy;
     $("[data-gantt-discard]").textContent = history.length ? gettext("Discard and exit") : gettext("Exit editing");
     root.setAttribute("aria-busy", String(busy));
+  }
+
+  function draftMessage() {
+    const draft = operations(), count = draft.filter(op => op.type !== "recalculate").length;
+    if (draft.length && !count) return gettext("Schedule recalculation pending review.");
+    return interpolate(ngettext("%(value0)s pending change.", "%(value0)s pending changes.", count), {value0: count}, true);
   }
 
   function push(batch) {
     if (busy || !batch.length) return;
     if (operations().length + batch.length > 200) { say(gettext("The draft has reached the limit of changes. Apply or undo changes before continuing.")); return; }
     history.push(batch); future = []; reviewToken = null; previewChanges = []; previewTransitions = {};
-    derive(); draw(); controls(); say(interpolate(ngettext("%(value0)s pending change.", "%(value0)s pending changes.", operations().length), {value0: operations().length}, true));
+    derive(); draw(); controls(); say(draftMessage());
+    return true;
   }
 
   function choose(id, focus = false, toggle = false, preserve = false) {
@@ -523,20 +532,57 @@
     try { sessionStorage.setItem(storageKey, JSON.stringify(viewState())); } catch { /* The saved data remains valid when browser storage is unavailable. */ }
     history = []; future = []; window.location.reload();
   }
-  $("[data-gantt-edit-actions]", toolbar).append(button(gettext("Recalculate schedule"), () => push([{type:"recalculate", ref:base.project || "schedule"}])));
+  const recalculateButton = button(gettext("Recalculate schedule"), recalculate);
+  recalculateButton.dataset.ganttRecalculate = "";
+  $("[data-gantt-edit-actions]", toolbar).append(recalculateButton);
+
+  function acceptPreview(result) {
+    // A no-op recalculation can clear the server's stale-schedule warning and update the version.
+    if (result.version) base.version = result.version;
+    reviewToken = result.token;
+    previewChanges = result.changes; previewTransitions = result.transitions || {}; derive(); draw();
+  }
+
+  function noChanges() {
+    reviewToken = null;
+    if (operations().every(op => op.type === "recalculate")) {
+      history = []; future = [];
+      document.querySelectorAll("[data-schedule-recalculation-warning]").forEach(element => element.remove());
+      return gettext("The schedule is already up to date. No items need to change.");
+    }
+    return gettext("The draft does not change any items. There is nothing to apply.");
+  }
+
+  async function recalculate() {
+    if (busy) return;
+    if (operations().at(-1)?.type !== "recalculate" && !push([{type:"recalculate", ref:base.project || "schedule"}])) return;
+    busy = true; controls(); say(gettext("Recalculating schedule..."));
+    try {
+      const result = await request(toolbar.dataset.simulateUrl, { version: base.version, operations: operations() });
+      acceptPreview(result);
+      if (result.conflicts.length) say(result.conflicts.join(" · "));
+      else if (!result.changes.length) say(noChanges());
+      else say(interpolate(ngettext("%(value0)s item would change. Review before applying.", "%(value0)s items would change. Review before applying.", result.changes.length), {value0: result.changes.length}, true));
+      if (result.warnings?.length) say(`${message.textContent} ${result.warnings.join(" · ")}`);
+    } catch (error) { say(error.message); }
+    finally { busy = false; controls(); }
+  }
+
   async function review() {
     if (busy || !history.length) return;
     busy = true; controls(); say(gettext("Reviewing changes and dependencies..."));
     try {
       const result = await request(toolbar.dataset.simulateUrl, { version: base.version, operations: operations() });
-      // A recalculation that moves nothing clears the "needs recalculation" flag, which changes the version.
-      if (result.version) base.version = result.version;
-      reviewToken = result.token;
-      previewChanges = result.changes; previewTransitions = result.transitions || {}; derive(); draw();
+      acceptPreview(result);
       const content = panel(gettext("Review Gantt changes"));
       for (const warning of result.warnings || []) content.append(node("p", warning, {class:"ui-alert ui-alert-warning"}));
       if (result.conflicts.length) {
         for (const conflict of result.conflicts) content.append(node("p", conflict, { role: "alert", class: "project-text-overdue" }));
+      } else if (!result.changes.length) {
+        const text = noChanges();
+        content.append(node("p", text, {role: "status"}), button(gettext("Back to draft"), closePanel, "back"));
+        say(text);
+        return;
       } else {
         content.append(node("p", interpolate(gettext("%(value0)s affected items. Includes indirect changes and items outside the current filters."), {value0: result.changes.length}, true)));
         const table = node("table", null, { class: "table" });
@@ -806,7 +852,7 @@
     const from = redo ? future : history, to = redo ? history : future;
     if (!from.length) return;
     to.push(from.pop()); reviewToken = null; previewChanges = []; previewTransitions = {}; derive(); draw(); controls();
-    say(interpolate(ngettext("%(value0)s pending change.", "%(value0)s pending changes.", operations().length), {value0: operations().length}, true));
+    say(draftMessage());
   }
   function startEditing() {
     if (active || !base.can_edit) return;
@@ -854,7 +900,7 @@
   root.addEventListener("keydown", shortcuts);
   // Links such as "Schedule needs recalculation" open the editor with the recalculation ready to review.
   if (base.can_edit && new URLSearchParams(location.search).has("recalculate")) {
-    startEditing(); push([{type:"recalculate", ref:base.project || "schedule"}]);
+    startEditing(); recalculate();
   }
   window.addEventListener("beforeunload", event => { if (history.length) { event.preventDefault(); event.returnValue = ""; } });
   document.querySelector("[data-project-filters] [data-task-create]")?.addEventListener("click", event => { if (active) { event.preventDefault(); taskPanel(); } });

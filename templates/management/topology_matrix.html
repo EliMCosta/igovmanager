@@ -30,10 +30,14 @@
           <label class="ui-label" for="kind-filter">{% translate "Type of dependency" %}</label><input type="hidden" name="kind" value=""><select class="ui-select" id="kind-filter" name="kind" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for value, label in dependency_kinds %}{% if dependency_kind == value %}{% filter_option_selected "kind" value True as option_selected %}{% else %}{% filter_option_selected "kind" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </div>
       </div>
+
+      <div class="filter-actions">
+        {% if consumer_query or dependency_query or dependency_kind %}{% module_link "management:topology-matrix" hide %}<a class="filter-clear" href="{% scope_link %}{% url 'management:topology-matrix' %}{% endscope_link %}" title="{% translate "Clear filters" %}" aria-label="{% translate "Clear filters" %}">{% include "_action_icon.html" with name="clear" label=_("Clear filters") %}</a>{% endmodule_link %}{% endif %}
+        {% include "management/_filter_apply.html" %}
+      </div>
     </div>
   </details>
-  <button class="ui-button ui-button-secondary" formaction="{% url 'management:topology-matrix-export' %}">{% translate "Export CSV" %}</button>{% if consumer_query or dependency_query or dependency_kind %}{% module_link "management:topology-matrix" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-matrix' %}{% endscope_link %}" title="{% translate "Clear" %}" aria-label="{% translate "Clear" %}">{% include "_action_icon.html" with name="clear" label=_("Clear") %}</a>{% endmodule_link %}{% endif %}
-  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
+  <button class="ui-button ui-button-secondary" formaction="{% url 'management:topology-matrix-export' %}">{% translate "Export CSV" %}</button>
 </form>
 {% if matrix.truncated %}
 <div class="ui-alert ui-alert-info">{% translate "The view was limited to the first 50 processes, services and dependencies. The CSV exports all the relationships that correspond to the filters." %}</div>

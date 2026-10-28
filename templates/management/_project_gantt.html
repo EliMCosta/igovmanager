@@ -80,7 +80,7 @@
   </div>
   {% endif %}
   <div class="project-gantt-legend" aria-label="{% translate "Schedule legend" %}">
-    {% for status,label in status_choices %}<span class="project-status-{{ status|lower }}"><i class="project-status-dot" aria-hidden="true"></i>{{ label }}</span>{% endfor %}<span>{% translate "Delivery / phase" %}</span><span>{% translate "Work package and its tasks" %}</span><span>{% translate "◆ Milestone" %}</span><span><i class="project-legend-today" aria-hidden="true"></i>{% translate "Today" %}</span>
+    {% for status,label in status_choices %}<span class="project-status-{{ status|lower }}"><i class="project-status-dot" aria-hidden="true"></i>{{ label }}</span>{% endfor %}<span><i class="project-gantt-kind project-gantt-kind-delivery" aria-hidden="true"></i>{% translate "Delivery / phase" %}</span><span><i class="project-gantt-kind project-gantt-kind-work_package" aria-hidden="true"></i>{% translate "Work package and its tasks" %}</span><span>{% translate "◆ Milestone" %}</span><span><i class="project-legend-today" aria-hidden="true"></i>{% translate "Today" %}</span>
   </div>
   <div class="project-gantt-selection" data-gantt-selection aria-live="polite">
     <span>{% translate "Use the list to open a task or locate your bar on the schedule." %}</span>

@@ -41,6 +41,8 @@
   --gov-neutral-800: #272e39;
   --gov-neutral-900: #1a2029;
   --gov-neutral-950: #10141b;
+  --gov-structure-matte: #242424;
+  --gov-structure-edge: var(--gov-structure-matte);
 
   /* Primary scale (brand blue) */
   --gov-primary-50: #eef4fe;
@@ -250,6 +252,7 @@
 @media screen {
   :root[data-theme=dark] {
     color-scheme: dark;
+    --gov-structure-edge: #b3b3b3;
     --gov-elevation-1: 0 1px 2px rgb(2 8 20 / 45%);
     --gov-elevation-2: 0 1px 2px rgb(2 8 20 / 42%), 0 8px 20px -10px rgb(2 8 20 / 50%);
     --gov-elevation-3: 0 1px 2px rgb(2 8 20 / 40%), 0 14px 32px -12px rgb(2 8 20 / 55%);

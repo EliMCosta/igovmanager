@@ -89,7 +89,12 @@
     {% endif %}{% endfor %}
   </div>
 </details>
-<input type="hidden" name="view" value="{{ view }}">{% if advanced_filters or filter_form.q.value %}<a href="{% scope_link %}{{ dashboard_url }}?view={{ view }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
+<input type="hidden" name="view" value="{{ view }}">
+
+      <div class="filter-actions">
+        {% if advanced_filters or filter_form.q.value %}<a class="filter-clear" href="{% scope_link %}{{ dashboard_url }}?view={{ view }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+        {% include "management/_filter_apply.html" %}
+      </div>
 </form>
 <nav class="flex gap-2 flex-wrap mb-4" aria-label="{% translate "Quick filters" %}">
   {% if has_own_projects %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ dashboard_url }}?manager={{ request.user.pk }}&amp;view={{ view }}{% endscope_link %}">{% translate "My projects" %}</a>{% endif %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ dashboard_url }}?automatic_health=OVERDUE&amp;view={{ view }}{% endscope_link %}">{% translate "Overdue projects" %}</a>{% if not subject %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ dashboard_url }}?unassigned=on&amp;view={{ view }}{% endscope_link %}">{% translate "No grouping" %}</a>{% endif %}

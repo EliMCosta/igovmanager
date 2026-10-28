@@ -111,15 +111,14 @@
           <label class="ui-label" for="task-query">{% translate "Query" %}</label><input class="ui-input" id="task-query" name="query" value="{{ advanced_query }}" maxlength="1000" placeholder='status = IN_PROGRESS AND due &lt; today+7 ORDER BY due' aria-describedby="task-query-help"><small id="task-query-help" class="text-muted">{% translate "Fields: status, priority, type, kind, assignee (me), project, title, description, domain, start, due, deadline, created, updated, closed, percent, estimate, cf.<key>. Operators: = != > >= < <= ~ (contains), IN (…), NOT IN (…), IS [NOT] EMPTY; combine with AND, OR, NOT and parentheses; dates accept today±N; end with ORDER BY field [ASC|DESC]." %}</small>
         </div>
       </div>
+
+      <div class="filter-actions">
+        {% if query or advanced_query or selected_status or selected_priority or selected_due or selected_deadline or selected_project or selected_domain or selected_kind or selected_assignee or personal_scope.unit_id != 'all' and personal_scope %}{% module_link "management:task-list" %}<a class="filter-clear" href="{% scope_link %}{{ task_clear_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endmodule_link %}{% endif %}
+        {% include "management/_filter_apply.html" %}
+      </div>
     </div>
   </details>
-  {% if query or advanced_query or selected_status or selected_priority or selected_due or selected_deadline or selected_project or selected_domain or selected_kind or selected_assignee or personal_scope.unit_id != 'all' and personal_scope %}{% module_link "management:task-list" %}<a href="{% scope_link %}{{ task_clear_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endmodule_link %}{% endif %}
-<nav class="ui-tabs ui-tabs-pills task-view-switch" aria-label="{% translate "Task view" %}">
-<a class="ui-tab{% if not board_view %} active{% endif %}" {% if not board_view %}aria-current="page"{% endif %} href="{% scope_link %}{% querystring view='list' %}{% endscope_link %}">{% translate "List" %}</a>
-<a class="ui-tab{% if board_view %} active{% endif %}" {% if board_view %}aria-current="page"{% endif %} href="{% scope_link %}{% querystring view='kanban' %}{% endscope_link %}">{% translate "Kanban" %}</a>
-</nav>
-  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
-</form>
+
 {% if query or advanced_query or selected_status or selected_priority or selected_due or selected_deadline or selected_project or selected_domain or selected_kind or selected_assignee or personal_scope.unit_id != 'all' and personal_scope %}
 <ul class="filter-chips" aria-label="{% translate "Active filters" %}">
   {% if query %}{% include "management/_filter_chip.html" with label=_("Search") value=query param="q" %}{% endif %}
@@ -134,6 +133,12 @@
   {% if selected_assignee %}{% include "management/_filter_chip.html" with label=_("Assignee") value=selected_assignee.get_full_name|default:selected_assignee.username param="assignee" %}{% endif %}
 </ul>
 {% endif %}
+<nav class="ui-tabs ui-tabs-pills task-view-switch" aria-label="{% translate "Task view" %}">
+<a class="ui-tab{% if not board_view %} active{% endif %}" {% if not board_view %}aria-current="page"{% endif %} href="{% scope_link %}{% querystring view='list' %}{% endscope_link %}">{% translate "List" %}</a>
+<a class="ui-tab{% if board_view %} active{% endif %}" {% if board_view %}aria-current="page"{% endif %} href="{% scope_link %}{% querystring view='kanban' %}{% endscope_link %}">{% translate "Kanban" %}</a>
+</nav>
+</form>
+
 
 {% if board_view %}
 <div class="project-board-view task-board-view" data-project-viewport="tasks:kanban">

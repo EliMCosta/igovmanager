@@ -25,10 +25,13 @@
           <label class="ui-label" for="domain">{% translate "Domain" %}</label><input type="hidden" name="domain" value=""><select id="domain" name="domain" class="ui-select" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for domain in domains %}{% if request.GET.domain == domain.pk|stringformat:'s' %}{% filter_option_selected "domain" domain.pk True as option_selected %}{% else %}{% filter_option_selected "domain" domain.pk as option_selected %}{% endif %}<option value="{{ domain.pk }}"{% if option_selected %} selected{% endif %}>{{ domain }}</option>{% endfor %}</select>
         </div>
       </div>
+
+      <div class="filter-actions">
+        {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+        {% include "management/_filter_apply.html" %}
+      </div>
     </div>
   </details>
-  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
-  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 <section class="panel"><form method="post">{% csrf_token %}
 {{ form.non_field_errors }}{{ form.controls.errors }}

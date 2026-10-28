@@ -66,10 +66,13 @@
           <input type="hidden" name="row_status" value=""><select class="ui-select" id="row-status" name="row_status" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for value, label in row_status_choices %}{% if row_status == value %}{% filter_option_selected "row_status" value True as option_selected %}{% else %}{% filter_option_selected "row_status" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
           </div>
       </div>
+
+      <div class="filter-actions">
+        {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+        {% include "management/_filter_apply.html" %}
+      </div>
     </div>
   </details>
-  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
-  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 <section data-scroll-region class="panel ui-table-scroll operational-table">
   <div class="panel-heading">

@@ -40,10 +40,13 @@
           <label class="ui-label" for="user-home-unit">{% translate "Home unit" %}</label><input type="hidden" name="home_unit" value=""><select class="ui-select" id="user-home-unit" name="home_unit" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% if home_unit_filter == 'none' %}{% filter_option_selected "home_unit" 'none' True as option_selected %}{% else %}{% filter_option_selected "home_unit" 'none' as option_selected %}{% endif %}<option value="none"{% if option_selected %} selected{% endif %}>{% translate "Without position" %}</option>{% for item in units %}{% if home_unit_filter == item.pk|stringformat:'s' %}{% filter_option_selected "home_unit" item.pk True as option_selected %}{% else %}{% filter_option_selected "home_unit" item.pk as option_selected %}{% endif %}<option value="{{ item.pk }}"{% if option_selected %} selected{% endif %}>{{ item.code }}</option>{% endfor %}</select>
         </div>
       </div>
+
+      <div class="filter-actions">
+        {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+        {% include "management/_filter_apply.html" %}
+      </div>
     </div>
   </details>
-  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
-  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
   <div data-scroll-region class="ui-table-scroll">
     <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-user-list-heading">

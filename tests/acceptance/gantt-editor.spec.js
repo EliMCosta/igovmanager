@@ -445,6 +445,22 @@ for (const mode of ["view", "edit"]) {
     await expect(delivery.locator('.project-delivery-summary')).toHaveCount(1);
     await expect(shadow).toHaveCount(1);
     await expect(page.locator("[data-package-shadow]")).toHaveCount(1);
+    for (const theme of ['light', 'dark']) {
+      await page.locator('html').evaluate((element, value) => { element.dataset.theme = value; }, theme);
+      await expect(delivery.locator('.project-delivery-summary')).toHaveCSS('fill', 'rgb(36, 36, 36)');
+      const workPackage = page.locator('.bar-wrapper[data-id="package"]');
+      await expect(workPackage.locator('.project-package-summary')).toHaveCSS('stroke', 'rgb(36, 36, 36)');
+      await expect(shadow).toHaveCSS('fill', 'rgb(36, 36, 36)');
+      await workPackage.focus();
+      await expect(workPackage.locator('.project-package-summary')).toHaveCSS('stroke', 'rgb(36, 36, 36)');
+      await expect(workPackage).toHaveCSS('outline-style', 'solid');
+      if (theme === 'dark') {
+        await expect(workPackage.locator('.project-package-outline')).toHaveCSS('display', 'block');
+        await expect(workPackage.locator('.project-package-outline')).toHaveCSS('stroke', 'rgb(179, 179, 179)');
+      }
+      await page.screenshot({ path: test.info().outputPath(`gantt-groups-${mode}-${theme}.png`), fullPage: true });
+    }
+    await page.locator('html').evaluate(element => { element.dataset.theme = 'light'; });
     const geometry = await shadow.evaluate(element => {
       const box = element.getBBox();
       const bar = document.querySelector('.bar-wrapper[data-id="package"] .bar').getBBox();
@@ -639,4 +655,77 @@ test("custom fields are required on creation and survive draft edits and review"
   await expect(page.getByRole("dialog")).toContainText("Severity: Low");
   expect(operations[0].custom_values).toEqual({severity:"High", points:"2.5", day:"2026-09-30", tags:"ui,api"});
   expect(operations[1]).toMatchObject({type:"update", ref:"new:1", custom_values:{severity:"Low"}});
+});
+
+test('recalculation confirms an unchanged schedule without pending edits or an empty review', async ({page}) => {
+  await setup(page);
+  await page.evaluate(() => {
+    const warning=document.createElement('span');warning.dataset.scheduleRecalculationWarning='';warning.textContent='Schedule needs recalculation';document.body.prepend(warning);
+  });
+  const requests=[];let finish;
+  await page.route('**/gantt/simulate/', route => new Promise(resolve => {
+    requests.push(route.request().postDataJSON());
+    finish=async()=>{await route.fulfill({json:{changes:[],conflicts:[],warnings:[],token:'empty-review',version:'current-version'}});resolve()};
+  }));
+  const recalculate=page.getByRole('button',{name:'Recalculate schedule',exact:true});
+  await recalculate.click();
+  await expect(recalculate).toBeDisabled();
+  await expect(page.locator('[data-gantt-editor-message]')).toHaveText('Recalculating schedule...');
+  await expect.poll(()=>requests.length).toBe(1);
+  await recalculate.evaluate(button=>button.click());expect(requests).toHaveLength(1);
+  await finish();
+  await expect(page.locator('[data-gantt-editor-message]')).toHaveText('The schedule is already up to date. No items need to change.');
+  await expect(page.locator('[data-gantt-review]')).toBeDisabled();
+  await expect(page.locator('[data-gantt-undo]')).toBeDisabled();
+  await expect(page.locator('[data-gantt-redo]')).toBeDisabled();
+  await expect(page.locator('.project-timeline')).toHaveAttribute('data-gantt-pending','false');
+  await expect(page.locator('[data-schedule-recalculation-warning]')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await recalculate.click();await expect.poll(()=>requests.length).toBe(2);await finish();
+  await expect(recalculate).toBeEnabled();
+  expect(requests[1].version).toBe('current-version');
+  expect(requests[1].operations).toEqual([{type:'recalculate',ref:'test'}]);
+});
+
+test('recalculation counts affected items and keeps application behind review', async ({page}) => {
+  const data=await setup(page);let applications=0;
+  const changes=data.tasks.filter(task=>['first','second'].includes(task.id)).map(task=>({kind:'task',id:task.id,title:task.title,before:task,after:{...task,start:'2026-09-10',end:'2026-09-15'},indirect:true}));
+  await page.route('**/gantt/simulate/',route=>route.fulfill({json:{changes,conflicts:[],warnings:[],token:'review-token'}}));
+  await page.route('**/gantt/apply/',route=>{applications++;return route.abort()});
+  await page.getByRole('button',{name:'Recalculate schedule',exact:true}).click();
+  await expect(page.locator('[data-gantt-editor-message]')).toHaveText('2 items would change. Review before applying.');
+  expect(applications).toBe(0);
+  await page.locator('[data-gantt-review]').click();
+  await expect(page.getByRole('dialog')).toContainText('2 affected items.');
+  await expect(page.getByRole('dialog').locator('tbody tr')).toHaveCount(2);
+  await expect(page.getByRole('button',{name:'Apply all changes',exact:true})).toBeVisible();
+  expect(applications).toBe(0);
+});
+
+test('review of a draft with no net changes offers no apply action', async ({page}) => {
+  await setup(page);await select(page,'first');await page.keyboard.press('Enter');
+  await page.getByLabel('Title',{exact:true}).fill('Draft title');await page.getByRole('button',{name:'Add to draft',exact:true}).click();
+  await page.route('**/gantt/simulate/',route=>route.fulfill({json:{changes:[],conflicts:[],token:'empty-review'}}));
+  await page.locator('[data-gantt-review]').click();
+  await expect(page.getByRole('dialog')).toContainText('The draft does not change any items. There is nothing to apply.');
+  await expect(page.getByRole('dialog').locator('table')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Apply all changes',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Back to draft',exact:true}).click();
+  await expect(page.locator('[data-gantt-undo]')).toBeEnabled();
+});
+
+for(const failure of ['network','conflict']) test(`recalculation preserves existing draft after ${failure}`,async({page})=>{
+  await setup(page);await select(page,'first');await page.keyboard.press('Enter');
+  await page.getByLabel('Title',{exact:true}).fill('Draft title');await page.getByRole('button',{name:'Add to draft',exact:true}).click();
+  const requests=[];
+  await page.route('**/gantt/simulate/',route=>{
+    requests.push(route.request().postDataJSON());
+    return failure==='network'?route.abort():route.fulfill({json:{changes:[],conflicts:['Calendar conflict'],token:null}});
+  });
+  const recalculate=page.getByRole('button',{name:'Recalculate schedule',exact:true});await recalculate.click();
+  await expect(page.locator('[data-gantt-editor-message]')).toContainText(failure==='network'?'Unable to complete the request':'Calendar conflict');
+  await expect(recalculate).toBeEnabled();await expect(page.locator('[data-gantt-review]')).toBeEnabled();
+  await recalculate.click();await expect(recalculate).toBeEnabled();
+  expect(requests[1].operations.map(op=>op.type)).toEqual(['update','recalculate']);
+  await expect(page.locator('[data-gantt-row="first"]')).toContainText('Draft title');
 });

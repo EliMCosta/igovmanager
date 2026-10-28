@@ -62,8 +62,12 @@
     <div class="filter-search">
       <label class="sr-only" for="mcp-q">{% translate "Search" %}</label><input class="ui-input" id="mcp-q" name="q" value="{{ query }}" placeholder="{% translate "Person or key name" %}">
     </div>
-    {% if query %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
-    <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
+
+
+      <div class="filter-actions">
+        {% if query %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+        {% include "management/_filter_apply.html" %}
+      </div>
 </form>
   <div data-scroll-region class="ui-table-scroll">
     <table class="ui-table align-middle" aria-label="{% translate "Active MCP keys" %}">

@@ -499,12 +499,11 @@
   document.querySelectorAll('form[data-filter-manual]').forEach(form => {
     const selects = [...form.querySelectorAll('select[data-filter-multiple]')];
     if (!selects.length) return;
-    let chips = form.nextElementSibling?.matches('.filter-chips') ? form.nextElementSibling : null;
+    let chips = form.querySelector('.filter-chips');
     if (!chips) {
       chips = document.createElement('ul');
       chips.className = 'filter-chips';
       chips.setAttribute('aria-label', gettext('Active filters'));
-      form.after(chips);
     }
     for (const select of selects) {
       [...chips.querySelectorAll('[data-filter-param]')].filter(chip => chip.dataset.filterParam === select.name).forEach(chip => chip.remove());
@@ -532,6 +531,9 @@
       }
     }
     chips.hidden = !chips.children.length;
+    const options = form.querySelector('.filter-options');
+    if (options) options.after(chips);
+    else form.after(chips);
   });
 
   const initializedFilters = new WeakSet();
@@ -540,6 +542,16 @@
     initializedFilters.add(details);
     const summary = details.querySelector("summary");
     const count = details.querySelector("[data-filter-count]");
+    const panel = details.querySelector(".filter-options-body");
+    const fitPanel = () => {
+      if (!details.open || !panel) return;
+      // Keep the action footer inside the viewport, including low toolbars on phones.
+      const available = window.innerHeight - panel.getBoundingClientRect().top - 12;
+      panel.style.setProperty("--filter-panel-height", `${Math.max(160, available)}px`);
+    };
+    details.addEventListener("toggle", fitPanel);
+    window.addEventListener("resize", fitPanel);
+    fitPanel();
     const updateCount = () => {
       const selected = Array.from(details.querySelectorAll("input, select"))
         .filter((control) => control.name && control.type !== "hidden" && !control.disabled

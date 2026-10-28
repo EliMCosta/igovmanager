@@ -3014,6 +3014,12 @@ details[id^="group-"] .panel-heading > a {
   list-style: none;
 }
 
+.filter-toolbar > .filter-chips {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+}
+
 .filter-chips > .ui-chip {
   min-width: 0;
   max-width: 100%;
@@ -3035,7 +3041,7 @@ details[id^="group-"] .panel-heading > a {
   top: calc(100% + .35rem);
   left: 0;
   width: min(100%, 44rem);
-  max-height: min(65vh, 32rem);
+  max-height: min(65vh, 32rem, var(--filter-panel-height, 65vh));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 1rem;
@@ -3071,6 +3077,37 @@ details[id^="group-"] .panel-heading > a {
 .filter-clear,
 .filter-result-count {
   font-size: var(--gov-text-sm);
+}
+
+.filter-actions {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .5rem 1rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--gov-border);
+}
+
+.filter-options-body > .filter-actions {
+  position: sticky;
+  bottom: -1rem;
+  z-index: 1;
+  margin: 0 -1rem -1rem;
+  padding: .75rem 1rem;
+  background: var(--gov-surface);
+}
+
+.filter-actions .filter-clear {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.ppm-filters > .filter-actions {
+  flex-direction: row;
+  max-width: none;
 }
 
 .filter-result-count {
@@ -4807,6 +4844,12 @@ a.panel:focus-visible {
   }
 
   .filter-options-body {
+    padding: .75rem;
+  }
+
+  .filter-options-body > .filter-actions {
+    bottom: -.75rem;
+    margin: 0 -.75rem -.75rem;
     padding: .75rem;
   }
 }

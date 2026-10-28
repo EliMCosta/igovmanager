@@ -17,6 +17,29 @@ from tests.support.frontend import review_form as review_form
 from tests.support.paths import REPO_ROOT as REPO_ROOT
 
 
+@pytest.mark.parametrize("with_options", [False, True])
+def test_filter_forms_keep_one_native_submit_for_search_and_optional_choices(with_options):
+    controls = [{"id": "filter-q", "name": "q", "type": "search", "label": "Search"}]
+    if with_options:
+        controls.append(
+            {
+                "id": "filter-kind",
+                "name": "kind",
+                "type": "select",
+                "label": "Type",
+                "choices": [("SERVICE", "Service")],
+                "empty_label": "All",
+            }
+        )
+    html = render_to_string("management/_list_filters.html", {"filter_controls": controls})
+    elements = Elements(html).elements
+    submits = [attrs for tag, attrs in elements if tag == "button" and attrs.get("type") == "submit"]
+    assert len(submits) == 1  # Search-only lists must also work without JavaScript.
+    assert "filter-apply" in submits[0]["class"].split()
+    assert sum(tag == "details" for tag, _attrs in elements) == int(with_options)
+    assert_references_resolve(html)
+
+
 @pytest.mark.parametrize("multiple", [True, False])
 @pytest.mark.parametrize("prefix", [None, "review"])
 def test_form_errors_help_choices_and_picker_references(multiple, prefix):

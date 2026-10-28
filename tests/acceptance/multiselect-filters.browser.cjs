@@ -48,8 +48,16 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.getByRole('link', {name: 'List', exact: true}).click();
       await page.reload();
       await expect(page.locator('[data-filter-param="priority"]')).toHaveCount(2);
+      const chips = toolbar.locator(':scope > .filter-options + .filter-chips');
+      await expect(chips.locator('[data-filter-param="priority"]')).toHaveCount(2);
       for (const width of [320, 768, 1440]) {
         await page.setViewportSize({width, height: 1000});
+        if (width === 1440) {
+          const toggleBox = await toolbar.locator('.filter-toggle').boundingBox();
+          const chipsBox = await chips.boundingBox();
+          expect(Math.abs(chipsBox.y + chipsBox.height / 2 - toggleBox.y - toggleBox.height / 2)).toBeLessThan(1);
+          expect(chipsBox.x).toBeGreaterThanOrEqual(toggleBox.x + toggleBox.width);
+        }
         await toolbar.locator('.filter-toggle').click();
         const report = await new AxeBuilder({page}).include('form.task-toolbar').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
         expect(report.violations.map(v => ({id: v.id, nodes: v.nodes.map(n => n.target)}))).toEqual([]);
@@ -72,6 +80,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       expect(new URL(page.url()).searchParams.getAll('priority').filter(Boolean)).toEqual(['URGENT']);
       await page.goBack();
       await expect(page.getByRole('link', {name: 'High overdue', exact: true})).toBeVisible();
+      await toolbar.locator('.filter-toggle').click();
       await page.getByRole('link', {name: 'Clear filters', exact: true}).click();
       await expect(page.getByRole('link', {name: 'Normal overdue', exact: true})).toBeVisible();
       await expect(page.getByRole('link', {name: 'Urgent future', exact: true})).toBeVisible();

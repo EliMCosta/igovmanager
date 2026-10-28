@@ -86,10 +86,13 @@
           </select>
         </div>
       </div>
+
+      <div class="filter-actions">
+        {% module_link "compliance:effective-control-list" hide %}<a class="filter-clear" href="{% scope_link %}{% url 'compliance:effective-control-list' %}{% endscope_link %}" title="{% translate "Clear filters" %}" aria-label="{% translate "Clear filters" %}">{% include "_action_icon.html" with name="clear" label=_("Clear filters") %}</a>{% endmodule_link %}
+        {% include "management/_filter_apply.html" %}
+      </div>
     </div>
   </details>
-  {% module_link "compliance:effective-control-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:effective-control-list' %}{% endscope_link %}" title="{% translate "Clear" %}" aria-label="{% translate "Clear" %}">{% include "_action_icon.html" with name="clear" label=_("Clear") %}</a>{% endmodule_link %}
-  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table operational-table--wide">

@@ -86,10 +86,13 @@
           <label class="ui-label" for="conflict-connection">{% translate "Connection" %}</label><input type="hidden" name="connection" value=""><select class="ui-select" id="conflict-connection" name="connection" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for item in connections %}{% if connection_filter == item.pk|stringformat:"s" %}{% filter_option_selected "connection" item.pk True as option_selected %}{% else %}{% filter_option_selected "connection" item.pk as option_selected %}{% endif %}<option value="{{ item.pk }}"{% if option_selected %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select>
         </div>
       </div>
+
+      <div class="filter-actions">
+        {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+        {% include "management/_filter_apply.html" %}
+      </div>
     </div>
   </details>
-  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
-  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
 </form>
   <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-integration-list-heading">

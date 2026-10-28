@@ -32,7 +32,7 @@
       }, { passive: true });
     }
     if (container) requestAnimationFrame(() => pinLabels(container));
-    canvas.querySelectorAll(".project-package-shadows, .project-deadline-marker, .project-delivery-summary, .project-delivery-label, .project-package-summary, .project-package-label").forEach(node => node.remove());
+    canvas.querySelectorAll(".project-package-shadows, .project-deadline-marker, .project-delivery-summary, .project-delivery-label, .project-package-outline, .project-package-summary, .project-package-label").forEach(node => node.remove());
     const wrappers = new Map([...canvas.querySelectorAll(".bar-wrapper")].map(node => [node.dataset.id, node]));
     const byId = new Map(tasks.map(task => [task.id, task]));
     const shadows = svgNode("g", { class: "project-package-shadows", "aria-hidden": "true", "pointer-events": "none" });
@@ -79,8 +79,10 @@
       bar.dataset.groupY = originalY; bar.dataset.groupHeight = originalHeight;
       const summaryY = originalY + (originalHeight - 4) / 2;
       bar.setAttribute("y", summaryY); bar.setAttribute("height", 4); bar.setAttribute("rx", 0); bar.setAttribute("ry", 0);
-      wrapper.append(svgNode("path", { class: "project-package-summary", "aria-hidden": "true", "pointer-events": "none",
-        d: `M ${x} ${summaryY + 9} V ${summaryY + 2} H ${x + width} V ${summaryY + 9}` }));
+      const packagePath = `M ${x} ${summaryY + 9} V ${summaryY + 2} H ${x + width} V ${summaryY + 9}`;
+      for (const className of ["project-package-outline", "project-package-summary"]) {
+        wrapper.append(svgNode("path", { class: className, "aria-hidden": "true", "pointer-events": "none", d: packagePath }));
+      }
       const label = wrapper.querySelector(".bar-label");
       if (label) {
         const title = label.cloneNode(true);

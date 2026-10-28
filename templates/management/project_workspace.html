@@ -42,10 +42,14 @@
           <label><input type="checkbox" name="cancelled" value="1"{% if request.GET.cancelled == '1' %} checked{% endif %}> {% translate "Show cancelled" %}</label>
         </div>
       </div>
+
+      <div class="filter-actions">
+        {% if has_workspace_filters %}{% module_link "management:project-workspace" hide %}<a class="filter-clear" href="{% scope_link %}{% url 'management:project-workspace' project.pk tab %}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endmodule_link %}{% endif %}
+        {% include "management/_filter_apply.html" %}
+      </div>
     </div>
   </details>
-  {% if has_workspace_filters %}{% module_link "management:project-workspace" hide %}<a class="filter-clear" href="{% scope_link %}{% url 'management:project-workspace' project.pk tab %}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endmodule_link %}{% endif %}{% if can_create_task %}{% module_link "management:project-task-create" hide %}<a data-task-create class="ui-button ui-button-primary ms-auto" href="{% scope_link %}{% url 'management:project-task-create' project.pk %}{% endscope_link %}">{% if project.is_agile %}{% translate "New task" %}{% else %}{% translate "New project item" %}{% endif %}</a>{% endmodule_link %}{% endif %}
-  <button class="ui-button ui-button-primary filter-apply" type="submit">{% translate "Apply filters" %}</button>
+  {% if can_create_task %}{% module_link "management:project-task-create" hide %}<a data-task-create class="ui-button ui-button-primary ms-auto" href="{% scope_link %}{% url 'management:project-task-create' project.pk %}{% endscope_link %}">{% if project.is_agile %}{% translate "New task" %}{% else %}{% translate "New project item" %}{% endif %}</a>{% endmodule_link %}{% endif %}
 </form>
 </div>
 {% endif %}
