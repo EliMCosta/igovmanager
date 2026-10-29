@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
+const { submitAndWait } = require('./helpers');
 
 for (const width of [1440, 768, 390]) {
   test(`project configuration and owners — ${width}px`, async ({ browser }, testInfo) => {
@@ -24,13 +25,13 @@ for (const width of [1440, 768, 390]) {
       await page.locator('input[name=scrum_enabled]').check();
       await link(fixture.service).check();
       await page.getByRole('button', { name: 'Save settings', exact: true }).focus();
-      await page.keyboard.press('Enter');
+      await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}), page.keyboard.press('Enter')]);
       await expect(link(fixture.service)).toBeChecked();
       await expect(page.getByRole('alert').filter({ hasText: 'Project updated.' })).toBeVisible();
       const labels = await page.locator('[data-project-tabs] a').allTextContents();
       expect(labels.map(label => label.trim())).toEqual([
         'Overview', 'Scope and tasks', 'Product backlog', 'Sprints',
-        'Team', 'Management', 'Settings', 'History',
+        'Processes', 'Team', 'Management', 'Settings', 'History',
       ]);
       await page.screenshot({ path: testInfo.outputPath('settings.png'), fullPage: true });
       if (width === 768) {
@@ -44,14 +45,14 @@ for (const width of [1440, 768, 390]) {
       const accessibility = await new AxeBuilder({ page }).include('.form-panel').include('[data-project-tabs]').analyze();
       expect(accessibility.violations).toEqual([]);
       await link(fixture.pending_service).check();
-      await page.getByRole('button', { name: 'Save settings', exact: true }).click();
+      await submitAndWait(page, page.getByRole('button', { name: 'Save settings', exact: true }));
       await expect(page.getByText(/needs an active owner in the portfolio/)).toBeVisible();
       await expect(link(fixture.service)).toBeChecked();
       await expect(link(fixture.pending_service)).toBeChecked();
       await page.screenshot({ path: testInfo.outputPath('validation.png'), fullPage: true });
       await link(fixture.service).check();
       await link(fixture.pending_service).uncheck();
-      await page.getByRole('button', { name: 'Save settings', exact: true }).click();
+      await submitAndWait(page, page.getByRole('button', { name: 'Save settings', exact: true }));
       await expect(page.getByRole('alert').filter({ hasText: 'Project updated.' })).toBeVisible();
       await page.goto(`${base}/views/team/`);
       const team = page.locator('table').filter({ has: page.getByRole('columnheader', { name: 'Unit represented', exact: true }) });

@@ -1477,6 +1477,9 @@ dd {
 
 .topbar-actions {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   gap: .7rem;
   align-items: center;
   margin-left: auto;

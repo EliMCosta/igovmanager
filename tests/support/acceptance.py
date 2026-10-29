@@ -102,6 +102,14 @@ DIRECTORY_IDENTITIES = (
 )
 DENIED_DIRECTORY_USERNAME = "lucia.inconsistente"
 
+# Local human personas keep financial execution and payment separate from the
+# directory's contract and budget managers. They exist only in acceptance.
+FINANCIAL_PERSONAS = (
+    ("olivia.financeiro", "Olivia", "Financeiro", Role.FINANCIAL_EXECUTOR, ("ADM", "TIC")),
+    ("paulo.pagamentos", "Paulo", "Pagamentos", Role.PAYMENT_OFFICER, ("ADM", "TIC")),
+    ("renata.financeiro.tic", "Renata", "Financeiro TIC", Role.FINANCIAL_EXECUTOR, ("TIC",)),
+)
+
 
 def require_acceptance_mode() -> None:
     if os.getenv("ACCEPTANCE_MODE", "").strip().lower() != "true":
@@ -199,6 +207,30 @@ def _bootstrap_operator() -> None:
     RoleAssignment.objects.get_or_create(
         user=user, role=role, unit=None, defaults={"source": AssignmentSource.LOCAL}
     )
+
+
+def _bootstrap_financial_personas(units) -> None:
+    require_acceptance_mode()
+    with transaction.atomic():
+        for username, first, last, role, scope in FINANCIAL_PERSONAS:
+            user, _ = get_user_model().objects.get_or_create(username=username)
+            if UserIdentity.objects.filter(user=user, source=UserIdentitySource.LDAP).exists():
+                raise CommandError("The acceptance financial personas must not belong to LDAP.")
+            user.first_name, user.last_name = first, last
+            user.is_active, user.is_staff, user.is_superuser = True, False, False
+            user.set_password(_password("ACCEPTANCE_ADMIN_PASSWORD"))
+            user.save()
+            UserIdentity.objects.update_or_create(
+                user=user,
+                defaults={"source": UserIdentitySource.REFERENCE, "technical_account": False},
+            )
+            for code in scope:
+                RoleAssignment.objects.get_or_create(
+                    user=user,
+                    role_id=role,
+                    unit=units[code],
+                    defaults={"source": AssignmentSource.LOCAL},
+                )
 
 
 def _bootstrap_contingency_admin() -> None:
@@ -317,6 +349,7 @@ def bootstrap_acceptance() -> dict[str, object]:
     _ensure_media_bucket()
     units, admin = _bootstrap_units_and_role_admin()
     _bootstrap_operator()
+    _bootstrap_financial_personas(units)
     _bootstrap_contingency_admin()
     directory_users = _materialize_directory_users()
     connection = _configure_glpi_connection()

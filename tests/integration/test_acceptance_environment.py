@@ -268,6 +268,44 @@ def test_acceptance_operator_cannot_be_provisioned_outside_acceptance(monkeypatc
 
 
 @pytest.mark.django_db
+def test_acceptance_financial_people_are_scoped_separate_and_idempotent(monkeypatch):
+    from core.models import CapabilityCode
+    from core.permissions import has_action_capability
+    from tests.support.acceptance import FINANCIAL_PERSONAS, _bootstrap_financial_personas
+
+    monkeypatch.setenv("ACCEPTANCE_MODE", "true")
+    monkeypatch.setenv("ACCEPTANCE_ADMIN_PASSWORD", "GovTicDemo!2026")
+    units, _ = _bootstrap_units_and_role_admin()
+    _bootstrap_financial_personas(units)
+    _bootstrap_financial_personas(units)
+    for username, _, _, role, scope in FINANCIAL_PERSONAS:
+        user = get_user_model().objects.get(username=username)
+        assert user.check_password("GovTicDemo!2026")
+        assert not user.is_superuser and not user.is_staff
+        assert not UserIdentity.objects.get(user=user).technical_account
+        assert set(user.role_assignments.values_list("role_id", "unit__code")) == {
+            (role, code) for code in scope
+        }
+        own = (
+            CapabilityCode.FINANCIAL_PAY if role == Role.PAYMENT_OFFICER else CapabilityCode.FINANCIAL_EXECUTE
+        )
+        other = (
+            CapabilityCode.FINANCIAL_EXECUTE if role == Role.PAYMENT_OFFICER else CapabilityCode.FINANCIAL_PAY
+        )
+        for code in ("ADM", "TIC", "ORG"):
+            assert has_action_capability(user, own, "create", unit_id=str(units[code].pk)) == (code in scope)
+            assert not has_action_capability(user, other, "create", unit_id=str(units[code].pk))
+
+
+def test_acceptance_financial_people_require_acceptance_mode(monkeypatch):
+    from tests.support.acceptance import _bootstrap_financial_personas
+
+    monkeypatch.delenv("ACCEPTANCE_MODE", raising=False)
+    with pytest.raises(CommandError, match="ACCEPTANCE_MODE"):
+        _bootstrap_financial_personas({})
+
+
+@pytest.mark.django_db
 def test_all_directory_personas_materialize_and_inconsistent_identity_is_denied(monkeypatch):
     units, _admin = _bootstrap_units_and_role_admin()
     users = {}

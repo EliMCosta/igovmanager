@@ -1,7 +1,15 @@
 const { test, expect } = require("@playwright/test");
-const { loadTranslations } = require("./helpers");
+const { loadTranslations, loadActionUI } = require("./helpers");
+const runtimeErrors = new WeakMap();
+
+test.afterEach(async ({ page }) => {
+  expect(runtimeErrors.get(page) || [], "The board scripts must initialize without page errors").toEqual([]);
+});
 
 test.beforeEach(async ({ page }) => {
+  const errors = [];
+  runtimeErrors.set(page, errors);
+  page.on("pageerror", error => errors.push(error.message));
   await loadTranslations(page);
   await page.setContent(`
     <section class="project-board-view" data-project-viewport="test:kanban">
@@ -48,6 +56,7 @@ test.beforeEach(async ({ page }) => {
       });
     };
   });
+  await loadActionUI(page);
   await page.addScriptTag({ path: "static/js/kanban.js" });
   await page.addScriptTag({ path: "static/js/project-workspace.js" });
 });

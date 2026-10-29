@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { hrefTo, login } = require("./helpers");
+const { submitAndWait, hrefTo, login } = require("./helpers");
 
 for (const width of [1440, 390]) {
   test(`administrator selects modules and submenus at ${width}px`, async ({ page }, testInfo) => {
@@ -12,7 +12,7 @@ for (const width of [1440, 390]) {
     );
     const checkbox = (key) => page.locator(`[data-module-key="${key}"]`);
     const save = async () => {
-      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
       await expect(page.getByText("Updated modules and menus.")).toBeVisible();
     };
     try {

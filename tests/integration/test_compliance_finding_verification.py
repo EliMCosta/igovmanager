@@ -333,12 +333,17 @@ def test_tracking_list_names_the_verified_finding(client, catalog_factory, user_
     assert [row["status"] for row in rows if row["url"].endswith(str(finding.pk) + "/")] == ["Verified"]
 
 
-def test_verification_counts_completed_and_live_actions(catalog_factory, user_factory, unit):
+@pytest.mark.parametrize("origin", ["internal", "external"])
+def test_verification_counts_completed_and_live_actions(client, catalog_factory, user_factory, unit, origin):
     from compliance.models import FindingAction, FindingActionStatus
 
     manager, _campaign_obj, first = running_campaign(catalog_factory, user_factory, unit)
-    finding = ComplianceFinding.objects.create(
-        program=first.campaign.program, assessment=first, title="Weak passwords", description="D"
+    finding = (
+        _external_finding(manager, first)
+        if origin == "external"
+        else ComplianceFinding.objects.create(
+            program=first.campaign.program, assessment=first, title="Weak passwords", description="D"
+        )
     )
     for status in (FindingActionStatus.OPEN, FindingActionStatus.COMPLETED, FindingActionStatus.CANCELLED):
         FindingAction.objects.create(
@@ -352,3 +357,16 @@ def test_verification_counts_completed_and_live_actions(catalog_factory, user_fa
     verification = finding_verifications([finding])[finding.pk]
     # Cancelled actions count for neither, as in the finding list.
     assert (verification["actions_done"], verification["actions_total"]) == (1, 2)
+    client.force_login(manager)
+    response = client.get(
+        reverse("compliance:finding-list"),
+        {"scope_unit": "all", "scope_mode": "subtree", "scope_content": "all"},
+    )
+    assert response.status_code == 200
+    page = response.context[f"{origin}_findings"]
+    assert page.paginator.count == 1
+    row = page.object_list[0]
+    assert row.pk == finding.pk
+    assert (row.actions_done, row.actions_total) == (1, 2)
+    assert row.verification == verification["state"]
+    assert row.followup["actions"] == "pending"

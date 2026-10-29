@@ -105,8 +105,9 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     const taskStatus = page.locator('.detail-header-meta .ui-badge');
     await page.getByRole('button', { name: 'Start/resume', exact: true }).click();
     await expect(taskStatus).toHaveText('In progress');
-    const finish = page.locator('button, summary').filter({hasText: /^Finish$/});
-    if (await finish.evaluate(node => node.tagName === 'SUMMARY')) {
+    const finish = page.getByRole('button', {name: 'Finish', exact: true});
+      if (!(await finish.isVisible())) await page.getByRole('button', {name:'More actions',exact:true}).click();
+    if (await page.locator('#task-completion-note').count()) {
       await finish.click();
       await page.locator('#task-completion-note').fill('Delivery completed and independently checked.');
       await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Confirm finish', exact: true }).click()]);

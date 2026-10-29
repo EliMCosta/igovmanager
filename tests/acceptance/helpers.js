@@ -32,6 +32,15 @@ async function loadActionUI(page) {
   }
 }
 
+// Register the navigation before submitting: a completed click need not mean
+// that the POST has committed or its redirected document has loaded.
+async function submitAndWait(page, submit) {
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+    submit.click(),
+  ]);
+}
+
 async function login(page, username, { totp = "" } = {}) {
   await page.goto("/account/login/");
   const usernameField = page.getByLabel(/^username/i);
@@ -45,7 +54,7 @@ async function login(page, username, { totp = "" } = {}) {
   const [response] = await Promise.all([
     page.waitForResponse(response => response.request().method() === "POST" &&
       new URL(response.url()).pathname === "/account/login/"),
-    page.getByRole("button", { name: "Sign in", exact: true }).click(),
+    submitAndWait(page, page.getByRole("button", { name: "Sign in", exact: true })),
   ]);
   await response.finished();
 }
@@ -165,6 +174,7 @@ function localDate(days = 0) {
 }
 
 module.exports = {
+  submitAndWait,
   apiList,
   loadTranslations,
   loadActionUI,

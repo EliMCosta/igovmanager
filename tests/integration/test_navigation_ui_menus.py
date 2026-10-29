@@ -369,9 +369,8 @@ def test_management_sections_are_collapsible_and_keep_the_existing_order():
     )
     assert [entry["label"] for entry in destinations[:2]] == ["Tasks", "Overview"]
     assert destinations[0]["section"] == ""
-    assert not {reverse("compliance:finding-list"), reverse("compliance:tracking-list")} & {
-        entry["url"] for entry in destinations
-    }
+    assert reverse("compliance:finding-list") in {entry["url"] for entry in destinations}
+    assert reverse("compliance:tracking-list") not in {entry["url"] for entry in destinations}
     assert destinations[0]["url"] == reverse("management:task-list")
     assert destinations[0]["icon"] == "inbox"
 

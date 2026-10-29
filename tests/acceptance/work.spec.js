@@ -1,6 +1,6 @@
 const { expect, test } = require("@playwright/test");
 
-const { login, openPreferences, paginatedResults, resetSession, reveal } = require("./helpers");
+const { submitAndWait, login, openPreferences, paginatedResults, resetSession, reveal } = require("./helpers");
 
 async function loginInEnglish(page, username) {
   await login(page, username);
@@ -68,7 +68,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
     await openTransitions();
     const form = transitionForm(status);
     if (reason) await form.locator('[name="justification"]').fill(reason);
-    await form.locator('button[type="submit"]').click();
+    await submitAndWait(page, form.locator('button[type="submit"]'));
   }
   await loginInEnglish(page, "operator.local");
   const actionsResponse = await page.request.get("/api/v1/management/planning/actions/");
@@ -88,7 +88,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await (await reveal(service)).locator('[data-item-only]').check();
   await (await reveal(page.locator("#id_planned_start"))).fill(action.planned_start);
   await (await reveal(page.locator("#id_planned_end"))).fill(action.planned_end);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.getByRole("heading", { level: 1 })).toContainText(projectTitle);
   const projectUrl = new URL(page.url()).pathname;
   const projectId = projectUrl.split("/").filter(Boolean).at(-1);
@@ -114,13 +114,13 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await expect(checklistRule).toBeDisabled();
   await page.locator('[data-workflow-restore]').click();
   await expect(checklistRule).toBeChecked();
-  await page.locator('[data-task-workflow] button[type="submit"]').click();
-  await page.locator('form[action*="/activate/"] button').click();
+  await submitAndWait(page, page.locator('[data-task-workflow] button[type="submit"]'));
+  await submitAndWait(page, page.locator('form[action*="/activate/"] button'));
   await page.goto(`${projectUrl}views/work/`);
   await page.goto(await page.locator("[data-task-create]").getAttribute("href"));
   await page.getByLabel(/Title/).fill(taskTitle);
   await (await reveal(page.locator("#id_assignee"))).selectOption({ label: "Marta Projetos (marta.projetos)" });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(taskTitle);
   const taskUrl = page.url();
   await page.locator('form[action*="/checklist/add/"] input[name="title"]').fill("Check the result");
@@ -136,7 +136,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await transition("BLOCKED", "Waiting for environment access");
   await expect(page.locator(".content-heading")).toContainText("Blocked");
   await transition("IN_PROGRESS");
-  await page.locator('form[action*="/checklist/"][action*="/toggle/"] button').click();
+  await submitAndWait(page, page.locator('form[action*="/checklist/"][action*="/toggle/"] button'));
   await page.locator('form[action*="/comment/"] textarea').fill("Result checked by the team.");
   await page.getByRole("button", { name: "Comment", exact: true }).click();
   await expect(page.getByText("Result checked by the team.", { exact: true })).toBeVisible();

@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { csrfToken, endsWith, expectManagementHome, expectPage, localDate, login, releaseControl, resetSession } = require("./helpers");
+const { submitAndWait, csrfToken, endsWith, expectManagementHome, expectPage, localDate, login, releaseControl, resetSession } = require("./helpers");
 
 test.use({ actionTimeout: 10000 });
 
@@ -71,7 +71,7 @@ async function submitForm(page, selector, fields, button) {
   for (const [name, value] of Object.entries(fields)) {
     await form.locator(`[name="${name}"]`).fill(value);
   }
-  await form.getByRole("button", { name: button, exact: true }).click();
+  await submitAndWait(page, form.getByRole("button", { name: button, exact: true }));
 }
 
 test.beforeEach(async ({ page }) => {
@@ -89,13 +89,13 @@ test("program drafts, baselines, and RASCI preserve validation and history", asy
   await page.goto(WEB + "programs/create/");
   await page.locator('[name="code"]').fill(`PW-${suffix}`);
   await page.locator('[name="name"]').fill(`Program ${suffix}`);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.getByRole("heading", { level: 1 })).toContainText(`Program ${suffix}`);
   const programId = page.url().split("/").at(-2);
   const release = (await list(page, "catalog"))[0];
   await page.goto(WEB + `programs/${programId}/revisions/create/`);
   await page.locator('[name="release"]').selectOption(release.id);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Controls baseline 1");
   const baselineId = page.url().split("/").at(-2);
   await expect(page.getByRole("button", { name: "Enable revision" })).toBeDisabled();
@@ -110,9 +110,9 @@ test("program drafts, baselines, and RASCI preserve validation and history", asy
   await page.locator('#baseline-defaults > summary').click();
   await defaults.locator('[name="owner"]').selectOption({ label: "Bruno Governanca (bruno.governanca)" });
   await defaults.locator('[name="target_maturity"]').fill("3");
-  await defaults.getByRole("button", { name: "Apply to all" }).click();
+  await submitAndWait(page, defaults.getByRole("button", { name: "Apply to all" }));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Confirm default RASCI and configuration");
-  await page.getByRole("button", { name: "Confirm and apply", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Confirm and apply", exact: true }));
   await expect(page.locator("main")).toContainText("Bruno Governanca");
   const controls = await list(page, "program-controls");
   const item = controls.find(item => item.baseline === baselineId);
@@ -143,8 +143,8 @@ test("assessments require tests and valid evidence, freeze submission, and expor
   await page.locator('[name="actual_maturity"][value="3"]').check();
   await page.locator('#id_justification').fill("Sample verified in the browser.");
   for (const field of await page.locator('select[name$="-result"]').all()) await field.selectOption("PASS");
-  await page.getByRole("button", { name: "Save draft", exact: true }).click();
-  await page.getByRole("button", { name: "Save and submit", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save draft", exact: true }));
+  await submitAndWait(page, page.getByRole("button", { name: "Save and submit", exact: true }));
   await expect(page.locator(".ui-alert-warning")).toContainText("evidence");
   const content = Buffer.from("Acceptance evidence: compliant sample.\n");
   await mutate(page, "post", "evidence/", { assessment: assessment.id, title: "Invalid file", file: { name: "fake.pdf", mimeType: "application/pdf", buffer: content } }, 400, true);
@@ -154,14 +154,14 @@ test("assessments require tests and valid evidence, freeze submission, and expor
   expect(download.status()).toBe(200);
   expect(await download.body()).toEqual(content);
   await page.reload();
-  await page.getByRole("button", { name: "Save and submit", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save and submit", exact: true }));
   await expect(page.locator(".content-heading")).toContainText("Submitted");
   await mutate(page, "delete", `evidence/${evidence.id}/`, {}, 400);
   await mutate(page, "patch", `assessments/${assessment.id}/`, { actual_maturity: 0 }, 403);
   await session(page, "carla.conformidade");
   await mutate(page, "post", `assessments/${assessment.id}/return/`, { notes: "" }, 400);
   await page.goto(url);
-  await submitForm(page, `form${endsWith("action", "/approve/")}`, { notes: "Evidence and tests confirmed" }, "Approve");
+  await submitForm(page, `form${endsWith("action", "/approve/")}`, { notes: "Evidence and tests confirmed" }, "Validate assessment");
   await expect(page.locator(".content-heading")).toContainText("Approved");
   const finished = await page.request.get(API + `campaigns/${campaign.id}/`);
   expect((await finished.json()).status).toBe("COMPLETED");
@@ -181,7 +181,7 @@ test("assessments require tests and valid evidence, freeze submission, and expor
   await session(page, "hugo.auditor");
   await page.goto(url);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Validate assessment", exact: true })).toHaveCount(0);
   await mutate(page, "post", `assessments/${assessment.id}/approve/`, {}, 403);
 });
 
@@ -190,6 +190,7 @@ test("cancellation freezes assessments and requires justification", async ({ pag
   const { campaign, assessment } = await newCampaign(page);
   await mutate(page, "post", `campaigns/${campaign.id}/cancel/`, { reason: "" }, 400);
   await page.goto(WEB + `campaigns/${campaign.id}/`);
+  await page.locator("summary").filter({ hasText: "Campaign administration" }).click();
   await page.locator("summary").filter({ hasText: "Cancel campaign" }).click();
   await submitForm(page, `form${endsWith("action", "/cancel/")}`, { reason: "Duplicate campaign for review" }, "Confirm cancellation");
   await expect(page.locator(".content-heading")).toContainText("Cancelled");
@@ -211,10 +212,10 @@ test("diligence supports correction, extension, review, delivery, and closure", 
     await page.locator(`[name="${name}"]`).fill(value);
   }
   await page.locator('[name="owner"]').selectOption(String(owner));
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.locator(".error-summary")).toContainText("receipt");
   await page.locator('[name="response_due_date"]').fill(localDate(10));
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.getByRole("heading", { level: 1 })).toContainText(reference);
   const url = page.url();
   const id = url.split("/").at(-2);
@@ -224,10 +225,10 @@ test("diligence supports correction, extension, review, delivery, and closure", 
   await page.getByRole("link", { name: "Request extension", exact: true }).click();
   await page.locator('[name="requested_due_date"]').fill(localDate(5));
   await page.locator('[name="justification"]').fill("Additional sample");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.locator(".error-summary")).toContainText("after the current deadline");
   await page.locator('[name="requested_due_date"]').fill(localDate(20));
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page).toHaveURL(url);
   const extension = (await list(page, "diligence-extensions")).find(item => item.diligence === id);
   await mutate(page, "post", `diligence-extensions/${extension.id}/approve/`, {}, 400);
@@ -236,7 +237,7 @@ test("diligence supports correction, extension, review, delivery, and closure", 
   await session(page, "carla.conformidade");
   await page.goto(url);
   // One form decides the extension: Reject extension is its action and Approve extension overrides it with formaction.
-  await page.locator(`form[action*="/diligence-extensions/${extension.id}/"]`).getByRole("button", { name: "Approve extension", exact: true }).click();
+  await submitAndWait(page, page.locator(`form[action*="/diligence-extensions/${extension.id}/"]`).getByRole("button", { name: "Approve extension", exact: true }));
   await submitForm(page, `form[action*="/diligence-responses/"]${endsWith("action", "/return/")}`, { notes: "Detail the sample" }, "Return reply");
   await expect(page.locator(".content-heading")).toContainText("In attendance");
   await session(page, "diego.arquiteto");
@@ -245,7 +246,7 @@ test("diligence supports correction, extension, review, delivery, and closure", 
   await session(page, "carla.conformidade");
   await page.goto(url);
   // The review form posts Return reply by default; Approve reply overrides it with formaction.
-  await page.locator(`form[action*="/diligence-responses/"]${endsWith("action", "/return/")}`).getByRole("button", { name: "Approve reply", exact: true }).click();
+  await submitAndWait(page, page.locator(`form[action*="/diligence-responses/"]${endsWith("action", "/return/")}`).getByRole("button", { name: "Approve reply", exact: true }));
   await submitForm(page, `form${endsWith("action", "/send/")}`, { delivery_reference: "FILING-ACCEPTANCE" }, "Register external upload");
   await expect(page.locator(".content-heading")).toContainText("Answered");
   await submitForm(page, `form${endsWith("action", "/close/")}`, { notes: "Receipt confirmed by the auditors" }, "Close audit request");
@@ -263,7 +264,7 @@ test("external findings preserve records and independent response review", async
     await page.locator(`[name="${name}"]`).fill(value);
   }
   await page.locator('[name="file"]').setInputFiles({ name: "report.txt", mimeType: "text/plain", buffer: Buffer.from("Original report: fix the controls.") });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Original acceptance report");
   const reportId = page.url().split("/").at(-2);
   await page.goto(WEB + `audit-reports/${reportId}/findings/create/`);
@@ -272,28 +273,29 @@ test("external findings preserve records and independent response review", async
   }
   await page.locator('[name="severity"]').selectOption("HIGH");
   await page.locator('[name="owner"]').selectOption(String(owner));
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Finding ${suffix}`);
   const url = page.url();
   const findingId = url.split("/").at(-2);
   await session(page, "diego.arquiteto");
   await page.goto(url);
+  await page.getByRole("button", { name: "More actions", exact: true }).click();
   await page.getByRole("link", { name: "Add action", exact: true }).click();
   for (const [name, value] of Object.entries({ title: "Review records", description: "Check and document the controls", due_date: localDate(31) })) {
     await page.locator(`[name="${name}"]`).fill(value);
   }
   await page.locator('[name="owner"]').selectOption(String(owner));
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.locator(".error-summary")).toContainText("deadline");
   await page.locator('[name="due_date"]').fill(localDate(20));
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page).toHaveURL(url);
   await session(page, "carla.conformidade");
   await page.goto(url);
   const riskForm = page.locator(`form${endsWith("action", "/risks/")}`);
   const riskOption = await riskForm.locator('[name="risks"] option').first().getAttribute("value");
   await riskForm.locator('[name="risks"]').selectOption(riskOption);
-  await riskForm.getByRole("button", { name: "Register triage", exact: true }).click();
+  await submitAndWait(page, riskForm.getByRole("button", { name: "Register triage", exact: true }));
   await mutate(page, "post", `external-audits/${engagement.id}/close/`, {}, 400);
   await session(page, "diego.arquiteto");
   await page.goto(url);
@@ -304,7 +306,7 @@ test("external findings preserve records and independent response review", async
   await evidenceForm.locator('[name="url"]').fill("https://example.org/correction");
   await evidenceForm.getByRole("button", { name: "Add evidence", exact: true }).click();
   await submitForm(page, `form${endsWith("action", "/move/COMPLETED/")}`, { completion_notes: "Records reviewed and verified" }, "Conclude action");
-  await submitForm(page, `form${endsWith("action", "/responses/submit/")}`, { response_text: "The actions were completed; records attached" }, "Submit response");
+  await submitForm(page, `form${endsWith("action", "/responses/submit/")}`, { response_text: "The actions were completed; records attached" }, "Submit to second-line review");
   const extension = await mutate(page, "post", "finding-extensions/", { finding: findingId, kind: "RESPONSE", requested_due_date: localDate(15), justification: "Additional time for filing" }, 201);
   await session(page, "carla.conformidade");
   await page.goto(url);
@@ -334,10 +336,10 @@ test("inherited control exceptions require future validity and another manager's
   await page.locator('[name="justification"]').fill("Documented temporary dependency");
   await page.locator('[name="compensating_controls"]').fill("Daily monitoring and manual review");
   await page.locator('[name="valid_until"]').fill(localDate(-1));
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.locator(".error-summary")).toContainText("future date");
   await page.locator('[name="valid_until"]').fill(localDate(30));
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expectPage(page, WEB + `programs/${program.id}/`);
   const exception = (await list(page, "exceptions")).find(item => item.program_control === control.id);
   expect(exception.status).toBe("REQUESTED");

@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const { submitAndWait } = require('./helpers');
 
 async function acquisitionScenario(page, { contractId, suffix = Date.now().toString() }) {
   const csv = (description) => Buffer.from('\ufeffcode;description;nature;active;level_1_code;level_1_name\n001;' + description + ';GOODS;true;01;Equipment\n');
@@ -6,7 +7,7 @@ async function acquisitionScenario(page, { contractId, suffix = Date.now().toStr
   await page.locator('#id_identifier').fill(`browser-${suffix}`);
   await page.locator('#id_name').fill(`Browser catalog ${suffix}`);
   await page.locator('#id_nature').selectOption('GOODS');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await submitAndWait(page, page.getByRole('button', { name: 'Save', exact: true }));
   const catalogUrl = page.url();
   async function uploadAndPublish(description) {
     await page.goto(catalogUrl);
@@ -14,9 +15,9 @@ async function acquisitionScenario(page, { contractId, suffix = Date.now().toStr
     // Use a one-level profile created through the same configuration form.
     await page.locator('#id_profile').selectOption({ label: `Browser profile ${suffix}` });
     await page.locator('#id_file').setInputFiles({ name: 'catalog.csv', mimeType: 'text/csv', buffer: csv(description) });
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await submitAndWait(page, page.getByRole('button', { name: 'Save', exact: true }));
     await expect.poll(async () => { await page.reload(); return page.locator('main').innerText(); }, { timeout: 60000 }).toContain('Ready to publish');
-    await page.getByRole('button', { name: 'Publish version', exact: true }).click();
+    await submitAndWait(page, page.getByRole('button', { name: 'Publish version', exact: true }));
     await expect(page.getByRole('heading', { name: 'Published', exact: true })).toBeVisible();
     await expect.poll(async () => { await page.reload(); return page.getByText('Processing in the background.', { exact: false }).count(); }, { timeout: 60000 }).toBe(0);
     return page.url();
@@ -30,14 +31,14 @@ async function acquisitionScenario(page, { contractId, suffix = Date.now().toStr
   await page.locator('#id_level_1_label').fill('Group');
   await page.locator('#id_level_1_code').fill('level_1_code');
   await page.locator('#id_level_1_name').fill('level_1_name');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await submitAndWait(page, page.getByRole('button', { name: 'Save', exact: true }));
   await expect(page).toHaveURL(url => url.pathname === "/manage/portfolio/acquisition-catalogs/");
   await uploadAndPublish(`Original browser item ${suffix}`);
   await page.goto(`/manage/portfolio/acquisition-items/new/?contract=${contractId}&q=${encodeURIComponent(`Original browser item ${suffix}`)}`);
   await page.getByRole('link', { name: 'Select 001', exact: true }).click();
   await page.locator('#id_reference_date').fill('2026-09-16');
   await page.locator('#id_description').fill(`Acquisition browser ${suffix}`);
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await submitAndWait(page, page.getByRole('button', { name: 'Save', exact: true }));
   await expect(page).toHaveURL(url => url.pathname === "/manage/portfolio/acquisition-items/" && url.searchParams.get("contract") === contractId);
   await expect(page.getByText(`Original browser item ${suffix}`, { exact: false }).first()).toBeVisible();
   const versionUrl = await uploadAndPublish(`Replacement browser item ${suffix}`);
@@ -45,7 +46,7 @@ async function acquisitionScenario(page, { contractId, suffix = Date.now().toStr
   await page.getByRole('checkbox').check();
   await page.locator('#target').selectOption({ label: `001 — Replacement browser item ${suffix}` });
   await page.locator('#reason').fill('Equivalent verified against the official source.');
-  await page.getByRole('button', { name: 'Record decision', exact: true }).click();
+  await submitAndWait(page, page.getByRole('button', { name: 'Record decision', exact: true }));
   await expect(page.getByText('No pending acquisitions found.', { exact: true })).toBeVisible();
   await page.goto(`/manage/portfolio/acquisition-items/?contract=${contractId}`);
   const row = page.getByRole('row').filter({ hasText: `Acquisition browser ${suffix}` });

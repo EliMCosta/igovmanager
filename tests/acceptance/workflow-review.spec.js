@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { localDate, login, releaseControl, resetSession, apiList, csrfToken, endsWith, reveal } = require("./helpers");
+const { submitAndWait, localDate, login, releaseControl, resetSession, apiList, csrfToken, endsWith, reveal } = require("./helpers");
 
 const TIC = "TIC — Information and Communication Technology";
 
@@ -19,14 +19,14 @@ test("risk acceptance requires rationale and validity and records the assessment
     await (await field(name)).fill("2");
   }
   await (await field("response")).selectOption("ACCEPT");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.locator(".error-summary")).toContainText("Acceptance shall be valid.");
   await expect(page.locator('[name="title"]')).toHaveValue(`Risk ${suffix}`);
   await (await field("rationale")).fill("Temporary acceptance within the approved tolerance.");
   await (await field("accepted_until")).fill(localDate(30));
   await (await field("next_review")).fill(localDate(30));
   await (await field("treatment_plan")).fill("Reassess the exposure in the next cycle.");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.getByRole("heading", { level: 1 })).toContainText(`Risk ${suffix}`);
   await expect(page.locator("main")).toContainText("Temporary acceptance within the approved tolerance.");
 });
@@ -41,7 +41,7 @@ test("topology accepts dependencies and supports correction of cyclic relationsh
     await page.getByLabel("Type of service").selectOption("TECHNICAL");
     await page.getByLabel(/^Description/).fill("Dependency reviewed in the browser.");
     await (await reveal(page.locator("#id_unit"))).selectOption({ label: TIC });
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
   }
   async function relation(source, target) {
@@ -49,7 +49,7 @@ test("topology accepts dependencies and supports correction of cyclic relationsh
     await page.locator('[name="source"]').selectOption({ label: source });
     await page.locator('[name="target"]').selectOption({ label: target });
     await page.locator('[name="relation"]').selectOption("DEPENDS_ON");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   }
   await relation(names[0], names[1]);
   await expect(page).not.toHaveURL(/relationships\/create/);
@@ -67,18 +67,18 @@ test("imports reject invalid files, import CSV, and export through the worker", 
   await login(page, "elena.contratos");
   await page.goto("/manage/operation/imports/create/");
   await page.getByLabel("CSV file").setInputFiles({ name: "invalid.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("invalid") });
-  await page.getByRole("button", { name: "Send to validation" }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Send to validation" }));
   await expect(page.locator(".error-summary")).toContainText("CSV");
   const csv = [
     "number;year;supplier_name;tax_id;tax_country;object;unit;start_date;end_date;value",
     `REV-${suffix};2026;[PW] Review supplier;11222333000181;BR;[PW] Delivery ${suffix};TIC;2026-01-01;2027-12-31;1000`,
   ].join("\n");
   await page.getByLabel("CSV file").setInputFiles({ name: `review-${suffix}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
-  await page.getByRole("button", { name: "Send to validation" }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Send to validation" }));
   await expect(page.getByRole("button", { name: "Confirm import" })).toBeVisible({ timeout: 60000 });
   await expect(page.getByRole("heading", { name: "Batch lines" })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: `REV-${suffix}` })).toBeVisible();
-  await page.getByRole("button", { name: "Confirm import" }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Confirm import" }));
   await expect.poll(async () => {
     await page.reload();
     return page.locator("#import-status-summary .content-heading").innerText();
@@ -134,9 +134,9 @@ test("three personas correct, return, and approve compliance assessments", async
     const risk = await page.locator('[name="risks"] option').first().getAttribute("value");
     expect(risk).toBeTruthy();
     await page.locator('[name="risks"]').selectOption(risk);
-    await page.getByRole("button", { name: "Save and submit", exact: true }).click();
+    await submitAndWait(page, page.getByRole("button", { name: "Save and submit", exact: true }));
     await expect(page.locator(".content-heading")).toContainText("Submitted");
-    await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Validate assessment", exact: true })).toHaveCount(0);
   }
   await page.goto(url);
   await execute("The sample shows failures documented by the first line.");
@@ -156,7 +156,7 @@ test("three personas correct, return, and approve compliance assessments", async
   await page.goto(url);
   const approveForm = page.locator(`form${endsWith("action", "/approve/")}`);
   await approveForm.locator('[name="notes"]').fill("Conclusion confirmed by the second line.");
-  await approveForm.getByRole("button", { name: "Approve", exact: true }).click();
+  await approveForm.getByRole("button", { name: "Validate assessment", exact: true }).click();
   await expect(page.locator(".content-heading")).toContainText("Approved");
   await expect(page.getByRole("heading", { name: "Conformity finding", exact: true })).toBeVisible();
 });

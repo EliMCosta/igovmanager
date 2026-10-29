@@ -124,8 +124,11 @@ test('monitoring keeps strategic context through its filter and back link', asyn
   await expect(page).toHaveURL(/plan=/);
   await expect(page.getByRole('heading', { name: 'Closure and deliberation' })).toBeVisible();
   await expect(page.getByText('The authorized monitoring team submits the period', { exact: false })).toBeVisible();
-  // The filter applies by itself: ticking the box reloads the period with it.
+  // Pending selections apply together and preserve the planning context.
+  const unfiltered = page.url();
   await page.locator('input[name=mine]').click();
+  expect(page.url()).toBe(unfiltered);
+  await page.getByRole('button', { name: 'Apply filters', exact: true }).click();
   await expect(page).toHaveURL(/plan=.*mine=1|mine=1.*plan=/);
   await expect(page.locator('input[name=mine]')).toBeChecked();
   await page.getByRole('link', { name: 'Back to plan', exact: true }).click();

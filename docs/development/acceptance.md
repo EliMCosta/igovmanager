@@ -63,16 +63,64 @@ podman compose -f compose.acceptance.yml --profile test run --rm --no-deps \
 
 The second command includes installed Firefox and WebKit. UI workflows run in English, the source language; canonical-route and language-selector coverage also checks Portuguese and Spanish.
 
-`page-sweep.spec.js` is the stack-wide smoke check. It follows every `/manage/` link reachable by `operator.local`, visiting each route shape once. Workflow catalog pages are sampled, 15 keys per collection. A page fails on an error status, a script error, a console error (CSP violations included) or a failed asset or partial. The crawl is GET-only and takes about five minutes. The same spec opens every sidebar link of each persona and expects 200, so a menu never offers a page its role cannot open. A failure there is an application defect, not a test to adjust.
-
-Test the official GLPI 10 image:
+These stack commands defer suites that require their own seed and database. For complete browser
+coverage, configure a **disposable PostgreSQL server** with `POSTGRES_HOST`, `POSTGRES_PORT`,
+`POSTGRES_USER` and `POSTGRES_PASSWORD`, then run from the host:
 
 ```bash
-GLPI10_E2E_URL=http://127.0.0.1:8081 \
-GLPI10_E2E_APP_TOKEN=govtic-e2e-app-token \
-GLPI10_E2E_USER_TOKEN=govtic-e2e-user-token \
-./.venv/bin/python -m pytest tests/acceptance/test_glpi_official_images.py --run-external
+ACCEPTANCE_BASE_URL=http://127.0.0.1:8084 \
+ACCEPTANCE_GLPI_URL=http://127.0.0.1:8081 \
+ACCEPTANCE_MAILPIT_URL=http://127.0.0.1:8025 \
+  .venv/bin/python -m tests.acceptance.run --browser all
 ```
+
+`npm run test:acceptance:complete -- --browser chromium` runs the same two layers for Chromium.
+Use the published host ports in the three acceptance URLs; Compose service names are only
+resolvable inside its network. Adjust the GLPI URL if `ACCEPTANCE_GLPI_PORT` was overridden.
+The runner preserves the stack report and prepares every suite in
+`tests/acceptance/fixtures.py` on its own database cloned from a migrated template. The seeded
+layer fails on skipped tests, incomplete setup or browser failures. Its summary names the stack
+cases deferred to that layer; do not count the stack's deferred cases as independent coverage.
+Run only the seeded layer with `.venv/bin/python -m tests.acceptance.fixtures --browser chromium`.
+Both runners accept `--output` for a new evidence directory and never overwrite an earlier run.
+The complete runner records setup or engine failures in its consolidated summary and continues
+with the remaining browsers, returning a nonzero exit status if any layer failed.
+
+The Python browser journeys are a separate acceptance layer:
+
+```bash
+.venv/bin/python -m pytest tests/acceptance --run-browser --run-slow
+.venv/bin/python -m pytest tests/acceptance --ds=tests.settings.postgres \
+  --run-browser -m 'browser and postgres' -n0
+```
+
+The second command includes real Gantt recalculation against disposable PostgreSQL. Configure
+`POSTGRES_TEST_DB` with a `test_govtic_` prefix as described in [Testing](testing.md).
+
+Build the pinned Playwright image first for `--browser all` or `--browser webkit`. Host-driven
+WebKit uses a temporary localhost-only browser server in that image; the runner removes that
+container afterwards. Chromium and Firefox use the installed host engines.
+
+`ACCEPTANCE_OUTPUT_DIR` isolates a direct Playwright run's results, HTML and JSON reports.
+`ACCEPTANCE_STATE_DIR` selects the private directory holding the contingency account's enrolled
+TOTP key. Reuse that state directory for subsequent runs against the same stack; use a new one
+for a fresh stack. Keep it out of shared reports. The Compose runner uses its own state volume.
+
+`page-sweep.spec.js` is the stack-wide smoke check. It follows every `/manage/` link reachable by `operator.local`, visiting each route shape once. Workflow catalog pages are sampled, 15 keys per collection. A page fails on an error status, a script error, a console error (CSP violations included) or a failed asset or partial. The crawl is GET-only and takes about five minutes. The same spec opens every sidebar link of each persona and expects 200, so a menu never offers a page its role cannot open. A failure there is an application defect, not a test to adjust.
+
+Test the official GLPI 10 image through the stack's HTTPS endpoint and trusted local CA:
+
+```bash
+podman compose -f compose.acceptance.yml --profile test build pytest
+podman compose -f compose.acceptance.yml --profile test run --rm --no-deps pytest
+```
+
+Use the same `-p` project and port overrides as startup. This separate test image installs dev
+dependencies, runs Django with a disposable SQLite database, and mounts the acceptance CA.
+It contacts `https://glpi-tls.local` only through the acceptance network. HTTP and unverified TLS
+are intentionally refused. The default command selects the `[10]` case explicitly. To test
+GLPI 11, provision that version separately with its HTTPS origin, CA and OAuth configuration,
+then select `[11]`; invoking the full parametrized file requires both versions to be configured.
 
 Named volumes retain databases, GLPI objects, messages, RustFS objects (private media), static files, cache, and the runner's enrolled TOTP key. The destructive local reset is:
 
@@ -119,6 +167,12 @@ All persona passwords are `GovTicDemo!2026`. Directory bind is `cn=admin,dc=govt
 | `lucia.inconsistente` | Incompatible `AUDITOR` + `COMPLIANCE_MANAGER`; login must fail | — |
 
 Unit-scoped roles require existing `TIC` and `ADM` units. Create them as `ana.admin` under Settings → Units. Stop the directory with `podman rm -f govtic-ldap`. Usernames and personal names are stable fixture identities.
+
+The full acceptance initializer also creates local human financial personas using the shared
+acceptance password: `olivia.financeiro` has `FINANCIAL_EXECUTOR` in ADM and TIC,
+`paulo.pagamentos` has `PAYMENT_OFFICER` in ADM and TIC, and `renata.financeiro.tic` has execution
+only in TIC for negative scope checks. Contract and budget managers keep their existing roles;
+they do not gain financial writing merely because the test needs to record a commitment.
 
 ### Compliance and risk journey with isolated evidence
 

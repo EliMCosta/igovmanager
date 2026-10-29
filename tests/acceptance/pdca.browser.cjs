@@ -1,5 +1,6 @@
 const { chromium, expect } = require('@playwright/test');
 const fs = require('fs');
+const { submitAndWait } = require('./helpers');
 const data = JSON.parse(fs.readFileSync(0, 'utf8'));
 
 (async () => {
@@ -44,14 +45,14 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await page.waitForURL(url => url.searchParams.get('q') === data.controlCode);
     await page.locator(`[name="controls"][value="${data.control}"]`).check();
     await page.locator('[name="rationale"]').fill('Control selected for the cycle');
-    await page.getByRole('button', { name: 'Copy selected controls', exact: true }).click();
+    await submitAndWait(page, page.getByRole('button', { name: 'Copy selected controls', exact: true }));
     await page.getByRole('link', { name: 'Configure controls, guardians and evaluations' }).click();
     const baselineUrl = page.url();
     await page.locator('#baseline-defaults > summary').click();
     const defaults = page.locator('form').filter({ has: page.getByRole('button', { name: 'Apply to all', exact: true }) });
     await fields({ owner: data.manager, target_maturity: '3', execution_mode: 'LOCAL', cadence: 'ANNUAL' }, defaults);
-    await defaults.getByRole('button', { name: 'Apply to all', exact: true }).click();
-    await page.getByRole('button', { name: 'Confirm and apply', exact: true }).click();
+    await submitAndWait(page, defaults.getByRole('button', { name: 'Apply to all', exact: true }));
+    await submitAndWait(page, page.getByRole('button', { name: 'Confirm and apply', exact: true }));
     await expect(page.getByRole('button', { name: 'Enable revision', exact: true })).toBeDisabled();
     await go(data.approval);
     await page.locator('#recorder-plan').selectOption(data.approver);
@@ -66,13 +67,13 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     }
     await identity('manager');
     await go(baselineUrl);
-    await page.getByRole('button', { name: 'Enable revision', exact: true }).click();
+    await submitAndWait(page, page.getByRole('button', { name: 'Enable revision', exact: true }));
     await expect(page.getByRole('button', { name: 'Enable revision', exact: true })).toHaveCount(0);
     await go(data.workspace);
     await page.getByRole('link', { name: 'Analyze results and decide', exact: true }).click();
     await fields({ action: data.action, analysis: 'The configuration needs adjustment', disposition: 'CORRECT', rationale: 'Correct and verify effectiveness' });
     await page.locator('[name="has_deviation"]').check();
-    await page.locator('.form-actions-sticky button[type="submit"]').click();
+    await submitAndWait(page, page.locator('.form-actions-sticky button[type="submit"]'));
     await page.getByRole('link', { name: 'Set correction or improvement', exact: true }).click();
     await save({ description: 'Adjust the configuration and repeat the test', owner: data.improvementOwner, due_date: data.due });
     await expect(page.getByText('Adjust the configuration and repeat the test', { exact: true })).toBeVisible();

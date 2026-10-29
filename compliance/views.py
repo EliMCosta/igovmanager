@@ -3805,14 +3805,7 @@ def finding_list(request: HttpRequest) -> HttpResponse:
         }
         for report in eligible_reports
     ]
-    findings = (
-        scoped_findings(request.user)
-        .prefetch_related("responses")
-        .annotate(
-            actions_done=Count("actions", filter=Q(actions__status=FindingActionStatus.COMPLETED)),
-            actions_total=Count("actions", filter=~Q(actions__status=FindingActionStatus.CANCELLED)),
-        )
-    )
+    findings = scoped_findings(request.user).prefetch_related("responses")
     findings = with_followup(archive_filter(findings, request.GET))
     query = request.GET.get("q", "").strip()
     origin = request.GET.get("origin", "").strip()
@@ -3833,8 +3826,7 @@ def finding_list(request: HttpRequest) -> HttpResponse:
         external_queryset = external_queryset.none()
     elif origin == "external":
         internal_queryset = internal_queryset.none()
-    # The actions_done/actions_total annotation below adds a GROUP BY, which drops the
-    # model's default ordering; pass it explicitly so pagination stays deterministic.
+    # Include pk so equal timestamps and severities stay deterministic across pages.
     finding_default_order = ("-created_at", "-severity", "pk")
     internal_queryset = apply_sort(internal_queryset, request, FINDING_SORT_FIELDS, finding_default_order)
     external_queryset = apply_sort(external_queryset, request, FINDING_SORT_FIELDS, finding_default_order)
@@ -3857,7 +3849,12 @@ def finding_list(request: HttpRequest) -> HttpResponse:
         )
         verifications = finding_verifications(page.object_list)
         for item in page.object_list:
-            item.verification = verifications[item.pk]["state"]
+            verification = verifications[item.pk]
+            item.verification = verification["state"]
+            # These actions are already prefetched for verification. SQL aggregation
+            # would group by the correlated follow-up projections before pagination.
+            item.actions_done = verification["actions_done"]
+            item.actions_total = verification["actions_total"]
             item.followup = finding_followup(item)
     total = internal_findings.paginator.count + external_findings.paginator.count
     filters = list_filter_context(

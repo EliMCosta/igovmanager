@@ -1,6 +1,6 @@
 const { expect, test } = require("@playwright/test");
 
-const { login } = require("./helpers");
+const { submitAndWait, login } = require("./helpers");
 
 // Programs hold only the key: every call below comes from a cookie-less client through nginx.
 const bearer = key => ({ Authorization: `Bearer ${key}` });
@@ -29,7 +29,7 @@ test("a service account token reads the API until it is revoked or the account i
     await page.getByLabel(/^Identifier/).fill(`acceptance-${suffix}`);
     await page.getByLabel(/^Name/).fill(`Acceptance reader ${suffix}`);
     await page.getByLabel(/^Purpose/).fill("Reads the REST API during the go-live acceptance run.");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Acceptance reader ${suffix}`);
     account = page.url();
 
@@ -108,7 +108,7 @@ test("a person's read-only MCP key works only while MCP access is on and until t
 
     const initialized = await rpc(key, "initialize");
     expect(initialized.status(), await initialized.text()).toBe(200);
-    expect((await initialized.json()).result).toMatchObject({ protocolVersion: "2025-06-18", serverInfo: { name: "govtic" } });
+    expect((await initialized.json()).result).toMatchObject({ protocolVersion: "2025-06-18", serverInfo: { name: "igovmanager" } });
     const listed = await rpc(key, "tools/list");
     expect(listed.status()).toBe(200);
     const tools = (await listed.json()).result.tools.map(tool => tool.name);

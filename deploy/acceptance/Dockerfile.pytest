@@ -1,0 +1,12 @@
+ARG GOVTIC_ACCEPTANCE_IMAGE=localhost/govtic-acceptance:local
+FROM ghcr.io/astral-sh/uv:0.8@sha256:1d31be550ff927957472b2a491dc3de1ea9b5c2d319a9cea5b6a48021e2990a6 AS uv
+FROM ${GOVTIC_ACCEPTANCE_IMAGE}
+
+# Test dependencies stay outside the production image. SQLite is disposable;
+# only the remote GLPI fixture uses the acceptance network and its trusted CA.
+USER root
+COPY --from=uv /uv /usr/local/bin/uv
+COPY pyproject.toml uv.lock ./
+RUN UV_LINK_MODE=copy uv sync --frozen --group dev --no-install-project --no-python-downloads
+COPY tests ./tests
+CMD ["python", "-m", "pytest", "--ds=tests.settings.sqlite", "-n", "0", "-o", "cache_dir=/tmp/pytest-cache", "tests/acceptance/test_glpi_official_images.py::test_complete_sync_against_official_glpi_image[10]", "--run-external", "-q"]

@@ -375,6 +375,35 @@ services:
       retries: 20
     restart: unless-stopped
 
+  pytest:
+    profiles: ["test"]
+    image: ${GOVTIC_ACCEPTANCE_PYTEST_IMAGE:-localhost/govtic-acceptance-pytest:local}
+    build:
+      context: .
+      dockerfile: deploy/acceptance/Dockerfile.pytest
+      args:
+        GOVTIC_ACCEPTANCE_IMAGE: ${GOVTIC_ACCEPTANCE_IMAGE:-localhost/govtic-acceptance:local}
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 2.0
+    mem_limit: 2g
+    environment:
+      <<: *app_environment
+      DJANGO_SETTINGS_MODULE: tests.settings.sqlite
+      LDAP_URI: ""
+      MEDIA_S3_BUCKET: ""
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+      PRIVATE_MEDIA_ROOT: /tmp/govtic-test-media
+    volumes:
+      - acceptance_glpi_ca:/etc/govtic/glpi-ca:ro
+    depends_on:
+      glpi-bootstrap:
+        condition: service_healthy
+      glpi-tls:
+        condition: service_healthy
+      glpi-ca:
+        condition: service_healthy
+
   playwright:
     cpus: 2.0
     mem_limit: 2g

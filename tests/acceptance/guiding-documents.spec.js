@@ -1,6 +1,6 @@
 const { expect, test } = require("@playwright/test");
 
-const { csrfToken, login, resetSession, reveal } = require("./helpers");
+const { submitAndWait, csrfToken, login, resetSession, reveal } = require("./helpers");
 
 // A one-page PDF with an exact cross-reference table: uploads are parsed strictly (governance/services/files.py).
 function onePagePdf() {
@@ -36,7 +36,7 @@ test("a guiding document revision is approved by another governance manager and 
   await page.getByLabel("Code").fill(code);
   await page.getByLabel("Document type").selectOption({ label: "Policy" });
   await page.locator("#id_owner").selectOption({ label: "Bruno Governanca (bruno.governanca)" });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Revision of ${code}`);
   await page.getByLabel("Reference").fill(`RES-${suffix}`);
   await page.getByLabel("Title").fill(title);
@@ -48,10 +48,10 @@ test("a guiding document revision is approved by another governance manager and 
   await expect(page.locator('#id_controls_selected input[name="controls"]')).toHaveCount(1);
   await page.locator("#id_source_kind").selectOption({ label: "PDF file" });
   await page.locator("#id_file").setInputFiles({ name: "access-policy.pdf", mimeType: "application/pdf", buffer: file });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.getByText("Review of the document saved as draft.")).toBeVisible();
   const documentUrl = new URL(page.url()).pathname;
-  const revision = page.locator("details.version-row").filter({ hasText: `Version 1 · ${title}` });
+  const revision = page.locator("details.version-row").filter({ hasText: `Revision 1 · ${title}` });
   await expect(revision.locator(":scope > summary")).toContainText("Draft");
   const revisionId = (await revision.getAttribute("id")).replace("revision-", "");
 
@@ -60,7 +60,7 @@ test("a guiding document revision is approved by another governance manager and 
   const reviewer = revision.locator('select[name="reviewer"]');
   await expect(reviewer.locator("option", { hasText: "Bruno Governanca" })).toHaveCount(0);
   await reviewer.selectOption({ label: "Diego Arquiteto" });
-  await revision.getByRole("button", { name: "Send for review", exact: true }).click();
+  await submitAndWait(page, revision.getByRole("button", { name: "Send for review", exact: true }));
   await expect(page.getByText("Review sent for independent approval.")).toBeVisible();
   await expect(revision.locator(":scope > summary")).toContainText("In review");
   await expect(revision.getByText("Waiting for Diego Arquiteto").first()).toBeVisible();
@@ -78,7 +78,7 @@ test("a guiding document revision is approved by another governance manager and 
   await resetSession(page);
   await login(page, "diego.arquiteto");
   await page.goto(documentUrl);
-  await revision.getByRole("button", { name: "Approve revision", exact: true }).click();
+  await submitAndWait(page, revision.getByRole("button", { name: "Approve revision", exact: true }));
   await expect(page.getByText("Document revision approved.")).toBeVisible();
 
   // 4. The approved revision is current and its PDF downloads intact.
@@ -86,7 +86,7 @@ test("a guiding document revision is approved by another governance manager and 
   const current = page.locator("section.panel").filter({ has: page.getByRole("heading", { name: "Current approved revision" }) });
   await expect(current.locator(".ui-badge")).toHaveText("Approved");
   await expect(revision.locator(":scope > summary")).toContainText("Approved");
-  const download = await page.request.get(await revision.getByRole("link", { name: "Download PDF" }).getAttribute("href"));
+  const download = await page.request.get(await revision.getByRole("link", { name: /^Download PDF/ }).getAttribute("href"));
   expect(download.status()).toBe(200);
   expect(download.headers()["content-type"]).toBe("application/pdf");
   expect(Buffer.compare(await download.body(), file)).toBe(0);

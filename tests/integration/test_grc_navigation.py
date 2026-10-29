@@ -120,7 +120,7 @@ def test_palette_lists_compliance_and_risk_tabs_the_reader_may_open(client, user
     # The dashboard and the lists people look for by name are found under their own names.
     labels = {entry["label"]: entry["url"].split("?")[0] for entry in entries}
     assert labels["Dashboard"] == reverse("compliance:dashboard")
-    assert labels["Compliance pending items"] == reverse("compliance:tracking-list")
+    assert labels["Findings and actions"] == reverse("compliance:finding-list")
     assert labels["Awaiting my decision"] == reverse("compliance:awaiting-decision-list")
 
     client.force_login(user_factory(role=Role.SERVICE_ARCHITECT, unit=unit))

@@ -27,7 +27,8 @@ git diff --exit-code -- static/
 # Optional: the acceptance layers (see docs/development/acceptance.md): Playwright against a running
 # acceptance stack (ACCEPTANCE_BASE_URL), browser journeys, and seeded suites on disposable PostgreSQL.
 if [ "${RUN_ACCEPTANCE:-0}" = 1 ]; then
-  npm run test:acceptance
+  .venv/bin/python -m tests.acceptance.run --browser chromium
   .venv/bin/python -m pytest tests/acceptance tests/integration --run-browser -m browser -n4
-  .venv/bin/python -m tests.acceptance.fixtures --browser chromium
+  .venv/bin/python -m pytest tests/acceptance tests/integration --ds=tests.settings.postgres \
+    --run-browser -m 'browser and postgres' -n0
 fi

@@ -265,7 +265,7 @@ def test_compliance_review_forms_keep_local_selection_and_parent_breadcrumbs(rou
         ("compliance:tracking-list", None),
     ],
 )
-def test_compliance_has_no_dedicated_findings_tab(route_name, kwargs):
+def test_findings_list_keeps_its_destination_and_records_keep_their_source(route_name, kwargs):
     body = _render_management_base(route_name, kwargs=kwargs)
     start = body.index('<div class="module-navigation-desktop">')
     end = body.index('<details class="module-navigation-mobile">', start)
@@ -273,11 +273,11 @@ def test_compliance_has_no_dedicated_findings_tab(route_name, kwargs):
 
     assert ">External audits</a>" in desktop
     assert "Correct and verify" not in body
-    assert f'href="{reverse("compliance:finding-list")}"' not in desktop
+    assert f'href="{reverse("compliance:finding-list")}">Findings and actions</a>' in desktop
     is_record = route_name in {"compliance:finding-detail", "compliance:finding-edit"}
     assert desktop.count('class="module-navigation-row') == (2 if is_record else 1)
     mobile = body[end : body.index("</details>", end)]
-    assert f'href="{reverse("compliance:finding-list")}"' not in mobile
+    assert f'href="{reverse("compliance:finding-list")}">Findings and actions</a>' in mobile
     if is_record:
         assert "<summary>Compliance: Control assessments</summary>" in compact_html(mobile)
         for navigation in (desktop, mobile):
@@ -285,9 +285,27 @@ def test_compliance_has_no_dedicated_findings_tab(route_name, kwargs):
                 f'class="active" aria-current="page" href="{reverse("compliance:assessment-list")}">Control assessments</a>'
             ) in navigation
     else:
-        assert 'aria-current="page"' not in desktop + mobile
+        assert "<summary>Compliance: Findings and actions</summary>" in compact_html(mobile)
+        for navigation in (desktop, mobile):
+            assert navigation.count('aria-current="page"') == 1
+            assert (
+                f'class="active" aria-current="page" href="{reverse("compliance:finding-list")}">Findings and actions</a>'
+            ) in navigation
     for label in ("Exports", "Audits", "Audit reports"):
         assert f">{label}</a>" not in desktop
+
+
+def test_findings_navigation_honors_module_availability():
+    from core.module_access import ModuleAvailability
+
+    request = _request_for("compliance:finding-list")
+    request.module_availability = ModuleAvailability(["compliance-findings"])
+    navigation = management_navigation_state(request, compliance_access=True)["local_navigation"]
+    assert all(
+        link["url"] != reverse("compliance:finding-list")
+        for level in ("primary", "secondary")
+        for link in navigation[level]
+    )
 
 
 @pytest.mark.parametrize(

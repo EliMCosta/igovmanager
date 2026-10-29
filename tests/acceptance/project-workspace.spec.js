@@ -28,6 +28,7 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   await expect(page.locator("[data-gantt-selection]")).toContainText("Prepare integration");
   await page.locator("[data-gantt-scale]").selectOption("Day");
   await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("group", { name: "More schedule actions" }).getByRole("button", { name: "More actions", exact: true }).click();
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await page.goto(`${projectURL}/views/kanban/`);
   await page.getByLabel("Search", { exact: true }).fill("Validate integration");

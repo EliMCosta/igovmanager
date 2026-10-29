@@ -46,6 +46,7 @@ client.force_login(actor)
 output.write_text(json.dumps({"session": client.cookies["sessionid"].value, "contract": str(contract.pk)}))
 
 if os.environ.get("ACQUISITION_EXECUTION_FIXTURE"):
+    from core.models import GovernanceSettings
     from governance.models import (
         ContractInstrument,
         ICTPlanKind,
@@ -61,6 +62,11 @@ if os.environ.get("ACQUISITION_EXECUTION_FIXTURE"):
         _tactical_content,
     )
 
+    # The execution journey verifies inherited BRL amounts; installations start
+    # without a currency until an administrator explicitly configures one.
+    profile = GovernanceSettings.load()
+    profile.currency = "BRL"
+    profile.save(update_fields=["currency"])
     role.capabilities.set(Capability.objects.all())
     approver = get_user_model().objects.create_user(
         username=f"acquisition-approver-{suffix}", is_superuser=True, is_staff=True

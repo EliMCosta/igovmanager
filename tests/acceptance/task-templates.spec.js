@@ -1,6 +1,6 @@
 const { expect, test } = require("@playwright/test");
 
-const { login, resetSession, reveal } = require("./helpers");
+const { submitAndWait, login, resetSession, reveal } = require("./helpers");
 
 async function fillField(page, row, { key, label, type, options = "" }) {
   await page.locator(`#id_fields-${row}-key`).fill(key);
@@ -25,7 +25,7 @@ test("a task template gives its tasks defaults and required fields the assignee 
   await page.locator("#id_priority").selectOption({ label: "High" });
   await page.locator("#id_estimated_hours").fill("3");
   await fillField(page, 0, { key: "risk", label: "Risk", type: "Choice", options: "Low\nHigh" });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.getByText("Task template saved.")).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: name })).toContainText("Active");
 
@@ -40,7 +40,7 @@ test("a task template gives its tasks defaults and required fields the assignee 
   await page.getByLabel(/^Title/).fill(title);
   await page.locator("#id_assignee").selectOption({ label: "Marta Projetos (marta.projetos)" });
   await (await reveal(page.locator("#id_cf_risk"))).selectOption("High");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
   const taskUrl = new URL(page.url()).pathname;
   await expect(page.locator(".detail-header-meta")).toContainText("High");
@@ -57,7 +57,7 @@ test("a task template gives its tasks defaults and required fields the assignee 
   await page.getByRole("row").filter({ hasText: name }).getByRole("link", { name: "Edit" }).click();
   await page.locator("#id_active").uncheck();
   await fillField(page, 1, { key: "rollback", label: "Rollback plan", type: "Text" });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.getByText("Task template saved.")).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: name })).toContainText("Inactive");
   await page.goto("/manage/tasks/create/");
@@ -78,7 +78,7 @@ test("a task template gives its tasks defaults and required fields the assignee 
   await fields.getByRole("link", { name: "Fill in fields", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${taskUrl}fields/`));
   await page.getByLabel(/^Rollback plan/).fill("Reinstall the previous certificate from the vault.");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.getByText("Custom fields saved.")).toBeVisible();
   await expect(fields).not.toContainText("Required before completing");
   await page.getByRole("button", { name: "Finish", exact: true }).click();

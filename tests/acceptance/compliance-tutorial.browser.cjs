@@ -120,8 +120,9 @@ const { chromium, expect } = require('@playwright/test');
     } else if (phase === 'external') {
       await as('carla');
       await page.goto(setup.reports);
-      await expect(link('Download')).toHaveCount(2);
-      for (const downloadLink of await link('Download').all()) {
+      const downloads = page.getByRole('link', {name: /^Download:/});
+      await expect(downloads).toHaveCount(2);
+      for (const downloadLink of await downloads.all()) {
         const response = await context.request.get(await downloadLink.getAttribute('href'));
         expect(response.status()).toBe(200);
         expect((await response.body()).length).toBeGreaterThan(100);
@@ -183,6 +184,7 @@ const { chromium, expect } = require('@playwright/test');
       await submit('Register triage');
       await as('diego');
       await page.goto(externalFindingURL);
+      await button('More actions').click();
       await link('Add action').click();
       await fields({ title: 'Formalize the review schedule', description: 'Define frequency, owners and expected evidence.', owner: setup.diego, due_date: setup.due });
       await shot('Link the risk and plan the action', 'In the finding, Carla selects DEMO-RISCO-01 and uses Register Triage. Diego, owner of the finding, opens Add action and describes the action, executor and deadline, reusing the finding\'s initial values. Save. The risk stays in the central register; the action will be tracked to completion, with evidence.');
@@ -199,11 +201,13 @@ const { chromium, expect } = require('@playwright/test');
       await shot('Review the response and record its filing number', 'Carla examines the response and uses Approve reply. After sending it through the institutional channel, she enters the filing number and uses Register Upload. Review and submission recording are separate decisions and remain traceable. Sending does not change the observation or complete the action.');
       await submit('Register upload');
       await page.goto(auditURL);
-      const closeAudit = page.locator('summary', { hasText: 'Close audit' });
-      await closeAudit.click();
+      await button('More actions').click();
+      await button('Close audit').click();
+      const closeAudit = page.getByRole('region', {name: 'Close audit', exact: true});
+      await expect(closeAudit).toBeVisible();
       await fields({ justification: 'Report received, diligence closed and formal response sent; the action stays tracked.' });
       await expect(button('Close audit')).toBeEnabled();
-      await shot('Check the requirements for administrative closure', 'In the audit, Carla checks the received report, the closed diligence and the formal response sent. She opens Close audit, optionally records closure notes, and the Close audit button inside is enabled when the requirements are met. Pending and responsible keeps showing the open actions. Do not confuse the absence of administrative blockers with the effectiveness of the correction.');
+      await shot('Check the requirements for administrative closure', 'In the audit, Carla checks the received report, the closed diligence and the formal response sent. She opens More actions → Close audit, optionally records closure notes, and the Close audit button inside is enabled when the requirements are met. Pending and responsible keeps showing the open actions. Do not confuse the absence of administrative blockers with the effectiveness of the correction.');
       page.once('dialog', dialog => dialog.accept());
       await submit('Close audit');
       await expect(closeAudit).toHaveCount(0);

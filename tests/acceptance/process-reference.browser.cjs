@@ -24,6 +24,10 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     }
     return input;
   };
+  const openFilters = async () => {
+    const filters = page.locator('details.filter-options');
+    if (await filters.getAttribute('open') === null) await filters.locator(':scope > summary').click();
+  };
   const check = async name => {
     const report = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
     expect(report.violations.map(item => ({ id: item.id, targets: item.nodes.map(node => node.target) }))).toEqual([]);
@@ -50,14 +54,26 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
         if (width === 390) await page.screenshot({ path: `${data.artifacts}/managed-processes-mobile-viewport.png` });
       }
       await page.setViewportSize({ width: 1440, height: 1000 });
-      // Filters apply by themselves and the filter panel stays open across the reload.
-      await page.locator('details.filter-options summary').click();
-      await Promise.all([page.waitForURL(/origin=organization/), page.getByLabel('Origin', { exact: true }).selectOption('organization')]);
+      // Select filters, then explicitly apply them; selection alone keeps the current list.
+      await openFilters();
+      const original = page.url();
+      await page.getByRole('combobox', {name:'Origin',exact:true}).fill('Organization');
+      await page.getByRole('option',{name:'Organization',exact:true}).click();
+      await expect(page.locator('#list-filter-origin')).toHaveValues(['organization']);
+      expect(page.url()).toBe(original);
+      await Promise.all([page.waitForURL(/origin=organization/),page.getByRole('button',{name:'Apply filters',exact:true}).click()]);
       await expect(page.locator('[data-platform-process]')).toHaveCount(0);
       await expect(page.getByText('No processes found.', { exact: true })).toBeVisible();
-      await Promise.all([page.waitForURL(/origin=platform/), page.getByLabel('Origin', { exact: true }).selectOption('platform')]);
+      await openFilters();
+      const origin = page.getByRole('combobox', {name:'Origin',exact:true});
+      await origin.press('Backspace');
+      await expect(page.locator('#list-filter-origin')).toHaveValues([]);
+      await origin.fill('iGovManager');
+      await page.getByRole('option',{name:'iGovManager',exact:true}).click();
+      await Promise.all([page.waitForURL(/origin=platform/),page.getByRole('button',{name:'Apply filters',exact:true}).click()]);
       await page.getByRole('searchbox', { name: 'Search', exact: true }).fill('GOVTIC-1.1.1');
-      await page.waitForURL(/q=GOVTIC-1\.1\.1/);
+      await openFilters();
+      await Promise.all([page.waitForURL(/q=GOVTIC-1\.1\.1/),page.getByRole('button',{name:'Apply filters',exact:true}).click()]);
       await expect(page.locator('[data-platform-process]')).toHaveCount(1);
       await expect(page.locator('[data-platform-process]')).toBeVisible();
       await check('managed-processes-filtered');
@@ -69,7 +85,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(page).toHaveURL(/origin=platform/);
       await expect(page.getByRole('searchbox', { name: 'Search', exact: true })).toBeVisible();
       await page.getByRole('searchbox', { name: 'Search', exact: true }).fill('indicator measurements');
-      await page.waitForURL(/q=indicator\+measurements/);
+      await openFilters();
+      await Promise.all([page.waitForURL(/q=indicator\+measurements/),page.getByRole('button',{name:'Apply filters',exact:true}).click()]);
       await page.getByRole('link', { name: /Record and approve indicator measurements/ }).click();
       await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
       for (const width of [1440, 768, 390]) {
@@ -145,6 +162,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.setViewportSize({ width: 1440, height: 1000 });
       const processId = new URL(page.url()).pathname.match(/processes\/([^/]+)\/$/)[1];
       const processUrl = page.url();
+      await page.getByRole('button',{name:'More actions',exact:true}).click();
       await expect(page.getByRole('link', { name: 'Edit', exact: true })).toBeVisible();
       await page.getByRole('link', { name: 'Edit', exact: true }).click();
       await expect(await control('name')).toHaveValue('Organizational measurements');

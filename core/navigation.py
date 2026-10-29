@@ -915,11 +915,7 @@ LOCAL_ITEMS = {
 RISK_TABS = ("risk-program", "risk-reports", "risk-policies")
 # Tabs the quick navigation lists under their menu entry.
 PALETTE_TABS = {
-    "compliance": tuple(
-        key
-        for key, entry in ITEMS.items()
-        if entry.area == "compliance" and not entry.icon and key != "compliance-findings"
-    ),
+    "compliance": tuple(key for key, entry in ITEMS.items() if entry.area == "compliance" and not entry.icon),
     "risks": RISK_TABS,
 }
 # Lists reached from a tab that people look for by their own name, listed after it.
@@ -1001,6 +997,7 @@ def _local_navigation(state: dict[str, object]) -> dict[str, object]:
         branch_items = {
             "compliance-assessment": "compliance-campaigns",
             "compliance-external-audit": "compliance-external-audits",
+            "compliance-results": "compliance-findings",
         }
         primary = [
             _local_link(
@@ -1021,6 +1018,7 @@ def _local_navigation(state: dict[str, object]) -> dict[str, object]:
                     label={
                         "compliance-assessment": gettext("Assess"),
                         "compliance-external-audit": gettext("External audits"),
+                        "compliance-results": gettext("Findings and actions"),
                     }[key],
                     active=branch == key,
                     mobile_current=branch == key and not secondary,

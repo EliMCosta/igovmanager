@@ -984,7 +984,7 @@ def finding_verifications(findings) -> dict:
             state = AWAITING_VERIFICATION
         else:
             state = None
-        # The counts the finding list annotates as actions_done/actions_total.
+        # The counts displayed in the finding list, excluding cancelled actions.
         result[finding.pk] = {
             "state": state,
             "assessments": latest,

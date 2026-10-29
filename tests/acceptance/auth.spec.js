@@ -6,7 +6,8 @@ const { expect, test } = require("@playwright/test");
 const { expectManagementHome, login, reveal } = require("./helpers");
 
 const secretPath = path.resolve(
-  __dirname, "../../artifacts/tests/acceptance/state/contingency-totp-secret.txt",
+  process.env.ACCEPTANCE_STATE_DIR || path.join(__dirname, "../../artifacts/tests/acceptance/state"),
+  "contingency-totp-secret.txt",
 );
 
 function token(secret) {

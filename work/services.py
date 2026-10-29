@@ -1989,9 +1989,7 @@ def share_attachment(*, actor, attachment: TaskAttachment, target_task: Task) ->
 
     lock_graph()
     attachment = (
-        TaskAttachment.objects.select_for_update()
-        .select_related("task", "uploaded_by")
-        .get(pk=attachment.pk)
+        TaskAttachment.objects.select_for_update().select_related("task", "uploaded_by").get(pk=attachment.pk)
     )
     source = attachment.task
     _require_task_access(actor, source)
@@ -2014,7 +2012,7 @@ def share_attachment(*, actor, attachment: TaskAttachment, target_task: Task) ->
         actor=actor,
         task=target,
         body=gettext(
-            "Evidence shared from task \"%(source)s\" by %(person)s: %(name)s (SHA-256 %(hash)s). "
+            'Evidence shared from task "%(source)s" by %(person)s: %(name)s (SHA-256 %(hash)s). '
             "The copy attached to this comment is identical to the original; sharing it grants no "
             "access to the source task."
         )

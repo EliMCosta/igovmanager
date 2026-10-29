@@ -1,6 +1,7 @@
 const { expect, test } = require("@playwright/test");
 
 const {
+  submitAndWait,
   apiList,
   csrfToken,
   endsWith,
@@ -86,13 +87,13 @@ test("architect creates and edits services within TIC scope", async ({ page }) =
     .fill("Created by the real Playwright flow.");
   await (await reveal(page.locator("#id_unit")))
     .selectOption({ label: "TIC — Information and Communication Technology" });
-  await page.getByRole("button", { name: "Save" }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save" }));
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Edit" }).click();
   await page
     .getByLabel("Description")
     .fill("Created and edited by the real Playwright flow.");
-  await page.getByRole("button", { name: "Save" }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save" }));
   await expect(
     page.getByText("Created and edited by the real Playwright flow."),
   ).toBeVisible();
@@ -112,10 +113,11 @@ test("publication supports submission, return, and approval with segregation", a
   await page
     .getByRole("textbox", { name: "Content mandatory", exact: true })
     .fill("Content created to validate the end-to-end editorial flow.");
-  await page.getByRole("button", { name: "Save" }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save" }));
 
   const row = page.getByRole("row").filter({ hasText: title });
-  await row.getByRole("button", { name: "Prepare publication" }).click();
+  await submitAndWait(page, row.getByRole("button", { name: "Prepare publication" }));
+  await expect(page).toHaveURL(/\/operation\/publications\/[0-9a-f-]+\//);
   const publicationUrl = page.url();
   const submission = page.locator(".workflow-action").filter({
     has: page.locator(`form${endsWith("action", "/send/")}`),
@@ -124,7 +126,7 @@ test("publication supports submission, return, and approval with segregation", a
   await expect(reviewer).not.toContainText("Gina Editorial");
   await submission.locator("summary").click();
   await reviewer.selectOption({ label: "Joao Multifuncao" });
-  await submission.locator("form").getByRole("button").click();
+  await submitAndWait(page, submission.locator("form").getByRole("button"));
   await expect(
     page.getByText("In review", { exact: false }).first(),
   ).toBeVisible();
@@ -136,7 +138,7 @@ test("publication supports submission, return, and approval with segregation", a
   await page
     .getByLabel("Reason for return")
     .fill("Complement the transparency wording.");
-  await page.getByRole("button", { name: "Confirm return" }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Confirm return" }));
   await expect(
     page.getByText("Returned", { exact: false }).first(),
   ).toBeVisible();
@@ -146,13 +148,13 @@ test("publication supports submission, return, and approval with segregation", a
   await page.goto(publicationUrl);
   await submission.locator("summary").click();
   await reviewer.selectOption({ label: "Joao Multifuncao" });
-  await submission.locator("form").getByRole("button").click();
+  await submitAndWait(page, submission.locator("form").getByRole("button"));
 
   await resetSession(page);
   await login(page, "joao.multifuncao");
   await page.goto(publicationUrl);
   page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "Approve and publish" }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Approve and publish" }));
   await expect(
     page.getByText("Published", { exact: false }).first(),
   ).toBeVisible();
@@ -178,12 +180,12 @@ test("approved planning passes editorial publication in the browser", async ({ p
   });
   await submission.locator("summary").click();
   await submission.locator('select[name="reviewer"]').selectOption(String(publisher.id));
-  await submission.locator("form").getByRole("button").click();
+  await submitAndWait(page, submission.locator("form").getByRole("button"));
   const reviewUrl = page.url();
   await resetSession(page);
   await login(page, "joao.multifuncao");
   await page.goto(reviewUrl);
-  await page.getByRole("button", { name: "Approve and publish", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Approve and publish", exact: true }));
   await expect(page.locator(".content-heading")).toContainText("Published");
   await expectPublishedPlan(page, plan);
 });
@@ -242,7 +244,7 @@ test("contract review supports creation, editing, return, and independent approv
     const row = reviewRow(current);
     await row.locator("summary", { hasText: "Send for review" }).click();
     await row.locator('select[name="reviewer"]').selectOption(String(seedReview.reviewer));
-    await row.getByRole("button", { name: "Send for review", exact: true }).click();
+    await submitAndWait(current, row.getByRole("button", { name: "Send for review", exact: true }));
     await expect(reviewRow(current)).toContainText("In review");
   };
   const inbox = async (current) => {
@@ -257,13 +259,13 @@ test("contract review supports creation, editing, return, and independent approv
   await (await reveal(page.locator("#id_gross_amount"))).fill("1000.00");
   await (await reveal(page.locator("#id_recommendation"))).selectOption("ACCEPT");
   await (await reveal(page.locator("#id_evidence_url"))).fill("https://evidence.example.invalid/playwright-contract");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.getByRole("alert").filter({ hasText: "Monitoring record saved as draft." })).toBeVisible();
   await expect(reviewRow(page)).toContainText("Draft");
 
   await reviewRow(page).getByRole("link", { name: "Edit", exact: true }).click();
   await (await reveal(page.locator("#id_gross_amount"))).fill("1200.00");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(reviewRow(page)).toContainText("1,200.00");
 
   await sendForReview(page);
@@ -288,7 +290,7 @@ test("contract review supports creation, editing, return, and independent approv
     const row = reviewRow(reviewer);
     await row.locator("summary", { hasText: "Return" }).click();
     await row.getByLabel("Reason for return").fill("Attach the inspection calculation worksheet.");
-    await row.getByRole("button", { name: "Confirm return", exact: true }).click();
+    await submitAndWait(reviewer, row.getByRole("button", { name: "Confirm return", exact: true }));
     await expect(reviewRow(reviewer)).toContainText("Returned");
     await expect(await inbox(reviewer)).not.toContainText(task);
 
@@ -299,7 +301,7 @@ test("contract review supports creation, editing, return, and independent approv
     await sendForReview(page);
 
     await reviewer.goto(detail);
-    await reviewRow(reviewer).getByRole("button", { name: "Approve", exact: true }).click();
+    await submitAndWait(reviewer, reviewRow(reviewer).getByRole("button", { name: "Approve", exact: true }));
     await expect(reviewRow(reviewer)).toContainText("Approved");
     await expect(await inbox(reviewer)).not.toContainText(task);
   } finally {
@@ -562,6 +564,8 @@ test("second line, inspectors, and auditors view results and private attachments
 }) => {
   await login(page, "carla.conformidade");
   await page.goto("/manage/management/compliance/assessments/");
+  await page.getByRole("link", { name: /^All assessments and history/ }).click();
+  await expect(page).toHaveURL(/assessments=all/);
   await expect(
     page.getByText("Not conforming", { exact: false }).first(),
   ).toBeVisible();

@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const {test, expect} = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const {hrefTo, openPreferences} = require('./helpers');
+const {hrefTo, openPreferences, submitAndWait} = require('./helpers');
 
 test('catalog items own their version navigation and the global index is read-only', async ({page}, testInfo) => {
   test.skip(!process.env.RELEASE_FIXTURE, 'Requires the release acceptance fixture');
@@ -45,13 +45,18 @@ test('catalog items own their version navigation and the global index is read-on
   const accessibility = await new AxeBuilder({page}).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   expect(accessibility.violations).toEqual([]);
   await page.evaluate(() => document.documentElement.style.fontSize = '200%');
-  await expect(page.getByRole('heading', {name: 'All versions', exact: true})).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  for (const width of [1280, 768, 390]) {
+    await page.setViewportSize({width, height: 900});
+    await expect(page.getByRole('heading', {name: 'All versions', exact: true})).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await page.screenshot({path: testInfo.outputPath(`catalog-index-large-text-${width}.png`), fullPage: true});
+  }
   await page.evaluate(() => document.documentElement.style.fontSize = '');
+  await page.setViewportSize({width: 1280, height: 900});
   for (const [language, label] of [['en', 'All versions'], ['es', 'Todas las versiones'], ['pt-br', 'Todas as versões']]) {
     await openPreferences(page);
     await page.locator('#language-select').selectOption(language);
-    await page.locator('.language-selector button[type=submit]').click();
+    await submitAndWait(page, page.locator('.language-selector button[type=submit]'));
     await expect(page.getByRole('heading', {name: label, exact: true})).toBeVisible();
     await page.screenshot({path: testInfo.outputPath(`catalog-index-${language}.png`), fullPage: true});
   }

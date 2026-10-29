@@ -71,7 +71,10 @@ const AxeBuilder = require('@axe-core/playwright').default;
       await manager.goto(data.assessments);
       // Submit real historical filters from the pending list.
       await manager.locator('.filter-options > summary').click();
-      await Promise.all([manager.waitForNavigation(),manager.locator('#list-filter-focus').selectOption('latest-approved')]);
+      const unfiltered = manager.url();
+      await manager.locator('#list-filter-focus').selectOption('latest-approved');
+      expect(manager.url()).toBe(unfiltered);
+      await Promise.all([manager.waitForNavigation(),manager.getByRole('button',{name:'Aplicar filtros',exact:true}).click()]);
       await expect(manager.locator('main table tbody tr')).toHaveCount(1);
       await expect(manager.getByRole('link',{name:'Todas as avaliações e histórico (1)',exact:true})).toHaveAttribute('aria-current','page');
       await expect(manager.locator('main table tbody tr')).toContainText('Aprovad');

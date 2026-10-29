@@ -1,6 +1,6 @@
 const { expect, test } = require("@playwright/test");
 
-const { hrefTo, localDate, login, resetSession, reveal } = require("./helpers");
+const { hrefTo, localDate, login, resetSession, reveal, submitAndWait } = require("./helpers");
 
 test("contract manager records, follows up and closes a contract; the unit's inspector reads it without editing", async ({ page }) => {
   test.setTimeout(90000);
@@ -9,7 +9,7 @@ test("contract manager records, follows up and closes a contract; the unit's ins
   const object = `Network maintenance ${suffix}`;
   const obligation = `Monthly availability report ${suffix}`;
   const field = id => reveal(page.locator(`#id_${id}`));
-  const save = () => page.getByRole("button", { name: "Save", exact: true }).click();
+  const save = () => submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   const metric = label => page.locator(".metric-card").filter({ has: page.getByText(label, { exact: true }) });
   const nextAction = page.locator(".workflow-next-action");
 
@@ -45,13 +45,27 @@ test("contract manager records, follows up and closes a contract; the unit's ins
   await (await field("user")).selectOption({ label: "Elena Contratos (elena.contratos)" });
   await save();
 
+  await expect(page.getByRole("link", { name: "Add financial entry", exact: true })).toHaveCount(0);
+  const createFinancial = `${detail}financial-entries/create/`;
+  expect((await page.request.get(createFinancial)).status()).toBe(403);
+  await resetSession(page);
+  await login(page, "renata.financeiro.tic");
+  expect((await page.request.get(createFinancial)).status()).toBe(403);
+  await resetSession(page);
+  await login(page, "olivia.financeiro");
+  await page.goto(detail);
   await page.getByRole("link", { name: "Add financial entry", exact: true }).click();
   await (await field("entry_type")).selectOption({ label: "Commitment" });
   await (await field("reference")).fill(`NE-${suffix}`);
   await (await field("amount")).fill("120000");
   await (await field("occurred_on")).fill(localDate());
+  await (await field("budget_exception_reason")).fill("Acceptance scenario: authorized unbudgeted commitment TEST-FIN-1.");
+  await expect(page.locator('#id_entry_type option[value="PAYMENT"]')).toHaveCount(0);
   await save();
 
+  await resetSession(page);
+  await login(page, "elena.contratos");
+  await page.goto(detail);
   await page.getByRole("link", { name: "Add obligation", exact: true }).click();
   await (await field("title")).fill(obligation);
   await (await field("description")).fill("Deliver the availability report by the fifth business day.");
@@ -105,7 +119,7 @@ test("contract manager records, follows up and closes a contract; the unit's ins
   await dialog.getByLabel("Reason").fill("Scope delivered; the service moves to a new contract.");
   await dialog.getByLabel("Achievement of objectives").fill("Availability targets met all year.");
   await dialog.getByLabel("Lessons learned").fill("Plan the transition three months ahead.");
-  await dialog.getByRole("button", { name: "Confirm change", exact: true }).click();
+  await submitAndWait(page, dialog.getByRole("button", { name: "Confirm change", exact: true }));
   await expect(nextAction).toContainText("Contract closed");
   await expect(page.locator(".page-header .ui-badge").first()).toHaveText("Closed");
   await expect(page.locator("main")).toContainText("Availability targets met all year.");

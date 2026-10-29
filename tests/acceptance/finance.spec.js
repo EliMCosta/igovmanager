@@ -1,21 +1,21 @@
 const { expect, test } = require("@playwright/test");
 
-const { login, reveal } = require("./helpers");
+const { login, resetSession, reveal, submitAndWait } = require("./helpers");
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-test("governance manager funds an appropriation, commits within its credit, and exports the year", async ({ page }) => {
+test("budget manager funds an appropriation and a separate executor commits within its credit", async ({ page }) => {
   const suffix = Date.now().toString(36);
   const code = `PW-APR-${suffix}`;
   const name = `Cloud services ${suffix}`;
   const year = String(new Date().getFullYear());
   const field = id => reveal(page.locator(`#id_${id}`));
-  const save = () => page.getByRole("button", { name: "Save", exact: true }).click();
+  const save = () => submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   // The metric cards and the execution panel pair each label with its figure.
   const figure = label => page.locator(".metric-card, .detail-grid > div")
     .filter({ has: page.getByText(label, { exact: true }) });
 
-  // Governance managers hold the budget and finance capability (core/access_control.py).
+  // Budget administration does not grant financial execution.
   await login(page, "bruno.governanca");
   await page.goto("/manage/management/finance/appropriations/");
   await page.getByRole("link", { name: "New appropriation", exact: true }).click();
@@ -39,8 +39,14 @@ test("governance manager funds an appropriation, commits within its credit, and 
 
   // An expense without a contract charges the appropriation directly; the credit caps its commitment.
   await page.goto("/manage/management/finance/entries/");
+  await expect(page.getByRole("link", { name: "New expense without a contract", exact: true })).toHaveCount(0);
+  expect((await page.request.get("/manage/management/finance/entries/create/")).status()).toBe(403);
+  await resetSession(page);
+  await login(page, "olivia.financeiro");
+  await page.goto("/manage/management/finance/entries/");
   await page.getByRole("link", { name: "New expense without a contract", exact: true }).click();
   await (await field("entry_type")).selectOption({ label: "Commitment" });
+  await expect(page.locator('#id_entry_type option[value="PAYMENT"]')).toHaveCount(0);
   await (await field("supplier")).selectOption({ label: "[ACE] Digital Support Ltd." });
   await (await field("description")).fill(`Cloud subscription ${suffix}`);
   const option = page.locator("#id_appropriation option").filter({ hasText: code });
@@ -56,6 +62,8 @@ test("governance manager funds an appropriation, commits within its credit, and 
   await save();
   await expect(page.getByRole("row").filter({ hasText: `NE-${suffix}` })).toContainText("40,000.00");
 
+  await resetSession(page);
+  await login(page, "bruno.governanca");
   await page.goto(detail);
   await expect(figure("Authorized")).toContainText("125,000.00");
   await expect(figure("Committed")).toContainText("40,000.00");

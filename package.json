@@ -6,6 +6,7 @@
     "test:acceptance": "playwright test --config tests/acceptance/playwright.config.js --project=chromium",
     "test:acceptance:compliance": "playwright test --config tests/acceptance/playwright.config.js compliance.spec.js --project=chromium",
     "test:acceptance:all": "playwright test --config tests/acceptance/playwright.config.js",
+    "test:acceptance:complete": ".venv/bin/python -m tests.acceptance.run",
     "build:css": "tailwindcss -i frontend/app.css -o static/css/igovmanager.css --minify",
     "watch:css": "tailwindcss -i frontend/app.css -o static/css/igovmanager.css --watch"
   },

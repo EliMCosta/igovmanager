@@ -1,4 +1,4 @@
-const { reveal } = require("./helpers");
+const { reveal, submitAndWait } = require("./helpers");
 const fs = require('node:fs');
 const {test, expect} = require('@playwright/test');
 
@@ -23,14 +23,14 @@ test("consolidated management covers programs, portfolios, reports, links, and G
     await page.locator('#id_planned_start').fill(fixture.start);
     await reveal(page.locator('#id_planned_end'));
     await page.locator('#id_planned_end').fill(fixture.end);
-    await page.getByRole('button', {name:/Save/}).click();
+    await submitAndWait(page, page.getByRole('button', {name:/Save/}));
     await expect(page).toHaveURL(url => new RegExp(`${root}${kind}/[a-f0-9-]+/$`).test(url.pathname));
     return page.url();
   }
   async function associate(url, key) {
     await page.goto(url);
     await page.locator('#ppm-child').selectOption(key);
-    await page.getByRole('button', {name:'Associate', exact:true}).click();
+    await submitAndWait(page, page.getByRole('button', {name:'Associate', exact:true}));
     await expect(page.getByRole('alert')).toContainText("Record updated.");
   }
   const first = await create('program', `G1-${fixture.suffix}`, 'Customer Service Program');
@@ -47,12 +47,12 @@ test("consolidated management covers programs, portfolios, reports, links, and G
   await page.locator('#report_comment').fill('Deliveries under validation with the requesting area.');
   await page.locator('#report_health').selectOption('ATTENTION');
   await page.locator('#report_next_steps').fill('Accept the integration.');
-  await page.getByRole('button', {name:'Publish information'}).click();
+  await submitAndWait(page, page.getByRole('button', {name:'Publish information'}));
   await expect(page.getByText('Next steps: Accept the integration.', {exact:true})).toBeVisible();
   await page.locator('#ppm-relation-kind').selectOption('DEPENDS');
   await page.locator('#ppm-target').selectOption(`project:${fixture.projects[1]}`);
   await page.locator('#ppm-justification').fill('The integration must be available.');
-  await page.getByRole('button', {name:'Add relation'}).click();
+  await submitAndWait(page, page.getByRole('button', {name:'Add relation'}));
   await expect(page.getByText(/Conflict of deadline/)).toBeVisible();
   await associate(portfolio, `project:${fixture.projects[1]}`);
   await page.goto(portfolio);
@@ -71,8 +71,11 @@ test("consolidated management covers programs, portfolios, reports, links, and G
   await page.screenshot({path:test.info().outputPath('ppm-gantt.png'), fullPage:true});
   await page.getByRole('link', {name:'List', exact:true}).click();
   await expect(page.getByText('Shared project', {exact:true}).first()).toBeVisible();
-  // The search applies by itself after a pause.
+  // Search remains pending until the filter form is applied.
+  const unfilteredURL = page.url();
   await page.getByLabel('Search code or name').fill('modernization');
+  expect(page.url()).toBe(unfilteredURL);
+  await page.getByRole('button', {name:'Apply filters', exact:true}).click();
   await page.waitForURL(/q=modernization/);
   await page.getByRole('link', {name:'Gantt', exact:true}).click();
   await expect(page).toHaveURL(/q=modernization/);
@@ -104,7 +107,7 @@ test("usability covers context, reviewable suggestions, confirmation, and saved 
   const extendedEnd = extended.toISOString().slice(0,10);
   await reveal(page.locator('#id_planned_end'));
   await page.locator('#id_planned_end').fill(extendedEnd);
-  await page.getByRole('button', {name:'Save', exact:true}).click();
+  await submitAndWait(page, page.getByRole('button', {name:'Save', exact:true}));
   // The heading names the program; its generated code sits in the eyebrow above it.
   await expect(page.locator('.page-header-eyebrow')).toContainText('PRG-');
   const groupURL = page.url();
@@ -119,22 +122,22 @@ test("usability covers context, reviewable suggestions, confirmation, and saved 
   await expect(page.locator('#id_planned_end')).toHaveValue(fixture.end);
   let record = await (await page.request.get(`/api/v1/portfolio/portfolio-management/program/${groupID}/`)).json();
   expect(record.planned_end).toBe(extendedEnd);
-  await page.getByRole('button', {name:'Save', exact:true}).click();
-  await page.locator('#ppm-status').getByRole('button', {name:'Start', exact:true}).click();
+  await submitAndWait(page, page.getByRole('button', {name:'Save', exact:true}));
+  await submitAndWait(page, page.locator('#ppm-status').getByRole('button', {name:'Start', exact:true}));
   record = await (await page.request.get(`/api/v1/portfolio/portfolio-management/program/${groupID}/`)).json();
   expect(record.status).toBe('ACTIVE');
   await page.locator("#ppm-status").getByRole("button", {name:"More actions", exact:true}).click();
   await page.locator(".action-menu-popup").getByRole("button", {name:"Pause", exact:true}).click();
   const pause = page.getByRole("region", {name:"Pause", exact:true});
   await pause.getByLabel('Reason (required)').fill('Awaiting project review');
-  await pause.getByRole('button', {name:'Pause', exact:true}).click();
+  await submitAndWait(page, pause.getByRole('button', {name:'Pause', exact:true}));
   record = await (await page.request.get(`/api/v1/portfolio/portfolio-management/program/${groupID}/`)).json();
   expect(record.status).toBe('PAUSED');
   await page.goto(`${root}project/${fixture.projects[0]}/?view=list`);
   await page.locator('#report_comment').fill('Text kept after error');
   await page.locator('#report_next_steps').fill('Next step kept');
   await page.locator('#report_comment').evaluate(input => {input.form.noValidate = true;});
-  await page.getByRole('button', {name:'Publish information'}).click();
+  await submitAndWait(page, page.getByRole('button', {name:'Publish information'}));
   await expect(page.locator('#report_comment')).toHaveValue('Text kept after error');
   await expect(page.locator('#report_next_steps')).toHaveValue('Next step kept');
   await expect(page.locator('#ppm-reports .error-summary')).toContainText('required');

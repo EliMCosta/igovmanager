@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 from datetime import timedelta
 from pathlib import Path
@@ -8,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import UserIdentity
+from tests.acceptance.runtime import browser_runtime
 from tests.support.project_workspace import project_setup as project_setup
 from tests.support.project_workspace import task_for
 from work.models import Task
@@ -38,11 +40,13 @@ def test_multiselect_filters_in_all_browsers(project_setup, client, live_server)
         "session": client.session.session_key,
         "artifacts": str(artifacts),
     }
-    result = subprocess.run(
-        ["node", "tests/acceptance/multiselect-filters.browser.cjs"],
-        input=json.dumps(payload),
-        text=True,
-        capture_output=True,
-        timeout=240,
-    )
+    with browser_runtime("webkit", artifacts) as runtime:
+        result = subprocess.run(
+            ["node", "tests/acceptance/multiselect-filters.browser.cjs"],
+            input=json.dumps(payload),
+            env=os.environ | runtime,
+            text=True,
+            capture_output=True,
+            timeout=240,
+        )
     assert result.returncode == 0, result.stdout + result.stderr

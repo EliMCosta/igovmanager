@@ -80,10 +80,12 @@ test("compliance connects first-line and second-line work lists", async ({
 
   const localNavigation = page.locator(".module-navigation-desktop");
   for (const label of [
-    "Programs",
-    "Control assessment",
-    "Audit",
-    "Findings",
+    "Overview",
+    "Prepare",
+    "Assess",
+    "External audits",
+    "Findings and actions",
+    "Reports",
   ]) {
     await expect(localNavigation.getByRole("link", { name: label, exact: true })).toHaveCount(1);
   }
@@ -181,9 +183,9 @@ test("inspectors and editors enter the consolidated lists directly", async ({
   expect(response.status()).toBe(200);
   await expect(page.getByLabel("Assigned to me")).toBeChecked();
   if (await page.locator("details.filter-options:not([open]) > summary").count()) await page.locator("details.filter-options:not([open]) > summary").click();
-  await expect(page.getByLabel("Status")).toBeVisible();
-  await expect(page.locator("#content").getByLabel("Unit", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Contract", { exact: true })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Status", exact: true })).toBeVisible();
+  await expect(page.locator("#content").getByRole("combobox", { name: "Unit", exact: true })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Contract", exact: true })).toBeVisible();
   await expect(page.getByLabel("Reference month")).toBeVisible();
   await expect(
     page.locator(".module-navigation-desktop").getByRole("link", {
@@ -198,7 +200,7 @@ test("inspectors and editors enter the consolidated lists directly", async ({
   expect(response.status()).toBe(200);
   await expect(page.locator("#publication-source-type option")).toHaveCount(8);
   if (await page.locator("details.filter-options:not([open]) > summary").count()) await page.locator("details.filter-options:not([open]) > summary").click();
-  await expect(page.locator("#content").getByLabel("Unit", { exact: true })).toBeVisible();
+  await expect(page.locator("#content").getByRole("combobox", { name: "Unit", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^(Ready|Update draft)$/ }).first()).toBeVisible();
   await expect(
     page.locator(".module-navigation-desktop").getByRole("link", {
@@ -279,14 +281,14 @@ test("local navigation and phases remain accessible at 390, 768, and 1440px", as
     await expectNoDocumentOverflow(page);
     await expect(page.locator(".module-navigation-secondary")).toHaveCount(0);
     if (width === 390) {
-      await expect(page.locator(".module-navigation-mobile summary")).toHaveText("Compliance: Findings");
+      await expect(page.locator(".module-navigation-mobile summary")).toHaveText("Compliance: Findings and actions");
       await page.locator(".module-navigation-mobile summary").click();
-      await expect(page.locator('.module-navigation-mobile [aria-current="page"]')).toHaveText("Findings");
+      await expect(page.locator('.module-navigation-mobile [aria-current="page"]')).toHaveText("Findings and actions");
     } else {
       const complianceNavigation = page.locator(".module-navigation-desktop");
       await expect(complianceNavigation).toBeVisible();
       await expect(
-        complianceNavigation.getByRole("link", { name: "Findings", exact: true }),
+        complianceNavigation.getByRole("link", { name: "Findings and actions", exact: true }),
       ).toHaveAttribute("aria-current", "page");
     }
 
@@ -343,8 +345,8 @@ test("dashboard drill-downs are focusable and responsive", async ({ page }) => {
     await page.goto("/manage/management/compliance/tracking/");
     await expectNoDocumentOverflow(page);
     if (await page.locator("details.filter-options:not([open]) > summary").count()) await page.locator("details.filter-options:not([open]) > summary").click();
-    await expect(page.getByLabel("Type", { exact: true })).toBeVisible();
-    await expect(page.getByLabel("Deadline", { exact: true })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Type", exact: true })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Deadline", exact: true })).toBeVisible();
   }
 
   const inventory = await page.goto(

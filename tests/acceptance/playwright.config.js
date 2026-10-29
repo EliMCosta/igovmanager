@@ -1,4 +1,6 @@
 const { defineConfig, devices } = require("@playwright/test");
+const path = require("node:path");
+const output = path.resolve(process.env.ACCEPTANCE_OUTPUT_DIR || path.join(__dirname, "../../artifacts/tests/acceptance"));
 
 module.exports = defineConfig({
   testDir: ".",
@@ -8,10 +10,11 @@ module.exports = defineConfig({
   globalSetup: require.resolve("./preflight.cjs"),
   retries: 0,
   workers: 1,
-  outputDir: "../../artifacts/tests/acceptance/results",
+  outputDir: path.join(output, "results"),
   reporter: [
     ["line"],
-    ["html", { outputFolder: "../../artifacts/tests/acceptance/report", open: "never" }],
+    ["html", { outputFolder: path.join(output, "report"), open: "never" }],
+    ["json", { outputFile: path.join(output, "results.json") }],
   ],
   use: {
     baseURL: process.env.ACCEPTANCE_BASE_URL || "http://proxy:8080",

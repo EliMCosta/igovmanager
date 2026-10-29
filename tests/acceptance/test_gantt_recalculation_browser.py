@@ -13,6 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import UserIdentity
+from tests.acceptance.runtime import browser_runtime
 from tests.support.planning_helpers import save_reviewed_dependency
 from tests.support.project_workspace import make_project_setup, task_for
 from work.gantt_services import editor_data
@@ -107,23 +108,25 @@ def test_recalculation_reviews_and_applies_real_indirect_impacts(
         / engine
     )
     artifacts.mkdir(parents=True, exist_ok=True)
-    result = subprocess.run(
-        ["node", "tests/acceptance/gantt-recalculation.browser.cjs"],
-        input=json.dumps(
-            {
-                "base": live_server.url,
-                "session": client.session.session_key,
-                "engine": engine,
-                "path": reverse("management:project-workspace", args=[project.pk, "gantt"]),
-                "query": first.title,
-                "expected_ids": sorted(expected_ids),
-                "artifacts": str(artifacts),
-            }
-        ),
-        text=True,
-        capture_output=True,
-        timeout=180,
-    )
+    with browser_runtime(engine, artifacts) as runtime:
+        result = subprocess.run(
+            ["node", "tests/acceptance/gantt-recalculation.browser.cjs"],
+            input=json.dumps(
+                {
+                    "base": live_server.url,
+                    "session": client.session.session_key,
+                    "engine": engine,
+                    "path": reverse("management:project-workspace", args=[project.pk, "gantt"]),
+                    "query": first.title,
+                    "expected_ids": sorted(expected_ids),
+                    "artifacts": str(artifacts),
+                }
+            ),
+            env=os.environ | runtime,
+            text=True,
+            capture_output=True,
+            timeout=180,
+        )
     assert result.returncode == 0, result.stdout + result.stderr
     evidence = json.loads((artifacts / "browser-results.json").read_text())
     after = {item["id"]: item for item in editor_data(actor=actor, project=project)["tasks"]}
