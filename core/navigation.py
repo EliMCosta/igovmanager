@@ -318,7 +318,7 @@ ITEMS = {
     "my-mcp-keys": NavigationItem("my-mcp-keys", gettext_lazy("My MCP keys"), "management:my-mcp-keys"),
     "compliance-dashboard": NavigationItem(
         "compliance-dashboard",
-        gettext_lazy("Dashboard"),
+        gettext_lazy("Overview"),
         "compliance:dashboard",
         "grc",
         "compliance",
@@ -1000,9 +1000,7 @@ def _local_navigation(state: dict[str, object]) -> dict[str, object]:
             "compliance-results": "compliance-findings",
         }
         primary = [
-            _local_link(
-                "compliance-dashboard", label=gettext("Overview"), active=local_item == "compliance-dashboard"
-            ),
+            _local_link("compliance-dashboard", active=local_item == "compliance-dashboard"),
             _local_link(
                 "compliance-programs",
                 label=gettext("Prepare"),

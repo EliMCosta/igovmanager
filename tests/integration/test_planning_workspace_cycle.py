@@ -77,6 +77,10 @@ def test_open_revision_from_overview_displays_plan(client, planning_case, route,
     assert overview.status_code == 200
     # Submit the rendered revision selector, including its hidden navigation fields.
     html = overview.content.decode()
+    heading = next(attrs for tag, attrs in Elements(html).elements if tag == "h1")
+    assert f"revision={revision.pk}" in heading["data-palette-url"]
+    assert f"Revision {revision.revision}" in heading["data-palette-context"]
+    assert "Overview" in heading["data-palette-context"]
     selector_start = html.index('id="planning-revision"')
     form_start = html.rfind("<form", 0, selector_start)
     form_end = html.index("</form>", selector_start)
@@ -96,6 +100,30 @@ def test_open_revision_from_overview_displays_plan(client, planning_case, route,
     assert opened.context["section"] == "strategy"
     assert ("q", "retained") in opened.context["list_filters"]
     assert "management/_planning_plan.html" in [template.name for template in opened.templates]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "params",
+    [{}, {"tab": "overview"}, {"tab": "plan", "section": "resources"}, {"tab": "preparation"}],
+)
+def test_palette_recent_preserves_the_rendered_planning_phase(client, planning_case, params):
+    from tests.support.frontend import Elements
+
+    manager, _, _, _, _, revision, _ = planning_case
+    client.force_login(manager)
+    page = client.get(
+        reverse("management:planning-strategy-detail", args=[revision.plan_id]),
+        {"revision": str(revision.pk), **params},
+    )
+    assert page.status_code == 200
+    heading = next(attrs for tag, attrs in Elements(page.content.decode()).elements if tag == "h1")
+    recent = client.get(heading["data-palette-url"])
+    assert recent.status_code == 200
+    assert recent.context["revision"].pk == revision.pk
+    assert recent.context["tab"] == page.context["tab"]
+    if page.context["tab"] == "plan":
+        assert recent.context["section"] == page.context["section"]
 
 
 @pytest.mark.django_db

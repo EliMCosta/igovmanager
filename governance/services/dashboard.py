@@ -1838,7 +1838,7 @@ def _overview_extra_kpis(
             "value_url": _filtered_url("management:supplier-evaluation-list", focus="overdue"),
             "detail_url": supplier_scores_url,
             "format": "number",
-            # The score is a fact of its own: at zero overdue actions the "Nothing pending" line keeps it.
+            # The score is a fact of its own: at zero overdue actions the "Nothing pending in" line keeps it.
             "clear_detail": True,
         },
     ]

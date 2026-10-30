@@ -70,7 +70,12 @@ def dashboard(request, kind=None, pk=None, *, action_form=None, status=200):
     if request.method == "GET" and request.GET.get("view") in {"list", "gantt"}:
         request.session["ppm_view"] = selected_view
     try:
-        data, form, page, groups, payload = dashboard_data(request.user, request.GET, subject)
+        # A project is already selected; collection filters must not hide its summary.
+        filters = request.GET.copy()
+        if kind == "project":
+            for key in set(filters) - {"view", "reports"}:
+                filters.pop(key)
+        data, form, page, groups, payload = dashboard_data(request.user, filters, subject)
     except ValidationError:
         form = FilterForm(request.GET, actor=request.user)
         form.is_valid()
@@ -86,6 +91,9 @@ def dashboard(request, kind=None, pk=None, *, action_form=None, status=200):
         "page": page,
         "groups": groups,
         "subject": subject,
+        "single_project": kind == "project",
+        "project": subject if kind == "project" and subject.pk in data.detail_ids else None,
+        "tab": "executive" if kind == "project" else "",
         "kind": kind,
         "view": selected_view,
         "posted_action": request.POST if request.method == "POST" else {},

@@ -1324,7 +1324,6 @@ class RiskLinkForm(forms.Form):
         self.fields["risks"].widget.attrs["size"] = 6
         self.fields["risks"].help_text = gettext(
             "Search by code or title. Selected risks stay visible while you search. "
-            "Use Ctrl (Command on Mac) to select more than one risk. "
             "Assessing and treating linked risks is done in risk management. "
             "Closed risks cannot receive new links; existing links are preserved."
         )

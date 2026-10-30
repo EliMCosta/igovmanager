@@ -447,7 +447,7 @@ def test_report_pagination_and_unique_field_ids(ppm, client):
     response = client.get(url, {"reports": 2})
     assert len(response.context["reports"]) == 1
     assert response.context["reports"][0]["comment"] == "History 0"
-    assert response.content.count(b'id="id_health"') == 1
+    assert response.content.count(b'id="id_health"') == 0  # No collection filter in an individual project.
     assert response.content.count(b'id="report_health"') == 1
 
 
@@ -809,7 +809,8 @@ def test_ppm_action_transition_endpoint_updates_group_and_rejects_projects(ppm, 
     assert client.post(project_url, {"target": "ACTIVE"}).status_code == 404
 
 
-def test_rows_show_finish_and_cost_variance_and_stale_reports(ppm):
+@pytest.mark.parametrize("view", ["list", "gantt"])
+def test_rows_show_finish_and_cost_variance_and_stale_reports(ppm, client, view):
     from decimal import Decimal
 
     from work.project_models import ProjectCost
@@ -849,6 +850,19 @@ def test_rows_show_finish_and_cost_variance_and_stale_reports(ppm):
     assert report.metrics_snapshot["cost_actual"] == "130"
     ExecutiveReport.objects.filter(pk=report.pk).update(created_at=timezone.now() - timedelta(days=45))
     assert ManagementData(actor).row(project)["report"]["stale"] is True
+
+    client.force_login(actor)
+    url = reverse("management:ppm-detail", args=["project", project.pk])
+    page = client.get(url, {"view": view})
+    assert page.status_code == 200
+    html = page.content.decode()
+    assert "Forecast end +12 days vs plan" in html
+    assert "Outdated report" in html
+    assert "Project / Program" not in html
+
+    ExecutiveReport.objects.filter(pk=report.pk).update(created_at=timezone.now())
+    fresh = client.get(url, {"view": view}).content.decode()
+    assert "Outdated report" not in fresh
 
 
 def test_first_activation_records_a_schedule_baseline(ppm):
@@ -986,3 +1000,30 @@ def test_dashboard_combines_multiple_programs_and_portfolios(ppm):
         str(first.pk),
         str(second.pk),
     }
+
+
+def test_individual_project_summary_keeps_project_navigation_and_ignores_collection_filters(ppm, client):
+    from tests.support.frontend import Elements
+
+    actor, project, program, _, _, _ = ppm
+    client.force_login(actor)
+    url = reverse("management:ppm-detail", args=["project", project.pk])
+    response = client.get(url, {"q": "not-this-project", "automatic_health": "OVERDUE", "page": 99})
+    assert response.status_code == 200
+    assert response.context["data"]["summary"]["projects"] == 1
+    html = response.content.decode()
+    elements = Elements(html).elements
+    assert not any(
+        attrs.get("aria-label") in {"Filter consolidated management", "Project pages", "Program pages"}
+        for _, attrs in elements
+    )
+    assert "Project / Program" not in html  # No one-row table linking back to itself.
+    assert any(
+        tag == "a" and attrs.get("aria-current") == "page" and url in attrs.get("href", "")
+        for tag, attrs in elements
+    )
+    assert "Relations and dependencies" in html and 'id="report_comment"' in html
+    assert "New portfolio" not in html and "New program" not in html
+    group = client.get(reverse("management:ppm-detail", args=["program", program.pk]))
+    assert b'aria-label="Filter consolidated management"' in group.content
+    assert b"New portfolio" in group.content

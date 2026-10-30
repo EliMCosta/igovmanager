@@ -192,3 +192,57 @@ def test_the_palette_lists_the_exact_number_then_open_contracts_before_closed_on
     Contract.objects.filter(pk=longer.pk).update(current_end_date=today + timedelta(days=300))
     labels = [label for label, *_ in _contracts(manager, "OLD-3")]
     assert labels[0].startswith("OLD-3/") and labels[1].startswith("OLD-30")
+
+
+def test_search_finds_current_and_draft_plans_without_leaking_other_units(
+    client, user_factory, unit, other_unit
+):
+    from urllib.parse import parse_qs, urlsplit
+
+    from governance.models import ICTPlan, ICTPlanRevision
+    from tests.support.planning_helpers import planned_objective
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    planned_objective(code="SEARCH-MINE", title="Searchable objective", owner=owner, unit=unit)
+    plan = ICTPlan.objects.get(cycle__covered_units=unit)
+    ICTPlan.objects.filter(pk=plan.pk).update(code="SEARCH-PLAN", title="Searchable plan")
+    plan.refresh_from_db()
+    current = plan.current_revision
+    draft = ICTPlanRevision.objects.create(
+        plan=plan,
+        foundation=current.foundation,
+        revision=2,
+        semver="2.0.0",
+        start_date=current.start_date,
+        end_date=current.end_date,
+        next_review=current.next_review,
+        presentation="Draft",
+        introduction="Draft",
+        created_by=owner,
+    )
+    planned_objective(code="SEARCH-HIDDEN", owner=owner, unit=other_unit)
+    hidden = ICTPlan.objects.get(cycle__covered_units=other_unit)
+    ICTPlan.objects.filter(pk=hidden.pk).update(code="SEARCH-SECRET")
+    reader = user_factory(role=Role.VIEWER, unit=unit)
+    client.force_login(reader)
+    results = client.get(reverse("management:global-search"), {"q": "SEARCH"}).json()["results"]
+    plans = [row for row in results if row["section"] == "IT planning"]
+    assert len(plans) == 2
+    assert {parse_qs(urlsplit(row["url"]).query)["revision"][0] for row in plans} == {
+        str(current.pk),
+        str(draft.pk),
+    }
+    assert any("Revision 1 · Approved" in row["label"] for row in plans)
+    assert any("Revision 2 · Draft" in row["label"] for row in plans)
+    assert all("SECRET" not in row["label"] for row in results)
+    for row in plans:
+        assert client.get(row["url"]).status_code == 200
+
+    from core.models import ModuleConfiguration
+
+    ModuleConfiguration.objects.create(disabled_keys=["planning"])
+    assert not [
+        row
+        for row in client.get(reverse("management:global-search"), {"q": "SEARCH"}).json()["results"]
+        if row["section"] == "IT planning"
+    ]

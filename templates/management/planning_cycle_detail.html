@@ -7,7 +7,7 @@
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% if focused_plan and focused_plan.code != cycle.code %}{{ focused_plan.code|record_code }} · {% endif %}{% translate "Cycle" %} {{ cycle.code|record_code }}</span>
-    <h1>{% if focused_plan %}{{ focused_plan.title }}{% else %}{{ cycle.title }}{% endif %}</h1>
+    <h1 data-palette-url="{{ palette_url }}" data-palette-context="{% if focused_plan %}{{ focused_plan.code }} · {% endif %}{% if revision %}{% translate 'Revision' %} {{ revision.revision }} · {{ revision.get_state_display }}{% endif %}{% for key,label,url in phase_links %}{% if key == tab %} · {{ label }}{% endif %}{% endfor %}">{% if focused_plan %}{{ focused_plan.title }}{% else %}{{ cycle.title }}{% endif %}</h1>
     <div class="detail-header-meta">
       {% if focused_plan %}<span class="ui-badge ui-tone-info">{{ focused_plan.get_kind_display|capfirst }}</span>{% endif %}
       {% if revision %}<span class="ui-badge ui-tone-{{ revision.state|status_class }}">{{ revision.get_state_display }}</span>
@@ -21,7 +21,7 @@
     </div>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
-    {% if revisions|length > 1 %}<form method="get" class="flex gap-2 items-end">{% scope_fields %}{% for key,value in list_filters %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}<input type="hidden" name="tab" value="plan"><input type="hidden" name="section" value="{{ section }}">
+    {% if revisions|length > 1 %}<form method="get" class="planning-revision-switcher">{% scope_fields %}{% for key,value in list_filters %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}<input type="hidden" name="tab" value="plan"><input type="hidden" name="section" value="{{ section }}">
       <label for="planning-revision" class="sr-only">{% translate "Plan revision" %}</label><select class="ui-select" id="planning-revision" name="revision"><option value="">{% translate "Draft or current revision" %}</option>{% for item in revisions %}<option value="{{ item.pk }}"{% if revision.pk == item.pk %} selected{% endif %}>{% translate "Revision" %} {{ item.revision }} · {{ item.get_state_display }}</option>{% endfor %}</select>
       <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="open" label=_("Open revision") %}</button>
     </form>{% endif %}
@@ -62,10 +62,11 @@
 </p>
 {% endif %}
 {% if tab == 'overview' %}
+{% with returned=plan_return|default:foundation_return %}{% include "management/_return_reason.html" with reason=returned.opinion actor=returned.recorded_by at=returned.created_at %}{% endwith %}
+{% if not overview_pending %}
 <section class="panel mb-4">
   <h2>{% translate "Next actions" %}</h2>
   <p>{% translate "Coordination:" %} {{ cycle.owner.get_full_name|default:cycle.owner.username }}</p>
-{% with returned=plan_return|default:foundation_return %}{% include "management/_return_reason.html" with reason=returned.opinion actor=returned.recorded_by at=returned.created_at %}{% endwith %}
 {% if not foundation %}{% if can_manage %}{% module_link "management:planning-foundation-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-foundation-create' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% include "_action_icon.html" with name="play" label=_("Start preparation") %}</a>{% endmodule_link %}{% endif %}
 {% elif foundation.state == 'PREPARATION_DRAFT' or foundation.state == 'PREPARATION_RETURNED' %}
 <p>{% translate "Complete the team, organizational documents and work plan." %}</p>
@@ -100,16 +101,17 @@
 {% else %}
 {% if overdue_periods %}
 <p class="text-danger">{% blocktranslate count count=overdue_periods|length %}{{ count }} monitoring report is late:{% plural %}{{ count }} monitoring reports are late:{% endblocktranslate %}</p>
-<ul>{% for period in overdue_periods %}<li>{% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' period.pk %}?{{ planning_context_query }}{% endscope_link %}">{% blocktranslate with start=period.period_start|date:"SHORT_DATE_FORMAT" end=period.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</a>{% endmodule_link %} {% translate "· deadline" %} {{ period.due_date|date:"SHORT_DATE_FORMAT" }}</li>{% endfor %}</ul>
+<a href="#planning-open-monitoring">{% translate "Open monitoring" %}</a>
 {% else %}
 <p>{% translate "See the Monitoring periods and the editorial situation in History and publication." %}</p>
 {% endif %}
 {% endif %}
+</section>
+{% endif %}
 {% include "management/_planning_need_notices.html" %}
 {% include "management/_planning_need_notices.html" with need_notices=start_notices %}
-</section>
 {% if pending_periods %}
-<section class="panel mb-4">
+<section class="panel mb-4" id="planning-open-monitoring">
   <h2>{% translate "Open monitoring" %}</h2>
   {% for period in pending_periods %}
   <div class="version-row{% if period.is_overdue or period.state == 'RETURNED' %} version-row-danger{% endif %}">

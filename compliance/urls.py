@@ -406,13 +406,6 @@ urlpatterns = [
                 label_source="campaign.program.code",
                 url_arg_sources=("campaign.program_id",),
             ),
-            BreadcrumbSpec(
-                gettext_lazy("Baseline"),
-                url_name="compliance:baseline-detail",
-                label_source="campaign.baseline.revision",
-                label_prefix=gettext_lazy("Baseline "),
-                url_arg_sources=("campaign.baseline_id",),
-            ),
         ),
     ),
     compliance_path(
@@ -459,13 +452,6 @@ urlpatterns = [
                 url_arg_sources=("assessment.campaign.program_id",),
             ),
             BreadcrumbSpec(
-                gettext_lazy("Baseline"),
-                url_name="compliance:baseline-detail",
-                label_source="assessment.campaign.baseline.revision",
-                label_prefix=gettext_lazy("Baseline "),
-                url_arg_sources=("assessment.campaign.baseline_id",),
-            ),
-            BreadcrumbSpec(
                 gettext_lazy("Campaign"),
                 url_name="compliance:campaign-detail",
                 label_source="assessment.campaign.name",
@@ -493,13 +479,6 @@ urlpatterns = [
                 url_name="compliance:program-detail",
                 label_source="assessment.campaign.program.code",
                 url_arg_sources=("assessment.campaign.program_id",),
-            ),
-            BreadcrumbSpec(
-                gettext_lazy("Baseline"),
-                url_name="compliance:baseline-detail",
-                label_source="assessment.campaign.baseline.revision",
-                label_prefix=gettext_lazy("Baseline "),
-                url_arg_sources=("assessment.campaign.baseline_id",),
             ),
             BreadcrumbSpec(
                 gettext_lazy("Campaign"),

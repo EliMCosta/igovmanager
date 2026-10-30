@@ -37,6 +37,7 @@
     {% if presentation.guidance == 'disclosure' %}</details>{% endif %}
   {% endif %}
   {% if field.help_text %}<div class="ui-hint" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}
+  {% if field|is_searchable_select and field.field.widget.allow_multiple_selected and not field.field.disabled %}<div class="ui-hint" data-native-select-hint>{% translate "Use Ctrl (Command on Mac) to select more than one item." %}</div>{% endif %}
   {% if field.field.widget.input_type == 'file' and field.data and form.errors %}<div class="ui-hint text-warning" id="{{ field.auto_id }}_reattach">{% translate "Attach the file again" %}</div>{% endif %}
   {% if field.errors %}
   <div class="ui-error block" id="{{ field.auto_id }}_error">

@@ -413,7 +413,7 @@ def test_decision_list_sits_under_the_compliance_dashboard(client, audit):
     assert page.request["PATH_INFO"] == reverse("compliance:awaiting-decision-list")
     assert page.context["query"] == "HO"
     crumbs = [str(crumb["label"]) for crumb in page.context["management_navigation"]["breadcrumbs"]]
-    assert crumbs[-3:] == ["Compliance", "Dashboard", "Awaiting my decision"]
+    assert crumbs[-3:] == ["Compliance", "Overview", "Awaiting my decision"]
 
 
 def test_task_page_points_to_the_decisions_waiting_in_closed_pools(client, audit):

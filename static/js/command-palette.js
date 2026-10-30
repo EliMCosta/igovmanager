@@ -51,7 +51,7 @@
   // Recents are kept per user and dropped at sign-out: record titles must not
   // show up for the next person using the same browser.
   const RECENTS_PREFIX = "govtic-palette-recent";
-  const RECENTS_KEY = `${RECENTS_PREFIX}:${dialog.dataset.userKey || "anonymous"}`;
+  const RECENTS_KEY = `${RECENTS_PREFIX}-v2:${dialog.dataset.userKey || "anonymous"}`;
   const RECORD_RECENT_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
   const clearRecents = () => {
     try {
@@ -77,9 +77,28 @@
       return [];
     }
   };
+  // Keep only document context, never arbitrary filters, tokens or external destinations.
+  const recordUrl = (raw) => {
+    try {
+      const source = new URL(raw, window.location.origin);
+      if (source.origin !== window.location.origin) return null;
+      const url = new URL(source.pathname, window.location.origin);
+      for (const key of ["foundation", "plan", "revision", "section", "tab"]) {
+        const value = source.searchParams.get(key);
+        const valid = ["foundation", "plan", "revision"].includes(key)
+          ? /^[0-9a-f-]{36}$/i.test(value || "") : /^[a-z_-]{1,40}$/i.test(value || "");
+        if (valid) url.searchParams.set(key, value);
+      }
+      return url.pathname + url.search;
+    } catch (error) { return null; }
+  };
+  const recentKey = (entry) => entry.record ? recordUrl(entry.url) : pathOf(entry.url);
   const recordVisit = (entry) => {
     if (!entry || !entry.url || entry.command) return;
-    const recents = readRecents().filter((item) => pathOf(item.url) !== pathOf(entry.url));
+    const url = entry.record ? recordUrl(entry.url) : entry.url;
+    if (!url) return;
+    entry = { ...entry, url };
+    const recents = readRecents().filter((item) => recentKey(item) !== recentKey(entry));
     recents.unshift({ label: entry.label, url: entry.url, section: entry.section || "", icon: entry.icon || "", record: Boolean(entry.record), at: Date.now() });
     try {
       window.localStorage.setItem(RECENTS_KEY, JSON.stringify(recents.slice(0, 8)));
@@ -94,7 +113,13 @@
     const owner = entries
       .filter((entry) => entry.url && !entry.command && window.location.pathname.startsWith(pathOf(entry.url)))
       .sort((a, b) => pathOf(b.url).length - pathOf(a.url).length)[0];
-    if (title) recordVisit({ label: title.slice(0, 120), url: window.location.pathname, section: gettext("Records"), icon: owner?.icon || "history", record: true });
+    const context = heading?.dataset.paletteContext?.trim();
+    const label = [title, context].filter(Boolean).join(" · ");
+    const target = new URL(heading?.dataset.paletteUrl || window.location.href, window.location.origin);
+    for (const key of ["tab", "section"]) {
+      if (new URLSearchParams(window.location.search).has(key)) target.searchParams.set(key, new URLSearchParams(window.location.search).get(key));
+    }
+    if (title) recordVisit({ label, url: target.href, section: gettext("Records"), icon: owner?.icon || "history", record: true });
   }
 
   const filterEntries = (query) => {
@@ -228,7 +253,9 @@
     let listed = matches;
     if (!query) {
       const recents = readRecents()
-        .map((recent) => entries.find((entry) => entry.url && pathOf(entry.url) === pathOf(recent.url)) || (recent.record ? recent : null))
+        .map((recent) => recent.record
+          ? (recordUrl(recent.url) ? { ...recent, url: recordUrl(recent.url) } : null)
+          : entries.find((entry) => entry.url && pathOf(entry.url) === pathOf(recent.url)))
         .filter(Boolean);
       if (recents.length) {
         const group = makeGroup(gettext("Recent"));

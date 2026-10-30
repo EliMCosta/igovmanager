@@ -1536,6 +1536,7 @@ def workspace(request, cycle):
         "tab": tab,
         "current_phase": current_phase,
         "section": section,
+        "palette_url": url(tab, section if tab == "plan" else None),
         "phase_links": [(k, label, url(k)) for k, label in TABS],
         "section_links": [(k, label, url("plan", k)) for k, label in SECTIONS],
         "resources_url": url("plan", "resources"),

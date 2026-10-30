@@ -630,24 +630,15 @@ def test_breadcrumbs_name_nested_work_items_in_edit_flows():
     assert exercise_breadcrumbs.index("Portal continuity") < exercise_breadcrumbs.index("Exercise 08/20/2026")
 
 
-def test_compliance_breadcrumbs_resolve_program_baseline_campaign_and_assessment():
+def test_compliance_breadcrumbs_resolve_program_campaign_and_assessment():
     program_id = uuid4()
-    baseline_id = uuid4()
     campaign_id = uuid4()
     program = SimpleNamespace(pk=program_id, code="PRG-2027")
-    baseline = SimpleNamespace(
-        pk=baseline_id,
-        revision=3,
-        program=program,
-        program_id=program_id,
-    )
     campaign = SimpleNamespace(
         pk=campaign_id,
         name="Annual campaign",
         program=program,
         program_id=program_id,
-        baseline=baseline,
-        baseline_id=baseline_id,
     )
     assessment = SimpleNamespace(
         campaign=campaign,
@@ -663,7 +654,6 @@ def test_compliance_breadcrumbs_resolve_program_baseline_campaign_and_assessment
 
     expected = (
         ("compliance:program-detail", [program_id], "PRG-2027"),
-        ("compliance:baseline-detail", [baseline_id], "Baseline 3"),
         ("compliance:campaign-detail", [campaign_id], "Annual campaign"),
     )
     positions = []

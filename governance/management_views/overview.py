@@ -144,7 +144,7 @@ def group_overview(request: HttpRequest, section: str) -> HttpResponse:
         ),
         "operation": gettext("Publications by state and processing queue health in your authorized scope."),
     }[section]
-    # A count at zero that would flag attention when raised leaves the strip for one "Nothing pending" line;
+    # A count at zero that would flag attention when raised leaves the strip for one "Nothing pending in" line;
     # a figure in a tone (indicators without a measurement), a percentage or an inventory keeps its place.
     # The key is not "clear": on an item without it, a template lookup would call dict.clear().
     for item in context["kpis"]:

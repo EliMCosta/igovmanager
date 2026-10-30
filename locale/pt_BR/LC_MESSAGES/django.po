@@ -50687,9 +50687,6 @@ msgstr "Arquivo PDF"
 msgid "No supplier is available to you: suppliers appear here when they have a contract in a unit where you manage supplier evaluations, or when you can read suppliers or contracts. Ask an administrator for that access."
 msgstr "Nenhum fornecedor está disponível para você: os fornecedores aparecem aqui quando têm contrato em uma unidade onde você gerencia avaliações de fornecedores, ou quando você pode ler fornecedores ou contratos. Peça esse acesso a um administrador."
 
-msgid "Dashboard"
-msgstr "Painel"
-
 msgid "Expiring"
 msgstr "A vencer"
 
@@ -68762,8 +68759,8 @@ msgstr "Modelo de projeto salvo."
 msgid "Template created from the project. Review it and activate it to offer it."
 msgstr "Modelo criado a partir do projeto. Revise-o e ative-o para oferecê-lo."
 
-msgid "Nothing pending:"
-msgstr "Sem pendências:"
+msgid "Nothing pending in:"
+msgstr "Sem pendências em:"
 
 msgid "Open risks by level"
 msgstr "Riscos em aberto por nível"
@@ -72992,8 +72989,8 @@ msgid "No matching options. Clear the search to see all available choices."
 msgstr "Nenhuma opção corresponde à busca. Limpe a pesquisa para ver todas as opções disponíveis."
 
 #: templates/compliance/campaign_detail.html templates/management/_planning_progress.html templates/management/_planning_plan.html templates/management/_form_field.html compliance/forms.py compliance/views.py
-msgid "Search by code or title. Selected risks stay visible while you search. Use Ctrl (Command on Mac) to select more than one risk. Assessing and treating linked risks is done in risk management. Closed risks cannot receive new links; existing links are preserved."
-msgstr "Pesquise pelo código ou título. Os riscos selecionados continuam visíveis durante a busca. Use Ctrl (Command no Mac) para selecionar mais de um risco. A avaliação e o tratamento dos riscos vinculados são feitos na gestão de riscos. Riscos encerrados não recebem novos vínculos; os vínculos existentes são preservados."
+msgid "Search by code or title. Selected risks stay visible while you search. Assessing and treating linked risks is done in risk management. Closed risks cannot receive new links; existing links are preserved."
+msgstr "Pesquise pelo código ou título. Os riscos selecionados continuam visíveis durante a busca. A avaliação e o tratamento dos riscos vinculados são feitos na gestão de riscos. Riscos encerrados não recebem novos vínculos; os vínculos existentes são preservados."
 
 #: templates/management/_planning_progress.html
 msgid "Next pending item"
@@ -73659,3 +73656,6 @@ msgid "%(count)s scheduled item, including groups"
 msgid_plural "%(count)s scheduled items, including groups"
 msgstr[0] "%(count)s item no cronograma, incluindo agrupadores"
 msgstr[1] "%(count)s itens no cronograma, incluindo agrupadores"
+
+msgid "Use Ctrl (Command on Mac) to select more than one item."
+msgstr "Use Ctrl (Command no Mac) para selecionar mais de um item."

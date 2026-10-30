@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from itertools import islice
 from urllib.parse import urlencode
 
-from django.db.models import Case, F, IntegerField, Q, Value, When
+from django.db.models import Case, F, IntegerField, Prefetch, Q, Value, When
 from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
 
@@ -61,6 +61,45 @@ def _projects(user, query):
         (f"{project.code} — {project.title}", reverse("management:project-detail", args=[project.pk]))
         for project in projects
     ]
+
+
+def _plans(user, query):
+    from core.unit_scope import active_unit_scope
+    from governance.models import ICTPlan, ICTPlanRevision
+    from governance.services.planning_access import scoped_planning_cycles
+    from governance.services.planning_workspace import cycle_url
+
+    plans = ICTPlan.objects.filter(cycle__in=scoped_planning_cycles(user)).filter(
+        Q(code__icontains=query)
+        | Q(title__icontains=query)
+        | Q(cycle__code__icontains=query)
+        | Q(cycle__title__icontains=query)
+    )
+    scope = active_unit_scope(user)
+    if scope is not None and scope.unit_ids is not None:
+        plans = plans.exclude(Q(kind="TACTICAL") & ~Q(unit_id__in=scope.unit_ids))
+    plans = (
+        plans.select_related("cycle", "current_revision")
+        .prefetch_related(
+            Prefetch(
+                "revisions",
+                queryset=ICTPlanRevision.objects.filter(
+                    state__in=["DRAFT", "RETURNED", "REVIEW", "APPRAISAL"]
+                ).order_by("-revision"),
+                to_attr="search_drafts",
+            )
+        )
+        .order_by("code", "pk")[:RESULTS_PER_TYPE]
+    )
+    results = []
+    for plan in plans:
+        revisions = [r for r in [plan.current_revision, *plan.search_drafts[:1]] if r]
+        if not revisions:
+            results.append((f"{plan.code} — {plan.title}", cycle_url(plan.cycle, plan=plan)))
+        for revision in revisions:
+            label = f"{plan.code} — {plan.title} · {gettext('Revision')} {revision.revision} · {revision.get_state_display()}"
+            results.append((label, cycle_url(plan.cycle, plan=plan, revision=revision)))
+    return results
 
 
 def _contracts(user, query):
@@ -258,6 +297,7 @@ PROVIDERS = (
     SearchProvider(
         "projects", gettext_lazy("Projects"), "projects", ("management", "project-list"), _projects
     ),
+    SearchProvider("plans", gettext_lazy("IT planning"), "planning", ("management", "planning-list"), _plans),
     SearchProvider(
         "contracts", gettext_lazy("Contracts"), "contracts", ("management", "contract-list"), _contracts
     ),

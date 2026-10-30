@@ -73,6 +73,7 @@ const initialize = (root = document) => {
     control.wrapper.classList.add('select-picker');
     control.wrapper.dataset.selectPicker = '';
     control.wrapper.id = `${select.id}_picker`;
+    field.querySelector('[data-native-select-hint]')?.setAttribute('hidden', '');
     control.dropdown.id = `${select.id}_popup`;
     if (select.multiple) control.dropdown_content.setAttribute('aria-multiselectable', 'true');
     const describedBy = select.getAttribute('aria-describedby');

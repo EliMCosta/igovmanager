@@ -301,6 +301,8 @@ def test_approved_plan_overview_names_late_reports_and_explains_both_revision_pa
 
     assert "monitoring report is late:" in html or "monitoring reports are late:" in html
     detail = reverse("management:planning-monitoring-detail", args=[period.pk])
+    assert html.count(f'href="{detail}?') == 1
+    assert 'href="#planning-open-monitoring"' in html
     # Each open period reads as one line: dates, state, lateness and deadline share a block.
     assert re.search(
         rf'<div><a href="{detail}[^"]*">[^<]*</a>[^<]*<strong>Late</strong>[^<]*deadline[^<]*</div>', html

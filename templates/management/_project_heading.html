@@ -3,7 +3,7 @@
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Project ·" %} {{ project.get_approach_display }}</span>
-    <h1>{{ project.code|record_code }} — {{ project.title }}</h1>
+    <h1 data-palette-context="{% if tab == 'executive' %}{% translate 'Executive summary and relations' %}{% else %}{% translate 'Project' %}{% endif %}">{{ project.code|record_code }} — {{ project.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{% if project.status == 'ACTIVE' %}primary{% elif project.status == 'COMPLETED' %}success{% elif project.status == 'PAUSED' %}warning{% elif project.status == 'CANCELLED' %}danger{% else %}secondary{% endif %}">{{ project.get_status_display }}</span>
       <span class="ui-chip"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ project.manager.get_full_name|default:project.manager.username|initials }}</span>{{ project.manager.get_full_name|default:project.manager.username }}</span>
@@ -15,6 +15,6 @@
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% can_view_ppm request.user project as show_ppm_link %}
     {% if can_save_as_template %}{% module_link "management:project-save-as-template" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-save-as-template' project.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" title="{% translate "Create an inactive project template with this project's plan, charter, stakeholders, risks and costs." %}">{% translate "Save as template" %}</button></form>{% endmodule_link %}{% endif %}
-    {% if show_ppm_link %}{% module_link "management:ppm-dashboard" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:ppm-detail' 'project' project.pk %}{% endscope_link %}">{% translate "Executive summary and relations" %}</a>{% endmodule_link %}{% endif %}
+    {% if show_ppm_link and not detailed and not tab %}{% module_link "management:ppm-dashboard" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:ppm-detail' 'project' project.pk %}{% endscope_link %}">{% translate "Executive summary and relations" %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>

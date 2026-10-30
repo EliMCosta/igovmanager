@@ -2181,6 +2181,11 @@ td > .due-hint {
   width: 100%;
 }
 
+.planning-revision-switcher { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; max-width: 100%; }
+.planning-revision-switcher .ui-select { flex: 1 1 13rem; min-width: 0; width: auto; }
+.planning-revision-switcher .ui-button { flex: 0 0 auto; white-space: nowrap; }
+.planning-revision-switcher [data-action-label] { overflow-wrap: normal; }
+
 .planning-phase-select {
   display: none;
 }

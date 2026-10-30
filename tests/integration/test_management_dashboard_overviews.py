@@ -423,11 +423,11 @@ def test_governance_overview_shows_decision_kpi_with_filtered_link(client, unit,
     assert response.context["donuts"] == [("decisions", decisions)]
     # One status in use draws a bar, not a ring.
     assert decisions["donut"] is False
-    # A count at zero that would flag attention joins one "Nothing pending" line; a raised one keeps its figure.
+    # A count at zero that would flag attention joins one "Nothing pending in" line; a raised one keeps its figure.
     assert [item["label"] for item in response.context["kpis_clear"]] == ["Guiding documents in attention"]
     html = without_analysis_html(response.content.decode())
     clear = html.split('class="dashboard-clear"', 1)[1].split("</p>", 1)[0]
-    assert "Nothing pending:" in clear and "Guiding documents in attention" in clear
+    assert "Nothing pending in:" in clear and "Guiding documents in attention" in clear
     assert html.count('<article class="metric-card') == 1
     # Governance overview query budget: existing decision/guiding-document aggregates plus one
     # extra count() for the guiding-document KPI detail (see governance/services/dashboard.py).

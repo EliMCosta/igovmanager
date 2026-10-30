@@ -50124,9 +50124,6 @@ msgstr "Archivo PDF"
 msgid "No supplier is available to you: suppliers appear here when they have a contract in a unit where you manage supplier evaluations, or when you can read suppliers or contracts. Ask an administrator for that access."
 msgstr "No hay ningún proveedor disponible para usted: los proveedores aparecen aquí cuando tienen un contrato en una unidad donde usted gestiona evaluaciones de proveedores, o cuando puede leer proveedores o contratos. Solicite ese acceso a un administrador."
 
-msgid "Dashboard"
-msgstr "Panel"
-
 msgid "Expiring"
 msgstr "Por vencer"
 
@@ -68176,8 +68173,8 @@ msgstr "Plantilla de proyecto guardada."
 msgid "Template created from the project. Review it and activate it to offer it."
 msgstr "Plantilla creada a partir del proyecto. Revísela y actívela para ofrecerla."
 
-msgid "Nothing pending:"
-msgstr "Sin pendientes:"
+msgid "Nothing pending in:"
+msgstr "Sin pendientes en:"
 
 msgid "Open risks by level"
 msgstr "Riesgos abiertos por nivel"
@@ -72569,8 +72566,8 @@ msgstr "Ninguna opción coincide con la búsqueda. Borre la búsqueda para ver t
 #: templates/management/_form_field.html
 #: compliance/forms.py
 #: compliance/views.py
-msgid "Search by code or title. Selected risks stay visible while you search. Use Ctrl (Command on Mac) to select more than one risk. Assessing and treating linked risks is done in risk management. Closed risks cannot receive new links; existing links are preserved."
-msgstr "Busque por código o título. Los riesgos seleccionados siguen visibles durante la búsqueda. Use Ctrl (Command en Mac) para seleccionar más de un riesgo. La evaluación y el tratamiento de los riesgos vinculados se realizan en la gestión de riesgos. Los riesgos cerrados no pueden recibir nuevos vínculos; se conservan los vínculos existentes."
+msgid "Search by code or title. Selected risks stay visible while you search. Assessing and treating linked risks is done in risk management. Closed risks cannot receive new links; existing links are preserved."
+msgstr "Busque por código o título. Los riesgos seleccionados siguen visibles durante la búsqueda. La evaluación y el tratamiento de los riesgos vinculados se realizan en la gestión de riesgos. Los riesgos cerrados no pueden recibir nuevos vínculos; se conservan los vínculos existentes."
 
 #: templates/management/_planning_progress.html
 msgid "Next pending item"
@@ -73178,3 +73175,6 @@ msgid "%(count)s scheduled item, including groups"
 msgid_plural "%(count)s scheduled items, including groups"
 msgstr[0] "%(count)s elemento en el cronograma, incluidos los grupos"
 msgstr[1] "%(count)s elementos en el cronograma, incluidos los grupos"
+
+msgid "Use Ctrl (Command on Mac) to select more than one item."
+msgstr "Use Ctrl (Command en Mac) para seleccionar más de un elemento."
