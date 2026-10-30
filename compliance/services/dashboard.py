@@ -337,6 +337,9 @@ def program_summary(program) -> list[dict]:
             "label": gettext("Approved coverage"),
             "value": f"{posture['coverage']}%",
             "url": _filtered_url("compliance:effective-control-list", evaluation="evaluated", **search),
+            "is_coverage": True,
+            "evaluated": posture["evaluated_count"],
+            "total": posture["control_count"],
         },
         {
             "label": gettext("Overdue assessments"),

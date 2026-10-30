@@ -1338,6 +1338,8 @@ def workspace(request, cycle):
                 ),
             }
         )
+    # Keep all issues visible, but lead with the signed-in person's own work when present.
+    overview_pending.sort(key=lambda item: getattr(item["owner"], "pk", None) != user.pk)
     pending_periods = (
         revision.monitoring_periods.filter(
             state__in=["OPEN", "RETURNED", "REVIEW"], period_start__lte=timezone.localdate()

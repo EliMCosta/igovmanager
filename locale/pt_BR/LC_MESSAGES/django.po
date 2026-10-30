@@ -73659,3 +73659,138 @@ msgstr[1] "%(count)s itens no cronograma, incluindo agrupadores"
 
 msgid "Use Ctrl (Command on Mac) to select more than one item."
 msgstr "Use Ctrl (Command no Mac) para selecionar mais de um item."
+
+msgid "Campaign shortcuts"
+msgstr "Atalhos de campanhas"
+
+msgid "All campaigns and history"
+msgstr "Todas as campanhas e histórico"
+
+msgid "Current approved assessments; overdue reassessments and active exceptions can exclude a result. This is not the percentage of compliant controls."
+msgstr "Avaliações aprovadas vigentes; reavaliações vencidas e exceções em vigor podem excluir um resultado. Este não é o percentual de controles conformes."
+
+msgid "Define the treatment and any applicable actions. Check planning coverage and obtain the external decision when required before starting execution."
+msgstr "Defina o tratamento e as ações aplicáveis. Verifique a cobertura do planejamento e obtenha a decisão externa quando exigida antes de iniciar a execução."
+
+msgid "Planning coverage is authorized for this risk."
+msgstr "A cobertura de planejamento está autorizada para este risco."
+
+msgid "Planning coverage is not required by the current configuration."
+msgstr "A cobertura de planejamento não é exigida pela configuração atual."
+
+msgid "Ask the risk owner about planning coverage for this treatment."
+msgstr "Consulte o responsável pelo risco sobre a cobertura de planejamento deste tratamento."
+
+msgid "The treatment plan describes the response. Actions are separately assigned work with an owner and deadline; an action is not required for every response."
+msgstr "O plano de tratamento descreve a resposta. As ações são trabalhos atribuídos separadamente, com responsável e prazo; nem toda resposta exige uma ação."
+
+msgid "No action is registered for this treatment. Check whether the selected response needs one; this does not prevent registering the submission."
+msgstr "Não há ação cadastrada para este tratamento. Verifique se a resposta escolhida precisa de uma; isso não impede registrar o envio."
+
+msgid "Review or add an action"
+msgstr "Consultar ou adicionar uma ação"
+
+msgid "View my open assessments"
+msgstr "Ver minhas avaliações abertas"
+
+msgid "Assessments awaiting my review"
+msgstr "Avaliações aguardando minha revisão"
+
+msgid "Approved coverage is the share of effective controls with a current approved assessment. An overdue reassessment or an active exception can exclude a result from coverage. Coverage is not the percentage of compliant controls."
+msgstr "A cobertura aprovada é a proporção de controles efetivos com avaliação aprovada vigente. Uma reavaliação vencida ou exceção em vigor pode excluir um resultado da cobertura. Cobertura não é o percentual de controles conformes."
+
+msgid "The stages below describe separate decisions. Their status depends on the record and your access; a linked record is not automatically complete."
+msgstr "As etapas abaixo correspondem a decisões distintas. Sua situação depende do registro e do seu acesso; um vínculo não significa conclusão automática."
+
+msgid "Planning coverage for this risk:"
+msgstr "Cobertura de planejamento deste risco:"
+
+msgid "See the coverage panel for its links and responsible people."
+msgstr "Consulte o painel de cobertura para ver os vínculos e responsáveis."
+
+msgid "Planning coverage for the active baseline is authorized."
+msgstr "A cobertura de planejamento da linha de base ativa está autorizada."
+
+msgid "Planning authorization for the active baseline is pending."
+msgstr "A autorização de planejamento da linha de base ativa está pendente."
+
+msgid "Planning coverage for the active baseline is missing."
+msgstr "Falta cobertura de planejamento para a linha de base ativa."
+
+msgid "Planning coverage for the active baseline needs review."
+msgstr "A cobertura de planejamento da linha de base ativa precisa ser revista."
+
+msgid "This plan revision:"
+msgstr "Esta revisão do plano:"
+
+msgid "Coordinator:"
+msgstr "Coordenação:"
+
+msgid "Open the related record to check its planning coverage."
+msgstr "Abra o registro relacionado para verificar sua cobertura de planejamento."
+
+msgid "A baseline is the versioned set of controls. Configure responsibilities and approved test procedures, activate the baseline with valid planning coverage when required, then create a campaign. Activation alone does not schedule assessments."
+msgstr "A linha de base é o conjunto versionado de controles. Configure responsáveis e procedimentos de teste aprovados, ative a linha de base com cobertura de planejamento válida quando exigida e crie uma campanha. A ativação, por si só, não agenda avaliações."
+
+msgid "Active baseline revision:"
+msgstr "Revisão ativa da linha de base:"
+
+msgid "Running campaigns:"
+msgstr "Campanhas em andamento:"
+
+msgid "Baseline revision in preparation:"
+msgstr "Revisão da linha de base em preparação:"
+
+msgid "This program has no active baseline."
+msgstr "Este programa não possui linha de base ativa."
+
+msgid "The status of related controls and assessments is available in the relevant compliance record."
+msgstr "A situação dos controles e avaliações relacionados está disponível no registro de conformidade correspondente."
+
+msgid "Define the treatment and any applicable actions. An external decision, when required, is separate from planning approval. Completing an action does not itself verify a control or reassess residual risk."
+msgstr "Defina o tratamento e as ações aplicáveis. A decisão externa, quando exigida, é distinta da aprovação do planejamento. Concluir uma ação, por si só, não verifica um controle nem reavalia o risco residual."
+
+msgid "Risk owner:"
+msgstr "Responsável pelo risco:"
+
+msgid "An external decision is required for this treatment."
+msgstr "Este tratamento exige decisão externa."
+
+msgid "An external treatment decision is not required by the current risk rule."
+msgstr "A regra atual do risco não exige decisão externa sobre o tratamento."
+
+msgid "Next planning item:"
+msgstr "Próxima pendência de planejamento:"
+
+msgid "Next available action:"
+msgstr "Próxima ação disponível:"
+
+msgid "Next treatment step:"
+msgstr "Próximo passo do tratamento:"
+
+msgid "Monitoring records progress separately and does not change the approved plan."
+msgstr "O acompanhamento registra o progresso separadamente e não altera o plano aprovado."
+
+msgid "Open IT planning and monitoring"
+msgstr "Abrir planejamento e acompanhamento de TIC"
+
+msgid "Register as a demand when this decision needs planning triage. The demand does not mark the decision implemented."
+msgstr "Registre como demanda quando esta decisão precisar de triagem no planejamento. A demanda não marca a decisão como implementada."
+
+msgid "To mark the decision implemented, provide the address of the implementation evidence. Cancellation requires a reason."
+msgstr "Para marcar a decisão como implementada, informe o endereço da evidência de implementação. O cancelamento exige justificativa."
+
+msgid "This describes the response. Any executable actions are recorded separately below."
+msgstr "Aqui é descrita a resposta. As ações executáveis, quando houver, são registradas separadamente abaixo."
+
+msgid "IT planning; strategic plan; tactical plan; PDTI; monitor plans; request coverage; approve plans"
+msgstr "Planejamento de TIC; plano estratégico; plano tático; PDTI; acompanhar planos; solicitar cobertura; aprovar planos"
+
+msgid "Current planning coverage is not authorized. Review it on the risk page."
+msgstr "A cobertura de planejamento atual não está autorizada. Revise-a na página do risco."
+
+#, python-format
+msgid "%(total)s effective control"
+msgid_plural "%(total)s effective controls"
+msgstr[0] "%(total)s controle efetivo"
+msgstr[1] "%(total)s controles efetivos"

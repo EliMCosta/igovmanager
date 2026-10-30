@@ -2226,6 +2226,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         "planning_overview": planning_overview
         if section == "management" and readable(reverse("management:planning-list"))
         else [],
+        "planning_shortcut": section == "governance" and readable(reverse("management:planning-list")),
         "planning_execution": _planning_execution(user, visible_cycles, today=today, readable=readable)
         if section == "management" and readable(reverse("management:planning-list"))
         else None,

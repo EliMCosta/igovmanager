@@ -328,7 +328,7 @@
   },
   "execution-authorization": {
     "governance/jobs.py#planning_alerts": "86d0a57b68f71c0a6c2cfc06030e115cc672f5cd25d97d26338a6b87bc539254",
-    "governance/services/pdca.py#action_authorized": "80403be6b3d05e826dcf61e7c9840d968bf79f335cb404f0d6378b1e3833d134",
+    "governance/services/pdca.py#action_authorized": "390b533917f699169644b7e099f7c18c68aa1f092445c15ea17b8c05fce3f562",
     "governance/services/pdca.py#decide_authorization": "932e16b4fd03cd4ce036aaba765b3a55712028fb511f736357ebd70db681444d",
     "governance/services/pdca.py#request_authorization": "964bc8f32abe494c23bb6164327e3d9357dbf284e7786177c8b5554a5b0a2f42",
     "governance/services/pdca.py#schedule_authorization_alerts": "ffef90d4cd67a670282918d1f4211433983ef8b95df3339e051cd77e868d526e",
@@ -638,12 +638,12 @@
   },
   "risk-assessment": {
     "governance/jobs.py#risk_reviews": "044d38ed85fc004155f43c09285f95d3c4d66dadda6df6ad9c053fb0f773034b",
-    "governance/management_views/risks.py#risk_edit": "c9726f13975917b958b016fc5e4c2968ed0f4b02ebd5aad82475cf850c0d20bc",
+    "governance/management_views/risks.py#risk_edit": "cdf9788a153a7fd9cbfb680228a9a23f5e2cc4230813806103afd6c0d591529e",
     "governance/management_views/risks.py#risk_policy_edit": "c85278bb6c9b36079c812383b6540bbe858f5a4e7e19e952b4476052bef0056b",
     "governance/services/institutional_risks.py#requires_external_decision": "25d623bfef13e06cfef541b81c547adee0341e8565f53aa7fe6ed2fdc9a48e3d",
     "governance/services/institutional_risks.py#supersede_stale_referrals": "7146bd9ea01ee0c6a8e353a40f374b41ec5a2463e5aee7248d6ce6657230ad1c",
     "governance/services/institutional_risks.py#validate_risk_progress": "c3aacc0f9e24f477b5ccab7666b0b56bd44d945aa719a50f8b1fc5fd72026e27",
-    "governance/services/pdca.py#require_risk": "d47197ca8a02ae84a529565f7edd307b989e2a54b6ab40d6fc9a1e08a7623c61",
+    "governance/services/pdca.py#require_risk": "1a00ad1a608f211519439bf2472139431df4ac1b1fca653cd901d5ed9b3d6764",
     "governance/services/risk_planning.py#request_planning_coverage": "5a610ccf35ad9c43c934d60174192545cc5c767f73a46f2e3baef8ec37167d42",
     "governance/services/risks.py#acceptance_awaits_decision": "000bcbbfb4a4bc83c1411a1dfc109efc4687e76447ee389e902dbfa1e70bc33b",
     "governance/services/risks.py#announce_risk_policy_draft": "83d2d6d9a9d9206381fc1f6a4ce50ce606507e03199c7b482dfc31496e3872f9",

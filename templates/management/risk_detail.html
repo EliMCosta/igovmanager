@@ -193,6 +193,7 @@
       </details>
       <section class="detail-section" aria-labelledby="risk-plan-title">
         <h2 id="risk-plan-title">{% translate "Treatment plan" %}</h2>
+        <p class="ui-hint">{% translate "This describes the response. Any executable actions are recorded separately below." %}</p>
         <p class="detail-prose">{{ risk.treatment_plan }}</p>
       </section>
       <section class="detail-section" aria-labelledby="risk-actions-title">
@@ -261,8 +262,8 @@
     {% with processes=risk.processes.all services=risk.services.all contracts=risk.contracts.all %}{% with process_count=processes|length service_count=services|length %}{% with total=contracts|length|add:process_count|add:service_count %}
     <details class="panel"{% if total <= 5 %} open{% endif %}>
       <summary>{% translate "Related processes, services and contracts" %} ({{ total }})</summary>
-      <div class="grid grid-cols-12 gap-4 mt-3">
-        <section class="col-span-12 xl:col-span-4" aria-labelledby="risk-processes-title">
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 mt-3">
+        <section class="min-w-0 break-words xl:col-span-4" aria-labelledby="risk-processes-title">
           <h2 class="text-base" id="risk-processes-title">{% translate "Related processes" %}</h2>
           {% for item in processes %}
           <div class="person-row">
@@ -272,7 +273,7 @@
           <p>{% translate "No processes." %}</p>
           {% endfor %}
         </section>
-        <section class="col-span-12 xl:col-span-4" aria-labelledby="risk-services-title">
+        <section class="min-w-0 break-words xl:col-span-4" aria-labelledby="risk-services-title">
           <h2 class="text-base" id="risk-services-title">{% translate "Related services" %}</h2>
           {% for item in services %}
           <div class="person-row">
@@ -282,7 +283,7 @@
           <p>{% translate "No service." %}</p>
           {% endfor %}
         </section>
-        <section class="col-span-12 xl:col-span-4" aria-labelledby="risk-contracts-title">
+        <section class="min-w-0 break-words xl:col-span-4" aria-labelledby="risk-contracts-title">
           <h2 class="text-base" id="risk-contracts-title">{% translate "Related contracts" %}</h2>
           {% for item in contracts %}
           <div class="person-row">

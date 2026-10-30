@@ -36,6 +36,7 @@
         <div>
           <dt>{{ item.label }}</dt>
           <dd>{% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.value }}</a>{% endmodule_link %}</dd>
+          {% if item.is_coverage %}<dd>{{ item.evaluated }} {% translate "of" %} {% blocktranslate count total=item.total %}{{ total }} effective control{% plural %}{{ total }} effective controls{% endblocktranslate %}. <span class="ui-hint">{% translate "Current approved assessments; overdue reassessments and active exceptions can exclude a result. This is not the percentage of compliant controls." %}</span></dd>{% endif %}
         </div>{% endfor %}
       </dl>
     </section>

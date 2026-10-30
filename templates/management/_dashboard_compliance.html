@@ -1,17 +1,16 @@
 {% load i18n igovmanager %}
 {% if not in_overview %}<div class="panel-heading"><h2 class="text-base">{% translate "My work" %}</h2>{% module_link "management:task-list" %}<a href="{% scope_link %}{% url 'management:task-list' %}{% endscope_link %}">{% translate "Open my tasks" %}</a>{% endmodule_link %}</div>
-<div class="grid grid-cols-12 gap-4">
-  <div class="col-span-12 2xl:col-span-7">
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+  <div class="min-w-0 xl:col-span-7">
     <section class="panel h-full">
       <div class="panel-heading">
         <h2 class="text-base" id="dashboard-my-evaluations-heading">{% translate "My open assessments" %}</h2>
-        {% module_link "compliance:assessment-list" %}<a href="{% scope_link %}{% url 'compliance:assessment-list' %}{% endscope_link %}">{% translate "View all" %}</a>{% endmodule_link %}
+        {% module_link "compliance:assessment-list" %}<a class="min-w-0 max-w-full break-words" href="{% scope_link %}{% url 'compliance:assessment-list' %}?focus=mine{% endscope_link %}">{% translate "View my open assessments" %}</a>{% endmodule_link %}
       </div>
-      {% if compliance_dashboard.review_queue_count %}
       <p class="mb-2">
-        {% module_link compliance_dashboard.urls.review_queue %}<a href="{% scope_link %}{{ compliance_dashboard.urls.review_queue }}{% endscope_link %}">{% blocktranslate count count=compliance_dashboard.review_queue_count %}{{ count }} evaluation awaiting my review{% plural %}{{ count }} evaluations awaiting my review{% endblocktranslate %}</a>{% endmodule_link %}
+        {% module_link compliance_dashboard.urls.review_queue %}<a href="{% scope_link %}{{ compliance_dashboard.urls.review_queue }}{% endscope_link %}">{% translate "Assessments awaiting my review" %}</a>{% endmodule_link %}
+        {% if compliance_dashboard.review_queue_count %}<span> · {% blocktranslate count count=compliance_dashboard.review_queue_count %}{{ count }} evaluation awaiting my review{% plural %}{{ count }} evaluations awaiting my review{% endblocktranslate %}</span>{% endif %}
       </p>
-      {% endif %}
       <div data-scroll-region class="ui-table-scroll operational-table">
         <table class="ui-table" aria-labelledby="dashboard-my-evaluations-heading">
           <thead>
@@ -42,7 +41,7 @@
       </div>
     </section>
   </div>
-  <div class="col-span-12 2xl:col-span-5">
+  <div class="min-w-0 xl:col-span-5">
     <section class="panel h-full">
       <div class="panel-heading">
         <h2 class="text-base">{% translate "Programs" %}</h2>
@@ -87,7 +86,7 @@
       {% module_link compliance_dashboard.urls.coverage %}<a class="metric-value-link"
           href="{% scope_link %}{{ compliance_dashboard.urls.coverage }}{% endscope_link %}"
           aria-label="{% blocktranslate with value0=compliance_dashboard.coverage %}View the controls providing approved coverage of {{ value0 }} percent{% endblocktranslate %}">{{ compliance_dashboard.coverage }}%</a>{% endmodule_link %}<small>{% module_link compliance_dashboard.urls.coverage %}<a href="{% scope_link %}{{ compliance_dashboard.urls.coverage }}{% endscope_link %}"
-          aria-label="{% blocktranslate count count=compliance_dashboard.approved_count %}View the {{ count }} assessed control{% plural %}View the {{ count }} assessed controls{% endblocktranslate %}">{{ compliance_dashboard.approved_count }} {% translate "assessed" %}</a>{% endmodule_link %} {% translate "of" %} {% module_link compliance_dashboard.urls.controls %}<a href="{% scope_link %}{{ compliance_dashboard.urls.controls }}{% endscope_link %}"
+          aria-label="{% blocktranslate count count=compliance_dashboard.approved_count %}View the {{ count }} assessed control{% plural %}View the {{ count }} assessed controls{% endblocktranslate %}">{{ compliance_dashboard.approved_count }}</a>{% endmodule_link %} {% translate "of" %} {% module_link compliance_dashboard.urls.controls %}<a href="{% scope_link %}{{ compliance_dashboard.urls.controls }}{% endscope_link %}"
           aria-label="{% blocktranslate count count=compliance_dashboard.assessment_count %}View the {{ count }} control{% plural %}View all {{ count }} controls{% endblocktranslate %}">{% blocktranslate count count=compliance_dashboard.assessment_count %}{{ count }} control{% plural %}{{ count }} controls{% endblocktranslate %}</a>{% endmodule_link %}</small>
     </article>
 {% endif %}
@@ -115,8 +114,8 @@
   {# Only who takes some of these decisions gets the figure (compliance dashboard); at zero it joins this line. #}
   {% if decision_clear %}{% include "management/_dashboard_clear.html" with items=decision_clear %}{% endif %}
 </div>
-<div class="grid grid-cols-12 gap-4 mb-4">
-  <div class="col-span-12 2xl:col-span-6">
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-4">
+  <div class="min-w-0 xl:col-span-6">
     <section class="panel h-full">
       <h2 class="text-base" id="dashboard-rcm-dsr-heading">{% translate "Results by MCR/DSR" %} {% include "management/_context_help.html" with label=_("MCR and DSR") text=_("MCR: minimum compliance requirement. DSR: discretionary safety requirement, adopted by organizational decision.") only %}
       </h2>
@@ -164,7 +163,7 @@
       </div>
     </section>
   </div>
-  <div class="col-span-12 2xl:col-span-6">
+  <div class="min-w-0 xl:col-span-6">
     <section class="panel h-full">
       <h2 class="text-base" id="dashboard-coverage-source-heading">{% translate "Coverage by source" %}</h2>
       <div data-scroll-region class="ui-table-scroll operational-table">

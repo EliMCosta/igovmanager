@@ -1778,6 +1778,13 @@ CAMPAIGN_SORT_FIELDS = {"name": "name", "program": "program__code", "due": "due_
 
 @compliance_access
 def campaign_list(request: HttpRequest) -> HttpResponse:
+    # The shortcuts change only status and reset pagination; search, scope and other filters remain intact.
+    campaign_params = request.GET.copy()
+    campaign_params.pop("page", None)
+    campaign_params.pop("status", None)
+    all_campaigns_url = request.path + (f"?{campaign_params.urlencode()}" if campaign_params else "")
+    campaign_params["status"] = CampaignStatus.ACTIVE
+    active_campaigns_url = f"{request.path}?{campaign_params.urlencode()}"
     campaigns = AssessmentCampaign.objects.filter(
         program__in=authorized_programs(request.user)
     ).select_related("program", "baseline")
@@ -1879,6 +1886,8 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
             "query": query,
             "status": status,
             "deadline": deadline,
+            "active_campaigns_url": active_campaigns_url,
+            "all_campaigns_url": all_campaigns_url,
             "creation_options": _program_action_options(
                 eligible_programs,
                 "compliance:campaign-create",

@@ -13,6 +13,10 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+<nav aria-label="{% translate 'Campaign shortcuts' %}" class="mb-4">
+  <a href="{% scope_link %}{{ active_campaigns_url }}{% endscope_link %}">{% translate "Running campaigns" %}</a> ·
+  <a href="{% scope_link %}{{ all_campaigns_url }}{% endscope_link %}">{% translate "All campaigns and history" %}</a>
+</nav>
 
 <div class="workflow-hint" role="note">
   <strong>{% translate "How it works:" %}</strong>

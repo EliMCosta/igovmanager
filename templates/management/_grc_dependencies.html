@@ -1,10 +1,30 @@
-{% load i18n %}
+{% load i18n igovmanager %}
 <details class="mt-4" data-grc-dependencies>
   <summary>{% translate "How planning, compliance and risks connect" %}</summary>
+  <p>{% translate "The stages below describe separate decisions. Their status depends on the record and your access; a linked record is not automatically complete." %}</p>
   <ol>
-    <li><strong>{% translate "Planning" %}</strong> — {% translate "Link the risk and control commitment to an action in an editable plan revision. Obtain the required deliberations; a draft link alone does not authorize execution." %}</li>
-    <li><strong>{% translate "Compliance" %}</strong> — {% translate "A baseline is the versioned set of controls. Configure responsibilities and approved test procedures, activate the baseline with valid planning coverage, then create a campaign. Activation alone does not schedule assessments." %}</li>
-    <li><strong>{% translate "Risks" %}</strong> — {% translate "Define the treatment and mitigation actions before requesting an external decision, when required. Planning approval and the external decision are separate requirements. Complete the actions, verify the control again and reassess residual risk before closing it with justification." %}</li>
+    <li><strong>{% translate "Planning" %}</strong> — {% translate "Link the risk and control commitment to an action in an editable plan revision. Obtain the required deliberations; a draft link alone does not authorize execution." %}
+      {% if risk_planning %}<p>{% if risk_planning.accepted %}{% translate "An accepted risk is monitored without treatment, so it needs no planning link." %}{% else %}{% translate "Planning coverage for this risk:" %} {{ risk_planning.label }}. {% translate "See the coverage panel for its links and responsible people." %}{% endif %}</p>
+      {% elif treatment_planning_status == 'authorized' %}<p>{% translate "Planning coverage is authorized for this risk." %}</p>
+      {% elif treatment_planning_status == 'pending' %}<p>{% if risk.status == 'OPEN' %}{% translate "The treatment waits for an authorized planning action." %}{% else %}{% translate "Current planning coverage is not authorized. Review it on the risk page." %}{% endif %}</p>
+      {% elif treatment_planning_status == 'not_required' %}<p>{% translate "Planning coverage is not required by the current configuration." %}</p>
+      {% elif treatment_planning_status == 'not_applicable' %}<p>{% translate "An accepted risk is monitored without treatment, so it needs no planning link." %}</p>
+      {% elif journey.operation %}<p>{% if journey.operation.planning == 'authorized' %}{% translate "Planning coverage for the active baseline is authorized." %}{% elif journey.operation.planning == 'not_required' %}{% translate "Planning coverage is not required by the current configuration." %}{% elif journey.operation.planning == 'pending' %}{% translate "Planning authorization for the active baseline is pending." %}{% elif journey.operation.planning == 'missing' %}{% translate "Planning coverage for the active baseline is missing." %}{% else %}{% translate "Planning coverage for the active baseline needs review." %}{% endif %}</p>
+      {% elif revision %}<p>{% translate "This plan revision:" %} {{ revision.get_state_display }}. {% translate "Coordinator:" %} {{ cycle.owner|person_label }}.</p>
+      {% else %}<p>{% translate "Open the related record to check its planning coverage." %}</p>{% endif %}
+    </li>
+    <li><strong>{% translate "Compliance" %}</strong> — {% translate "A baseline is the versioned set of controls. Configure responsibilities and approved test procedures, activate the baseline with valid planning coverage when required, then create a campaign. Activation alone does not schedule assessments." %}
+      {% if journey.operation %}<p>{% translate "Active baseline revision:" %} {{ journey.operation.revision }} · {% translate "Running campaigns:" %} {{ journey.operation.campaign_count }}.</p>
+      {% elif journey.preparation %}<p>{% translate "Baseline revision in preparation:" %} {{ journey.preparation.revision }}.</p>
+      {% elif journey %}<p>{% translate "This program has no active baseline." %}</p>
+      {% else %}<p>{% translate "The status of related controls and assessments is available in the relevant compliance record." %}</p>{% endif %}
+    </li>
+    <li><strong>{% translate "Risks" %}</strong> — {% translate "Define the treatment and any applicable actions. An external decision, when required, is separate from planning approval. Completing an action does not itself verify a control or reassess residual risk." %}
+      {% if risk and not risk_planning %}<p>{% translate "Risk owner:" %} {{ risk.owner|person_label }}. {% if treatment_decision_required %}{% translate "An external decision is required for this treatment." %}{% else %}{% translate "An external treatment decision is not required by the current risk rule." %}{% endif %}</p>{% endif %}
+    </li>
   </ol>
+  {% if overview_pending %}<p>{% translate "Next planning item:" %} {{ overview_pending.0.message }} · {% translate "Responsible:" %} {{ overview_pending.0.owner.get_full_name|default:overview_pending.0.owner }}.</p>
+  {% elif journey.actions %}<p>{% translate "Next available action:" %} {% module_link journey.actions.0.url %}<a href="{% scope_link %}{{ journey.actions.0.url }}{% endscope_link %}">{{ journey.actions.0.label }}</a>{% endmodule_link %}.</p>
+  {% elif risk and not risk_planning and issues %}<p>{% translate "Next treatment step:" %} {{ issues.0 }}</p>{% endif %}
   <p class="ui-hint">{% translate "The plan coordinator handles planning coverage; the control executor provides evidence; the independent second line reviews the assessment. The risk owner coordinates treatment, and a different risk manager records the external return." %}</p>
 </details>

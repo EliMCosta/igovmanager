@@ -15,8 +15,13 @@
 {% if risk.status != 'CLOSED' %}
 <section class="panel mb-4" aria-labelledby="treatment-sequence-title">
   <h2 class="text-base" id="treatment-sequence-title">{% translate "Before executing the treatment" %}</h2>
-  <p>{% translate "First define the treatment and its actions. Confirm planning coverage and, when required, obtain the external decision on that same treatment. Only then start execution." %}</p>
+  <p>{% translate "Define the treatment and any applicable actions. Check planning coverage and obtain the external decision when required before starting execution." %}</p>
   <p>{% translate "Treatment coordinated by:" %} {{ risk.owner|person_label }}</p>
+  {% if treatment_planning_status == 'authorized' %}<p>{% translate "Planning coverage is authorized for this risk." %}</p>
+  {% elif treatment_planning_status == 'pending' %}<p class="ui-alert ui-alert-warning">{% if risk.status == 'OPEN' %}{% translate "The treatment waits for an authorized planning action." %}{% else %}{% translate "Current planning coverage is not authorized. Review it on the risk page." %}{% endif %}</p>
+  {% elif treatment_planning_status == 'not_required' %}<p>{% translate "Planning coverage is not required by the current configuration." %}</p>
+  {% elif treatment_planning_status == 'not_applicable' %}<p>{% translate "An accepted risk is monitored without treatment, so it needs no planning link." %}</p>
+  {% else %}<p>{% translate "Ask the risk owner about planning coverage for this treatment." %}</p>{% endif %}
   {% if not assignee_view %}{% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}#risk-planning{% endscope_link %}">{% translate "Check planning coverage and responsible parties" %}</a>{% endmodule_link %}{% endif %}
   {% include "management/_grc_dependencies.html" %}
 </section>
@@ -26,6 +31,7 @@
 {% endfor %}
 <section class="panel mb-4">
   <h2>{% translate "Mitigation actions" %}</h2>
+  <p class="ui-hint">{% translate "The treatment plan describes the response. Actions are separately assigned work with an owner and deadline; an action is not required for every response." %}</p>
   {% for item in actions %}
   <p>
     {% if item.task_id in viewable_task_ids %}{% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' item.task_id %}{% endscope_link %}">{{ item.task.display_title }}</a>{% endmodule_link %}{% else %}{{ item.task.display_title }}{% endif %} · {{ item.task.assignee|person_label }} · {{ item.task.due_date|date:"SHORT_DATE_FORMAT" }} · {{ item.task.get_status_display }}</p>
@@ -37,7 +43,7 @@
   </details>
   {% endif %}
   {% empty %}{% include "management/_empty_state.html" with icon="queue" title=_("No registered action.") variant="compact" %}{% endfor %}{% if can_edit and risk.status != 'CLOSED' %}
-  <details>
+  <details id="treatment-add-action">
     <summary>{% translate "Add mitigation action" %}</summary>
     {% if treatment_decision_required %}<p class="ui-alert ui-alert-warning" id="treatment-change-warning">{% translate "Changes to the treatment or its actions require an external decision on the updated treatment before execution. If it has already been sent, submit it again. Planning approval does not renew that decision." %}</p>{% endif %}
     <form method="post"{% if treatment_decision_required %} aria-describedby="treatment-change-warning"{% endif %}>{% csrf_token %}<input type="hidden" name="action" value="task">{% include "management/_form_fields.html" with form=task_form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="add" label=_("Create action") %}</button></form>
@@ -49,6 +55,7 @@
   <summary class="text-base">{% translate "Send for external decision" %}</summary>
   {% if awaiting_return %}<p>{% translate "A referral is already awaiting external return" %}</p>{% else %}
   <p>{% translate "The document will be formalized externally. Register here the treatment protocol sent." %} {% translate "Another risk manager records the return when it arrives." %}</p>
+  {% if not actions %}<p class="ui-hint">{% translate "No action is registered for this treatment. Check whether the selected response needs one; this does not prevent registering the submission." %} {% if can_edit %}<a href="#treatment-add-action">{% translate "Review or add an action" %}</a>{% endif %}</p>{% endif %}
   <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="send">{% include "management/_form_fields.html" with form=referral_form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="send" label=_("Register submission") %}</button></form>{% endif %}
 </details>
 {% endif %}

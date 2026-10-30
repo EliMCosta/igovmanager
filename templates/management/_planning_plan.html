@@ -46,7 +46,7 @@
   <div class="panel-heading">
     <h2>{% translate "Objectives and strategic alignment" %}</h2>
     {% if editable %}
-    <div class="flex gap-2">
+    <div class="flex flex-wrap min-w-0 break-words gap-2">
       {% module_link "management:planning-content-create" %}<a href="{% scope_link %}{% url 'management:planning-content-create' 'objective' revision.pk %}?mode=new&amp;{{ planning_context_query }}{% endscope_link %}">{% translate "New strategic IT objective" %}</a>{% endmodule_link %}{% module_link "management:planning-content-create" %}<a href="{% scope_link %}{% url 'management:planning-content-create' 'objective' revision.pk %}?mode=existing&amp;{{ planning_context_query }}{% endscope_link %}">{% translate "Reuse a strategic IT objective" %}</a>{% endmodule_link %}
     </div>
     {% endif %}
@@ -134,7 +134,7 @@
 <section class="panel mb-4">
   <div class="panel-heading">
     <h2>{% translate "Indicators and contextual targets" %}</h2>
-    {% if editable %}{% module_link "management:planning-content-create" %}<a href="{% scope_link %}{% url 'management:planning-content-create' 'indicator' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Add indicator" %}</a>{% endmodule_link %}{% endif %}
+    {% if editable %}{% module_link "management:planning-content-create" %}<a class="min-w-0 max-w-full break-words" href="{% scope_link %}{% url 'management:planning-content-create' 'indicator' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Add indicator" %}</a>{% endmodule_link %}{% endif %}
   </div>
   {% for item in indicators %}
   <div class="version-row">

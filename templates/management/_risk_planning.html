@@ -1,6 +1,6 @@
 {% load i18n igovmanager %}
 {% if risk_planning %}
-<details class="panel mb-4" id="risk-planning"{% if risk_planning.state != 'AUTHORIZED' and not risk_planning.closed and not risk_planning.accepted %} open{% endif %}>
+<details class="panel mb-4 min-w-0 break-words" id="risk-planning"{% if risk_planning.state != 'AUTHORIZED' and not risk_planning.closed and not risk_planning.accepted %} open{% endif %}>
   <summary>{% translate "Planning coverage" %}{% if not risk_planning.accepted %} · {{ risk_planning.label }}{% endif %}</summary>
   <div class="mt-4">
   {% if risk_planning.accepted %}

@@ -10,6 +10,7 @@
   {% elif not overview_pending %}
   {% if editable %}<p>{% translate "No content issues found. Review the plan and select an eligible decision recorder before submitting." %} {% module_link plan_url %}<a href="{% scope_link %}{{ plan_url }}{% endscope_link %}">{% translate "Open plan review" %}</a>{% endmodule_link %}</p>
   {% elif revision %}<p>{% translate "This revision is read-only. Approved content and its decisions stay in history." %}</p>
+  {% if revision.state == 'APPROVED' %}<p>{% translate "Monitoring records progress separately and does not change the approved plan." %} {% for key,label,url in phase_links %}{% if key == 'execution' %}{% module_link url hide %}<a href="{% scope_link %}{{ url }}{% endscope_link %}">{% translate "Open monitoring" %}</a>{% endmodule_link %}{% endif %}{% endfor %}</p>{% endif %}
   {% elif foundation.state == 'READY' %}
   <p>{% translate "The planning base is approved: draft the plan from the accepted needs." %}</p>
   {% if draft_plan %}{% module_link "management:planning-plan-revision-create" hide %}<a href="{% scope_link %}{% url 'management:planning-plan-revision-create' draft_plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Start drafting the plan" %}</a>{% endmodule_link %}{% endif %}

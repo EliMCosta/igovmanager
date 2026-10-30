@@ -33,6 +33,10 @@
   {% endif %}
   </div>
 </header>
+{% if can_propose_need or can_edit %}<div class="ui-hint mb-4">
+  {% if can_propose_need %}<p>{% translate "Register as a demand when this decision needs planning triage. The demand does not mark the decision implemented." %}</p>{% endif %}
+  {% if can_edit %}<p>{% translate "To mark the decision implemented, provide the address of the implementation evidence. Cancellation requires a reason." %}</p>{% endif %}
+</div>{% endif %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_workflow_next_action.html" with steps=workflow_steps %}
 

@@ -691,16 +691,21 @@ def test_urgent_authorization_requires_new_decision_for_added_risk(planning_case
         planned_risk.save()
     with pytest.raises(ValidationError, match="still a draft"):
         pdca.require_risk(risk)
+    # The status-only projection must reject the same stale authorization without exposing its details.
+    with pytest.raises(ValidationError, match="authorized planning action"):
+        pdca.require_risk(risk, explain=False)
 
     authorization = authorize()
     assert authorization.snapshot["risks"] == [str(risk.pk)]
     assert pdca.require_risk(risk).pk == action.pk
+    assert pdca.require_risk(risk, explain=False).pk == action.pk
     # The same risk linked through both paths does not expand the authorized scope.
     action.governance_risks.add(risk)
     planned_risk = action.plan_risks.get()
     planned_risk.linked_risk = risk
     planned_risk.save()
     assert pdca.require_risk(risk).pk == action.pk
+    assert pdca.require_risk(risk, explain=False).pk == action.pk
 
 
 def test_pending_urgent_start_is_shown_to_the_requester_and_queued_for_whoever_deliberates(

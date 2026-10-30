@@ -164,12 +164,30 @@ def risk_treatment(request, pk):
     if not can_read_documents and issues:
         # Executors and readers can neither send nor record the decision: say what the work waits for.
         issues = [risks.awaiting_decision(risk)]
+    # Reuse the execution gate, without exposing titles or reasons from planning records that the
+    # reader cannot open. A task-only assignee receives no cross-module coverage information.
+    planning_status = "unknown"
+    if not assignee_view and risk.status != "CLOSED":
+        from governance.services import pdca
+
+        if risk.response == "ACCEPT":
+            planning_status = "not_applicable"
+        elif not pdca.planning_enforced():
+            planning_status = "not_required"
+        else:
+            try:
+                pdca.require_risk(risk, explain=False)
+            except ValidationError:
+                planning_status = "pending"
+            else:
+                planning_status = "authorized"
     return render(
         request,
         "grc/treatment.html",
         {
             "risk": risk,
             "issues": issues,
+            "treatment_planning_status": planning_status,
             "treatment_decision_required": risks.requires_external_decision(risk),
             # Open the send form when sending is what the treatment is missing.
             "send_open": any(issue.anchor == "treatment-send" for issue in issues),

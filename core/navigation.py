@@ -751,7 +751,9 @@ def command_palette_destinations(
         reverse("management:indicator-list"): gettext(
             "Measure indicators; record results; initial partial period"
         ),
-        reverse("management:planning-list"): gettext("Plan work; request coverage; approve plans"),
+        reverse("management:planning-list"): gettext(
+            "IT planning; strategic plan; tactical plan; PDTI; monitor plans; request coverage; approve plans"
+        ),
         reverse("management:risk-list"): gettext("Treat risks; record external decisions"),
         reverse("compliance:external-audit-engagement-list"): gettext(
             "Respond to external audits; register reports and findings"

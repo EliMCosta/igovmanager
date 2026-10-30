@@ -6,7 +6,7 @@ from decimal import Decimal
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
-from django.db.models import Count, F, Min, Q
+from django.db.models import Count, F, Min, Prefetch, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import Truncator, format_lazy
@@ -299,7 +299,7 @@ def action_executable(action, on_date):
     )
 
 
-def action_authorized(action, *, on_date=None):
+def action_authorized(action, *, on_date=None, _authorizations=None):
     today = timezone.localdate()
     on_date = on_date or today
     revision = action.plan_revision
@@ -309,13 +309,23 @@ def action_authorized(action, *, on_date=None):
         return True
     if revision.state not in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}:
         return False
-    definition = action_definition(action)
-    return any(
-        same_action_definition(auth.snapshot, definition)
-        for auth in action.execution_authorizations.filter(
-            decision="APPROVED", regularize_by__gte=max(today, on_date)
+    # A snapshot is costly to build; it is only needed when an eligible authorization exists.
+    definition = None
+    authorizations = (
+        action.execution_authorizations.filter(decision="APPROVED", regularize_by__gte=max(today, on_date))
+        if _authorizations is None
+        else (
+            auth
+            for auth in _authorizations
+            if auth.decision == "APPROVED" and auth.regularize_by >= max(today, on_date)
         )
     )
+    for auth in authorizations:
+        if definition is None:
+            definition = action_definition(action)
+        if same_action_definition(auth.snapshot, definition):
+            return True
+    return False
 
 
 def authorization_reason(action, on_date=None) -> Issue | None:
@@ -454,10 +464,24 @@ def deliberation_stage(revision):
     return gate.label
 
 
-def require_actions(actions, *, on_date=None, missing_message=None):
+def require_actions(actions, *, on_date=None, missing_message=None, explain=True):
     if not planning_enforced():
         return None
-    actions = list(actions.select_related("plan_revision__plan"))
+    actions = actions.select_related("plan_revision__plan")
+    if not explain:
+        # Status-only views need the same authorization check but not a query per linked action.
+        today = timezone.localdate()
+        actions = actions.select_related("solution").prefetch_related(
+            "contributing_goals",
+            Prefetch(
+                "execution_authorizations",
+                queryset=m.PlanningExecutionAuthorization.objects.filter(
+                    decision="APPROVED", regularize_by__gte=min(today, on_date or today)
+                ),
+                to_attr="_eligible_coverage_authorizations",
+            ),
+        )
+    actions = list(actions)
     if not actions:
         raise ValidationError(
             missing_message
@@ -465,8 +489,17 @@ def require_actions(actions, *, on_date=None, missing_message=None):
             code="planning_coverage",
         )
     for action in actions:
-        if action_authorized(action, on_date=on_date):
+        if action_authorized(
+            action,
+            on_date=on_date,
+            _authorizations=getattr(action, "_eligible_coverage_authorizations", None),
+        ):
             return action
+    if not explain:
+        # Status-only callers do not display individual explanations or restricted record titles.
+        raise ValidationError(
+            missing_message or gettext("Planning authorization is pending."), code="planning_coverage"
+        )
     # An action and its revised copy are one commitment: explain the version in force (the approved
     # one, else the latest), not a draft copy's window nor a superseded version's.
     by_pk = {action.pk: action for action in actions}
@@ -638,10 +671,11 @@ def risk_actions(risk):
     )
 
 
-def require_risk(risk):
+def require_risk(risk, *, explain=True):
     return require_actions(
         risk_actions(risk),
         missing_message=gettext("Link this risk to an authorized planning action to start treatment."),
+        explain=explain,
     )
 
 
