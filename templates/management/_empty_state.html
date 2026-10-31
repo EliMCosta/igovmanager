@@ -5,7 +5,8 @@ Standard empty state. Params:
   variant ("error" for the danger tone, "compact" for reduced height),
   action_url / action_label (optional primary action),
   filtered (the filters emptied the list: says so and offers Clear filters, which goes to clear_url,
-  else the filter bar's clear link, else the bare page; the analysis scope is kept).
+  else the filter bar's clear link, else the bare page; the analysis scope is kept),
+  actor_hint (optional, when there is no action for this person: who can act or where the work comes from).
 {% endcomment %}
 {% load static %}
 {% static 'img/icons.svg' as icon_sprite %}
@@ -14,6 +15,7 @@ Standard empty state. Params:
     <span class="empty-state-icon" aria-hidden="true"><svg class="icon icon-lg"><use href="{{ icon_sprite }}#{{ icon|default:'inbox' }}"></use></svg></span>
     <h2 class="empty-state-title">{{ title }}</h2>
     {% if filtered %}<p>{% translate "Adjust or clear the filters to see more results." %}</p>{% elif message %}<p>{{ message }}</p>{% endif %}
+    {% if actor_hint and not action_url and not filtered %}<p class="empty-state-hint">{{ actor_hint }}</p>{% endif %}
     {% if analysis.widen_url and not management_unit_scope.exempt %}<p>{% blocktranslate with scope=analysis.label %}Analysis scope: {{ scope }}.{% endblocktranslate %} <a href="{{ analysis.widen_url }}" data-scope-widen>{% translate "Show all units in my scope" %}</a></p>{% endif %}
     {% if action_url %}{% module_link action_url hide %}
     <p class="empty-state-action">

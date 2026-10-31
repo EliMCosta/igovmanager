@@ -2,9 +2,20 @@
 {% load static igovmanager %}
 <span id="notification-pill-wrap" hx-swap-oob="innerHTML">{% if unread_count %}<span class="notification-pill" aria-hidden="true">{% if unread_count > 99 %}99+{% else %}{{ unread_count }}{% endif %}</span>{% endif %}</span>
 <div id="notification-drawer-list" class="notification-drawer-list">
+  {% if notifications %}
+  <div class="notification-filter" role="group" aria-label="{% translate "Filter notifications" %}" data-notification-filter>
+    <button type="button" class="ui-chip" data-filter-value="" aria-pressed="true">{% translate "All" %} (<span data-filter-count></span>)</button>
+    <button type="button" class="ui-chip" data-filter-value="CRITICAL" aria-pressed="false">{% translate "Critical" %} (<span data-filter-count></span>)</button>
+    <button type="button" class="ui-chip" data-filter-value="ACTION" aria-pressed="false">{% translate "Action required" %} (<span data-filter-count></span>)</button>
+    <button type="button" class="ui-chip" data-filter-value="WARNING" aria-pressed="false">{% translate "Warning" %} (<span data-filter-count></span>)</button>
+    <button type="button" class="ui-chip" data-filter-value="INFO" aria-pressed="false">{% translate "Information" %} (<span data-filter-count></span>)</button>
+    <button type="button" class="ui-chip" data-filter-value="unread" aria-pressed="false">{% translate "Unread" %} (<span data-filter-count></span>)</button>
+    <p class="ui-hint notification-filter-empty" data-filter-empty hidden>{% translate "No notification of this kind in the recent list." %} <a href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}">{% translate "View all notifications" %}</a></p>
+  </div>
+  {% endif %}
   {% if unread_count %}
     <form class="notification-drawer-actions" method="post" action="{% scope_link %}{% url 'management:notification-read-all' %}{% endscope_link %}" hx-post="{% scope_link %}{% url 'management:notification-read-all' %}{% endscope_link %}" hx-target="#notification-drawer-list" hx-swap="outerHTML">
-      {% csrf_token %}<button class="ui-button ui-button-small ui-button-quiet" type="submit">{% include "_action_icon.html" with name="check" label=_("Mark all as read") %}</button>
+      {% csrf_token %}<input type="hidden" name="severity" value="" data-read-all-severity><button class="ui-button ui-button-small ui-button-quiet" type="submit">{% include "_action_icon.html" with name="check" label=_("Mark all as read") %}</button>
     </form>
   {% endif %}
   {% for item in notifications %}

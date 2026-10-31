@@ -20,6 +20,7 @@
   <div class="col-span-12 sm:col-span-6 xl:col-span-3">
     <article class="metric-card compact">
       <span>{% translate "Committed" %}</span><strong class="metric-currency">{{ totals.committed|money }}</strong>
+      {% if without_appropriation and without_appropriation.committed %}<small class="metric-note">{% blocktranslate with amount=without_appropriation.committed|money %}Plus {{ amount }} committed without an appropriation — not in this total.{% endblocktranslate %} <a href="{% scope_link %}{% url 'management:finance-entry-list' %}?year={{ year }}{% endscope_link %}">{% translate "See financial entries" %}</a></small>{% endif %}
     </article>
   </div>
   <div class="col-span-12 sm:col-span-6 xl:col-span-3">

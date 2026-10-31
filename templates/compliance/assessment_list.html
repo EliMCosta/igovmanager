@@ -57,7 +57,7 @@
       {% empty %}
       <tr>
         <td colspan="8">
-          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No visible evaluation.") filtered=True variant="compact" %}{% elif assessment_selection == 'pending' %}{% include "management/_empty_state.html" with icon="inbox" title=_("No pending assessments. Open all assessments and history to consult the results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No visible evaluation.") variant="compact" %}{% endif %}
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No visible evaluation.") filtered=True variant="compact" %}{% elif assessment_selection == 'pending' %}{% include "management/_empty_state.html" with icon="inbox" title=_("No pending assessments. Open all assessments and history to consult the results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No visible evaluation.") actor_hint=_("Assessments appear when a campaign assigns them to you or your unit. If you expected one, ask the compliance manager.") variant="compact" %}{% endif %}
         </td>
       </tr>
       {% endfor %}

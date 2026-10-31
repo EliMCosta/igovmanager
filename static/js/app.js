@@ -6,6 +6,90 @@
   // after the flash-messages markup above it in the document has been parsed.
   document.getElementById("flash-messages")?.focus();
 
+  // Journey guides open on the first visit to an area, then stay as the
+  // person left them. "Seen" is per browser and journey (the help anchor),
+  // so no account data is stored for a presentational preference.
+  document.querySelectorAll("details.journey-guide[data-guide-key]").forEach((guide) => {
+    const key = `govtic-guide-seen:${guide.dataset.guideKey}`;
+    let seen = false;
+    try { seen = Boolean(window.localStorage.getItem(key)); } catch (error) { seen = true; }
+    if (!seen) {
+      guide.open = true;
+      try { window.localStorage.setItem(key, "1"); } catch (error) { /* storage unavailable */ }
+    }
+    guide.addEventListener("toggle", () => {
+      try { window.localStorage.setItem(key, "1"); } catch (error) { /* storage unavailable */ }
+    });
+  });
+
+  // Help Center filter: hide sections (and index entries) that do not match.
+  const helpFilter = document.querySelector("[data-help-filter]");
+  if (helpFilter) {
+    const sections = Array.from(document.querySelectorAll(".help-center section[aria-labelledby]"));
+    const indexItems = Array.from(document.querySelectorAll('.help-center nav a[href^="#"]'));
+    const emptyNote = document.querySelector("[data-help-empty]");
+    const normalizeHelp = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    helpFilter.addEventListener("input", () => {
+      const query = normalizeHelp(helpFilter.value.trim());
+      // A typed infinitive ("publicar") should find its noun ("publicação").
+      const stem = query.length > 4 ? query.replace(/(ar|er|ir|es|s)$/, "") : query;
+      let visible = 0;
+      sections.forEach((section) => {
+        const text = normalizeHelp(section.textContent);
+        const show = !query || text.includes(query) || (stem !== query && text.includes(stem));
+        section.hidden = !show;
+        if (show) visible += 1;
+      });
+      indexItems.forEach((link) => {
+        const target = document.getElementById(link.getAttribute("href").slice(1))?.closest("section");
+        if (link.closest("li")) link.closest("li").hidden = Boolean(target?.hidden);
+      });
+      if (emptyNote) emptyNote.hidden = visible > 0;
+    });
+  }
+
+  // Notification drawer triage: filter the loaded entries by severity or
+  // unread state, without reloading. The drawer list is swapped by HTMX, so
+  // restore the selected filter and its bulk-read scope whenever it changes.
+  let notificationFilter = "";
+  const notificationMatches = (entry, value) => !value
+    || (value === "unread" ? Boolean(entry.dataset.unread)
+      : value === "ACTION" ? Boolean(entry.dataset.actionRequired)
+      : entry.dataset.severity === value);
+  const applyNotificationFilter = (group) => {
+    const list = group.closest("#notification-drawer-list");
+    if (!list) return;
+    const entries = Array.from(list.querySelectorAll(".notification-entry[data-severity]"));
+    group.querySelectorAll("[data-filter-value]").forEach((chip) => {
+      const value = chip.dataset.filterValue;
+      chip.setAttribute("aria-pressed", String(value === notificationFilter));
+      const slot = chip.querySelector("[data-filter-count]");
+      if (slot) slot.textContent = entries.filter((entry) => notificationMatches(entry, value)).length;
+    });
+    let visible = 0;
+    entries.forEach((entry) => {
+      const show = notificationMatches(entry, notificationFilter);
+      entry.hidden = !show;
+      if (show) visible += 1;
+    });
+    const empty = group.querySelector("[data-filter-empty]");
+    if (empty) empty.hidden = visible > 0;
+    // "Mark as read" follows the severity being triaged (unread/all stay global).
+    const severityInput = list.querySelector("[data-read-all-severity]");
+    if (severityInput) severityInput.value = ["CRITICAL", "ACTION", "WARNING", "INFO"].includes(notificationFilter) ? notificationFilter : "";
+  };
+  const initializeNotificationFilters = (root) => {
+    root.querySelectorAll("[data-notification-filter]").forEach(applyNotificationFilter);
+  };
+  initializeNotificationFilters(document);
+  document.addEventListener("htmx:afterSwap", (event) => initializeNotificationFilters(event.target));
+  document.addEventListener("click", (event) => {
+    const chip = event.target.closest("[data-notification-filter] [data-filter-value]");
+    if (!chip) return;
+    notificationFilter = chip.dataset.filterValue;
+    applyNotificationFilter(chip.closest("[data-notification-filter]"));
+  });
+
   // Phones open the list instead of a chart too narrow to read.
   if (matchMedia("(max-width: 767.98px)").matches) {
     document.querySelectorAll("a[data-narrow-href]").forEach(link => { link.href = link.dataset.narrowHref; });
@@ -643,6 +727,8 @@
       buttons.forEach(button => { button.hidden = !overflow; });
       buttons[0].disabled = navigation.scrollLeft <= 1;
       buttons[1].disabled = navigation.scrollLeft + navigation.clientWidth >= navigation.scrollWidth - 1;
+      // Fade the cut edge instead of slicing a label in half without a cue.
+      shell.dataset.scrollState = !overflow ? "" : navigation.scrollLeft <= 1 ? "end" : navigation.scrollLeft + navigation.clientWidth >= navigation.scrollWidth - 1 ? "start" : "both";
     };
     navigation.addEventListener("scroll", navigation.updateTabControls, {passive: true});
     navigation.addEventListener("focusin", event => { revealTab(navigation, event.target.closest("a")); });

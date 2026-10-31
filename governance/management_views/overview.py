@@ -210,12 +210,21 @@ def my_access(request: HttpRequest) -> HttpResponse:
     return render(request, "management/my_access.html", {"assignments": assignments, "read_only": True})
 
 
+def _notification_severity_query(severity: str) -> Q:
+    if severity == NotificationSeverity.ACTION:
+        # Unread returns ask for corrections while keeping their warning tone.
+        return Q(severity=severity) | (
+            Q(severity=NotificationSeverity.WARNING, read_at__isnull=True) & ~Q(about="")
+        )
+    return Q(severity=severity) if severity else Q()
+
+
 def _notification_drawer_context(user) -> dict:
     return {
         # Unread first: the pill counts them, so the drawer must not hide them behind read ones.
-        "notifications": Notification.objects.filter(recipient=user).order_by(
-            F("read_at").desc(nulls_first=True), "-created_at"
-        )[:10],
+        "notifications": Notification.objects.filter(recipient=user)
+        .annotate(action_required=_notification_severity_query(NotificationSeverity.ACTION))
+        .order_by(F("read_at").desc(nulls_first=True), "-created_at")[:10],
         "unread_count": Notification.objects.filter(recipient=user, read_at=None).count(),
     }
 
@@ -250,20 +259,13 @@ def filter_notifications(user, params) -> tuple:
         notifications, params, "read", read_state, _filter_read_state, allowed=("read", "unread")
     )
 
-    def _filter_severity(notifications, severity):
-        if severity == NotificationSeverity.ACTION:
-            # A return keeps its warning tone but asks its recipient to fix and resubmit: while unread,
-            # a warning that carries the record to act on (about) is still a request.
-            notifications = notifications.filter(
-                Q(severity=severity)
-                | (Q(severity=NotificationSeverity.WARNING, read_at__isnull=True) & ~Q(about=""))
-            )
-        elif severity:
-            notifications = notifications.filter(severity=severity)
-        return notifications
-
     notifications = filter_options(
-        notifications, params, "severity", severity, _filter_severity, allowed=NotificationSeverity.values
+        notifications,
+        params,
+        "severity",
+        severity,
+        lambda rows, value: rows.filter(_notification_severity_query(value)),
+        allowed=NotificationSeverity.values,
     )
 
     notifications = filter_field(
@@ -278,11 +280,12 @@ def mark_notification_read(notification) -> None:
         notification.save(update_fields=["read_at", "updated_at"])
 
 
-def mark_all_notifications_read(user) -> int:
+def mark_all_notifications_read(user, severity: str = "") -> int:
     now = timezone.now()
-    return Notification.objects.filter(recipient=user, read_at__isnull=True).update(
-        read_at=now, updated_at=now
-    )
+    unread = Notification.objects.filter(recipient=user, read_at__isnull=True)
+    if severity in NotificationSeverity.values:
+        unread = unread.filter(_notification_severity_query(severity))
+    return unread.update(read_at=now, updated_at=now)
 
 
 @login_required
@@ -368,7 +371,8 @@ def notification_settings(request: HttpRequest) -> HttpResponse:
 @login_required
 @require_POST
 def notification_read_all(request: HttpRequest) -> HttpResponse:
-    mark_all_notifications_read(request.user)
+    # The drawer may scope this to the severity being triaged; anything else marks all.
+    mark_all_notifications_read(request.user, request.POST.get("severity", ""))
     return _notification_read_response(request)
 
 

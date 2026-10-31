@@ -143,7 +143,7 @@
         {% endwith %}
       </header>
 
-      <dialog class="ui-dialog ui-dialog-lg command-palette" id="command-palette" aria-labelledby="command-palette-title" data-search-url="{% url 'management:global-search' %}" data-user-key="{{ request.user.pk }}" data-icons="{{ icon_sprite }}">
+      <dialog class="ui-dialog ui-dialog-lg command-palette" id="command-palette" aria-labelledby="command-palette-title" data-search-url="{% url 'management:global-search' %}" data-help-url="{% url 'management:help' %}" data-user-key="{{ request.user.pk }}" data-icons="{{ icon_sprite }}">
         <div class="ui-dialog-header">
           <h2 id="command-palette-title">{% translate "Quick navigation" %}</h2>
           <button class="ui-button ui-button-icon ui-button-quiet" type="button" data-dialog-close aria-label="{% translate "Close" %}">

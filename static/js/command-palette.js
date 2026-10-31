@@ -145,28 +145,39 @@
   let recordsQuery = "";
   let searchTimer = null;
   let searchController = null;
+  let recordsPending = false;
   const searchRecords = (query) => {
     window.clearTimeout(searchTimer);
     if (searchController) searchController.abort();
+    searchController = null;
+    recordsPending = false;
     if (!searchUrl || query.length < 3) {
       records = [];
       recordsQuery = query;
       return;
     }
+    const controller = new AbortController();
+    searchController = controller;
+    recordsPending = true;
     searchTimer = window.setTimeout(async () => {
-      searchController = new AbortController();
       try {
         const response = await fetch(`${searchUrl}?${new URLSearchParams({ q: query })}`, {
           headers: { Accept: "application/json" },
-          signal: searchController.signal,
+          signal: controller.signal,
         });
         if (!response.ok) return;
         const data = await response.json();
-        if (input.value.trim() !== query) return;
+        if (controller.signal.aborted || input.value.trim() !== query) return;
         records = Array.isArray(data.results) ? data.results.filter((entry) => entry && entry.url && entry.label) : [];
         recordsQuery = query;
-        render();
-      } catch (error) { /* aborted or offline: keep the page results */ }
+      } catch (error) {
+        // Aborted or offline: keep the page results and offer the fallback.
+      } finally {
+        if (searchController === controller) {
+          recordsPending = false;
+          render();
+        }
+      }
     }, 250);
   };
 
@@ -278,13 +289,24 @@
     if (!matches.length && !found.length) {
       const empty = document.createElement("p");
       empty.className = "command-palette-empty";
-      empty.textContent = gettext("No results found.");
+      empty.textContent = recordsPending ? gettext("Loading") : gettext("No results found.");
       results.append(empty);
+      // A dead end helps no one: offer the frequent destinations this person
+      // may open (entries already respect their read rules) and the Help Center.
+      const suggestions = entries.filter((entry) => entry.url && !entry.command).slice(0, 5);
+      if (dialog.dataset.helpUrl) {
+        suggestions.push({ label: gettext("Open the Help Center"), url: dialog.dataset.helpUrl, section: gettext("Help"), icon: "help" });
+      }
+      if (suggestions.length && !recordsPending) {
+        const group = makeGroup(gettext("Try one of these pages"));
+        suggestions.forEach((entry) => group.append(makeOption(entry)));
+        results.append(group);
+      }
     }
     const total = matches.length + found.length;
     status.textContent = total
       ? interpolate(ngettext("%(count)s result found", "%(count)s results found", total), { count: total }, true)
-      : gettext("No results found.");
+      : recordsPending ? gettext("Loading") : gettext("No results found.");
     setActive(firstOption);
   };
 
@@ -308,8 +330,8 @@
     }
   });
   input.addEventListener("input", () => {
-    render();
     searchRecords(input.value.trim());
+    render();
   });
 
   const openPalette = () => {
@@ -348,6 +370,7 @@
 
   dialog.addEventListener("close", () => {
     input.value = "";
+    searchRecords("");
     setActive(null);
   });
 

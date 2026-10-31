@@ -489,6 +489,14 @@ textarea {
   font-size: var(--gov-text-xl) !important;
 }
 
+.metric-card .metric-note {
+  display: block;
+  margin-top: .375rem;
+  font-size: var(--gov-text-sm);
+  color: var(--gov-muted);
+  line-height: var(--gov-leading-normal);
+}
+
 .metric-card .metric-date {
   font-size: var(--gov-text-xl) !important;
 }
@@ -2040,6 +2048,26 @@ dd {
   flex-direction: column;
 }
 
+.notification-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem;
+  padding: .75rem 1.25rem .25rem;
+}
+
+.notification-filter .ui-chip { cursor: pointer; }
+
+.notification-filter .ui-chip[aria-pressed="true"] {
+  background: var(--gov-primary-soft);
+  color: var(--gov-primary-dark);
+  border-color: var(--gov-primary);
+}
+
+.notification-filter-empty {
+  flex-basis: 100%;
+  margin: .25rem 0;
+}
+
 /* A notification: severity and when on top, the title with an unread dot, then its message. Its check marks
    it read; with a pointer it shows on hover or focus, on touch screens always. */
 .notification-entry {
@@ -2308,6 +2336,9 @@ details[id^="group-"] .panel-heading > a {
   min-width: 0;
 }
 .context-tabs-shell > nav { flex: 1 1 auto; min-width: 0; }
+.context-tabs-shell[data-scroll-state="end"] > nav { mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); }
+.context-tabs-shell[data-scroll-state="start"] > nav { mask-image: linear-gradient(to right, transparent, #000 2rem); }
+.context-tabs-shell[data-scroll-state="both"] > nav { mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent); }
 .context-tabs-control { flex: 0 0 2rem; padding: .4rem; min-height: 2.5rem; }
 .context-tabs-control[hidden] { display: none; }
 

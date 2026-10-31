@@ -1,6 +1,6 @@
 {% load i18n igovmanager %}
 {% if journey_guidance %}
-<details class="journey-guide">
+<details class="journey-guide" data-guide-key="{{ journey_guidance.anchor }}">
   <summary>{% translate "How to proceed" %}: {{ journey_guidance.journey.title }}</summary>
   <div class="journey-guide-body">
     <p>{{ journey_guidance.journey.purpose }}</p>

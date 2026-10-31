@@ -74263,3 +74263,36 @@ msgstr "A seleção anterior não é mais elegível. Escolha uma pessoa na lista
 msgctxt "export availability"
 msgid "Expired"
 msgstr "Expirada"
+
+msgid "Filter the guide by subject or task"
+msgstr "Filtrar o guia por assunto ou tarefa"
+
+msgid "E.g.: publish, contract, risk…"
+msgstr "Ex.: publicar, contrato, risco…"
+
+msgid "No subject matches this filter. Clear it to see the full guide."
+msgstr "Nenhum assunto corresponde a este filtro. Limpe-o para ver o guia completo."
+
+msgid "Plus %(amount)s committed without an appropriation — not in this total."
+msgstr "Mais %(amount)s empenhados sem dotação — fora deste total."
+
+msgid "See financial entries"
+msgstr "Ver lançamentos financeiros"
+
+msgid "Work appears here when someone assigns it to you or a process creates it. If you expected a task, check the task pools or ask whoever coordinates your unit."
+msgstr "O trabalho aparece aqui quando alguém o atribui a você ou um processo o cria. Se esperava uma tarefa, verifique as filas disponíveis ou fale com quem coordena a sua unidade."
+
+msgid "Assessments appear when a campaign assigns them to you or your unit. If you expected one, ask the compliance manager."
+msgstr "As avaliações aparecem quando uma campanha as atribui a você ou à sua unidade. Se esperava uma, fale com o gestor de conformidade."
+
+msgid "Try one of these pages"
+msgstr "Experimente uma destas páginas"
+
+msgid "Open the Help Center"
+msgstr "Abrir a Central de Ajuda"
+
+msgid "Filter notifications"
+msgstr "Filtrar notificações"
+
+msgid "No notification of this kind in the recent list."
+msgstr "Nenhuma notificação deste tipo na lista recente."

@@ -210,7 +210,7 @@
         {% empty %}
         <tr>
           <td colspan="{% if bulk_actions %}7{% else %}6{% endif %}">
-            {% if query or advanced_query or selected_status or selected_priority or selected_due or selected_deadline or selected_project or selected_domain or selected_kind or selected_assignee or personal_scope.unit_id != 'all' and personal_scope %}{% include "management/_empty_state.html" with icon="filter" title=_("No tasks found for the active filters.") filtered=True clear_url=task_clear_url variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No assignments found.") variant="compact" %}{% endif %}
+            {% if query or advanced_query or selected_status or selected_priority or selected_due or selected_deadline or selected_project or selected_domain or selected_kind or selected_assignee or personal_scope.unit_id != 'all' and personal_scope %}{% include "management/_empty_state.html" with icon="filter" title=_("No tasks found for the active filters.") filtered=True clear_url=task_clear_url variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No assignments found.") actor_hint=_("Work appears here when someone assigns it to you or a process creates it. If you expected a task, check the task pools or ask whoever coordinates your unit.") variant="compact" %}{% endif %}
           </td>
         </tr>
         {% endfor %}

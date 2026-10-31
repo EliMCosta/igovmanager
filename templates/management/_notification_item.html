@@ -1,5 +1,5 @@
 {% load i18n static igovmanager %}{# One notification, in the drawer or on the list page (pass older: "date" or "time"); unread ones carry a dot and a check that marks them read. #}
-<article class="notification-entry{% if not item.read_at %} is-unread{% endif %}">
+<article class="notification-entry{% if not item.read_at %} is-unread{% endif %}"{% if drawer %} data-severity="{{ item.severity }}"{% if item.action_required %} data-action-required="1"{% endif %}{% if not item.read_at %} data-unread="1"{% endif %}{% endif %}>
   <div class="notification-entry-copy">
     <p class="notification-entry-meta"><span class="ui-badge ui-tone-{{ item.severity|status_class }}">{{ item.get_severity_display }}</span><time datetime="{{ item.created_at|date:'c' }}" title="{{ item.created_at|date:'SHORT_DATETIME_FORMAT' }}">{{ item.created_at|ago:older }}</time></p>
     <h3 class="notification-entry-title">{% if not item.read_at %}<span class="notification-dot" aria-hidden="true"></span><span class="sr-only">{% translate "Unread" %}: </span>{% endif %}{% if item.link %}<a href="{% scope_link %}{% url 'management:notification-open' item.pk %}{% endscope_link %}">{{ item.display_title }}</a>{% else %}{{ item.display_title }}{% endif %}</h3>

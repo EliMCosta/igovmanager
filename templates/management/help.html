@@ -14,6 +14,12 @@
 {% include "management/_journey_shortcuts.html" %}
 
 
+  <div class="panel mb-4">
+    <label class="ui-label" for="help-filter">{% translate "Filter the guide by subject or task" %}</label>
+    <input class="ui-input" type="search" id="help-filter" data-help-filter placeholder="{% translate "E.g.: publish, contract, risk…" %}" autocomplete="off">
+    <p class="ui-hint mb-0" data-help-empty hidden>{% translate "No subject matches this filter. Clear it to see the full guide." %}</p>
+  </div>
+
   <nav class="panel mb-4" aria-labelledby="index">
     <h2 id="index" tabindex="-1">{% translate "Flow index" %}</h2>
     <ul class="grid grid-cols-12 list-none gap-2 mb-0">

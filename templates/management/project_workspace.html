@@ -67,16 +67,16 @@
 {% include "management/_project_kanban.html" %}
 {% elif tab == 'gantt' %}
 {% include "management/_project_gantt.html" %}
-<section class="panel mb-4">
-  <h2 class="text-base">{% translate "Dependencies" %}</h2>
+<details class="panel mb-4">
+  <summary>{% translate "Dependencies" %} ({{ dependencies|length }})</summary>
   <p>{% translate "FS: next business day after the end. SS, FF and SF: zero interval allows the same date as the origin event. Restricted dependencies appear only as a card impediment." %}</p>
   <ul>
     {% for dep in dependencies %}<li>{{ dep.predecessor_title }} → {{ dep.successor_title }} · {{ dep.dependency_type }} · {% blocktranslate count count=dep.lag %}{{ count }} working day{% plural %}{{ count }} working days{% endblocktranslate %}{% if dep.external %} {% translate "· Between projects" %}{% endif %}{% if can_manage %} · {% module_link "management:project-dependency-edit" %}<a href="{% scope_link %}{% url 'management:project-dependency-edit' project.pk dep.id %}{% endscope_link %}">{% translate "Change / Remove" %}</a>{% endmodule_link %}{% endif %}</li>{% empty %}<li>{% translate "No visible dependencies." %}</li>{% endfor %}
   </ul>
-</section>
+</details>
 {% if baselines %}
-<section class="panel mb-4">
-  <h2 class="text-base">{% translate "Comparison with baseline" %}</h2>
+<details class="panel mb-4"{% if request.GET.baseline %} open{% endif %}>
+  <summary>{% translate "Comparison with baseline" %}</summary>
   <form method="get">{% scope_fields %}<label for="baseline">{% translate "Baseline" %}</label><select class="ui-select" name="baseline" id="baseline">{% for item in baselines %}<option value="{{ item.pk }}"{% if item.pk == baseline.pk %} selected{% endif %}>{{ item.title }} · {{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</option>{% endfor %}</select><button class="ui-button ui-button-secondary my-2">{% translate "Compare" %}</button></form>
   <div data-scroll-region class="ui-table-scroll">
     <table class="ui-table">
@@ -102,7 +102,7 @@
       </tbody>
     </table>
   </div>
-</section>
+</details>
 {% endif %}
 {% elif tab == 'team' %}{% include "management/_project_portfolio.html" %}
 <section class="panel">
