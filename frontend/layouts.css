@@ -30,7 +30,7 @@ html {
   scrollbar-gutter: stable;
   scroll-behavior: smooth;
   /* Anchors, focus and scrollIntoView clear the sticky topbar, whose height app.js publishes. */
-  scroll-padding-top: calc(var(--gov-topbar-height, 0px) + 1rem);
+  scroll-padding-top: calc(var(--gov-topbar-occlusion, var(--gov-topbar-height, 0px)) + 1rem);
 }
 
 body {
@@ -1450,6 +1450,9 @@ dd {
   border-bottom: 1px solid var(--gov-border);
   background: var(--gov-surface);
 }
+
+/* A header taller than the available viewport must scroll with the page. */
+.topbar[data-unpinned] { position: relative; }
 
 .topbar-context strong {
   color: var(--gov-ink-soft);
@@ -5450,10 +5453,37 @@ a.panel:focus-visible {
 .preferences-options { display: flex; flex-wrap: wrap; gap: .375rem; }
 .preferences-options .ui-button { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .topbar :is(.preferences-panel, .analysis-selector-panel) {
-  max-height: calc(100dvh - var(--gov-topbar-height, 4rem) - 1rem);
+  max-height: max(8rem, calc(100dvh - var(--gov-topbar-height, 4rem) - 1rem));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+
+/* Preserve room for text when a phone viewport is combined with enlarged text.
+   Controls remain at least 44px; spacing, unlike text, need not double. */
+@media (max-width: 575.98px) {
+  .management-content { padding-inline: 12px; }
+  .management-content :is(.panel, .detail-panel) { --panel-padding: 12px; }
+  .topbar { min-height: 0; gap: 8px 12px; padding: 8px 12px; }
+  .topbar-actions { gap: 6px; }
+  .topbar :is(.sidebar-toggle, .topbar-search, .help-link, .notification-link, .user-menu-toggle) {
+    width: max(44px, 1.375rem);
+    height: max(44px, 1.375rem);
+  }
+  .topbar .user-menu-toggle > .ui-avatar { width: min(100%, 2rem); height: min(100%, 2rem); }
+  .analysis-selector { margin-block: 0; }
+  .analysis-selector > summary { padding: 8px 32px 8px 12px; }
+  .analysis-selector > summary::after { inset-inline-end: 12px; }
+  .operational-table tbody tr { padding: 12px; }
+  .panel.operational-table tbody tr { margin-inline: 0; }
+  .operational-table tbody tr:has(> td:first-child > input[type="checkbox"]) {
+    padding-inline-start: 12px;
+  }
+  .operational-table tbody td:first-child:has(> input[type="checkbox"]) {
+    position: static;
+    flex: 1 0 100%;
+  }
+}
+
 .task-metrics .metric-card { min-width: 0; flex-wrap: wrap; }
 .task-metrics .metric-card > .metric-card-top { min-width: 0; }
 .feature-workflows { min-width: 0; overflow-wrap: anywhere; }

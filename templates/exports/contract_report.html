@@ -70,8 +70,8 @@ th[data-sort] { cursor:pointer; user-select:none; } th[data-sort]::after { conte
 }
 @media print { .topbar { position:static; box-shadow:none; } nav.toc, .filters, #tip { display:none !important; } body { background:#fff; } section { break-inside:auto; } }
 {% else %}
-@page { size: A4 landscape; margin: 9mm 10mm 12mm; @bottom-left { content: string(scope); font: 8pt sans-serif; color:#6b6a65; } @bottom-right { content: "{% translate 'Page' %} " counter(page) " {% translate 'of' %} " counter(pages); font: 8pt sans-serif; color:#6b6a65; } }
-body { font-size:9pt; background:#fff; }
+@page { size: A4 landscape; margin: 9mm 10mm 12mm; @bottom-left { content: string(scope); font: 8pt "DejaVu Sans", sans-serif; color:#6b6a65; } @bottom-right { content: "{% translate 'Page' %} " counter(page) " {% translate 'of' %} " counter(pages); font: 8pt "DejaVu Sans", sans-serif; color:#6b6a65; } }
+body { font-family:"DejaVu Sans", sans-serif; font-size:9pt; background:#fff; }
 .report-header { padding:8px 14px; } .report-header .scope { string-set: scope content(); } h1 { font-size:16pt; } main { padding:8px 0 0; }
 section { margin:0 0 14px; } #overview { break-after: page; } h2, h3 { break-after: avoid; }
 .kpis { grid-template-columns:repeat(7, auto); gap:6px; } .kpi { padding:5px 7px; } .kpi strong { font-size:12pt; } .kpi span, .kpi small { font-size:7.5pt; }
@@ -87,7 +87,7 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
   <div class="brand">{% translate "iGovManager · IT management" %}</div>
   <h1>{% translate "Contract management report" %}</h1>
   <div class="meta">
-    <span class="scope">{% translate "Analysis scope" %}: {{ report.scope_label }} · {% translate "Reference date" %}: {{ report.today|localized_date }}</span><span>{% translate "Generated at" %}: {{ report.generated_at|localized_date }}</span><span>{% translate "Restricted report on ICT contracts" %}</span>
+    <span class="scope">{% translate "Analysis scope" %}: {{ report.scope_label }} · {% translate "Reference date" %}: {{ report.today|localized_date }}</span><span>{% translate "Generated at" %}: {{ report.generated_at|localized_date }}</span><span>{% translate "Restricted contract report" %}</span>
   </div>
 </header>
 {% if interactive %}

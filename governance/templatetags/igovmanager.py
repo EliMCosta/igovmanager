@@ -740,7 +740,16 @@ def planning_relations(item, user):
                 result.append(
                     {
                         "title": risk.title,
-                        "context": gettext("Risk of plan ·") + risk.plan_revision.plan.code,
+                        "context": " · ".join(
+                            (
+                                gettext("Risk of plan ·").rstrip(" ·"),
+                                gettext("{value0} · revision {value1}").format(
+                                    value0=risk.plan_revision.plan.code,
+                                    value1=risk.plan_revision.revision,
+                                ),
+                                risk.plan_revision.get_state_display(),
+                            )
+                        ),
                         "url": cycle_url(
                             risk.plan_revision.plan.cycle,
                             "plan",

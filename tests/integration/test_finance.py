@@ -743,6 +743,40 @@ def test_overview_shows_contract_entries_without_appropriation(unit, other_unit,
     assert "Without appropriation" in form.fields["appropriation"].help_text
 
 
+def test_empty_overview_action_respects_budget_permissions_and_keeps_year_and_scope(
+    unit, user_factory, client
+):
+    from html import unescape
+    from urllib.parse import parse_qs, urlsplit
+
+    role = AccessRole.objects.create(code="BUDGET_READ_ONLY_TEST", name="Budget reader")
+    role.capabilities.add(Capability.objects.get(code="governance.budget.read"))
+    reader = user_factory(role=role, unit=unit)
+    creator = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    overview = reverse("management:finance")
+    create = reverse("management:finance-appropriation-create")
+    params = {"year": "2024", "scope_unit": str(unit.pk), "scope_mode": "subtree"}
+
+    client.force_login(reader)
+    response = client.get(overview, params)
+    assert response.status_code == 200
+    assert "Ask a budget manager to record the authorized credit." in response.text
+    assert create not in response.text
+    assert client.get(create, params).status_code == 403
+
+    client.force_login(creator)
+    response = client.get(overview, params)
+    assert response.status_code == 200
+    assert "Record the authorized credit to follow its commitment and payment." in response.text
+    hrefs = re.findall(r'href="([^"]+)"', unescape(response.text))
+    [href] = [href for href in hrefs if urlsplit(href).path == create]
+    query = parse_qs(urlsplit(href).query)
+    assert query["year"] == ["2024"]
+    assert query["scope_unit"] == [str(unit.pk)] and query["scope_mode"] == ["subtree"]
+    form = client.get(href)
+    assert form.status_code == 200 and str(form.context["form"]["fiscal_year"].value()) == "2024"
+
+
 def test_appropriation_xlsx_keeps_cents_of_amounts_beyond_spreadsheet_precision(unit, user_factory, client):
     from io import BytesIO
     from unittest.mock import patch

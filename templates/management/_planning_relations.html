@@ -6,7 +6,7 @@
   <h2>{% translate "Links with IT planning" %}</h2>
   {% for link in planning_links %}
   <div class="version-row">
-    {% module_link link.url %}<a href="{% scope_link %}{{ link.url }}{% endscope_link %}">{{ link.title }}</a>{% endmodule_link %}<span class="block">{{ link.context }}</span>
+    {% module_link link.url %}<a href="{% scope_link %}{{ link.url }}{% endscope_link %}" aria-label="{{ link.title }} · {{ link.context }}">{{ link.title }}</a>{% endmodule_link %}<span class="block">{{ link.context }}</span>
   </div>
   {% endfor %}
 </section>

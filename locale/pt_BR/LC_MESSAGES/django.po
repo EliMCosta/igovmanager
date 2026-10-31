@@ -22662,6 +22662,9 @@ msgstr "Página"
 msgid "Restricted report on ICT contracts"
 msgstr "Relatório restrito de contratos de TIC"
 
+msgid "Restricted contract report"
+msgstr "Relatório restrito de contratos"
+
 msgid "Contents"
 msgstr "Sumário"
 
@@ -26773,6 +26776,9 @@ msgstr "Planejado nos planos vigentes"
 
 msgid "Record the authorized credit to follow its commitment and payment."
 msgstr "Registre o crédito autorizado para acompanhar o empenho e o pagamento."
+
+msgid "Ask a budget manager to record the authorized credit."
+msgstr "Peça a um gestor de orçamento para registrar o crédito autorizado."
 
 msgid "Attention"
 msgstr "Atenção"

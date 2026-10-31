@@ -59,6 +59,52 @@ def report_records(unit):
     return contract, entry
 
 
+@pytest.mark.parametrize(
+    "language,title",
+    [
+        ("en", "Restricted contract report"),
+        ("pt-br", "Relatório restrito de contratos"),
+        ("es", "Informe restringido de contratos"),
+    ],
+)
+def test_contract_report_title_describes_all_exported_units(report_records, other_unit, language, title):
+    from governance.services.exports import _table_html
+
+    make, _ = report_records
+    contracts = [make("IT-01"), make("ADM-02", owner_unit=other_unit)]
+    with organization_locale(language=language):
+        report = build_contract_report(contracts)
+        for interactive in (True, False):
+            html = render_report(report, interactive=interactive)
+            assert title in html
+            assert "IT-01" in html and "ADM-02" in html
+        assert title in _table_html([], headers=[])
+
+
+def test_tagged_contract_pdf_keeps_accents_and_uses_compatible_fonts(report_records):
+    import shutil
+
+    from pypdf import PdfReader
+
+    from governance.services.exports import _report_pdf
+
+    make, _ = report_records
+    contract = make("CONTRATO-REVISÃO")
+    with organization_locale(language="pt-br"):
+        pdf = _report_pdf(build_contract_report([contract]))
+    parsed = PdfReader(io.BytesIO(pdf))
+    assert parsed.trailer["/Root"]["/MarkInfo"]["/Marked"]
+    assert "CONTRATO-REVISÃO" in "\n".join(page.extract_text() for page in parsed.pages)
+    if shutil.which("pdftotext") and shutil.which("fc-match"):
+        font = subprocess.run(
+            ["fc-match", "--format=%{family}", "DejaVu Sans"], capture_output=True, text=True, check=True
+        )
+        if "DejaVu Sans" in font.stdout:
+            extracted = subprocess.run(["pdftotext", "-", "-"], input=pdf, capture_output=True, check=True)
+            assert b"Embedded font file may be invalid" not in extracted.stderr
+            assert "CONTRATO-REVISÃO" in extracted.stdout.decode()
+
+
 @pytest.mark.parametrize("kind,column", [("COMMITMENT", 0), ("SETTLEMENT", 1), ("PAYMENT", 2)])
 @pytest.mark.parametrize("months_ago", [1, 13])
 def test_monthly_chart_draws_negative_reversals(report_records, kind, column, months_ago):

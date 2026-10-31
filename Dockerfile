@@ -30,7 +30,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 COPY --from=expat-build /out/libexpat1_*.deb /tmp/expat/
 RUN apt-get update \
     && apt-get upgrade --no-install-recommends -y \
-    && apt-get install --no-install-recommends -y /tmp/expat/*.deb ca-certificates libpango-1.0-0 libpangoft2-1.0-0 \
+    && apt-get install --no-install-recommends -y /tmp/expat/*.deb ca-certificates fonts-dejavu-core libpango-1.0-0 libpangoft2-1.0-0 \
     && rm -rf /tmp/expat \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /usr/local/lib/python3.13/ensurepip \

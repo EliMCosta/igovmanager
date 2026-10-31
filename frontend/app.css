@@ -14,6 +14,14 @@
 @import "../static/css/project-workspace.css";
 @import "../static/css/ppm.css";
 
+/* A 12-column utility grid has eleven gaps even if every item spans the full row.
+   Keep those gaps from exceeding a narrow viewport when text is enlarged. This is
+   unlayered so it wins over the gap utility in Tailwind's utilities layer. */
+@media (max-width: 575.98px) {
+  .management-content .grid.grid-cols-12.gap-4 { column-gap: min(1rem, 12px); }
+  .management-content .grid.grid-cols-12.gap-2 { column-gap: min(.5rem, 8px); }
+}
+
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 @theme inline {
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;

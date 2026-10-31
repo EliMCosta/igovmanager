@@ -175,12 +175,19 @@
     updateManagerRoles();
   }
 
-  // The sticky topbar wraps to several rows on narrow screens; scroll-padding-top reads its height.
+  // Leave the page readable if a wrapped or enlarged header fills too much of the viewport.
   const topbar = document.querySelector(".topbar");
   if (topbar) {
-    new ResizeObserver(() => {
-      document.documentElement.style.setProperty("--gov-topbar-height", `${topbar.offsetHeight}px`);
-    }).observe(topbar);
+    const updateTopbar = () => {
+      const height = topbar.offsetHeight;
+      const unpinned = height > window.innerHeight * 0.35;
+      topbar.toggleAttribute("data-unpinned", unpinned);
+      document.documentElement.style.setProperty("--gov-topbar-height", `${height}px`);
+      document.documentElement.style.setProperty("--gov-topbar-occlusion", `${unpinned ? 0 : height}px`);
+    };
+    new ResizeObserver(updateTopbar).observe(topbar);
+    window.addEventListener("resize", updateTopbar);
+    updateTopbar();
   }
 
   // A record's summary rail stays in view while the main column scrolls (CSS sticky). A rail taller than the
@@ -188,11 +195,12 @@
   const rails = document.querySelectorAll(".detail-layout-rail");
   if (rails.length) {
     const placeRails = () => rails.forEach((rail) => {
-      const below = (topbar?.offsetHeight || 0) + 16;
+      const below = (topbar && !topbar.hasAttribute("data-unpinned") ? topbar.offsetHeight : 0) + 16;
       rail.style.setProperty("--rail-top", `${Math.min(below, window.innerHeight - rail.offsetHeight - 16)}px`);
     });
     const railObserver = new ResizeObserver(placeRails);
     rails.forEach((rail) => railObserver.observe(rail));
+    if (topbar) railObserver.observe(topbar);
     window.addEventListener("resize", placeRails);
   }
 

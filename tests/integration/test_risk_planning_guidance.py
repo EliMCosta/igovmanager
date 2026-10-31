@@ -166,6 +166,53 @@ def test_restricted_annex_hides_its_action_in_both_risk_panels(planning_case, us
     assert planning_relations(risk, reader) == []
 
 
+def test_risk_links_identify_revision_and_state_without_exposing_restricted_content(
+    planning_case, client, user_factory
+):
+    from html import escape
+
+    from governance.services import planning
+
+    manager, approver, _, _, need, revision, action = planning_case
+    risk = create_risk(need.unit, manager)
+    planned = action.plan_risks.get()
+    planned.linked_risk = risk
+    planned.save()
+    approve(revision, manager, approver)
+    successor = planning.create_plan_revision(revision.plan, manager)
+    copied = m.PlanningRisk.objects.get(plan_revision=successor, code=planned.code)
+    assert copied.title == planned.title and copied.linked_risk_id == risk.pk
+
+    for language, labels in (
+        ("en", ("Risk of plan", "revision", "Approved", "Draft")),
+        ("pt-br", ("Risco do plano", "revisão", "Aprovada", "Rascunho")),
+        ("es", ("Riesgo del plan", "revisión", "Aprobado", "Borrador")),
+    ):
+        with override(language):
+            links = [link for link in planning_relations(risk, manager) if link["title"] == planned.title]
+            assert len(links) == 2
+            for current, state in zip((revision, successor), labels[2:], strict=True):
+                link = next(link for link in links if str(current.pk) in link["url"])
+                assert labels[0] in link["context"]
+                assert f"{labels[1]} {current.revision}" in link["context"]
+                assert state in link["context"]
+
+    client.force_login(manager)
+    response = client.get(reverse("management:risk-detail", args=[risk.pk]))
+    assert response.status_code == 200
+    with override("en"):
+        english_links = [link for link in planning_relations(risk, manager) if link["title"] == planned.title]
+    for link in english_links:
+        # Screen-reader link lists receive the same disambiguating context as the visible row.
+        assert f'aria-label="{escape(link["title"])} · {escape(link["context"])}"' in response.text
+
+    reader = risk_only_reader(user_factory, need.unit)
+    m.PlanningRisk.objects.filter(pk=copied.pk).update(visibility="RESTRICTED")
+    visible_links = [link for link in planning_relations(risk, reader) if link["title"] == planned.title]
+    assert len(visible_links) == 1 and str(revision.pk) in visible_links[0]["url"]
+    assert str(successor.pk) not in visible_links[0]["url"]
+
+
 def _urls(paths):
     return [path.url for path in paths if path.url]
 

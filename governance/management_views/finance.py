@@ -123,6 +123,11 @@ def overview(request: HttpRequest) -> HttpResponse:
             alerts=finance.alerts(request.user, year),
             readable_contract_ids=readable_contracts(request.user),
             has_appropriations=bool(rows),
+            appropriation_create_url=(
+                reverse("management:finance-appropriation-create") + "?" + urlencode({"year": year})
+                if _can(request.user, "create")
+                else ""
+            ),
             without_appropriation=without_appropriation if any(without_appropriation.values()) else None,
         ),
     )

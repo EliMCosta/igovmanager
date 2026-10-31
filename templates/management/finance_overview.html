@@ -53,7 +53,13 @@
     <dd>{{ totals.settled|money }}</dd>
   </div>
 </dl>
-{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No appropriation recorded for this fiscal year.") message=_("Record the authorized credit to follow its commitment and payment.") variant="compact" %}{% endif %}
+{% else %}
+  {% if appropriation_create_url %}
+    {% include "management/_empty_state.html" with icon="inbox" title=_("No appropriation recorded for this fiscal year.") message=_("Record the authorized credit to follow its commitment and payment.") action_url=appropriation_create_url action_label=_("New appropriation") variant="compact" %}
+  {% else %}
+    {% include "management/_empty_state.html" with icon="inbox" title=_("No appropriation recorded for this fiscal year.") message=_("Ask a budget manager to record the authorized credit.") variant="compact" %}
+  {% endif %}
+{% endif %}
 {% if without_appropriation %}
 <h3>{% translate "Without appropriation" %}</h3>
 <p>{% translate "Contract entries of the year that charge no appropriation. They are not in the totals above." %}</p>
