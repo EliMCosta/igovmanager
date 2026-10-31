@@ -1,6 +1,8 @@
 """The manual demo must load through real domain workflows without external services."""
 
 import hashlib
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -8,6 +10,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from core.models import AuditEvent, OrganizationUnit
 from governance.models import Contract, ImportBatch, ImportStatus
@@ -139,6 +142,34 @@ def test_failure_rolls_back_data_and_new_files_then_retry_succeeds(demo_environm
     assert existing.read_text() == "arquivo anterior"
 
 
+def test_demo_has_its_own_effective_policy_when_bootstrap_date_is_tomorrow(demo_environment, monkeypatch):
+    from governance.models import RiskPolicy, RiskPolicyState
+
+    # A UTC migration can seed tomorrow's date while the demo organization is still in yesterday.
+    instant = datetime(2026, 10, 31, 1, 30, tzinfo=UTC)
+    monkeypatch.setattr(timezone, "now", lambda: instant)
+    initial = RiskPolicy.objects.get(version=1)
+    RiskPolicy.objects.filter(pk=initial.pk).update(
+        effective_from=instant.date(), next_review=instant.date() + timedelta(days=365)
+    )
+    with timezone.override(ZoneInfo("America/Sao_Paulo")):
+        assert RiskPolicy.current() is None
+
+    assert demo.load_demo()["created"]
+    with timezone.override(ZoneInfo("America/Sao_Paulo")):
+        policy = RiskPolicy.current()
+    assert policy.pk != initial.pk
+    assert policy.effective_from == date(2026, 10, 30)
+    assert policy.state == RiskPolicyState.APPROVED
+    assert policy.created_by.username == "bruno.governanca"
+    assert policy.approved_by.username == "diego.arquiteto"
+    initial.refresh_from_db()
+    assert initial.effective_from == instant.date()
+    assert initial.next_review == instant.date() + timedelta(days=365)
+    assert initial.state == RiskPolicyState.SUPERSEDED
+    assert demo.verify_demo()
+
+
 def test_replayed_occurrences_are_verified_by_content_not_original_ids(demo_environment, monkeypatch):
     from governance.models import ProcessExecution
     from governance.services.process_execution import BY_PROCESS, EXECUTABLE, rebuild
@@ -207,6 +238,19 @@ def test_refuses_existing_private_dataset(demo_environment):
     get_user_model().objects.create_user(username=demo.PERSONAS[0][0])
     with pytest.raises(CommandError, match="Existing data"):
         demo.load_demo()
+
+
+def test_demo_does_not_replace_an_existing_authored_policy(demo_environment, user_factory):
+    from core.models import Role
+    from governance.models import RiskPolicy
+
+    RiskPolicy.objects.create(version=2, created_by=user_factory(role=Role.GOVERNANCE_MANAGER))
+    before = list(RiskPolicy.objects.order_by("version").values())
+    with pytest.raises(CommandError, match="Existing data"):
+        demo.load_demo()
+    assert list(RiskPolicy.objects.order_by("version").values()) == before
+    assert not get_user_model().objects.filter(username__in=[p[0] for p in demo.PERSONAS]).exists()
+    assert not demo._marker()
 
 
 def test_unexpected_warning_aborts_load():

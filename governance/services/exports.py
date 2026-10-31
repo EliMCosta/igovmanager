@@ -353,6 +353,32 @@ def request_export(*, actor, format, unit_id="", scope=None, filters=None, resou
     return export, _enqueue(export, actor)
 
 
+def regeneration_scope(export, actor):
+    """Resolve the saved logical selection against today's units, never the old row manifest."""
+    from core.unit_scope import parse_scope
+
+    saved = export.parameters.get("analysis_scope") or {}
+    return parse_scope(
+        actor,
+        {
+            "scope_unit": saved.get("unit_id") or export.parameters.get("unit_id") or "all",
+            "scope_mode": saved.get("mode", "subtree"),
+            "scope_content": saved.get("content", "local"),
+        },
+    )[0]
+
+
+def regenerate_export(export, actor):
+    """A fresh request with current authorization; the previous export remains immutable."""
+    return request_export(
+        actor=actor,
+        format=export.format,
+        resource=export.resource,
+        scope=regeneration_scope(export, actor),
+        filters=export.parameters.get("filters", {}),
+    )
+
+
 def _enqueue(export, actor):
     job, _ = BackgroundJob.enqueue(
         "export.generate", {"export_id": str(export.pk)}, unique_key=f"export:{export.pk}", priority=60

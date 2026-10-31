@@ -1,6 +1,8 @@
 {% load i18n %}
 {# The next step (start, finish) is a direct button, as on personal tasks; the rest stay under "Change status". #}
-{% for option in transitions %}{% if option.allowed and not option.reason_required and option.target_status == 'IN_PROGRESS' or option.allowed and not option.reason_required and option.target_status == 'DONE' %}
+{% for option in transitions %}{% if option.target_status == 'DONE' and completion_gate and not completion_gate.allowed %}
+<button class="ui-button ui-button-success" type="button" disabled aria-describedby="{% if process_step %}process-step-gate{% else %}task-completion-gate{% endif %}" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Finish") %}</button>
+{% elif option.allowed and not option.reason_required and option.target_status == 'IN_PROGRESS' or option.allowed and not option.reason_required and option.target_status == 'DONE' %}
 <form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'transition' %}{% endscope_link %}">
 {% csrf_token %}<input type="hidden" name="target_status" value="{{ option.target_status }}">
 {% for warning in option.warnings %}<p>{{ warning }}</p>{% endfor %}
@@ -14,7 +16,8 @@
   <summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="edit" label=_("Change status") %}</summary>
 <div class="workflow-popover">
 {% for option in transitions %}
-{% if option.allowed and not option.reason_required and option.target_status == 'IN_PROGRESS' or option.allowed and not option.reason_required and option.target_status == 'DONE' %}
+{% if option.target_status == 'DONE' and completion_gate and not completion_gate.allowed %}
+{% elif option.allowed and not option.reason_required and option.target_status == 'IN_PROGRESS' or option.allowed and not option.reason_required and option.target_status == 'DONE' %}
 {% elif option.allowed %}
 <form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'transition' %}{% endscope_link %}">
 {% csrf_token %}<input type="hidden" name="target_status" value="{{ option.target_status }}">

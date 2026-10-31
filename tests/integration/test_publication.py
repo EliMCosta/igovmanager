@@ -1250,8 +1250,17 @@ def test_publication_flags_a_changed_source_and_guides_the_editor_after_return(
     detail_url = reverse("management:publication-detail", args=[publication.pk])
     client.force_login(editor)
     page = client.get(detail_url)
-    assert page.context["source_url"] == reverse("management:contract-detail", args=[contract.pk])
+    assert page.context["source_url"] == ""
+    assert page.context["source_restricted"]
+    assert f'href="{reverse("management:contract-detail", args=[contract.pk])}"' not in page.content.decode()
+    assert client.get(reverse("management:contract-detail", args=[contract.pk])).status_code == 404
     assert not page.context["source_changed"]
+
+    source_access = RoleAssignment.objects.create(user=editor, role_id=Role.CONTRACT_MANAGER, unit=unit)
+    assert client.get(detail_url).context["source_url"] == reverse(
+        "management:contract-detail", args=[contract.pk]
+    )
+    source_access.delete()
 
     Contract.objects.filter(pk=contract.pk).update(object="Infrastructure operations and support")
     page = client.get(detail_url)

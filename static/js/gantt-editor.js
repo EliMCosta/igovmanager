@@ -716,6 +716,7 @@
     const { edges, ignored } = connectionEdges(connection.destinations);
     connection = null; root.classList.remove("gantt-is-connecting");
     host.querySelector(".gantt-provisional-links")?.remove();
+    root.querySelector('[data-gantt-dependency-list="preview"]')?.remove();
     host.querySelectorAll(".is-link-destination").forEach(item => item.classList.remove("is-link-destination"));
     if (commit && edges.length) push(edges.map(edge => ({ type: "dependency", ref: `link:${++nextRef}`, ...edge })));
     say(commit ? interpolate(gettext("%(value0)s relations added to the draft; %(value1)s ignored. Ctrl + click to select."), {value0: edges.length, value1: ignored}, true) : gettext("Connections cancelled. Selection preserved."));

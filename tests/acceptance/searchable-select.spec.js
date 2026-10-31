@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 
-async function mount(page, { multiple = false, enhanced = true, errorTarget = 'id_target' } = {}) {
+async function mount(page, { multiple = false, enhanced = true, dependent = false, errorTarget = 'id_target' } = {}) {
   await page.setContent(`
     <main>
       <div data-error-summary tabindex="-1"><a href="#${errorTarget}">Choose a target</a></div>
@@ -9,7 +9,7 @@ async function mount(page, { multiple = false, enhanced = true, errorTarget = 'i
           <summary>Target details</summary>
           <div id="target-field" data-field-name="target">
             <label for="id_target">Target</label>
-            <select id="id_target" name="target" data-searchable ${multiple ? 'multiple' : ''}>
+            <select id="id_target" name="target" data-searchable ${multiple ? 'multiple' : ''} ${dependent ? 'data-dependent-selection' : ''}>
               ${multiple ? '' : '<option value="">Choose a target</option>'}
               <option value="a" data-origin-key="task">Task Alpha</option>
               <option value="b" data-origin-key="project" selected>Project Beta</option>
@@ -31,6 +31,7 @@ async function mount(page, { multiple = false, enhanced = true, errorTarget = 'i
       </form>
     </main>`);
   await page.addStyleTag({ path: 'static/css/igovmanager.css' });
+  await page.evaluate(() => { window.gettext = message => message; });
   await page.addScriptTag({ path: 'static/js/app.js' });
   if (enhanced) await page.addScriptTag({ path: 'static/js/searchable-select.js' });
 }
@@ -138,4 +139,29 @@ test('error summary still focuses a native select without enhancement', async ({
   await page.locator('[data-error-summary] a').click();
   await expect(page.locator('details')).toHaveAttribute('open', '');
   await expect(page.locator('#id_target')).toBeFocused();
+});
+
+test('dependent choices preserve a valid person and clear an ineligible person without selecting a replacement', async ({ page }) => {
+  await mount(page, {dependent: true});
+  await page.locator('summary').click();
+  await page.locator('form').evaluate(form => {
+    const input = document.createElement('input');
+    input.name = 'description';
+    input.value = 'Keep the prepared work';
+    form.append(input);
+  });
+  const swap = html => page.locator('#id_target').evaluate((select, html) => {
+    select.innerHTML = html;
+    select.dispatchEvent(new CustomEvent('htmx:afterSwap', {bubbles: true}));
+  }, html);
+
+  await swap('<option value="">Choose a person</option><option value="b" selected>Person Beta</option><option value="c">Person Gamma</option>');
+  await expect(page.locator('#id_target')).toHaveValue('b');
+  await expect(page.locator('.ts-control .item')).toHaveText('Person Beta');
+  await swap('<option value="">Choose a person</option><option value="c">Person Gamma</option><option value="d">Person Delta</option>');
+  await expect(page.locator('#id_target')).toHaveValue('');
+  await expect(page.locator('.ts-control .item')).toHaveAttribute('data-value', '');
+  await expect(page.getByRole('status')).toHaveText('The previous selection is no longer eligible. Choose a person from the updated list.');
+  await expect(page.getByRole('status')).toBeVisible();
+  expect(await page.locator('form').evaluate(form => Object.fromEntries(new FormData(form)))).toEqual({target: '', description: 'Keep the prepared work'});
 });

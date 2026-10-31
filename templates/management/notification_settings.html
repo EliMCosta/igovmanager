@@ -11,6 +11,7 @@
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to notifications") %}</a>
   </div>
 </header>
+{% include "management/_journey_guide.html" %}
 <form method="post" class="panel">{% csrf_token %}
   <div data-scroll-region class="ui-table-scroll">
   <table class="ui-table" aria-labelledby="notification-settings-heading">

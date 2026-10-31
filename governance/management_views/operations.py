@@ -424,17 +424,31 @@ def export_list(request: HttpRequest) -> HttpResponse:
     if not _can_export_contracts(request.user):
         raise PermissionDenied
     queryset, query, selected_status, selected_format = filter_exports(request.user, request.GET)
+    page = Paginator(queryset, PAGE_SIZE).get_page(request.GET.get("page"))
+    for export in page:
+        export.download_available = _export_download_available(request, export)
     return render(
         request,
         "management/export_list.html",
         {
-            "page": Paginator(queryset, PAGE_SIZE).get_page(request.GET.get("page")),
+            "page": page,
             "query": query,
             "selected_status": selected_status,
             "selected_format": selected_format,
             "status_choices": ExportStatus.choices,
             "format_choices": ExportFormat.choices,
         },
+    )
+
+
+def _export_download_available(request, export):
+    from governance.services.export_registry import module_enabled
+    from governance.services.exports import can_download_export
+
+    return (
+        export.available
+        and module_enabled(request, export.resource)
+        and can_download_export(export, request.user)
     )
 
 
@@ -445,11 +459,63 @@ def export_detail(request: HttpRequest, pk) -> HttpResponse:
     export = get_object_or_404(ExportRequest, pk=pk)
     if not can_open_export(request.user, export):
         raise PermissionDenied
-    return render(request, "management/export_detail.html", {"export": export})
+    return render(request, "management/export_detail.html", _export_context(request, export))
+
+
+def _export_context(request, export):
+    from governance.services.export_registry import can_export, module_enabled
+    from governance.services.exports import regeneration_scope
+
+    enabled = module_enabled(request, export.resource)
+    can_regenerate = enabled and can_export(request.user, export.resource)
+    scope_unavailable = False
+    if can_regenerate:
+        try:
+            regeneration_scope(export, request.user)
+        except ValidationError:
+            can_regenerate, scope_unavailable = False, True
+    return {
+        "export": export,
+        "can_download": _export_download_available(request, export),
+        "can_regenerate": can_regenerate,
+        "scope_unavailable": scope_unavailable,
+    }
 
 
 @login_required
-def export_download(request: HttpRequest, pk) -> HttpResponse:
+@require_POST
+def export_regenerate(request: HttpRequest, pk) -> HttpResponse:
+    from core.admission import AdmissionLimited, limited_response
+    from governance.services.exports import regenerate_export
+
+    if not _can_export_contracts(request.user):
+        raise PermissionDenied
+    export = get_object_or_404(ExportRequest, pk=pk)
+    if not can_open_export(request.user, export):
+        raise PermissionDenied
+    context = _export_context(request, export)
+    if context["scope_unavailable"]:
+        messages.error(
+            request,
+            gettext(
+                "The original scope is no longer available. Return to the resource list and choose an authorized scope."
+            ),
+        )
+        return redirect("management:export-detail", pk=pk)
+    if not context["can_regenerate"]:
+        raise PermissionDenied
+    try:
+        new_export, _ = regenerate_export(export, request.user)
+    except AdmissionLimited as exc:
+        return limited_response(request, exc, "management:export-list")
+    messages.success(
+        request, gettext("A new export was queued with the original filters and your current permissions.")
+    )
+    return redirect("management:export-detail", pk=new_export.pk)
+
+
+@login_required
+def export_download(request: HttpRequest, pk, *, recovery_page=True) -> HttpResponse:
     from governance.services.exports import can_download_export
 
     if not _can_export_contracts(request.user):
@@ -463,8 +529,10 @@ def export_download(request: HttpRequest, pk) -> HttpResponse:
         raise PermissionDenied
     if export.status != ExportStatus.READY:
         raise Http404
-    if export.expires_at and export.expires_at < timezone.now():
-        return HttpResponse(gettext("Export expired."), status=410)
+    if export.expired:
+        if not recovery_page:
+            return HttpResponse(gettext("Export expired."), status=410)
+        return render(request, "management/export_detail.html", _export_context(request, export), status=410)
     if not export.content:
         raise Http404
     if not can_download_export(export, request.user):

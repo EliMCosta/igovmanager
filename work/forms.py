@@ -609,6 +609,9 @@ class TaskForm(StyledModelForm):
                 pass  # Multiple deliveries require an explicit selection when submitting.
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
         self.fields["unit"].widget.attrs["data-searchable"] = "true"
+        self.fields["unit"].help_text = gettext(
+            "Choose the execution unit before the person responsible. The list updates to show people eligible for this unit and the assignment requirements."
+        )
         if actor:
             action = "update" if self.instance and not self.instance._state.adding else "create"
             action_capabilities = action_capability_candidates(CapabilityCode.TASKS_MANAGE, action)
@@ -645,6 +648,11 @@ class TaskForm(StyledModelForm):
             self.fields["assignee"].help_text = gettext(
                 "Lists the project team members who can work tasks in the execution unit."
             )
+        else:
+            self.fields["assignee"].help_text = gettext(
+                "Cannot find someone? Check the execution unit and assignment requirements."
+            )
+        self.fields["assignee"].widget.attrs["data-dependent-selection"] = "true"
         if self.instance._state.adding:
             # Refresh the picker when the unit or the requirements change (task edits lock the assignee).
             refresh = {
@@ -664,7 +672,7 @@ class TaskForm(StyledModelForm):
             self.layout_sections = (
                 {
                     "title": gettext_lazy("Task"),
-                    "fields": ("title", "description", "priority", "assignee", "project", "unit"),
+                    "fields": ("title", "description", "priority", "project", "unit", "assignee"),
                 },
                 {
                     "title": gettext_lazy("Hierarchy"),
@@ -720,7 +728,7 @@ class TaskForm(StyledModelForm):
             self.layout_sections = (
                 {
                     "title": gettext_lazy("Task"),
-                    "fields": ("title", "description", "assignee", "priority", "due_date"),
+                    "fields": ("title", "description", "unit", "assignee", "priority", "due_date"),
                 },
                 {
                     "title": gettext_lazy("Assignment requirements"),
@@ -731,7 +739,6 @@ class TaskForm(StyledModelForm):
                     "title": gettext_lazy("Additional details"),
                     "fields": (
                         "project",
-                        "unit",
                         "kind",
                         "structure_type",
                         "start_date",

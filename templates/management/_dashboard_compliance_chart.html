@@ -20,9 +20,9 @@
     </div>
   {% else %}
     <div class="dashboard-compliance-grid">
-      <div class="dashboard-coverage-ring" style="{{ chart.coverage_style }}" role="group" aria-label="{% blocktranslate with value0=chart.coverage %}Approved coverage of {{ value0 }} percent{% endblocktranslate %}">
+      {% if chart.evaluated != None and chart.total != None %}<div class="dashboard-coverage-ring" style="{{ chart.coverage_style }}" role="group" aria-label="{% blocktranslate with value0=chart.coverage %}Approved coverage of {{ value0 }} percent{% endblocktranslate %}">
         <span>{% module_link chart.coverage_url %}<a href="{% scope_link %}{{ chart.coverage_url }}{% endscope_link %}"><strong>{{ chart.coverage }}%</strong></a>{% endmodule_link %}<small>{% module_link chart.coverage_url %}<a href="{% scope_link %}{{ chart.coverage_url }}{% endscope_link %}" aria-label="{% blocktranslate count count=chart.evaluated %}View the {{ count }} assessed control{% plural %}View the {{ count }} assessed controls{% endblocktranslate %}">{{ chart.evaluated }}</a>{% endmodule_link %} {% translate "of" %} {% module_link chart.total_url %}<a href="{% scope_link %}{{ chart.total_url }}{% endscope_link %}" aria-label="{% blocktranslate count count=chart.total %}View the {{ count }} control{% plural %}View all {{ count }} controls{% endblocktranslate %}">{{ chart.total }}</a>{% endmodule_link %}</small></span>
-      </div>
+      </div>{% endif %}
       <div>
         <h3>{% translate "Latest approved results" %}</h3>
         <p class="ui-hint">{% translate "Approved coverage is the share of effective controls with a current approved assessment. An overdue reassessment or an active exception can exclude a result from coverage. Coverage is not the percentage of compliant controls." %}</p>

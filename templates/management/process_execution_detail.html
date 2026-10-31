@@ -14,6 +14,7 @@
     {% if source_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ source_url }}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open source record") %}</a>{% endif %}
   </div>
 </header>
+{% include "management/_journey_guide.html" %}
 {% include "management/_process_catalog_tabs.html" %}
 {% include "management/_process_monitoring_tabs.html" %}
 {% if execution.divergence %}

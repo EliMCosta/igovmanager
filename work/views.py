@@ -162,7 +162,7 @@ from .services import (
 )
 from .source_adapters import ProcessTokenAdapter
 from .task_templates import can_manage_templates, save_template
-from .task_workflow import transition_options
+from .task_workflow import completion_readiness, transition_options
 
 
 def _page(request: HttpRequest, records, *, per_page: int = PAGE_SIZE):
@@ -1204,6 +1204,10 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "task_structure_label": structure_label,
         "checklist_done": sum(item.completed for item in checklist_items),
         "checklist_total": len(checklist_items),
+        "checklist_pending": sum(not item.completed and not item.not_applicable for item in checklist_items),
+        "completion_gate": completion_readiness(request.user, task)
+        if not task.is_terminal and can_execute_task(request.user, task)
+        else None,
         "can_manage": can_manage_task(request.user, task),
         "can_assign": can_reassign_task(request.user, task),
         "can_cancel": can_manage_task(request.user, task, action="delete"),
@@ -1301,6 +1305,25 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
             )
             or can_manage_task(request.user, task)
         ),
+    }
+    if task.is_terminal:
+        next_label = task.get_status_display()
+    elif task.completion_managed_by_source:
+        next_label = gettext("Open at source")
+    elif context["can_claim"]:
+        next_label = gettext("Claim task")
+    elif context["completion_gate"] and not context["completion_gate"]["allowed"]:
+        next_label = gettext("Before finishing")
+    else:
+        next_label = gettext("Start/resume") if task.status == TaskStatus.TODO else gettext("Finish")
+    context["task_next_action"] = {
+        "action": next_label,
+        "action_url": source_url if task.completion_managed_by_source else "",
+        "can_act": task.is_terminal or context["can_execute"] or context["can_claim"],
+        "responsible": (task.assignee.get_full_name() or task.assignee.username)
+        if task.assignee_id and not task.is_terminal
+        else "",
+        "deadline": task.deadline if not task.is_terminal else None,
     }
     for attachment in task.attachments.all():
         attachment.can_remove = bool(

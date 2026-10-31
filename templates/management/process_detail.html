@@ -18,6 +18,7 @@
     {% if can_edit %}{% module_link "management:process-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-edit' process.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
+{% include "management/_journey_guide.html" %}
 <nav class="flex flex-wrap gap-4 mb-4" aria-label="{% translate "Process sections" %}">
   <a href="#overview">{% translate "Overview" %}</a><a href="#model">{% translate "Model" %}</a><a href="#versions">{% translate "Versions" %}</a><a href="#execution">{% translate "Execution" %}</a><a href="#monitoring">{% translate "Continuous monitoring" %}</a><a href="#improvement">{% translate "Improvement" %}</a><a href="#hierarchy">{% translate "Hierarchy" %}</a><a href="#alignment">{% translate "Alignment" %}</a><a href="#supporting-workflows">{% translate "Supporting iGovManager workflows (association)" %}</a>{% if reference_document %}<a href="#reference-documentation">{% translate "Workflow documentation" %}</a>{% endif %}<a href="#relationships">{% translate "Relationships" %}</a>
 </nav>

@@ -140,6 +140,7 @@ def test_new_personal_task_form_uses_short_layout_without_a_project(client, user
     assert {field.name for field in layout["sections"][0]["fields"]} == {
         "title",
         "description",
+        "unit",
         "assignee",
         "priority",
         "due_date",

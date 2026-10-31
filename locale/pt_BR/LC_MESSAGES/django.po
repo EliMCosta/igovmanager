@@ -73794,3 +73794,466 @@ msgid "%(total)s effective control"
 msgid_plural "%(total)s effective controls"
 msgstr[0] "%(total)s controle efetivo"
 msgstr[1] "%(total)s controles efetivos"
+
+# Workflow guidance and availability feedback.
+
+msgid "Receive, perform and follow work"
+msgstr "Receber, executar e acompanhar o trabalho"
+
+msgid "Use your tasks for execution, followed tasks for observation and managed tasks for coordination."
+msgstr "Use suas tarefas para executar, as acompanhadas para observar e as gerenciadas para coordenar."
+
+msgid "Open the task and check its owner, source, unit and due date."
+msgstr "Abra a tarefa e confira responsável, origem, unidade e prazo."
+
+msgid "Resolve the displayed prerequisites, checklist and required fields before finishing."
+msgstr "Resolva os pré-requisitos, o checklist e os campos obrigatórios antes de concluir."
+
+msgid "If another person must act, follow the source record and its next responsible person."
+msgstr "Se outra pessoa precisar agir, acompanhe o registro de origem e o próximo responsável."
+
+msgid "Find the right plan and revision"
+msgstr "Encontrar o plano e a revisão corretos"
+
+msgid "The cycle organizes planning. The plan holds its content; each revision has its own approval history."
+msgstr "O ciclo organiza o planejamento. O plano contém seu conteúdo; cada revisão possui seu próprio histórico de aprovação."
+
+msgid "Choose the approved version to consult commitments, or the draft to prepare changes."
+msgstr "Escolha a versão aprovada para consultar compromissos ou a minuta para preparar alterações."
+
+msgid "Follow preparation, diagnosis, needs, plan and monitoring in the selected revision."
+msgstr "Percorra preparação, diagnóstico, necessidades, plano e acompanhamento na revisão selecionada."
+
+msgid "Resolve the pending items before submitting. Approval makes the new revision current."
+msgstr "Resolva as pendências antes de submeter. A aprovação torna a nova revisão vigente."
+
+msgid "A version of plan content. A draft does not replace approved commitments until approval."
+msgstr "Uma versão do conteúdo do plano. A minuta só substitui os compromissos aprovados depois da aprovação."
+
+msgid "Prepare and follow institutional decisions"
+msgstr "Preparar e acompanhar decisões institucionais"
+
+msgid "Guiding documents define direction; decisions and supervision record institutional responsibilities."
+msgstr "Os documentos direcionadores definem a direção; decisões e supervisão registram responsabilidades institucionais."
+
+msgid "Consult the current direction and the body responsible for the subject."
+msgstr "Consulte a orientação vigente e a instância responsável pelo assunto."
+
+msgid "Prepare the document or proposal with its evidence and required participants."
+msgstr "Prepare o documento ou a proposta com suas evidências e os participantes necessários."
+
+msgid "Follow the responsible decision maker and the recorded outcome; keep previous versions as history."
+msgstr "Acompanhe quem decide e o resultado registrado; preserve as versões anteriores no histórico."
+
+msgid "Assess, treat and follow risks"
+msgstr "Avaliar, tratar e acompanhar riscos"
+
+msgid "Technical assessment, treatment execution and institutional acceptance are separate steps."
+msgstr "Avaliação técnica, execução do tratamento e aceite institucional são etapas distintas."
+
+msgid "Identify the event, cause, impact and responsible person before choosing treatment."
+msgstr "Identifique evento, causa, impacto e responsável antes de escolher o tratamento."
+
+msgid "Check the next action and obtain any required external decision before executing treatment."
+msgstr "Confira a próxima ação e obtenha a decisão externa exigida antes de executar o tratamento."
+
+msgid "Record evidence and reassess residual exposure. A protocol alone is not an acceptance decision."
+msgstr "Registre evidências e reavalie a exposição residual. Um protocolo, por si só, não é uma decisão de aceite."
+
+msgid "Prepare controls and assess compliance"
+msgstr "Preparar controles e avaliar a conformidade"
+
+msgid "Prepare the program and baseline first; campaigns distribute assessments to executors and reviewers."
+msgstr "Prepare primeiro o programa e a linha de base; as campanhas distribuem avaliações a executores e revisores."
+
+msgid "Select the program, control baseline and assessment period."
+msgstr "Selecione o programa, a linha de base de controles e o período da avaliação."
+
+msgid "Record the technical result, test and evidence, then submit to the assigned reviewer."
+msgstr "Registre resultado técnico, teste e evidência; depois submeta ao revisor designado."
+
+msgid "Resolve returns and track findings, exceptions or risk treatment through their own records."
+msgstr "Resolva as devoluções e acompanhe achados, exceções ou tratamento de riscos em seus próprios registros."
+
+msgid "The approved set of controls and procedures used as the reference for assessments."
+msgstr "O conjunto aprovado de controles e procedimentos usado como referência para as avaliações."
+
+msgid "An organized assessment round with scope, dates and responsible people."
+msgstr "Uma rodada organizada de avaliações com escopo, datas e responsáveis."
+
+msgid "Follow contractual delivery and acceptance"
+msgstr "Acompanhar a entrega e o aceite contratual"
+
+msgid "The contract identifies the agreement; instruments change its terms; obligations describe what must be delivered."
+msgstr "O contrato identifica o acordo; os instrumentos alteram suas condições; as obrigações descrevem o que deve ser entregue."
+
+msgid "Check the contract, current instruments, obligations and responsible people."
+msgstr "Confira o contrato, os instrumentos vigentes, as obrigações e os responsáveis."
+
+msgid "Record execution monitoring or measurement for the relevant delivery and period."
+msgstr "Registre o acompanhamento da execução ou a medição da entrega e do período correspondentes."
+
+msgid "Send for independent review or acceptance. Record financial events separately with the authorized finance role."
+msgstr "Encaminhe para revisão independente ou aceite. Registre eventos financeiros separadamente com a função financeira autorizada."
+
+msgid "A formal contractual document that establishes or changes terms, dates or values."
+msgstr "Documento contratual formal que estabelece ou altera condições, datas ou valores."
+
+msgid "The record of delivered quantities or results used to verify contractual execution."
+msgstr "Registro de quantidades ou resultados entregues, usado para verificar a execução contratual."
+
+msgid "Follow spending from appropriation to payment"
+msgstr "Acompanhar a despesa da dotação ao pagamento"
+
+msgid "Budget planning, financial execution and payment require their respective permissions."
+msgstr "Planejamento orçamentário, execução financeira e pagamento exigem suas respectivas permissões."
+
+msgid "Check the fiscal year, appropriation, available credit and any linked plan budget item."
+msgstr "Confira exercício, dotação, crédito disponível e eventual item orçamentário vinculado ao plano."
+
+msgid "Open the contract for its financial entries; use standalone entries for expenses without a contract."
+msgstr "Abra o contrato para seus lançamentos financeiros; use lançamentos avulsos para despesas sem contrato."
+
+msgid "Follow commitment, recognized obligation and payment in order. Correct records through the supported reversal flow."
+msgstr "Acompanhe empenho, liquidação e pagamento em sequência. Corrija registros pelo fluxo de estorno disponível."
+
+msgid "Choose the project view for your work"
+msgstr "Escolher a visão do projeto para seu trabalho"
+
+msgid "The project approach determines the available views; changing views does not change that approach."
+msgstr "A abordagem do projeto determina as visões disponíveis; alternar visões não muda essa abordagem."
+
+msgid "Use the overview for goals and responsibilities, and the task list or board for daily execution."
+msgstr "Use a visão geral para objetivos e responsabilidades e a lista ou o quadro de tarefas para a execução diária."
+
+msgid "Use Gantt for dates and dependencies, or backlog and sprints for iterative planning."
+msgstr "Use o Gantt para datas e dependências ou o backlog e as sprints para o planejamento iterativo."
+
+msgid "Review the impact before applying changes. Team, workflow rules and history remain in project management."
+msgstr "Revise o impacto antes de aplicar alterações. Equipe, regras do fluxo e histórico permanecem na gestão do projeto."
+
+msgid "Understand services and their dependencies"
+msgstr "Compreender serviços e suas dependências"
+
+msgid "Catalog records describe elements; architecture and topology explain relationships and impact."
+msgstr "Os catálogos descrevem os elementos; arquitetura e topologia explicam relações e impacto."
+
+msgid "Open the element to check its owner, unit, lifecycle and related records."
+msgstr "Abra o elemento para conferir responsável, unidade, ciclo de vida e registros relacionados."
+
+msgid "Use the diagram for relationships and the inventory or matrix for a textual view."
+msgstr "Use o diagrama para relações e o inventário ou a matriz para uma visão textual."
+
+msgid "Check both endpoints and the impact before changing a dependency."
+msgstr "Confira as duas extremidades e o impacto antes de alterar uma dependência."
+
+msgid "Distinguish process design from execution"
+msgstr "Distinguir desenho e execução de processos"
+
+msgid "A process defines the flow; an instance records an execution; a routine creates recurring occurrences."
+msgstr "O processo define o fluxo; a instância registra uma execução; a rotina gera ocorrências recorrentes."
+
+msgid "Consult the process, required input and roles before starting an execution."
+msgstr "Consulte o processo, as entradas exigidas e as funções antes de iniciar uma execução."
+
+msgid "Open the instance or occurrence to find its current step and responsible person."
+msgstr "Abra a instância ou a ocorrência para encontrar a etapa atual e o responsável."
+
+msgid "Perform the task at its source when completion is controlled by the process."
+msgstr "Execute a tarefa na origem quando sua conclusão for controlada pelo processo."
+
+msgid "Prepare, approve and execute operational work"
+msgstr "Preparar, aprovar e executar o trabalho operacional"
+
+msgid "Service results, changes, continuity exercises and releases keep their own approval and execution records."
+msgstr "Resultados de serviços, mudanças, exercícios de continuidade e liberações mantêm seus próprios registros de aprovação e execução."
+
+msgid "Check the affected service, dependencies, evidence and execution prerequisites."
+msgstr "Confira o serviço afetado, as dependências, as evidências e os pré-requisitos de execução."
+
+msgid "Prepare the record and follow the assigned approval before execution."
+msgstr "Prepare o registro e acompanhe a aprovação designada antes da execução."
+
+msgid "Record the actual result, then follow monitoring, recovery or closure at the source."
+msgstr "Registre o resultado real e acompanhe monitoramento, recuperação ou encerramento na origem."
+
+msgid "Take approved content to the public portal"
+msgstr "Levar conteúdo aprovado ao portal público"
+
+msgid "The internal source, editorial draft and public version are distinct records."
+msgstr "A origem interna, a minuta editorial e a versão pública são registros distintos."
+
+msgid "Correct the source with the responsible team, then prepare or refresh its editorial draft."
+msgstr "Corrija a origem com a equipe responsável; depois prepare ou atualize sua minuta editorial."
+
+msgid "Check the public preview and send it for independent review; resolve any return before resubmitting."
+msgstr "Confira a prévia pública e envie para revisão independente; resolva devoluções antes de reenviar."
+
+msgid "After approval, open the public version. Earlier publications remain in history."
+msgstr "Após a aprovação, abra a versão pública. As publicações anteriores permanecem no histórico."
+
+msgid "Import records or obtain a usable report"
+msgstr "Importar registros ou obter um relatório utilizável"
+
+msgid "A queued request is not a completed file. Follow processing through to its final result."
+msgstr "Uma solicitação na fila ainda não é um arquivo concluído. Acompanhe o processamento até o resultado final."
+
+msgid "For imports, use the template and resolve validation errors before confirmation."
+msgstr "Nas importações, use o modelo e resolva erros de validação antes da confirmação."
+
+msgid "For exports, choose the resource filters, scope and format, then follow the queued request."
+msgstr "Nas exportações, escolha filtros, escopo e formato e acompanhe a solicitação na fila."
+
+msgid "Download when available. If the file expires, generate another with current permissions."
+msgstr "Baixe quando estiver disponível. Se o arquivo vencer, gere outro com as permissões atuais."
+
+msgid "Configure access and application dependencies"
+msgstr "Configurar acessos e dependências da aplicação"
+
+msgid "Modules control availability; roles define actions; unit assignments limit their scope."
+msgstr "Módulos controlam a disponibilidade; papéis definem ações; atribuições por unidade limitam seu escopo."
+
+msgid "Choose the configuration objective: modules, people, roles, units, calendar or integrations."
+msgstr "Escolha o objetivo da configuração: módulos, pessoas, papéis, unidades, calendário ou integrações."
+
+msgid "Check the current assignment and segregation rules before changing access."
+msgstr "Confira a atribuição atual e as regras de segregação antes de alterar acessos."
+
+msgid "Verify the result with the affected profile. Keep integration credentials in their protected settings."
+msgstr "Verifique o resultado com o perfil afetado. Mantenha credenciais de integração nas configurações protegidas."
+
+msgid "My work and pending items"
+msgstr "Meu trabalho e pendências"
+
+msgid "Perform tasks; finish checklist; follow work; waiting for another person"
+msgstr "Executar tarefas; concluir checklist; acompanhar trabalho; aguardar outra pessoa"
+
+msgid "Approved plans and drafts"
+msgstr "Planos aprovados e minutas"
+
+msgid "Find revision; prepare IT plan; PDTI; monitor commitments"
+msgstr "Encontrar revisão; preparar plano de TI; PDTI; acompanhar compromissos"
+
+msgid "Decisions and responsible bodies"
+msgstr "Decisões e instâncias responsáveis"
+
+msgid "Prepare proposal; follow deliberation; supervision"
+msgstr "Preparar proposta; acompanhar deliberação; supervisão"
+
+msgid "Risk assessment and treatment"
+msgstr "Avaliação e tratamento de riscos"
+
+msgid "Treat risk; obtain external decision; residual exposure"
+msgstr "Tratar risco; obter decisão externa; exposição residual"
+
+msgid "Assessments and independent review"
+msgstr "Avaliações e revisão independente"
+
+msgid "Execute assessment; review evidence; correct return"
+msgstr "Executar avaliação; revisar evidência; corrigir devolução"
+
+msgid "Programs, baselines and campaigns"
+msgstr "Programas, linhas de base e campanhas"
+
+msgid "Prepare compliance; select controls; distribute assessments"
+msgstr "Preparar conformidade; selecionar controles; distribuir avaliações"
+
+msgid "Deliveries, contracts and acceptance"
+msgstr "Entregas, contratos e aceite"
+
+msgid "Record delivery; measure execution; accept work; renew contract"
+msgstr "Registrar entrega; medir execução; aceitar trabalho; renovar contrato"
+
+msgid "Budget and financial execution"
+msgstr "Orçamento e execução financeira"
+
+msgid "Appropriation; commitment; recognized obligation; payment; reversal"
+msgstr "Dotação; empenho; liquidação; pagamento; estorno"
+
+msgid "Projects, schedule and team"
+msgstr "Projetos, cronograma e equipe"
+
+msgid "Gantt; Scrum; backlog; sprint; project tasks; dependencies"
+msgstr "Gantt; Scrum; backlog; sprint; tarefas do projeto; dependências"
+
+msgid "Processes and executions"
+msgstr "Processos e execuções"
+
+msgid "BPMN; process instance; routine; recurring occurrence"
+msgstr "BPMN; instância de processo; rotina; ocorrência recorrente"
+
+msgid "Dependencies and impact"
+msgstr "Dependências e impacto"
+
+msgid "Service graph; architecture; textual inventory; matrix"
+msgstr "Grafo de serviços; arquitetura; inventário textual; matriz"
+
+msgid "Changes and execution prerequisites"
+msgstr "Mudanças e pré-requisitos de execução"
+
+msgid "Approve change; assess impact; execute change"
+msgstr "Aprovar mudança; avaliar impacto; executar mudança"
+
+msgid "Recovery plan; exercise; recovery evidence"
+msgstr "Plano de recuperação; exercício; evidência de recuperação"
+
+msgid "Releases and deployment records"
+msgstr "Liberações e registros de implantação"
+
+msgid "Prepare release; approval; execution; prerequisites"
+msgstr "Preparar liberação; aprovação; execução; pré-requisitos"
+
+msgid "Editorial review and public content"
+msgstr "Revisão editorial e conteúdo público"
+
+msgid "Prepare publication; update draft; correct source; publish on portal"
+msgstr "Preparar publicação; atualizar minuta; corrigir origem; publicar no portal"
+
+msgid "Reports and generated files"
+msgstr "Relatórios e arquivos gerados"
+
+msgid "Download report; export CSV; PDF; XLSX; expired file"
+msgstr "Baixar relatório; exportar CSV; PDF; XLSX; arquivo vencido"
+
+msgid "Processing and failures"
+msgstr "Processamento e falhas"
+
+msgid "Queued; processing; retry job; completed; failed"
+msgstr "Na fila; processando; repetir job; concluído; falhou"
+
+msgid "People, access and configuration"
+msgstr "Pessoas, acessos e configurações"
+
+msgid "Modules; permissions; roles; units; integrations; calendar"
+msgstr "Módulos; permissões; papéis; unidades; integrações; calendário"
+
+msgid "iGovManager"
+msgstr "iGovManager"
+
+msgid "The original scope is no longer available. Return to the resource list and choose an authorized scope."
+msgstr "O escopo original não está mais disponível. Volte à lista do recurso e escolha um escopo autorizado."
+
+msgid "A new export was queued with the original filters and your current permissions."
+msgstr "Uma nova exportação entrou na fila com os filtros originais e suas permissões atuais."
+
+msgid "File attached"
+msgstr "Arquivo anexado"
+
+msgid "This field is required."
+msgstr "Este campo é obrigatório."
+
+msgid "Select a valid choice. That choice is not one of the available choices."
+msgstr "Selecione uma opção válida. Essa opção não está entre as opções disponíveis."
+
+msgid "Select a valid choice. %(value)s is not one of the available choices."
+msgstr "Selecione uma opção válida. %(value)s não está entre as opções disponíveis."
+
+msgid "Planning authorization is pending."
+msgstr "A autorização do planejamento está pendente."
+
+msgid "File unavailable"
+msgstr "Arquivo indisponível"
+
+msgid "A conciliation decision is already pending for this mapping."
+msgstr "Já existe uma decisão de conciliação pendente para este mapeamento."
+
+msgid "The conciliation attempt expired; its result must be read back by the current worker."
+msgstr "A tentativa de conciliação expirou; o worker atual precisa reler seu resultado."
+
+msgid "This mapping is already being reconciled."
+msgstr "Este mapeamento já está sendo conciliado."
+
+msgid "The conciliation decision is no longer current."
+msgstr "A decisão de conciliação não está mais vigente."
+
+msgid "The source or connection changed. Review the versions and choose again."
+msgstr "A origem ou a conexão mudou. Revise as versões e escolha novamente."
+
+msgid "The dispatch session was lost. Retry the conciliation readback."
+msgstr "A sessão de envio foi perdida. Repita a releitura da conciliação."
+
+msgid "The mapping changed during conciliation. Review its state."
+msgstr "O mapeamento mudou durante a conciliação. Revise seu estado."
+
+msgid "The connection changed during conciliation. Review the decision."
+msgstr "A conexão mudou durante a conciliação. Revise a decisão."
+
+msgid "The local record changed during conciliation. Review the versions and choose again."
+msgstr "O registro local mudou durante a conciliação. Revise as versões e escolha novamente."
+
+msgid "GLPI readback differs from the chosen version. Review the conflict before sending again."
+msgstr "A releitura do GLPI difere da versão escolhida. Revise o conflito antes de enviar novamente."
+
+msgid "How to proceed"
+msgstr "Como prosseguir"
+
+msgid "Open the step-by-step guide"
+msgstr "Abrir o roteiro passo a passo"
+
+msgid "What do you need to do?"
+msgstr "O que você precisa fazer?"
+
+msgid "Open a subject to see the records and actions available to your profile."
+msgstr "Abra um assunto para ver os registros e as ações disponíveis ao seu perfil."
+
+msgid "The request history is preserved. Generate a new file to obtain current data with the same filters."
+msgstr "O histórico da solicitação foi preservado. Gere um novo arquivo para obter dados atuais com os mesmos filtros."
+
+msgid "Your current permissions do not allow downloading this file."
+msgstr "Suas permissões atuais não permitem baixar este arquivo."
+
+msgid "Generate a new file"
+msgstr "Gerar novo arquivo"
+
+msgid "Uses the original filters and rechecks access to the selected units."
+msgstr "Usa os filtros originais e verifica novamente o acesso às unidades selecionadas."
+
+msgid "Back to exports"
+msgstr "Voltar às exportações"
+
+msgid "Provisional"
+msgstr "Provisório"
+
+msgid "The source record requires separate access. If its content needs correction, ask the responsible team to update it; then refresh the draft before sending it for review."
+msgstr "O registro de origem exige acesso separado. Se o conteúdo precisar de correção, solicite a atualização à equipe responsável; depois atualize a minuta antes de enviá-la para revisão."
+
+msgid "Publication path: update the source record, prepare or refresh the draft, send for independent review, then publish the approved content."
+msgstr "Caminho da publicação: atualize a origem, prepare ou atualize a minuta, envie para revisão independente e publique o conteúdo aprovado."
+
+msgid "Before finishing"
+msgstr "Antes de concluir"
+
+msgid "Resolve %(pending)s pending checklist item"
+msgid_plural "Resolve %(pending)s pending checklist items"
+msgstr[0] "Resolver %(pending)s item pendente do checklist"
+msgstr[1] "Resolver %(pending)s itens pendentes do checklist"
+
+msgid "Review required fields"
+msgstr "Revisar campos obrigatórios"
+
+msgid "Improvement started"
+msgstr "Melhoria iniciada"
+
+msgid "IT strategy"
+msgstr "Estratégia de TI"
+
+msgid "Change %(change)s is approved: adding this stage changes its authorized scope"
+msgstr "A mudança %(change)s está aprovada: adicionar esta etapa altera seu escopo autorizado"
+
+msgid "Choose the execution unit before the person responsible. The list updates to show people eligible for this unit and the assignment requirements."
+msgstr "Escolha a unidade de execução antes do responsável. A lista é atualizada com as pessoas elegíveis para essa unidade e os requisitos de atribuição."
+
+msgid "Cannot find someone? Check the execution unit and assignment requirements."
+msgstr "Não encontrou alguém? Confira a unidade de execução e os requisitos de atribuição."
+
+msgid "Proposed dependencies"
+msgstr "Dependências propostas"
+
+msgid "The previous selection is no longer eligible. Choose a person from the updated list."
+msgstr "A seleção anterior não é mais elegível. Escolha uma pessoa na lista atualizada."
+
+#. Expiry of a generated export file, independent of job status.
+#: governance/transfer_models.py
+msgctxt "export availability"
+msgid "Expired"
+msgstr "Expirada"

@@ -263,6 +263,25 @@ def _local_transition_options(actor, task):
     return result
 
 
+def completion_readiness(actor, task):
+    """Preview the real completion validator without saving or asking for future form input."""
+    import copy
+
+    from .services import prepare_task_transition
+
+    try:
+        # The confirmation form collects the note; all existing workflow gates still run.
+        prepare_task_transition(
+            actor=actor, task=copy.copy(task), action="done", justification="-", lock=False
+        )
+    except (ValidationError, PermissionDenied) as exc:
+        return {
+            "allowed": False,
+            "reason": " ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc),
+        }
+    return {"allowed": True, "reason": ""}
+
+
 def transition_options(actor, task, grouped=None, dependencies=None, *, facts=None):
     from .models import TaskStatus
 

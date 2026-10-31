@@ -3675,6 +3675,12 @@ urlpatterns = [
         parents=((gettext_lazy("Exports"), "management:export-list"),),
     ),
     nav_path(
+        "operation/exports/<uuid:pk>/regenerate/",
+        operations.export_regenerate,
+        name="export-regenerate",
+        item="exports",
+    ),
+    nav_path(
         "operation/exports/<uuid:pk>/download/",
         operations.export_download,
         name="export-download",

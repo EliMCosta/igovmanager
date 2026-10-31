@@ -22,6 +22,7 @@ from .unit_scope import analysis_context, management_unit_options, scope_url, un
 
 
 def navigation_context(request):
+    from core.journeys import guidance, shortcuts
     from core.module_access import availability_for_request
 
     if not request.user.is_authenticated:
@@ -156,6 +157,13 @@ def navigation_context(request):
                 else "location",
             },
         )
+    palette_destinations = command_palette_destinations(
+        sidebar_sections,
+        show_settings=show_settings_navigation and not settings_first,
+        pinned=sidebar_pinned,
+        allows=allows,
+        availability=availability,
+    )
     return {
         "current_roles": current_roles,
         "global_roles": list(global_assigned_roles),
@@ -170,6 +178,13 @@ def navigation_context(request):
         "show_settings_navigation": show_settings_navigation,
         "settings_first_navigation": settings_first,
         "management_navigation": management_navigation,
+        "journey_guidance": guidance(management_navigation),
+        "journey_shortcuts": SimpleLazyObject(
+            lambda: shortcuts(
+                destinations=palette_destinations,
+                section=None if management_navigation["item"] == "help" else management_navigation["section"],
+            )
+        ),
         "show_compliance_navigation": compliance_access and availability.enabled("compliance"),
         "management_sidebar": sidebar_sections,
         "management_pinned": sidebar_pinned,
@@ -178,13 +193,7 @@ def navigation_context(request):
         ),
         "command_palette_entries": _scope_palette(
             request,
-            command_palette_destinations(
-                sidebar_sections,
-                show_settings=show_settings_navigation and not settings_first,
-                pinned=sidebar_pinned,
-                allows=allows,
-                availability=availability,
-            ),
+            palette_destinations,
         ),
         "unread_notifications": Notification.objects.filter(recipient=request.user, read_at=None).count(),
         "analysis": SimpleLazyObject(lambda: analysis_context(request, assignment_rows)),

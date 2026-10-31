@@ -39,7 +39,15 @@ from core.models import (
     UserIdentity,
     UserIdentitySource,
 )
-from governance.models import Contract, ImportBatch, ImportRowStatus, ImportStatus, PlanningCycle
+from governance.models import (
+    Contract,
+    ImportBatch,
+    ImportRowStatus,
+    ImportStatus,
+    PlanningCycle,
+    RiskPolicy,
+    RiskPolicyState,
+)
 from governance.services.imports import confirm_import, stage_csv
 from tests.support.acceptance import _bootstrap_units_and_role_admin, require_acceptance_mode
 from tests.support.testbed_data._shared import (
@@ -478,6 +486,12 @@ def load_demo(*, contracts_path=None):
             Contract.objects.exists()
             or PlanningCycle.objects.exists()
             or get_user_model().objects.filter(username__in=[p[0] for p in PERSONAS]).exists()
+            or RiskPolicy.objects.exclude(
+                version=1,
+                state=RiskPolicyState.APPROVED,
+                created_by__isnull=True,
+                approved_by__isnull=True,
+            ).exists()
         ):
             raise CommandError(
                 "Existing data has no demo completion marker. Back up and rebuild only the testbed database and media; never delete the acceptance volumes or certificates."

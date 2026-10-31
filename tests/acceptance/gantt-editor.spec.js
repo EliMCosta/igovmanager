@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const AxeBuilder = require("@axe-core/playwright").default;
 const { loadActionUI, loadTranslations } = require("./helpers");
 
 test.beforeEach(async ({ page }) => loadTranslations(page));
@@ -308,10 +309,11 @@ for (const scale of ["Day", "Week", "Month"]) {
     await page.keyboard.down("Control");
     await port(page, "first", "F").click();
     await port(page, "fixed", "S").click(); await port(page, "milestone", "S").click();
-    await expect(page.locator(".gantt-provisional-links .gantt-typed-line[aria-label]")).toHaveCount(4);
+    await expect(page.locator(".gantt-provisional-links .gantt-dependency-link")).toHaveCount(4);
+    await expect(page.locator('[data-gantt-dependency-list="preview"] li')).toHaveCount(4);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await port(page, "milestone", "S").click();
-    await expect(page.locator(".gantt-provisional-links .gantt-typed-line[aria-label]")).toHaveCount(2);
+    await expect(page.locator(".gantt-provisional-links .gantt-dependency-link")).toHaveCount(2);
     await port(page, "milestone", "S").click();
     await page.keyboard.up("Control");
     await expect(page.locator(".gantt-dependency-target")).toHaveCount(4);
@@ -338,6 +340,13 @@ test("four dependency types, duplicates, and cycles preserve valid targets", asy
   }
   await expect(page.locator(".gantt-dependency-target")).toHaveCount(4);
   for (const type of ["FS", "SS", "FF", "SF"]) await expect(page.locator(`.gantt-dependency-target[aria-label*="· ${type} ·"]`)).toHaveCount(1);
+  await expect(page.locator('.gantt-typed-line[aria-label]')).toHaveCount(0);
+  const textual = page.locator('[data-gantt-dependency-list="saved"]');
+  await textual.locator('summary').click();
+  await expect(textual.locator('li')).toHaveCount(4);
+  for (const type of ["FS", "SS", "FF", "SF"]) await expect(textual).toContainText(`· ${type} ·`);
+  const accessibility = await new AxeBuilder({ page }).include('.project-timeline').withRules(['aria-prohibited-attr']).analyze();
+  expect(accessibility.violations).toEqual([]);
   await page.keyboard.down("Control"); await port(page, "first", "F").click();
   await port(page, "first", "S").click(); await port(page, "second", "S").click();
   await expect(page.locator("[data-gantt-editor-message]")).toContainText("2 ignored");
@@ -353,7 +362,10 @@ test("groups, permissions, external sources, and scrolling during gestures", asy
   data.tasks.find(task => task.id === "fixed").capabilities.dependencies = false;
   data.tasks.find(task => task.id === "milestone").source_managed = true;
   await setup(page, data);
-  await select(page, "stage"); await ctrlBar(page, "first");
+  // Select from the list so the locate button's smooth scroll cannot move the next click target.
+  await page.locator('[data-gantt-row="stage"] .gantt-editor-title').click();
+  await ctrlBar(page, "first");
+  await expect(page.locator(".bar-wrapper.is-selected")).toHaveCount(2);
   await page.keyboard.down("Control"); await port(page, "first", "F").click();
   await expect(page.locator("[data-gantt-editor-message]")).toContainText("Uncheck the parent tasks: Planning");
   await page.keyboard.up("Control");
@@ -421,7 +433,7 @@ test("rapid Ctrl-clicks do not open panels", async ({ page }) => {
   await port(page, "first", "F").click();
   await port(page, "second", "S").dblclick();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator(".gantt-provisional-links .gantt-typed-line[aria-label]")).toHaveCount(0);
+  await expect(page.locator(".gantt-provisional-links .gantt-dependency-link")).toHaveCount(0);
   await page.keyboard.up("Control");
   await expect(page.locator(".gantt-dependency-target")).toHaveCount(0);
 });
@@ -432,7 +444,7 @@ test("clicking rejects a target that creates a cycle through another project", a
   await port(page, "first", "F").click(); await port(page, "milestone", "S").click();
   await port(page, "second", "S").click();
   await expect(page.locator("[data-gantt-editor-message]")).toContainText("cycle");
-  await expect(page.locator(".gantt-provisional-links .gantt-typed-line[aria-label]")).toHaveCount(1);
+  await expect(page.locator(".gantt-provisional-links .gantt-dependency-link")).toHaveCount(1);
   await page.keyboard.up("Control");
   await expect(page.locator(".gantt-dependency-target")).toHaveCount(1);
 });

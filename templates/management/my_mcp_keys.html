@@ -8,6 +8,7 @@
     <p class="page-header-description">{% translate "Connect AI assistants such as Claude, Cursor or VS Code to iGovManager. A key acts with your permissions: whatever you cannot see or do, the assistant cannot either." %}</p>
   </div>
 </header>
+{% include "management/_journey_guide.html" %}
 
 {% if not mcp_enabled %}
 <div class="ui-alert ui-alert-info mb-4" role="status">{% translate "MCP access is turned off for the organization. Ask an administrator to enable it in Settings, API and MCP access. Existing keys do not work while it is off." %}</div>

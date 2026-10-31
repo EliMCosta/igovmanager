@@ -353,7 +353,7 @@ class ExportViewSet(viewsets.ReadOnlyModelViewSet):
         """The file, through the page's own download: the same checks, expiry and download record."""
         from governance.management_views.operations import export_download
 
-        return export_download(request._request, pk)
+        return export_download(request._request, pk, recovery_page=False)
 
 
 class InstitutionalPageSerializer(serializers.ModelSerializer):

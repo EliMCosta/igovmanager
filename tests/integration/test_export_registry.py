@@ -41,6 +41,27 @@ def test_task_export_download_rechecks_current_visibility(unit, other_unit, user
     assert not can_download_export(export, manager)
 
 
+def test_export_list_and_detail_stop_offering_a_download_after_visibility_is_lost(
+    client, unit, other_unit, user_factory
+):
+    manager, _elsewhere, mine, _theirs = _tasks(unit, other_unit, user_factory)
+    export = generate_export(request_export(actor=manager, format=ExportFormat.CSV, resource="TASKS")[0])
+    download = reverse("management:export-download", args=[export.pk])
+    client.force_login(manager)
+    assert download in client.get(reverse("management:export-list")).text
+    Task.objects.filter(pk=mine.pk).update(unit=other_unit)
+
+    assert export.available
+    assert not can_download_export(export, manager)
+    listing = client.get(reverse("management:export-list"))
+    detail = client.get(reverse("management:export-detail", args=[export.pk]))
+    assert listing.status_code == detail.status_code == 200
+    assert download not in listing.text
+    assert download not in detail.text
+    assert "Your current permissions do not allow downloading this file." in detail.text
+    assert client.get(download).status_code == 403
+
+
 def test_export_create_view_accepts_a_resource(client, unit, other_unit, user_factory):
     manager, *_ = _tasks(unit, other_unit, user_factory)
     client.force_login(manager)
@@ -358,7 +379,10 @@ def test_the_daily_job_clears_the_file_of_an_expired_export_and_keeps_its_record
     assert expired.content is None and not expired.available
     client.force_login(manager)
     gone = client.get(reverse("management:export-download", args=[expired.pk]))
-    assert (gone.status_code, gone.content.decode()) == (410, "Export expired.")
+    assert gone.status_code == 410
+    assert "Export expired." in gone.content.decode()
+    assert "Generate a new file" in gone.content.decode()
+    assert f'href="{reverse("management:export-download", args=[expired.pk])}"' not in gone.content.decode()
     assert expired.filename and expired.parameters["exported_ids"]
     assert live.content and live.available
     assert handlers["export.purge"]({}) == {"exports": 0}

@@ -21,11 +21,14 @@
     {% if export.parameters.excluded_count %}
     <p class="analysis-note">{% blocktranslate with count=export.parameters.excluded_count %}{{ count }} readable records were excluded because export permission is required for each unit.{% endblocktranslate %}</p>
     {% endif %}
-    <p><span class="ui-badge ui-tone-{{ export.status|status_class }}">{{ export.get_status_display }}</span></p>
-    {% if export.status == 'READY' %}
+    <p><span class="ui-badge ui-tone-{% if export.expired %}warning{% else %}{{ export.status|status_class }}{% endif %}">{{ export.availability_label }}</span></p>
+    {% if export.expired or export.status == 'READY' and not export.available %}
+      <h2>{% if export.expired %}{% translate "Export expired." %}{% else %}{% translate "File unavailable" %}{% endif %}</h2>
+      <p>{% translate "The request history is preserved. Generate a new file to obtain current data with the same filters." %}</p>
+    {% elif export.available %}
       <h2>{% translate "File ready" %}</h2>
       <p>{{ export.filename }} {% translate "· available up to" %} {{ export.expires_at|date:"SHORT_DATETIME_FORMAT" }}</p>
-      {% module_link "management:export-download" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:export-download' export.pk %}{% endscope_link %}" title="{% translate "Download file" %}" aria-label="{% translate "Download file" %}">{% include "_action_icon.html" with name="download" label=_("Download file") %}</a>{% endmodule_link %}
+      {% if can_download %}{% module_link "management:export-download" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:export-download' export.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="download" label=_("Download file") %}</a>{% endmodule_link %}{% else %}<p class="ui-hint">{% translate "Your current permissions do not allow downloading this file." %}</p>{% endif %}
     {% elif export.status == 'FAILED' %}
     <div data-error-message class="ui-alert ui-alert-danger">{{ export.error }}</div>
     {% elif export.status == 'PENDING' %}
@@ -38,6 +41,11 @@
       <span>{% translate "The worker is generating the file without blocking its navigation." %}</span>
     </div>
     {% endif %}
+    {% if export.status != 'PENDING' and export.status != 'PROCESSING' %}
+      {% if can_regenerate %}{% module_link "management:export-regenerate" hide %}<form class="mt-4" method="post" action="{% url 'management:export-regenerate' export.pk %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-secondary">{% translate "Generate a new file" %}</button><p class="ui-hint">{% translate "Uses the original filters and rechecks access to the selected units." %}</p></form>{% endmodule_link %}{% endif %}
+      {% if scope_unavailable %}<p class="ui-hint">{% translate "The original scope is no longer available. Return to the resource list and choose an authorized scope." %}</p>{% endif %}
+    {% endif %}
+    <p class="mt-4"><a href="{% url 'management:export-list' %}">{% translate "Back to exports" %}</a></p>
   </section>
 </div>
 {% endblock %}

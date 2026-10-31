@@ -32,8 +32,8 @@ from core.list_filters import (
 from core.models import (
     CapabilityCode,
 )
-from core.navigation import navigation_read_required
-from core.permissions import has_action_capability
+from core.navigation import can_read_navigation, navigation_read_required
+from core.permissions import authorized_queryset, has_action_capability
 from governance.forms import (
     InstitutionalPageForm,
     PublicationDraftForm,
@@ -220,12 +220,44 @@ SOURCE_ROUTES = {
 }
 
 
-def _publication_source(publication):
+def _can_open_publication_source(user, resource):
+    """Use the source page's domain read, independently of editorial access."""
+    if isinstance(resource, ICTPlan):
+        from governance.services.planning_access import can_view_cycle
+
+        return can_view_cycle(user, resource.cycle)
+    if isinstance(resource, InstitutionalPage):
+        return can_manage_pages(user, "update")
+    if isinstance(resource, GuidingDocument):
+        from governance.management_views.documents import _scoped_guiding_document_records
+
+        return (
+            can_read_navigation(user, "guiding_documents")
+            and _scoped_guiding_document_records(
+                GuidingDocument.objects.filter(pk=resource.pk), user
+            ).exists()
+        )
+    if isinstance(resource, Supplier):
+        from governance.services.contracts import scoped_suppliers
+
+        return (
+            can_read_navigation(user, "suppliers") and scoped_suppliers(user).filter(pk=resource.pk).exists()
+        )
+    item = {Service: "services", ITProcess: "processes", Contract: "contracts"}.get(type(resource))
+    return bool(
+        item
+        and can_read_navigation(user, item)
+        and authorized_queryset(type(resource).objects.filter(pk=resource.pk), user).exists()
+    )
+
+
+def _publication_source(publication, user=None):
     """The record the draft was prepared from, its management page, and whether it changed since."""
     model = RESOURCE_MODELS.get(publication.resource_type)
     resource = model.objects.filter(pk=publication.resource_id).first() if model else None
     if resource is None:
         return None, "", False
+    readable = user is not None and _can_open_publication_source(user, resource)
     if isinstance(resource, ICTPlan):
         from governance.services.planning_workspace import cycle_url
 
@@ -241,7 +273,7 @@ def _publication_source(publication):
         }
     except ValidationError:  # e.g. a plan whose public PDF is not ready: nothing newer to prepare
         changed = False
-    return resource, url, changed
+    return resource, url if readable else "", changed
 
 
 PUBLICATION_SORT_FIELDS = {
@@ -639,7 +671,7 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
         )
     current_snapshot = publication.snapshots.filter(withdrawn_at__isnull=True).order_by("-revision").first()
     current_payload = current_snapshot.payload if current_snapshot else {}
-    source, source_url, source_changed = _publication_source(publication)
+    source, source_url, source_changed = _publication_source(publication, request.user)
     # A reader without draft rights sees the published version only (scoped_publications keeps no other).
     sees_drafts = can_see_publication_drafts(request.user, publication)
     latest = publication.snapshots.order_by("-published_at").first()
@@ -677,6 +709,7 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
             "preview_payload": publication.draft_payload if sees_drafts else current_payload,
             "payload_diff": payload_diff,
             "source_url": source_url,
+            "source_restricted": source is not None and not source_url,
             "source_changed": sees_drafts and source_changed,
             # Under review the draft is frozen; the reviewer returns it instead.
             "can_update_draft": source_changed

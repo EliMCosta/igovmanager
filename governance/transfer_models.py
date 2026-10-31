@@ -3,7 +3,7 @@ from __future__ import annotations
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext_lazy, pgettext_lazy
 
 from core.identity import ImmutableIdentityModel
 from core.models import TimeStampedUUIDModel
@@ -144,9 +144,17 @@ class ExportRequest(TimeStampedUUIDModel):
         return resource.label if resource else gettext_lazy("Contracts")
 
     @property
+    def expired(self) -> bool:
+        return bool(self.expires_at and self.expires_at < timezone.now())
+
+    @property
+    def availability_label(self):
+        if self.expired:
+            return pgettext_lazy("export availability", "Expired")
+        if self.status == ExportStatus.READY and not self.content:
+            return gettext_lazy("File unavailable")
+        return self.get_status_display()
+
+    @property
     def available(self) -> bool:
-        return bool(
-            self.status == ExportStatus.READY
-            and self.content
-            and (self.expires_at is None or self.expires_at >= timezone.now())
-        )
+        return bool(self.status == ExportStatus.READY and self.content and not self.expired)

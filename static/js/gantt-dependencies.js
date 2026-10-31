@@ -29,8 +29,32 @@
     const [x, y] = route[route.length - 1];
     return `${d} L ${x} ${y}`;
   }
+  function dependencyLabel(dep, title) {
+    return interpolate(gettext("%(value0)s → %(value1)s · %(value2)s · %(value3)s"), {value0: title(dep.predecessor), value1: title(dep.successor), value2: dep.dependency_type || "FS", value3: interpolate(ngettext("%(value0)s working day", "%(value0)s working days", Math.abs(dep.lag || 0)), {value0: dep.lag || 0}, true)}, true);
+  }
+  function textAlternative(chart, dependencies, title, provisional) {
+    const root = chart.$svg.closest('.project-timeline') || chart.$svg.parentElement.parentElement;
+    const kind = provisional ? 'preview' : 'saved';
+    let details = root.querySelector(`[data-gantt-dependency-list="${kind}"]`);
+    if (!details) {
+      details = document.createElement('details');
+      details.dataset.ganttDependencyList = kind;
+      details.className = 'gantt-dependency-list';
+      details.append(document.createElement('summary'), document.createElement('ul'));
+      root.append(details);
+    }
+    details.hidden = !dependencies.length;
+    details.querySelector('summary').textContent = `${provisional ? gettext('Proposed dependencies') : gettext('Dependencies')} (${dependencies.length})`;
+    const items = dependencies.map(dep => {
+      const item = document.createElement('li');
+      item.textContent = dependencyLabel(dep, title);
+      return item;
+    });
+    details.querySelector('ul').replaceChildren(...items);
+  }
   function render(chart, dependencies, title, provisional = false) {
     if (!chart) return;
+    textAlternative(chart, dependencies, title, provisional);
     const className = provisional ? "gantt-provisional-links" : "gantt-typed-links";
     chart.$svg.querySelector(`.${className}`)?.remove();
     if (!provisional) chart.$svg.querySelectorAll(".arrow").forEach(item => { item.style.display = "none"; });
@@ -73,13 +97,13 @@
         wrapper.style.setProperty("--gantt-label-offset", `${offset}px`);
       }
       const d = roundedPath([[from.x, from.y], [left, from.y], [left, middle], [right, middle], [right, to.y], [to.x, to.y]]);
-      const label = interpolate(gettext("%(value0)s → %(value1)s · %(value2)s · %(value3)s"), {value0: title(dep.predecessor), value1: title(dep.successor), value2: type, value3: interpolate(ngettext("%(value0)s working day", "%(value0)s working days", Math.abs(dep.lag || 0)), {value0: dep.lag || 0}, true)}, true);
+      const label = dependencyLabel(dep, title);
       const link = svg("g", { class: "gantt-dependency-link" });
-      link.append(svg("path", { d, class: "gantt-dependency-outline", fill: "none" }));
-      const line = svg("path", { d, class: "gantt-typed-line", fill: "none", "aria-label": label });
+      link.append(svg("path", { d, class: "gantt-dependency-outline", fill: "none", "aria-hidden": "true" }));
+      const line = svg("path", { d, class: "gantt-typed-line", fill: "none", "aria-hidden": "true" });
       const caption = svg("title", {}); caption.textContent = label; line.append(caption); link.append(line);
       const direction = type[1] === "F" ? 1 : -1;
-      link.append(svg("path", { d: `M ${to.x + direction * 4} ${to.y - 3} L ${to.x} ${to.y} L ${to.x + direction * 4} ${to.y + 3}`, class: "gantt-typed-line", fill: "none" }));
+      link.append(svg("path", { d: `M ${to.x + direction * 4} ${to.y - 3} L ${to.x} ${to.y} L ${to.x + direction * 4} ${to.y + 3}`, class: "gantt-typed-line", fill: "none", "aria-hidden": "true" }));
       if (!provisional) link.append(svg("path", { d, class: "gantt-dependency-target", fill: "none", "data-dependency": dep.id, tabindex: 0, role: "button", "aria-label": label }));
       group.append(link);
     }

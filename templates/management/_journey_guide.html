@@ -1,0 +1,12 @@
+{% load i18n igovmanager %}
+{% if journey_guidance %}
+<details class="journey-guide">
+  <summary>{% translate "How to proceed" %}: {{ journey_guidance.journey.title }}</summary>
+  <div class="journey-guide-body">
+    <p>{{ journey_guidance.journey.purpose }}</p>
+    <ol>{% for step in journey_guidance.journey.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+    {% if journey_guidance.journey.terms %}<dl class="journey-terms">{% for term,definition in journey_guidance.journey.terms %}<div><dt>{{ term }}</dt><dd>{{ definition }}</dd></div>{% endfor %}</dl>{% endif %}
+    <a href="{% scope_link %}{% url 'management:help' %}{{ journey_guidance.anchor }}{% endscope_link %}">{% translate "Open the step-by-step guide" %}</a>
+  </div>
+</details>
+{% endif %}

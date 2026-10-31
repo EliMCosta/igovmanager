@@ -43,6 +43,7 @@
 </header>
 {% include "management/_renewal_task_context.html" %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_workflow_next_action.html" with next_action=task_next_action steps=None %}
 
 
 {% if task.completion_managed_by_source %}
@@ -58,12 +59,13 @@
     {% if can_claim or can_execute or can_assign or can_cancel or can_manage %}
     <section class="panel task-actions">
       <div class="panel-heading"><h2>{% translate "Actions" %}</h2></div>
+      {% if completion_gate and not completion_gate.allowed %}<div class="ui-alert ui-alert-warning" id="{% if process_step %}process-step-gate{% else %}task-completion-gate{% endif %}"><strong>{% translate "Before finishing" %}</strong><p>{{ completion_gate.reason }}</p>{% if checklist_pending %}<a href="#task-checklist">{% blocktranslate count pending=checklist_pending %}Resolve {{ pending }} pending checklist item{% plural %}Resolve {{ pending }} pending checklist items{% endblocktranslate %}</a>{% endif %}{% if missing_fields %}<p><a href="#task-custom-fields-title">{% translate "Review required fields" %}</a></p>{% endif %}</div>{% endif %}
       <div class="task-action-list" data-action-menu-scope>
         {% if can_claim %}{% module_link "management:task-claim" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-claim' task.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="assign" label=_("Claim task") %}</button></form>{% endmodule_link %}{% endif %}
         {% if task.project_id %}{% include "management/_task_transitions.html" %}{% endif %}
         {% if not task.project_id and can_execute and not task.is_terminal %}
           {% if mitigation_wait or task.completion_managed_by_source %}{% elif task.status == 'TODO' or task.status == 'WAITING' or task.status == 'BLOCKED' %}{% module_link "management:task-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'start' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="play" label=_("Start/resume") %}</button></form>{% endmodule_link %}{% endif %}
-          {% if not task.completion_managed_by_source and not mitigation_wait %}{% module_link "management:task-transition" hide %}{% if completion_form_offered %}<details class="workflow-action task-action">
+          {% if not task.completion_managed_by_source and not mitigation_wait %}{% module_link "management:task-transition" hide %}{% if completion_gate and not completion_gate.allowed %}<button class="ui-button ui-button-success" type="button" disabled aria-describedby="{% if process_step %}process-step-gate{% else %}task-completion-gate{% endif %}" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Finish") %}</button>{% elif completion_form_offered %}<details class="workflow-action task-action">
             <summary class="ui-button ui-button-success" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Finish") %}</summary>
             <form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'management:task-transition' task.pk 'done' %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label" for="task-completion-note">{% translate "Completion note" %}{% if completion_note_required %} <span class="field-required" aria-label="{% translate "mandatory" %}">*</span>{% endif %}</label><textarea class="ui-input" id="task-completion-note" name="justification" rows="3"{% if completion_note_required %} required{% endif %}></textarea>{% if can_create_content %}<label class="ui-label" for="task-completion-evidence">{% translate "Evidence (optional)" %}</label><input class="ui-input" type="file" id="task-completion-evidence" name="evidence">{% endif %}<button class="ui-button ui-button-success" type="submit">{% include "_action_icon.html" with name="check" label=_("Confirm finish") %}</button></form>
           </details>{% else %}<form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'done' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-success" type="submit" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Finish") %}</button></form>{% endif %}{% endmodule_link %}{% endif %}
@@ -195,7 +197,7 @@
       </form>{% endmodule_link %}{% endif %}
     </section>{% endif %}
 
-    {% if checklist_total or not task.completion_managed_by_source %}<section class="panel">
+    {% if checklist_total or not task.completion_managed_by_source %}<section class="panel" id="task-checklist" tabindex="-1">
       <div class="panel-heading">
         <h2>{% translate "Checklist" %}</h2>
         <span class="ui-badge ui-tone-secondary">{% blocktranslate with value0=checklist_done value1=checklist_total %}{{ value0 }} of {{ value1 }} done{% endblocktranslate %}</span>

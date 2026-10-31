@@ -81,9 +81,10 @@ const initialize = (root = document) => {
     query.setAttribute('aria-autocomplete', 'list');
     control.inputState();
     const status = document.createElement('span');
-    status.className = 'sr-only';
+    status.className = select.hasAttribute('data-dependent-selection') ? 'ui-hint select-dependency-status' : 'sr-only';
     status.setAttribute('role', 'status');
-    control.wrapper.append(status);
+    if (select.hasAttribute('data-dependent-selection')) control.wrapper.after(status);
+    else control.wrapper.append(status);
     if (select.hasAttribute('data-filter-multiple')) {
       // The listbox owns keyboard interaction; check marks are a visual selected state.
       const decorateChecks = () => control.dropdown.querySelectorAll('.tomselect-checkbox').forEach(check => {
@@ -143,15 +144,24 @@ const initialize = (root = document) => {
     });
     control.on('change', () => { query.setCustomValidity(''); query.setAttribute('aria-invalid', 'false'); });
     select.addEventListener('htmx:afterSwap', () => {
+      const previous = [...control.items].filter(Boolean);
+      // Moving options between single selects changes their selectedness in
+      // browsers. Preserve the server's selection before rebuilding the widget.
+      const selected = Array.from(select.selectedOptions, option => option.value);
       const updated = select.cloneNode(true);
       control.clear(true);
       control.clearOptions();
       select.replaceChildren(...updated.childNodes);
+      select.selectedIndex = -1;
+      for (const option of select.options) option.selected = selected.includes(option.value);
       originKeys.clear();
       for (const option of select.options) originKeys.set(option.value, option.dataset.originKey);
       control.sync();
       control.setTextboxValue('');
-      status.textContent = '';
+      status.textContent = select.hasAttribute('data-dependent-selection') && previous.length &&
+        previous.some(value => !control.items.includes(value))
+        ? gettext('The previous selection is no longer eligible. Choose a person from the updated list.')
+        : '';
       control.wrapper.classList.remove('is-searching');
       control.refreshOptions(false);
     });

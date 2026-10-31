@@ -1,0 +1,8 @@
+{% load i18n igovmanager %}
+{% if journey_shortcuts %}
+<section class="journey-shortcuts" aria-labelledby="journey-shortcuts-title">
+  <h2 id="journey-shortcuts-title">{% translate "What do you need to do?" %}</h2>
+  <ul>{% for link in journey_shortcuts %}<li><a href="{% scope_link %}{{ link.url }}{% endscope_link %}">{{ link.label }}</a></li>{% endfor %}</ul>
+  <p class="ui-hint">{% translate "Open a subject to see the records and actions available to your profile." %}</p>
+</section>
+{% endif %}

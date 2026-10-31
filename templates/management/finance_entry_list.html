@@ -12,6 +12,7 @@
     {% if can_export %}{% module_link "management:export-create" hide %}{% translate "Export financial entries" as export_label %}{% include "management/_export_menu.html" with resource="FINANCIAL_ENTRIES" label=export_label %}{% endmodule_link %}{% endif %}{% if can_import %}{% module_link "management:finance-import" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:finance-import' %}{% endscope_link %}">{% include "_action_icon.html" with name="upload" label=_("Import CSV") %}</a>{% endmodule_link %}{% endif %}{% if can_create %}{% module_link "management:finance-entry-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:finance-entry-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New expense without a contract") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
+{% include "management/_journey_guide.html" %}
 {% include "management/_finance_tabs.html" %}
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">

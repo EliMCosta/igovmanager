@@ -31,6 +31,9 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
+{% if source_restricted %}<p class="ui-hint">{% translate "The source record requires separate access. If its content needs correction, ask the responsible team to update it; then refresh the draft before sending it for review." %}</p>{% endif %}
+{% if sees_drafts %}<p class="journey-context">{% translate "Publication path: update the source record, prepare or refresh the draft, send for independent review, then publish the approved content." %}</p>{% endif %}
+
 {% if source_changed %}
 <div class="ui-alert ui-alert-warning" role="status">
   <strong>{% translate "Source changed since this draft was prepared." %}</strong>

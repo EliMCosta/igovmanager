@@ -765,6 +765,13 @@ def command_palette_destinations(
     }
     for destination in destinations:
         destination["keywords"] = task_terms.get(destination["url"], "")
+    from .journeys import search_terms
+
+    intentions = search_terms()
+    for destination in destinations:
+        destination["keywords"] = "; ".join(
+            filter(None, (destination["keywords"], intentions.get(destination["url"], "")))
+        )
     return destinations
 
 

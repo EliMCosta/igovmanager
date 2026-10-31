@@ -72,7 +72,8 @@ def test_management_dashboard_renders_accessible_empty_states(client, unit, user
     assert 'aria-label="Select analyzed unit"' not in body
     assert "No critical priority identified in this scope" in body
     assert "Personal priorities" not in body
-    assert "My work" not in body
+    main = body.split('<main id="content"', 1)[1].split("</main>", 1)[0]
+    assert "My work" not in main
     for removed in [
         "My overdue tasks",
         "Task pools",

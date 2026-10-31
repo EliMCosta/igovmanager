@@ -35,6 +35,7 @@ from governance.models import (
     PerformanceIndicator,
     PlanningVisibility,
     ReferenceValueKind,
+    RiskPolicy,
     RiskResponse,
     RiskStatus,
     SupplierEvaluation,
@@ -65,6 +66,7 @@ from governance.services.oversight import (
 )
 from governance.services.publication import approve, prepare_draft, submit_for_review
 from governance.services.publication import return_for_revision as return_publication
+from governance.services.risks import approve_risk_policy
 from tests.support.planning_helpers import month_period
 from tests.support.testbed_data._shared import (
     SEED_OPERATOR_USERNAME,
@@ -81,6 +83,17 @@ def _seed_governance(context: SyntheticContext) -> None:
     admin = context.users[SEED_OPERATOR_USERNAME]
     elena = context.users["elena.contratos"]
     joao = context.users["joao.multifuncao"]
+    # The fictional organization has its own approved policy, independent of the
+    # migration server's date/time zone. Never backdate an immutable bootstrap policy.
+    policy = _checked(
+        RiskPolicy,
+        version=(RiskPolicy.objects.order_by("-version").values_list("version", flat=True).first() or 0) + 1,
+        effective_from=context.today,
+        next_review=context.today + timedelta(days=365),
+        created_by=bruno,
+        notes="Política de riscos da organização fictícia de demonstração.",
+    )
+    approve_risk_policy(policy, diego)
     GovernanceSettings.objects.update_or_create(
         singleton=1,
         defaults={
