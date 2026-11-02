@@ -6,22 +6,6 @@
   // after the flash-messages markup above it in the document has been parsed.
   document.getElementById("flash-messages")?.focus();
 
-  // Journey guides open on the first visit to an area, then stay as the
-  // person left them. "Seen" is per browser and journey (the help anchor),
-  // so no account data is stored for a presentational preference.
-  document.querySelectorAll("details.journey-guide[data-guide-key]").forEach((guide) => {
-    const key = `govtic-guide-seen:${guide.dataset.guideKey}`;
-    let seen = false;
-    try { seen = Boolean(window.localStorage.getItem(key)); } catch (error) { seen = true; }
-    if (!seen) {
-      guide.open = true;
-      try { window.localStorage.setItem(key, "1"); } catch (error) { /* storage unavailable */ }
-    }
-    guide.addEventListener("toggle", () => {
-      try { window.localStorage.setItem(key, "1"); } catch (error) { /* storage unavailable */ }
-    });
-  });
-
   // Help Center filter: hide sections (and index entries) that do not match.
   const helpFilter = document.querySelector("[data-help-filter]");
   if (helpFilter) {

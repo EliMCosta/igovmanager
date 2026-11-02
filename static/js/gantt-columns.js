@@ -53,7 +53,18 @@
   }
   const reset = element("button", gettext("Reset columns"), "ui-button ui-button-small ui-button-secondary");
   reset.type = "button"; reset.addEventListener("click", () => { selected = new Set(["progress"]); update(); }); panel.append(reset);
-  root.querySelector(".project-timeline-controls").prepend(menu);
+  const headingControls = root.querySelector(".project-gantt-heading");
+  if (headingControls) headingControls.append(menu);
+  else root.querySelector(".project-timeline-controls").prepend(menu);
+  const positionMenu = () => {
+    if (!menu.open) return;
+    const bounds = summary.getBoundingClientRect();
+    panel.style.left = `${Math.max(8, Math.min(bounds.left, document.documentElement.getBoundingClientRect().width - panel.offsetWidth - 8))}px`;
+    panel.style.top = `${Math.max(8, Math.min(bounds.bottom + 4, document.documentElement.clientHeight - panel.offsetHeight - 8))}px`;
+  };
+  menu.addEventListener("toggle", positionMenu);
+  window.addEventListener("resize", positionMenu);
+  document.addEventListener("scroll", positionMenu, { passive: true, capture: true });
   menu.addEventListener("keydown", event => { if (event.key === "Escape") { menu.open = false; summary.focus(); event.stopPropagation(); } });
   document.addEventListener("click", event => { if (!menu.contains(event.target)) menu.open = false; });
 

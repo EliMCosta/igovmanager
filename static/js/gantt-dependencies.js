@@ -41,7 +41,7 @@
       details.dataset.ganttDependencyList = kind;
       details.className = 'gantt-dependency-list';
       details.append(document.createElement('summary'), document.createElement('ul'));
-      root.append(details);
+      (root.querySelector(".project-gantt-legend-body") || root).append(details);
     }
     details.hidden = !dependencies.length;
     details.querySelector('summary').textContent = `${provisional ? gettext('Proposed dependencies') : gettext('Dependencies')} (${dependencies.length})`;

@@ -1,6 +1,7 @@
 {% load i18n igovmanager %}
-<section class="panel mb-4 min-w-0 break-words" aria-labelledby="planning-progress-title" id="planning-progress">
-  <h2 class="text-base" id="planning-progress-title">{% translate "Revision roadmap" %}</h2>
+<section class="mb-4 min-w-0 break-words" aria-labelledby="planning-progress-title" id="planning-progress">
+<details class="panel planning-roadmap"{% if overview_pending or editable or not revision or revision.state == 'REVIEW' or revision.state == 'APPRAISAL' %} open{% endif %}>
+  <summary><h2 class="text-base" id="planning-progress-title">{% translate "Revision roadmap" %}</h2></summary>
   {% if revision.state == 'REVIEW' or revision.state == 'APPRAISAL' %}
   <p>{% translate "Awaiting decision of" %} {{ revision.decision_recorder|person_label }}. {% module_link plan_url %}<a href="{% scope_link %}{{ plan_url }}{% endscope_link %}">{% translate "Follow deliberation" %}</a>{% endmodule_link %}</p>
   {% elif not revision and foundation.state == 'PREPARATION_REVIEW' %}
@@ -17,7 +18,7 @@
   {% else %}<p>{% translate "Complete preparation, then the needs inventory, before drafting the plan." %}</p>{% endif %}
   {% endif %}
   {% if overview_pending %}
-  {% if revision.state == 'REVIEW' or revision.state == 'APPRAISAL' %}<h3 class="text-sm">{% translate "Pending items by owner" %}</h3>{% else %}<p>{% translate "Resolve these items before submitting. Start with the first applicable item; each link opens the place to resolve it." %}</p>{% endif %}
+  {% if revision.state == 'REVIEW' or revision.state == 'APPRAISAL' %}<h3 class="text-sm">{% translate "Pending items by owner" %}</h3>{% endif %}
   <p><strong>{% blocktranslate count counter=overview_pending|length %}{{ counter }} pending item{% plural %}{{ counter }} pending items{% endblocktranslate %}</strong></p>
   {% with pending=overview_pending.0 %}
   <div id="planning-next-task">
@@ -27,8 +28,18 @@
     {% module_link pending.url %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ pending.url }}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open pending item") %}</a>{% endmodule_link %}
   </div>
   {% endwith %}
-  {% if overview_pending|length > 1 %}<details class="mt-4" id="planning-other-pending"{% if overview_pending|length <= 3 %} open{% endif %}><summary>{% translate "More pending items" %} ({{ overview_pending|length|add:'-1' }})</summary><ol start="2">{% for pending in overview_pending|slice:'1:' %}<li class="mb-2">{% module_link pending.url %}<a href="{% scope_link %}{{ pending.url }}{% endscope_link %}">{{ pending.message }}</a>{% endmodule_link %}<span class="block text-sm">{% translate "Responsible:" %} {{ pending.owner.get_full_name|default:pending.owner }}</span></li>{% endfor %}</ol></details>{% endif %}
+  {% if overview_pending|length > 1 %}<details class="mt-4" id="planning-other-pending"><summary>{% translate "More pending items" %} ({{ overview_pending|length|add:'-1' }})</summary><ol start="2">{% for pending in overview_pending|slice:'1:' %}<li class="mb-2">{% module_link pending.url %}<a href="{% scope_link %}{{ pending.url }}{% endscope_link %}">{{ pending.message }}</a>{% endmodule_link %}<span class="block text-sm">{% translate "Responsible:" %} {{ pending.owner.get_full_name|default:pending.owner }}</span></li>{% endfor %}</ol></details>{% endif %}
   {% endif %}
   <details class="mt-4"><summary>{% translate "Planning shortcuts" %}</summary><nav aria-label="{% translate 'Planning shortcuts' %}"><ul>{% for key,label,url in phase_links %}{% module_link url hide %}<li><a href="{% scope_link %}{{ url }}{% endscope_link %}" aria-label="{% blocktranslate %}Go to {{ label }}{% endblocktranslate %}">{{ label }}</a></li>{% endmodule_link %}{% endfor %}{% if revision %}{% for key,label,url in section_links %}{% module_link url hide %}<li><a href="{% scope_link %}{{ url }}{% endscope_link %}" aria-label="{% blocktranslate %}Go to {{ label }}{% endblocktranslate %}">{{ label }}</a></li>{% endmodule_link %}{% endfor %}{% endif %}</ul></nav></details>
   {% include "management/_grc_dependencies.html" %}
+  {% if revision.pk %}
+  <details class="mt-4">
+    <summary>{% translate "About this revision" %}</summary>
+    <p>{% translate "The revision number identifies the plan content and its approval history. A new draft replaces the current approved revision only after approval." %}</p>
+    {% if focused_plan.kind == 'CONSOLIDATED' %}<p>{% translate "Consolidated plan: strategy and tactics share this document and its period." %}</p>{% endif %}
+    {% if revision.predecessor_id %}<p>{% translate "Based on revision" %} {{ revision.predecessor.revision }} · {% translate "Changing the preparation repeats its three approvals; changing the diagnosis repeats the inventory and plan approvals. Unchanged content can reuse the previous decision." %}</p>{% endif %}
+    {% module_link "management:planning-pdca" hide %}<a href="{% scope_link %}{% url 'management:planning-pdca' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Commitments and PDCA" %}</a>{% endmodule_link %}
+  </details>
+  {% endif %}
+</details>
 </section>

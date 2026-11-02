@@ -74296,3 +74296,19 @@ msgstr "Filtrar notificações"
 
 msgid "No notification of this kind in the recent list."
 msgstr "Nenhuma notificação deste tipo na lista recente."
+
+#: compliance/views.py templates/compliance/assessment_execute.html templates/management/_planning_progress.html
+msgid "Draft saved."
+msgstr "Rascunho salvo."
+
+#: compliance/views.py templates/compliance/assessment_execute.html templates/management/_planning_progress.html
+msgid "Before submitting"
+msgstr "Antes de submeter"
+
+#: compliance/views.py templates/compliance/assessment_execute.html templates/management/_planning_progress.html
+msgid "About this revision"
+msgstr "Sobre esta revisão"
+
+#: templates/management/_project_heading.html
+msgid "Project details"
+msgstr "Detalhes do projeto"

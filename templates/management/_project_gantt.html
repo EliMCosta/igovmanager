@@ -2,8 +2,8 @@
 <section class="project-timeline mb-4" data-project-viewport="{{ project.pk }}:gantt" data-gantt-columns-user="{{ request.user.pk }}" data-gantt-columns-project="{{ project.pk }}" aria-label="{% translate "Project timing" %}">
   <div class="project-view-toolbar">
     <div class="project-gantt-heading">
-      <h2>{% translate "Timetable" %}</h2>
-      <p title="{% translate "Expand deliveries and work packages to explore tasks. Select a bar to see details." %}">{% blocktranslate count count=scheduled_rows|length %}{{ count }} scheduled item, including groups{% plural %}{{ count }} scheduled items, including groups{% endblocktranslate %}</p>
+      <h2>{% translate "Timetable" %} <span class="ui-badge ui-tone-secondary" aria-hidden="true">{{ scheduled_rows|length }}</span></h2>
+      <p class="sr-only">{% blocktranslate count count=scheduled_rows|length %}{{ count }} scheduled item, including groups{% plural %}{{ count }} scheduled items, including groups{% endblocktranslate %}</p>
     </div>
     <div class="project-timeline-controls">
       <div class="gantt-navigation-controls">
@@ -82,12 +82,12 @@
     <summary>{% translate "Schedule legend" %}</summary>
     <div class="project-gantt-legend-body">
     {% for status,label in status_choices %}<span class="project-status-{{ status|lower }}"><i class="project-status-dot" aria-hidden="true"></i>{{ label }}</span>{% endfor %}<span><i class="project-gantt-kind project-gantt-kind-delivery" aria-hidden="true"></i>{% translate "Delivery / phase" %}</span><span><i class="project-gantt-kind project-gantt-kind-work_package" aria-hidden="true"></i>{% translate "Work package and its tasks" %}</span><span>{% translate "◆ Milestone" %}</span><span><i class="project-legend-today" aria-hidden="true"></i>{% translate "Today" %}</span>
+    <p class="project-gantt-filter-summary">{% translate "In current filters" %}: {{ workspace_summary.total }} {% translate "Tasks and milestones" %} · {{ workspace_summary.done }} {% translate "Completed" %} · {{ workspace_summary.overdue }} {% translate "Late" %} · {{ workspace_summary.blocked }} {% translate "Blocked" %}{% if workspace_summary.pending_dependency %} · {% blocktranslate count count=workspace_summary.pending_dependency %}{{ count }} item with a pending dependency{% plural %}{{ count }} items with a pending dependency{% endblocktranslate %}{% endif %}</p>
+    <p>{% translate "Expand deliveries and work packages to explore tasks. Select a bar to see details." %}</p>
+    {% if not gantt_editor_data.can_edit and gantt_editor_data.reason %}<p class="gantt-editor-readonly" id="gantt-edit-reason-{{ project.pk }}">{{ gantt_editor_data.reason }}</p>{% endif %}
     </div>
   </details>
-  <div class="project-gantt-selection" data-gantt-selection aria-live="polite">
-    <span>{% translate "Use the list to open a task or locate your bar on the schedule." %}</span>
-  </div>
-  {% if not gantt_editor_data.can_edit and gantt_editor_data.reason %}<p class="gantt-editor-readonly" id="gantt-edit-reason-{{ project.pk }}">{{ gantt_editor_data.reason }}</p>{% endif %}
+  <div class="project-gantt-selection" data-gantt-selection aria-live="polite"></div>
 </section>
 {% module_link "management:project-task-create" hide %}{{ gantt_editor_data|json_script:'project-gantt-editor-data' }}{% endmodule_link %}{{ gantt_data|json_script:'project-gantt-data' }}{{ calendar_data|json_script:'project-calendar-data' }}
 {% if unscheduled_rows %}

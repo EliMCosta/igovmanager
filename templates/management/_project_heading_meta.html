@@ -1,0 +1,6 @@
+{% load i18n igovmanager static %}
+{% static 'img/icons.svg' as icon_sprite %}
+<span class="ui-chip"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ project.manager.get_full_name|default:project.manager.username|initials }}</span>{{ project.manager.get_full_name|default:project.manager.username }}</span>
+<span class="ui-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#calendar"></use></svg>{{ project.planned_start|date:"SHORT_DATE_FORMAT" }} – {{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</span>
+<span class="ui-chip">{% record_coverage project %}</span>
+{% if project.institutional_objective %}<span class="ui-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#target"></use></svg>{{ project.institutional_objective.code|record_code }}</span>{% endif %}

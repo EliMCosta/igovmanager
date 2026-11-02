@@ -100,6 +100,9 @@ test("expanded Gantt uses the viewport and preserves edits after restoration", a
     heading.textContent = "Project / Schedule";
     element.before(heading);
   });
+  // Short windows retain usable rows and scroll; a taller window can fit the whole workspace.
+  await expect.poll(async () => (await page.locator('.project-gantt-layout').boundingBox()).height).toBeGreaterThanOrEqual(460);
+  await page.setViewportSize({ width: 1440, height: 1100 });
   await expect.poll(async () => {
     const box = await page.locator(".project-timeline").boundingBox();
     return Math.abs(box.y + box.height - (await page.evaluate(() => innerHeight)) + 24);
@@ -552,6 +555,7 @@ for (const theme of ['light', 'dark']) test(`zoom preserves scale, rows and edit
   const zoomOut = page.locator('[data-gantt-zoom="-0.25"]');
   const reset = page.locator('[data-gantt-zoom="0"]');
   expect(await width()).toBe(140);
+  await page.locator('.gantt-zoom-menu > summary').click();
   await zoomIn.click();
   expect(await width()).toBe(175);
   await expect(reset).toHaveText('125%');
@@ -559,6 +563,7 @@ for (const theme of ['light', 'dark']) test(`zoom preserves scale, rows and edit
   expect(await width()).toBe(150);
   await page.getByRole('button', { name: 'Edit Gantt', exact: true }).click();
   expect(await width()).toBe(150);
+  await page.locator('.gantt-zoom-menu > summary').click();
   await zoomIn.click();
   expect(await width()).toBe(180);
   await expect(page.locator('[data-gantt-review]')).toBeDisabled();
@@ -574,8 +579,14 @@ for (const theme of ['light', 'dark']) test(`zoom preserves scale, rows and edit
   await reset.focus(); await page.keyboard.press('Enter');
   expect(await width()).toBe(120);
   await expect(page.locator('#project-gantt .tick.thick').first()).toHaveCSS('stroke-width', '1.2px');
-  await page.setViewportSize({width: 390, height: 844});
-  await expect(zoomIn).toBeInViewport();
+  for (const width of [390, 320]) {
+    await page.setViewportSize({width, height: 844});
+    const panel = page.locator('.gantt-zoom-menu > .gantt-navigation-buttons');
+    await expect(panel).toBeInViewport({ratio: 1});
+    expect((await panel.boundingBox()).height).toBeGreaterThan(0);
+    await expect(zoomIn).toBeInViewport({ratio: 1});
+    await expect(zoomOut).toBeInViewport({ratio: 1});
+  }
   await page.screenshot({path: test.info().outputPath(`gantt-zoom-${theme}.png`)});
 });
 

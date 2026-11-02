@@ -7,9 +7,11 @@
 {% block content %}
 {% if tab == 'gantt' %}<link rel="stylesheet" href="{% static 'vendor/frappe-gantt.css' %}">{% endif %}
 <div class="workspace-compact-header{% if tab == 'gantt' %} project-schedule-header{% endif %}">
+{% if tab == 'gantt' %}{% include "management/_project_heading.html" with compact_schedule=True %}{% else %}
 {% include "management/_project_heading.html" %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_project_schedule_summary.html" with show_progress=True %}
+{% endif %}
 {% include "management/_project_tabs.html" %}
 </div>
 {% if tab == 'work' or tab == 'kanban' or tab == 'gantt' or tab == 'management' %}
@@ -49,11 +51,11 @@
       </div>
     </div>
   </details>
-  {% if can_create_task %}{% module_link "management:project-task-create" hide %}<a data-task-create class="ui-button ui-button-primary ms-auto" href="{% scope_link %}{% url 'management:project-task-create' project.pk %}{% endscope_link %}">{% action_icon "add" %}<span data-action-label>{% if project.is_agile %}{% translate "New task" %}{% else %}{% translate "New project item" %}{% endif %}</span></a>{% endmodule_link %}{% endif %}
+  {% if can_create_task %}{% module_link "management:project-task-create" hide %}<a data-task-create class="ui-button ui-button-primary ms-auto" href="{% scope_link %}{% url 'management:project-task-create' project.pk %}{% endscope_link %}">{% action_icon "add" %}<span data-action-label>{% if tab == "gantt" %}{% translate "New item" %}{% elif project.is_agile %}{% translate "New task" %}{% else %}{% translate "New project item" %}{% endif %}</span></a>{% endmodule_link %}{% endif %}
 </form>
 </div>
 {% endif %}
-{% if tab == 'kanban' or tab == 'gantt' %}
+{% if tab == 'kanban' %}
 <div class="project-summary" aria-label="{% translate "Summary of filtered items" %}">
   <span><strong>{{ workspace_summary.total }}</strong> {% if tab == 'gantt' %}{% translate "Tasks and milestones" %}{% else %}{% blocktranslate count count=workspace_summary.total %}item{% plural %}items{% endblocktranslate %}{% endif %}</span>
   <span class="project-summary-done"><strong>{{ workspace_summary.done }}</strong> {% blocktranslate count count=workspace_summary.done %}completed item{% plural %}completed items{% endblocktranslate %}</span>

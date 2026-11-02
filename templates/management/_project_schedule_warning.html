@@ -1,0 +1,2 @@
+{% load i18n %}
+{% if project.schedule_needs_recalculation and project.status != 'COMPLETED' and project.status != 'CANCELLED' %}{% if can_manage and project.gantt_enabled %}<a class="ui-badge ui-tone-warning" data-schedule-recalculation-warning href="{% url 'management:project-workspace' project.pk 'gantt' %}?recalculate=1">{% translate "Schedule needs recalculation · Review" %}</a>{% else %}<span class="ui-badge ui-tone-warning" data-schedule-recalculation-warning>{% translate "Schedule needs recalculation" %}</span>{% endif %}{% endif %}

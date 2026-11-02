@@ -6,6 +6,17 @@
     return node;
   };
   const pinned = new WeakSet();
+  // Text enlargement needs the same row geometry in the list, bars and date headers.
+  function dimensions(root) {
+    const scale = Math.max(1, parseFloat(getComputedStyle(document.documentElement).fontSize) / 16);
+    const options = { bar_height: Math.ceil(20 * scale), padding: Math.ceil(28 * scale), upper_header_height: Math.ceil(36 * scale), lower_header_height: Math.ceil(30 * scale) };
+    const rowHeight = options.bar_height + options.padding;
+    const headerHeight = options.upper_header_height + options.lower_header_height + 10;
+    for (const [name, value] of [["--gantt-text-scale", String(scale)], ["--gantt-row-height", `${rowHeight}px`], ["--gantt-header-height", `${headerHeight}px`]]) {
+      if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value);
+    }
+    return { options, rowHeight, headerHeight };
+  }
   // Keep labels of bars that start before the visible edge readable while scrolling.
   function pinLabels(container) {
     const left = container.scrollLeft;
@@ -123,5 +134,5 @@
     if (gap) list.style.paddingBottom = `${Math.max(0, parseFloat(getComputedStyle(list).paddingBottom) + gap)}px`;
     list.scrollTop = container.scrollTop;
   }
-  window.GanttGroups = { render, syncRows };
+  window.GanttGroups = { render, syncRows, dimensions };
 })();

@@ -33,21 +33,6 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-{% if related_plans %}
-<nav class="detail-header-meta mb-4" aria-label="{% translate "Other plans in this cycle" %}">
-  <span class="text-muted">{% translate "Other plans in this cycle" %}:</span>
-  {% for related in related_plans %}<a class="ui-chip" href="{% scope_link %}{{ related.workspace_url }}{% endscope_link %}">{{ related.get_kind_display|capfirst }} · {{ related.code|record_code }}{% if related.unit %} · {{ related.unit.code }}{% endif %}</a>{% endfor %}
-</nav>
-{% endif %}
-{% if focused_plan.kind == 'CONSOLIDATED' %}<p class="text-muted">{% translate "Consolidated plan: strategy and tactics share this document and its period." %}</p>{% endif %}
-{% if open_draft_url %}
-<p class="ui-alert ui-alert-info">{% translate "A draft revision is in progress for this plan." %} <a href="{% scope_link %}{{ open_draft_url }}{% endscope_link %}">{% translate "Open draft revision" %}</a></p>
-{% endif %}
-{% if revision %}{% include "management/_context_help.html" with label=_("Plan revision") text=_("The revision number identifies the plan content and its approval history. A new draft replaces the current approved revision only after approval.") only %}{% endif %}
-{% if revision.predecessor_id %}
-<p class="ui-alert ui-alert-info">{% translate "Based on revision" %} {{ revision.predecessor.revision }} · {% translate "Changing the preparation repeats its three approvals; changing the diagnosis repeats the inventory and plan approvals. Unchanged content can reuse the previous decision." %}</p>
-{% endif %}
-{% include "management/_planning_progress.html" %}
 <nav data-context-tabs class="ui-tabs ui-tabs-line planning-phase-tabs mb-4" aria-label="{% translate "Planning phases" %}">
   {% for key,label,url in phase_links %}{% module_link url hide %}<a class="ui-tab{% if tab == key %} active{% endif %}"{% if tab == key %} aria-current="page"{% endif %} href="{% scope_link %}{{ url }}{% endscope_link %}">{% if current_phase == key %}<strong>{{ label }}</strong>{% else %}{{ label }}{% endif %}</a>{% endmodule_link %}{% endfor %}
 </nav>
@@ -56,11 +41,16 @@
   <button class="ui-button ui-button-primary">{% translate "Open" context "action" %}</button>
 </noscript>
 </form>
-{% if revision %}
-<p>
-  {% module_link "management:planning-pdca" hide %}<a href="{% scope_link %}{% url 'management:planning-pdca' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Commitments and PDCA" %}</a>{% endmodule_link %}
-</p>
+{% if related_plans %}
+<nav class="detail-header-meta mb-4" aria-label="{% translate "Other plans in this cycle" %}">
+  <span class="text-muted">{% translate "Other plans in this cycle" %}:</span>
+  {% for related in related_plans %}<a class="ui-chip" href="{% scope_link %}{{ related.workspace_url }}{% endscope_link %}">{{ related.get_kind_display|capfirst }} · {{ related.code|record_code }}{% if related.unit %} · {{ related.unit.code }}{% endif %}</a>{% endfor %}
+</nav>
 {% endif %}
+{% if open_draft_url %}
+<p class="planning-draft-notice"><a href="{% scope_link %}{{ open_draft_url }}{% endscope_link %}">{% translate "Open draft revision" %}</a></p>
+{% endif %}
+{% include "management/_planning_progress.html" %}
 {% if tab == 'overview' %}
 {% with returned=plan_return|default:foundation_return %}{% include "management/_return_reason.html" with reason=returned.opinion actor=returned.recorded_by at=returned.created_at %}{% endwith %}
 {% if not overview_pending %}

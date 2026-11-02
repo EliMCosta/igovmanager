@@ -5,7 +5,7 @@ const path = require('node:path');
 const data = JSON.parse(fs.readFileSync(0, 'utf8'));
 (async () => {
   const browser = await ({ chromium, firefox }[data.engine]).launch();
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'en-US' });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-US' });
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
   const errors = [], metrics = [];
@@ -19,8 +19,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
   });
   const url = `${data.base}/manage/portfolio/projects/${data.project}/views/gantt/`;
   try {
-    for (const width of [1440, 1280, 768, 390]) {
-      await page.setViewportSize({ width, height: 1000 });
+    for (const width of [1440, 1280, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
       await page.goto(url);
       await expect(page.locator('#project-gantt svg.gantt')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
@@ -29,6 +29,11 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
         toolbar: document.querySelector('.project-timeline .project-view-toolbar').getBoundingClientRect().height,
         chart: document.querySelector('.project-gantt-layout').getBoundingClientRect().height,
         top: document.querySelector('.project-gantt-layout').getBoundingClientRect().top,
+        visibleRows: [...document.querySelectorAll('[data-gantt-row]')].filter(row => {
+          const bounds = row.getBoundingClientRect();
+          const layout = document.querySelector('.project-gantt-layout').getBoundingClientRect();
+          return !row.hidden && bounds.top >= document.querySelector('.project-gantt-list-heading').getBoundingClientRect().bottom && bounds.bottom <= Math.min(innerHeight, layout.bottom);
+        }).length,
         overflow: document.documentElement.scrollWidth > innerWidth,
       })));
       await page.screenshot({ path: path.join(data.artifacts, `${data.baseline ? 'before' : 'after'}-${width}.png`), fullPage: true });
@@ -38,7 +43,16 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       if (width === 1440) {
         expect(metrics.at(-1).toolbar).toBeLessThan(80);
         expect(metrics.at(-1).chart).toBeGreaterThan(440);
+        expect(metrics.at(-1).visibleRows).toBeGreaterThanOrEqual(8);
       }
+      const projectDetails = page.locator('.project-schedule-context');
+      await expect(projectDetails).not.toHaveAttribute('open', '');
+      await projectDetails.locator(':scope > summary').focus();
+      await page.keyboard.press('Enter');
+      await expect(projectDetails.locator('.project-schedule-summary')).toBeVisible();
+      await page.keyboard.press('Enter');
+      await expect(projectDetails.locator('.project-schedule-summary')).not.toBeVisible();
+      await expect(page.locator('[data-gantt-selection]')).toBeEmpty();
       const more = page.locator('[data-gantt-more] .action-menu > button');
       await more.focus(); await page.keyboard.press('ArrowDown');
       await expect(page.locator('[data-gantt-start]')).toBeFocused();
@@ -51,11 +65,21 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.locator('[data-hierarchy-all="expand"]').click();
       await expect(page.locator('[data-gantt-row]:visible')).toHaveCount(23);
       await page.locator('[data-gantt-scale]').selectOption('Month');
+      await page.locator('.gantt-zoom-menu > summary').focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('button', { name: 'Zoom out', exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('button', { name: 'Zoom in', exact: true })).toBeInViewport({ ratio: 1 });
       await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Reset zoom', exact: true })).toHaveText('125%');
+      await expect(page.locator('.gantt-zoom-menu > summary')).toContainText('125%');
       await page.getByRole('button', { name: 'Reset zoom', exact: true }).click();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.gantt-zoom-menu > summary')).toBeFocused();
+      await expect(page.getByRole('button', { name: 'Zoom in', exact: true })).not.toBeVisible();
       await page.locator('[data-gantt-today]').click();
       await page.locator('.gantt-columns-menu > summary').click();
+      await expect(page.locator('.gantt-columns-options')).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.locator('[data-gantt-column="start"]').check();
       await page.keyboard.press('Escape');
       await expect(page.locator('[data-gantt-column-cell="start"]')).toHaveCount(24);
@@ -91,8 +115,23 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.goto(url);
       await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      const enlargedRow = page.locator('[data-gantt-row]').nth(1);
+      await expect.poll(() => enlargedRow.evaluate(row => row.getBoundingClientRect().height)).toBe(96);
+      const rowFits = async () => enlargedRow.evaluate(row => {
+        const copy = row.querySelector('.project-gantt-row-copy');
+        const id = row.dataset.ganttRow;
+        const bar = document.querySelector(`.bar-wrapper[data-id="${id}"] .bar`);
+        const bounds = row.getBoundingClientRect(), shape = bar.getBoundingClientRect();
+        return copy.getBoundingClientRect().height <= bounds.height && Math.abs(bounds.y + bounds.height / 2 - shape.y - shape.height / 2) < 2;
+      });
+      await expect.poll(rowFits).toBe(true);
+      await page.locator('[data-gantt-edit]').click();
+      await expect.poll(rowFits).toBe(true);
       await page.screenshot({ path: path.join(data.artifacts, 'text-200.png'), fullPage: true });
       await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+      await expect.poll(() => enlargedRow.evaluate(row => row.getBoundingClientRect().height)).toBe(48);
+      await expect.poll(rowFits).toBe(true);
+      await page.goto(url);
       await page.locator('[data-gantt-more] .action-menu > button').click();
       for (const label of ['Simulate rescheduling', 'Add dependency', 'Register baseline', 'Import from MS Project', 'Export to MS Project']) {
         await expect(page.locator('[data-gantt-more]').getByRole('link', { name: label, exact: true })).toBeVisible();

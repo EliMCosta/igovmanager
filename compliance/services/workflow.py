@@ -49,6 +49,7 @@ from compliance.permissions import (
     can_review_program,
 )
 from compliance.services.procedures import test_snapshot
+from core.issues import Issue
 from core.localization import localized_choice_label, localized_date
 from core.models import (
     AuditEvent,
@@ -590,10 +591,15 @@ def assessment_submission_issues(assessment: ControlAssessment) -> list[str]:
     issues = []
     if not assessment.test_runs.exists():
         issues.append(
-            gettext("Add at least one test and record its result before submitting the assessment.")
+            Issue(
+                gettext("Add at least one test and record its result before submitting the assessment."),
+                anchor="assessment-tests",
+            )
         )
     if assessment.result not in ConformityResult.values or assessment.actual_maturity is None:
-        issues.append(gettext("Report the overall result and current maturity."))
+        issues.append(
+            Issue(gettext("Report the overall result and current maturity."), anchor="assessment-conclusion")
+        )
     if (
         assessment.result in {ConformityResult.CONFORMS, ConformityResult.PARTIAL}
         and not assessment.evidence.filter(
@@ -601,8 +607,11 @@ def assessment_submission_issues(assessment: ControlAssessment) -> list[str]:
         ).exists()
     ):
         issues.append(
-            gettext(
-                "A compliant or partial result requires at least one piece of evidence that has not expired."
+            Issue(
+                gettext(
+                    "A compliant or partial result requires at least one piece of evidence that has not expired."
+                ),
+                anchor="assessment-evidence",
             )
         )
     if (
@@ -611,25 +620,37 @@ def assessment_submission_issues(assessment: ControlAssessment) -> list[str]:
         and not assessment.justification.strip()
     ):
         issues.append(
-            gettext("Report the deficiency observed, or the justification for a not applicable result.")
+            Issue(
+                gettext("Report the deficiency observed, or the justification for a not applicable result."),
+                anchor="assessment-conclusion",
+            )
         )
     if assessment.test_runs.filter(Q(result="") | Q(result__isnull=True)).exists():
-        issues.append(gettext("Record the results of all tests before submitting."))
+        issues.append(
+            Issue(gettext("Record the results of all tests before submitting."), anchor="assessment-tests")
+        )
     if (
         assessment.result == ConformityResult.CONFORMS
         and assessment.test_runs.exclude(result=TestResult.PASS).exists()
     ):
-        issues.append(gettext("A compliant result requires all tests to have passed."))
+        issues.append(
+            Issue(gettext("A compliant result requires all tests to have passed."), anchor="assessment-tests")
+        )
 
     if (
         assessment.test_runs.exclude(result__in=TestResult.values)
         .exclude(Q(result="") | Q(result__isnull=True))
         .exists()
     ):
-        issues.append(gettext("Select Pass or Fail for all tests before submitting."))
+        issues.append(
+            Issue(gettext("Select Pass or Fail for all tests before submitting."), anchor="assessment-tests")
+        )
     if assessment.test_runs.filter(result=TestResult.FAIL).exists() and not assessment.risks.exists():
         issues.append(
-            gettext("There is test with failure. Link one or more existing or new risks before submitting.")
+            Issue(
+                gettext("There is test with failure. Link one or more existing or new risks before submitting."),
+                anchor="assessment-conclusion",
+            )
         )
     return issues
 

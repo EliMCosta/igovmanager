@@ -16,17 +16,16 @@
   <strong>{% translate "Complement requested:" %}</strong> {{ assessment.review_notes }}</div>
 {% endif %}
 {% if submission_issues %}
-<details class="ui-alert ui-alert-info" open>
-  <summary>{% translate "Pending items in the saved draft" %}</summary>
-  <ul class="mb-0">
-    {% for issue in submission_issues %}<li>{{ issue }}</li>{% endfor %}
+<section class="ui-alert ui-alert-info assessment-submission" aria-labelledby="assessment-submission-title">
+  <h2 class="text-base" id="assessment-submission-title">{% translate "Before submitting" %}</h2>
+  <ul>
+    {% for issue in submission_issues %}<li><a href="#{{ issue.anchor }}">{{ issue }}</a></li>{% endfor %}
   </ul>
-  <p class="mb-0 mt-2">{% translate "Pending items will be checked again when saving and submitting." %}</p>
-</details>
+</section>
 {% endif %}
 <form class="panel" method="post" enctype="multipart/form-data" novalidate data-track-unsaved>
 {% csrf_token %}
-<h2 class="text-base">{% translate "Conclusion and risks" %}</h2>
+<h2 class="text-base" id="assessment-conclusion" data-assessment-section tabindex="-1">{% translate "Conclusion and risks" %}</h2>
 <p>{% translate "Target maturity:" %} <strong>{{ assessment.snapshot.target_maturity }}</strong>
 </p>
 {% if assessment.snapshot.maturity_criteria %}
@@ -46,7 +45,7 @@
 <p>{% translate "For new risks, request registration from the risk manager and select them here." %}</p>
 {% endif %}
 <hr>
-  <h2 class="text-base">{% translate "Test results" %}</h2>
+  <h2 class="text-base" id="assessment-tests" data-assessment-section tabindex="-1">{% translate "Test results" %}</h2>
   <p>{% translate "Select Pass or Fail in each test performed. A failure requires a link to risks before submission. The control owner will receive the finding for acknowledgment and resolution." %}</p>
 {{ formset.management_form }}{% if formset.non_form_errors %}
 <div data-error-message class="ui-alert ui-alert-danger" role="alert">{{ formset.non_form_errors }}</div>
@@ -63,7 +62,7 @@
   {% module_link "compliance:assessment-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}#assessment-tests{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Adjust tests") %}</a>{% endmodule_link %}
 </p>
 {% endfor %}
-<hr><h2 class="text-base">{% translate "Evidence" %}</h2>
+<hr><h2 class="text-base" id="assessment-evidence" data-assessment-section tabindex="-1">{% translate "Evidence" %}</h2>
 {% for item in assessment.evidence.all %}
 <p>
   <strong>{{ item.title }}</strong> · {% if item.file %}{% if item.pk in downloadable_evidence %}{% module_link "compliance:evidence-download" %}<a href="{% scope_link %}{% url 'compliance:evidence-download' item.pk %}{% endscope_link %}">{% translate "Download" %} {{ item.original_name }}</a>{% endmodule_link %}{% else %}{{ item.original_name }}{% endif %}{% else %}{% module_link item.access_url %}<a href="{% scope_link %}{{ item.access_url }}{% endscope_link %}" rel="external">{% translate "Open link" %}</a>{% endmodule_link %}{% endif %} {% translate "· SHA-256" %} <code>{{ item.sha256|slice:":12" }}…</code>{% if item.valid_until %} · {% if item.expired %}<span class="text-danger">{% translate "Expired on" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{% translate "Valid until" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}{% endif %}{% endif %}{% if item.reused_from_id %} · <span class="text-muted">{% translate "Reused" %}</span>{% endif %}

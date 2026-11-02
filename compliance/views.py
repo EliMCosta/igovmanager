@@ -2810,10 +2810,14 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
                     try:
                         submit_assessment(assessment, request.user)
                     except ValidationError as exc:
-                        messages.warning(
-                            request,
-                            gettext("Draft and evidence saved. Submission is pending:") + _error_message(exc),
-                        )
+                        prerequisites = set(map(str, assessment_submission_issues(assessment)))
+                        unexpected = [message for message in exc.messages if message not in prerequisites]
+                        if prerequisites and not unexpected:
+                            # The execution page lists each actionable issue once, with its destination.
+                            messages.success(request, gettext("Draft saved."))
+                        else:
+                            # Keep state, permission or campaign errors that are not field prerequisites.
+                            messages.warning(request, "; ".join(unexpected) or _error_message(exc))
                         return redirect("compliance:assessment-execute", pk=assessment.pk)
                     messages.success(
                         request, gettext("Assessment submitted for conformity review of the 2nd line.")

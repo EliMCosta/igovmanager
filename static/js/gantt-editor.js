@@ -259,13 +259,14 @@
       if (!predecessors.has(dep.successor)) predecessors.set(dep.successor, []);
       predecessors.get(dep.successor).push(dep.predecessor);
     }
+    const geometry = window.GanttGroups.dimensions(root);
     chart = new window.Gantt(host, rows.map(task => ({
       id: task.id, name: escape(`${task.process_step ? `⚙ ${gettext("Process step")} · ` : ""}${task.title}`), start: task.start, end: task.end, progress: task.progress,
       dependencies: predecessors.get(task.id) || [],
       custom_class: `project-status-${task.status.toLowerCase()}`,
     })), {
-      view_mode: scale.value, language: window.govticLocale.language.split('-')[0], readonly: true, bar_height: 20, padding: 28,
-      upper_header_height: 36, lower_header_height: 30, container_height: Math.min(480, 76 + rows.length * 48 + 18),
+      view_mode: scale.value, language: window.govticLocale.language.split('-')[0], readonly: true, ...geometry.options,
+      container_height: Math.min(480, geometry.headerHeight + rows.length * geometry.rowHeight + 18),
       infinite_padding: false, scroll_to: rows.map(task => task.start).sort()[0], auto_move_label: false,
       move_dependencies: false, snap_at: "1d", popup: false, today_button: false,
       is_weekend: day => !working(key(day)), holidays: { "var(--gantt-weekend-color)": "weekend", "var(--gov-danger-soft)": exceptions.filter(day => !day.working).map(day => ({ date: day.date, name: escape(day.label || gettext("Calendar exception")) })) },
@@ -910,6 +911,7 @@
     content.append(node("p", gettext("Ctrl + click: multiselection · Ctrl + node: link selection; click on destinations and drop Ctrl · ↑ / ↓: select task · Alt + ← / →: move a business day · Alt + Shift + ← / →: adjust termination · Enter: edit selection · N: new task · L: connect to successor · Delete: remove link · Ctrl/Cmd + Z: undo · Ctrl/Cmd + Shift + Z: redo · Ctrl/Cmd + Enter: review · Escape: cancel interaction.")), button(gettext("Close"), closePanel, "close"));
   });
   root.addEventListener("keydown", shortcuts);
+  root.addEventListener("gantt-dimensions-change", () => { if (active) draw(); });
   // Links such as "Schedule needs recalculation" open the editor with the recalculation ready to review.
   if (base.can_edit && new URLSearchParams(location.search).has("recalculate")) {
     startEditing(); recalculate();

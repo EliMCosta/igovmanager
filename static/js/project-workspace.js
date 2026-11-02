@@ -1,7 +1,6 @@
 (() => {
   "use strict";
   const dependencyPositions = new WeakMap();
-  const ROW_HEIGHT = 48; // Gantt bar_height 20 + padding 28.
   const initializeDependencyPopover = trigger => {
     const popup = document.getElementById(trigger.getAttribute("popovertarget"));
     if (!popup || dependencyPositions.has(popup)) return;
@@ -85,11 +84,16 @@
       viewport.style.setProperty("--project-viewport-top", `${Math.ceil(top)}px`);
       const layout = viewport.querySelector(".project-gantt-layout");
       if (layout) {
+        const previousRowHeight = viewport.style.getPropertyValue("--gantt-row-height");
+        const geometry = window.GanttGroups.dimensions(viewport);
         const surrounding = [...viewport.children].filter(child => child !== layout).reduce((height, child) => {
           const style = getComputedStyle(child);
+          if (style.display === "none") return height;
           return height + child.getBoundingClientRect().height + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
         }, 0);
-        viewport.style.setProperty("--project-gantt-min-height", `${Math.ceil(surrounding + 202)}px`);
+        // Leave room for the date header and at least eight task rows in the normal view.
+        viewport.style.setProperty("--project-gantt-min-height", `${Math.ceil(surrounding + geometry.headerHeight + 8 * geometry.rowHeight + 14)}px`);
+        if (previousRowHeight && previousRowHeight !== `${geometry.rowHeight}px`) viewport.dispatchEvent(new Event("gantt-dimensions-change"));
       }
       const rect = workspace.getBoundingClientRect();
       const bar = document.querySelector(".management-main > .topbar");
@@ -256,10 +260,11 @@
       let pageRows = tasks;
       const rowWindow = new window.GanttRowWindow(root, () => document.dispatchEvent(new Event("project-hierarchy-change")));
       pageRows = rowWindow.slice(tasks);
+      const geometry = window.GanttGroups.dimensions(root);
       const chart = new window.Gantt(host, pageRows.map(task => ({ ...task, dependencies: task.dependencies.filter(id => pageRows.some(row => row.id === id)) })), {
         view_mode: "Week", language: window.govticLocale.language.split('-')[0], readonly: true,
-        bar_height: 20, padding: 28, upper_header_height: 36, lower_header_height: 30,
-        container_height: Math.min(480, 76 + tasks.length * ROW_HEIGHT + 18),
+        ...geometry.options,
+        container_height: Math.min(480, geometry.headerHeight + tasks.length * geometry.rowHeight + 18),
         infinite_padding: false, scroll_to: tasks.reduce((start, task) => task.start < start ? task.start : start, tasks[0].start),
         today_button: false, auto_move_label: false,
         is_weekend: day => workingExceptions.has(dateKey(day)) ? !workingExceptions.get(dateKey(day)) : [0, 6].includes(day.getDay()),
@@ -306,6 +311,30 @@
       zoom.className = "gantt-navigation-buttons";
       zoom.setAttribute("role", "group");
       zoom.setAttribute("aria-label", gettext("Zoom"));
+      const zoomMenu = document.createElement("details");
+      zoomMenu.className = "gantt-zoom-menu";
+      const zoomSummary = document.createElement("summary");
+      zoomSummary.className = "ui-button ui-button-small ui-button-secondary";
+      const zoomLabel = document.createElement("span");
+      zoomLabel.className = "sr-only";
+      zoomLabel.textContent = `${gettext("Zoom")} `;
+      const zoomValue = document.createElement("span");
+      zoomValue.textContent = "100%";
+      zoomSummary.append(zoomLabel, zoomValue);
+      zoomMenu.append(zoomSummary, zoom);
+      const positionZoom = () => {
+        if (!zoomMenu.open) return;
+        const bounds = zoomSummary.getBoundingClientRect();
+        zoom.style.left = `${Math.max(8, Math.min(bounds.left, document.documentElement.getBoundingClientRect().width - zoom.offsetWidth - 8))}px`;
+        zoom.style.top = `${Math.max(8, Math.min(bounds.bottom + 4, document.documentElement.clientHeight - zoom.offsetHeight - 8))}px`;
+      };
+      zoomMenu.addEventListener("toggle", positionZoom);
+      window.addEventListener("resize", positionZoom);
+      document.addEventListener("scroll", positionZoom, { passive: true, capture: true });
+      zoomMenu.addEventListener("keydown", event => {
+        if (event.key === "Escape") { zoomMenu.open = false; zoomSummary.focus(); event.stopPropagation(); }
+      });
+      document.addEventListener("click", event => { if (!zoomMenu.contains(event.target)) zoomMenu.open = false; });
       let factor = 1;
       const zoomButtons = [];
       for (const [label, text, value] of [[gettext("Zoom out"), "−", -0.25], [gettext("Reset zoom"), "100%", 0], [gettext("Zoom in"), "+", 0.25]]) {
@@ -325,6 +354,7 @@
           factor = value ? Math.min(2, Math.max(0.5, factor + value)) : 1;
           zoomButtons[0].disabled = factor === 0.5;
           zoomButtons[1].textContent = `${Math.round(factor * 100)}%`;
+          zoomValue.textContent = zoomButtons[1].textContent;
           zoomButtons[2].disabled = factor === 2;
           root.ganttZoom.redraw();
           const updated = root.querySelector(".gantt-container");
@@ -332,7 +362,7 @@
         });
         zoomButtons.push(button); zoom.append(button);
       }
-      root.querySelector("[data-gantt-scale]").parentElement.append(zoom);
+      root.querySelector("[data-gantt-scale]").parentElement.append(zoomMenu);
       root.ganttZoom = {
         apply(target) {
           const width = (target.config.view_mode.column_width || 45) * factor;
@@ -343,6 +373,13 @@
         },
         redraw() { this.apply(chart); decorateBars(); },
       };
+      root.addEventListener("gantt-dimensions-change", () => {
+        if (root.classList.contains("gantt-is-editing")) return;
+        const position = [chart.$container.scrollLeft, chart.$container.scrollTop];
+        chart.update_options({ ...window.GanttGroups.dimensions(root).options, view_mode: chart.options.view_mode, column_width: chart.options.column_width });
+        decorateBars();
+        [chart.$container.scrollLeft, chart.$container.scrollTop] = position;
+      });
       const listHeading = list.querySelector(".project-gantt-list-heading");
       const listRows = new Map([...list.querySelectorAll("[data-gantt-row]")].map(row => [row.dataset.ganttRow, row]));
       const updateList = () => list.replaceChildren(listHeading, ...pageRows.map(task => listRows.get(task.id)).filter(Boolean));
@@ -359,7 +396,8 @@
           selectedId = ancestors.get(selectedId).find(id => visibleIds.has(id)) || null;
         }
         const left = chart.$container.scrollLeft;
-        chart.options.container_height = Math.min(480, 76 + visibleTasks.length * ROW_HEIGHT + 18);
+        const geometry = window.GanttGroups.dimensions(root);
+        chart.options.container_height = Math.min(480, geometry.headerHeight + visibleTasks.length * geometry.rowHeight + 18);
         chart.$container.scrollLeft = 0;
         chart.refresh(visibleTasks);
         updateList();

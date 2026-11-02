@@ -302,7 +302,8 @@ def test_plan_content_issues_link_to_the_tab_where_they_are_fixed(client, planni
     assert html.count('id="planning-progress"') == 1
     roadmap = html.split('id="planning-progress"', 1)[1].split("</section>", 1)[0]
     assert "Revision roadmap" in roadmap
-    assert "Resolve these items before submitting" in roadmap
+    assert 'id="planning-next-task"' in roadmap
+    assert "Open pending item" in roadmap
     assert goal_issue.url in roadmap
     assert "How planning, compliance and risks connect" in roadmap
 

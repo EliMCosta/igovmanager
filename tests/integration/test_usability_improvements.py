@@ -135,12 +135,17 @@ def test_baseline_comparison_stays_open_after_selection(client, project_setup, s
 
 @pytest.mark.django_db
 @pytest.mark.locale("en")
-def test_journey_guide_carries_first_visit_key(client, user_factory):
+def test_journey_guide_starts_closed_and_keeps_the_instructions_available(client, user_factory):
     viewer = user_factory()
     client.force_login(viewer)
     response = client.get(reverse("management:task-list"))
     html = response.content.decode()
-    assert 'class="journey-guide" data-guide-key="#work"' in html
+    guide = next(
+        attrs for tag, attrs in Elements(html).elements if tag == "details" and attrs.get("class") == "journey-guide"
+    )
+    assert "open" not in guide
+    assert "data-guide-key" not in guide
+    assert "Receive, perform and follow work" in html
 
 
 @pytest.mark.django_db

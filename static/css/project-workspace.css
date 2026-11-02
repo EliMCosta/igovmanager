@@ -124,8 +124,8 @@
 .gantt-list-resizer:hover::after, .gantt-list-resizing .gantt-list-resizer::after { inset: 0 -2px; background: var(--gov-primary); }
 .gantt-list-resizing, .gantt-list-resizing * { cursor: col-resize !important; user-select: none; }
 .project-gantt-list { border-right: 1px solid var(--gov-border); max-height: 480px; overflow: auto; scrollbar-width: thin; padding-bottom: 14px; }
-.project-gantt-list-heading { height: 76px; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 0 1rem; background: var(--gov-bg); font-size: var(--gov-text-sm); font-weight: var(--gov-font-semibold); color: var(--gov-muted); border-bottom: 1px solid var(--gov-border); position: sticky; top: 0; z-index: 2; }
-.project-gantt-row { box-sizing: border-box; height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 .65rem 0 calc(.85rem + min(var(--task-depth), 5) * .8rem); gap: .4rem; border-bottom: 1px solid var(--gov-bg); }
+.project-gantt-list-heading { height: var(--gantt-header-height, 76px); display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 0 1rem; background: var(--gov-bg); font-size: var(--gov-text-sm); font-weight: var(--gov-font-semibold); color: var(--gov-muted); border-bottom: 1px solid var(--gov-border); position: sticky; top: 0; z-index: 2; }
+.project-gantt-row { box-sizing: border-box; height: var(--gantt-row-height, 48px); display: flex; align-items: center; justify-content: space-between; padding: 0 .65rem 0 calc(.85rem + min(var(--task-depth), 5) * .8rem); gap: .4rem; border-bottom: 1px solid var(--gov-bg); }
 .project-gantt-row.is-group { background: color-mix(in srgb, var(--project-color) 8%, var(--gov-surface)); }
 .project-gantt-row-copy { min-width: 0; line-height: var(--gov-leading-snug); }
 .project-gantt-row-title { display: flex; gap: .45rem; align-items: center; }
@@ -148,7 +148,7 @@
 #project-gantt .gantt-container { border-radius: 0; }
 #project-gantt .gantt .bar-wrapper { --g-bar-color: var(--project-color); --g-progress-color: color-mix(in srgb, var(--project-color) 78%, #142641); }
 #project-gantt .gantt .bar-wrapper .bar { stroke: var(--project-color); stroke-width: 1.2; outline: none; }
-#project-gantt .gantt .bar-label { font-family: inherit; font-size: 13px; font-weight: 550; font-style: normal; fill: var(--gov-on-solid); }
+#project-gantt .gantt .bar-label { font-family: inherit; font-size: calc(13px * var(--gantt-text-scale, 1)); font-weight: 550; font-style: normal; fill: var(--gov-on-solid); }
 #project-gantt .gantt .bar-label.big:not(.project-delivery-label) { transform: translateX(var(--gantt-label-offset, 20px)); }
 #project-gantt .gantt .bar-label.big { fill: var(--gov-ink); }
 #project-gantt .gantt .project-group .bar { stroke-width: 2; stroke-dasharray: 4 2; }
@@ -361,7 +361,7 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 
 :where(.project-timeline)[data-project-viewport] { height: max(var(--project-gantt-min-height, 22rem), calc(100dvh - var(--project-viewport-top, 22rem) - 1.5rem)); }
 [data-project-viewport] .project-gantt-layout { min-height: 200px; }
-[data-project-viewport] .project-gantt-list, [data-project-viewport] .gantt-container { scroll-padding-top: 76px; }
+[data-project-viewport] .project-gantt-list, [data-project-viewport] .gantt-container { scroll-padding-top: var(--gantt-header-height, 76px); }
 
 /* Status and completion remain readable in compact, expanded and dark views. */
 .project-column { border-radius: var(--gov-radius); box-shadow: var(--gov-shadow-sm); }
@@ -379,8 +379,8 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 .gantt-columns-menu { position: relative; }
 .gantt-columns-menu summary { cursor: pointer; list-style: none; }
 .gantt-columns-menu summary::-webkit-details-marker { display: none; }
-.gantt-columns-options { position: absolute; top: 100%; left: 0; z-index: 30; width: 15rem; padding: .75rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius); background: var(--gov-surface); box-shadow: var(--gov-shadow-sm); }
-.project-timeline-controls .gantt-columns-options label { display: flex; align-items: center; gap: .5rem; margin: 0 0 .65rem; font-size: .875rem; }
+.gantt-columns-options { position: fixed; z-index: 30; width: min(15rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); overflow: auto; padding: .75rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius); background: var(--gov-surface); box-shadow: var(--gov-shadow-sm); }
+.project-timeline .gantt-columns-options label { display: flex; align-items: center; gap: .5rem; margin: 0 0 .65rem; font-size: .875rem; }
 /* Rows share the list's tracks (subgrid), so every row reserves the widest hierarchy and locate controls. */
 .gantt-columns-list { display: grid; grid-template-columns: var(--gantt-columns-grid); align-content: start; min-width: 0; }
 .gantt-columns-list .project-gantt-list-heading,
@@ -464,7 +464,27 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 /* The schedule is the main working surface; keep its chrome compact and allow reflow. */
 .project-schedule-header .page-header-eyebrow { font-size: var(--gov-text-xs); margin-bottom: .125rem; }
 .project-schedule-header .page-header-main h1 { font-size: clamp(1.125rem, 1rem + .5vw, 1.5rem); line-height: 1.25; }
+.project-schedule-header .page-header-main > .detail-header-meta { align-items: center; }
+.project-schedule-context { min-width: 0; color: var(--gov-ink-soft); font-size: var(--gov-text-sm); }
+.project-schedule-context > summary { width: fit-content; min-height: 1.75rem; padding: .2rem .35rem; cursor: pointer; border-radius: var(--gov-radius-sm); }
+.project-schedule-context > summary:is(:hover, :focus-visible) { color: var(--gov-primary); background: var(--gov-primary-soft); }
+.project-schedule-context > summary:focus-visible { outline: 2px solid var(--gov-primary); outline-offset: 2px; }
+.project-schedule-context[open] { flex-basis: 100%; order: 1; }
+.project-schedule-context-body { margin-block: .25rem .5rem; padding: .5rem .75rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius-sm); background: var(--gov-surface); }
+.project-schedule-context-body .journey-guide { margin-bottom: 0; }
 .project-timeline > .project-view-toolbar { padding-inline: .75rem; }
+.project-timeline .project-view-toolbar { background: var(--gov-surface); }
+.project-timeline .project-gantt-selection:empty { display: none; }
+.project-timeline .project-gantt-legend-body > p { flex-basis: 100%; margin: .25rem 0 0; }
+.project-timeline .project-gantt-legend .gantt-editor-readonly { padding: .375rem 0 0; }
+.project-timeline .project-gantt-legend-body > .gantt-dependency-list { flex-basis: 100%; }
+.gantt-zoom-menu { position: relative; }
+.gantt-zoom-menu > summary { cursor: pointer; list-style: none; }
+.gantt-zoom-menu > summary::-webkit-details-marker { display: none; }
+.gantt-zoom-menu > .gantt-navigation-buttons { display: flex; position: fixed; z-index: 30; flex-wrap: nowrap; max-width: none; padding: .5rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius-sm); background: var(--gov-surface); box-shadow: var(--gov-shadow-sm); }
+.gantt-zoom-menu > summary:focus-visible { outline: 2px solid var(--gov-primary); outline-offset: 2px; }
+#project-gantt .upper-text { font-size: calc(14px * var(--gantt-text-scale, 1)); }
+#project-gantt .lower-text { font-size: calc(12px * var(--gantt-text-scale, 1)); }
 .project-timeline .project-timeline-controls { flex: 1 1 auto; justify-content: flex-end; }
 .project-timeline .project-gantt-heading p { font-size: var(--gov-text-xs); }
 .project-timeline .gantt-scale-control { flex-wrap: wrap; }
@@ -475,6 +495,8 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 .project-timeline [data-gantt-more] .ui-menu-item { white-space: normal; }
 .project-timeline .gantt-editor-readonly { margin: 0; padding: .375rem .8rem; border-top: 1px solid var(--gov-border); color: var(--gov-muted); font-size: var(--gov-text-xs); }
 @media (max-width: 767.98px) {
-  .project-timeline .project-timeline-controls { justify-content: flex-start; }
+  .project-timeline > .project-view-toolbar { padding-inline: .5rem; }
+  .project-timeline .project-timeline-controls { flex-basis: 100%; justify-content: flex-start; }
+  .project-timeline .gantt-scale-control { flex-wrap: nowrap; }
   .project-timeline .gantt-toolbar-overflow { display: flex; margin-inline-start: 0; }
 }

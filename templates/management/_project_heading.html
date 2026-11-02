@@ -2,14 +2,21 @@
 {% static 'img/icons.svg' as icon_sprite %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% translate "Project ·" %} {{ project.get_approach_display }}</span>
+    {% if not compact_schedule %}<span class="page-header-eyebrow">{% translate "Project ·" %} {{ project.get_approach_display }}</span>{% endif %}
     <h1 data-palette-context="{% if tab == 'executive' %}{% translate 'Executive summary and relations' %}{% else %}{% translate 'Project' %}{% endif %}">{{ project.code|record_code }} — {{ project.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{% if project.status == 'ACTIVE' %}primary{% elif project.status == 'COMPLETED' %}success{% elif project.status == 'PAUSED' %}warning{% elif project.status == 'CANCELLED' %}danger{% else %}secondary{% endif %}">{{ project.get_status_display }}</span>
-      <span class="ui-chip"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ project.manager.get_full_name|default:project.manager.username|initials }}</span>{{ project.manager.get_full_name|default:project.manager.username }}</span>
-      <span class="ui-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#calendar"></use></svg>{{ project.planned_start|date:"SHORT_DATE_FORMAT" }} – {{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</span>
-      <span class="ui-chip">{% record_coverage project %}</span>
-      {% if project.institutional_objective %}<span class="ui-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#target"></use></svg>{{ project.institutional_objective.code|record_code }}</span>{% endif %}
+      {% if compact_schedule %}
+      <details class="project-schedule-context">
+        <summary>{% translate "Project details" %}</summary>
+        <div class="project-schedule-context-body">
+          <div class="detail-header-meta">{% include "management/_project_heading_meta.html" %}</div>
+          {% include "management/_project_schedule_summary.html" with show_progress=True hide_warning=True %}
+          {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+        </div>
+      </details>
+      {% include "management/_project_schedule_warning.html" %}
+      {% else %}{% include "management/_project_heading_meta.html" %}{% endif %}
     </div>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">

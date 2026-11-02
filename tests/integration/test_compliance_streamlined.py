@@ -84,7 +84,7 @@ def test_failed_submission_keeps_draft_and_evidence_for_correction(client, execu
         },
     )
     response = client.post(url, data, follow=True)
-    assert "Draft and evidence saved" in without_analysis_html(response.content.decode())
+    assert "Draft saved." in without_analysis_html(response.content.decode())
     assert "Link one or more existing or new risks" in without_analysis_html(response.content.decode())
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.IN_PROGRESS
