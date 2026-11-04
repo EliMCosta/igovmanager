@@ -35,6 +35,7 @@
   <div class="filter-search">
     <label class="sr-only" for="tracking-q">{% translate "Search" %}</label><input class="ui-input" id="tracking-q" name="q" type="search" value="{{ query }}" placeholder="{% translate "Reference, title or program" %}">
   </div>
+  {% include "management/_filter_apply.html" %}
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
@@ -53,7 +54,6 @@
 
       <div class="filter-actions">
         {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
-        {% include "management/_filter_apply.html" %}
       </div>
     </div>
   </details>
@@ -78,6 +78,7 @@
           <td data-label="{% translate "Type" %}"><span class="ui-badge ui-tone-secondary">{{ row.type }}</span></td>
           <td data-label="{% translate "Registration" context "record" %}">
             {% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}"><strong>{{ row.reference|record_code }}</strong><br>{{ row.title }}</a>{% endmodule_link %}
+            {% if row.task_url %}<small class="block"><a href="{% scope_link %}{{ row.task_url }}{% endscope_link %}">{% translate "Same work in Tasks" %}</a></small>{% endif %}
           </td>
           <td data-label="{% translate "Program" %}">
             {% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' row.program.pk %}{% endscope_link %}">{{ row.program.code|record_code }}</a>{% endmodule_link %}

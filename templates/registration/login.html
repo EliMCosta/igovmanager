@@ -7,16 +7,7 @@
 <section class="login-section">
   <div class="page-container">
     <div class="login-shell">
-      <aside class="login-context" aria-label="{% translate "Access information" %}">
-        <div>
-          {% include "_brand_mark.html" %}
-          <h2>{% translate "Secure ICT portfolio management" %}</h2>
-          <p>{% translate "Environment for monitoring contracts, services, risks and governance decisions." %}</p>
-        </div>
-        <span class="login-context-note"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> {% translate "Access restricted to authorized persons" %}</span>
-      </aside>
       <div class="login-card">
-        <span class="eyebrow text-primary">{% translate "Restricted area" %}</span>
         <h1>{% translate "Sign in to management" %}</h1>
         <p>{% translate "Use your organizational credentials to continue." %}</p>
         {% if request.GET.next and session_expired and not form.is_bound %}<p class="ui-alert ui-alert-info" role="status">{% translate "Your session expired. Sign in again." %}</p>{% endif %}
@@ -33,6 +24,7 @@
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
           </button>
         </form>
+        <p class="login-context-note"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> {% translate "Access restricted to authorized persons" %}</p>
         <p class="text-sm text-muted mt-4 mb-0">{% translate "Forgot your password or lost access? Contact your organization's IT support." %}</p>
       </div>
     </div>

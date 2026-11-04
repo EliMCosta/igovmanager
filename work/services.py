@@ -2287,8 +2287,9 @@ def close_source_task(*, source_key: str, cancelled: bool = False, actor=None, r
     task.closed_at = timezone.now()
     task.status_note = reason or gettext("Closed by the source module.")
     task.updated_by = actor
-    task.full_clean()
-    task.save()
+    # Close the persisted responsibility without revalidating its historical holder's
+    # current eligibility. No assignment or other task data changes on this path.
+    task.save(update_fields=["status", "closed_at", "status_note", "updated_by", "updated_at"])
     _task_activity(
         task,
         actor,

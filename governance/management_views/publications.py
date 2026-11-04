@@ -32,8 +32,8 @@ from core.list_filters import (
 from core.models import (
     CapabilityCode,
 )
-from core.navigation import can_read_navigation, navigation_read_required
-from core.permissions import authorized_queryset, has_action_capability
+from core.navigation import navigation_read_required
+from core.permissions import has_action_capability
 from governance.forms import (
     InstitutionalPageForm,
     PublicationDraftForm,
@@ -59,6 +59,7 @@ from governance.models import (
     PlanningArtifactKind,
     PlanningScope,
     Publication,
+    PublicationCorrectionRequest,
     PublicationResource,
     PublicationState,
     Service,
@@ -78,6 +79,11 @@ from governance.services.publication import (
     scoped_publications,
     submit_for_review,
     withdraw,
+)
+from governance.services.publication_sources import (
+    RESOURCE_MODELS,
+    SOURCE_ROUTES,
+    _can_open_publication_source,
 )
 from governance.snapshot_choices import payload_code, payload_label
 
@@ -196,58 +202,6 @@ def page_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "title": gettext_lazy("Organizational page"),
             "cancel_url": reverse("management:page-list"),
         },
-    )
-
-
-RESOURCE_MODELS = {
-    PublicationResource.SERVICE: Service,
-    PublicationResource.PROCESS: ITProcess,
-    PublicationResource.SUPPLIER: Supplier,
-    PublicationResource.CONTRACT: Contract,
-    PublicationResource.PAGE: InstitutionalPage,
-    PublicationResource.GUIDING_DOCUMENT: GuidingDocument,
-    PublicationResource.PLAN: ICTPlan,
-}
-
-
-SOURCE_ROUTES = {
-    PublicationResource.SERVICE: "management:service-detail",
-    PublicationResource.PROCESS: "management:process-detail",
-    PublicationResource.SUPPLIER: "management:supplier-detail",
-    PublicationResource.CONTRACT: "management:contract-detail",
-    PublicationResource.PAGE: "management:page-edit",
-    PublicationResource.GUIDING_DOCUMENT: "management:guiding-document-detail",
-}
-
-
-def _can_open_publication_source(user, resource):
-    """Use the source page's domain read, independently of editorial access."""
-    if isinstance(resource, ICTPlan):
-        from governance.services.planning_access import can_view_cycle
-
-        return can_view_cycle(user, resource.cycle)
-    if isinstance(resource, InstitutionalPage):
-        return can_manage_pages(user, "update")
-    if isinstance(resource, GuidingDocument):
-        from governance.management_views.documents import _scoped_guiding_document_records
-
-        return (
-            can_read_navigation(user, "guiding_documents")
-            and _scoped_guiding_document_records(
-                GuidingDocument.objects.filter(pk=resource.pk), user
-            ).exists()
-        )
-    if isinstance(resource, Supplier):
-        from governance.services.contracts import scoped_suppliers
-
-        return (
-            can_read_navigation(user, "suppliers") and scoped_suppliers(user).filter(pk=resource.pk).exists()
-        )
-    item = {Service: "services", ITProcess: "processes", Contract: "contracts"}.get(type(resource))
-    return bool(
-        item
-        and can_read_navigation(user, item)
-        and authorized_queryset(type(resource).objects.filter(pk=resource.pk), user).exists()
     )
 
 
@@ -595,22 +549,36 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
     form = PublicationDraftForm(request.POST or None, instance=publication)
     can_override_owner = is_publication_administrator(request.user, publication)
     if request.method == "POST":
-        can_prepare = has_publication_capability(
-            request.user,
-            CapabilityCode.PUBLICATIONS_PREPARE,
-            publication,
-            action="update",
-        )
-        if publication.state not in {PublicationState.DRAFT, PublicationState.RETURNED} or not can_prepare:
-            raise PermissionDenied
-        if publication.updated_by_id != request.user.pk and not can_override_owner:
-            raise PermissionDenied(gettext("Only the current editor can change this draft."))
-        if form.is_valid():
-            item = form.save(commit=False)
-            item.updated_by = request.user
-            item.save()
-            messages.success(request, gettext("Draft updated."))
-            return redirect("management:publication-detail", pk=publication.pk)
+        from governance.services.publication_corrections import sync_confirmation_task
+        from work.project_services import lock_graph
+
+        with transaction.atomic():
+            lock_graph()
+            publication = Publication.objects.select_for_update().get(pk=publication.pk)
+            form = PublicationDraftForm(request.POST, instance=publication)
+            can_override_owner = is_publication_administrator(request.user, publication)
+            can_prepare = has_publication_capability(
+                request.user,
+                CapabilityCode.PUBLICATIONS_PREPARE,
+                publication,
+                action="update",
+            )
+            if (
+                publication.state not in {PublicationState.DRAFT, PublicationState.RETURNED}
+                or not can_prepare
+            ):
+                raise PermissionDenied
+            if publication.updated_by_id != request.user.pk and not can_override_owner:
+                raise PermissionDenied(gettext("Only the current editor can change this draft."))
+            if form.is_valid():
+                item = form.save(commit=False)
+                editor_changed = item.updated_by_id != request.user.pk
+                item.updated_by = request.user
+                item.save(update_fields=["title", "updated_by", "updated_at"])
+                if editor_changed:
+                    sync_confirmation_task(item, request.user)
+                messages.success(request, gettext("Draft updated."))
+                return redirect("management:publication-detail", pk=publication.pk)
     workflow = _workflow_actions(
         request.user,
         state=publication.state,
@@ -674,6 +642,17 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
     source, source_url, source_changed = _publication_source(publication, request.user)
     # A reader without draft rights sees the published version only (scoped_publications keeps no other).
     sees_drafts = can_see_publication_drafts(request.user, publication)
+    from governance.services.publication_corrections import can_request_correction, can_view_request
+
+    correction_requests = (
+        [
+            item
+            for item in publication.correction_requests.select_related("assignee").all()[:10]
+            if can_view_request(request.user, item)
+        ]
+        if sees_drafts
+        else []
+    )
     latest = publication.snapshots.order_by("-published_at").first()
     model = RESOURCE_MODELS.get(publication.resource_type)
     models = (model, REVISION_MODELS.get(publication.resource_type))
@@ -710,6 +689,21 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
             "payload_diff": payload_diff,
             "source_url": source_url,
             "source_restricted": source is not None and not source_url,
+            "can_request_correction": can_request_correction(request.user, publication)
+            and source is not None,
+            "correction_requests": correction_requests,
+            "active_correction_requests": [
+                item
+                for item in correction_requests
+                if item.state
+                in {PublicationCorrectionRequest.State.OPEN, PublicationCorrectionRequest.State.ANSWERED}
+            ],
+            "past_correction_requests": [
+                item
+                for item in correction_requests
+                if item.state
+                in {PublicationCorrectionRequest.State.CLOSED, PublicationCorrectionRequest.State.CANCELLED}
+            ],
             "source_changed": sees_drafts and source_changed,
             # Under review the draft is frozen; the reviewer returns it instead.
             "can_update_draft": source_changed

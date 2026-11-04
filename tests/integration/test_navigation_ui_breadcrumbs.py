@@ -16,6 +16,50 @@ from tests.support.frontend import has_control
 from tests.support.navigation_ui import _breadcrumbs, _render_management_base, _request_for, _sidebar
 
 
+@pytest.mark.parametrize(
+    "template",
+    [
+        "architecture_matrices",
+        "finance_overview",
+        "flow_calendar",
+        "routine_form",
+        "service_management_list",
+        "invalid_scope",
+        "module_disabled",
+        "schedule_confirmation",
+    ],
+)
+def test_page_heading_precedes_its_single_contextual_navigation(template):
+    from tests.support.frontend import ReviewForm
+
+    request = _request_for("management:task-list")
+    navigation = {
+        "label": "Context",
+        "primary": [{"label": "Current section", "url": "/manage/tasks/", "active": True}],
+    }
+    body = render_to_string(
+        f"management/{template}.html",
+        {
+            "request": request,
+            "title": "Record context",
+            "management_navigation": {"local_navigation": navigation},
+            "form": ReviewForm(),
+            "cancel_url": "/manage/tasks/",
+            "kind": "agreements",
+            "year": 2026,
+            "preview": {"token": "review-token", "changes": []},
+        },
+    )
+    content = body.split('<main id="content"', 1)[1].split("</main>", 1)[0]
+    heading = re.search(r"<h1\b", content)
+    assert heading is not None
+    assert content.count('class="module-navigation-row"') == 1
+    assert heading.start() < content.index('class="module-navigation-row"')
+    if template == "schedule_confirmation":
+        assert content.count("Review schedule changes</") == 1
+        assert 'name="preview_token" value="review-token"' in content
+
+
 def test_task_pages_keep_tasks_pinned_and_leave_management_collapsed():
     request = RequestFactory().get(reverse("management:task-list"))
     request.resolver_match = resolve(request.path)

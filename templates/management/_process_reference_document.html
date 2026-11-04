@@ -68,7 +68,7 @@
   </h3>
   <p class="text-muted">{{ step.actor }}{% if step.task_type %} · {% if step.task_type == 'automated' %}{% translate "Automated task" %}{% else %}{% translate "Human task" %}{% endif %}{% endif %}
   </p>
-  <p>{{ step.instructions|default:step.description }}</p>
+  {% if not step.repeats_parent_instruction %}<p>{{ step.instructions|default:step.description }}</p>{% endif %}
   {% if reference_document.level == 'ACTIVITY' and step.completion_evidence %}
   <p>
     <strong>{% translate "Completion evidence" %}:</strong> {{ step.completion_evidence }}</p>

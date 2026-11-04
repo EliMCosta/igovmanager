@@ -24,10 +24,12 @@
       <h2>{% translate "Responsibilities and permits" %}</h2>
       <p class="detail-prose">{{ access_role.display_description|default:_("No description.") }}</p>
       {% for category,items in grouped_capabilities %}
-      <h3 class="text-sm mt-4">{{ category }}</h3>
-      <ul>
-        {% for item in items %}<li><strong>{{ item.display_name }}</strong><br><span class="text-muted">{{ item.display_description }}</span></li>{% endfor %}
-      </ul>
+      <details class="role-capability-group">
+        <summary><h3 class="text-sm">{{ category }}</h3> <span>({{ items|length }})</span></summary>
+        <ul>
+          {% for item in items %}<li><strong>{{ item.display_name }}</strong><br><span class="text-muted">{{ item.display_description }}</span></li>{% endfor %}
+        </ul>
+      </details>
       {% empty %}
       <div class="empty-state">{% translate "This role does not grant permissions." %}</div>
       {% endfor %}{% if access_role.active and can_deactivate_role %}<form method="post" action="{% scope_link %}{% url 'management:access-role-deactivate' access_role.code %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-destructive mt-4" data-confirm="{% translate "Disable the role and interrupt all permissions granted by it?" %}">{% include "_action_icon.html" with name="reject" label=_("Disable role") %}</button></form>{% endif %}

@@ -16,7 +16,7 @@
 
 <section class="panel mb-4">
   <h2>{% translate "Staffing table" %}</h2>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table">
       <thead>
         <tr>
@@ -31,10 +31,10 @@
         {% for row in staffing %}
         <tr>
           <td>{{ row.career_position__name }}</td>
-          <td>{{ row.function__name|default:'—' }}</td>
-          <td>{{ row.total }}</td>
-          <td>{{ row.filled }}</td>
-          <td>{{ row.vacant }}</td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Commissioned function' %}">{{ row.function__name|default:'—' }}</td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Positions' %}">{{ row.total }}</td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Filled' %}">{{ row.filled }}</td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Vacancies' %}">{{ row.vacant }}</td>
         </tr>
         {% empty %}
         <tr>
@@ -48,7 +48,7 @@
 
 <section class="panel">
   <h2>{% translate "Positions" %}</h2>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table">
       <thead>
         <tr>
@@ -66,17 +66,17 @@
         {% for item in positions %}
         <tr>
           <td>{{ item.career_position.name }}</td>
-          <td>{{ item.function.name|default:'—' }}</td>
-          <td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Commissioned function' %}">{{ item.function.name|default:'—' }}</td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Leadership' %}">
             {% if item.leadership != 'NONE' %}{{ item.get_leadership_display }}{% else %}—{% endif %}
           </td>
-          <td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Occupant' %}">
             {% if item.occupant %}<a href="{% scope_link %}{% url 'management:user-detail' item.occupant.pk %}{% endscope_link %}">{{ item.occupant.get_full_name|default:item.occupant.username }}</a>{% else %}<span class="ui-badge ui-tone-light">{% translate "Vacant" %}</span>{% endif %}
           </td>
-          <td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Default roles' %}">
             {% for role in item.default_roles.all %}<span class="ui-badge ui-tone-light">{{ role.display_name }}</span> {% empty %}—{% endfor %}
           </td>
-          <td>{{ item.active|yesno:_("Active,Inactive") }}</td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Status' %}">{{ item.active|yesno:_("Active,Inactive") }}</td>
           <td class="ui-cell-actions">
             {% if can_update %}<a class="me-2" href="{% scope_link %}{% url 'management:position-edit' unit.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% if item.occupant %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:position-vacate' unit.pk item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-quiet p-0" data-confirm="{% translate "Vacate this position? The occupant loses the roles granted by it." %}">{% include "_action_icon.html" with name="assign" label=_("Vacate") %}</button></form>{% endif %}{% endif %}{% if can_delete and not item.occupant %} <form class="inline" method="post" action="{% scope_link %}{% url 'management:position-delete' unit.pk item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-quiet text-danger p-0" data-confirm="{% translate "Remove this vacant position?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endif %}
           </td>

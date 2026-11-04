@@ -10,7 +10,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from core.identity import ImmutableIdentityModel
 from core.models import TimeStampedUUIDModel
@@ -25,6 +25,45 @@ class PublicationState(models.TextChoices):
     RETURNED = "RETURNED", gettext_lazy("Returned")
     PUBLISHED = "PUBLISHED", gettext_lazy("Published")
     WITHDRAWN = "WITHDRAWN", gettext_lazy("Withdrawn")
+
+
+class PublicationCorrectionRequest(TimeStampedUUIDModel):
+    class State(models.TextChoices):
+        OPEN = "OPEN", pgettext_lazy("editorial correction status", "Open")
+        ANSWERED = "ANSWERED", gettext_lazy("Answered")
+        CLOSED = "CLOSED", gettext_lazy("Closed")
+        CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
+
+    publication = models.ForeignKey(
+        "governance.Publication", on_delete=models.PROTECT, related_name="correction_requests"
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="requested_publication_corrections"
+    )
+    assignee = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="assigned_publication_corrections"
+    )
+    description = models.TextField(verbose_name=gettext_lazy("Correction requested"))
+    response = models.TextField(blank=True, verbose_name=gettext_lazy("Response"))
+    state = models.CharField(
+        max_length=12, choices=State.choices, default=State.OPEN, verbose_name=gettext_lazy("Status")
+    )
+    answered_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = gettext_lazy("Editorial correction request")
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["publication"],
+                condition=models.Q(state__in=["OPEN", "ANSWERED"]),
+                name="one_active_publication_correction",
+            )
+        ]
+
+    def __str__(self):
+        return f"{gettext('Editorial correction request')} · {str(self.pk)[:8]}"
 
 
 class PublicationResource(models.TextChoices):

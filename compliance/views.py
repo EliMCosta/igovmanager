@@ -683,6 +683,10 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
         ],
     ]
     page = _page(request, rows)
+    if decisions:
+        from work.decision_links import attach_decision_tasks
+
+        attach_decision_tasks(request.user, page.object_list, [])
     return render(
         request,
         "compliance/tracking_list.html",

@@ -32,10 +32,17 @@ def test_form_section_navigation_in_all_browsers(tmp_path):
     request.user = AnonymousUser()
     (tmp_path / "javascript-catalog.js").write_bytes(JavaScriptCatalog.as_view()(request).content)
 
-    def render(name, form):
+    def render(name, form, sections=None):
         html = render_to_string(
             "management/form.html",
-            {"request": request, "form": form, "title": name, "cancel_url": "/", "csrf_token": "test"},
+            {
+                "request": request,
+                "form": form,
+                "form_sections": sections,
+                "title": name,
+                "cancel_url": "/",
+                "csrf_token": "test",
+            },
         )
         (tmp_path / f"{name}.html").write_text(html)
 
@@ -55,6 +62,18 @@ def test_form_section_navigation_in_all_browsers(tmp_path):
     ):
         render(form_class.__name__, form_class())
     render("prefixed-change", ChangeAssessmentForm(prefix="chg"))
+    from django.forms import modelform_factory
+
+    from governance.forms import StyledModelForm
+    from governance.models import PlanningImprovementProposal
+    from governance.services.planning_workspace import planning_form_sections
+
+    proposal = modelform_factory(
+        PlanningImprovementProposal,
+        form=StyledModelForm,
+        exclude=["plan_revision", "improvement", "description"],
+    )()
+    render("PlanningImprovementProposal", proposal, planning_form_sections(proposal))
 
     # Use real server-side validation errors, including one outside Identification.
     invalid = GovernanceDecisionForm(data={"evidence_url": "invalid"})

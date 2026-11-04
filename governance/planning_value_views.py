@@ -805,6 +805,7 @@ def command(request, pk, operation):
     elif operation == "transition":
         fields = {
             "state": forms.ChoiceField(
+                label=_("Status"),
                 choices=[
                     ("OPEN", _("Reopen")),
                     ("VERIFY", _("Ready to verify the outcome")),

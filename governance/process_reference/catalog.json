@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "version": "2.5.3",
+  "version": "2.5.4",
   "verified_against": "Process lifecycle: change advisory board, critical process releases and owner adoption, 2026-10-15",
   "classification": "iGovManager hierarchy inspired by APQC; no official PCF element mapping.",
   "entries": [
@@ -35219,6 +35219,25 @@
           "type": "userTask",
           "name": "Reassign publisher",
           "actor": "Authorized publisher"
+        },
+        {
+          "id": "correction_start",
+          "type": "startEvent",
+          "name": "Source correction needed",
+          "actor": "Editor",
+          "event_kind": "conditional"
+        },
+        {
+          "id": "corrections",
+          "type": "userTask",
+          "name": "Handle editorial source corrections",
+          "actor": "Editor and source custodian"
+        },
+        {
+          "id": "correction_end",
+          "type": "endEvent",
+          "name": "Correction workflow recorded",
+          "actor": "iGovManager"
         }
       ],
       "flows": [
@@ -35294,6 +35313,16 @@
           "source": "join_review",
           "target": "review",
           "label": ""
+        },
+        {
+          "source": "correction_start",
+          "target": "corrections",
+          "label": ""
+        },
+        {
+          "source": "corrections",
+          "target": "correction_end",
+          "label": ""
         }
       ],
       "sources": [
@@ -35303,7 +35332,10 @@
         "governance/services/publication.py#reassign_publication",
         "governance/services/publication.py#return_for_revision",
         "governance/services/publication.py#submit_for_review",
-        "governance/services/publication.py#withdraw"
+        "governance/services/publication.py#withdraw",
+        "governance/services/publication_corrections.py",
+        "governance/services/publication_sources.py#can_correct_source",
+        "work/source_adapters.py#EditorialCorrectionAdapter"
       ],
       "destinations": [
         {
@@ -35316,7 +35348,8 @@
         "The designated publisher must be independent of the editor and submitter. Any publisher with review authority in every source scope can reassign a submitted review, with a reason.",
         "Sources include services, processes, suppliers, contracts, organizational pages, guiding documents and plans. Indicator publication is disabled.",
         "Withdrawal is an authorized direct action. Revocation of a guiding source also withdraws its related public snapshot. A withdrawal does not end a new draft in preparation or review.",
-        "A published or withdrawn publication can be prepared again as a new draft; its current snapshot stays public until a new approval replaces it or it is withdrawn."
+        "A published or withdrawn publication can be prepared again as a new draft; its current snapshot stays public until a new approval replaces it or it is withdrawn.",
+        "Editorial correction requests are an optional tracked hand-off. They preserve source access, synchronize correction and confirmation tasks, and do not block independent publication approval."
       ],
       "measures": [
         {
@@ -53236,6 +53269,416 @@
         "governance/services/risks.py#reconcile_acceptance_task"
       ],
       "element_id": "Activity_risk_assessment_reviews_schedule",
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "operational_category": "OPERATION",
+      "key": "publication-corrections",
+      "code": "GOVTIC-7.1.1.7",
+      "name": "Handle editorial source corrections",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "publication",
+      "description": "The current editor requests a correction and selects an active custodian authorized to update the source. One request may remain active per publication. The assigned custodian updates the source through its own workflow and records a response. Editorial draft access is separate. The current editor checks the response, refreshes the draft when needed and confirms completion. Publication still needs independent approval. The current editor explains what is missing and returns the request to the assigned authorized custodian. The current editor cancels the request with a reason. The request history is retained and its tasks are cancelled. The current editor selects another active authorized custodian and records the reason. The previous task responsibility and notices are settled.",
+      "purpose": "Track corrections between editors and authorized source custodians without expanding access.",
+      "inputs": "Editorial correction request and authorized source custodian.",
+      "outputs": "Recorded response and editorial confirmation.",
+      "trigger": "Source correction needed",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Source correction needed",
+          "actor": "Authorized editor"
+        },
+        {
+          "id": "join_respond",
+          "type": "exclusiveGateway",
+          "name": "",
+          "actor": "iGovManager"
+        },
+        {
+          "id": "decision",
+          "type": "exclusiveGateway",
+          "name": "Response accepted?",
+          "actor": "Authorized editor"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Correction confirmed",
+          "actor": "Authorized editor"
+        },
+        {
+          "id": "cancel_start",
+          "type": "startEvent",
+          "name": "Cancellation requested",
+          "actor": "Authorized editor",
+          "event_kind": "conditional"
+        },
+        {
+          "id": "cancel_end",
+          "type": "endEvent",
+          "name": "Correction cancelled",
+          "actor": "iGovManager"
+        },
+        {
+          "id": "reassign_start",
+          "type": "startEvent",
+          "name": "Reassignment needed",
+          "actor": "Authorized editor",
+          "event_kind": "conditional"
+        },
+        {
+          "id": "reassign_end",
+          "type": "endEvent",
+          "name": "Correction reassigned",
+          "actor": "iGovManager"
+        },
+        {
+          "id": "request",
+          "type": "userTask",
+          "name": "Request source correction",
+          "actor": "Authorized editor",
+          "task_key": "publication-corrections-request-1"
+        },
+        {
+          "id": "respond",
+          "type": "userTask",
+          "name": "Respond to source correction",
+          "actor": "Source custodian",
+          "task_key": "publication-corrections-respond-1"
+        },
+        {
+          "id": "confirm",
+          "type": "userTask",
+          "name": "Confirm editorial correction",
+          "actor": "Authorized editor",
+          "task_key": "publication-corrections-confirm-1"
+        },
+        {
+          "id": "complement",
+          "type": "userTask",
+          "name": "Request correction complement",
+          "actor": "Authorized editor",
+          "task_key": "publication-corrections-complement-1"
+        },
+        {
+          "id": "cancel",
+          "type": "userTask",
+          "name": "Cancel editorial correction",
+          "actor": "Authorized editor",
+          "task_key": "publication-corrections-cancel-1"
+        },
+        {
+          "id": "reassign",
+          "type": "userTask",
+          "name": "Reassign source correction",
+          "actor": "Authorized editor",
+          "task_key": "publication-corrections-reassign-1"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "request",
+          "label": ""
+        },
+        {
+          "source": "request",
+          "target": "join_respond",
+          "label": ""
+        },
+        {
+          "source": "join_respond",
+          "target": "respond",
+          "label": ""
+        },
+        {
+          "source": "respond",
+          "target": "decision",
+          "label": ""
+        },
+        {
+          "source": "decision",
+          "target": "confirm",
+          "label": "Accept response",
+          "condition": "Response accepted? — Accept response"
+        },
+        {
+          "source": "decision",
+          "target": "complement",
+          "label": "Request complement",
+          "condition": "Response accepted? — Request complement"
+        },
+        {
+          "source": "complement",
+          "target": "join_respond",
+          "label": ""
+        },
+        {
+          "source": "confirm",
+          "target": "end",
+          "label": ""
+        },
+        {
+          "source": "cancel_start",
+          "target": "cancel",
+          "label": ""
+        },
+        {
+          "source": "cancel",
+          "target": "cancel_end",
+          "label": ""
+        },
+        {
+          "source": "reassign_start",
+          "target": "reassign",
+          "label": ""
+        },
+        {
+          "source": "reassign",
+          "target": "reassign_end",
+          "label": ""
+        }
+      ],
+      "sources": [
+        "governance/services/publication_corrections.py",
+        "governance/services/publication_sources.py#can_correct_source",
+        "work/source_adapters.py#EditorialCorrectionAdapter"
+      ],
+      "destinations": [
+        {
+          "route": "management:publication-list",
+          "label": "Publications",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Source corrections preserve the source permissions and the independent publication review. An open correction does not block publication.",
+        "Only the current editor or an authorized editorial administrator can confirm, return, cancel or reassign the request.",
+        "Each request owns a correction task and a confirmation task. Their states follow the request and cannot be changed from the task list."
+      ],
+      "decisions": [
+        "Response accepted?: Accept response → Confirm editorial correction; Request complement → Respond to source correction."
+      ],
+      "actor": "Editor and source custodian",
+      "element_id": "Activity_corrections"
+    },
+    {
+      "key": "publication-corrections-request-1",
+      "code": "GOVTIC-7.1.1.7.1",
+      "name": "Request source correction",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "publication-corrections",
+      "operational_category": "OPERATION",
+      "description": "The current editor requests a correction and selects an active custodian authorized to update the source. One request may remain active per publication.",
+      "purpose": "Request source correction",
+      "inputs": "Editorial correction request.",
+      "outputs": "Recorded request transition.",
+      "actor": "Authorized editor",
+      "element_id": "Activity_publication_corrections_request_1",
+      "sources": [
+        "governance/services/publication_corrections.py",
+        "governance/services/publication_sources.py#can_correct_source",
+        "work/source_adapters.py#EditorialCorrectionAdapter"
+      ],
+      "instructions": "The current editor requests a correction and selects an active custodian authorized to update the source. One request may remain active per publication.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Source correction needed",
+      "prerequisites": "The actor has the applicable authority and the request is in the required state.",
+      "completion_evidence": "Recorded transition, immutable audit history and synchronized tasks.",
+      "destinations": [
+        {
+          "route": "management:task-list",
+          "label": "Tasks",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "publication-corrections-respond-1",
+      "code": "GOVTIC-7.1.1.7.2",
+      "name": "Respond to source correction",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "publication-corrections",
+      "operational_category": "OPERATION",
+      "description": "The assigned custodian updates the source through its own workflow and records a response. Editorial draft access is separate.",
+      "purpose": "Respond to source correction",
+      "inputs": "Editorial correction request.",
+      "outputs": "Recorded request transition.",
+      "actor": "Source custodian",
+      "element_id": "Activity_publication_corrections_respond_1",
+      "sources": [
+        "governance/services/publication_corrections.py",
+        "governance/services/publication_sources.py#can_correct_source",
+        "work/source_adapters.py#EditorialCorrectionAdapter"
+      ],
+      "instructions": "The assigned custodian updates the source through its own workflow and records a response. Editorial draft access is separate.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Source correction needed",
+      "prerequisites": "The actor has the applicable authority and the request is in the required state.",
+      "completion_evidence": "Recorded transition, immutable audit history and synchronized tasks.",
+      "destinations": [
+        {
+          "route": "management:task-list",
+          "label": "Tasks",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "publication-corrections-confirm-1",
+      "code": "GOVTIC-7.1.1.7.3",
+      "name": "Confirm editorial correction",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "publication-corrections",
+      "operational_category": "OPERATION",
+      "description": "The current editor checks the response, refreshes the draft when needed and confirms completion. Publication still needs independent approval.",
+      "purpose": "Confirm editorial correction",
+      "inputs": "Editorial correction request.",
+      "outputs": "Recorded request transition.",
+      "actor": "Authorized editor",
+      "element_id": "Activity_publication_corrections_confirm_1",
+      "sources": [
+        "governance/services/publication_corrections.py",
+        "governance/services/publication_sources.py#can_correct_source",
+        "work/source_adapters.py#EditorialCorrectionAdapter"
+      ],
+      "instructions": "The current editor checks the response, refreshes the draft when needed and confirms completion. Publication still needs independent approval.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Source correction needed",
+      "prerequisites": "The actor has the applicable authority and the request is in the required state.",
+      "completion_evidence": "Recorded transition, immutable audit history and synchronized tasks.",
+      "destinations": [
+        {
+          "route": "management:task-list",
+          "label": "Tasks",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "publication-corrections-complement-1",
+      "code": "GOVTIC-7.1.1.7.4",
+      "name": "Request correction complement",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "publication-corrections",
+      "operational_category": "OPERATION",
+      "description": "The current editor explains what is missing and returns the request to the assigned authorized custodian.",
+      "purpose": "Request correction complement",
+      "inputs": "Editorial correction request.",
+      "outputs": "Recorded request transition.",
+      "actor": "Authorized editor",
+      "element_id": "Activity_publication_corrections_complement_1",
+      "sources": [
+        "governance/services/publication_corrections.py",
+        "governance/services/publication_sources.py#can_correct_source",
+        "work/source_adapters.py#EditorialCorrectionAdapter"
+      ],
+      "instructions": "The current editor explains what is missing and returns the request to the assigned authorized custodian.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Source correction needed",
+      "prerequisites": "The actor has the applicable authority and the request is in the required state.",
+      "completion_evidence": "Recorded transition, immutable audit history and synchronized tasks.",
+      "destinations": [
+        {
+          "route": "management:task-list",
+          "label": "Tasks",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "publication-corrections-cancel-1",
+      "code": "GOVTIC-7.1.1.7.5",
+      "name": "Cancel editorial correction",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "publication-corrections",
+      "operational_category": "OPERATION",
+      "description": "The current editor cancels the request with a reason. The request history is retained and its tasks are cancelled.",
+      "purpose": "Cancel editorial correction",
+      "inputs": "Editorial correction request.",
+      "outputs": "Recorded request transition.",
+      "actor": "Authorized editor",
+      "element_id": "Activity_publication_corrections_cancel_1",
+      "sources": [
+        "governance/services/publication_corrections.py",
+        "governance/services/publication_sources.py#can_correct_source",
+        "work/source_adapters.py#EditorialCorrectionAdapter"
+      ],
+      "instructions": "The current editor cancels the request with a reason. The request history is retained and its tasks are cancelled.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Source correction needed",
+      "prerequisites": "The actor has the applicable authority and the request is in the required state.",
+      "completion_evidence": "Recorded transition, immutable audit history and synchronized tasks.",
+      "destinations": [
+        {
+          "route": "management:task-list",
+          "label": "Tasks",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "publication-corrections-reassign-1",
+      "code": "GOVTIC-7.1.1.7.6",
+      "name": "Reassign source correction",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "publication-corrections",
+      "operational_category": "OPERATION",
+      "description": "The current editor selects another active authorized custodian and records the reason. The previous task responsibility and notices are settled.",
+      "purpose": "Reassign source correction",
+      "inputs": "Editorial correction request.",
+      "outputs": "Recorded request transition.",
+      "actor": "Authorized editor",
+      "element_id": "Activity_publication_corrections_reassign_1",
+      "sources": [
+        "governance/services/publication_corrections.py",
+        "governance/services/publication_sources.py#can_correct_source",
+        "work/source_adapters.py#EditorialCorrectionAdapter"
+      ],
+      "instructions": "The current editor selects another active authorized custodian and records the reason. The previous task responsibility and notices are settled.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Source correction needed",
+      "prerequisites": "The actor has the applicable authority and the request is in the required state.",
+      "completion_evidence": "Recorded transition, immutable audit history and synchronized tasks.",
+      "destinations": [
+        {
+          "route": "management:task-list",
+          "label": "Tasks",
+          "args": []
+        }
+      ],
       "rules": [
         "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
       ]

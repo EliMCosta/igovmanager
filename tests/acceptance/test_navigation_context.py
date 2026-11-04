@@ -35,6 +35,14 @@ def test_navigation_context_in_all_browsers(
     role = AccessRole.objects.create(code="NAV_BROWSER", name="Browser navigation")
     role.capabilities.set(Capability.objects.all())
     RoleAssignment.objects.create(user=manager, role=role)
+    directory_user = user_factory(role=None)
+    directory_user.first_name = "Responsive Directory"
+    directory_user.last_name = "Person"
+    directory_user.save(update_fields=["first_name", "last_name"])
+    directory_role = AccessRole.objects.create(
+        code="NAV_LONG_DIRECTORY_ROLE", name="A long responsibility in an organizational unit"
+    )
+    RoleAssignment.objects.create(user=directory_user, role=directory_role, unit=unit)
     approver = user_factory(superuser=True)
     cycle = _cycle(mode="SEPARATE", manager=manager, approver=approver)
     consolidated = _cycle(mode="CONSOLIDATED", manager=manager, approver=approver, suffix="CONS")
@@ -107,6 +115,18 @@ def test_navigation_context_in_all_browsers(
         "session": client.session.session_key,
         "projectSession": project_client.session.session_key,
         "lists": [reverse("management:planning-list")],
+        "userDirectory": reverse("management:user-list")
+        + "?"
+        + urlencode(
+            {
+                "q": "Responsive Directory",
+                "page": "2",
+                "scope_unit": "all",
+                "scope_mode": "subtree",
+                "scope_content": "local",
+            }
+        ),
+        "directoryUser": "Responsive Directory Person",
         "createData": create_data,
         "forms": forms,
         "service": [

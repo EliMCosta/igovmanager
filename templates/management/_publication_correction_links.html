@@ -1,0 +1,2 @@
+{% load i18n igovmanager %}
+<ul class="publication-correction-links">{% for correction in corrections %}<li><a href="{% scope_link %}{% url 'management:publication-correction-detail' correction.pk %}{% endscope_link %}">{{ correction }}</a> · {{ correction.get_state_display }} · {{ correction.assignee|person_label }}</li>{% endfor %}</ul>

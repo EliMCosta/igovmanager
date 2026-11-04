@@ -8,6 +8,7 @@
     <p>{% translate "Review the calendar preview before activating the routine." %} {% translate "Required fields are marked with an asterisk (*)." %}</p>
   </div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_task_template_picker.html" %}
 <div class="panel form-panel">
   <form method="post" data-track-unsaved>{% csrf_token %}
@@ -27,3 +28,5 @@
   </form>
 </div>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

@@ -15,7 +15,7 @@
 
 {% include "management/_status_tabs.html" %}
 {% include "management/_list_filters.html" %}
-<div data-scroll-region class="panel ui-table-scroll">
+<div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="management-portfolio-list-heading">
     <thead>
       <tr>
@@ -30,12 +30,12 @@
       {% for record in page %}
       <tr>
         <td>
-          {% module_link detail_route %}<a href="{% scope_link %}{% url detail_route record.pk %}{% endscope_link %}">{{ record.name }}</a>{% endmodule_link %}
+          {% module_link detail_route %}<a class="record-link" href="{% scope_link %}{% url detail_route record.pk %}{% endscope_link %}">{{ record.name }}</a>{% endmodule_link %}
         </td>
-        <td>{{ record.unit }}</td>
-        <td>{{ record.owner|person_label|default:"—" }}</td>
-        <td>{{ record.get_criticality_display }}</td>
-        <td>{{ record.get_lifecycle_display }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Unit' %}">{{ record.unit }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Owner' %}">{{ record.owner|person_label|default:"—" }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Criticality' %}">{{ record.get_criticality_display }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Lifecycle' %}">{{ record.get_lifecycle_display }}</td>
       </tr>
       {% empty %}
       <tr>

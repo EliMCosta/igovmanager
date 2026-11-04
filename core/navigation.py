@@ -111,6 +111,32 @@ BRANCHES = {
     "compliance-results": gettext_lazy("Findings"),
 }
 
+# The label used both in the local navigation and in contextual help.
+PREPARE_LABEL = gettext_lazy("Prepare")
+
+
+def help_navigation_destination(user, key):
+    """A current navigation path; authorization and module availability gate its link."""
+    from compliance.permissions import can_access_compliance
+    from core.module_access import current_availability
+
+    item = ITEMS[key]
+    labels = [SECTIONS[item.section]] if item.section else []
+    if item.area:
+        labels.append(AREAS[item.area][0])
+    label = PREPARE_LABEL if key == "compliance-programs" else item.label
+    if not labels or str(labels[-1]) != str(label):
+        labels.append(label)
+    return {
+        "label": " → ".join(map(str, labels)),
+        "url": reverse(item.url_name)
+        if can_read_navigation(user, key)
+        and (item.area != "compliance" or can_access_compliance(user))
+        and current_availability().route_enabled(item.url_name)
+        else "",
+    }
+
+
 OVERVIEW_SECTIONS = ("governance", "grc", "management", "portfolio", "operation")
 
 
@@ -1012,7 +1038,7 @@ def _local_navigation(state: dict[str, object]) -> dict[str, object]:
             _local_link("compliance-dashboard", active=local_item == "compliance-dashboard"),
             _local_link(
                 "compliance-programs",
-                label=gettext("Prepare"),
+                label=PREPARE_LABEL,
                 active=local_item in programs,
                 mobile_current=local_item in programs and not secondary,
             ),

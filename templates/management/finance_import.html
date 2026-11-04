@@ -8,7 +8,6 @@
     <p class="page-header-description">{% translate "Load commitments, recognized obligations, payments and reversals exported by the accounting system. Every row follows the same rules as the form; the file is imported only when all rows are accepted." %}</p>
   </div>
 </header>
-{% include "management/_journey_guide.html" %}
 {% include "management/_finance_tabs.html" %}
 <div class="panel form-panel mb-4">
   <form method="post" enctype="multipart/form-data">{% csrf_token %}{% include "management/_form_errors.html" %}

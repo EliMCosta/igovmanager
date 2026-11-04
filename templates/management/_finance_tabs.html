@@ -7,4 +7,3 @@
   <a class="ui-tab{% if finance_tab == 'cash' %} active{% endif %}"{% if finance_tab == 'cash' %} aria-current="page"{% endif %} href="{% scope_link %}{{ cash_url }}?year={{ year }}{% endscope_link %}">{% translate "Cash flow" %}</a>
   <a class="ui-tab{% if finance_tab == 'carryover' %} active{% endif %}"{% if finance_tab == 'carryover' %} aria-current="page"{% endif %} href="{% scope_link %}{{ carryover_url }}?year={{ year }}{% endscope_link %}">{% translate "Carried-over commitments" %}</a>
 </nav>
-{% feature_workflows %}

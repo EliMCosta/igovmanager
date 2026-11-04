@@ -15,6 +15,7 @@
   {% if resource_type == 'SERVICE' %}
     <span class="service-type">{{ snapshot.payload.service_type|snapshot_label:"ServiceType" }}</span>
     <p class="lead detail-prose">{{ snapshot.payload.description }}</p>
+    {% if snapshot.payload.request_url %}<p><a class="ui-button ui-button-primary" href="{{ snapshot.payload.request_url }}">{% translate "Request service" %}</a></p>{% else %}<p class="ui-hint">{% translate "Consult the responsible unit for how to request this service." %}</p>{% endif %}
     <dl class="detail-grid">
       <div>
         <dt>{% translate "Target audience" %}</dt>
@@ -24,6 +25,12 @@
         <dt>{% translate "Schedule" %}</dt>
         <dd>{{ snapshot.payload.service_hours|default:_("Not reported") }}</dd>
       </div>
+      <div class="detail-field-wide">
+        <dt>{% translate "How to request" %}</dt>
+        <dd>{{ snapshot.payload.request_instructions|default:_("Consult the responsible unit") }}{% if snapshot.payload.request_url %}<br><a href="{{ snapshot.payload.request_url }}">{% translate "Request service" %}</a>{% endif %}</dd>
+      </div>
+    </dl>
+    <details class="mt-4"><summary>{% translate "Technical service information" %}</summary><p class="ui-hint">{% translate "Availability and recovery objectives describe the service commitments." %}</p><dl class="detail-grid">
       <div>
         <dt>{% translate "Availability" %}</dt>
         <dd>
@@ -38,11 +45,7 @@
         <dt>{% translate "Criticality" %}</dt>
         <dd>{{ snapshot.payload.criticality|snapshot_label:"Criticality" }}</dd>
       </div>
-      <div class="detail-field-wide">
-        <dt>{% translate "How to request" %}</dt>
-        <dd>{{ snapshot.payload.request_instructions|default:_("Consult the responsible unit") }}{% if snapshot.payload.request_url %}<br><a href="{{ snapshot.payload.request_url }}">{% translate "Access request" %}</a>{% endif %}</dd>
-      </div>
-    </dl>
+    </dl></details>
   {% elif resource_type == 'PROCESS' %}
     <span class="service-type">{{ snapshot.payload.code|record_code }} · {{ snapshot.payload.category|payload_label:"category" }}</span>
     <p class="lead detail-prose">{{ snapshot.payload.description }}</p>

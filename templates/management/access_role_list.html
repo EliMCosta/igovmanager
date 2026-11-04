@@ -16,7 +16,7 @@
 
 {% include "management/_list_filters.html" %}
 <section class="panel">
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-access-role-list-heading">
       <thead>
         <tr>
@@ -33,10 +33,10 @@
           <td>
             <a class="record-link" href="{% scope_link %}{% url 'management:access-role-detail' item.code %}{% endscope_link %}"><strong>{{ item.display_name }}</strong></a><br><code>{{ item.code }}</code>
           </td>
-          <td>{{ item.protected|yesno:_("Protected Pattern,Customized") }}</td>
-          <td class="ui-cell-numeric">{{ item.capabilities.count }}</td>
-          <td class="ui-cell-numeric">{{ item.assignment_count }}</td>
-          <td>{{ item.active|yesno:_("Active,Inactive") }}</td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Type' %}">{{ item.protected|yesno:_("Protected Pattern,Customized") }}</td>
+          <td class="ui-cell-numeric" data-label="{% translate 'Permissions' %}">{{ item.capabilities.count }}</td>
+          <td class="ui-cell-numeric" data-label="{% translate 'Assignments' %}">{{ item.assignment_count }}</td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Status' %}">{{ item.active|yesno:_("Active,Inactive") }}</td>
         </tr>
         {% empty %}
         <tr>

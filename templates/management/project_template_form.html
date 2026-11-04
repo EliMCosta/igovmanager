@@ -11,7 +11,6 @@
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back") %}</a>
   </div>
 </header>
-{% include "management/_journey_guide.html" %}
 <form method="post" class="panel" novalidate data-track-unsaved>{% csrf_token %}
 {% include "management/_form_fields.html" with form=form %}
 {% for name, formset in formset_list %}

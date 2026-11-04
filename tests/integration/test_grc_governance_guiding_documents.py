@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -34,7 +35,8 @@ from governance.services.guiding_documents import (
     update_revision,
 )
 from governance.services.publication import approve, prepare_draft, submit_for_review
-from tests.support.client import compact_html, without_analysis_html
+from tests.support.client import without_analysis_html
+from tests.support.frontend import has_control
 from tests.support.grc_governance import _catalog as _catalog
 from tests.support.grc_governance import _draft_revision as _draft_revision
 
@@ -453,13 +455,12 @@ def test_scf_catalog_is_listed_as_a_framework_normative(client, user_factory):
 
     assert response.status_code == 200
     content = without_analysis_html(response.content.decode())
-    assert (
-        f'<td><a href="{reverse("compliance:catalog-list")}">SCF</a>'
-        '<small class="block text-muted">SCF catalog</small></td>'
-        "<td>Framework</td>"
-        f'<td><a href="{reverse("compliance:catalog-detail", args=[release.pk])}">'
-        f"SCF {release.version}</a></td>"
-    ) in compact_html(content)
+    row = next(row for row in re.findall(r"<tr\b[^>]*>.*?</tr>", content, re.DOTALL) if "SCF catalog" in row)
+    assert has_control(row, "SCF", tag="a", href=reverse("compliance:catalog-list"))
+    assert "Framework" in row
+    assert has_control(
+        row, f"SCF {release.version}", tag="a", href=reverse("compliance:catalog-detail", args=[release.pk])
+    )
     assert "No guiding document found." not in content
 
     catalog_link = f'href="{reverse("compliance:catalog-list")}"'

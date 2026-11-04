@@ -31,6 +31,14 @@ async function checkRoadmap(page, revisionURL, revision, out) {
   expect(new URL(page.url()).searchParams.get('revision')).toBe(revision);
   const roadmap = page.locator('#planning-progress');
   await expect(roadmap).toBeVisible();
+  const openRoadmap = async () => {
+    const details = roadmap.locator('.planning-roadmap');
+    if (!await details.evaluate(el => el.open)) {
+      await details.locator(':scope > summary').focus();
+      await page.keyboard.press('Enter');
+    }
+  };
+  await openRoadmap();
   const shortcuts = roadmap.getByText('Planning shortcuts', {exact: true});
   await shortcuts.focus(); await page.keyboard.press('Enter');
   const actions = roadmap.getByRole('link', {name: 'Go to Actions and delivery', exact:true});
@@ -42,6 +50,7 @@ async function checkRoadmap(page, revisionURL, revision, out) {
   const measurements = [];
   for (const width of [1440, 768, 390]) {
     await page.setViewportSize({width, height: 900});
+    await openRoadmap();
     const summary = roadmap.locator('[data-grc-dependencies] > summary');
     if (!await summary.evaluate(el => el.parentElement.open)) await summary.click();
     const size = await page.evaluate(() => ({document:document.documentElement.scrollWidth, viewport:innerWidth}));

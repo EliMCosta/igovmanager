@@ -1,0 +1,30 @@
+{% extends "management/base.html" %}{% load i18n igovmanager %}
+{% block title %}{% translate "Editorial correction request" %}{% endblock %}
+{% block content %}
+<header class="page-header content-heading"><div class="page-header-main"><h1>{% translate "Editorial correction request" %}</h1><p class="page-header-description">{% if source_label or publication_label %}{{ source_label|default:publication_label }} · {% endif %}{{ correction.get_state_display }}</p></div></header>
+<section class="panel mb-4">
+  <h2 class="text-base">{% translate "Correction requested" %}</h2>
+  <div class="detail-prose">{{ correction.description|linebreaksbr }}</div>
+  <p>{% translate "Requested by" %}: {{ correction.requested_by|person_label }} · {% translate "Responsible for correction" %}: {{ correction.assignee|person_label }}</p>
+  {% if source_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ source_url }}{% endscope_link %}">{% translate "Open source record" %}</a>{% endif %}
+  {% if can_manage_correction %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:publication-detail' correction.publication_id %}{% endscope_link %}">{% translate "Open publication" %}</a>{% endif %}
+  {% if correction.response %}<h3 class="text-base mt-4">{% translate "Last response" %}</h3><p class="detail-prose">{{ correction.response|linebreaksbr }}</p>{% endif %}
+</section>
+{% if correction.state == 'OPEN' and correction.assignee_id == request.user.pk and not can_answer %}<p class="ui-alert ui-alert-info">{% translate "You cannot respond with the source's current state or access. Ask the editor to review the source situation or reassign this request." %}</p>{% endif %}
+{% if correction.state == 'OPEN' or correction.state == 'ANSWERED' %}
+{% if can_manage_correction or can_answer %}
+<form method="post" class="panel mb-4" data-track-unsaved>{% csrf_token %}<input type="hidden" name="version" value="{{ correction.updated_at.isoformat }}">
+  <label class="ui-label" for="correction-response">{% translate "Response or reason" %}</label>
+  <textarea class="ui-input" id="correction-response" name="text" rows="4" required>{{ response_text|default:"" }}</textarea>
+  <div class="flex flex-wrap gap-2 mt-3">
+    {% if can_answer and correction.state == 'OPEN' %}<button class="ui-button ui-button-primary" name="action" value="answer">{% translate "Send response" %}</button>{% endif %}
+    {% if can_manage_correction %}
+      {% if correction.state == 'ANSWERED' %}<button class="ui-button ui-button-primary" name="action" value="confirm" formnovalidate>{% translate "Confirm completion" %}</button><button class="ui-button ui-button-secondary" name="action" value="complement">{% translate "Request complement" %}</button>{% endif %}
+      <button class="ui-button ui-button-destructive" name="action" value="cancel" data-confirm="{% translate 'Cancel this correction request?' %}">{% translate "Cancel request" %}</button>
+    {% endif %}
+  </div>
+  {% if can_manage_correction %}<details class="mt-4"><summary>{% translate "Change responsible person" %}</summary><label class="ui-label" for="correction-assignee">{% translate "Responsible for correction" %}</label><select class="ui-select" id="correction-assignee" name="assignee"><option value="">{% translate "Select…" %}</option>{% for person in correctors %}<option value="{{ person.pk }}">{{ person|picker_label }}</option>{% endfor %}</select><button class="ui-button ui-button-secondary mt-3" name="action" value="reassign">{% translate "Reassign with reason" %}</button></details>{% endif %}
+</form>
+{% endif %}{% endif %}
+<section class="panel"><h2 class="text-base">{% translate "Request history" %}</h2><ol>{% for event in history %}<li><strong>{{ event.actor|person_label }}</strong> · {{ event.occurred_at|date:"SHORT_DATETIME_FORMAT" }}<p class="detail-prose">{{ event.metadata.message|linebreaksbr }}</p></li>{% endfor %}</ol></section>
+{% endblock %}

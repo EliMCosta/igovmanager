@@ -885,9 +885,22 @@ def task_list(request: HttpRequest) -> HttpResponse:
     # The compliance ones due first are named here, so the day's decisions show without leaving Tasks.
     context["urgent_decisions"] = []
     if any(entry["domain"] == "conformidade" for entry in context["waiting_decisions"]):
-        from compliance.services.dashboard import urgent_decisions
+        from compliance.services.dashboard import decision_sources, tracking_sort_key
 
-        context["urgent_decisions"] = urgent_decisions(request.user)
+        from .decision_links import attach_decision_tasks
+
+        decisions = [
+            build(item) for records, _field, build in decision_sources(request.user) for item in records
+        ]
+        context["related_decision_urls"] = attach_decision_tasks(
+            request.user, decisions, context["page"].object_list
+        )
+        context["urgent_decisions"] = sorted(decisions, key=tracking_sort_key)[:3]
+    from core.navigation import can_read_navigation
+
+    context["has_accessible_projects"] = (
+        can_read_navigation(request.user, "projects") and project_queryset_for_user(request.user).exists()
+    )
     if tab == "pools":
         context["closed_pool_count"], pools = _closed_pools(request.user)
         context["closed_pools"] = ", ".join(pools)
@@ -895,6 +908,9 @@ def task_list(request: HttpRequest) -> HttpResponse:
         from .board_views import task_columns
 
         context["columns"] = task_columns(request, tasks)
+        for column in context["columns"]:
+            for task in column["cards"]:
+                task.related_decision_url = context.get("related_decision_urls", {}).get(task.pk, "")
     elif context["page"]:
         from .execution import mark_awaiting_project
         from .permissions import eligible_users

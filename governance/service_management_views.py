@@ -121,6 +121,18 @@ METRIC_LABELS = {
     "effective_improvements_percent": gettext_lazy("Effective improvements (%)"),
 }
 
+# Some related models have no explicit verbose name. Keep their form labels
+# meaningful and extractable without changing model or API contracts.
+SERVICE_FORM_LABELS = {
+    "authority": gettext_lazy("Responsible authority"),
+    "practice": gettext_lazy("Process practice"),
+    "deployment": gettext_lazy("Deployment state"),
+    "observed_version": gettext_lazy("Observed version"),
+    "minimum_priority": gettext_lazy("Minimum priority"),
+    "period_days": gettext_lazy("Observation period (days)"),
+    "due_days": gettext_lazy("Improvement deadline (days)"),
+}
+
 
 @navigation_read_required("service-management")
 def workspace(request, kind):
@@ -229,7 +241,10 @@ def edit(request, kind, pk=None):
     )
     form = form_class(request.POST or None, instance=obj, initial=initial)
     for name, field in form.fields.items():
-        field.label = _(str(field.label))
+        field.label = SERVICE_FORM_LABELS.get(name, _(str(field.label)))
+        if name == "enabled":
+            # The generic hint describes integration synchronization, not these records.
+            field.description = ""
         if hasattr(field, "queryset"):
             field.queryset = related_queryset(request.user, field.queryset.model)
             if field.queryset.model is get_user_model():
@@ -240,6 +255,59 @@ def edit(request, kind, pk=None):
                 current = current if isinstance(current, (list, tuple)) else [current]
                 field.queryset = people(field.queryset, [getattr(user, "pk", user) for user in current])
                 field.label_from_instance = picker_label
+            elif field.queryset.model._meta.label_lower == "compliance.testexecution":
+                # The assessment queryset already enforces its own visibility rules.
+                field.queryset = field.queryset.select_related(
+                    "assessment__program_control__control", "assessment__campaign", "test"
+                )
+
+                def test_execution_label(execution):
+                    assessment = execution.assessment
+                    name = execution.test_snapshot.get("name") or (
+                        execution.test.name if execution.test_id else _("Test")
+                    )
+                    return (
+                        f"{assessment.program_control.control.code} · {assessment.campaign.name} · "
+                        f"{name} · {str(execution.pk)[:8]}"
+                    )
+
+                field.label_from_instance = test_execution_label
+            elif field.queryset.model._meta.label_lower == "governance.deploymentstate":
+                from governance.release_models import TARGET_FIELDS, ItemVersion
+
+                states = field.queryset
+                visible_versions = set(
+                    related_queryset(request.user, ItemVersion)
+                    .filter(
+                        models.Q(pk__in=states.values("installed_id"))
+                        | models.Q(pk__in=states.values("available_id"))
+                    )
+                    .values_list("pk", flat=True)
+                )
+                field.queryset = states.select_related(
+                    "target_environment",
+                    "installed",
+                    "available",
+                    *(
+                        f"{version}__{target}"
+                        for version in ("installed", "available")
+                        for target in TARGET_FIELDS
+                    ),
+                )
+
+                def deployment_label(deployment, allowed=visible_versions):
+                    version = next(
+                        (
+                            item
+                            for item in (deployment.installed, deployment.available)
+                            if item and item.pk in allowed
+                        ),
+                        None,
+                    )
+                    detail = str(version) if version else str(deployment.pk)[:8]
+                    return f"{deployment.target_environment} · {detail}"
+
+                field.label_from_instance = deployment_label
             elif field.queryset.model._meta.label_lower == "governance.continuityexercise":
                 # Two exercises of a plan can fall on the same day: the type, the lead and the time the
                 # result was recorded tell them apart, and the result says which one deviated

@@ -9,6 +9,7 @@
   </div>
   <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:architecture' %}{% endscope_link %}">{% translate "Architecture repository" %}</a>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <p>{% translate "Pending verification or reconciliation" %}: {{ repository.pending }}</p>
 <section class="panel mb-4">
   <h2>{% translate "Verified enterprise relationships" %}</h2>
@@ -184,3 +185,5 @@
 </section>
 {% endblock %}
 {% block scripts %}<script src="{% static 'vendor/cytoscape.min.js' %}"></script><script src="{% static 'js/topology.js' %}"></script>{% endblock %}
+
+{% block local_navigation %}{% endblock %}

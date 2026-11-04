@@ -16,6 +16,7 @@
   <div class="filter-search">
     <label class="sr-only" for="report-search">{% translate "Consignee, unit or program" %}</label><input id="report-search" name="q" type="search" value="{{ query }}" class="ui-input" placeholder="{% translate "Consignee, unit or program" %}">
   </div>
+  {% include "management/_filter_apply.html" %}
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
@@ -27,7 +28,6 @@
 
       <div class="filter-actions">
         {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
-        {% include "management/_filter_apply.html" %}
       </div>
     </div>
   </details>

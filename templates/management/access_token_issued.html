@@ -9,7 +9,6 @@
     <p class="page-header-description">{% blocktranslate with name=token.name expires=token.expires_at|date:"SHORT_DATE_FORMAT" %}"{{ name }}" is ready and expires on {{ expires }}.{% endblocktranslate %}</p>
   </div>
 </header>
-{% include "management/_journey_guide.html" %}
 
 <div class="ui-alert ui-alert-warning mb-4" role="alert">
   <strong>{% translate "This is the only time the key is shown." %}</strong>

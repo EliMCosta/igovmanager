@@ -15,10 +15,10 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<div class="workflow-hint" role="note">
-  <strong>{% translate "Assessments are not created one by one." %}</strong>
-  {% translate "Campaigns create one assessment per selected control. Pending assessments show your role, the next step and the available actions. Open a control to see its criteria and results." %}
-</div>
+<details class="workflow-hint">
+  <summary><strong>{% translate "Assessments are not created one by one." %}</strong></summary>
+  <p class="mb-0">{% translate "Campaigns create one assessment per selected control. Pending assessments show your role, the next step and the available actions. Open a control to see its criteria and results." %}</p>
+</details>
 {% if next_action %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}
 <nav class="ui-tabs ui-tabs-pills mb-4 flex-wrap" aria-label="{% translate 'Filter assessments' %}">
   {% for key,label,count in assessment_filters %}<a class="ui-tab{% if assessment_selection == key %} active{% endif %}"{% if assessment_selection == key %} aria-current="page"{% endif %} href="{% scope_link %}{% querystring assessments=key assessment_inbox=None page=None %}{% endscope_link %}">{{ label }} ({{ count }})</a>{% endfor %}

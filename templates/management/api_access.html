@@ -62,11 +62,11 @@
     <div class="filter-search">
       <label class="sr-only" for="mcp-q">{% translate "Search" %}</label><input class="ui-input" id="mcp-q" name="q" value="{{ query }}" placeholder="{% translate "Person or key name" %}">
     </div>
+    {% include "management/_filter_apply.html" %}
 
 
       <div class="filter-actions">
         {% if query %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
-        {% include "management/_filter_apply.html" %}
       </div>
 </form>
   <div data-scroll-region class="ui-table-scroll">

@@ -29,6 +29,7 @@
   <div class="filter-search">
     <label class="sr-only" for="pool-q">{% translate "Search" %}</label><input class="ui-input" id="pool-q" name="q" value="{{ query }}" placeholder="{% translate "Unit, role or permission" %}">
   </div>
+  {% include "management/_filter_apply.html" %}
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
@@ -40,13 +41,12 @@
 
       <div class="filter-actions">
         {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
-        {% include "management/_filter_apply.html" %}
       </div>
     </div>
   </details>
 </form>
 <section class="panel">
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table ui-table-sticky align-middle mb-0" aria-labelledby="management-pool-policy-list-heading">
       <thead>
         <tr>
@@ -65,13 +65,13 @@
           <td>
             {% record_coverage policy %}
           </td>
-          <td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Request' %}">
             {% if policy.required_role %}{% translate "Role:" %} {{ policy.required_role.display_name }}{% else %}{% translate "Permission:" %} {{ policy.required_capability.display_name }}{% endif %}
           </td>
-          <td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Allow to take on tasks' %}">
             {% if policy.self_claim_enabled %}<span class="ui-badge ui-tone-success">{% translate "Yes" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "No" %}</span>{% endif %}
           </td>
-          <td>{{ policy.configured_by.get_full_name|default:policy.configured_by.username }}</td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Configured by' %}">{{ policy.configured_by.get_full_name|default:policy.configured_by.username }}</td>
           <td class="ui-cell-actions">
             {% module_link "management:pool-policy-edit" hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{% url 'management:pool-policy-edit' policy.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}: {{ policy.unit|default:_("All units") }} · {{ requirement_label }}" data-action-touch-label>{% include "_action_icon.html" with name="edit" label=_("Edit") action_context=requirement_label %}</a>{% endmodule_link %}
           </td>

@@ -14,6 +14,7 @@
   </div>
   {% endif %}
   {% endfor %}
+  {% include "management/_filter_apply.html" %}
   {% if filter_controls|length > 1 or filter_controls.0.type != 'search' or analysis.coverage or status_filter_choices %}
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
@@ -40,12 +41,12 @@
 
       <div class="filter-actions">
         {% if active_filter or controls_active %}{% module_link status_filter_clear_url|default:clear_filter_url hide %}<a class="filter-clear" href="{% scope_link %}{{ status_filter_clear_url|default:clear_filter_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endmodule_link %}{% endif %}
-        {% include "management/_filter_apply.html" %}
+
       </div>
     </div>
   </details>
   {% else %}
-  <div class="filter-actions">{% if active_filter or controls_active %}{% module_link status_filter_clear_url|default:clear_filter_url hide %}<a class="filter-clear" href="{% scope_link %}{{ status_filter_clear_url|default:clear_filter_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endmodule_link %}{% endif %}{% include "management/_filter_apply.html" %}</div>
+  <div class="filter-actions">{% if active_filter or controls_active %}{% module_link status_filter_clear_url|default:clear_filter_url hide %}<a class="filter-clear" href="{% scope_link %}{{ status_filter_clear_url|default:clear_filter_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endmodule_link %}{% endif %}</div>
   {% endif %}
 
 {% if active_filter or controls_active %}

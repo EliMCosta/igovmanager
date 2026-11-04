@@ -39,9 +39,10 @@
   {% if show_operation_tab %}<a class="ui-tab{% if selected_tab == 'operation' %} active{% endif %}"{% if selected_tab == 'operation' %} aria-current="page"{% endif %} href="{% scope_link %}{% querystring tab='operation' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}{% endscope_link %}">{% translate "Operation" %}</a>{% endif %}
 </nav>
 {% if waiting_decisions %}
+<p class="ui-hint">{% translate "Decisions and tasks are separate views. A linked decision and task represent the same work; their counts can overlap." %}</p>
 <div class="ui-alert ui-alert-info" role="status"><p class="mb-0"><strong>{% translate "Decisions waiting for you:" %}</strong> {% for entry in waiting_decisions %}{% module_link entry.url %}<a href="{% scope_link %}{{ entry.url }}{% endscope_link %}">{{ entry.label }} ({{ entry.count }})</a>{% endmodule_link %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
   {% if urgent_decisions %}<ul class="mb-0 mt-1" aria-label="{% translate "Compliance decisions due first" %}">
-    {% for row in urgent_decisions %}<li>{{ row.type|capfirst }} · {% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.reference|record_code }} — {{ row.title }}</a>{% endmodule_link %}{% if row.response_due_date %} · {% translate "Due date" %}: {{ row.response_due_date|date:"SHORT_DATE_FORMAT" }}{% if row.response_overdue %} ({% translate "overdue" %}){% endif %}{% endif %}</li>{% endfor %}
+    {% for row in urgent_decisions %}<li>{{ row.type|capfirst }} · {% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.reference|record_code }} — {{ row.title }}</a>{% endmodule_link %}{% if row.task_url %} · <a href="{% scope_link %}{{ row.task_url }}{% endscope_link %}">{% translate "Same work in Tasks" %}</a>{% endif %}{% if row.response_due_date %} · {% translate "Due date" %}: {{ row.response_due_date|date:"SHORT_DATE_FORMAT" }}{% if row.response_overdue %} ({% translate "overdue" %}){% endif %}{% endif %}</li>{% endfor %}
   </ul>{% endif %}
 </div>
 {% endif %}
@@ -67,6 +68,7 @@
   <div class="filter-search">
     <label class="sr-only" for="task-q">{% translate "Search" %}</label><input class="ui-input" id="task-q" type="search" name="q" value="{{ query }}" placeholder="{% translate "Title or description" %}">
   </div>
+  {% include "management/_filter_apply.html" %}
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
@@ -114,7 +116,7 @@
 
       <div class="filter-actions">
         {% if query or advanced_query or selected_status or selected_priority or selected_due or selected_deadline or selected_project or selected_domain or selected_kind or selected_assignee or personal_scope.unit_id != 'all' and personal_scope %}{% module_link "management:task-list" %}<a class="filter-clear" href="{% scope_link %}{{ task_clear_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endmodule_link %}{% endif %}
-        {% include "management/_filter_apply.html" %}
+
       </div>
     </div>
   </details>
@@ -190,7 +192,7 @@
             {% endif %}
             <td data-label="{% translate "Task" %}">
               <div>
-                {% module_link "management:task-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:task-detail' task.pk %}{% endscope_link %}"><strong>{{ task.display_title }}</strong></a>{% endmodule_link %}<small class="block text-muted">{{ task.domain_label|default:task.get_origin_display }}</small>
+                {% module_link "management:task-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:task-detail' task.pk %}{% endscope_link %}"><strong>{{ task.display_title }}</strong></a>{% endmodule_link %}<small class="block text-muted">{{ task.domain_label|default:task.get_origin_display }}</small>{% if task.related_decision_url %}<small class="block"><a href="{% scope_link %}{{ task.related_decision_url }}{% endscope_link %}">{% translate "Same work in Decisions" %}</a></small>{% endif %}
               </div>
             </td>
             <td data-label="{% translate "Project" %}">
@@ -210,7 +212,7 @@
         {% empty %}
         <tr>
           <td colspan="{% if bulk_actions %}7{% else %}6{% endif %}">
-            {% if query or advanced_query or selected_status or selected_priority or selected_due or selected_deadline or selected_project or selected_domain or selected_kind or selected_assignee or personal_scope.unit_id != 'all' and personal_scope %}{% include "management/_empty_state.html" with icon="filter" title=_("No tasks found for the active filters.") filtered=True clear_url=task_clear_url variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No assignments found.") actor_hint=_("Work appears here when someone assigns it to you or a process creates it. If you expected a task, check the task pools or ask whoever coordinates your unit.") variant="compact" %}{% endif %}
+            {% if query or advanced_query or selected_status or selected_priority or selected_due or selected_deadline or selected_project or selected_domain or selected_kind or selected_assignee or personal_scope.unit_id != 'all' and personal_scope %}{% include "management/_empty_state.html" with icon="filter" title=_("No tasks found for the active filters.") filtered=True clear_url=task_clear_url variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No assignments found.") actor_hint=_("Work appears here when someone assigns it to you or a process creates it. If you expected a task, check the task pools or ask whoever coordinates your unit.") variant="compact" %}{% if selected_tab == "mine" %}<div class="flex flex-wrap gap-2 mt-3">{% if has_accessible_projects %}{% module_link "management:project-list" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-list' %}{% endscope_link %}">{% translate "Projects" %}</a>{% endmodule_link %}{% endif %}{% if can_manage_pools %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:task-list' %}?tab=managed{% endscope_link %}">{% translate "Managed by me" %}</a>{% endif %}</div>{% endif %}{% endif %}
           </td>
         </tr>
         {% endfor %}

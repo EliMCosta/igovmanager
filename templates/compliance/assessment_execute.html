@@ -17,7 +17,8 @@
 {% endif %}
 {% if submission_issues %}
 <section class="ui-alert ui-alert-info assessment-submission" aria-labelledby="assessment-submission-title">
-  <h2 class="text-base" id="assessment-submission-title">{% translate "Before submitting" %}</h2>
+  <h2 class="text-base" id="assessment-submission-title">{% translate "Pending items from the last save" %}</h2>
+  <p data-saved-checks-notice role="status" hidden>{% translate "Unsaved changes. Save or submit to update these pending items." %}</p>
   <ul>
     {% for issue in submission_issues %}<li><a href="#{{ issue.anchor }}">{{ issue }}</a></li>{% endfor %}
   </ul>

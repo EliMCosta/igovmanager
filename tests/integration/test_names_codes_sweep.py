@@ -270,7 +270,8 @@ def test_portfolio_pages_name_the_owner_not_the_login(client, release_setup):
     owner = named(s["actor"], "Diego", "Architect")
     client.force_login(owner)
     listing = client.get(reverse("management:product-list"), {"lifecycle": ""}).content.decode()
-    assert "<td>Diego Architect</td>" in listing and f"<td>{owner.username}</td>" not in listing
+    assert re.search(r"<td(?:\s[^>]*)?>Diego Architect</td>", listing)
+    assert not re.search(rf"<td(?:\s[^>]*)?>{re.escape(owner.username)}</td>", listing)
     detail = client.get(reverse("management:product-detail", args=[s["new"].product.pk])).content.decode()
     assert "<dd>Diego Architect</dd>" in detail and f"<dd>{owner.username}</dd>" not in detail
 

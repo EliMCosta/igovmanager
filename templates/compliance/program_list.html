@@ -16,11 +16,12 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% include "management/_list_filters.html" %}
-<div class="workflow-hint" role="note">
-  <strong>{% translate "To start assessments:" %}</strong>
+<details class="workflow-hint">
+  <summary><strong>{% translate "To start assessments:" %}</strong></summary>
+  <p class="mb-0">
   {% translate "create the program, configure and activate a revision of the baseline and then start a campaign." %}
-  {% translate "Activation requires planning coverage (a management commitment in an approved plan) or an urgent authorization." %}
-</div>
+  {% translate "Activation requires planning coverage (a management commitment in an approved plan) or an urgent authorization." %}</p>
+</details>
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky" aria-labelledby="compliance-program-list-heading">
     <thead>

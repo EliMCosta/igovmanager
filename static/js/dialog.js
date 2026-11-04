@@ -21,7 +21,12 @@
   document.addEventListener("click", (event) => {
     const opener = event.target.closest("[data-dialog-open]");
     if (opener) {
-      openDialog(document.getElementById(opener.dataset.dialogOpen));
+      if (opener.matches("a[href]") && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
+      const dialog = document.getElementById(opener.dataset.dialogOpen);
+      if (!dialog) return;
+      // Links retain their real destination when scripts are unavailable.
+      event.preventDefault();
+      openDialog(dialog);
       return;
     }
     const closer = event.target.closest("[data-dialog-close]");
@@ -34,6 +39,24 @@
     const dialog = event.target.closest("dialog.ui-dialog");
     if (dialog && event.target === dialog && !dialog.hasAttribute("data-dialog-persistent")) {
       closeDialog(dialog);
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") return;
+    const dialog = event.target.closest("dialog.ui-dialog[open]");
+    if (!dialog) return;
+    const controls = [...dialog.querySelectorAll("a[href], button, input, select, textarea, summary, [tabindex]")]
+      .filter(el => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length);
+    const first = controls[0], last = controls[controls.length - 1];
+    // Keep the keyboard cycle in the dialog, including engines that briefly
+    // send focus to the browser chrome when Tab reaches the last control.
+    if (first && event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (last && !event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
     }
   });
 

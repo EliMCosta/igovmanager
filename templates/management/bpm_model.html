@@ -17,6 +17,7 @@
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-cycle' cycle.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to cycle") %}</a>
   </div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <p class="mb-4">
   {% if revision.purpose == 'AS_IS' %}{% translate "AS IS documents how the process works today." %}{% else %}{% translate "TO BE describes the proposed future process. Approval authorizes implementation; adoption follows delivery." %}{% endif %}
 </p>
@@ -111,3 +112,5 @@
 {% endif %}
 {% endblock %}
 {% block scripts %}<script src="{% static 'vendor/bpm-editor.js' %}" defer></script>{% endblock %}
+
+{% block local_navigation %}{% endblock %}

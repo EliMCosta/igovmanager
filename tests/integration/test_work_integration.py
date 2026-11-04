@@ -356,6 +356,34 @@ def test_source_task_reuses_identity_reopens_and_resets_next_responsibility(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_source_closure_keeps_inactive_assignee_without_allowing_reopening(unit, user_factory, cancelled):
+    worker = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    spec = SourceTaskSpec(
+        source_type="governance",
+        source_object_id="revoked-custodian",
+        responsibility_key="execute",
+        title="Historical responsibility",
+        unit_id=str(unit.pk),
+        assignee_id=worker.pk,
+        snapshot={"original_responsibility": "retained"},
+    )
+    task, _ = upsert_source_task(spec)
+    type(worker).objects.filter(pk=worker.pk).update(is_active=False)
+    assert close_source_task(source_key=spec.source_key, cancelled=cancelled)
+    task.refresh_from_db()
+    assert task.status == (TaskStatus.CANCELLED if cancelled else TaskStatus.DONE)
+    assert task.assignee_id == worker.pk
+    assert task.source_snapshot == spec.snapshot
+    assert task.closed_at and task.activities.filter(event_type="SOURCE_CLOSED").count() == 1
+    assert not close_source_task(source_key=spec.source_key, cancelled=cancelled)
+    with pytest.raises(ValidationError):
+        upsert_source_task(spec)
+    task.refresh_from_db()
+    assert task.is_terminal
+
+
+@pytest.mark.django_db
 def test_source_pool_claim_survives_reconciliation(unit, user_factory):
     admin = user_factory(role=Role.ADMIN)
     worker = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)

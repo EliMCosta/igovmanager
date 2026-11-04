@@ -20,7 +20,7 @@
 .project-density input { accent-color: var(--gov-primary, var(--gov-success)); width: 1rem; height: 1rem; }
 
 .project-board { display: flex; align-items: stretch; gap: .85rem; overflow-x: auto; padding: .15rem .15rem 1rem; scroll-snap-type: x proximity; scrollbar-color: var(--gov-border-strong) var(--gov-bg); }
-.project-column { display: flex; flex-direction: column; flex: 1 0 18rem; min-width: 0; max-width: 22rem; height: min(72vh, 48rem); min-height: 23rem; border: 1px solid var(--gov-border); background: var(--gov-bg); border-radius: var(--gov-radius); padding: 1rem .75rem; scroll-snap-align: start; transition: box-shadow .15s, background .15s; }
+.project-column { display: flex; flex-direction: column; flex: 1 0 18rem; min-width: 0; max-width: 22rem; height: min(72vh, 48rem); min-height: 23rem; border: 1px solid transparent; background: var(--gov-bg); border-radius: var(--gov-radius); padding: 1rem .75rem; scroll-snap-align: start; transition: box-shadow .15s, background .15s; }
 .project-column-heading { display: flex; flex-shrink: 0; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .7rem; padding: .3rem .25rem; }
 .project-column-heading :is(h2, h3) { display: flex; gap: .55rem; align-items: center; font-size: var(--gov-text-sm); font-weight: var(--gov-font-semibold); color: var(--gov-ink); margin: 0; }
 .project-column-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.6rem; height: 1.6rem; border-radius: var(--gov-radius-sm); background: var(--gov-bg-strong); color: var(--gov-ink-soft); font-size: var(--gov-text-xs); font-weight: var(--gov-font-semibold); font-variant-numeric: tabular-nums; }
@@ -33,11 +33,11 @@
 .project-column.is-collapsed .project-column-toggle .icon { transform: rotate(-90deg); }
 .project-column.is-collapsed > :not(.project-column-heading) { display: none; }
 .project-column-cards { display: flex; flex: 1; flex-direction: column; gap: .7rem; min-height: 0; overflow-y: auto; padding: .2rem; scrollbar-width: thin; }
-.project-card { position: relative; flex-shrink: 0; background: var(--gov-surface); border: 1px solid var(--gov-border); border-radius: var(--gov-radius); box-shadow: var(--gov-elevation-1); padding: var(--gov-space-3); transition: box-shadow var(--gov-dur-fast) var(--gov-ease), border-color var(--gov-dur-fast) var(--gov-ease), transform var(--gov-dur-fast) var(--gov-ease); overflow-wrap: anywhere; }
-.project-card:hover { border-color: var(--gov-border-strong); box-shadow: var(--gov-elevation-2); }
+.project-card { position: relative; flex-shrink: 0; background: var(--gov-surface); border: 1px solid var(--gov-border); border-radius: var(--gov-radius-sm); box-shadow: none; padding: var(--gov-space-3); transition: box-shadow var(--gov-dur-fast) var(--gov-ease), border-color var(--gov-dur-fast) var(--gov-ease), transform var(--gov-dur-fast) var(--gov-ease); overflow-wrap: anywhere; }
+.project-card:hover { border-color: var(--gov-border-strong); }
 .project-card[draggable="true"] { cursor: grab; }
 .project-card[draggable="true"]:active { cursor: grabbing; }
-.project-card:focus-within { outline: 2px solid var(--gov-primary); outline-offset: 2px; box-shadow: var(--gov-elevation-2); }
+.project-card:focus-within { outline: 2px solid var(--gov-primary); outline-offset: 2px; }
 .project-card-top { display: flex; align-items: center; gap: var(--gov-space-2); margin-bottom: var(--gov-space-2); }
 .project-priority { display: inline-flex; gap: .25rem; border-radius: var(--gov-radius-sm); padding: .05rem .35rem; font-size: var(--gov-text-xs); font-weight: var(--gov-font-semibold); }
 .project-priority-low { color: var(--gov-ink-soft); background: var(--gov-bg); }
@@ -108,7 +108,7 @@
 .project-card.is-drop-before { box-shadow: 0 -4px 0 var(--gov-primary); }
 .project-card.is-drop-after { box-shadow: 0 4px 0 var(--gov-primary); }
 
-.project-timeline { background: var(--gov-surface); border: 1px solid var(--gov-border); border-radius: var(--gov-radius); overflow: hidden; box-shadow: var(--gov-shadow-sm); }
+.project-timeline { background: var(--gov-surface); border: 1px solid var(--gov-border); border-radius: var(--gov-radius-sm); overflow: hidden; }
 .project-timeline .project-view-toolbar { padding: 1rem 1.2rem; margin: 0; border-bottom: 1px solid var(--gov-border); }
 .project-timeline-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .project-timeline-controls label { font-size: .875rem; margin-left: .6rem; }
@@ -364,12 +364,11 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 [data-project-viewport] .project-gantt-list, [data-project-viewport] .gantt-container { scroll-padding-top: var(--gantt-header-height, 76px); }
 
 /* Status and completion remain readable in compact, expanded and dark views. */
-.project-column { border-radius: var(--gov-radius); box-shadow: var(--gov-shadow-sm); }
 .project-column-heading { padding: .5rem .35rem .75rem; border-bottom: 1px solid var(--gov-border); }
 .project-column-heading :is(h2, h3) a { color: var(--gov-ink); }
 .project-summary > span { display: inline-flex; align-items: baseline; }
 .project-summary > span + span::before { content: "·"; color: var(--gov-muted); margin-inline-end: .75rem; }
-.project-timeline .project-view-toolbar { background: var(--gov-primary-soft); }
+.project-timeline .project-view-toolbar { background: var(--gov-surface); }
 .project-gantt-row:not(.is-selected):hover { background: var(--project-soft); }
 #project-gantt .gantt .project-status-cancelled .bar { stroke-dasharray: 4 3; }
 #project-gantt .gantt .grid-row:nth-child(even) { fill: color-mix(in srgb, var(--gov-bg) 55%, var(--gov-surface)); }
@@ -476,7 +475,6 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 .project-timeline .project-view-toolbar { background: var(--gov-surface); }
 .project-timeline .project-gantt-selection:empty { display: none; }
 .project-timeline .project-gantt-legend-body > p { flex-basis: 100%; margin: .25rem 0 0; }
-.project-timeline .project-gantt-legend .gantt-editor-readonly { padding: .375rem 0 0; }
 .project-timeline .project-gantt-legend-body > .gantt-dependency-list { flex-basis: 100%; }
 .gantt-zoom-menu { position: relative; }
 .gantt-zoom-menu > summary { cursor: pointer; list-style: none; }

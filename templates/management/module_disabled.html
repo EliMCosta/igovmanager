@@ -1,8 +1,14 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% block title %}{% translate "Module disabled" %}{% endblock %}
+{% block local_navigation %}{% endblock %}
 {% block content %}
-<h1>{% translate "Module disabled" %}</h1>
-<p>{{ message }}</p>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1>{% translate "Module disabled" %}</h1>
+    <p class="page-header-description">{{ message }}</p>
+  </div>
+</header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:index' %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Return to the management area") %}</a>
 {% endblock %}

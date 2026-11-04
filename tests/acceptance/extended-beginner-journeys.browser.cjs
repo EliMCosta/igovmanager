@@ -18,10 +18,12 @@ const AxeBuilder = require('@axe-core/playwright').default;
   const capture = async (page,name) => {
     for (const width of [1440,768,390,320]) {
       await page.setViewportSize({width,height:960});
+      // A preceding panel screenshot can leave an unrelated link partly behind the sticky bar.
+      // Audit a stable viewport; keyboard focus and scrolling are exercised by the journey itself.
+      await page.evaluate(() => scrollTo({top:0,behavior:'instant'}));
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1)).toBe(true);
       const audit = await new AxeBuilder({page}).include('main').withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();
       expect(audit.violations,`${name}/${width}`).toEqual([]);
-      await page.evaluate(() => scrollTo(0,0));
       if ([1440,390].includes(width)) {
         await page.screenshot({path:`/artifacts/${name}-${width}.png`,fullPage:true});
         const focus = name.startsWith('contract-') ? '#contract-monitoring' : name.startsWith('process-') ? '#process-open-incidents' : null;

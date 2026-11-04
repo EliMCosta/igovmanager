@@ -12,7 +12,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% include "management/_list_filters.html" %}
-<div data-scroll-region class="panel ui-table-scroll">
+<div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-objective-list-heading">
     <thead>
       <tr>
@@ -29,22 +29,22 @@
     <tbody>
       {% for item in page %}
       <tr>
-        <td>{{ item.code|record_code }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Code' %}">{{ item.code|record_code }}</td>
         <td>
-          {% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' item.pk %}{% endscope_link %}">{{ item.display_definition.title }}</a>{% endmodule_link %}
+          {% module_link "management:objective-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:objective-detail' item.pk %}{% endscope_link %}">{{ item.display_definition.title }}</a>{% endmodule_link %}
         </td>
-        <td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Scope' %}">
           {% if item.unit_id %}{{ item.unit.code }}{% else %}<span class="ui-badge ui-tone-info">{% translate "Organization-wide" %}</span>{% endif %}
         </td>
-        <td>{{ item.display_definition.owner.get_full_name|default:item.display_definition.owner.username }}</td>
-        <td>{{ item.progress_percent }}%</td>
-        <td class="ui-cell-numeric">
+        <td class="ui-cell-labelled" data-label="{% translate 'Owner' %}">{{ item.display_definition.owner.get_full_name|default:item.display_definition.owner.username }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Progress' %}">{{ item.progress_percent }}%</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Deadline' %}">
           {% if item.is_overdue %}<span class="text-danger">{{ item.display_definition.target_date|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ item.display_definition.target_date|date:"SHORT_DATE_FORMAT" }}{% endif %}
         </td>
-        <td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Validity' %}">
           {% if item.definition_state == 'CURRENT' %}<span class="ui-badge ui-tone-success">{% translate "Current" %}</span>{% elif item.definition_state == 'ENDED' %}<span class="ui-badge ui-tone-secondary">{% translate "Validity ended" %}</span>{% elif item.definition_state == 'UPCOMING' %}<span class="ui-badge ui-tone-info">{% translate "Upcoming validity" %}</span>{% else %}<span class="ui-badge ui-tone-warning">{% translate "In preparation" %}</span>{% endif %}
         </td>
-        <td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Status' %}">
           <span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span>
         </td>
       </tr>

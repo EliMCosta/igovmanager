@@ -2,6 +2,10 @@
 {% load i18n semantic_versions %}
 {% load igovmanager %}
 {% block title %}{{ publication.display_title }}{% endblock %}
+{% block page_help %}
+{% if source_restricted %}<p>{% translate "The source record requires separate access. If its content needs correction, ask the responsible team to update it; then refresh the draft before sending it for review." %}</p>{% endif %}
+{% if sees_drafts %}<p>{% translate "Publication path: update the source record, prepare or refresh the draft, send for independent review, then publish the approved content." %}</p>{% endif %}
+{% endblock %}
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
@@ -11,6 +15,7 @@
       <span class="ui-badge ui-tone-{{ publication.display_state|status_class }}">{% if sees_drafts %}{{ publication.get_state_display }}{% else %}{% translate "Published" %}{% endif %}</span>
       {% if sees_drafts %}<span class="ui-chip">{% translate "Last editor" %}: {{ publication.updated_by|person_label }}</span>{% endif %}
       {% if source_url %}{% module_link source_url %}<a class="ui-chip" href="{% scope_link %}{{ source_url }}{% endscope_link %}">{% translate "Open source record" %}</a>{% endmodule_link %}{% endif %}
+      {% if source_restricted %}<span class="ui-hint">{% translate "Separate access required for the source" %}</span>{% endif %}
     </div>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
@@ -31,8 +36,13 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-{% if source_restricted %}<p class="ui-hint">{% translate "The source record requires separate access. If its content needs correction, ask the responsible team to update it; then refresh the draft before sending it for review." %}</p>{% endif %}
-{% if sees_drafts %}<p class="journey-context">{% translate "Publication path: update the source record, prepare or refresh the draft, send for independent review, then publish the approved content." %}</p>{% endif %}
+{% if active_correction_requests or past_correction_requests %}
+<section class="panel mb-4" aria-labelledby="publication-corrections-title">
+  <h2 class="text-base" id="publication-corrections-title">{% translate "Source corrections" %}</h2>
+  {% if active_correction_requests %}{% include "management/_publication_correction_links.html" with corrections=active_correction_requests %}{% endif %}
+  {% if past_correction_requests %}<details><summary>{% translate "Previous requests" %} ({{ past_correction_requests|length }})</summary>{% include "management/_publication_correction_links.html" with corrections=past_correction_requests %}</details>{% endif %}
+</section>
+{% endif %}
 
 {% if source_changed %}
 <div class="ui-alert ui-alert-warning" role="status">
@@ -53,7 +63,10 @@
 <div class="grid grid-cols-12 gap-4">
   <div class="col-span-12 xl:col-span-7">
     <section class="panel">
-      <h2>{% translate "Public preview" %}</h2>
+      <div class="panel-heading">
+        <h2>{% translate "Public preview" %}</h2>
+        {% if can_request_correction and not active_correction_requests %}<a class="ui-button ui-button-secondary ui-button-small" href="{% scope_link %}{% url 'management:publication-correction-create' publication.pk %}{% endscope_link %}">{% translate "Request source correction" %}</a>{% endif %}
+      </div>
       {% include "management/_publication_preview.html" %}
       {% if workflow.can_edit %}
         <form data-track-unsaved method="post" class="mt-4">{% csrf_token %}{% for field in form %}{% include "management/_form_field.html" with field_class="mb-3" %}{% endfor %}

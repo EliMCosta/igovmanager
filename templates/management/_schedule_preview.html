@@ -1,6 +1,6 @@
 {% load i18n igovmanager %}
 <section class="panel" id="schedule-preview" tabindex="-1" aria-label="{% translate 'Schedule preview' %}" data-schedule-preview>
-  <h2>{% translate "Review schedule changes" %}</h2>
+  {% if not hide_heading %}<h2>{% translate "Review schedule changes" %}</h2>{% endif %}
   <p>{% translate "Saving applies this edit and the following date changes together. Changing the edit requires a new review." %}</p>
   <input type="hidden" name="preview_token" value="{{ preview.token }}">
   {% for warning in preview.warnings %}<p class="message message-warning">{{ warning }}</p>{% endfor %}

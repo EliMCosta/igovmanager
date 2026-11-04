@@ -16,6 +16,7 @@
   <div class="filter-search">
     <label class="sr-only" for="job-query">{% translate "Search" %}</label><input class="ui-input" id="job-query" name="q" value="{{ query }}" placeholder="{% translate "Type or key of work" %}">
   </div>
+  {% include "management/_filter_apply.html" %}
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
@@ -27,7 +28,6 @@
 
       <div class="filter-actions">
         {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
-        {% include "management/_filter_apply.html" %}
       </div>
     </div>
   </details>

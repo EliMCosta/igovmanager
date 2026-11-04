@@ -17,6 +17,7 @@
         href="{% scope_link %}{% url 'management:architecture-command' kind item.pk 'realize' %}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Confirm transition acceptance") %}</a>{% endif %}
   </div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% if current == False %}
 <p class="ui-alert ui-alert-warning">{% translate "This record needs verification or reconciliation. The previous confirmed snapshot remains unchanged." %}</p>
 {% endif %}
@@ -88,3 +89,5 @@
 </section>
 {% endif %}
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

@@ -29,7 +29,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
         await page.setViewportSize({ width, height: 900 });
         for (const fixture of ['GovernanceDecisionForm', 'ServiceForm', 'ITProcessForm', 'ContractForm',
           'PlanningCycleForm', 'AccessRoleForm', 'GLPIConnectionForm', 'ProjectForm', 'TaskForm', 'GroupForm', 'ChangeAssessmentForm',
-          'prefixed']) {
+          'prefixed', 'PlanningImprovementProposal']) {
           await go(fixture);
           const before = await data();
           const count = await links.count();
@@ -126,7 +126,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
       await expect(links.filter({ hasText: 'Identification' }).locator('.ui-badge')).toHaveCount(0);
       await expect(page.locator('.form-sections-layout-main > .form-section:visible .ui-error').first()).toBeVisible();
       if (name === 'chromium') {
-        for (const fixture of ['ChangeAssessmentForm', 'change-errors']) {
+        for (const fixture of ['ChangeAssessmentForm', 'change-errors', 'PlanningImprovementProposal']) {
           await go(fixture);
           const accessibility = await new AxeBuilder({ page }).include('.form-panel')
             .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();

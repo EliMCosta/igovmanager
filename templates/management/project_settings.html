@@ -3,6 +3,7 @@
 {% block title %}{% translate "Project settings" %} · {{ project.code }}{% endblock %}
 {% block content %}
 {% include "management/_project_heading.html" %}
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_project_tabs.html" %}
 <div class="page-header content-heading">
   <div>
@@ -114,3 +115,5 @@
 
 {% endblock %}
 {% block scripts %}{{ block.super }}<script src="{% static 'js/task-workflow-settings.js' %}" defer></script>{{ form.media }}<script src="{% static 'js/form-sections.js' %}" defer></script>{% endblock %}
+
+{% block local_navigation %}{% endblock %}

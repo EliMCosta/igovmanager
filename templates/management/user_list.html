@@ -20,6 +20,7 @@
   <div class="filter-search">
     <label class="sr-only" for="user-q">{% translate "Search" %}</label><input class="ui-input" id="user-q" name="q" value="{{ query }}" placeholder="{% translate "Name, identifier or email" %}">
   </div>
+  {% include "management/_filter_apply.html" %}
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
@@ -43,13 +44,12 @@
 
       <div class="filter-actions">
         {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
-        {% include "management/_filter_apply.html" %}
       </div>
     </div>
   </details>
 </form>
-  <div data-scroll-region class="ui-table-scroll">
-    <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-user-list-heading">
+  <div data-scroll-region class="ui-table-scroll operational-table">
+    <table class="ui-table ui-table-sticky align-middle user-list-table" aria-labelledby="management-user-list-heading">
       <thead>
         <tr>
           {% sort_header "name" _("User") %}
@@ -65,14 +65,14 @@
           <td>
             <a class="record-link" href="{% scope_link %}{% url 'management:user-detail' item.pk %}{% endscope_link %}"><strong>{{ item.get_full_name|default:item.username }}</strong></a><br><span class="text-muted">{{ item.username }} · {{ item.email|default:_("no email") }}</span>
           </td>
-          <td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Staff position' %}">
             {% if item.position %}{{ item.position.unit.code }} · {{ item.position.career_position.name }}{% if item.position.function %} / {{ item.position.function.name }}{% endif %}{% else %}—{% endif %}
           </td>
-          <td>{{ item.identity_metadata.get_source_display|default:_("Local reference") }}</td>
-          <td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Origin' %}">{{ item.identity_metadata.get_source_display|default:_("Local reference") }}</td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Roles' %}">
             {% for assignment in item.role_assignments.all %}<span class="ui-badge ui-tone-light">{{ assignment.role.display_name }} · {{ assignment.unit.code|default:_("Global") }}</span> {% empty %}—{% endfor %}
           </td>
-          <td>{{ item.is_active|yesno:_("Active,Inactive") }}</td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Status' %}">{{ item.is_active|yesno:_("Active,Inactive") }}</td>
         </tr>
         {% empty %}
         <tr>

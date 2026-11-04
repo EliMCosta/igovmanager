@@ -80,6 +80,20 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.locator('[data-platform-process] a').click();
       await expect(page.getByText('Read only', { exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
+      const referenceSteps = page.locator('#reference-steps');
+      const instruction = referenceSteps.getByText('Validate the source, content and designated reviewer before submission.', {exact:true});
+      await expect(instruction).toHaveCount(1);
+      await expect(referenceSteps.getByRole('link', {name:/GOVTIC-1\.1\.1\.2 · Submit revision/})).toBeVisible();
+      await expect(referenceSteps.getByRole('link', {name:/GOVTIC-1\.1\.1\.2\.1 · Submit revision/})).toBeVisible();
+      for (const width of [320, 390, 1440]) {
+        await page.setViewportSize({width, height:1000});
+        await instruction.scrollIntoViewIfNeeded();
+        await page.evaluate(() => scrollBy({top:-160,behavior:'instant'}));
+        await page.screenshot({path:`${data.artifacts}/guiding-outline-${width}.png`});
+        await page.evaluate(() => scrollTo({top:0,behavior:'instant'}));
+        await check(`guiding-reference-${width}`);
+      }
+      await page.setViewportSize({width:1440,height:1000});
       await go(data.reference);
       await check('catalog-desktop');
       await expect(page).toHaveURL(/origin=platform/);
@@ -132,11 +146,14 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await go(referenceUrl);
       await expect(page.getByRole('link', { name: 'Adopt into my unit', exact: true })).toHaveCount(0);
       await go(data.indicators);
-      const documentation = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Workflows for this feature' }) });
+      await page.getByRole('link', {name:'Help for this page', exact:true}).click();
+      const help = page.getByRole('dialog', {name:'Help for this page', exact:true});
+      const documentation = help.locator('details').filter({ has: page.locator('summary', { hasText: 'Workflows for this feature' }) });
       await documentation.locator('summary').focus();
       await page.keyboard.press('Enter');
       await expect(documentation.getByRole('link', { name: 'Record and approve indicator measurements', exact: true })).toBeVisible();
       await check('feature-workflows');
+      await help.getByRole('button', {name:'Close', exact:true}).click();
       await go(data.create);
       for (const [name, value] of Object.entries({ code: 'ORG-MEASURES', name: 'Organizational measurements', description: 'Monitor organizational results', purpose: 'Improve service outcomes', inputs: 'Evidence', outputs: 'Reviewed measurements', next_review: '2027-10-10' })) {
         await (await control(name)).fill(value);

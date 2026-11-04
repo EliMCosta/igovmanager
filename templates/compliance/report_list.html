@@ -3,9 +3,6 @@
 {% load igovmanager %}
 {% block title %}{% translate "Compliance reports" %}{% endblock %}
 {% block content %}
-<p>
-  {% module_link "management:grc-report-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:grc-report-list' %}{% endscope_link %}">{% translate "Periodic risk, compliance and performance reports" %}</a>{% endmodule_link %}
-</p>
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Compliance" %}</span>
@@ -14,6 +11,7 @@
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% include "compliance/_creation_menu.html" with label=_("New export") prompt=_("Choose the program that will be consolidated.") options=creation_options only %}
+    {% module_link "management:grc-report-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:grc-report-list' %}{% endscope_link %}">{% translate "Periodic risk, compliance and performance reports" %}</a>{% endmodule_link %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

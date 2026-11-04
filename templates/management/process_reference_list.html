@@ -9,8 +9,6 @@
     <p>{% translate "Consult the steps, responsibilities and rules of the platform's features. Using each feature follows its configured workflow." %}</p>
   </div>
 </header>
-{% include "management/_journey_guide.html" %}
-{% feature_workflows %}
 <p class="text-muted mb-4">{% translate "Category → Process group → Process → Activity → Task" %} · {% translate "iGovManager reference" %} {{ reference_version }}</p>
 {% include "management/_list_filters.html" %}
 {% regroup groups by category.key as categories_grouped %}

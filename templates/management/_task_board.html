@@ -17,6 +17,7 @@
 <h3 class="project-card-title">
   {% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' task.pk %}{% endscope_link %}">{{ task.display_title }}</a>{% endmodule_link %}
 </h3>
+{% if task.related_decision_url %}<p><a href="{% scope_link %}{{ task.related_decision_url }}{% endscope_link %}">{% translate "Same work in Decisions" %}</a></p>{% endif %}
 {% for warning in task.schedule_warnings %}<p class="small project-text-overdue">{{ warning }}</p>{% endfor %}
 <p class="project-card-meta">
 {% if task.priority == 'HIGH' or task.priority == 'URGENT' %}<span class="project-priority project-priority-{{ task.priority|lower }}">{{ task.get_priority_display }}</span>{% endif %}

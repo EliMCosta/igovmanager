@@ -16,7 +16,7 @@
 
 {% include "management/_list_filters.html" %}
 <section class="panel">
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table ui-table-sticky" aria-labelledby="management-unit-list-heading">
       <thead>
         <tr>
@@ -34,15 +34,15 @@
         {% for item in units %}
         <tr>
           <td>{{ item.code }}</td>
-          <td>{{ item.name }}</td>
-          <td>{{ item.parent|default:'—' }}</td>
-          <td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Name' %}">{{ item.name }}</td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Upper unit' %}">{{ item.parent|default:'—' }}</td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Unit head' %}">
             {% with head=item.head %}{% if head %}{{ head.get_full_name|default:head.username }}{% else %}—{% endif %}{% endwith %}
           </td>
-          <td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Positions' %}">
             <a href="{% scope_link %}{% url 'management:unit-positions' item.pk %}{% endscope_link %}">{% blocktranslate with filled=item.position_filled total=item.position_total %}{{ filled }} of {{ total }} filled{% endblocktranslate %}</a>
           </td>
-          <td>{{ item.active|yesno:_("Active,Inactive") }}</td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Status' %}">{{ item.active|yesno:_("Active,Inactive") }}</td>
           <td class="ui-cell-actions">
             <a href="{% scope_link %}{% url 'management:unit-edit' item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>
           </td>

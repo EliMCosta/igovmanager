@@ -10,6 +10,7 @@
     <a href="{% url 'management:routine-list' %}" class="ui-button ui-button-secondary">{% translate "Routines" %}</a>{% if can_edit and routine.state != 'CLOSED' %}<a href="{% url 'management:routine-edit' routine.pk %}" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a><a href="{% url 'management:routine-schedule' routine.pk %}" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="add" label=_("New schedule version") %}</a>{% endif %}
   </div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <p>{{ routine.description|linebreaksbr }}</p>
 {% if routine.last_error %}
 <div class="ui-alert ui-alert-danger mb-4" role="alert" id="routine-error"><p>{{ routine.display_last_error }}</p>{% if can_regenerate %}<form method="post" class="mt-2">{% csrf_token %}<button name="operation" value="generate" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="refresh" label=_("Generate again") %}</button></form>{% endif %}</div>
@@ -46,3 +47,5 @@
   {% endfor %}
 </section>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

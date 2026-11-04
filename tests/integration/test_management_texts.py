@@ -53,12 +53,17 @@ def test_finance_tabs_name_the_menu_in_the_eyebrow_and_the_tab_in_the_heading(cl
         assert header.rstrip().endswith(heading), route
 
 
-def test_feature_workflows_follow_the_page_header(client, unit, user_factory):
+def test_feature_workflows_are_available_in_context_help_without_preceding_the_content(
+    client, unit, user_factory
+):
     client.force_login(_manager(user_factory, unit))
     for route in ("indicator-list", "routine-list", "finance-cash"):
         html = client.get(reverse(f"management:{route}")).content.decode()
-        header = html.index('class="page-header')
-        assert html.index("</header>", header) < html.index("Workflows for this feature"), route
+        help_dialog = html.split('id="page-help"', 1)[1].split("</dialog>", 1)[0]
+        main = html.split('<main id="content"', 1)[1].split("</main>", 1)[0]
+        assert "Workflows for this feature" in help_dialog, route
+        assert "Workflows for this feature" not in main, route
+        assert html.count('data-dialog-open="page-help"') == 1, route
 
 
 def test_generated_task_title_renders_in_each_reader_language(unit, user_factory):

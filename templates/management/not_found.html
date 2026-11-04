@@ -9,5 +9,8 @@
     <p class="page-header-description">{% translate "The address may have changed or the content is not available in its scope." %}</p>
   </div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:index' %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Return to the management area") %}</a>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

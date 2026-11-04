@@ -4,15 +4,31 @@
 
 ## Web assets
 
-`npm run build` compiles `frontend/app.css` with Tailwind CSS v4 into `static/css/igovmanager.css` and copies locked HTMX, Cytoscape, Frappe Gantt, Floating UI, IBM Plex Sans and IBM Plex Mono (medium only) assets into `static/vendor/`. Use `npm run watch:css` while developing or `npm run build:css` for CSS alone. Use complete utility class names in templates, Python, and JavaScript; concatenated names cannot be reliably extracted. The Dockerfile builds assets in its Node stage and copies them into the final image. Do not use CDNs: CSP allows scripts only from the application origin.
+`npm run build` compiles `frontend/app.css` with Tailwind CSS v4 into `static/css/igovmanager.css` and copies locked HTMX, Cytoscape, Frappe Gantt, Floating UI, Inter and IBM Plex Mono (medium only) assets into `static/vendor/`. Use `npm run watch:css` while developing or `npm run build:css` for CSS alone. Use complete utility class names in templates, Python, and JavaScript; concatenated names cannot be reliably extracted. The Dockerfile builds assets in its Node stage and copies them into the final image. Do not use CDNs: CSP allows scripts only from the application origin.
 
 ### Design system
+
+Inter is the shared interface face, with locally hosted variable normal and italic fonts. Keep the current type scale, regular body text, medium navigation/actions, semibold headings and tabular figures in numeric cells. Record codes retain IBM Plex Mono at medium weight.
 
 `frontend/tokens.css` defines color scales `--gov-{neutral,primary,success,warning,danger,info,violet}-{50…900}`, semantic aliases such as `--gov-ink`, `--gov-muted`, `--gov-bg`, `--gov-surface`, `--gov-border`, `--gov-hover`, and `--gov-selected`, and their `[data-theme=dark]` overrides. It also defines spacing `--gov-space-1…12`, typography `--gov-text-xs…3xl`/`--gov-font-*`/`--gov-leading-*`, elevation `--gov-elevation-1…4`, layers `--gov-z-*`, and motion `--gov-dur-*`/`--gov-ease-*`. Use tokens instead of raw values. `[data-density=compact]` controls control heights and table padding. Users choose light/dark/system theme and density in Preferences through `static/js/theme.js` and `window.govticTheme`. Each device stores the choice in `localStorage`; in the management shell it is also saved on the person's profile (`POST /account/preferences/`), and the shell renders it as `data-theme-choice`/`data-density` on `<html>`, so a new device opens with it before first paint. Projects (list or Gantt) and Tasks (list or Kanban) remember the last view for the session.
 
 `frontend/components.css` provides `.page-header`, sticky `.ui-table`, sortable headers, selected rows, numeric/action cells, bulk action bars, native `dialog.ui-dialog` and drawer variants, toasts, skeletons, chips, avatars, and metric deltas. `static/js/dialog.js` handles `[data-dialog-open]`/`[data-dialog-close]`; toast entry points are `window.govticToast` and the HTMX `HX-Trigger` event `govticToast`. Empty states use `templates/management/_empty_state.html`: pass `filtered=True` when the filters emptied the list (it says so and offers Clear filters, to `clear_url` or else the filter bar's clear link), and `action_url`/`action_label` for the create action, set only when the person may create. Icons come from the 24-unit stroke sprite `static/img/icons.svg`.
 
 Follow `task_list.html` and `project_list.html` for page headers, active filter chips, sticky tables, numeric cells, and empty states. Detail pages use `.detail-layout` with a summary rail at widths of at least 1200px. Use the current components above; the [historical proposal](../archive/ui-ux-redesign-plan.md) is retained only for context.
+
+The management workspace uses one reading surface. Narrative and collection panels inside a detail layout, and full-width sections on record pages, use spacing and section rules instead of nested card outlines. Form panels retain their field and sticky-action layout without an outer card. Metric groups in record summaries, Tasks and PPM use plain cells; meaningful card groups and table boundaries remain. Reserve elevation for transient surfaces such as menus, dialogs, drawers and drag previews. Keep the existing body/table type sizes and density preferences.
+
+Render contextual navigation after the page heading: override the management base's `local_navigation` block with an empty block, then include `_local_navigation.html` immediately after the header. Primary navigation and content tabs use an underline, secondary module destinations use a neutral selected background, and list/Kanban/Gantt switches use a segmented control. The sidebar highlights the current destination; its containing branch does not need another filled background. Preserve each navigation region's label and current-item semantics.
+
+The topbar's Help control opens one contextual dialog with the journey, its terms, and the authorized workflow references. Its ordinary link still opens the matching help-center section when scripts are unavailable. Do not repeat these generic guides below individual page headers. Keep an action, its owner, deadline, returned reason and actual blocking errors in the working area; make future stages, definitions, historical requests and other people's work available through labelled disclosures with a visible count or current stage. The shared dialog keeps keyboard focus inside, supports Escape and restores focus to its opener. Scrollable help content is keyboard reachable.
+
+The Help Center uses a native disclosure for each topic. Filtering searches the complete topic text, including closed topics. Direct links open their topics, and each topic remains keyboard operable, with or without JavaScript. Process details and role permissions use the same native disclosure pattern for secondary navigation and detailed permissions; primary actions remain visible.
+
+Workflow reference outlines keep each activity and task link. When the first task immediately repeats its parent activity's instruction verbatim, show that text once under the activity; keep distinct task instructions and the task's own detail page. This is a rendering-only decision on a copy, including for frozen reference snapshots.
+
+In planning, the current revision remains in the record header; the revision picker opens on demand and retains the same form, filters and scope. Show the first open monitoring period and its responsible person directly, with remaining periods reachable by keyboard. In contracts, the prioritized monitoring item appears once, including its period and return reason; other actionable work stays visible and the count of work awaiting others opens its full list. These are presentation rules and do not change the domain's priorities or permissions.
+
+The public portal repeats its catalog shortcuts only while the header menu is collapsed. The login uses a single column focused on credentials, retaining the contingency TOTP disclosure, errors, session-expiry notice and recovery guidance.
 
 ### Action icons and functional colors
 
@@ -66,9 +82,10 @@ Overviews (`dashboard.html` and the compliance dashboard) share one anatomy:
 - **Rows:** charts pair up from 1024px wide. A chart alone in its row takes the whole row.
 
 Lists and work views:
+- **User directory:** the desktop remains a table. On phones its records use `.operational-table` cards so position, origin, roles and status stay visible together; `.user-list-table` retains visible name/status sort links and screen-reader column headers. Sorting must keep the current query and scope while resetting pagination.
 - **List filters use explicit Apply.** GET forms carry `data-filter-manual`: editing choices keeps a draft until the person submits. Active chips continue to describe the displayed results.
-  - Put a `.filter-actions` footer after the fields, inside `.filter-options-body`. It contains the secondary Clear filters link when available, followed by `management/_filter_apply.html` as the primary action. The footer remains reachable when a long panel scrolls.
-  - Forms without a filter disclosure keep the same footer inside the form, after the fields. Search-only lists retain a submit action; Enter in the search field also submits.
+  - Put one `management/_filter_apply.html` immediately after the search field, outside the disclosure, so applying a search never requires opening Filters. Keep the optional Clear filters link inside `.filter-options-body`; an empty footer is hidden. Forms without a search field may keep their Apply action inside the disclosure.
+  - Forms without a filter disclosure retain a visible submit action; Enter in the search field also submits. Preserve specialized action labels such as Explore when they describe what the form does.
   - Keep record creation, exports, view switches and applied-filter chips outside the filter panel. Preserve repeated query values, analysis context and the current view when applying or clearing.
   - Put applied-filter chips immediately after the Filters disclosure in the toolbar, before record creation and view actions. Chips wrap beside or below Filters on narrow screens and continue to show only the applied state.
   - A lone context selector, such as the fiscal year, can still use `data-auto-submit`.
@@ -81,6 +98,7 @@ Lists and work views:
   - The record title (the cell with `.record-link`) takes the first line, and the other cells follow on one wrapping meta line separated by dots.
   - Numeric and date cells (`.ui-cell-numeric`, `.text-end`) keep their `data-label` before the value. Mark another cell `.ui-cell-labelled` when its value needs the label too, as the risk levels and the contract end date do.
   - A value that ends a wrapped line hides its dot: `static/js/app.js` marks it `data-line-end` when the card's layout changes.
+  - Sortable operational tables keep their header links visible above the cards. Those links retain the active filters and scope just as they do on desktop.
 - **Notifications** use `management/_notification_item.html` in the drawer and on the list page.
   - The page groups them by day (`day_heading`). Within a day, times read relative (`ago`).
   - An unread notification carries a dot and a check that marks it read. "Mark all as read" sits at the top of both.

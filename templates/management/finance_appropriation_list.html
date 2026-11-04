@@ -12,7 +12,6 @@
     {% if can_export %}{% module_link "management:finance-export-appropriations" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:finance-export-appropriations' %}?year={{ year }}{% endscope_link %}">{% include "_action_icon.html" with name="download" label=_("Export XLSX") %}</a>{% endmodule_link %}{% endif %}{% if can_create %}{% module_link "management:finance-appropriation-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:finance-appropriation-create' %}?year={{ year }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New appropriation") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
-{% include "management/_journey_guide.html" %}
 {% include "management/_finance_tabs.html" %}
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">

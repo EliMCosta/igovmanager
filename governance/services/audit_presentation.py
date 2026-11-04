@@ -365,6 +365,11 @@ def field_label(model, name: str) -> str:
 def _record_label(record) -> str:
     from core.forms import picker_label
 
+    if record._meta.label_lower == "governance.exportrequest":
+        from core.localization import format_date
+
+        return f"{record.resource_label} · {record.get_format_display()} · {format_date(record.created_at)} · {str(record.pk)[:8]}"
+
     # The trail is evidence: people keep their login, the stable identifier.
     if isinstance(record, get_user_model()):
         return picker_label(record)

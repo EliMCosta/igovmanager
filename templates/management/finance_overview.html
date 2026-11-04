@@ -10,6 +10,7 @@
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">{% include "management/_finance_year.html" %}</div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_finance_tabs.html" %}
 <div class="grid grid-cols-12 gap-4 mb-4">
   <div class="col-span-12 sm:col-span-6 xl:col-span-3">
@@ -88,3 +89,5 @@
 {% else %}<p>{% translate "No overdue payments, commitment shortfalls or appropriations exceeded." %}</p>{% endif %}
 </section>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

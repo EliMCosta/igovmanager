@@ -34,6 +34,7 @@ from governance.management_views import (
     process_instances,
     process_steps,
     project_processes,
+    publication_corrections,
     publications,
     risks,
     settings,
@@ -55,6 +56,20 @@ from work import views as work_views
 app_name = "management"
 
 urlpatterns = [
+    nav_path(
+        "operation/publications/<uuid:publication_pk>/corrections/new/",
+        publication_corrections.create,
+        name="publication-correction-create",
+        item="publications",
+        label=gettext_lazy("Request source correction"),
+    ),
+    nav_path(
+        "operation/publication-corrections/<uuid:pk>/",
+        publication_corrections.detail,
+        name="publication-correction-detail",
+        item="publications",
+        label=gettext_lazy("Editorial correction request"),
+    ),
     nav_path(
         "management/indicators/<uuid:pk>/planning-request/",
         planning.planning_coverage_request,

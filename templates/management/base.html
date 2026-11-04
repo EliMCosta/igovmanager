@@ -93,12 +93,12 @@
 
         {% with user_name=request.user.get_full_name|default:request.user.username %}
         <div class="topbar-actions">
-          <button class="topbar-search" type="button" data-dialog-open="command-palette" aria-label="{% translate "Search pages" %}" aria-keyshortcuts="Control+K Meta+K" title="{% translate "Search pages (Ctrl+K)" %}">
+          <button class="topbar-search" type="button" data-dialog-open="command-palette" aria-label="{% translate "Search pages and records" %}" aria-keyshortcuts="Control+K Meta+K" title="{% translate "Search pages and records (Ctrl+K)" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
             <span class="topbar-search-label" aria-hidden="true">{% translate "Search" %}…</span><kbd class="topbar-search-key" aria-hidden="true" data-palette-shortcut>Ctrl K</kbd>
           </button>
           {% include "_preferences.html" with opened_from_menu=True %}
-          <a {% management_nav_attrs 'help' base_class='help-link' %} href="{% scope_link %}{% url 'management:help' %}{{ management_navigation.help_anchor }}{% endscope_link %}" aria-label="{% translate "Help" %}" title="{% translate "Help" %}">
+          <a {% management_nav_attrs 'help' base_class='help-link' %} href="{% scope_link %}{% url 'management:help' %}{{ management_navigation.help_anchor }}{% endscope_link %}" data-dialog-open="page-help" aria-controls="page-help" aria-haspopup="dialog" aria-label="{% translate "Help for this page" %}" title="{% translate "Help for this page" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#help"></use></svg>
           </a>
           <a {% management_nav_attrs 'notifications' base_class='notification-link' %} href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}" data-dialog-open="notification-drawer" hx-get="{% scope_link %}{% url 'management:notification-list' %}?_fragment=drawer{% endscope_link %}" hx-target="#notification-drawer-body" hx-swap="innerHTML" aria-label="{% blocktranslate count count=unread_notifications|default:0 %}{{ count }} unread notification{% plural %}{{ count }} unread notifications{% endblocktranslate %}" title="{% translate "Notifications" %}">
@@ -145,7 +145,7 @@
 
       <dialog class="ui-dialog ui-dialog-lg command-palette" id="command-palette" aria-labelledby="command-palette-title" data-search-url="{% url 'management:global-search' %}" data-help-url="{% url 'management:help' %}" data-user-key="{{ request.user.pk }}" data-icons="{{ icon_sprite }}">
         <div class="ui-dialog-header">
-          <h2 id="command-palette-title">{% translate "Quick navigation" %}</h2>
+          <h2 id="command-palette-title">{% translate "Search pages and records" %}</h2>
           <button class="ui-button ui-button-icon ui-button-quiet" type="button" data-dialog-close aria-label="{% translate "Close" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#close"></use></svg>
           </button>
@@ -153,10 +153,11 @@
         <div class="ui-dialog-body command-palette-body">
           <div class="command-palette-field">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
-            <input class="ui-input" id="command-palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="command-palette-results" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="{% translate "What do you need to do? Search tasks, pages or records…" %}" aria-label="{% translate "Search pages and records" %}">
+            <input class="ui-input" id="command-palette-input" aria-describedby="command-palette-example" type="text" role="combobox" aria-expanded="true" aria-controls="command-palette-results" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="{% translate "What do you need to do? Search tasks, pages or records…" %}" aria-label="{% translate "Search pages and records" %}">
             <kbd aria-hidden="true">Esc</kbd>
           </div>
-          <div class="command-palette-results" id="command-palette-results" role="listbox" aria-label="{% translate "Available pages" %}">
+          <p class="ui-hint" id="command-palette-example">{% translate "Search by name or code, for example DEMO-PRJ-01." %}</p>
+          <div class="command-palette-results" id="command-palette-results" role="listbox" aria-label="{% translate "Available pages and records" %}">
           </div>
           <p class="sr-only" id="command-palette-status" role="status"></p>
         </div>
@@ -175,6 +176,21 @@
         </div>
         <div class="ui-dialog-footer notification-drawer-footer">
           <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("View all notifications") %}</a>
+        </div>
+      </dialog>
+
+      <dialog class="ui-dialog page-help" id="page-help" aria-labelledby="page-help-title">
+        <div class="ui-dialog-header">
+          <h2 id="page-help-title">{% translate "Help for this page" %}</h2>
+          <button class="ui-button ui-button-icon ui-button-quiet" type="button" data-dialog-close aria-label="{% translate "Close" %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#close"></use></svg></button>
+        </div>
+        <div class="ui-dialog-body" tabindex="0" role="region" aria-labelledby="page-help-title">
+          {% include "management/_journey_guide.html" %}
+          {% block page_help %}{% endblock %}
+          {% feature_workflows %}
+        </div>
+        <div class="ui-dialog-footer">
+          <a href="{% scope_link %}{% url 'management:help' %}{{ management_navigation.help_anchor }}{% endscope_link %}">{% translate "Open the step-by-step guide" %}</a>
         </div>
       </dialog>
 

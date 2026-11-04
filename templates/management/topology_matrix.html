@@ -19,6 +19,7 @@
   <div class="filter-search">
     <label class="sr-only" for="consumer-filter">{% translate "Consumer" %}</label><input class="ui-input" id="consumer-filter" name="consumer" value="{{ consumer_query }}" placeholder="{% translate "Procedure or service" %}">
   </div>
+  {% include "management/_filter_apply.html" %}
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
@@ -33,7 +34,6 @@
 
       <div class="filter-actions">
         {% if consumer_query or dependency_query or dependency_kind %}{% module_link "management:topology-matrix" hide %}<a class="filter-clear" href="{% scope_link %}{% url 'management:topology-matrix' %}{% endscope_link %}" title="{% translate "Clear filters" %}" aria-label="{% translate "Clear filters" %}">{% include "_action_icon.html" with name="clear" label=_("Clear filters") %}</a>{% endmodule_link %}{% endif %}
-        {% include "management/_filter_apply.html" %}
       </div>
     </div>
   </details>

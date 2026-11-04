@@ -36,6 +36,7 @@
     <label class="sr-only" for="effective-q">{% translate "Search" %}</label>
     <input class="ui-input" id="effective-q" name="q" type="search" value="{{ query }}" placeholder="{% translate "Program, control or source" %}">
   </div>
+  {% include "management/_filter_apply.html" %}
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
@@ -89,7 +90,6 @@
 
       <div class="filter-actions">
         {% module_link "compliance:effective-control-list" hide %}<a class="filter-clear" href="{% scope_link %}{% url 'compliance:effective-control-list' %}{% endscope_link %}" title="{% translate "Clear filters" %}" aria-label="{% translate "Clear filters" %}">{% include "_action_icon.html" with name="clear" label=_("Clear filters") %}</a>{% endmodule_link %}
-        {% include "management/_filter_apply.html" %}
       </div>
     </div>
   </details>

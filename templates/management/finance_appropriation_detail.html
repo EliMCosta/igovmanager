@@ -14,7 +14,6 @@
     {% if can_edit %}{% module_link "management:finance-movement-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:finance-movement-create' appropriation.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New budget movement") %}</a>{% endmodule_link %}{% module_link "management:finance-appropriation-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:finance-appropriation-edit' appropriation.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
-{% include "management/_journey_guide.html" %}
 {% include "management/_finance_tabs.html" %}
 <div class="grid grid-cols-12 gap-4 mb-4">
   <div class="col-span-12 sm:col-span-6 xl:col-span-3">

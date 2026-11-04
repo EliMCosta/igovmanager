@@ -21,6 +21,7 @@
   <input type="hidden" name="view" value="{{ selected_view }}">{% if request.GET.sort %}<input type="hidden" name="sort" value="{{ request.GET.sort }}">{% endif %}
   <div class="filter-search">
     <label class="sr-only" for="project-q">{% translate "Search" %}</label><input class="ui-input" id="project-q" type="search" name="q" value="{{ filter_form.q.value|default:'' }}" placeholder="{% translate 'Code, title or description' %}">{{ filter_form.q.errors }}</div>
+  {% include "management/_filter_apply.html" %}
   <details class="filter-options"{% if advanced_filters or filter_invalid %} open{% endif %}>
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body"><div class="filter-fields">
@@ -46,7 +47,7 @@
     </div>{{ filter_form.non_field_errors }}
       <div class="filter-actions">
         {% if advanced_filters or filter_form.q.value %}<a class="filter-clear" href="{% scope_link %}{{ project_clear_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
-        {% include "management/_filter_apply.html" %}
+
       </div>
     </div>
   </details>
@@ -62,6 +63,7 @@
   <div class="filter-search">
     <label class="sr-only" for="project-q">{% translate "Search" %}</label><input class="ui-input" id="project-q" type="search" name="q" value="{{ query }}" placeholder="{% translate 'Code, title or description' %}">
   </div>
+  {% include "management/_filter_apply.html" %}
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
@@ -76,7 +78,7 @@
       </div>
 
       <div class="filter-actions">
-        {% include "management/_filter_apply.html" %}
+
       </div>
     </div>
   </details>

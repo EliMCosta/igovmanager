@@ -117,6 +117,7 @@ from governance.planning_value_models import (  # noqa: F401
 )
 from governance.publication_models import (  # noqa: F401
     Publication,
+    PublicationCorrectionRequest,
     PublicationResource,
     PublicationState,
     PublishedSnapshot,

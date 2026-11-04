@@ -45,6 +45,7 @@ CONTEXT_MODELS = {
     "governance.grcreport",
     # Drafting and fixing a publication is editorial work, not execution of a plan action.
     "governance.publication",
+    "governance.publicationcorrectionrequest",
     # Each of these runs under its own module gate (require_indicator, require_continuity, the
     # supplier evaluation workflow); the synced task only mirrors that record's review state.
     "governance.indicatormeasurement",

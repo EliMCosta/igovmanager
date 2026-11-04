@@ -25,6 +25,16 @@ register.filter("field_describedby", field_describedby)
 register.simple_tag(form_layout)
 
 
+@register.inclusion_tag("management/_help_navigation.html", takes_context=True)
+def help_navigation(context, key):
+    from core.navigation import help_navigation_destination
+
+    return {
+        "destination": help_navigation_destination(context["request"].user, key),
+        "request": context["request"],
+    }
+
+
 @register.inclusion_tag("management/_feature_workflows.html", takes_context=True)
 def feature_workflows(context):
     from core.module_access import current_availability

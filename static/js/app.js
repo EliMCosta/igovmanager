@@ -6,11 +6,10 @@
   // after the flash-messages markup above it in the document has been parsed.
   document.getElementById("flash-messages")?.focus();
 
-  // Help Center filter: hide sections (and index entries) that do not match.
+  // Help Center filter: keep only matching subjects, including their collapsed text.
   const helpFilter = document.querySelector("[data-help-filter]");
   if (helpFilter) {
     const sections = Array.from(document.querySelectorAll(".help-center section[aria-labelledby]"));
-    const indexItems = Array.from(document.querySelectorAll('.help-center nav a[href^="#"]'));
     const emptyNote = document.querySelector("[data-help-empty]");
     const normalizeHelp = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     helpFilter.addEventListener("input", () => {
@@ -23,10 +22,6 @@
         const show = !query || text.includes(query) || (stem !== query && text.includes(stem));
         section.hidden = !show;
         if (show) visible += 1;
-      });
-      indexItems.forEach((link) => {
-        const target = document.getElementById(link.getAttribute("href").slice(1))?.closest("section");
-        if (link.closest("li")) link.closest("li").hidden = Boolean(target?.hidden);
       });
       if (emptyNote) emptyNote.hidden = visible > 0;
     });
@@ -243,6 +238,23 @@
     updateManagerRoles();
   }
 
+  // Resize observers measure during layout. Batch their DOM writes into the next frame so changing
+  // tab controls or sticky offsets cannot start another delivery in the same layout pass.
+  const observeLayout = (update) => {
+    const pending = new Set();
+    let frame = 0;
+    return new ResizeObserver((entries) => {
+      entries.forEach(({ target }) => pending.add(target));
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const targets = Array.from(pending).filter(target => target.isConnected);
+        pending.clear();
+        if (targets.length) update(targets);
+      });
+    });
+  };
+
   // Leave the page readable if a wrapped or enlarged header fills too much of the viewport.
   const topbar = document.querySelector(".topbar");
   if (topbar) {
@@ -253,7 +265,7 @@
       document.documentElement.style.setProperty("--gov-topbar-height", `${height}px`);
       document.documentElement.style.setProperty("--gov-topbar-occlusion", `${unpinned ? 0 : height}px`);
     };
-    new ResizeObserver(updateTopbar).observe(topbar);
+    observeLayout(updateTopbar).observe(topbar);
     window.addEventListener("resize", updateTopbar);
     updateTopbar();
   }
@@ -266,7 +278,7 @@
       const below = (topbar && !topbar.hasAttribute("data-unpinned") ? topbar.offsetHeight : 0) + 16;
       rail.style.setProperty("--rail-top", `${Math.min(below, window.innerHeight - rail.offsetHeight - 16)}px`);
     });
-    const railObserver = new ResizeObserver(placeRails);
+    const railObserver = observeLayout(placeRails);
     rails.forEach((rail) => railObserver.observe(rail));
     if (topbar) railObserver.observe(topbar);
     window.addEventListener("resize", placeRails);
@@ -282,7 +294,7 @@
     });
     cells.forEach((cell, index) => cell.toggleAttribute("data-line-end", ends[index]));
   };
-  const cardTables = new ResizeObserver((entries) => entries.forEach((entry) => markLineEnds(entry.target)));
+  const cardTables = observeLayout((tables) => tables.forEach(markLineEnds));
   const observeCardTables = (root) => {
     root.querySelectorAll?.(":is(.operational-table, .operational-table--wide) table").forEach((table) => cardTables.observe(table));
   };
@@ -681,8 +693,8 @@
       navigation.scrollLeft += link.left - container.left - (navigation.clientWidth - link.width) / 2;
     }
   };
-  const tabResizeObserver = new ResizeObserver((entries) => {
-    entries.forEach(({ target }) => {
+  const tabResizeObserver = observeLayout((targets) => {
+    targets.forEach((target) => {
       const navigation = target.closest("[data-context-tabs], nav.ui-tabs-line");
       revealTab(navigation);
       navigation.updateTabControls?.();
@@ -766,6 +778,8 @@
       if (event.target.matches("[data-control-query], [data-searchable-query], [data-searchable-origin]")) return;
       form.dataset.dirty = "true";
       if (indicator) indicator.hidden = false;
+      const savedChecks = document.querySelector("[data-saved-checks-notice]");
+      if (savedChecks && savedChecks.hidden) savedChecks.hidden = false;
     };
     form.addEventListener("input", markDirty);
     form.addEventListener("change", markDirty);

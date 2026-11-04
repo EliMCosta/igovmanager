@@ -335,7 +335,7 @@ textarea {
   border: 1px solid var(--gov-border);
   border-radius: var(--gov-radius);
   background: var(--gov-surface);
-  box-shadow: var(--gov-shadow-sm);
+  box-shadow: none;
 }
 
 /* Only a tone marks a card, with a dot before its label and the value in the tone's colour, so an accent
@@ -477,7 +477,16 @@ textarea {
 .record-metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  gap: 1rem;
+  gap: .5rem 1rem;
+}
+
+.record-metrics .metric-card,
+.management-content .record-metrics .metric-card {
+  min-height: 0;
+  padding: .625rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .metric-card.compact > strong,
@@ -512,11 +521,12 @@ textarea {
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: var(--gov-space-5);
   align-items: center;
+  overflow-wrap: anywhere;
   padding: var(--gov-space-6);
   border: 1px solid var(--gov-border);
   border-radius: var(--gov-radius-lg);
   background: var(--gov-bg);
-  box-shadow: var(--gov-elevation-1);
+  box-shadow: none;
 }
 
 .institutional-callout .callout-icon {
@@ -557,7 +567,7 @@ textarea {
   border-radius: var(--gov-radius-lg);
   color: inherit;
   background: var(--gov-surface);
-  box-shadow: var(--gov-elevation-1);
+  box-shadow: none;
   text-decoration: none;
   transition: border-color var(--gov-dur) var(--gov-ease), transform var(--gov-dur) var(--gov-ease), box-shadow var(--gov-dur) var(--gov-ease), background-color var(--gov-dur) var(--gov-ease);
 }
@@ -567,7 +577,7 @@ textarea {
   border-color: var(--gov-primary);
   color: inherit;
   background: var(--gov-bg);
-  box-shadow: var(--gov-elevation-2);
+  box-shadow: none;
 }
 
 .service-card h2,
@@ -745,15 +755,15 @@ textarea {
 
 /* Plain disclosures show a chevron instead of the browser triangle. Components with their own
    indicator (sidebar, filters, preferences, workflow actions) style their summary themselves. */
-:where(details.panel, details.feature-workflows, details.detail-section, details.version-row, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action)) > summary {
+:where(details.panel, details.planning-revisions, details.feature-workflows, details.detail-section, details.version-row, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action)) > summary {
   list-style: none;
 }
 
-:where(details.panel, details.feature-workflows, details.detail-section, details.version-row, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action)) > summary::-webkit-details-marker {
+:where(details.panel, details.planning-revisions, details.feature-workflows, details.detail-section, details.version-row, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action)) > summary::-webkit-details-marker {
   display: none;
 }
 
-:where(details.panel, details.feature-workflows, details.detail-section, details.version-row, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action)) > summary::before {
+:where(details.panel, details.planning-revisions, details.feature-workflows, details.detail-section, details.version-row, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action)) > summary::before {
   display: inline-block;
   width: .4rem;
   height: .4rem;
@@ -766,7 +776,7 @@ textarea {
   content: "";
 }
 
-:where(details.panel, details.feature-workflows, details.detail-section, details.version-row, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action))[open] > summary::before {
+:where(details.panel, details.planning-revisions, details.feature-workflows, details.detail-section, details.version-row, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action))[open] > summary::before {
   vertical-align: .25em;
   transform: rotate(45deg);
 }
@@ -890,6 +900,34 @@ textarea {
 .detail-layout-rail > .panel,
 .detail-layout-rail > details.panel {
   margin-bottom: 0;
+}
+
+/* Narrative and collections share a reading surface; only their section boundaries need a rule.
+   Forms keep their own padding contract for sticky actions. */
+.detail-layout-main > .panel:not(.form-panel),
+.detail-layout-rail > .panel:not(.form-panel),
+[data-record-page] > :is(section, details).panel:not(.form-panel) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.detail-layout-main > .panel + .panel:not(.form-panel),
+.detail-layout-rail > .panel + .panel:not(.form-panel),
+.detail-layout-rail > .record-metrics + .panel:not(.form-panel),
+[data-record-page] > :is(section, details).panel:not(.form-panel) {
+  padding-block-start: var(--gov-space-4);
+  border-block-start: 1px solid var(--gov-border);
+}
+
+/* Nested sections are part of their parent, rather than another card inside it. */
+.management-content .panel :is(section, details).panel:not(.form-panel) {
+  padding: var(--gov-space-4) 0 0;
+  border: 0;
+  border-block-start: 1px solid var(--gov-border);
+  border-radius: 0;
+  background: transparent;
 }
 
 @media (min-width: 1200px) {
@@ -1080,39 +1118,17 @@ dd {
 .login-section {
   min-height: calc(100dvh - 10rem);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: var(--gov-space-12) 0;
-  background: radial-gradient(circle at 10% 15%, color-mix(in srgb, var(--gov-primary-solid) 7%, transparent) 0, transparent 25%),
-    var(--gov-bg);
+  background: var(--gov-surface);
 }
 
 .login-shell {
-  max-width: 58rem;
-  display: grid;
-  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
-  overflow: hidden;
+  max-width: 30rem;
   margin: auto;
-  border: 1px solid var(--gov-border);
-  border-radius: var(--gov-radius-lg);
   background: var(--gov-surface);
-  box-shadow: var(--gov-elevation-2);
-}
-
-.login-context {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: var(--gov-space-8);
-  padding: var(--gov-space-10);
-  color: color-mix(in srgb, var(--gov-on-solid) 82%, transparent);
-  background:
-    radial-gradient(circle at 85% 8%, rgb(255 255 255 / 12%) 0, transparent 45%),
-    linear-gradient(150deg, var(--gov-primary-800) 0%, var(--gov-primary-700) 55%, var(--gov-primary-600) 100%);
-}
-
-.login-context .brand-mark {
-  color: var(--gov-on-solid);
-  background: rgb(255 255 255 / 16%);
+  overflow-wrap: anywhere;
 }
 
 /* An uploaded logo keeps its own colours on a white tile, so it reads on the sign-in panel and in dark mode. */
@@ -1122,27 +1138,17 @@ dd {
   object-fit: contain;
 }
 
-.login-context h2 {
-  max-width: 17rem;
-  margin: var(--gov-space-5) 0 var(--gov-space-3);
-  color: var(--gov-on-solid);
-  font-size: var(--gov-text-2xl);
-  line-height: var(--gov-leading-snug);
-}
-
-.login-context p {
-  color: color-mix(in srgb, var(--gov-on-solid) 82%, transparent);
-}
-
 .login-context-note {
   display: flex;
   gap: var(--gov-space-2);
   align-items: center;
-  font-size: var(--gov-text-xs);
+  margin-block: var(--gov-space-6) 0;
+  color: var(--gov-muted);
+  font-size: var(--gov-text-sm);
 }
 
 .login-card {
-  padding: var(--gov-space-10);
+  padding: var(--gov-space-6);
 }
 
 .login-card h1 {
@@ -1295,22 +1301,23 @@ dd {
 
 .sidebar nav a.active,
 .sidebar-settings.active {
-  border-color: var(--gov-border);
-  color: var(--gov-ink-soft);
-  background: var(--gov-bg-strong);
-  font-weight: var(--gov-font-bold);
+  border-color: transparent;
+  color: var(--gov-primary);
+  background: var(--gov-primary-soft);
+  box-shadow: inset 3px 0 var(--gov-primary);
+  font-weight: var(--gov-font-semibold);
 }
 
 .sidebar nav a.active .icon,
 .sidebar-settings.active .icon {
-  color: var(--gov-ink-soft);
+  color: var(--gov-primary);
 }
 
 .sidebar nav a.active:hover,
 .sidebar nav a.active:focus {
-  border-color: var(--gov-border);
-  color: var(--gov-ink-soft);
-  background: var(--gov-bg-strong);
+  border-color: transparent;
+  color: var(--gov-primary);
+  background: var(--gov-primary-soft);
 }
 
 .sidebar details > summary {
@@ -1360,11 +1367,12 @@ dd {
 }
 
 .sidebar-section > summary:hover,
-.sidebar-section > summary:focus,
-.sidebar-section.current-branch > summary {
-  color: var(--gov-ink-soft);
+.sidebar-section > summary:focus-visible {
+  color: var(--gov-ink);
   background: var(--gov-bg-strong);
 }
+
+.sidebar-section.current-branch > summary { color: var(--gov-ink); }
 
 .sidebar-section-items {
   display: flex;
@@ -1443,6 +1451,7 @@ dd {
 
 .management-main {
   min-width: 0;
+  background: var(--gov-surface);
 }
 
 .topbar {
@@ -1593,6 +1602,22 @@ dd {
   max-width: 70ch;
 }
 
+.help-index-heading { margin: 0 0 1rem; }
+.help-center section > details > summary { cursor: pointer; min-height: 2.75rem; }
+.help-center section > details > summary h2 { display: inline; font-size: var(--gov-text-base); }
+.help-center section > details[open] > summary { margin-bottom: 1rem; }
+.role-capability-group { border-top: 1px solid var(--gov-border); margin-top: .5rem; }
+.role-capability-group summary { cursor: pointer; min-height: 2.75rem; padding: .625rem 0; }
+.role-capability-group summary h3 { display: inline; }
+.role-capability-group ul { margin-bottom: 1rem; }
+.workflow-hint > summary { cursor: pointer; min-height: 2.75rem; }
+.workflow-hint[open] > summary { margin-bottom: .5rem; }
+.process-section-navigation > summary { cursor: pointer; min-height: 2.75rem; padding: .625rem 0; font-weight: var(--gov-font-semibold); }
+.process-section-navigation > nav { padding-bottom: .75rem; }
+
+/* Native file inputs otherwise keep an intrinsic width wider than a phone. */
+.management-content input[type="file"] { max-width: 100%; min-width: 0; }
+
 /* The wrapper is only the htmx swap target for the badge. As a grid item it
    would take a row of its own and push the bell above the topbar centreline. */
 .notification-link #notification-pill-wrap {
@@ -1647,6 +1672,9 @@ dd {
 }
 
 .management-breadcrumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
   color: var(--gov-muted);
   font-weight: var(--gov-font-medium);
   text-decoration: none;
@@ -1666,7 +1694,6 @@ dd {
 
 .module-navigation {
   margin: 0 0 1.5rem;
-  border-bottom: 1px solid var(--gov-border);
 }
 
 .module-navigation-row {
@@ -1675,6 +1702,7 @@ dd {
   align-items: center;
   overflow-x: auto;
   scrollbar-width: thin;
+  border-bottom: 1px solid var(--gov-border);
 }
 
 .module-navigation-row a {
@@ -1701,14 +1729,21 @@ dd {
 }
 
 .module-navigation-secondary {
-  padding-left: .55rem;
-  border-top: 1px solid var(--gov-bg-strong);
-  background: var(--gov-bg);
+  margin-top: .375rem;
+  border: 0;
 }
 
 .module-navigation-secondary a {
-  padding-block: .5rem;
+  padding: .5rem .75rem;
+  border-radius: var(--gov-radius-sm);
   font-size: var(--gov-text-sm);
+}
+
+.module-navigation-secondary a.active {
+  color: var(--gov-ink);
+  background: var(--gov-bg-strong);
+  box-shadow: none;
+  font-weight: var(--gov-font-semibold);
 }
 
 .module-navigation-mobile {
@@ -2216,6 +2251,10 @@ td > .due-hint {
 .planning-revision-switcher .ui-select { flex: 1 1 13rem; min-width: 0; width: auto; }
 .planning-revision-switcher .ui-button { flex: 0 0 auto; white-space: nowrap; }
 .planning-revision-switcher [data-action-label] { overflow-wrap: normal; }
+.planning-revisions { min-width: 0; max-width: 100%; }
+.planning-revisions > summary { cursor: pointer; }
+.planning-revisions[open] { flex-basis: 100%; }
+.planning-revisions .planning-revision-switcher { margin-top: .75rem; }
 
 .planning-phase-select {
   display: none;
@@ -2290,7 +2329,7 @@ details[id^="group-"] .panel-heading > a {
 }
 
 .management-content .panel {
-  box-shadow: var(--gov-shadow-sm);
+  box-shadow: none;
 }
 
 .management-content .ui-tabs-line {
@@ -2892,7 +2931,7 @@ details[id^="group-"] .panel-heading > a {
 
 .dashboard-coverage-ring {
   background: conic-gradient(
-    var(--dashboard-success) 0 var(--chart-value),
+    var(--gov-primary) 0 var(--chart-value),
     var(--gov-bg-strong) var(--chart-value) 100%
   );
 }
@@ -3132,6 +3171,8 @@ details[id^="group-"] .panel-heading > a {
   border-top: 1px solid var(--gov-border);
 }
 
+.filter-actions:not(:has(*)) { display: none; }
+
 .filter-options-body > .filter-actions {
   position: sticky;
   bottom: -1rem;
@@ -3231,7 +3272,7 @@ details[id^="group-"] .panel-heading > a {
 
 /* Form sections use the width of their host, including embedded dialogs. */
 .form-panel { max-width: 72rem; }
-.management-content .form-panel { --panel-padding: 1.5rem; }
+.management-content .form-panel { --panel-padding: 0; padding: 0; border: 0; background: transparent; }
 form:has(.form-fields-grid), .form-fields-block { container: form-layout / inline-size; }
 .form-fields-block { margin-block: var(--gov-space-4); }
 .form-section { min-width: 0; scroll-margin-bottom: 7rem; }
@@ -3310,7 +3351,7 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
 .field-guidance > summary {
   display: inline-flex; align-items: center; gap: var(--gov-space-2);
   width: fit-content; min-height: 2rem; padding: var(--gov-space-1) var(--gov-space-3);
-  border-radius: 999px; background: var(--gov-info-soft); color: var(--gov-info);
+  border-radius: var(--gov-radius-sm); background: transparent; color: var(--gov-ink-soft);
   font-size: var(--gov-text-sm); font-weight: var(--gov-font-medium); line-height: var(--gov-leading-normal);
   cursor: pointer; list-style: none;
   transition: background-color var(--gov-dur-fast) var(--gov-ease);
@@ -3322,7 +3363,7 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
   transform: rotate(45deg); transition: transform var(--gov-dur-fast) var(--gov-ease);
 }
 .field-guidance[open] > summary::after { transform: rotate(-135deg); }
-.field-guidance > summary:hover { background: color-mix(in srgb, var(--gov-info) 12%, var(--gov-info-soft)); }
+.field-guidance > summary:hover { background: var(--gov-hover); color: var(--gov-primary); }
 .field-guidance > .ui-hint {
   margin-top: var(--gov-space-2); padding: var(--gov-space-3) var(--gov-space-4);
   border-inline-start: .1875rem solid var(--gov-info-solid);
@@ -3338,7 +3379,7 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
 .form-choice-group label[for] { display: flex; gap: var(--gov-space-2); align-items: center; margin: 0; padding: .375rem var(--gov-space-1); border-radius: var(--gov-radius-sm); font-size: var(--gov-text-sm); color: var(--gov-ink-soft); cursor: pointer; }
 .form-choice-group label:not([for]) { display: block; margin-bottom: var(--gov-space-2); color: var(--gov-ink-soft); font-size: var(--gov-text-sm); font-weight: var(--gov-font-semibold); }
 .form-choice-group input[type=checkbox], .form-choice-group input[type=radio] { flex: 0 0 auto; width: 1.125rem; height: 1.125rem; accent-color: var(--gov-primary-solid); }
-.form-actions-sticky { position: sticky; bottom: 0; z-index: var(--gov-z-sticky); display: flex; flex-wrap: wrap; align-items: center; gap: var(--gov-space-3); margin: var(--gov-space-8) calc(-1 * var(--panel-padding, 0px)) calc(-1 * var(--panel-padding, 0px)); padding: var(--gov-space-4) var(--panel-padding, 0px); border-top: 1px solid var(--gov-border); border-radius: 0 0 var(--gov-radius) var(--gov-radius); background: var(--gov-surface-raised); box-shadow: var(--gov-elevation-2); }
+.form-actions-sticky { position: sticky; bottom: 0; z-index: var(--gov-z-sticky); display: flex; flex-wrap: wrap; align-items: center; gap: var(--gov-space-3); margin: var(--gov-space-8) calc(-1 * var(--panel-padding, 0px)) calc(-1 * var(--panel-padding, 0px)); padding: var(--gov-space-4) var(--panel-padding, 0px); border-top: 1px solid var(--gov-border); border-radius: 0 0 var(--gov-radius) var(--gov-radius); background: var(--gov-surface); }
 @container form-layout (min-width: 40rem) {
   .form-fields-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .form-field.form-size-compact { grid-column: span 3; }
@@ -3360,7 +3401,7 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
   transition: color var(--gov-dur-fast) var(--gov-ease), background-color var(--gov-dur-fast) var(--gov-ease), border-color var(--gov-dur-fast) var(--gov-ease);
 }
 .form-section-nav-link:hover { color: var(--gov-ink); background: var(--gov-hover); text-decoration: none; }
-.form-section-nav-link[aria-current] { border-inline-start-color: var(--gov-primary); color: var(--gov-primary); background: var(--gov-primary-soft); font-weight: var(--gov-font-semibold); }
+.form-section-nav-link[aria-current] { border-inline-start-color: var(--gov-primary); color: var(--gov-primary); background: var(--gov-bg); font-weight: var(--gov-font-semibold); }
 @media (min-width: 1024px) {
   .form-sections-layout:has(> .form-section-nav) { grid-template-columns: 13rem minmax(0, 1fr); column-gap: var(--gov-space-8); }
   .form-section-nav {
@@ -3462,8 +3503,7 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
   display: none;
 }
 
-/* Next action: one quiet strip. Its label shares the first line with the compact stepper; the step, whoever is
-   in charge and what still blocks it follow below. */
+/* Keep the live action visible; the complete roadmap is available on demand. */
 .workflow-next-action {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -3484,6 +3524,22 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
   color: var(--gov-ink-soft);
   font-size: var(--gov-text-sm);
 }
+
+.workflow-roadmap { min-width: 0; max-width: 24rem; font-size: var(--gov-text-sm); }
+.workflow-roadmap > summary { cursor: pointer; color: var(--gov-ink-soft); }
+.workflow-current-stage { display: block; margin-block-start: .125rem; color: var(--gov-ink); }
+.workflow-roadmap[open] { grid-column: 1 / -1; max-width: none; }
+.workflow-roadmap[open] > summary { margin-bottom: .75rem; }
+.workflow-roadmap .workflow-stepper { row-gap: .75rem; }
+.monitoring-attention > details > summary,
+.renewal-history > summary { min-height: 2.25rem; padding-block: .375rem; cursor: pointer; font-size: var(--gov-text-sm); }
+.monitoring-attention ul { margin-block: .5rem; }
+.monitoring-attention li + li { margin-top: .75rem; }
+.renewal-history { font-size: var(--gov-text-sm); }
+.publication-correction-links { margin-block: .5rem; padding-inline-start: 1.25rem; overflow-wrap: anywhere; }
+.publication-correction-links li + li { margin-top: .75rem; }
+.metric-explanation { margin-block: .25rem .75rem; font-size: var(--gov-text-sm); }
+.metric-explanation > summary { min-height: 2.25rem; cursor: pointer; padding-block: .375rem; color: var(--gov-ink-soft); }
 
 /* What still blocks the step reads as a checklist of open items. */
 .workflow-next-action > div > ul {
@@ -3573,7 +3629,6 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
 /* Renewal belongs to ongoing execution; it is not a fourth sequential stage. */
 .contract-next-action {
   container-type: inline-size;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
 }
 
 .contract-lifecycle {
@@ -3894,6 +3949,8 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
 }
 
 .matrix-table-wrap {
+  /* Contain positioned screen-reader labels in the scrollable matrix. */
+  position: relative;
   max-height: 70vh;
 }
 
@@ -4009,7 +4066,6 @@ a.panel {
 a.panel:hover,
 a.panel:focus-visible {
   border-color: var(--gov-primary);
-  box-shadow: var(--gov-shadow);
 }
 
 .service-card:focus-visible {
@@ -4080,10 +4136,6 @@ a.panel:focus-visible {
 }
 
 /* Compact management layout; public pages retain their own spacing. */
-
-.management-content :is(.panel, .detail-panel) {
-  --panel-padding: 1rem;
-}
 
 .management-content .settings-overview {
   gap: 1rem;
@@ -4296,7 +4348,7 @@ a.panel:focus-visible {
     border: 1px solid var(--gov-border);
     border-radius: var(--gov-radius);
     background: var(--gov-surface);
-    box-shadow: var(--gov-shadow-sm);
+    box-shadow: none;
   }
 
   .panel.operational-table--wide tbody tr {
@@ -4412,8 +4464,14 @@ a.panel:focus-visible {
   }
 
   .planning-phase-select {
-    display: block;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
   }
+
+  .planning-phase-select > label { margin: 0; }
+  .planning-phase-select > select { flex: 1; min-width: 0; width: auto; }
 
   .module-navigation {
     margin-top: -.35rem;
@@ -4429,7 +4487,7 @@ a.panel:focus-visible {
     border: 1px solid var(--gov-border);
     border-radius: var(--gov-radius);
     background: var(--gov-surface);
-    box-shadow: var(--gov-shadow-sm);
+    box-shadow: none;
   }
 
   .module-navigation-mobile > summary {
@@ -4505,22 +4563,9 @@ a.panel:focus-visible {
     grid-template-columns: 1fr;
   }
 
-  /* On a phone the stepper leads the strip and names only the current stage; the others stay readable aloud. */
+  /* On a phone, keep the action and its expandable roadmap in reading order. */
   .workflow-next-action {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .workflow-next-action > .workflow-stepper {
-    grid-row: 1;
-  }
-
-  .workflow-stepper li:not(.is-current) > .workflow-step-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 
   .section-space {
@@ -4535,19 +4580,6 @@ a.panel:focus-visible {
   .institutional-callout > a {
     grid-column: 1;
     justify-self: start;
-  }
-
-  .login-shell {
-    max-width: 32rem;
-    grid-template-columns: 1fr;
-  }
-
-  .login-context {
-    min-height: 14rem;
-  }
-
-  .login-context h2 {
-    max-width: 24rem;
   }
 
   .dashboard-context {
@@ -4588,7 +4620,7 @@ a.panel:focus-visible {
     border: 1px solid var(--gov-border);
     border-radius: var(--gov-radius);
     background: var(--gov-surface);
-    box-shadow: var(--gov-shadow-sm);
+    box-shadow: none;
   }
 
   .panel.operational-table tbody tr {
@@ -4765,7 +4797,6 @@ a.panel:focus-visible {
     padding: var(--gov-space-6) 0;
   }
 
-  .login-context,
   .login-card {
     padding: var(--gov-space-6);
   }
@@ -4947,14 +4978,10 @@ a.panel:focus-visible {
 .topbar .preferences { position: static; }
 .topbar .preferences-panel { inset-inline-end: 1rem; }
 @media (max-width: 767.98px) { .topbar .preferences-panel { inset-inline: .85rem; width: auto; } }
-.sidebar nav a.active, .sidebar-settings.active, .sidebar nav a.active:hover { color: var(--gov-primary); background: var(--gov-primary-soft); border-color: transparent; }
-.sidebar nav a.active .icon { color: var(--gov-primary); }
-.sidebar-section > summary:hover, .sidebar-section.current-branch > summary { color: var(--gov-ink); background: var(--gov-bg-strong); }
 .topbar-context { display: none; flex-direction: column; line-height: var(--gov-leading-tight); }
 .management-content { padding: 1.5rem 2rem 2rem; width: 100%; max-width: 104rem; margin: auto; container: main-content / inline-size; }
 .management-content:has(> .form-panel) { max-width: 76rem; }
 .management-content:has([data-project-viewport]) { max-width: none; }
-@media (max-width: 767.98px) {  .management-content .form-panel { --panel-padding: 1rem; } }
 /* Kept after .filter-toolbar .ui-button so icon buttons there keep 2.5rem instead of 2.25rem; the base padding must stay before that rule's padding. */
 .ui-button { min-height: max(var(--gov-control-height), var(--gov-action-size)); }
 .ui-button .icon, .ui-menu-item .icon, .ui-page-link .icon { width: var(--gov-action-icon-size); height: var(--gov-action-icon-size); }
@@ -5048,8 +5075,6 @@ a.panel:focus-visible {
 .dashboard-priority-panel .dashboard-list-empty { min-height: 0; display: flex; gap: .5rem; align-items: center; justify-content: start; padding: 0; border: 0; background: none; text-align: start; }
 .dashboard-priority-panel .dashboard-list-empty .icon { width: 1rem; height: 1rem; color: var(--gov-success); }
 .dashboard-priority-table tbody tr:hover { background: var(--gov-bg); }
-.sidebar nav > a.active, .sidebar nav > a.active:hover, .sidebar nav > a.active:focus { color: var(--gov-primary); background: var(--gov-primary-soft); border-color: transparent; }
-.sidebar nav > a.active .icon { color: inherit; }
 .sidebar [data-navigation-section] a:not(.active) .icon { color: var(--gov-muted); }
 .management-content .ui-table th { color: var(--gov-ink-soft); }
 .management-content .ui-table thead th { color: var(--gov-muted); }
@@ -5088,7 +5113,6 @@ a.panel:focus-visible {
 @media (max-width: 767.98px) { .public-brand small { max-width: 11rem; } }
 
 
-.project-view-selector .ui-button[aria-current] { color: var(--gov-primary); background: var(--gov-primary-soft); border-color: var(--gov-primary); }
 
 .preferences > summary::after { content: ""; width: .4rem; height: .4rem; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); margin-top: -.2rem; }
 .preferences[open] > summary::after { transform: rotate(225deg); margin-top: .2rem; }
@@ -5108,11 +5132,11 @@ a.panel:focus-visible {
 .public-navigation-list { display: flex; flex-direction: column; gap: var(--gov-space-1); list-style: none; margin: 0; padding: var(--gov-space-3) 0 0; border-top: 1px solid var(--gov-border); }
 .public-navigation-list .ui-tab { width: 100%; border: 0; border-radius: var(--gov-radius); font-size: var(--gov-text-sm); }
 .public-navigation-toggle { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius); background: var(--gov-surface); }
-.public-introduction { padding-block: clamp(var(--gov-space-8), 5vw, var(--gov-space-12)); border-bottom: 1px solid var(--gov-border); background: var(--gov-surface); }
+.public-introduction { padding-block: clamp(var(--gov-space-6), 4vw, var(--gov-space-10)); border-bottom: 1px solid var(--gov-border); background: var(--gov-surface); }
 .public-introduction-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gov-space-8); align-items: center; }
 .public-introduction-content { min-width: 0; }
-.public-introduction h1 { max-width: 20ch; margin: 0 0 var(--gov-space-5); font-size: clamp(var(--gov-text-3xl), 3.5vw, var(--gov-text-display)); font-weight: var(--gov-font-semibold); line-height: var(--gov-leading-tight); letter-spacing: var(--gov-tracking-tight); text-wrap: balance; }
-.public-introduction .lead { max-width: 55ch; color: var(--gov-muted); font-size: var(--gov-text-lg); line-height: var(--gov-leading-relaxed); margin-bottom: var(--gov-space-8); }
+.public-introduction h1 { max-width: 20ch; margin: 0 0 var(--gov-space-5); font-size: clamp(var(--gov-text-3xl), 3vw, var(--gov-text-display)); font-weight: var(--gov-font-semibold); line-height: var(--gov-leading-tight); letter-spacing: var(--gov-tracking-tight); text-wrap: balance; }
+.public-introduction .lead { max-width: 55ch; color: var(--gov-muted); font-size: var(--gov-text-lg); line-height: var(--gov-leading-relaxed); margin-bottom: var(--gov-space-6); }
 .public-service-search { max-width: 42rem; }
 .public-service-search .ui-input { flex: 1; min-height: 3.25rem; }
 .public-service-search .ui-button { padding-inline: var(--gov-space-5); }
@@ -5123,8 +5147,8 @@ a.panel:focus-visible {
 .public-summary-note { color: var(--gov-muted); font-size: var(--gov-text-sm); margin: 0 0 var(--gov-space-6); }
 .public-summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gov-space-5) var(--gov-space-6); margin: 0; }
 .public-summary-grid > div { min-width: 0; }
-.public-summary-grid dt { color: var(--gov-muted); font-size: var(--gov-text-xs); font-weight: var(--gov-font-medium); }
-.public-summary-grid dd { margin: var(--gov-space-1) 0 0; font-size: var(--gov-text-3xl); font-weight: var(--gov-font-semibold); line-height: var(--gov-leading-tight); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.public-summary-grid dt { color: var(--gov-muted); font-size: var(--gov-text-sm); font-weight: var(--gov-font-medium); }
+.public-summary-grid dd { margin: var(--gov-space-1) 0 0; font-size: var(--gov-text-2xl); font-weight: var(--gov-font-semibold); line-height: var(--gov-leading-tight); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .public-summary-value { grid-column: 1 / -1; padding-bottom: var(--gov-space-5); border-bottom: 1px solid var(--gov-border); }
 .public-summary-value dd { font-size: clamp(var(--gov-text-2xl), 2.25vw, var(--gov-text-3xl)); letter-spacing: var(--gov-tracking-tight); }
 .public-body .section-space { padding-block: clamp(var(--gov-space-8), 4vw, var(--gov-space-12)); }
@@ -5134,9 +5158,9 @@ a.panel:focus-visible {
 .public-body .section-heading > a { min-height: 2.75rem; font-size: var(--gov-text-md); }
 .catalog-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gov-space-4); }
 .catalog-list > * { min-width: 0; }
-.public-body :is(.service-card, .catalog-record) { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: var(--gov-space-6); border: 1px solid var(--gov-border); border-radius: var(--gov-radius-lg); color: var(--gov-ink); background: var(--gov-surface); box-shadow: var(--gov-elevation-1); text-decoration: none; overflow-wrap: anywhere; transition: border-color var(--gov-dur) var(--gov-ease), background-color var(--gov-dur) var(--gov-ease), box-shadow var(--gov-dur) var(--gov-ease); }
-.public-body :is(.service-card, .catalog-record):hover { border-color: var(--gov-primary); background: var(--gov-surface); box-shadow: var(--gov-elevation-2); }
-.public-body :is(.service-card, .catalog-record):focus-visible { border-color: var(--gov-primary); box-shadow: var(--gov-elevation-2); outline: 3px solid var(--gov-primary); outline-offset: 3px; }
+.public-body :is(.service-card, .catalog-record) { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: var(--gov-space-6); border: 1px solid var(--gov-border); border-radius: var(--gov-radius-lg); color: var(--gov-ink); background: var(--gov-surface); box-shadow: none; text-decoration: none; overflow-wrap: anywhere; transition: border-color var(--gov-dur) var(--gov-ease), background-color var(--gov-dur) var(--gov-ease), box-shadow var(--gov-dur) var(--gov-ease); }
+.public-body :is(.service-card, .catalog-record):hover { border-color: var(--gov-primary); background: var(--gov-bg); }
+.public-body :is(.service-card, .catalog-record):focus-visible { border-color: var(--gov-primary); outline: 3px solid var(--gov-primary); outline-offset: 3px; }
 .public-body :is(.service-card, .catalog-record) :is(h2, h3) { color: var(--gov-ink); margin: var(--gov-space-2) 0 var(--gov-space-3); font-size: var(--gov-text-lg); font-weight: var(--gov-font-semibold); line-height: var(--gov-leading-snug); }
 .public-body :is(.service-card, .catalog-record) p { max-width: 65ch; color: var(--gov-muted); font-size: var(--gov-text-md); font-weight: var(--gov-font-regular); margin-bottom: var(--gov-space-5); }
 .public-body .card-link { padding-top: var(--gov-space-4); margin-top: auto; font-weight: var(--gov-font-semibold); font-size: var(--gov-text-sm); }
@@ -5181,10 +5205,11 @@ a.panel:focus-visible {
 @media (min-width: 1280px) {
   .catalog-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-/* Desktop: the menu is always open, on its own row below the brand and tools, inside the content width. */
+/* Desktop destinations are in the header. Repeat the catalog shortcuts only while that menu is collapsed. */
 @media (min-width: 1024px) {
   .public-navigation-list { flex-direction: row; flex-wrap: wrap; align-items: center; padding-top: var(--gov-space-2); }
   .public-navigation-toggle { display: none; }
+  .public-shortcuts { display: none; }
 }
 @media (max-width: 767.98px) {
   .public-summary { border-inline-start: 0; border-top: 1px solid var(--gov-border); padding-inline: 0; }
@@ -5196,7 +5221,11 @@ a.panel:focus-visible {
 }
 @media (max-width: 479.98px) {
   .public-header .public-brand small { display: none; }
+  /* Let the identity and tools wrap into separate rows before their contents overlap. */
+  .public-header .public-brand { flex-basis: 11rem; max-width: 100%; }
+  .public-header .public-brand > span:not(.brand-mark) { min-width: 0; overflow-wrap: anywhere; }
   .public-navigation > .page-container { gap: var(--gov-space-3); }
+  .public-body .institutional-callout { grid-template-columns: minmax(0, 1fr); }
 }
 @media print {
   .public-body { background: #fff; }
@@ -5271,11 +5300,11 @@ a.panel:focus-visible {
 
 /* A compact scope summary with a native, keyboard-operable disclosure. */
 .analysis-selector { position: relative; min-width: 0; margin-inline-start: auto; }
-.analysis-selector > summary { position: relative; cursor: pointer; padding: .35rem 2rem .35rem .75rem; border-radius: var(--gov-radius); background: var(--gov-bg-strong); max-width: 26rem; list-style: none; }
+.analysis-selector > summary { position: relative; cursor: pointer; padding: .35rem 2rem .35rem .75rem; border-radius: var(--gov-radius-sm); background: transparent; max-width: 26rem; list-style: none; }
 .analysis-selector > summary::-webkit-details-marker { display: none; }
 .analysis-selector > summary::after { position: absolute; inset-inline-end: .85rem; top: 50%; width: .4rem; height: .4rem; border-right: 1.5px solid var(--gov-muted); border-bottom: 1.5px solid var(--gov-muted); transform: translateY(-70%) rotate(45deg); content: ""; }
 .analysis-selector[open] > summary::after { transform: translateY(-20%) rotate(225deg); }
-.analysis-selector > summary:hover { box-shadow: inset 0 0 0 1px var(--gov-border-strong); }
+.analysis-selector > summary:hover { background: var(--gov-hover); }
 .analysis-selector > summary span { font-size: var(--gov-text-xs); margin-inline-end: .5rem; }
 .analysis-selector > summary strong { overflow-wrap: anywhere; font-size: var(--gov-text-sm); }
 .analysis-selector-flag { display: block; color: var(--gov-muted); font-size: var(--gov-text-xs); }
@@ -5291,17 +5320,22 @@ a.panel:focus-visible {
 
 /* Task list: compact indicators and data controls. */
 .task-metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: .75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 2rem;
+  border-block: 1px solid var(--gov-border);
 }
 
 .task-metrics .metric-card.compact {
+  flex: 1 1 12rem;
   min-height: 0;
   flex-direction: row;
   align-items: center;
   gap: 1rem;
-  padding: .5rem .875rem;
+  padding: .5rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   box-shadow: none;
 }
 
@@ -5334,24 +5368,37 @@ a.panel:focus-visible {
   border-bottom: 0;
 }
 
-.task-view-switch {
+/* View switches are segmented controls; content navigation uses an underline instead. */
+.task-view-switch,
+.project-view-selector {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: .125rem;
-  padding: .125rem;
+  padding: 0;
+  border: 0;
   border-radius: var(--gov-radius-sm);
   background: var(--gov-bg);
 }
 
-.task-view-switch .ui-tab {
-  min-height: 1.75rem;
-  padding: .125rem .75rem;
-  border: 0;
+.task-view-switch .ui-tab,
+.project-view-selector .ui-button {
+  min-height: var(--gov-action-size);
+  padding: .375rem .75rem;
+  border: 1px solid transparent;
   border-radius: calc(var(--gov-radius-sm) - 2px);
+  color: var(--gov-ink-soft);
+  background: transparent;
   font-size: var(--gov-text-sm);
+  box-shadow: none;
 }
 
-.task-view-switch .ui-tab.active {
+.task-view-switch .ui-tab.active,
+.project-view-selector .ui-button[aria-current] {
+  color: var(--gov-primary);
   background: var(--gov-surface);
-  box-shadow: var(--gov-shadow-sm);
+  border-color: var(--gov-border-strong);
+  font-weight: var(--gov-font-semibold);
 }
 
 .record-progress {
@@ -5527,18 +5574,25 @@ a.panel:focus-visible {
 
 /* Guidance is secondary to the record and its live next action. */
 .journey-guide { margin-block: 0 1rem; border-block-end: 1px solid var(--gov-border); color: var(--gov-ink-soft); }
-.journey-guide > summary { padding-block: .625rem; font-size: var(--gov-text-sm); font-weight: var(--gov-font-semibold); cursor: pointer; overflow-wrap: anywhere; }
-.journey-guide[open] > summary { color: var(--gov-primary); }
 .journey-guide-body { max-width: 76ch; padding-block: .25rem 1rem; font-size: var(--gov-text-sm); line-height: var(--gov-leading-relaxed); overflow-wrap: anywhere; }
+.page-help { overflow-wrap: anywhere; }
+.page-help .ui-dialog-body { max-height: 65dvh; }
+.page-help .feature-workflows { margin-bottom: 0; }
+.page-help .feature-workflows .panel { padding: .75rem 0 0; border: 0; background: transparent; box-shadow: none; }
+.page-help summary { min-height: 2.25rem; padding-block: .375rem; cursor: pointer; }
+.page-help .ui-dialog-footer { justify-content: flex-start; }
+.page-help .ui-dialog-footer a { display: inline-flex; align-items: center; min-height: 2.25rem; }
 .journey-guide-body ol { padding-inline-start: 1.25rem; }
 .journey-guide-body li + li { margin-top: .5rem; }
 .planning-roadmap > summary { cursor: pointer; }
 .planning-roadmap > summary h2 { display: inline; margin: 0; }
 .planning-roadmap[open] > summary { margin-bottom: .75rem; }
 .planning-draft-notice { margin-block: 0 1rem; font-size: var(--gov-text-sm); }
+#planning-open-monitoring .version-row a { text-decoration: underline; text-underline-offset: .16em; }
 .assessment-submission ul { margin-block: .5rem 0; padding-inline-start: 1.25rem; }
 .assessment-submission li + li { margin-top: .375rem; }
 .assessment-submission h2 { margin: 0; }
+.assessment-submission > [data-saved-checks-notice] { margin-block: .375rem 0; }
 [data-assessment-section] { scroll-margin-top: 5rem; }
 .journey-terms { margin-block: 1rem; }
 .journey-terms > div { margin-block: .75rem; }
@@ -5556,8 +5610,23 @@ a.panel:focus-visible {
 .task-bulk-bar .task-bulk-count { flex-shrink: 1; min-width: 0; overflow-wrap: anywhere; }
 .task-bulk-bar :is(.ui-select, .ui-input, .select-picker) { min-width: 0; max-width: 100%; }
 @media (max-width: 767.98px) {
+  /* Each notification category keeps a full-width, labelled delivery choice on a phone. */
+  .notification-settings-table, .notification-settings-table tbody { display: block; width: 100%; }
+  .notification-settings-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  .notification-settings-table tbody tr { display: block; padding: .5rem 0; border-bottom: 1px solid var(--gov-border); }
+  .notification-settings-table tbody :is(th, td) { display: block; width: 100%; padding: .25rem 0; text-align: start; border: 0; }
+  .notification-settings-table select { width: 100%; }
   .operational-table tbody td.ui-cell-numeric { width: auto; max-width: 100%; }
+  /* A large amount must wrap, rather than extend off-screen at extreme zoom. */
+  .management-content:has(#contract-monitoring) .operational-table tbody td.ui-cell-numeric { overflow-wrap: anywhere; }
   .operational-table tbody td.ui-cell-numeric :is(time, .due-hint) { white-space: normal; overflow-wrap: anywhere; }
+
+  /* Keep sortable columns visible above phone cards; non-sortable headers stay available to assistive technology. */
+  .operational-table table:has(.ui-sort-link) thead { position: static; display: block; width: auto; height: auto; padding: 0; overflow: visible; clip: auto; white-space: normal; }
+  .operational-table table:has(.ui-sort-link) thead tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; }
+  .operational-table table:has(.ui-sort-link) thead th { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .operational-table table:has(.ui-sort-link) thead th:has(.ui-sort-link) { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; padding: .125rem 0; background: transparent; box-shadow: none; }
+  .operational-table table:has(.ui-sort-link) .ui-sort-link { min-height: 2.75rem; text-decoration: underline; text-underline-offset: .18em; }
 }
 @media (max-width: 767.98px), (pointer: coarse) {
   .journey-guide > summary, .journey-shortcuts a { min-height: 2.75rem; }

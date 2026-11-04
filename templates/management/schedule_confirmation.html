@@ -1,7 +1,12 @@
 {% extends "management/base.html" %}{% load i18n %}
-{% block content %}<form method="post">{% csrf_token %}
+{% block title %}{% translate "Review schedule changes" %}{% endblock %}
+{% block local_navigation %}{% endblock %}
+{% block content %}
+<header class="page-header"><div class="page-header-main"><h1>{% translate "Review schedule changes" %}</h1></div></header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+<form method="post">{% csrf_token %}
 {% for name,value in submitted %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-{% include "management/_schedule_preview.html" %}
+{% include "management/_schedule_preview.html" with hide_heading=True %}
 <button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="check" label=_("Apply reviewed changes") %}</button>
 <a class="ui-button" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Cancel") %}</a>
 </form>{% endblock %}

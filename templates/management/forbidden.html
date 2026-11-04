@@ -9,6 +9,7 @@
     <p class="page-header-description">{% if reason %}{{ reason }}{% else %}{% translate "Your profile or unit scope does not allow you to perform this operation." %}{% endif %}</p>
   </div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <section class="panel" aria-labelledby="forbidden-next-steps">
   <h2 class="text-base" id="forbidden-next-steps">{% translate "What to do next" %}</h2>
   {% if denied_kind == "lifecycle" %}
@@ -27,3 +28,5 @@
   </div>
 </section>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

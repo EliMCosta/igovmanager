@@ -11,13 +11,20 @@
     {% if next_action.responsible %}<p class="mb-0">{% translate "Next in charge:" %} <strong>{{ next_action.responsible }}</strong>
     </p>{% endif %}
     {% endif %}
+    {% if attention_item %}
+    <p class="mb-0">{{ attention_item.period_start|date:"SHORT_DATE_FORMAT" }}–{{ attention_item.period_end|date:"SHORT_DATE_FORMAT" }}</p>
+    {% if attention_item.reason %}<p class="mb-0"><strong>{% translate "Last return:" %}</strong> {{ attention_item.reason }}</p>{% endif %}
+    {% endif %}
     {% if next_action.deadline %}<p class="mb-0">{% translate "Deadline" %}: <strong>{{ next_action.deadline|date:"SHORT_DATE_FORMAT" }}</strong></p>{% endif %}
     {% if next_action.pending %}<ul class="mb-0">
       {% for issue in next_action.pending %}<li>{% if issue.url and next_action.can_act is not False or issue.url and issue.linked %}{% with parts=issue.link_parts %}{% if issue.link_text %}{{ parts.0 }}{% endif %}{% module_link issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{% if issue.link_text %}{{ parts.1 }}{% else %}{{ issue }}{% endif %}</a>{% endmodule_link %}{% if issue.link_text %}{{ parts.2 }}{% endif %}{% endwith %}{% else %}{{ issue }}{% endif %}</li>{% endfor %}
     </ul>{% endif %}
   </div>
-  {% if steps %}<ol class="workflow-stepper{% if renewal_during_execution %} contract-lifecycle{% endif %}" aria-label="{% if steps_label %}{{ steps_label }}{% else %}{% translate "Workflow stages" %}{% endif %}">
+  {% if steps %}<details class="workflow-roadmap">
+    <summary><span>{% if steps_label %}{{ steps_label }}{% else %}{% translate "Workflow stages" %}{% endif %}</span>{% for label in steps %}{% if forloop.counter == next_action.step %}<strong class="workflow-current-stage">{{ label }}</strong>{% endif %}{% endfor %}</summary>
+    <ol class="workflow-stepper{% if renewal_during_execution %} contract-lifecycle{% endif %}" aria-label="{% if steps_label %}{{ steps_label }}{% else %}{% translate "Workflow stages" %}{% endif %}">
     {# The list already says each stage's position, so the drawn number is hidden from screen readers. #}
     {% for label in steps %}<li{% if forloop.counter == next_action.step %} class="is-current" aria-current="step"{% elif forloop.counter < next_action.step %} class="is-complete"{% endif %}><span class="workflow-step-number" aria-hidden="true">{{ forloop.counter }}</span><span class="workflow-step-label">{{ label }}{% if renewal_during_execution and forloop.counter == 2 %}<span class="contract-renewal-activity"><span class="contract-renewal-context">{% translate "During execution" %}</span><strong>{% translate "Decide renewal" %}</strong><span>{% translate "In the renewal window, before the term ends. Execution continues while the decision is prepared." %}</span></span>{% endif %}</span></li>{% endfor %}
-  </ol>{% endif %}
+    </ol>
+  </details>{% endif %}
 </section>

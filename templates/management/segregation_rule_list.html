@@ -12,6 +12,7 @@
       <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:segregation-rule-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New incompatibility") %}</a>
     </div>
   </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
   {% include "management/_list_filters.html" %}
   <div data-scroll-region class="ui-table-scroll mb-4">
     <table class="ui-table ui-table-compact ui-table-bordered ui-table-sticky align-middle text-center">
@@ -74,3 +75,5 @@
   </div>
 </div>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

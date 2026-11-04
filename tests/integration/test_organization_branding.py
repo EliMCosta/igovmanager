@@ -54,7 +54,9 @@ def test_logo_upload_shows_in_every_shell_and_is_served_with_cache(client, user_
     management = client.get(reverse("management:organization")).content.decode()
     assert source in management and "<strong>City of Example</strong>" in management
     client.logout()
-    assert client.get(reverse("login")).content.decode().count(source) == 3
+    login = client.get(reverse("login")).content.decode()
+    assert source in login.split("<main", 1)[0]
+    assert source in login.split("<footer", 1)[1]
     assert client.get(reverse("organization-logo")).status_code == 200
 
 

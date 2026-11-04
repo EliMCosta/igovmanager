@@ -12,9 +12,9 @@ const assets = {
   '@floating-ui/core/dist/floating-ui.core.umd.min.js': 'floating-ui.core.min.js',
   '@floating-ui/dom/dist/floating-ui.dom.umd.min.js': 'floating-ui.dom.min.js',
   '@floating-ui/core/LICENSE': 'floating-ui-LICENSE.txt',
-  '@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2': 'fonts/ibm-plex-sans-normal.woff2',
-  '@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-italic.woff2': 'fonts/ibm-plex-sans-italic.woff2',
-  '@fontsource-variable/ibm-plex-sans/LICENSE': 'fonts/ibm-plex-sans-OFL.txt',
+  '@fontsource-variable/inter/files/inter-latin-standard-normal.woff2': 'fonts/inter-normal.woff2',
+  '@fontsource-variable/inter/files/inter-latin-standard-italic.woff2': 'fonts/inter-italic.woff2',
+  '@fontsource-variable/inter/LICENSE': 'fonts/inter-OFL.txt',
   '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2': 'fonts/ibm-plex-mono-medium.woff2',
   '@fontsource/ibm-plex-mono/LICENSE': 'fonts/ibm-plex-mono-OFL.txt',
 };

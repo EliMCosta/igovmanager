@@ -73831,3 +73831,430 @@ msgstr "Sobre esta revisión"
 #: templates/management/_project_heading.html
 msgid "Project details"
 msgstr "Detalles del proyecto"
+
+msgid "180 days"
+msgstr "180 días"
+
+msgid "365 days"
+msgstr "365 días"
+
+msgid "90 days"
+msgstr "90 días"
+
+msgid "All authorized records in the selected scope"
+msgstr "Todos los registros autorizados en el ámbito seleccionado"
+
+msgid "Approved assessment coverage"
+msgstr "Cobertura de evaluaciones aprobadas"
+
+msgid "Availability and recovery objectives describe the service commitments."
+msgstr "Los objetivos de disponibilidad y recuperación describen los compromisos del servicio."
+
+msgid "Available pages and records"
+msgstr "Páginas y registros disponibles"
+
+msgid "Cancel request"
+msgstr "Cancelar solicitud"
+
+msgid "Cancel this correction request?"
+msgstr "¿Cancelar esta solicitud de corrección?"
+
+msgid "Change responsible person"
+msgstr "Cambiar responsable"
+
+msgid "Change the responsible person in the correction request."
+msgstr "Cambie el responsable en la solicitud de corrección."
+
+msgid "Check editorial correction: {title}"
+msgstr "Comprobar corrección editorial: {title}"
+
+msgid "Complete execution monitoring"
+msgstr "Completar seguimiento de la ejecución"
+
+msgid "Confirm completion"
+msgstr "Confirmar atención"
+
+msgid "Consult the responsible unit for how to request this service."
+msgstr "Consulte a la unidad responsable sobre cómo solicitar este servicio."
+
+msgid "Correct publication source: {title}"
+msgstr "Corregir origen de la publicación: {title}"
+
+msgid "Correct returned monitoring record"
+msgstr "Corregir seguimiento devuelto"
+
+msgid "Correction request updated."
+msgstr "Solicitud de corrección actualizada."
+
+msgid "Correction requested"
+msgstr "Corrección solicitada"
+
+msgid "Correction requested."
+msgstr "Corrección solicitada."
+
+msgid "Critical action required"
+msgstr "Acción crítica necesaria"
+
+msgid "Decision and rationale"
+msgstr "Destino y justificación"
+
+msgid "Decisions and tasks are separate views. A linked decision and task represent the same work; their counts can overlap."
+msgstr "Decisiones y tareas son vistas separadas. Una decisión y una tarea vinculadas representan el mismo trabajo; sus recuentos pueden superponerse."
+
+msgid "Describe the correction needed."
+msgstr "Describa la corrección necesaria."
+
+msgid "Describe the response or reason for this action."
+msgstr "Describa la respuesta o el motivo de esta acción."
+
+msgid "Editing requires management access to the complete connected schedule. Ask the project management team."
+msgstr "La edición requiere acceso de gestión al cronograma conectado completo. Solicite apoyo a la gestión del proyecto."
+
+msgid "Editorial correction request"
+msgstr "Solicitud de corrección editorial"
+
+msgid "Expired earlier"
+msgstr "Vencidos anteriormente"
+
+msgid "Export filtered results (CSV)"
+msgstr "Exportar resultados filtrados (CSV)"
+
+msgid "Export filtered results (XLSX)"
+msgstr "Exportar resultados filtrados (XLSX)"
+
+msgid "Exported records"
+msgstr "Registros exportados"
+
+msgid "Exported selection"
+msgstr "Selección exportada"
+
+msgid "Financial operators of this unit"
+msgstr "Responsables financieros de esta unidad"
+
+msgid "Horizon"
+msgstr "Horizonte"
+
+msgid "No active person has access to correct this source. Ask the responsible unit to designate an authorized person."
+msgstr "Ninguna persona activa tiene acceso para corregir este origen. Solicite a la unidad responsable que designe una persona autorizada."
+
+msgid "Open publication"
+msgstr "Abrir publicación"
+
+msgid "Open the request to check its latest instructions and response."
+msgstr "Abra la solicitud para consultar las instrucciones y la respuesta más recientes."
+
+msgid "Pending items from the last save"
+msgstr "Pendientes del último guardado"
+
+msgid "Pending monitoring work"
+msgstr "Pendientes de seguimiento"
+
+msgid "Reassign with reason"
+msgstr "Reasignar con justificación"
+
+msgid "Recently expired"
+msgstr "Vencidos recientemente"
+
+msgid "Renewals"
+msgstr "Renovaciones"
+
+msgid "Request complement"
+msgstr "Solicitar complemento"
+
+msgid "Request history"
+msgstr "Historial de la solicitud"
+
+msgid "Request service"
+msgstr "Solicitar servicio"
+
+msgid "Request source correction"
+msgstr "Solicitar corrección del origen"
+
+msgid "Respond or confirm completion in the editorial correction request."
+msgstr "Responda o confirme la atención en la solicitud de corrección editorial."
+
+msgid "Response or reason"
+msgstr "Respuesta o justificación"
+
+msgid "Responsible for correction"
+msgstr "Responsable de la corrección"
+
+msgid "Review execution monitoring"
+msgstr "Revisar seguimiento de la ejecución"
+
+msgid "Same work in Decisions"
+msgstr "Mismo trabajo en Decisiones"
+
+msgid "Same work in Tasks"
+msgstr "Mismo trabajo en Tareas"
+
+msgid "Search by name or code, for example DEMO-PRJ-01."
+msgstr "Busque por nombre o código, por ejemplo DEMO-PRJ-01."
+
+msgid "Search pages and records (Ctrl+K)"
+msgstr "Buscar páginas y registros (Ctrl+K)"
+
+msgid "Select an active person authorized to correct this source."
+msgstr "Seleccione una persona activa autorizada para corregir este origen."
+
+msgid "Send response"
+msgstr "Enviar respuesta"
+
+msgid "Source corrections"
+msgstr "Correcciones del origen"
+
+msgid "Technical service information"
+msgstr "Información técnica del servicio"
+
+msgid "The editor confirmed the response."
+msgstr "La persona responsable de la edición confirmó la respuesta."
+
+msgid "The effective criteria were not recorded for this historical request."
+msgstr "Los criterios efectivos no se registraron en esta solicitud histórica."
+
+msgid "These checks refer to the saved version. Save the draft or submit to update them."
+msgstr "Estas verificaciones se refieren a la versión guardada. Guarde el borrador o envíelo para actualizarlas."
+
+msgid "This action is not available in the current state."
+msgstr "Esta acción no está disponible en el estado actual."
+
+msgid "This project is closed. Its schedule is read-only."
+msgstr "Este proyecto está cerrado. El cronograma es de solo lectura."
+
+msgid "This request changed. Reload it before acting."
+msgstr "Esta solicitud ha cambiado. Vuelva a cargarla antes de actuar."
+
+msgid "This request is already closed."
+msgstr "Esta solicitud ya está cerrada."
+
+msgid "Waiting for other people"
+msgstr "En espera de otras personas"
+
+msgid "You can act"
+msgstr "Puede actuar"
+
+msgid "You cannot access every task needed to edit this schedule. Ask the project management team."
+msgstr "No tiene acceso a todas las tareas necesarias para editar este cronograma. Solicite apoyo a la gestión del proyecto."
+
+msgid "You have unsaved changes. The pending items below will be checked again when you save or submit."
+msgstr "Hay cambios sin guardar. Los pendientes se verificarán de nuevo al guardar o enviar."
+
+msgctxt "editorial correction status"
+msgid "Open"
+msgstr "Abierta"
+
+msgctxt "process reference"
+msgid "Handle editorial source corrections"
+msgstr "Tramitar correcciones del origen editorial"
+
+msgctxt "process reference"
+msgid "Track corrections between editors and authorized source custodians without expanding access."
+msgstr "Seguir correcciones entre el equipo editorial y los responsables autorizados del origen, preservando los accesos."
+
+msgctxt "process reference"
+msgid "Editorial correction request and authorized source custodian."
+msgstr "Solicitud de corrección editorial y responsable autorizado del origen."
+
+msgctxt "process reference"
+msgid "Recorded response and editorial confirmation."
+msgstr "Respuesta registrada y confirmación editorial."
+
+msgctxt "process reference"
+msgid "Source correction needed"
+msgstr "Corrección del origen necesaria"
+
+msgctxt "process reference"
+msgid "Response accepted?"
+msgstr "¿Respuesta aceptada?"
+
+msgctxt "process reference"
+msgid "Correction confirmed"
+msgstr "Corrección confirmada"
+
+msgctxt "process reference"
+msgid "Cancellation requested"
+msgstr "Cancelación solicitada"
+
+msgctxt "process reference"
+msgid "Correction cancelled"
+msgstr "Corrección cancelada"
+
+msgctxt "process reference"
+msgid "Reassignment needed"
+msgstr "Reasignación necesaria"
+
+msgctxt "process reference"
+msgid "Correction reassigned"
+msgstr "Corrección reasignada"
+
+msgctxt "process reference"
+msgid "Request source correction"
+msgstr "Solicitar corrección del origen"
+
+msgctxt "process reference"
+msgid "Respond to source correction"
+msgstr "Responder a la corrección del origen"
+
+msgctxt "process reference"
+msgid "Confirm editorial correction"
+msgstr "Confirmar corrección editorial"
+
+msgctxt "process reference"
+msgid "Request correction complement"
+msgstr "Solicitar complemento de la corrección"
+
+msgctxt "process reference"
+msgid "Cancel editorial correction"
+msgstr "Cancelar corrección editorial"
+
+msgctxt "process reference"
+msgid "Reassign source correction"
+msgstr "Reasignar corrección del origen"
+
+msgctxt "process reference"
+msgid "Authorized editor"
+msgstr "Responsable autorizado de la edición"
+
+msgctxt "process reference"
+msgid "Source custodian"
+msgstr "Responsable del origen"
+
+msgctxt "process reference"
+msgid "Accept response"
+msgstr "Aceptar respuesta"
+
+msgctxt "process reference"
+msgid "Request complement"
+msgstr "Solicitar complemento"
+
+msgctxt "process reference"
+msgid "Editorial correction request."
+msgstr "Solicitud de corrección editorial."
+
+msgctxt "process reference"
+msgid "Recorded request transition."
+msgstr "Transición de la solicitud registrada."
+
+msgctxt "process reference"
+msgid "The actor has the applicable authority and the request is in the required state."
+msgstr "La persona tiene la autoridad necesaria y la solicitud está en el estado requerido."
+
+msgctxt "process reference"
+msgid "Recorded transition, immutable audit history and synchronized tasks."
+msgstr "Transición registrada, historial de auditoría inmutable y tareas sincronizadas."
+
+msgctxt "process reference"
+msgid "The current editor requests a correction and selects an active custodian authorized to update the source. One request may remain active per publication."
+msgstr "La persona responsable de la edición solicita la corrección y selecciona un responsable activo autorizado para actualizar el origen. Cada publicación puede tener una solicitud activa."
+
+msgctxt "process reference"
+msgid "The assigned custodian updates the source through its own workflow and records a response. Editorial draft access is separate."
+msgstr "El responsable designado actualiza el origen mediante su propio flujo y registra la respuesta. El acceso al borrador editorial es independiente."
+
+msgctxt "process reference"
+msgid "The current editor checks the response, refreshes the draft when needed and confirms completion. Publication still needs independent approval."
+msgstr "La persona responsable de la edición comprueba la respuesta, actualiza el borrador cuando sea necesario y confirma la atención. La publicación sigue requiriendo aprobación independiente."
+
+msgctxt "process reference"
+msgid "The current editor explains what is missing and returns the request to the assigned authorized custodian."
+msgstr "La persona responsable de la edición explica lo que falta y devuelve la solicitud al responsable autorizado designado."
+
+msgctxt "process reference"
+msgid "The current editor cancels the request with a reason. The request history is retained and its tasks are cancelled."
+msgstr "La persona responsable de la edición cancela la solicitud con justificación. Se conserva el historial y se cancelan las tareas."
+
+msgctxt "process reference"
+msgid "The current editor selects another active authorized custodian and records the reason. The previous task responsibility and notices are settled."
+msgstr "La persona responsable de la edición selecciona otro responsable activo autorizado y registra el motivo. Se cierran la asignación anterior de la tarea y sus notificaciones."
+
+msgctxt "process reference"
+msgid "Source corrections preserve the source permissions and the independent publication review. An open correction does not block publication."
+msgstr "Las correcciones preservan los permisos del origen y la revisión independiente de la publicación. Una corrección abierta no bloquea la publicación."
+
+msgctxt "process reference"
+msgid "Only the current editor or an authorized editorial administrator can confirm, return, cancel or reassign the request."
+msgstr "Solo la persona responsable de la edición actual o un administrador editorial autorizado puede confirmar, devolver, cancelar o reasignar la solicitud."
+
+msgctxt "process reference"
+msgid "Each request owns a correction task and a confirmation task. Their states follow the request and cannot be changed from the task list."
+msgstr "Cada solicitud tiene una tarea de corrección y otra de confirmación. Sus estados siguen la solicitud y no pueden cambiarse desde la lista de tareas."
+
+msgctxt "process reference"
+msgid "Response accepted?: Accept response → Confirm editorial correction; Request complement → Respond to source correction."
+msgstr "¿Respuesta aceptada?: Aceptar respuesta → Confirmar corrección editorial; Solicitar complemento → Responder a la corrección del origen."
+
+msgid "Last response"
+msgstr "Última respuesta"
+
+msgid "Project management: {person}."
+msgstr "Gestión del proyecto: {person}."
+
+msgid "If the source needs correction, choose Request source correction. Assign an authorized person, describe the change and follow their response in Tasks."
+msgstr "Si el origen necesita corrección, elija Solicitar corrección del origen. Designe una persona autorizada, describa el cambio y siga la respuesta en Tareas."
+
+msgid "After a response, check the correction, refresh the draft when needed and confirm completion, or request a complement. Source access and independent publication approval remain separate."
+msgstr "Tras la respuesta, compruebe la corrección, actualice el borrador cuando sea necesario y confirme la atención, o solicite un complemento. El acceso al origen y la aprobación independiente de la publicación permanecen separados."
+
+msgid "The effective criteria were not recorded for this request."
+msgstr "Los criterios efectivos no se registraron en esta solicitud."
+
+msgctxt "process reference"
+msgid "Editor and source custodian"
+msgstr "Equipo editorial y responsable del origen"
+
+msgctxt "process reference"
+msgid "Correction workflow recorded"
+msgstr "Flujo de corrección registrado"
+
+msgctxt "process reference"
+msgid "Editorial correction requests are an optional tracked hand-off. They preserve source access, synchronize correction and confirmation tasks, and do not block independent publication approval."
+msgstr "Las solicitudes de corrección editorial son derivaciones opcionales con seguimiento. Preservan el acceso al origen, sincronizan las tareas de corrección y confirmación y no bloquean la aprobación independiente de la publicación."
+
+msgctxt "process reference"
+msgid "The current editor requests a correction and selects an active custodian authorized to update the source. One request may remain active per publication. The assigned custodian updates the source through its own workflow and records a response. Editorial draft access is separate. The current editor checks the response, refreshes the draft when needed and confirms completion. Publication still needs independent approval. The current editor explains what is missing and returns the request to the assigned authorized custodian. The current editor cancels the request with a reason. The request history is retained and its tasks are cancelled. The current editor selects another active authorized custodian and records the reason. The previous task responsibility and notices are settled."
+msgstr "La persona responsable de la edición solicita la corrección y selecciona un responsable activo autorizado para actualizar el origen. Cada publicación puede tener una solicitud activa. El responsable designado actualiza el origen mediante su propio flujo y registra la respuesta. El acceso al borrador editorial es independiente. La persona responsable de la edición comprueba la respuesta, actualiza el borrador cuando sea necesario y confirma la atención. La publicación sigue requiriendo aprobación independiente. La persona responsable de la edición explica lo que falta y devuelve la solicitud al responsable autorizado designado. La persona responsable de la edición cancela la solicitud con justificación. Se conserva el historial y se cancelan las tareas. La persona responsable de la edición selecciona otro responsable activo autorizado y registra el motivo. Se cierran la asignación anterior de la tarea y sus notificaciones."
+
+msgid "You cannot respond with the source's current state or access. Ask the editor to review the source situation or reassign this request."
+msgstr "No puede responder con el estado o acceso actual al origen. Solicite al equipo editorial que revise la situación del origen o reasigne esta solicitud."
+
+msgid "Help for this page"
+msgstr "Ayuda en esta página"
+
+msgid "Terms used in this journey"
+msgstr "Términos de este recorrido"
+
+msgid "Previous renewal"
+msgstr "Prórroga anterior"
+
+msgid "Separate access required for the source"
+msgstr "El origen requiere acceso propio"
+
+msgid "Previous requests"
+msgstr "Solicitudes anteriores"
+
+msgid "How coverage is calculated"
+msgstr "Cómo se calcula la cobertura"
+
+msgid "Other monitoring periods"
+msgstr "Otros períodos de seguimiento"
+
+msgid "Unsaved changes. Save or submit to update these pending items."
+msgstr "Hay cambios sin guardar. Guarde o envíe para actualizar los pendientes."
+
+msgid "Cycle actions"
+msgstr "Acciones del ciclo"
+
+msgid "Responsible authority"
+msgstr "Autoridad responsable"
+
+msgid "Observed version"
+msgstr "Versión observada"
+
+msgid "Minimum priority"
+msgstr "Prioridad mínima"
+
+msgid "Observation period (days)"
+msgstr "Período de observación (días)"
+
+msgid "Improvement deadline (days)"
+msgstr "Plazo para la mejora (días)"

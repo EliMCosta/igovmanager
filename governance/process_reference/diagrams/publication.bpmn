@@ -12,6 +12,7 @@
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_submit</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_update_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_correction_start</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_1" name="Designated publisher">
         <bpmn:flowNodeRef>Gateway_join_review</bpmn:flowNodeRef>
@@ -21,12 +22,16 @@
       <bpmn:lane id="Lane_2" name="iGovManager">
         <bpmn:flowNodeRef>Activity_publish</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_correction_end</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_3" name="Authorized publisher">
         <bpmn:flowNodeRef>Event_withdraw_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_withdraw</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_withdraw_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_reassign</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_4" name="Editor and source custodian">
+        <bpmn:flowNodeRef>Activity_corrections</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Approved content ready for publication">
@@ -105,6 +110,22 @@
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:callActivity>
+    <bpmn:startEvent id="Event_correction_start" name="Source correction needed">
+      <bpmn:documentation>Source correction needed</bpmn:documentation>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_correction_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Source correction needed</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:callActivity id="Activity_corrections" name="Handle editorial source corrections" calledElement="Process_publication-corrections">
+      <bpmn:documentation>The current editor requests a correction and selects an active custodian authorized to update the source. One request may remain active per publication. The assigned custodian updates the source through its own workflow and records a response. Editorial draft access is separate. The current editor checks the response, refreshes the draft when needed and confirms completion. Publication still needs independent approval. The current editor explains what is missing and returns the request to the assigned authorized custodian. The current editor cancels the request with a reason. The request history is retained and its tasks are cancelled. The current editor selects another active authorized custodian and records the reason. The previous task responsibility and notices are settled.</bpmn:documentation>
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="Event_correction_end" name="Correction workflow recorded">
+      <bpmn:documentation>Correction workflow recorded</bpmn:documentation>
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+    </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_join_prepare" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Event_update_start" targetRef="Gateway_join_prepare" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_prepare" targetRef="Activity_submit" />
@@ -125,6 +146,8 @@
     <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_withdraw" targetRef="Event_withdraw_end" />
     <bpmn:sequenceFlow id="Flow_13" sourceRef="Gateway_join_prepare" targetRef="Activity_prepare" />
     <bpmn:sequenceFlow id="Flow_14" sourceRef="Gateway_join_review" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Event_correction_start" targetRef="Activity_corrections" />
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Activity_corrections" targetRef="Event_correction_end" />
   </bpmn:process>
   <bpmn:collaboration id="publication-prepare__Collaboration_publication-prepare">
     <bpmn:participant id="publication-prepare__Pool" name="Prepare publication draft" processRef="Process_publication-prepare" />
@@ -294,22 +317,141 @@
     <bpmn:sequenceFlow id="publication-reassign__Flow_1" sourceRef="publication-reassign__Event_start" targetRef="publication-reassign__Activity_publication_reassign_reassign" />
     <bpmn:sequenceFlow id="publication-reassign__Flow_2" sourceRef="publication-reassign__Activity_publication_reassign_reassign" targetRef="publication-reassign__Event_end" />
   </bpmn:process>
+  <bpmn:collaboration id="publication-corrections__Collaboration_publication-corrections">
+    <bpmn:participant id="publication-corrections__Pool" name="Handle editorial source corrections" processRef="Process_publication-corrections" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_publication-corrections" isExecutable="false">
+    <bpmn:documentation>The current editor requests a correction and selects an active custodian authorized to update the source. One request may remain active per publication. The assigned custodian updates the source through its own workflow and records a response. Editorial draft access is separate. The current editor checks the response, refreshes the draft when needed and confirms completion. Publication still needs independent approval. The current editor explains what is missing and returns the request to the assigned authorized custodian. The current editor cancels the request with a reason. The request history is retained and its tasks are cancelled. The current editor selects another active authorized custodian and records the reason. The previous task responsibility and notices are settled.</bpmn:documentation>
+    <bpmn:laneSet id="publication-corrections__LaneSet">
+      <bpmn:lane id="publication-corrections__Lane_0" name="iGovManager">
+        <bpmn:flowNodeRef>publication-corrections__Gateway_join_respond</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-corrections__Event_cancel_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-corrections__Event_reassign_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="publication-corrections__Lane_1" name="Authorized editor">
+        <bpmn:flowNodeRef>publication-corrections__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-corrections__Gateway_decision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-corrections__Event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-corrections__Event_cancel_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-corrections__Event_reassign_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-corrections__Activity_publication_corrections_request_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-corrections__Activity_publication_corrections_confirm_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-corrections__Activity_publication_corrections_complement_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-corrections__Activity_publication_corrections_cancel_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-corrections__Activity_publication_corrections_reassign_1</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="publication-corrections__Lane_2" name="Source custodian">
+        <bpmn:flowNodeRef>publication-corrections__Activity_publication_corrections_respond_1</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="publication-corrections__Event_start" name="Source correction needed">
+      <bpmn:documentation>Source correction needed</bpmn:documentation>
+      <bpmn:outgoing>publication-corrections__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="publication-corrections__Gateway_join_respond">
+      <bpmn:documentation />
+      <bpmn:incoming>publication-corrections__Flow_2</bpmn:incoming>
+      <bpmn:incoming>publication-corrections__Flow_7</bpmn:incoming>
+      <bpmn:outgoing>publication-corrections__Flow_3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="publication-corrections__Gateway_decision" name="Response accepted?">
+      <bpmn:documentation>Response accepted?</bpmn:documentation>
+      <bpmn:incoming>publication-corrections__Flow_4</bpmn:incoming>
+      <bpmn:outgoing>publication-corrections__Flow_5</bpmn:outgoing>
+      <bpmn:outgoing>publication-corrections__Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="publication-corrections__Event_end" name="Correction confirmed">
+      <bpmn:documentation>Correction confirmed</bpmn:documentation>
+      <bpmn:incoming>publication-corrections__Flow_8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="publication-corrections__Event_cancel_start" name="Cancellation requested">
+      <bpmn:documentation>Cancellation requested</bpmn:documentation>
+      <bpmn:outgoing>publication-corrections__Flow_9</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="publication-corrections__Condition_cancel_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Cancellation requested</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:endEvent id="publication-corrections__Event_cancel_end" name="Correction cancelled">
+      <bpmn:documentation>Correction cancelled</bpmn:documentation>
+      <bpmn:incoming>publication-corrections__Flow_10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="publication-corrections__Event_reassign_start" name="Reassignment needed">
+      <bpmn:documentation>Reassignment needed</bpmn:documentation>
+      <bpmn:outgoing>publication-corrections__Flow_11</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="publication-corrections__Condition_reassign_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Reassignment needed</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:endEvent id="publication-corrections__Event_reassign_end" name="Correction reassigned">
+      <bpmn:documentation>Correction reassigned</bpmn:documentation>
+      <bpmn:incoming>publication-corrections__Flow_12</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="publication-corrections__Activity_publication_corrections_request_1" name="Request source correction">
+      <bpmn:documentation>The current editor requests a correction and selects an active custodian authorized to update the source. One request may remain active per publication.</bpmn:documentation>
+      <bpmn:incoming>publication-corrections__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>publication-corrections__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="publication-corrections__Activity_publication_corrections_respond_1" name="Respond to source correction">
+      <bpmn:documentation>The assigned custodian updates the source through its own workflow and records a response. Editorial draft access is separate.</bpmn:documentation>
+      <bpmn:incoming>publication-corrections__Flow_3</bpmn:incoming>
+      <bpmn:outgoing>publication-corrections__Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="publication-corrections__Activity_publication_corrections_confirm_1" name="Confirm editorial correction">
+      <bpmn:documentation>The current editor checks the response, refreshes the draft when needed and confirms completion. Publication still needs independent approval.</bpmn:documentation>
+      <bpmn:incoming>publication-corrections__Flow_5</bpmn:incoming>
+      <bpmn:outgoing>publication-corrections__Flow_8</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="publication-corrections__Activity_publication_corrections_complement_1" name="Request correction complement">
+      <bpmn:documentation>The current editor explains what is missing and returns the request to the assigned authorized custodian.</bpmn:documentation>
+      <bpmn:incoming>publication-corrections__Flow_6</bpmn:incoming>
+      <bpmn:outgoing>publication-corrections__Flow_7</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="publication-corrections__Activity_publication_corrections_cancel_1" name="Cancel editorial correction">
+      <bpmn:documentation>The current editor cancels the request with a reason. The request history is retained and its tasks are cancelled.</bpmn:documentation>
+      <bpmn:incoming>publication-corrections__Flow_9</bpmn:incoming>
+      <bpmn:outgoing>publication-corrections__Flow_10</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="publication-corrections__Activity_publication_corrections_reassign_1" name="Reassign source correction">
+      <bpmn:documentation>The current editor selects another active authorized custodian and records the reason. The previous task responsibility and notices are settled.</bpmn:documentation>
+      <bpmn:incoming>publication-corrections__Flow_11</bpmn:incoming>
+      <bpmn:outgoing>publication-corrections__Flow_12</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="publication-corrections__Flow_1" sourceRef="publication-corrections__Event_start" targetRef="publication-corrections__Activity_publication_corrections_request_1" />
+    <bpmn:sequenceFlow id="publication-corrections__Flow_2" sourceRef="publication-corrections__Activity_publication_corrections_request_1" targetRef="publication-corrections__Gateway_join_respond" />
+    <bpmn:sequenceFlow id="publication-corrections__Flow_3" sourceRef="publication-corrections__Gateway_join_respond" targetRef="publication-corrections__Activity_publication_corrections_respond_1" />
+    <bpmn:sequenceFlow id="publication-corrections__Flow_4" sourceRef="publication-corrections__Activity_publication_corrections_respond_1" targetRef="publication-corrections__Gateway_decision" />
+    <bpmn:sequenceFlow id="publication-corrections__Flow_5" name="Accept response" sourceRef="publication-corrections__Gateway_decision" targetRef="publication-corrections__Activity_publication_corrections_confirm_1">
+      <bpmn:conditionExpression>Response accepted? — Accept response</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="publication-corrections__Flow_6" name="Request complement" sourceRef="publication-corrections__Gateway_decision" targetRef="publication-corrections__Activity_publication_corrections_complement_1">
+      <bpmn:conditionExpression>Response accepted? — Request complement</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="publication-corrections__Flow_7" sourceRef="publication-corrections__Activity_publication_corrections_complement_1" targetRef="publication-corrections__Gateway_join_respond" />
+    <bpmn:sequenceFlow id="publication-corrections__Flow_8" sourceRef="publication-corrections__Activity_publication_corrections_confirm_1" targetRef="publication-corrections__Event_end" />
+    <bpmn:sequenceFlow id="publication-corrections__Flow_9" sourceRef="publication-corrections__Event_cancel_start" targetRef="publication-corrections__Activity_publication_corrections_cancel_1" />
+    <bpmn:sequenceFlow id="publication-corrections__Flow_10" sourceRef="publication-corrections__Activity_publication_corrections_cancel_1" targetRef="publication-corrections__Event_cancel_end" />
+    <bpmn:sequenceFlow id="publication-corrections__Flow_11" sourceRef="publication-corrections__Event_reassign_start" targetRef="publication-corrections__Activity_publication_corrections_reassign_1" />
+    <bpmn:sequenceFlow id="publication-corrections__Flow_12" sourceRef="publication-corrections__Activity_publication_corrections_reassign_1" targetRef="publication-corrections__Event_reassign_end" />
+  </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_publication">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2580" height="1060" />
+        <dc:Bounds x="40" y="40" width="2580" height="1460" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="2550" height="400" />
+        <dc:Bounds x="70" y="40" width="2550" height="580" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="440" width="2550" height="220" />
+        <dc:Bounds x="70" y="620" width="2550" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="660" width="2550" height="220" />
+        <dc:Bounds x="70" y="840" width="2550" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="880" width="2550" height="220" />
+        <dc:Bounds x="70" y="1060" width="2550" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
+        <dc:Bounds x="70" y="1280" width="2550" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="160" y="120" width="40" height="40" />
@@ -327,39 +469,39 @@
         <dc:Bounds x="940" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_join_review_di" bpmnElement="Gateway_join_review">
-        <dc:Bounds x="1300" y="520" width="40" height="40" />
+        <dc:Bounds x="1300" y="700" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="1480" y="500" width="160" height="80" />
+        <dc:Bounds x="1480" y="680" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
-        <dc:Bounds x="1840" y="520" width="40" height="40" />
+        <dc:Bounds x="1840" y="700" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1702" y="468" width="150" height="48" />
+          <dc:Bounds x="1702" y="648" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_publish_di" bpmnElement="Activity_publish" isExpanded="false">
-        <dc:Bounds x="2020" y="720" width="160" height="80" />
+        <dc:Bounds x="2020" y="900" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="2380" y="740" width="40" height="40" />
+        <dc:Bounds x="2380" y="920" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2325" y="790" width="150" height="48" />
+          <dc:Bounds x="2325" y="970" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_withdraw_start_di" bpmnElement="Event_withdraw_start">
-        <dc:Bounds x="160" y="960" width="40" height="40" />
+        <dc:Bounds x="160" y="1140" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="105" y="1010" width="150" height="48" />
+          <dc:Bounds x="105" y="1190" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_withdraw_di" bpmnElement="Activity_withdraw" isExpanded="false">
-        <dc:Bounds x="340" y="940" width="160" height="80" />
+        <dc:Bounds x="340" y="1120" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_withdraw_end_di" bpmnElement="Event_withdraw_end">
-        <dc:Bounds x="700" y="960" width="40" height="40" />
+        <dc:Bounds x="700" y="1140" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="645" y="1010" width="150" height="48" />
+          <dc:Bounds x="645" y="1190" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_update_start_di" bpmnElement="Event_update_start">
@@ -369,7 +511,22 @@
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_reassign_di" bpmnElement="Activity_reassign" isExpanded="false">
-        <dc:Bounds x="2020" y="940" width="160" height="80" />
+        <dc:Bounds x="2020" y="1120" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_correction_start_di" bpmnElement="Event_correction_start">
+        <dc:Bounds x="160" y="480" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="530" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_corrections_di" bpmnElement="Activity_corrections" isExpanded="false">
+        <dc:Bounds x="340" y="1340" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_correction_end_di" bpmnElement="Event_correction_end">
+        <dc:Bounds x="700" y="920" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="970" width="150" height="48" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
         <di:waypoint x="200" y="140" />
@@ -388,14 +545,14 @@
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
         <di:waypoint x="1100" y="140" />
         <di:waypoint x="1320" y="140" />
-        <di:waypoint x="1320" y="520" />
+        <di:waypoint x="1320" y="700" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1640" y="540" />
-        <di:waypoint x="1840" y="540" />
+        <di:waypoint x="1640" y="720" />
+        <di:waypoint x="1840" y="720" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1860" y="520" />
+        <di:waypoint x="1860" y="700" />
         <di:waypoint x="1860" y="80" />
         <di:waypoint x="420" y="80" />
         <di:waypoint x="420" y="120" />
@@ -404,48 +561,60 @@
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1874" y="546" />
-        <di:waypoint x="1900" y="546" />
-        <di:waypoint x="1900" y="760" />
-        <di:waypoint x="2020" y="760" />
+        <di:waypoint x="1874" y="726" />
+        <di:waypoint x="1900" y="726" />
+        <di:waypoint x="1900" y="940" />
+        <di:waypoint x="2020" y="940" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1910" y="590.5" width="41" height="18" />
+          <dc:Bounds x="1910" y="770.5" width="41" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1860" y="560" />
-        <di:waypoint x="1860" y="980" />
-        <di:waypoint x="2020" y="980" />
+        <di:waypoint x="1860" y="740" />
+        <di:waypoint x="1860" y="1160" />
+        <di:waypoint x="2020" y="1160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1799" y="754.5" width="51" height="31" />
+          <dc:Bounds x="1799" y="934.5" width="51" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="2180" y="980" />
-        <di:waypoint x="2200" y="980" />
-        <di:waypoint x="2200" y="1040" />
-        <di:waypoint x="1320" y="1040" />
-        <di:waypoint x="1320" y="560" />
+        <di:waypoint x="2180" y="1160" />
+        <di:waypoint x="2200" y="1160" />
+        <di:waypoint x="2200" y="1220" />
+        <di:waypoint x="1320" y="1220" />
+        <di:waypoint x="1320" y="740" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="2180" y="760" />
-        <di:waypoint x="2380" y="760" />
+        <di:waypoint x="2180" y="940" />
+        <di:waypoint x="2380" y="940" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="200" y="980" />
-        <di:waypoint x="340" y="980" />
+        <di:waypoint x="200" y="1160" />
+        <di:waypoint x="340" y="1160" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="500" y="980" />
-        <di:waypoint x="700" y="980" />
+        <di:waypoint x="500" y="1160" />
+        <di:waypoint x="700" y="1160" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
         <di:waypoint x="440" y="140" />
         <di:waypoint x="640" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
-        <di:waypoint x="1340" y="540" />
-        <di:waypoint x="1480" y="540" />
+        <di:waypoint x="1340" y="720" />
+        <di:waypoint x="1480" y="720" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
+        <di:waypoint x="200" y="500" />
+        <di:waypoint x="300" y="500" />
+        <di:waypoint x="300" y="1380" />
+        <di:waypoint x="340" y="1380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
+        <di:waypoint x="500" y="1380" />
+        <di:waypoint x="620" y="1380" />
+        <di:waypoint x="620" y="940" />
+        <di:waypoint x="700" y="940" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
@@ -644,6 +813,159 @@
       <bpmndi:BPMNEdge id="publication-reassign__Flow_2_di" bpmnElement="publication-reassign__Flow_2">
         <di:waypoint x="500" y="140" />
         <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="publication-corrections__Diagram">
+    <bpmndi:BPMNPlane id="publication-corrections__Plane" bpmnElement="publication-corrections__Collaboration_publication-corrections">
+      <bpmndi:BPMNShape id="publication-corrections__Pool_di" bpmnElement="publication-corrections__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1980" height="1380" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-corrections__Lane_0_di" bpmnElement="publication-corrections__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1950" height="580" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-corrections__Lane_1_di" bpmnElement="publication-corrections__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="620" width="1950" height="580" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-corrections__Lane_2_di" bpmnElement="publication-corrections__Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="1200" width="1950" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-corrections__Event_start_di" bpmnElement="publication-corrections__Event_start">
+        <dc:Bounds x="160" y="700" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="750" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-corrections__Gateway_join_respond_di" bpmnElement="publication-corrections__Gateway_join_respond">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-corrections__Gateway_decision_di" bpmnElement="publication-corrections__Gateway_decision">
+        <dc:Bounds x="1240" y="700" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1102" y="648" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-corrections__Event_end_di" bpmnElement="publication-corrections__Event_end">
+        <dc:Bounds x="1780" y="700" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1725" y="750" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-corrections__Event_cancel_start_di" bpmnElement="publication-corrections__Event_cancel_start">
+        <dc:Bounds x="160" y="880" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="930" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-corrections__Event_cancel_end_di" bpmnElement="publication-corrections__Event_cancel_end">
+        <dc:Bounds x="700" y="300" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="350" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-corrections__Event_reassign_start_di" bpmnElement="publication-corrections__Event_reassign_start">
+        <dc:Bounds x="160" y="1060" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="1110" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-corrections__Event_reassign_end_di" bpmnElement="publication-corrections__Event_reassign_end">
+        <dc:Bounds x="700" y="480" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="530" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-corrections__Activity_publication_corrections_request_1_di" bpmnElement="publication-corrections__Activity_publication_corrections_request_1">
+        <dc:Bounds x="340" y="680" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-corrections__Activity_publication_corrections_respond_1_di" bpmnElement="publication-corrections__Activity_publication_corrections_respond_1">
+        <dc:Bounds x="880" y="1260" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-corrections__Activity_publication_corrections_confirm_1_di" bpmnElement="publication-corrections__Activity_publication_corrections_confirm_1">
+        <dc:Bounds x="1420" y="680" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-corrections__Activity_publication_corrections_complement_1_di" bpmnElement="publication-corrections__Activity_publication_corrections_complement_1">
+        <dc:Bounds x="1420" y="860" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-corrections__Activity_publication_corrections_cancel_1_di" bpmnElement="publication-corrections__Activity_publication_corrections_cancel_1">
+        <dc:Bounds x="340" y="860" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-corrections__Activity_publication_corrections_reassign_1_di" bpmnElement="publication-corrections__Activity_publication_corrections_reassign_1">
+        <dc:Bounds x="340" y="1040" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="publication-corrections__Flow_1_di" bpmnElement="publication-corrections__Flow_1">
+        <di:waypoint x="200" y="720" />
+        <di:waypoint x="340" y="720" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="publication-corrections__Flow_2_di" bpmnElement="publication-corrections__Flow_2">
+        <di:waypoint x="500" y="720" />
+        <di:waypoint x="620" y="720" />
+        <di:waypoint x="620" y="180" />
+        <di:waypoint x="680" y="180" />
+        <di:waypoint x="680" y="146" />
+        <di:waypoint x="706" y="146" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="publication-corrections__Flow_3_di" bpmnElement="publication-corrections__Flow_3">
+        <di:waypoint x="734" y="146" />
+        <di:waypoint x="760" y="146" />
+        <di:waypoint x="760" y="340" />
+        <di:waypoint x="840" y="340" />
+        <di:waypoint x="840" y="1300" />
+        <di:waypoint x="880" y="1300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="publication-corrections__Flow_4_di" bpmnElement="publication-corrections__Flow_4">
+        <di:waypoint x="1040" y="1300" />
+        <di:waypoint x="1220" y="1300" />
+        <di:waypoint x="1220" y="726" />
+        <di:waypoint x="1246" y="726" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="publication-corrections__Flow_5_di" bpmnElement="publication-corrections__Flow_5">
+        <di:waypoint x="1280" y="720" />
+        <di:waypoint x="1420" y="720" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1305" y="692" width="90" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="publication-corrections__Flow_6_di" bpmnElement="publication-corrections__Flow_6">
+        <di:waypoint x="1260" y="740" />
+        <di:waypoint x="1260" y="900" />
+        <di:waypoint x="1420" y="900" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1270" y="804.5" width="67" height="31" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="publication-corrections__Flow_7_di" bpmnElement="publication-corrections__Flow_7">
+        <di:waypoint x="1580" y="900" />
+        <di:waypoint x="1620" y="900" />
+        <di:waypoint x="1620" y="100" />
+        <di:waypoint x="720" y="100" />
+        <di:waypoint x="720" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="publication-corrections__Flow_8_di" bpmnElement="publication-corrections__Flow_8">
+        <di:waypoint x="1580" y="720" />
+        <di:waypoint x="1780" y="720" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="publication-corrections__Flow_9_di" bpmnElement="publication-corrections__Flow_9">
+        <di:waypoint x="200" y="900" />
+        <di:waypoint x="340" y="900" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="publication-corrections__Flow_10_di" bpmnElement="publication-corrections__Flow_10">
+        <di:waypoint x="500" y="900" />
+        <di:waypoint x="600" y="900" />
+        <di:waypoint x="600" y="320" />
+        <di:waypoint x="700" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="publication-corrections__Flow_11_di" bpmnElement="publication-corrections__Flow_11">
+        <di:waypoint x="200" y="1080" />
+        <di:waypoint x="340" y="1080" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="publication-corrections__Flow_12_di" bpmnElement="publication-corrections__Flow_12">
+        <di:waypoint x="500" y="1080" />
+        <di:waypoint x="820" y="1080" />
+        <di:waypoint x="820" y="460" />
+        <di:waypoint x="680" y="460" />
+        <di:waypoint x="680" y="500" />
+        <di:waypoint x="700" y="500" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

@@ -1,9 +1,15 @@
 {% extends "management/base.html" %}
 {% load i18n igovmanager %}
 {% block title %}{% translate "Simulate schedule" %}{% endblock %}
+{% block local_navigation %}{% endblock %}
 {% block content %}
-<h1>{% translate "Simulate schedule ·" %} {{ project.code|record_code }}</h1>
-<p>{% translate "Review changes before applying. Tasks initiated, closed and external remain fixed." %}</p>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1>{% translate "Simulate schedule ·" %} {{ project.code|record_code }}</h1>
+    <p class="page-header-description">{% translate "Review changes before applying. Tasks initiated, closed and external remain fixed." %}</p>
+  </div>
+</header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% if error %}<div data-error-message class="ui-alert ui-alert-danger" role="alert">{{ error }}</div>{% endif %}
 <div class="panel mb-4">
   <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="search" label=_("Simulate") %}</button></form>

@@ -597,6 +597,21 @@ def filter_contracts(queryset, actor, params, *, today=None):
         _filter_horizon,
         allowed=("90", "180", "365", "expired-recent", "expired-older"),
     )
+    from core.list_filters import filter_snapshot
+
+    effective_filters = filter_snapshot(params, {"q", "state", "horizon", "focus", "status"})
+    if "q" in effective_filters:
+        effective_filters["q"] = query
+    for name, allowed in (
+        ("state", RenewalState.values),
+        ("horizon", ("90", "180", "365", "expired-recent", "expired-older")),
+        ("focus", ("active", "renewals", "action-required", "critical-action")),
+    ):
+        if name in effective_filters:
+            values = filter_values(params, name, allowed=allowed)
+            effective_filters[name] = values if len(values) > 1 else (values[0] if values else "")
+    if "status" not in effective_filters:
+        effective_filters["status"] = contract_status
     return queryset, {
         "query": query,
         "state": state,
@@ -604,6 +619,7 @@ def filter_contracts(queryset, actor, params, *, today=None):
         "focus": focus,
         "status_tabs": status_tabs,
         "contract_status": contract_status,
+        "effective_filters": effective_filters,
     }
 
 

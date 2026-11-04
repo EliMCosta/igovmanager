@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from datetime import date, timedelta
 
 import pytest
@@ -1220,7 +1221,8 @@ def test_operation_import_list_names_who_sent_the_file(client, user_factory):
     )
     client.force_login(sender)
     html = client.get(reverse("management:import-list")).content.decode()
-    assert "<td>Elena Contracts</td>" in html and f"<td>{sender.username}</td>" not in html
+    assert re.search(r"<td(?:\s[^>]*)?>Elena Contracts</td>", html)
+    assert not re.search(rf"<td(?:\s[^>]*)?>{re.escape(sender.username)}</td>", html)
 
 
 IMPORT_HEADER = b"number;year;supplier_name;tax_id;tax_country;object;unit"

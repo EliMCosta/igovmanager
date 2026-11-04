@@ -4,7 +4,7 @@
   <div class="panel-heading">
     <div>
       <span class="eyebrow text-primary">{% translate "Effective controls" %}</span>
-      <h2 id="compliance-chart-title">{% translate "Posture of conformity" %}</h2>
+      <h2 id="compliance-chart-title">{% translate "Approved assessment coverage" %}</h2>
     </div>
   </div>
   {% if chart.state == 'restricted' %}
@@ -25,7 +25,7 @@
       </div>{% endif %}
       <div>
         <h3>{% translate "Latest approved results" %}</h3>
-        <p class="ui-hint">{% translate "Approved coverage is the share of effective controls with a current approved assessment. An overdue reassessment or an active exception can exclude a result from coverage. Coverage is not the percentage of compliant controls." %}</p>
+        <details class="metric-explanation"><summary>{% translate "How coverage is calculated" %}</summary><p class="ui-hint">{% translate "Approved coverage is the share of effective controls with a current approved assessment. An overdue reassessment or an active exception can exclude a result from coverage. Coverage is not the percentage of compliant controls." %}</p></details>
         <div class="dashboard-stacked-bar" role="group" aria-label="{% translate "Distribution of approved conformity results" %}">
           {% for segment in chart.segments %}{% if segment.count %}<span class="dashboard-segment dashboard-segment-{{ segment.tone }}" style="--segment-size: {{ segment.percent|unlocalize }}%" title="{{ segment.label }}: {{ segment.count }}">{% module_link segment.url hide %}<a class="dashboard-segment-link" href="{% scope_link %}{{ segment.url }}{% endscope_link %}" aria-label="{% blocktranslate with value1=segment.label count value0=segment.count %}View {{ value0 }} control with result {{ value1 }}{% plural %}View {{ value0 }} controls with result {{ value1 }}{% endblocktranslate %}"></a>{% endmodule_link %}</span>{% endif %}{% endfor %}
         </div>

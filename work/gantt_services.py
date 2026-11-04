@@ -175,11 +175,26 @@ def editor_data(*, actor, project, facts=None):
         row["custom_values"] = task.custom_values
         row["template"] = str(task.template_id) if task.template_id else None
     # Editing the connected graph requires the same access as the schedule editor.
-    allowed = (
-        all(can_manage_project(actor, item) for item in projects)
-        and can_view_tasks(actor, tasks.values())
-        and project.status not in {"COMPLETED", "CANCELLED"}
-    )
+    reasons = []
+    if project.status in {"COMPLETED", "CANCELLED"}:
+        reasons.append(gettext("This project is closed. Its schedule is read-only."))
+    if not all(can_manage_project(actor, item) for item in projects):
+        reasons.append(
+            gettext(
+                "Editing requires management access to the complete connected schedule. Ask the project management team."
+            )
+        )
+    if not can_view_tasks(actor, tasks.values()):
+        reasons.append(
+            gettext(
+                "You cannot access every task needed to edit this schedule. Ask the project management team."
+            )
+        )
+    if reasons and project.manager_id:
+        from core.forms import person_label
+
+        reasons.append(gettext("Project management: {person}.").format(person=person_label(project.manager)))
+    allowed = not reasons
     data.update(
         {
             "version": fingerprint(schedule_snapshot(projects, facts=facts)),
@@ -198,9 +213,7 @@ def editor_data(*, actor, project, facts=None):
             ]
             if allowed
             else [],
-            "reason": ""
-            if allowed
-            else gettext("The edition requires management access to the complete schedule and open project."),
+            "reason": " ".join(reasons),
             "actor": actor.pk,
             "default_scheduling_mode": project.default_scheduling_mode,
             "start": project.planned_start.isoformat(),

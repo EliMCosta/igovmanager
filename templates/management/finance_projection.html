@@ -16,7 +16,6 @@
     {% include "management/_finance_year.html" %}{% if can_export %}{% module_link "management:finance-export-projection" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:finance-export-projection' %}?year={{ year }}&amp;basis={{ basis }}{% endscope_link %}">{% include "_action_icon.html" with name="download" label=_("Export XLSX") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
-{% include "management/_journey_guide.html" %}
 {% include "management/_finance_tabs.html" %}
 <p class="text-sm">
   <strong>{% translate "Legend:" %}</strong> <span class="finance-cell-actual">{% translate "actual" %}</span> · <span class="finance-cell-override">{% translate "adjusted month" %}</span> · <span class="finance-cell-generated">{% translate "forecast" %}</span> · <span class="finance-cell-pending">{% translate "past month awaiting recognition" %}</span>

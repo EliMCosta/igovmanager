@@ -13,7 +13,6 @@
     {% module_link "management:bpm-model" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-model' draft.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open in modeler") %}</a>{% endmodule_link %}
   </div>
 </header>
-{% include "management/_journey_guide.html" %}
 {% if problems %}
 <section class="panel mb-4" aria-labelledby="not-steps-title">
   <h2 id="not-steps-title">{% translate "This model is not a list of steps, so it is edited in the modeler:" %}</h2>

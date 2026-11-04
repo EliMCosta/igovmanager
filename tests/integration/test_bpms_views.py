@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import timedelta
 
 import pytest
@@ -612,7 +613,7 @@ def test_instance_titles_and_waited_records_are_shown_to_operators_and_reference
     client.force_login(owner)
     for url in urls[:2]:
         page = client.get(url).content.decode()
-        assert "<th>Title</th>" in page and "<td>Purchase request</td>" in page
+        assert "<th>Title</th>" in page and re.search(r"<td(?:\s[^>]*)?>Purchase request</td>", page)
     page = client.get(urls[2]).content.decode()
     assert "<h1>Purchase request</h1>" in page
     assert "Task · Status becomes · Completed — Purchase request</li>" in page
@@ -620,7 +621,10 @@ def test_instance_titles_and_waited_records_are_shown_to_operators_and_reference
     client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))
     pages = [client.get(url).content.decode() for url in urls]
     assert not any("Purchase request" in page for page in pages)
-    assert all("<th>Reference</th>" in page and f"<td>{task.pk}</td>" in page for page in pages[:2])
+    assert all(
+        "<th>Reference</th>" in page and re.search(rf"<td(?:\s[^>]*)?>{task.pk}</td>", page)
+        for page in pages[:2]
+    )
     assert f"<h1>{process.name}</h1>" in pages[2] and "Task · Status becomes · Completed</li>" in pages[2]
 
 

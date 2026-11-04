@@ -132,12 +132,25 @@ def document_context(document, request, process=None):
                 # process_reference_complete guarantees a snapshot for every reference_key.
                 if row.reference_key:
                     links[row.reference_key] = reverse("management:process-detail", args=[row.pk])
+    previous = None
     for step in document.get("outline", []):
+        instruction = step.get("instructions") or step.get("description")
+        # A single-task activity often repeats its task's instructions verbatim.
+        # Keep both entries and their links; present the shared text once in the outline.
+        step["repeats_parent_instruction"] = bool(
+            instruction
+            and step.get("level") == "TASK"
+            and previous
+            and previous.get("level") == "ACTIVITY"
+            and step.get("parent") == previous.get("key")
+            and instruction == (previous.get("instructions") or previous.get("description"))
+        )
         step["url"] = (
             links.get(step["key"], "")
             if process is not None
             else reverse("management:process-reference-detail", args=[step["key"]])
         )
+        previous = step
     for related in document.get("related", []):
         # A frozen relationship is descriptive unless its managed target is available.
         related["url"] = (

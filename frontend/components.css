@@ -26,16 +26,16 @@
 @layer components {
   .page-container { width: 100%; max-width: 80rem; margin-inline: auto; padding-inline: 1.5rem; }
   .ui-button {
-    @apply inline-flex items-center justify-center gap-2 px-3 py-2 text-sm font-semibold;
+    @apply inline-flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium;
     border-radius: var(--gov-radius); min-height: var(--gov-control-height); border: 1px solid var(--gov-border); color: var(--gov-ink); background: var(--gov-surface);
-    box-shadow: var(--gov-shadow-sm);
+    box-shadow: none;
     text-decoration: none; line-height: var(--gov-leading-snug);
     transition: background-color var(--gov-dur-fast) var(--gov-ease), border-color var(--gov-dur-fast) var(--gov-ease), box-shadow var(--gov-dur-fast) var(--gov-ease), transform var(--gov-dur-fast) var(--gov-ease);
   }
   .ui-button:hover { background: var(--gov-bg-strong); text-decoration: none; }
   .ui-button [data-action-label] { min-width: 0; overflow-wrap: anywhere; }
   .ui-button:active:not(:disabled) { transform: translateY(.5px); box-shadow: none; }
-  .ui-button-primary { color: var(--gov-on-solid); background: var(--gov-primary-solid); border-color: var(--gov-primary-solid); }
+  .ui-button-primary { color: var(--gov-on-solid); background: var(--gov-primary-solid); border-color: var(--gov-primary-solid); font-weight: var(--gov-font-semibold); }
   .ui-button-primary:hover, .ui-button-primary:active { background: var(--gov-primary-pressed); border-color: var(--gov-primary-pressed); color: var(--gov-on-solid); }
   .ui-button-danger { color: var(--gov-on-solid); background: var(--gov-danger-solid); border-color: var(--gov-danger-solid); }
   .ui-button-danger:hover, .ui-button-danger:active { color: var(--gov-on-solid); background: color-mix(in srgb, var(--gov-danger-solid) 88%, #000); border-color: color-mix(in srgb, var(--gov-danger-solid) 88%, #000); }
@@ -92,7 +92,7 @@
   .ui-table-bordered :is(th, td) { border: 1px solid var(--gov-border); }
   .ui-table-compact :is(th, td) { padding: .5rem .625rem; }
   .ui-table-scroll { overflow-x: auto; max-width: 100%; overscroll-behavior-x: contain; }
-  .ui-badge { display: inline-flex; align-items: center; padding: .125rem .5rem; border-radius: .375rem; font-size: var(--gov-text-xs); font-weight: var(--gov-font-semibold); letter-spacing: normal; line-height: var(--gov-leading-normal); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent); }
+  .ui-badge { display: inline-flex; align-items: center; padding: .125rem .5rem; border-radius: .25rem; font-size: var(--gov-text-xs); font-weight: var(--gov-font-medium); letter-spacing: normal; line-height: var(--gov-leading-normal); }
   .ui-tone-primary { color: var(--gov-primary); background: var(--gov-primary-soft); }
   .ui-tone-info, .ui-alert-info { color: var(--gov-info); background: var(--gov-info-soft); }
   .ui-tone-success, .ui-alert-success { color: var(--gov-success); background: var(--gov-success-soft); }
@@ -235,7 +235,7 @@
   /* The breadcrumb already names the menu; only a page about a record keeps the eyebrow, which carries its code. */
   .management-content:not([data-record-page]):has(> .management-breadcrumbs) .page-header .page-header-eyebrow { display: none; }
   .page-header h1 { margin: 0; font-size: var(--gov-text-title); font-weight: var(--gov-font-semibold); line-height: var(--gov-leading-snug); letter-spacing: var(--gov-tracking-tight); color: var(--gov-ink); }
-  .page-header-description { margin: .375rem 0 0; color: var(--gov-muted); max-width: 60rem; }
+  .page-header-description { margin: .375rem 0 0; color: var(--gov-muted); max-width: 70ch; line-height: var(--gov-leading-normal); }
   .page-header-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-inline-start: auto; }
 
   /* Empty state variants (compose with existing .empty-state) */

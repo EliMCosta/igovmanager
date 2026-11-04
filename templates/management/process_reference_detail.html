@@ -14,7 +14,6 @@
     <p class="page-header-description">{{ entry.description }}</p>
   </div>
 </header>
-{% include "management/_journey_guide.html" %}
 <section class="panel mb-4">
   {% if entry.purpose and entry.purpose != entry.description %}<h2>{% translate "Purpose" %}</h2>
   <p>{{ entry.purpose }}</p>{% endif %}

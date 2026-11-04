@@ -14,7 +14,7 @@
 #ppm-gantt .bar-label.big {fill:var(--gov-ink)}
 .ppm-advanced{min-width:10rem}.ppm-filter-fields{display:flex;flex-wrap:wrap;gap:1rem;padding-top:1rem}.ppm-filter-fields>div{display:flex;flex-direction:column;max-width:20rem}.ppm-form input[type=search]{max-width:100%;width:100%;padding:.45rem;border:1px solid var(--gov-border-strong);border-radius:var(--gov-radius-sm);margin-bottom:.5rem}.ppm-form select{margin-bottom:.5rem}#ppm-reports,#ppm-relations,#ppm-associations{scroll-margin-top:8rem}@media(max-width:700px){.ppm-advanced,.ppm-filter-fields>div{width:100%;max-width:100%}}
 
-.ppm-metrics > .panel { border-inline-start: 3px solid var(--gov-border-strong); background: var(--gov-surface); }
+.ppm-metrics > .panel { border: 0; border-radius: 0; padding-inline: 0; background: transparent; }
 .ppm-metrics strong { color: var(--gov-ink); font-variant-numeric: tabular-nums; }
 .ppm-timeline { border: 1px solid var(--gov-border); border-radius: var(--gov-radius); background: var(--gov-surface); }
 .ppm-tree-row { border-inline-start: 3px solid var(--ppm-color, var(--gov-primary)); }

@@ -461,7 +461,8 @@
     "compliance.compliancefinding": "finding-response-record-assign",
     "governance.governancerisk": "risk-assessment-approval-decide",
     "release": "release-delivery-execute-request",
-    "governance.processtoken": "task-execution-prepare-reconcile"
+    "governance.processtoken": "task-execution-prepare-reconcile",
+    "governance.publicationcorrectionrequest": "publication-corrections-respond-1"
   },
   "workflow_handlers": {
     "work.reconcile": "task-execution-prepare-reconcile",

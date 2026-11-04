@@ -20,7 +20,7 @@
 {% if page %}
 <section class="mb-4" aria-labelledby="organizational-processes-heading">
 <h2 id="organizational-processes-heading" class="mb-2">{% translate "Organizational processes" %} · {{ page.paginator.count }}</h2>
-<div data-scroll-region class="panel ui-table-scroll">
+<div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="organizational-processes-heading">
     <thead>
       <tr>
@@ -36,22 +36,22 @@
     <tbody>
       {% for process in page %}
       <tr>
-        <td>{{ process.code|record_code }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Code' %}">{{ process.code|record_code }}</td>
         <td>
           <div class="process-tree-item" style="--process-depth: {{ process.depth|default:0 }}">
-          {% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' process.pk %}{% endscope_link %}">{{ process.name }}</a>{% endmodule_link %}
+          {% module_link "management:process-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:process-detail' process.pk %}{% endscope_link %}">{{ process.name }}</a>{% endmodule_link %}
           <div class="text-muted">{{ process.get_classification_level_display|default:_("Unclassified") }}{% if process.apqc_element_id %} · APQC {{ process.apqc_element_id }}{% endif %}
           </div>
           </div>
         </td>
-        <td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Parent process' %}">
           {% if process.parent %}{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' process.parent.pk %}{% endscope_link %}">{{ process.parent.code|record_code }} · {{ process.parent.name }}</a>{% endmodule_link %}{% else %}—{% endif %}
         </td>
-        <td>{{ process.category.display_label }}</td>
-        <td>{{ process.unit.code }}</td>
-        <td>{{ process.get_criticality_display }}</td>
-        <td>{{ process.get_lifecycle_display }}</td>
-        <td class="ui-cell-numeric">
+        <td class="ui-cell-labelled" data-label="{% translate 'Operational category' %}">{{ process.category.display_label }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Unit' %}">{{ process.unit.code }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Criticality' %}">{{ process.get_criticality_display }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Lifecycle' %}">{{ process.get_lifecycle_display }}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Next revision' %}">
           {% if process.review_overdue %}<span class="text-danger">{{ process.next_review|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ process.next_review|date:"SHORT_DATE_FORMAT" }}{% endif %}
         </td>
       </tr>

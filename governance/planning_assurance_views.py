@@ -186,6 +186,12 @@ def handover(request, pk):
         fields=arch.editable_fields(m.PlanningOperationalHandover),
     )
     form = form_class(request.POST or None, instance=instance)
+    for name, label in {
+        "action": _("Plan action"),
+        "task": _("Task"),
+        "release_stage": _("Release stage"),
+    }.items():
+        form.fields[name].label = label
     for field in form.fields.values():
         if hasattr(field, "queryset"):
             field.queryset = service.related(request.user, field.queryset.model)

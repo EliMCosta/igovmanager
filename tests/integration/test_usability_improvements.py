@@ -135,17 +135,27 @@ def test_baseline_comparison_stays_open_after_selection(client, project_setup, s
 
 @pytest.mark.django_db
 @pytest.mark.locale("en")
-def test_journey_guide_starts_closed_and_keeps_the_instructions_available(client, user_factory):
+def test_page_help_starts_closed_and_retains_a_real_guide_destination(client, user_factory):
     viewer = user_factory()
     client.force_login(viewer)
     response = client.get(reverse("management:task-list"))
     html = response.content.decode()
-    guide = next(
-        attrs for tag, attrs in Elements(html).elements if tag == "details" and attrs.get("class") == "journey-guide"
+    dialog = next(
+        attrs for tag, attrs in Elements(html).elements if tag == "dialog" and attrs.get("id") == "page-help"
     )
-    assert "open" not in guide
-    assert "data-guide-key" not in guide
-    assert "Receive, perform and follow work" in html
+    assert "open" not in dialog
+    opener = next(
+        attrs for _, attrs in Elements(html).elements if attrs.get("data-dialog-open") == "page-help"
+    )
+    from urllib.parse import parse_qs, urlsplit
+
+    destination = urlsplit(opener["href"])
+    assert destination.path == reverse("management:help")
+    assert destination.fragment == "work"
+    assert parse_qs(destination.query)["scope_content"] == ["local"]
+    assert opener["aria-haspopup"] == "dialog"
+    assert "Receive, perform and follow work" in html.split('id="page-help"', 1)[1].split("</dialog>", 1)[0]
+    assert 'class="journey-guide"' not in html.split('<main id="content"', 1)[1]
 
 
 @pytest.mark.django_db

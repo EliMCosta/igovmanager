@@ -642,3 +642,27 @@ class ProcessTokenAdapter:
 
 
 register_adapter(ProcessTokenAdapter())
+
+
+class EditorialCorrectionAdapter:
+    source_type = "governance.publicationcorrectionrequest"
+
+    def can_view(self, *, user, task):
+        from governance.models import PublicationCorrectionRequest
+        from governance.services.publication_corrections import can_view_request
+
+        item = (
+            PublicationCorrectionRequest.objects.select_related("publication")
+            .filter(pk=task.source_object_id)
+            .first()
+        )
+        return item is not None and can_view_request(user, item)
+
+    def apply_assignment(self, *, task, assignee, actor, reason=""):
+        raise ValidationError(gettext("Change the responsible person in the correction request."))
+
+    def transition_blocker(self, *, task, target, actor, authorized=False):
+        return gettext("Respond or confirm completion in the editorial correction request.")
+
+
+register_adapter(EditorialCorrectionAdapter())

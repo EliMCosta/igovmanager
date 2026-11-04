@@ -235,6 +235,10 @@ def _generate_registered_export(export: ExportRequest) -> ExportRequest:
     try:
         records = list(resource.records(export.requested_by, export.parameters))
         export.parameters["exported_ids"] = [str(record.pk) for record in records]
+        export.parameters["result_summary"] = {
+            "count": len(records),
+            "generated_at": timezone.now().isoformat(),
+        }
         _encode(
             export,
             list(resource.rows(records)),
@@ -248,6 +252,54 @@ def _generate_registered_export(export: ExportRequest) -> ExportRequest:
         export.save(update_fields=["status", "error", "updated_at"])
         raise
     return export
+
+
+def export_criteria(export):
+    """Describe captured criteria, never reconstruct an old selection from today's database."""
+    from governance.models import RenewalState
+    from governance.services.contracts import CONTRACT_STATUS_TABS
+
+    if not export.parameters.get("criteria_version"):
+        return None
+    filters = export.parameters.get("filters", {})
+    labels = {
+        "q": gettext("Search"),
+        "state": gettext("Term and renewal"),
+        "horizon": gettext("Horizon"),
+        "focus": gettext("Focus"),
+        "status": gettext("Status"),
+    }
+    choices = {
+        "status": dict(CONTRACT_STATUS_TABS),
+        "state": dict(RenewalState.choices),
+        "horizon": {
+            "90": gettext("90 days"),
+            "180": gettext("180 days"),
+            "365": gettext("365 days"),
+            "expired-recent": gettext("Recently expired"),
+            "expired-older": gettext("Expired earlier"),
+        },
+        "focus": {
+            "active": gettext("Active"),
+            "renewals": gettext("Renewals"),
+            "action-required": gettext("Action required"),
+            "critical-action": gettext("Critical action required"),
+        },
+    }
+    result = []
+    for key in ("q", "status", "state", "horizon", "focus"):
+        if key not in filters:
+            continue
+        values = filters[key] if isinstance(filters[key], list) else [filters[key]]
+        result.append(
+            {
+                "label": labels[key],
+                "value": ", ".join(
+                    str(choices.get(key, {}).get(value, value or gettext("All"))) for value in values
+                ),
+            }
+        )
+    return result
 
 
 def _generate_export(export: ExportRequest) -> ExportRequest:
@@ -270,6 +322,10 @@ def _generate_export(export: ExportRequest) -> ExportRequest:
         from governance.services.contract_report import build_contract_report
 
         contracts = list(queryset)
+        export.parameters["result_summary"] = {
+            "count": len(contracts),
+            "generated_at": timezone.now().isoformat(),
+        }
         export.parameters["exported_scope"] = {
             "contract_ids": [str(contract.pk) for contract in contracts],
             "unit_ids": sorted({str(contract.unit_id or "") for contract in contracts}),
@@ -348,7 +404,11 @@ def request_export(*, actor, format, unit_id="", scope=None, filters=None, resou
         )
         return export, _enqueue(export, actor)
     if scope is not None:
-        parameters["filters"] = filter_snapshot(filters, {"q", "state", "horizon", "focus", "status"})
+        from governance.services.contracts import filter_contracts
+
+        _, selection = filter_contracts(Contract.objects.none(), actor, filters or {})
+        parameters["filters"] = selection["effective_filters"]
+    parameters["criteria_version"] = 1
     export = ExportRequest.objects.create(requested_by=actor, format=format, parameters=parameters)
     return export, _enqueue(export, actor)
 

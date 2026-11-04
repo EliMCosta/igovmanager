@@ -13,7 +13,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% include "management/_list_filters.html" %}
-<div data-scroll-region class="panel ui-table-scroll">
+<div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-guiding-document-list-heading">
     <thead>
       <tr>
@@ -29,34 +29,34 @@
       {% for item in page %}{% if item.is_scf_catalog %}
       <tr>
         <td>
-          {% module_link "compliance:catalog-list" %}<a href="{% scope_link %}{% url 'compliance:catalog-list' %}{% endscope_link %}">SCF</a>{% endmodule_link %}<small class="block text-muted">{% translate "SCF catalog" %}</small>
+          {% module_link "compliance:catalog-list" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:catalog-list' %}{% endscope_link %}">SCF</a>{% endmodule_link %}<small class="block text-muted">{% translate "SCF catalog" %}</small>
         </td>
-        <td>{% translate "Framework" %}</td>
-        <td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Type' %}">{% translate "Framework" %}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Current approved revision' %}">
           {% if latest_scf_catalog %}{% module_link "compliance:catalog-detail" %}<a href="{% scope_link %}{% url 'compliance:catalog-detail' latest_scf_catalog.pk %}{% endscope_link %}">SCF {{ latest_scf_catalog.version }}</a>{% endmodule_link %}{% else %}{% translate "No imported version" %}{% endif %}
         </td>
-        <td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Effective status' %}">
           {% if latest_scf_catalog %}<span class="ui-badge ui-tone-success">{% translate "Available" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Not imported" %}</span>{% endif %}
         </td>
-        <td>{% translate "Organizational" %}</td>
-        <td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Scope' %}">{% translate "Organizational" %}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Owner' %}">
           {% if latest_scf_catalog %}{{ latest_scf_catalog.imported_by.get_full_name|default:latest_scf_catalog.imported_by.username }}{% else %}—{% endif %}
         </td>
-        <td>{% translate "Internal" %}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Visibility' %}">{% translate "Internal" %}</td>
       </tr>
       {% else %}
       <tr>
         <td>
-          {% module_link "management:guiding-document-detail" %}<a href="{% scope_link %}{% url 'management:guiding-document-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }}</a>{% endmodule_link %}
+          {% module_link "management:guiding-document-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:guiding-document-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }}</a>{% endmodule_link %}
         </td>
-        <td>{{ item.get_kind_display }}</td>
-        <td>{{ item.current_revision.title|default:_("No revision approved") }}</td>
-        <td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Type' %}">{{ item.get_kind_display }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Current approved revision' %}">{{ item.current_revision.title|default:_("No revision approved") }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Effective status' %}">
           {% if item.current_revision.effective_status == 'EXPIRED' %}<span class="ui-badge ui-tone-warning">{% translate "Expired" %}</span>{% elif item.current_revision %}<span class="ui-badge ui-tone-{{ item.current_revision.state|status_class }}">{{ item.current_revision.get_state_display }}</span>{% else %}—{% endif %}
         </td>
-        <td>{{ item.unit|default:_("Organizational") }}</td>
-        <td>{{ item.owner.get_full_name|default:item.owner.username }}</td>
-        <td>{{ item.get_visibility_display }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Scope' %}">{{ item.unit|default:_("Organizational") }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Owner' %}">{{ item.owner.get_full_name|default:item.owner.username }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Visibility' %}">{{ item.get_visibility_display }}</td>
       </tr>
       {% endif %}{% empty %}
       <tr>

@@ -640,6 +640,7 @@ def prepare_draft(
         if publication.state in {PublicationState.PUBLISHED, PublicationState.WITHDRAWN}:
             publication.reviewer = None
         publication.state = PublicationState.DRAFT
+        editor_changed = publication.updated_by_id != editor.pk
         publication.updated_by = editor
         publication.submitted_by = None
         publication.submitted_at = None
@@ -647,6 +648,10 @@ def prepare_draft(
         publication.withdrawn_at = None
         publication.withdraw_reason = ""
         publication.save()
+        if editor_changed:
+            from governance.services.publication_corrections import sync_confirmation_task
+
+            sync_confirmation_task(publication, editor)
     return publication
 
 

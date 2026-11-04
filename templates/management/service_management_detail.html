@@ -12,6 +12,7 @@
     {% if can_edit %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:service-management-edit' kind record.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endif %}{% if can_list %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:service-management-list' kind %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back") %}</a>{% endif %}
   </div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% if next_action %}{% include "management/_workflow_next_action.html" with steps=next_action.steps %}{% endif %}
 <div class="detail-layout">
   <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
@@ -78,3 +79,5 @@
 </div>
 {% process_cycles record %}
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

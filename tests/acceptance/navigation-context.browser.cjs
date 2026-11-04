@@ -1,5 +1,7 @@
 const fs = require('node:fs');
 const { chromium, firefox, webkit, expect } = require('@playwright/test');
+const AxeBuilder = require('@axe-core/playwright').default;
+const { checkPageHelp } = require('./interface-clarity.browser.cjs');
 const data = JSON.parse(fs.readFileSync(0, 'utf8'));
 let lastPage;
 // Links and redirects carry the analysis scope (scope_unit/scope_mode/scope_content); compare without it.
@@ -18,7 +20,7 @@ const unscoped = href => {
       const page = await context.newPage();
       lastPage = page;
       const errors = [];
-      page.on('pageerror', error => errors.push(error.message));
+      page.on('pageerror', error => errors.push({ message: error.message, path: new URL(page.url()).pathname }));
       page.on('dialog', dialog => dialog.accept());
       await page.route('**/static/**', route => {
         const path = '/app' + new URL(route.request().url()).pathname;
@@ -51,6 +53,7 @@ const unscoped = href => {
       };
       for (const [index, list] of data.lists.entries()) {
         await visit(list);
+        if (index === 0) await checkPageHelp(page);
         // Collections redirect to an explicit analysis scope; compare against the scoped URL.
         const scoped = new URL(page.url());
         const listURL = scoped.pathname + scoped.search;
@@ -100,6 +103,39 @@ const unscoped = href => {
         await expect(page).toHaveURL(url => unscoped(url.href) === form.destination);
         await selected('Cycles');
       }
+      // A long user record stays readable on small screens; sorting retains the query and scope.
+      for (const directoryWidth of (width === 390 ? [320, 390] : [1440])) {
+        await page.setViewportSize({width: directoryWidth, height: 1000});
+        await visit(data.userDirectory);
+        const row = page.locator('main tbody tr').filter({has: page.getByRole('link', {name:data.directoryUser, exact:true})});
+        await expect(row).toHaveCount(1);
+        const record = row.getByRole('link', {name:data.directoryUser, exact:true});
+        await expect(record).toBeVisible();
+        for (const label of ['Staff position', 'Origin', 'Roles', 'Status']) {
+          await expect(row.locator(`[data-label="${label}"]`)).toBeVisible();
+        }
+        if (directoryWidth < 600) {
+          const boxes = [await row.boundingBox(), await record.boundingBox()];
+          expect(boxes[1].y - boxes[0].y).toBeLessThan(45);
+        }
+        const sort = page.locator('main thead').getByRole('link', {name:'User', exact:true});
+        await expect(sort).toBeVisible();
+        const destination = new URL(await sort.getAttribute('href'), data.base);
+        expect(destination.searchParams.get('q')).toBe('Responsive Directory');
+        expect(destination.searchParams.get('scope_unit')).toBe('all');
+        expect(destination.searchParams.has('page')).toBe(false);
+        await Promise.all([page.waitForNavigation(), keyboard(sort)]);
+        expect(new URL(page.url()).searchParams.get('q')).toBe('Responsive Directory');
+        expect(new URL(page.url()).searchParams.get('sort')).toBe('name');
+        if (directoryWidth === 320) {
+          await page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%', 'important'));
+          await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+          const audit = await new AxeBuilder({page}).include('main').withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();
+          expect(audit.violations).toEqual([]);
+          await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+        }
+      }
+      await page.setViewportSize({width, height: 1000});
       // The overview and each resource show the Service management tabs openly.
       for (const [path, current] of data.service.map((path, index) => [path, index ? 'Continual improvement' : 'Overview'])) {
         for (const suffix of ['', `?service=${data.serviceFilter}&q=missing&page=2`]) {
@@ -116,6 +152,7 @@ const unscoped = href => {
         await expect(page.locator(`.management-breadcrumbs a[href="${route.parent}"], .management-breadcrumbs a[href^="${route.parent}?scope_unit="]`)).toBeVisible();
         await page.screenshot({ path: `/screenshots/${name}-${width}-${route.selected}.png`, fullPage: true });
       }
+      let checkedRoadmaps = 0;
       for (const [index, journey] of data.findingJourneys.entries()) {
         await visit(journey.source);
         await expect(page.locator('.module-navigation-desktop, .module-navigation-mobile').getByText('Correct and verify', { exact: true })).toHaveCount(0);
@@ -124,6 +161,15 @@ const unscoped = href => {
         await selected(width < 600 ? journey.mobileSelected : journey.selected);
         await expect(page.locator('#finding-actions')).toBeVisible();
         await expect(page.locator('#finding-verification')).toBeVisible();
+        const roadmap = page.locator('.workflow-roadmap');
+        if (await roadmap.count()) {
+          await keyboard(roadmap.locator(':scope > summary'));
+          const labels = roadmap.locator('.workflow-step-label');
+          expect(await labels.count()).toBeGreaterThan(1);
+          for (const label of await labels.all()) await expect(label).toBeVisible();
+          await keyboard(roadmap.locator(':scope > summary'));
+          checkedRoadmaps++;
+        }
         await expect(page.locator('section').filter({ has: page.locator('#finding-actions') }).getByRole('link', { name: 'Add', exact: true })).toBeVisible();
         await page.screenshot({ path: `/screenshots/${name}-${width}-finding-${index}.png`, fullPage: true });
         const sourceLink = page.locator('.management-breadcrumbs').getByRole('link', { name: journey.sourceLabel, exact: true });
@@ -131,6 +177,7 @@ const unscoped = href => {
         await keyboard(sourceLink);
         await expect(page).toHaveURL(url => unscoped(url.href) === journey.source);
       }
+      expect(checkedRoadmaps).toBeGreaterThan(0);
       for (const [language, board, table, management] of [
         ['en', 'Kanban board', 'Table', 'Management'],
         ['pt-br', 'Quadro Kanban', 'Tabela', 'Gestão'],

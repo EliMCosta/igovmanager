@@ -16,6 +16,7 @@
     {% if can_edit and designing %}<a class="ui-button {% if next_action.analysis %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{% url 'management:bpm-edit' cycle.pk %}#id_analysis_section{% endscope_link %}">{% include "_action_icon.html" with name="search" label=_("Analyze and define outcome") %}</a>{% endif %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-workspace' cycle.process_id %}{% endscope_link %}">{% translate "All cycles" %}</a>
   </div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% translate "Improvement stages" as steps_label %}{% include "management/_workflow_next_action.html" with steps_label=steps_label %}
 <div class="detail-layout">
   <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
@@ -169,3 +170,5 @@
   </div>
 </div>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

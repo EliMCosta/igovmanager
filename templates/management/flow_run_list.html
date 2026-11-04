@@ -10,6 +10,7 @@
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:task-list' %}{% endscope_link %}">{% translate "Tasks" %}</a>
   </div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% if overdue_starts %}
 <section class="panel" role="status">
   <h2 class="text-base">{% translate "Flows that should already have started" %}</h2>
@@ -51,3 +52,5 @@
 </tbody></table></div></section>
 {% include "management/_pagination.html" with page=page_obj %}
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

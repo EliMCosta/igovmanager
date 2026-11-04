@@ -463,8 +463,10 @@ def export_detail(request: HttpRequest, pk) -> HttpResponse:
 
 
 def _export_context(request, export):
+    from django.utils.dateparse import parse_datetime
+
     from governance.services.export_registry import can_export, module_enabled
-    from governance.services.exports import regeneration_scope
+    from governance.services.exports import export_criteria, regeneration_scope
 
     enabled = module_enabled(request, export.resource)
     can_regenerate = enabled and can_export(request.user, export.resource)
@@ -476,6 +478,10 @@ def _export_context(request, export):
             can_regenerate, scope_unavailable = False, True
     return {
         "export": export,
+        "export_criteria": export_criteria(export),
+        "export_generated_at": parse_datetime(
+            export.parameters.get("result_summary", {}).get("generated_at", "")
+        ),
         "can_download": _export_download_available(request, export),
         "can_regenerate": can_regenerate,
         "scope_unavailable": scope_unavailable,

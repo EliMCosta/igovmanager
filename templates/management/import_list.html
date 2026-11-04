@@ -17,7 +17,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% include "management/_list_filters.html" %}
-<div data-scroll-region class="panel ui-table-scroll">
+<div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky" aria-labelledby="management-import-list-heading">
     <thead>
       <tr>
@@ -32,14 +32,14 @@
     <tbody>
       {% for item in page %}
         <tr>
-          <td>{{ item.type }}</td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Type' %}">{{ item.type }}</td>
           <td>
-            {% module_link item.detail_url %}<a href="{% scope_link %}{{ item.detail_url }}{% endscope_link %}">{{ item.original_name }}</a>{% endmodule_link %}
+            {% module_link item.detail_url %}<a class="record-link" href="{% scope_link %}{{ item.detail_url }}{% endscope_link %}">{{ item.original_name }}</a>{% endmodule_link %}
           </td>
-          <td><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.status_label }}</span></td>
-          <td>{{ item.summary }}</td>
-          <td>{{ item.uploaded_by }}</td>
-          <td class="ui-cell-numeric">{{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Status' %}"><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.status_label }}</span></td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Content' %}">{{ item.summary }}</td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Sent by' %}">{{ item.uploaded_by }}</td>
+          <td class="ui-cell-numeric" data-label="{% translate 'Date' %}">{{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
         </tr>
       {% empty %}
         <tr>

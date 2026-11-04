@@ -224,6 +224,24 @@ def test_project_list_health_filter_matches_display(
             assert response.context["page"][0].health == expected
 
 
+def test_portfolio_project_search_has_one_visible_apply_action(ppm, client):
+    actor, project, _, _, _, _ = ppm
+    Project.objects.filter(pk=project.pk).update(status="ACTIVE")
+    client.force_login(actor)
+    response = client.get(reverse("management:project-list"), {"q": project.code, "view": "list"})
+    assert response.status_code == 200
+    assert response.context["filter_form"] is not None
+    assert [record.pk for record in response.context["page"]] == [project.pk]
+    form = response.text.split('class="filter-toolbar mb-4"', 1)[1].split("</form>", 1)[0]
+    search = form.index('class="filter-search"')
+    apply = form.index('class="ui-button ui-button-primary filter-apply"')
+    filters = form.index('class="filter-options"')
+    assert search < apply < filters
+    assert form.count('class="ui-button ui-button-primary filter-apply"') == 1
+    assert 'name="view" value="list"' in form
+    assert 'name="page"' not in form
+
+
 @pytest.mark.parametrize("kind", ["products", "services"])
 def test_project_description_search_respects_portfolio_ownership(
     ppm, client, user_factory, unit, other_unit, kind

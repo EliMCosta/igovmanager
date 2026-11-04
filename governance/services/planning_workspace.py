@@ -1873,6 +1873,19 @@ def monitoring_workspace(period, user, *, mine=False):
 
 
 def planning_form_sections(form):
+    from governance.pdca_models import PlanningImprovementProposal
+
+    if isinstance(form.instance, PlanningImprovementProposal):
+        decision = [form[name] for name in ("disposition", "rationale", "action") if name in form.fields]
+        metadata = [field for field in form if field.name not in {"disposition", "rationale", "action"}]
+        return [
+            {"title": gettext_lazy("Decision and rationale"), "fields": decision, "secondary": False},
+            {
+                "title": gettext_lazy("Links and additional information"),
+                "fields": metadata,
+                "secondary": True,
+            },
+        ]
     optional_names = {
         "services",
         "products",

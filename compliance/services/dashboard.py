@@ -859,6 +859,9 @@ def decision_sources(user) -> list[tuple]:
 
     def row(item, *, reference, title, program, owner, due_date, url, status=None):
         return {
+            "source_type": item._meta.label_lower,
+            "source_object_id": str(item.pk),
+            "source_state": getattr(item, "status", getattr(item, "state", "")),
             "type": str(item._meta.verbose_name),
             "title": title,
             "reference": reference,

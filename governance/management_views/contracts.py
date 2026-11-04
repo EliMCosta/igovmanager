@@ -430,6 +430,17 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             and review.recommendation != "REJECT"
             and review.unrecognized > 0
         )
+    monitoring_attention = _contract_monitoring_attention(request.user, contract, performance_reviews)
+    next_action = contract_next_action(contract, request.user)
+    primary_monitoring = None
+    # Renewal, closure and record-quality steps keep precedence over routine monitoring.
+    if (
+        next_action["action"] == gettext("Monitor obligations, measurements and payments")
+        and monitoring_attention["mine"]
+    ):
+        first = monitoring_attention["mine"][0]
+        next_action.update(action=first["action"], action_url=first["url"], responsible=first["responsible"])
+        primary_monitoring = first
     # Each instrument restates the global value: show what it changed from the previous one.
     previous = None
     for item in instruments_in_value_order(contract.instruments.all()):
@@ -485,7 +496,12 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "historical_performance_reviews": [
                 item for item in performance_reviews if not item.needs_attention
             ],
-            "next_action": contract_next_action(contract, request.user),
+            "next_action": next_action,
+            "monitoring_attention": monitoring_attention,
+            "primary_monitoring": primary_monitoring,
+            "other_monitoring": monitoring_attention["mine"][1:]
+            if primary_monitoring
+            else monitoring_attention["mine"],
             # The decision belongs to its window, until it is recorded.
             "renewal_decision_due": contract.renewal_state in {RenewalState.START, RenewalState.URGENT},
             # The demand for the renewal (or the new procurement) stays open after the decision.
@@ -859,6 +875,54 @@ CONTRACT_WRITE_ROLES = (CapabilityCode.CONTRACTS_INSPECT,)
 
 
 CONTRACT_REVIEW_ROLES = (CapabilityCode.CONTRACTS_INSPECT_REVIEW,)
+
+
+def _contract_monitoring_attention(user, contract, reviews):
+    """Use the same workflow permissions as the monitoring rows, including financial responsibility."""
+    result = {"mine": [], "waiting": []}
+    financial = has_action_capability(
+        user, CapabilityCode.FINANCIAL_EXECUTE, "create", unit_id=str(contract.unit_id)
+    )
+    for review in sorted(
+        reviews, key=lambda row: (row.state != MeasurementState.RETURNED, row.period_end, str(row.pk))
+    ):
+        if not review.needs_attention:
+            continue
+        url = reverse("management:contract-detail", args=[contract.pk]) + "#contract-monitoring"
+        if review.state == MeasurementState.APPROVED:
+            action, responsible, can_act = (
+                gettext("Record recognized obligation"),
+                gettext("Financial operators of this unit"),
+                financial,
+            )
+            if can_act:
+                url = reverse("management:financial-create", args=[contract.pk]) + f"?review={review.pk}"
+        elif review.state == MeasurementState.REVIEW:
+            action, responsible, can_act = (
+                gettext("Review execution monitoring"),
+                person_label(review.reviewer),
+                review.workflow["can_decide"],
+            )
+        else:
+            action = (
+                gettext("Correct returned monitoring record")
+                if review.state == MeasurementState.RETURNED
+                else gettext("Complete execution monitoring")
+            )
+            responsible, can_act = person_label(review.prepared_by), review.workflow["can_edit"]
+            if can_act:
+                url = reverse("management:contract-review-edit", args=[contract.pk, review.pk])
+        result["mine" if can_act else "waiting"].append(
+            {
+                "action": action,
+                "responsible": responsible,
+                "url": url,
+                "period_start": review.period_start,
+                "period_end": review.period_end,
+                "reason": review.return_reason if review.state == MeasurementState.RETURNED else "",
+            }
+        )
+    return result
 
 
 def _attach_contract_review_workflows(user, reviews) -> None:

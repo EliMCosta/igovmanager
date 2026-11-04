@@ -254,6 +254,48 @@ def test_reference_detail_shows_purpose_only_when_it_adds_text(client, actors):
         assert response.context["breadcrumb_ancestors"][0]["label"] == "iGovManager workflows"
 
 
+def test_reference_outline_shows_shared_parent_instruction_once_and_keeps_frozen_content(client, actors, unit):
+    actor = actors[0]
+    client.force_login(actor)
+    sentence = "Validate the source, content and designated reviewer before submission."
+    response = client.get(reverse("management:process-reference-detail", args=["guiding-documents"]))
+    outline = response.content.decode().split('id="reference-steps"', 1)[1].split("</section>", 1)[0]
+    assert outline.count(sentence) == 1
+    assert reverse("management:process-reference-detail", args=["guiding-documents-submit"]) in outline
+    assert reverse("management:process-reference-detail", args=["guiding-documents-submit-1"]) in outline
+    assert sentence in client.get(
+        reverse("management:process-reference-detail", args=["guiding-documents-submit-1"])
+    ).content.decode()
+
+    process, _ = adoption(actor, unit, "guiding-documents")
+    saved = deepcopy(process.reference_snapshot)
+    response = client.get(reverse("management:process-detail", args=[process.pk]))
+    assert response.status_code == 200
+    frozen_outline = response.content.decode().split('id="reference-steps"', 1)[1].split("</section>", 1)[0]
+    assert frozen_outline.count(sentence) == 1
+    process.refresh_from_db()
+    assert process.reference_snapshot == saved
+
+
+def test_outline_does_not_hide_a_similar_instruction_from_a_different_parent(client, actors):
+    from governance.process_reference_views import document_context
+
+    client.force_login(actors[0])
+    request = client.get(reverse("management:process-reference-detail", args=["guiding-documents"])).wsgi_request
+    document = {
+        "outline": [
+            {"key": "activity", "level": "ACTIVITY", "element_id": "A", "description": "Same text"},
+            {"key": "child", "parent": "activity", "level": "TASK", "instructions": "Same text"},
+            {"key": "different", "parent": "other", "level": "TASK", "instructions": "Same text"},
+            {"key": "unique", "parent": "activity", "level": "TASK", "instructions": "Another text"},
+        ]
+    }
+    original = deepcopy(document)
+    steps = document_context(document, request)["reference_document"]["outline"]
+    assert [step["repeats_parent_instruction"] for step in steps] == [False, True, False, False]
+    assert document == original
+
+
 def test_reference_pages_search_download_and_legacy_adoption_redirect(client, actors, unit):
     client.force_login(actors[0])
     url = reverse("management:process-reference-list")

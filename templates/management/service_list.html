@@ -16,7 +16,7 @@
 
 {% include "management/_status_tabs.html" %}
 {% include "management/_list_filters.html" %}
-<div data-scroll-region class="panel ui-table-scroll">
+<div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="management-service-list-heading">
     <thead>
       <tr>
@@ -31,12 +31,12 @@
       {% for service in page %}
       <tr>
         <td>
-          {% module_link "management:service-detail" %}<a href="{% scope_link %}{% url 'management:service-detail' service.pk %}{% endscope_link %}">{{ service.name }}</a>{% endmodule_link %}
+          {% module_link "management:service-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:service-detail' service.pk %}{% endscope_link %}">{{ service.name }}</a>{% endmodule_link %}
         </td>
-        <td>{{ service.get_service_type_display }}</td>
-        <td>{{ service.unit.code }}</td>
-        <td>{{ service.get_criticality_display }}</td>
-        <td>{{ service.get_lifecycle_display }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Type' %}">{{ service.get_service_type_display }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Unit' %}">{{ service.unit.code }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Criticality' %}">{{ service.get_criticality_display }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Lifecycle' %}">{{ service.get_lifecycle_display }}</td>
       </tr>
       {% empty %}
       <tr>
