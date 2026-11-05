@@ -29,10 +29,7 @@ from compliance.models import (
     SCFCatalogRelease,
 )
 from compliance.services.catalog import (
-    confirm_catalog_import,
-    create_catalog_import,
     parse_scf_csv,
-    stage_catalog_import,
 )
 from core.models import (
     AccessRole,
@@ -79,6 +76,7 @@ from governance.models import (
 from integrations.models import ExternalEntityType, ExternalMapping, SyncState, WebhookEvent, WebhookState
 from tests.support.acceptance import GLPI_CONNECTION_NAME as GLPI_CONNECTION_NAME
 from tests.support.acceptance import require_acceptance_mode as require_acceptance_mode
+from tests.support.legacy_scf import confirm_catalog_import, create_catalog_import, stage_catalog_import
 from tests.support.synthetic_data._shared import (
     CURRENT_PLANNING_CODE,
     DATASET_ACTION,
@@ -127,7 +125,7 @@ def _dataset_marker():
 def _domain_content_exists() -> bool:
     checks = (
         SCFCatalogImport.objects.exists,
-        SCFCatalogRelease.objects.exists,
+        lambda: SCFCatalogRelease.objects.filter(is_builtin=False).exists(),
         Service.objects.exists,
         ITProcess.objects.exists,
         Supplier.objects.exists,

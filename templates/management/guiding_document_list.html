@@ -33,14 +33,14 @@
         </td>
         <td class="ui-cell-labelled" data-label="{% translate 'Type' %}">{% translate "Framework" %}</td>
         <td class="ui-cell-labelled" data-label="{% translate 'Current approved revision' %}">
-          {% if latest_scf_catalog %}{% module_link "compliance:catalog-detail" %}<a href="{% scope_link %}{% url 'compliance:catalog-detail' latest_scf_catalog.pk %}{% endscope_link %}">SCF {{ latest_scf_catalog.version }}</a>{% endmodule_link %}{% else %}{% translate "No imported version" %}{% endif %}
+          {% if latest_scf_catalog %}{% module_link "compliance:catalog-detail" %}<a href="{% scope_link %}{% url 'compliance:catalog-detail' latest_scf_catalog.pk %}{% endscope_link %}">{{ latest_scf_catalog }}</a>{% endmodule_link %}{% else %}{% translate "No catalogs found." %}{% endif %}
         </td>
         <td class="ui-cell-labelled" data-label="{% translate 'Effective status' %}">
-          {% if latest_scf_catalog %}<span class="ui-badge ui-tone-success">{% translate "Available" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Not imported" %}</span>{% endif %}
+          {% if latest_scf_catalog %}<span class="ui-badge ui-tone-success">{% translate "Available" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Unavailable" %}</span>{% endif %}
         </td>
         <td class="ui-cell-labelled" data-label="{% translate 'Scope' %}">{% translate "Organizational" %}</td>
         <td class="ui-cell-labelled" data-label="{% translate 'Owner' %}">
-          {% if latest_scf_catalog %}{{ latest_scf_catalog.imported_by.get_full_name|default:latest_scf_catalog.imported_by.username }}{% else %}—{% endif %}
+          {% if latest_scf_catalog.is_builtin %}{% translate "Application distribution" %}{% elif latest_scf_catalog.imported_by_id %}{{ latest_scf_catalog.imported_by.get_full_name|default:latest_scf_catalog.imported_by.username }}{% else %}—{% endif %}
         </td>
         <td class="ui-cell-labelled" data-label="{% translate 'Visibility' %}">{% translate "Internal" %}</td>
       </tr>

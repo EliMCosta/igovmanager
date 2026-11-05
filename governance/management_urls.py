@@ -2872,6 +2872,7 @@ urlpatterns = [
         item="risks",
         local_item="risk-catalogs",
         label=gettext_lazy("SCF catalogs"),
+        list_destination=True,
     ),
     nav_path(
         "management/risks/catalog/<str:kind>/<uuid:pk>/",
@@ -3883,26 +3884,12 @@ urlpatterns = [
         item="imports",
     ),
     nav_path(
-        "operation/imports/scf-catalog/create/",
-        compliance_catalog_views.import_upload,
-        name="scf-import-upload",
-        item="imports",
-        label=gettext_lazy("Import SCF catalog"),
-        label_source="title",
-    ),
-    nav_path(
         "operation/imports/scf-catalog/<uuid:pk>/",
         compliance_catalog_views.import_detail,
         name="scf-import-detail",
         item="imports",
         label=gettext_lazy("SCF catalog import"),
         label_source="batch.original_name",
-    ),
-    nav_path(
-        "operation/imports/scf-catalog/<uuid:pk>/confirm/",
-        compliance_catalog_views.import_confirm,
-        name="scf-import-confirm",
-        item="imports",
     ),
     nav_path(
         "operation/audit/", operations.audit_list, name="audit-list", item="audit", list_destination=True

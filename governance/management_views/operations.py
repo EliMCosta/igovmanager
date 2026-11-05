@@ -31,7 +31,7 @@ from compliance.models import (
     CatalogImportStatus,
     SCFCatalogImport,
 )
-from compliance.permissions import can_import_catalog
+from compliance.permissions import can_view_catalog_imports
 from core.forms import person_label
 from core.jobs import job_type_label, visible_jobs
 from core.list_filters import (
@@ -625,7 +625,7 @@ def _can_view_contract_imports(user) -> bool:
 @navigation_read_required("imports")
 def import_list(request: HttpRequest) -> HttpResponse:
     can_view_contract_imports = _can_view_contract_imports(request.user)
-    can_view_scf_imports = can_import_catalog(request.user)
+    can_view_scf_imports = can_view_catalog_imports(request.user)
 
     query = request.GET.get("q", "").strip()
     import_type = request.GET.get("type", "").strip()
@@ -796,7 +796,6 @@ def import_list(request: HttpRequest) -> HttpResponse:
                 "import",
                 unit_id="",
             ),
-            "can_import_scf": can_view_scf_imports,
             "page": page,
             "query": query,
             "import_type": import_type,

@@ -249,7 +249,6 @@ API_ACTION_REQUIREMENTS = {
     ("governance.api.PlanningIndicatorCommitmentViewSet", "sync_definition"): ("indicators",),
     ("governance.pdca_api.PlanningCommitmentViewSet", "copy_controls"): ("compliance-programs",),
     ("compliance.api.ExternalAuditReportViewSet", "findings"): ("compliance-findings",),
-    ("compliance.api.CatalogImportViewSet", "confirm"): ("compliance-programs",),
 }
 
 # Integration administration and webhooks remain operational independently of menus.

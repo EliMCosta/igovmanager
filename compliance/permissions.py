@@ -219,8 +219,8 @@ def can_handle_finding_action(user, action, *, permission_action: str = "update"
     )
 
 
-def can_import_catalog(user) -> bool:
-    return has_action_capability(user, CapabilityCode.SCF_CATALOG_IMPORT, "import", unit_id="")
+def can_view_catalog_imports(user) -> bool:
+    return has_action_capability(user, CapabilityCode.SCF_CATALOG_IMPORT, "read", unit_id="")
 
 
 def ensure_program_access(

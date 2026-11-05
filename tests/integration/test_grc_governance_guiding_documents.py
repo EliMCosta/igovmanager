@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from compliance.forms import BaselineRequirementForm
-from compliance.models import BaselineRevision, ComplianceProgram
+from compliance.models import BaselineRevision, ComplianceProgram, SCFCatalogRelease
 from compliance.services.programs import add_normative_requirement
 from core.models import AccessRole, Capability, CapabilityCode, Role, RoleAssignment
 from governance.models import (
@@ -445,7 +445,8 @@ def test_guiding_documents_awaiting_my_review_are_one_focus_away(client, unit, u
 @pytest.mark.django_db
 def test_scf_catalog_is_listed_as_a_framework_normative(client, user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
-    release, _ = _catalog(manager, "26")
+    _catalog(manager, "26")
+    release = SCFCatalogRelease.objects.get(is_builtin=True)
     client.force_login(manager)
 
     response = client.get(
@@ -459,7 +460,7 @@ def test_scf_catalog_is_listed_as_a_framework_normative(client, user_factory):
     assert has_control(row, "SCF", tag="a", href=reverse("compliance:catalog-list"))
     assert "Framework" in row
     assert has_control(
-        row, f"SCF {release.version}", tag="a", href=reverse("compliance:catalog-detail", args=[release.pk])
+        row, str(release), tag="a", href=reverse("compliance:catalog-detail", args=[release.pk])
     )
     assert "No guiding document found." not in content
 

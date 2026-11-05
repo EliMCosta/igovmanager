@@ -30,6 +30,7 @@ from tests.support.navigation_ui import _breadcrumbs, _render_management_base, _
 from tests.support.paths import REPO_ROOT as REPO_ROOT
 
 CONTEXTUAL_LISTS = {
+    "management:scf-reference-kind-list": {"kind": "risks"},
     "management:architecture-list": {"kind": "elements"},
     "management:planning-value-list": {"kind": "needs"},
     "management:process-execution-list": {"key": "guiding-documents"},

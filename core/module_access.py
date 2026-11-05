@@ -113,8 +113,6 @@ HTML_EXTRA_REQUIREMENTS = {
     ("management", "task-board-move"): ("tasks",),
     ("management", "project-schedule"): ("tasks",),
     ("management", "import-confirm"): ("contracts-register",),
-    ("management", "scf-import-confirm"): ("compliance-programs",),
-    ("management", "scf-import-upload"): ("compliance",),
     ("management", "scf-import-detail"): ("compliance",),
     ("compliance", "finding-action-evidence-upload"): ("compliance-evidence",),
     ("compliance", "finding-action-evidence-remove"): ("compliance-evidence",),

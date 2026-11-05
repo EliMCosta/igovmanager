@@ -24,7 +24,7 @@ def _stored(assessment):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_assessment_codes_convert_both_ways(catalog_factory, user_factory, unit):
+def test_assessment_codes_convert_both_ways(catalog_factory, user_factory, unit, legacy_catalog_database):
     *_, assessment = running_campaign(catalog_factory, user_factory, unit)
     ControlAssessment.objects.filter(pk=assessment.pk).update(state="SUBMITTED", result="NONCONFORMING")
     latest = MigrationExecutor(connection).loader.graph.leaf_nodes()

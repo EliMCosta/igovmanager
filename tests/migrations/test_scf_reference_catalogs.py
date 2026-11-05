@@ -20,8 +20,8 @@ from governance.services.risks import record_risk_snapshot
 from tests.support.risk_governance import create_risk
 
 
-def fingerprint(model):
-    rows = list(model.objects.order_by("pk").values())
+def fingerprint(model, ids):
+    rows = list(model.objects.filter(pk__in=ids).order_by("pk").values())
     return hashlib.sha256(json.dumps(rows, sort_keys=True, default=str).encode()).hexdigest()
 
 
@@ -48,7 +48,9 @@ def assert_identity_guard(record, operation):
 
 @pytest.mark.parametrize("operation", ["queryset", "sql"])
 @pytest.mark.django_db(transaction=True)
-def test_existing_database_upgrade_protects_catalog_and_link_identifiers(unit, user_factory, operation):
+def test_existing_database_upgrade_protects_catalog_and_link_identifiers(
+    unit, user_factory, operation, legacy_catalog_database
+):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     risk = create_risk(unit, owner)
     latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
@@ -112,7 +114,9 @@ def test_existing_database_upgrade_protects_catalog_and_link_identifiers(unit, u
 
 @pytest.mark.migration
 @pytest.mark.django_db(transaction=True)
-def test_reference_upgrade_preserves_existing_risks_assessments_and_imports(unit, user_factory):
+def test_reference_upgrade_preserves_existing_risks_assessments_and_imports(
+    unit, user_factory, legacy_catalog_database
+):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     risk = create_risk(unit, owner)
     record_risk_snapshot(risk, owner)
@@ -134,7 +138,8 @@ def test_reference_upgrade_preserves_existing_risks_assessments_and_imports(unit
         content_hash="e" * 64,
     )
     models = [GovernanceRisk, GovernanceRiskAssessment, SCFCatalogRelease, SCFDomain, SCFControl]
-    before = [fingerprint(model) for model in models]
+    ids = {model: list(model.objects.values_list("pk", flat=True)) for model in models}
+    before = [fingerprint(model, ids[model]) for model in models]
     audit = verify_chain()
     previous = [
         ("compliance", "0004_controltestrevision_approval_context_procedurereuse"),
@@ -147,7 +152,7 @@ def test_reference_upgrade_preserves_existing_risks_assessments_and_imports(unit
         assert historical.get_model("governance", "GovernanceRisk").objects.filter(pk=risk.pk).exists()
     finally:
         MigrationExecutor(connection).migrate(latest)
-    assert [fingerprint(model) for model in models] == before
+    assert [fingerprint(model, ids[model]) for model in models] == before
     assert SCFRiskCatalogEntry.objects.count() == 65
     assert SCFThreatCatalogEntry.objects.count() == 45
     assert not risk.scf_risks.exists() and not risk.scf_threats.exists()

@@ -122,7 +122,7 @@ def test_seed_is_idempotent_and_published_editions_are_immutable():
 def test_catalog_pages_and_api_work_without_imported_controls(client, user_factory, unit):
     actor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     client.force_login(actor)
-    assert not SCFCatalogRelease.objects.exists()
+    assert not SCFCatalogRelease.objects.filter(is_builtin=False).exists()
     for kind, count in (("risks", 65), ("threats", 45)):
         result = client.get(API + kind + "/")
         assert result.status_code == 200, result.content
@@ -137,7 +137,7 @@ def test_catalog_pages_and_api_work_without_imported_controls(client, user_facto
         assert escape(entry["title"]) in detail.text
         controls = client.get(API + f"{kind}/{entry['id']}/controls/").json()
         assert controls["count"] == 1591
-        assert all(r["control_id"] is None and r["url"] == "" for r in controls["results"])
+        assert all(r["control_id"] and r["url"] for r in controls["results"])
         for rating in RATINGS:
             filtered = client.get(API + f"{kind}/{entry['id']}/controls/", {"likelihood": rating})
             assert filtered.status_code == 200
@@ -276,7 +276,12 @@ def test_links_require_matching_edition_and_control_and_preserve_imported_data(u
         )
         original = SCFControl.objects.values().get(pk=control.pk)
         linked = link_controls([source], entry.edition, request)[0]
-        assert bool(linked["url"]) == (version == "2026.3")
+        assert (
+            linked["control_id"]
+            == SCFControl.objects.get(
+                release__is_builtin=True, release__version=entry.edition.version, code=source["code"]
+            ).pk
+        )
         assert bool(control_references(control)) == (version == "2026.3")
         assert SCFControl.objects.values().get(pk=control.pk) == original
     request.module_availability = ModuleAvailability(["guiding_documents"])

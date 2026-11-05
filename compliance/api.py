@@ -25,7 +25,6 @@ from compliance.models import (
     BaselineRevision,
     BaselineState,
     CampaignStatus,
-    CatalogImportStatus,
     ComplianceFinding,
     ComplianceProgram,
     ComplianceReport,
@@ -62,11 +61,11 @@ from compliance.permissions import (
     can_export_program,
     can_handle_diligence,
     can_handle_finding_action,
-    can_import_catalog,
     can_manage_external_audit,
     can_manage_program,
     can_register_external_report,
     can_review_program,
+    can_view_catalog_imports,
     scoped_assessments,
     scoped_evidence,
     scoped_external_audit_diligences,
@@ -82,7 +81,6 @@ from compliance.serializers import (
     CampaignSerializer,
     CatalogImportSerializer,
     CatalogReleaseSerializer,
-    CatalogUploadSerializer,
     ControlResponsibilitySerializer,
     ControlSerializer,
     ControlTestSerializer,
@@ -111,7 +109,6 @@ from compliance.serializers import (
     ReviewSerializer,
     TestExecutionSerializer,
 )
-from compliance.services.catalog import create_catalog_import
 from compliance.services.dashboard import FindingStatus, with_finding_status
 from compliance.services.diligences import (
     close_diligence,
@@ -1687,38 +1684,5 @@ class CatalogImportViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
-        if not can_import_catalog(request.user):
+        if not can_view_catalog_imports(request.user):
             raise PermissionDenied
-
-    @extend_schema(request={"multipart/form-data": CatalogUploadSerializer})
-    @action(detail=False, methods=["post"], parser_classes=[MultiPartParser, FormParser])
-    def upload(self, request):
-        serializer = CatalogUploadSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        upload = serializer.validated_data["file"]
-        if upload.size > 20 * 1024 * 1024:
-            raise ValidationError({"file": gettext("The CSV exceeds the 20 MiB limit.")})
-        if not upload.name.casefold().endswith(".csv"):
-            raise ValidationError({"file": gettext("Select a CSV file.")})
-        try:
-            batch = create_catalog_import(upload.read(), upload.name, request.user)
-        except DjangoValidationError as exc:
-            _translate_validation(exc)
-        BackgroundJob.enqueue(
-            "compliance.catalog.validate",
-            {"batch_id": str(batch.pk)},
-            unique_key=f"compliance-catalog-validate:{batch.pk}",
-        )
-        return Response(self.get_serializer(batch).data, status=status.HTTP_202_ACCEPTED)
-
-    @action(detail=True, methods=["post"])
-    def confirm(self, request, pk=None):
-        batch = self.get_object()
-        if batch.status != CatalogImportStatus.VALIDATED:
-            raise ValidationError(gettext("Import is not yet validated."))
-        job, _ = BackgroundJob.enqueue(
-            "compliance.catalog.import",
-            {"batch_id": str(batch.pk)},
-            unique_key=f"compliance-catalog-import:{batch.pk}",
-        )
-        return Response({"job_id": str(job.pk)}, status=status.HTTP_202_ACCEPTED)

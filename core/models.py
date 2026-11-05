@@ -274,7 +274,7 @@ class CapabilityCode(models.TextChoices):
         "management.acquisition-catalogs.execute",
         gettext_lazy("Reconcile acquisition classifications"),
     )
-    SCF_CATALOG_IMPORT = "compliance.catalog.import", gettext_lazy("Import SCF catalog")
+    SCF_CATALOG_IMPORT = "compliance.catalog.import", gettext_lazy("SCF import history")
     CONTRACT_IMPORT_VIEW = "operation.contract-imports.view", gettext_lazy("Consult contractual imports")
     CONTRACT_IMPORT_MANAGE = "operation.contract-imports.manage", gettext_lazy("Execute contractual imports")
     JOBS_VIEW = "operation.jobs.view", gettext_lazy("Consult processing queue")
@@ -502,7 +502,9 @@ CAPABILITY_METADATA = {
     ),
     CapabilityCode.SCF_CATALOG_IMPORT: (
         CapabilityCategory.COMPLIANCE,
-        gettext_lazy("Import SCF catalog versions."),
+        gettext_lazy(
+            "Consult historical SCF catalog imports. Catalog updates are shipped with application upgrades."
+        ),
     ),
     CapabilityCode.CONTRACT_IMPORT_VIEW: (
         CapabilityCategory.OPERATION,

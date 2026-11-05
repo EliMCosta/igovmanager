@@ -231,7 +231,7 @@ def _migration_manifest(app_paths):
     for path in files + sorted(p for p in imported if p.is_file()):
         manifest[str(path.relative_to(base))] = hashlib.sha256(path.read_bytes()).hexdigest()
     # Frozen data used by catalog migrations must invalidate cached DB templates too.
-    for path in sorted((base / "compliance" / "reference_data").glob("*/*.json")):
+    for path in sorted((base / "compliance" / "reference_data").glob("*/*.json*")):
         manifest[str(path.relative_to(base))] = hashlib.sha256(path.read_bytes()).hexdigest()
     return manifest
 

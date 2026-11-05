@@ -3,7 +3,7 @@
 {% load i18n %}{% block title %}{{ control.code }}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">SCF {{ control.release.version }} · {{ control.domain.code|record_code }}</span>
+    <span class="page-header-eyebrow">{{ control.release }} · {{ control.domain.code|record_code }}</span>
     <h1>{{ control.code|record_code }} — {{ control.title }}</h1>
     <p class="page-header-description detail-prose">{{ control.description }}</p>
   </div>

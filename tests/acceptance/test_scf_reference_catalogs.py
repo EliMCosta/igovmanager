@@ -7,9 +7,7 @@ from django.urls import reverse
 from django.utils.translation import gettext, override
 
 from compliance.models import (
-    SCFCatalogRelease,
     SCFControl,
-    SCFDomain,
     SCFRiskCatalogEntry,
     SCFThreatCatalogEntry,
 )
@@ -32,23 +30,7 @@ def test_catalog_search_ratings_and_persisted_risk_references(
     reference = SCFRiskCatalogEntry.objects.get(code="R-AC-1")
     threat = SCFThreatCatalogEntry.objects.get(code="NT-1")
     source_control = entry_controls(reference)[0]
-    release = SCFCatalogRelease.objects.create(
-        version="2026.3",
-        source_hash="b" * 64,
-        source_name="browser-fixture.csv",
-        imported_by=owner,
-        summary={},
-    )
-    domain = SCFDomain.objects.create(release=release, code="GOV", name="Governance")
-    control = SCFControl.objects.create(
-        release=release,
-        domain=domain,
-        code=source_control["code"],
-        title=source_control["title"],
-        description="Test imported control",
-        weight=5,
-        content_hash="c" * 64,
-    )
+    control = SCFControl.objects.get(release__is_builtin=True, code=source_control["code"])
     client.force_login(owner)
     artifacts = Path("artifacts/tests/scf-reference-catalogs/browser") / language
     artifacts.mkdir(parents=True, exist_ok=True)

@@ -520,7 +520,7 @@ READ_RULES = {
     + _read(_CODE.PUBLICATIONS_PREPARE, action="update"),
     "pages": _read(_CODE.PAGES_MANAGE, _CODE.PUBLICATIONS_REVIEW, _CODE.AUDIT_VIEW, global_only=True),
     "imports": _read(_CODE.CONTRACT_IMPORT_VIEW, _CODE.CONTRACT_IMPORT_MANAGE, global_only=True)
-    + _read(_CODE.SCF_CATALOG_IMPORT, action="import", global_only=True),
+    + _read(_CODE.SCF_CATALOG_IMPORT, global_only=True),
     "exports": _read(
         _CODE.CONTRACTS_MANAGE,
         _CODE.TASKS_MANAGE,

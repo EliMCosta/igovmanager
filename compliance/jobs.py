@@ -1,22 +1,17 @@
 from __future__ import annotations
 
-from compliance.models import ComplianceReport, SCFCatalogImport
-from compliance.services.catalog import confirm_catalog_import, stage_catalog_import
+from compliance.models import ComplianceReport
 from compliance.services.reports import generate_report
 from compliance.services.workflow import schedule_compliance_work
 from core.jobs import job_handler
 
 
+# Compatibility tombstones drain jobs queued before the upgrade without changing a catalog
+# or its historical import record. New uploads and confirmation routes no longer exist.
 @job_handler("compliance.catalog.validate")
-def validate_catalog(payload: dict) -> dict:
-    batch = stage_catalog_import(SCFCatalogImport.objects.get(pk=payload["batch_id"]))
-    return {"status": batch.status, **batch.summary}
-
-
 @job_handler("compliance.catalog.import")
-def import_catalog(payload: dict) -> dict:
-    release = confirm_catalog_import(SCFCatalogImport.objects.get(pk=payload["batch_id"]))
-    return {"release_id": str(release.pk), **release.summary}
+def retired_catalog_job(payload: dict) -> dict:
+    return {"status": "RETIRED", "batch_id": payload.get("batch_id"), "reason": "builtin-catalog"}
 
 
 @job_handler("compliance.schedule")

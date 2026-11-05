@@ -12,7 +12,6 @@ from django.urls import reverse
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
-from compliance.models import CatalogImportStatus, SCFCatalogImport
 from core.localization import organization_locale
 from core.models import AuditEvent, BackgroundJob, JobStatus
 from core.permissions import unit_tree_scope
@@ -446,31 +445,6 @@ def _operation_specs() -> list[SourceTaskSpec]:
                 },
             )
         )
-    for batch in SCFCatalogImport.objects.filter(status=CatalogImportStatus.VALIDATED).select_related(
-        "uploaded_by"
-    ):
-        specs.append(
-            SourceTaskSpec(
-                source_type="operation",
-                source_object_id=str(batch.pk),
-                responsibility_key="scf-import-confirmation",
-                title=format_lazy(
-                    gettext_lazy("Confirm SCF import: {value0}"), value0=f"{batch.original_name}"
-                ),
-                description=gettext("The catalog has been validated and is awaiting confirmation."),
-                unit_id=None,
-                assignee_id=batch.uploaded_by_id,
-                priority=WorkPriority.HIGH,
-                kind=TaskKind.EXECUTE,
-                origin=TaskOrigin.OPERATION,
-                domain="importacoes",
-                source_url=reverse("management:scf-import-detail", args=[batch.pk]),
-                snapshot={
-                    "access_capability": "compliance.catalog.import",
-                    "participant_ids": [batch.uploaded_by_id],
-                },
-            )
-        )
     return specs
 
 
@@ -494,7 +468,9 @@ def reconcile_operational_tasks() -> dict[str, int]:
     if active_keys:
         stale = stale.exclude(source_key__in=active_keys)
     for source_key in stale.values_list("source_key", flat=True):
-        if source_key and close_source_task(source_key=source_key):
+        retired_scf = bool(source_key and source_key.endswith(":scf-import-confirmation"))
+        reason = gettext("SCF catalogs are now included with application upgrades.") if retired_scf else ""
+        if source_key and close_source_task(source_key=source_key, cancelled=retired_scf, reason=reason):
             result.closed += 1
     return result.as_dict()
 

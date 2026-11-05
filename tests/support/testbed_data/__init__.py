@@ -24,7 +24,6 @@ from django.db import connection, transaction
 from django.utils import timezone, translation
 
 from compliance.models import CatalogImportStatus
-from compliance.services.catalog import confirm_catalog_import, create_catalog_import, stage_catalog_import
 from core.models import (
     AccessRole,
     AssignmentSource,
@@ -50,6 +49,7 @@ from governance.models import (
 )
 from governance.services.imports import confirm_import, stage_csv
 from tests.support.acceptance import _bootstrap_units_and_role_admin, require_acceptance_mode
+from tests.support.legacy_scf import confirm_catalog_import, create_catalog_import, stage_catalog_import
 from tests.support.testbed_data._shared import (
     DATASET_ACTION,
     DATASET_OBJECT_ID,

@@ -42,7 +42,9 @@ test("a guiding document revision is approved by another governance manager and 
   await page.getByLabel("Title").fill(title);
   await page.getByLabel("Summary").fill("Who may access internal systems and how access is reviewed.");
   await page.getByLabel("Issuer").fill("ICT Governance Committee");
-  await (await reveal(page.locator("#id_catalog_release"))).selectOption({ label: "SCF 2026.2" });
+  await (await reveal(page.locator("#id_catalog_release"))).selectOption(
+    await page.locator("#id_catalog_release option").filter({ hasText: "SCF 2026.2" }).first().getAttribute("value")
+  );
   await page.locator("#id_controls").fill("IAC-16");
   await page.locator('[data-control-option][data-control-code="IAC-16"]').click();
   await expect(page.locator('#id_controls_selected input[name="controls"]')).toHaveCount(1);

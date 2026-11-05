@@ -6,7 +6,6 @@ from datetime import timedelta
 
 import pytest
 from django.core.exceptions import ValidationError
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
@@ -15,7 +14,6 @@ from compliance.models import (
     BaselineRequirementSnapshot,
     BaselineRevision,
     BaselineState,
-    CatalogImportStatus,
     ComplianceProgram,
     ComplianceReport,
     ConformityResult,
@@ -26,18 +24,13 @@ from compliance.models import (
     ReportFormat,
     RequirementClass,
     ResponsibilityKind,
-    SCFCatalogImport,
     SCFCatalogRelease,
     SCFControl,
     SCFDomain,
 )
-from compliance.services import catalog as catalog_service
 from compliance.services.catalog import (
     CatalogParseError,
-    confirm_catalog_import,
-    create_catalog_import,
     parse_scf_csv,
-    stage_catalog_import,
 )
 from compliance.services.evidence import create_evidence
 from compliance.services.programs import (
@@ -55,12 +48,14 @@ from compliance.services.workflow import (
     start_campaign,
     submit_assessment,
 )
-from core.models import AuditEvent, BackgroundJob, JobStatus, Notification, Role
-from tests.support.client import refused_post, without_analysis
+from core.models import AuditEvent, Notification, Role
+from tests.support import legacy_scf as catalog_service
+from tests.support.client import refused_post
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 from tests.support.compliance import configured_baseline as configured_baseline
 from tests.support.compliance import synthetic_scf_csv as synthetic_scf_csv
 from tests.support.frontend import Elements
+from tests.support.legacy_scf import confirm_catalog_import, create_catalog_import, stage_catalog_import
 from tests.support.paths import ARTIFACTS
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.procedure_helpers import approve_test as approve_test
@@ -193,7 +188,7 @@ def test_catalog_import_rolls_back_and_confirmation_is_idempotent(user_factory, 
     monkeypatch.setattr(catalog_service, "_bulk_create_catalog", fail_after_insert)
     with pytest.raises(RuntimeError, match="induced"):
         confirm_catalog_import(batch)
-    assert SCFCatalogRelease.objects.count() == 0
+    assert not SCFCatalogRelease.objects.filter(is_builtin=False).exists()
     batch.refresh_from_db()
     assert batch.status == "VALIDATED"
 
@@ -206,77 +201,6 @@ def test_catalog_import_rolls_back_and_confirmation_is_idempotent(user_factory, 
         assert list(control.threat_references.values_list("code", flat=True)) == ["Threat MT-01"]
     assert confirm_catalog_import(batch).pk == release.pk
     assert AuditEvent.objects.filter(action="SCF_CATALOG_IMPORTED").count() == 1
-
-
-@pytest.mark.django_db
-def test_catalog_upload_is_started_from_operation_imports(client, user_factory):
-    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
-    client.force_login(manager)
-
-    response = client.post(
-        reverse("management:scf-import-upload"),
-        {"file": SimpleUploadedFile("scf.csv", synthetic_scf_csv(), content_type="text/csv")},
-    )
-
-    batch = SCFCatalogImport.objects.get()
-    assert response.status_code == 302
-    assert without_analysis(response.url) == reverse("management:scf-import-detail", args=[batch.pk])
-
-
-@pytest.mark.django_db
-def test_catalog_detail_polls_while_confirmation_job_is_queued(client, user_factory):
-    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
-    batch = SCFCatalogImport.objects.create(
-        original_name="scf.csv",
-        source_hash="3" * 64,
-        source_content=b"catalog upload",
-        uploaded_by=manager,
-        status=CatalogImportStatus.VALIDATED,
-    )
-    BackgroundJob.enqueue(
-        "compliance.catalog.import",
-        {"batch_id": str(batch.pk)},
-        unique_key=f"compliance-catalog-import:{batch.pk}",
-    )
-    client.force_login(manager)
-
-    response = client.get(reverse("management:scf-import-detail", args=[batch.pk]))
-
-    assert response.status_code == 200
-    assert b'hx-trigger="every 2s"' in response.content
-    assert b"Import is awaiting execution by the worker." in response.content
-    assert b"Confirm import" not in response.content
-
-
-@pytest.mark.django_db
-def test_catalog_confirmation_retries_a_dead_job(client, user_factory):
-    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
-    batch = SCFCatalogImport.objects.create(
-        original_name="scf.csv",
-        source_hash="4" * 64,
-        source_content=b"catalog upload",
-        uploaded_by=manager,
-        status=CatalogImportStatus.VALIDATED,
-    )
-    job, _ = BackgroundJob.enqueue(
-        "compliance.catalog.import",
-        {"batch_id": str(batch.pk)},
-        unique_key=f"compliance-catalog-import:{batch.pk}",
-    )
-    job.status = JobStatus.DEAD
-    job.attempts = job.max_attempts
-    job.finished_at = timezone.now()
-    job.save(update_fields=["status", "attempts", "finished_at", "updated_at"])
-    client.force_login(manager)
-
-    response = client.post(reverse("management:scf-import-confirm", args=[batch.pk]))
-
-    job.refresh_from_db()
-    assert response.status_code == 302
-    assert without_analysis(response.url) == reverse("management:scf-import-detail", args=[batch.pk])
-    assert job.status == JobStatus.RETRY
-    assert job.attempts == 0
-    assert job.finished_at is None
 
 
 @pytest.mark.django_db

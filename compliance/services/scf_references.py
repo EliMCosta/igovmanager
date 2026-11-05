@@ -97,7 +97,9 @@ def link_controls(rows, edition, request):
         "compliance:control-detail"
     ):
         return rows
-    controls = SCFControl.objects.filter(release__version=edition.version, code__in=[r["code"] for r in rows])
+    controls = SCFControl.objects.filter(
+        release__version=edition.version, code__in=[r["code"] for r in rows]
+    ).order_by("release__is_builtin", "release__created_at", "pk")
     ids = {c.code: c.pk for c in controls}
     return [
         {

@@ -74847,3 +74847,54 @@ msgid "%(count)s reference"
 msgid_plural "%(count)s references"
 msgstr[0] "%(count)s referência"
 msgstr[1] "%(count)s referências"
+
+
+msgid "Built-in catalog"
+msgstr "Catálogo integrado"
+
+
+msgid "Source columns"
+msgstr "Colunas da origem"
+
+
+msgid "Original source values"
+msgstr "Valores originais da fonte"
+
+
+msgid "Preserved import"
+msgstr "Importação preservada"
+
+
+msgid "Built-in editions updated with the application. Previous imports and their links are preserved."
+msgstr "Edições integradas atualizadas com a aplicação. As importações anteriores e seus vínculos são preservados."
+
+
+msgid "Available since"
+msgstr "Disponível desde"
+
+
+msgid "No catalogs found."
+msgstr "Nenhum catálogo encontrado."
+
+
+msgid "Historical import record. SCF catalogs are now included with application upgrades; this import cannot be resumed."
+msgstr "Registro histórico de importação. Os catálogos SCF agora acompanham as atualizações da aplicação; esta importação não pode ser retomada."
+
+
+msgid "No validation summary was recorded."
+msgstr "Não foi registrado um resumo de validação."
+
+
+msgid "SCF catalogs are now included with application upgrades."
+msgstr "Os catálogos SCF agora acompanham as atualizações da aplicação."
+
+
+msgid "SCF import history"
+msgstr "Histórico de importações SCF"
+
+
+msgid "Consult historical SCF catalog imports. Catalog updates are shipped with application upgrades."
+msgstr "Consultar importações históricas do catálogo SCF. As atualizações do catálogo acompanham as atualizações da aplicação."
+
+msgid "Application distribution"
+msgstr "Distribuição da aplicação"

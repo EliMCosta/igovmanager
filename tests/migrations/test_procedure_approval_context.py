@@ -25,7 +25,9 @@ def assert_revision_guards(model, revision, other_test):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_upgrade_and_reverse_preserve_procedure_guards(catalog_factory, user_factory, unit):
+def test_upgrade_and_reverse_preserve_procedure_guards(
+    catalog_factory, user_factory, unit, legacy_catalog_database
+):
     manager, campaign, _ = running_campaign(catalog_factory, user_factory, unit)
     test = campaign.baseline.controls.get().tests.get()
     revision = test.approved_revision

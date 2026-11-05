@@ -1,9 +1,9 @@
 {% extends "management/base.html" %}
 {% load i18n igovmanager %}
-{% load i18n %}{% block title %}SCF {{ release.version }}{% endblock %}{% block content %}
+{% load i18n %}{% block title %}{{ release }}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <h1>SCF {{ release.version }}</h1>
+    <h1>{{ release }}</h1>
     <p class="page-header-description detail-prose">{{ release.summary.controls }} {% translate "controls ·" %} {{ release.summary.domains }} {% translate "domains ·" %} {{ release.summary.external_sources }} {% translate "external sources." %}</p>
   </div>
 </header>

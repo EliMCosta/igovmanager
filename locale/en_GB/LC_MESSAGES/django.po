@@ -139,3 +139,58 @@ msgid "%(count)s reference"
 msgid_plural "%(count)s references"
 msgstr[0] "%(count)s reference"
 msgstr[1] "%(count)s references"
+
+
+msgid "Built-in catalog"
+msgstr "Built-in catalog"
+
+
+msgid "Source columns"
+msgstr "Source columns"
+
+
+msgid "Original source values"
+msgstr "Original source values"
+
+
+msgid "Built-in"
+msgstr "Built-in"
+
+
+msgid "Preserved import"
+msgstr "Preserved import"
+
+
+msgid "Built-in editions updated with the application. Previous imports and their links are preserved."
+msgstr "Built-in editions updated with the application. Previous imports and their links are preserved."
+
+
+msgid "Available since"
+msgstr "Available since"
+
+
+msgid "No catalogs found."
+msgstr "No catalogs found."
+
+
+msgid "Historical import record. SCF catalogs are now included with application upgrades; this import cannot be resumed."
+msgstr "Historical import record. SCF catalogs are now included with application upgrades; this import cannot be resumed."
+
+
+msgid "No validation summary was recorded."
+msgstr "No validation summary was recorded."
+
+
+msgid "SCF catalogs are now included with application upgrades."
+msgstr "SCF catalogs are now included with application upgrades."
+
+
+msgid "SCF import history"
+msgstr "SCF import history"
+
+
+msgid "Consult historical SCF catalog imports. Catalog updates are shipped with application upgrades."
+msgstr "Consult historical SCF catalog imports. Catalog updates are shipped with application upgrades."
+
+msgid "Application distribution"
+msgstr "Application distribution"

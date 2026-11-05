@@ -90,12 +90,16 @@ class ImmutableCatalogModel(ImmutableIdentityModel):
 
 
 class SCFCatalogRelease(ImmutableCatalogModel, TimeStampedUUIDModel):
-    version = models.CharField(max_length=32, unique=True, verbose_name=gettext_lazy("Version"))
+    version = models.CharField(max_length=32, verbose_name=gettext_lazy("Version"))
     source_hash = models.CharField(max_length=64, unique=True, verbose_name=gettext_lazy("Source hash"))
+    is_builtin = models.BooleanField(default=False, verbose_name=gettext_lazy("Built-in catalog"))
+    source_columns = models.JSONField(default=list, blank=True, verbose_name=gettext_lazy("Source columns"))
     source_name = models.CharField(max_length=255, verbose_name=gettext_lazy("Source name"))
     imported_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="scf_catalog_releases",
         verbose_name=gettext_lazy("Imported by"),
     )
@@ -104,10 +108,14 @@ class SCFCatalogRelease(ImmutableCatalogModel, TimeStampedUUIDModel):
     class Meta:
         verbose_name = gettext_lazy("SCF catalog release")
         verbose_name_plural = gettext_lazy("SCF catalog releases")
-        ordering = ["-created_at"]
+        ordering = ["-is_builtin", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["version", "is_builtin"], name="uniq_scf_release_version_origin")
+        ]
 
     def __str__(self) -> str:
-        return f"SCF {self.version}"
+        origin = gettext("Built-in") if self.is_builtin else gettext("Preserved import")
+        return f"SCF {self.version} · {origin}"
 
 
 class SCFDomain(ImmutableCatalogModel, TimeStampedUUIDModel):
@@ -189,6 +197,9 @@ class SCFControl(ImmutableCatalogModel, TimeStampedUUIDModel):
     errata = models.TextField(blank=True, verbose_name=gettext_lazy("Errata"))
     deprecated = models.BooleanField(default=False, verbose_name=gettext_lazy("Deprecated"))
     content_hash = models.CharField(max_length=64, verbose_name=gettext_lazy("Content hash"))
+    source_values = models.JSONField(
+        default=list, blank=True, verbose_name=gettext_lazy("Original source values")
+    )
     source_order = models.PositiveIntegerField(default=0, verbose_name=gettext_lazy("Source order"))
 
     class Meta:

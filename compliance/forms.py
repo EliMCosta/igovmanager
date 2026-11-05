@@ -46,7 +46,6 @@ from compliance.models import (
     TestExecution,
 )
 from compliance.permissions import can_execute_program, can_review_program
-from compliance.services.evidence import MAX_EVIDENCE_SIZE
 from core.forms import label_blank_choice, person_label, picker_label
 from core.models import CapabilityCode, OrganizationUnit
 from core.people import people
@@ -169,23 +168,6 @@ class ComplianceStyledForm(forms.ModelForm):
                     field.label_from_instance = picker_label
                 elif field.queryset.model is OrganizationUnit:
                     field.queryset = field.queryset.filter(Q(active=True) | Q(pk=current_id))
-
-
-class CatalogUploadForm(forms.Form):
-    file = forms.FileField(label=gettext_lazy("SCF CSV file"))
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["file"].widget.attrs.update({"class": "ui-input", "accept": ".csv,text/csv"})
-        self.fields["file"].help_text = gettext("CSV official at UTF-8, with up to 20 MiB.")
-
-    def clean_file(self):
-        upload = self.cleaned_data["file"]
-        if upload.size > MAX_EVIDENCE_SIZE:
-            raise ValidationError(gettext("The CSV exceeds the 20 MiB limit."))
-        if not upload.name.casefold().endswith(".csv"):
-            raise ValidationError(gettext("Select a CSV file."))
-        return upload
 
 
 class ProgramForm(ComplianceStyledForm):

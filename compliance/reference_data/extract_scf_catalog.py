@@ -111,6 +111,9 @@ def main():
     if args.source.resolve() != source.resolve():
         shutil.copyfile(args.source, source)
     files = {"source.xlsx": SOURCE_HASH}
+    controls = args.output / "controls.json.gz"
+    if controls.exists():
+        files[controls.name] = hashlib.sha256(controls.read_bytes()).hexdigest()
     for name, data in (("catalog.json", catalog), ("matrix.json", matrix)):
         content = encode(data)
         (args.output / name).write_bytes(content)

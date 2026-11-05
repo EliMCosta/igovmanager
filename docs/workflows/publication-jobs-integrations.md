@@ -55,7 +55,7 @@ flowchart LR
 
 Validation and application run asynchronously. Failed application rolls a batch back to VALIDATED while its job retries or becomes DEAD. Actors are authorized managers/administrators, web, and worker.
 
-Contract imports move through received, processing, validated, processing, and completed/failed. SCF imports use received, validating, validated, importing, and completed/failed. File size/extension/hash checks precede confirmation and atomic application.
+Contract imports move through received, processing, validated, processing, and completed/failed. File size/extension/hash checks precede confirmation and atomic application. SCF catalogs are bundled with application releases and installed by data migrations. Previous SCF import records remain read-only; upload and confirmation endpoints are removed, and queued legacy SCF jobs drain without changing catalogs or import history.
 
 Exports support CSV, XLSX, PDF, and the interactive HTML report with a one-day TTL and recorded download; a daily job removes the file of an expired export and keeps its record. Jobs progress from pending/retry to running and SUCCEEDED. Failures back off from 30 seconds to one hour; exhausted attempts become DEAD. Each person chooses, per notification category (the key prefix; contract renewal alerts count as contracts), an e-mail per notification, a daily digest, or no e-mail; notifications always stay in the platform, and the drawer lists unread ones first. A digest that fails to send stays queued and its job retries, unless the mail server refuses the address, which marks it failed; digests already sent are not repeated.
 

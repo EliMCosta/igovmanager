@@ -121,7 +121,11 @@ Sources: [governance models](../../governance/models/), [planning](../../governa
 ## Indicators, risks, and compliance
 
 Built-in SCF risk and threat entries belong to an immutable SCFReferenceEdition,
-independent of user-imported SCFCatalogRelease records. GovernanceRisk optionally
+alongside SCFCatalogRelease records. Complete control releases are bundled and
+installed by upgrade migrations; legacy imported releases retain their identities
+and links. Releases with the same version number can coexist by origin (builtin
+or preserved import), and baselines bind to a specific release UUID.
+GovernanceRisk optionally
 links SCFRiskCatalogEntry and SCFThreatCatalogEntry through separate many-to-many
 relations. Source references do not change assessment scores, treatment decisions,
 or the directly linked ProgramControl records. The complete control-rating matrix

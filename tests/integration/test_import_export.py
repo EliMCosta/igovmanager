@@ -414,7 +414,7 @@ def test_operation_import_list_centralizes_contract_and_scf_batches(client, user
     assert reverse("management:import-detail", args=[contract_batch.pk]).encode() in response.content
     assert reverse("management:scf-import-detail", args=[scf_batch.pk]).encode() in response.content
     assert reverse("management:import-upload").encode() in response.content
-    assert reverse("management:scf-import-upload").encode() in response.content
+    assert b"scf-catalog/create/" not in response.content
     combined_queries = [query["sql"] for query in queries if "UNION ALL" in query["sql"]]
     assert combined_queries
     assert all("source_content" not in query for query in combined_queries)
@@ -431,14 +431,14 @@ def test_operation_import_list_centralizes_contract_and_scf_batches(client, user
 
 
 @pytest.mark.django_db
-def test_governance_manager_uses_operation_imports_only_for_scf(client, user_factory):
+def test_governance_manager_can_read_scf_import_history(client, user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     client.force_login(manager)
 
     response = client.get(reverse("management:import-list"))
 
     assert response.status_code == 200
-    assert reverse("management:scf-import-upload").encode() in response.content
+    assert b"scf-catalog/create/" not in response.content
     assert reverse("management:import-upload").encode() not in response.content
     assert b"Operation" in response.content
     assert b"Imports" in response.content

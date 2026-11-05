@@ -49,7 +49,16 @@ from governance.portfolio_serializers import PortfolioReferencesMixin
 class CatalogReleaseSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = SCFCatalogRelease
-        fields = ["id", "version", "source_hash", "source_name", "summary", "created_at"]
+        fields = [
+            "id",
+            "version",
+            "source_hash",
+            "source_name",
+            "is_builtin",
+            "source_columns",
+            "summary",
+            "created_at",
+        ]
 
 
 class DomainSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
@@ -122,6 +131,7 @@ class ControlSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializ
             "errata",
             "deprecated",
             "content_hash",
+            "source_values",
             "citations",
             "erl_codes",
             "risk_codes",
@@ -950,10 +960,6 @@ class CatalogImportSerializer(ProgramArchiveSerializerMixin, serializers.ModelSe
             "created_at",
         ]
         read_only_fields = fields
-
-
-class CatalogUploadSerializer(serializers.Serializer):
-    file = serializers.FileField()
 
 
 @extend_schema_serializer(component_name="ComplianceReviewInput")
