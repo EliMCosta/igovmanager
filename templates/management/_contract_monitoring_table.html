@@ -19,11 +19,11 @@
         {% for item in monitoring_reviews %}
           <tr>
             <td data-label="{% translate "Period" %}">{{ item.get_kind_display }}<span class="block imr-period">{{ item.period_label }}</span></td>
-            <td data-label="{% translate "Prepared by" %}">{{ item.prepared_by.get_full_name|default:item.prepared_by.username }}</td>
+            <td class="ui-cell-labelled" data-label="{% translate "Prepared by" %}">{{ item.prepared_by.get_full_name|default:item.prepared_by.username }}</td>
             <td data-label="{% translate "Gross value" %}" class="ui-cell-numeric">{{ item.gross_amount|money }}</td>
             <td data-label="{% translate "Deduction" %}" class="ui-cell-numeric">{% if item.recommendation == 'REJECT' %}—{% else %}{{ item.calculated_deduction_amount|money }}{% endif %}</td>
             <td data-label="{% translate "Accepted value" %}" class="ui-cell-numeric">{{ item.accepted_amount|money }}</td>
-            <td data-label="{% translate "Recommendation" %}">{{ item.get_recommendation_display }}</td>
+            <td class="ui-cell-labelled" data-label="{% translate "Recommendation" %}">{{ item.get_recommendation_display }}</td>
             <td data-label="{% translate "Weighted targets met" %}" class="ui-cell-numeric">
               {% with attainment=item.attainment_summary %}
                 {% if not attainment.has_measurements %}{% translate "No measurements" %}{% elif attainment.value is not None %}{{ attainment.value }}%{% else %}{% translate "SLA attainment not calculated" %}{% endif %}

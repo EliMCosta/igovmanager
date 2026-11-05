@@ -17,7 +17,7 @@
     </div>
 
     <details class="module-navigation-mobile">
-      <summary>{{ navigation.label }}: {% for link in navigation.primary %}{% if link.mobile_current %}{{ link.label }}{% endif %}{% endfor %}{% for link in navigation.secondary %}{% if link.mobile_current %}{{ link.label }}{% endif %}{% endfor %}
+      <summary>{{ navigation.label }}{% for link in navigation.primary %}{% if link.mobile_current and link.label != navigation.label %}: {{ link.label }}{% endif %}{% endfor %}{% for link in navigation.secondary %}{% if link.mobile_current and link.label != navigation.label %}: {{ link.label }}{% endif %}{% endfor %}
       </summary>
       <nav aria-label="{% blocktranslate with value0=navigation.label %}Navigation for {{ value0 }}{% endblocktranslate %}">
         {% for link in navigation.primary %}

@@ -2934,3 +2934,8 @@ from compliance.review_models import (  # noqa: E402, F401
     FindingDisposition,
     ProcedureReuse,
 )
+from compliance.scf_reference_models import (  # noqa: E402, F401
+    SCFReferenceEdition,
+    SCFRiskCatalogEntry,
+    SCFThreatCatalogEntry,
+)

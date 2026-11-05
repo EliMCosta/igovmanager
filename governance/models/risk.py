@@ -232,6 +232,18 @@ def risk_level(score: int, policy: RiskPolicy | None = None) -> str:
 
 
 class GovernanceRisk(TimeStampedUUIDModel):
+    scf_risks = models.ManyToManyField(
+        "compliance.SCFRiskCatalogEntry",
+        blank=True,
+        related_name="institutional_risks",
+        verbose_name=gettext_lazy("SCF catalog risks"),
+    )
+    scf_threats = models.ManyToManyField(
+        "compliance.SCFThreatCatalogEntry",
+        blank=True,
+        related_name="institutional_risks",
+        verbose_name=gettext_lazy("SCF catalog threats"),
+    )
     products = models.ManyToManyField(
         Product, blank=True, related_name="governancerisks", verbose_name=gettext_lazy("Products")
     )

@@ -74258,3 +74258,111 @@ msgstr "Período de observación (días)"
 
 msgid "Improvement deadline (days)"
 msgstr "Plazo para la mejora (días)"
+
+msgid "SCF catalogs"
+msgstr "Catálogos SCF"
+
+msgid "SCF catalog risks"
+msgstr "Riesgos del catálogo SCF"
+
+msgid "SCF catalog threats"
+msgstr "Amenazas del catálogo SCF"
+
+msgid "SCF catalog risk"
+msgstr "Riesgo del catálogo SCF"
+
+msgid "SCF catalog threat"
+msgstr "Amenaza del catálogo SCF"
+
+msgid "SCF reference edition"
+msgstr "Edición de referencias SCF"
+
+msgid "Risk catalog"
+msgstr "Catálogo de riesgos"
+
+msgid "Threat catalog"
+msgstr "Catálogo de amenazas"
+
+msgid "Edition"
+msgstr "Edición"
+
+msgid "Grouping"
+msgstr "Agrupación"
+
+msgid "Previous code"
+msgstr "Código anterior"
+
+msgid "Catalog hash"
+msgstr "Hash del catálogo"
+
+msgid "Matrix hash"
+msgstr "Hash de la matriz"
+
+msgid "Source materiality"
+msgstr "Materialidad en la fuente"
+
+msgid "Source row"
+msgstr "Fila en la fuente"
+
+msgid "Built-in references"
+msgstr "Referencias integradas"
+
+msgid "Original risk and threat references for institutional risk identification."
+msgstr "Referencias originales de riesgos y amenazas para identificar riesgos institucionales."
+
+msgid "No references found for these filters."
+msgstr "No se encontraron referencias con estos filtros."
+
+msgid "SCF source control ratings"
+msgstr "Clasificaciones de controles en la fuente SCF"
+
+msgid "Source rating"
+msgstr "Clasificación en la fuente"
+
+msgid "No source ratings found."
+msgstr "No se encontraron clasificaciones en la fuente."
+
+msgid "Source details and materiality"
+msgstr "Detalles de la fuente y materialidad"
+
+msgid "These are SCF reference classifications, not institutional probability scores or evidence of control effectiveness."
+msgstr "Las clasificaciones son referencias del SCF. La probabilidad institucional y la eficacia de los controles requieren una evaluación propia."
+
+msgid "Filter source ratings"
+msgstr "Filtrar clasificaciones de la fuente"
+
+msgid "Source references support identification. Assess probability, impact and treatment for the institutional context."
+msgstr "Las referencias apoyan la identificación. Evalúe probabilidad, impacto y tratamiento según el contexto institucional."
+
+msgid "Browse SCF catalogs"
+msgstr "Consultar catálogos SCF"
+
+msgid "Optional source references; they do not change the institutional assessment."
+msgstr "Referencias opcionales de la fuente; no modifican la evaluación institucional."
+
+msgid "SCF risk and threat references"
+msgstr "Referencias SCF de riesgos y amenazas"
+
+msgid "Choose Likely, Possible or Unlikely."
+msgstr "Seleccione Likely, Possible o Unlikely."
+
+msgid "≥ 5% of pre-tax income"
+msgstr "≥ 5% de las ganancias antes de impuestos"
+
+msgid "≥ 0.5% of total assets"
+msgstr "≥ 0,5% de los activos totales"
+
+msgid "≥ 1% of total equity"
+msgstr "≥ 1% del patrimonio neto total"
+
+msgid "≥ 0.5% of total revenue"
+msgstr "≥ 0,5% de los ingresos totales"
+
+msgid "Unknown"
+msgstr "Desconocido"
+
+#, python-format
+msgid "%(count)s reference"
+msgid_plural "%(count)s references"
+msgstr[0] "%(count)s referencia"
+msgstr[1] "%(count)s referencias"

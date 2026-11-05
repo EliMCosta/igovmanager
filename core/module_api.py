@@ -1,6 +1,8 @@
 """Explicit ownership of API resources; actions inherit their resource module."""
 
 API_MODULES = {
+    "governance.scf_catalog_api.SCFRiskCatalogViewSet": ("risks",),
+    "governance.scf_catalog_api.SCFThreatCatalogViewSet": ("risks",),
     "governance.architecture_api.PlanningSolutionAssessmentViewSet": ("planning-cycles",),
     "governance.acquisition_api.ItemViewSet": ("acquisition-items",),
     **{

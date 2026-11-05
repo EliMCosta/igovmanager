@@ -110,6 +110,7 @@ References: [risks](../../governance/services/risks.py), [oversight](../../gover
 As a compliance manager, I want to select controls and normative requirements for a versioned program baseline.
 
 - SCF import requires validation and confirmation; catalog versions preserve imported data.
+- Risk readers browse built-in SCF risk and threat catalogs and their original control ratings, even before controls are imported. Authorized risk editors link versioned references without changing the institutional assessment. New editions ship with application releases and preserve prior references.
 - Baselines combine requirements, direct controls, applicable inheritance, owners, and readiness conditions.
 - Activation freezes composition; changes require a new revision.
 

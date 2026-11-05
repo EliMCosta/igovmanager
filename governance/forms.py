@@ -2858,6 +2858,12 @@ class GovernanceRiskForm(StyledModelForm):
         },
         {"title": gettext_lazy("Scope and responsibility"), "fields": ("unit", "owner")},
         {
+            "title": gettext_lazy("SCF references"),
+            "fields": ("scf_risks", "scf_threats"),
+            "secondary": True,
+            "include": "management/_scf_reference_help.html",
+        },
+        {
             "title": gettext_lazy("Risk assessment"),
             "fields": ("probability", "impact", "residual_probability", "residual_impact"),
             "include": "management/_risk_score_summary.html",
@@ -2924,6 +2930,12 @@ class GovernanceRiskForm(StyledModelForm):
     def __init__(self, *args, actor=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.actor = actor
+        for name in ("scf_risks", "scf_threats"):
+            self.fields[name].queryset = self.fields[name].queryset.select_related("edition")
+            self.fields[name].widget.attrs["data-searchable"] = "true"
+            self.fields[name].help_text = gettext_lazy(
+                "Optional source references; they do not change the institutional assessment."
+            )
         self.fields["response"].help_text = gettext_lazy(
             "Only the risk owner can record acceptance or treatment."
         )
@@ -3065,6 +3077,8 @@ class GovernanceRiskForm(StyledModelForm):
             "title",
             "description",
             "risk_factors",
+            "scf_risks",
+            "scf_threats",
             "observations",
             "external_decision_required",
             "requested_resources",

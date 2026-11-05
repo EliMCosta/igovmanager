@@ -25,3 +25,117 @@ msgstr "Unit of the selected target: %(unit)s. The indicator must use this unit.
 #, python-format
 msgid "Incompatible links removed: %(items)s. Select needs and goals of the chosen solution."
 msgstr "Incompatible links removed: %(items)s. Select needs and goals of the chosen solution."
+
+msgid "SCF catalogs"
+msgstr "SCF catalogs"
+
+msgid "SCF catalog risks"
+msgstr "SCF catalog risks"
+
+msgid "SCF catalog threats"
+msgstr "SCF catalog threats"
+
+msgid "SCF catalog risk"
+msgstr "SCF catalog risk"
+
+msgid "SCF catalog threat"
+msgstr "SCF catalog threat"
+
+msgid "SCF reference edition"
+msgstr "SCF reference edition"
+
+msgid "SCF references"
+msgstr "SCF references"
+
+msgid "Risk catalog"
+msgstr "Risk catalog"
+
+msgid "Threat catalog"
+msgstr "Threat catalog"
+
+msgid "Edition"
+msgstr "Edition"
+
+msgid "Grouping"
+msgstr "Grouping"
+
+msgid "Previous code"
+msgstr "Previous code"
+
+msgid "Catalog hash"
+msgstr "Catalog hash"
+
+msgid "Matrix hash"
+msgstr "Matrix hash"
+
+msgid "Source materiality"
+msgstr "Source materiality"
+
+msgid "Source row"
+msgstr "Source row"
+
+msgid "Built-in references"
+msgstr "Built-in references"
+
+msgid "Original risk and threat references for institutional risk identification."
+msgstr "Original risk and threat references for institutional risk identification."
+
+msgid "Code, title or description"
+msgstr "Code, title or description"
+
+msgid "No references found for these filters."
+msgstr "No references found for these filters."
+
+msgid "SCF source control ratings"
+msgstr "SCF source control ratings"
+
+msgid "Source rating"
+msgstr "Source rating"
+
+msgid "No source ratings found."
+msgstr "No source ratings found."
+
+msgid "Source details and materiality"
+msgstr "Source details and materiality"
+
+msgid "These are SCF reference classifications, not institutional probability scores or evidence of control effectiveness."
+msgstr "These are SCF reference classifications, not institutional probability scores or evidence of control effectiveness."
+
+msgid "Filter source ratings"
+msgstr "Filter source ratings"
+
+msgid "Source references support identification. Assess probability, impact and treatment for the institutional context."
+msgstr "Source references support identification. Assess probability, impact and treatment for the institutional context."
+
+msgid "Browse SCF catalogs"
+msgstr "Browse SCF catalogs"
+
+msgid "Optional source references; they do not change the institutional assessment."
+msgstr "Optional source references; they do not change the institutional assessment."
+
+msgid "SCF risk and threat references"
+msgstr "SCF risk and threat references"
+
+msgid "Choose Likely, Possible or Unlikely."
+msgstr "Choose Likely, Possible or Unlikely."
+
+msgid "≥ 5% of pre-tax income"
+msgstr "≥ 5% of pre-tax income"
+
+msgid "≥ 0.5% of total assets"
+msgstr "≥ 0.5% of total assets"
+
+msgid "≥ 1% of total equity"
+msgstr "≥ 1% of total equity"
+
+msgid "≥ 0.5% of total revenue"
+msgstr "≥ 0.5% of total revenue"
+
+msgid "Unknown"
+msgstr "Unknown"
+
+#, python-format
+msgid "%(count)s reference"
+msgid_plural "%(count)s references"
+msgstr[0] "%(count)s reference"
+msgstr[1] "%(count)s references"

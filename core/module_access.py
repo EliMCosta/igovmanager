@@ -154,6 +154,7 @@ def html_requirements(namespace, name):
         "risk-program": "risks",
         "risk-reports": "risks",
         "risk-policies": "risks",
+        "risk-catalogs": "risks",
     }.get(key, key)
     key = {
         ("compliance", "test-revisions"): "compliance-programs",

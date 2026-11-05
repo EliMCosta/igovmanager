@@ -121,6 +121,7 @@ from governance.process_read_api import (
     ProcessMonitoringViewSet,
     ProcessReferenceViewSet,
 )
+from governance.scf_catalog_api import SCFRiskCatalogViewSet, SCFThreatCatalogViewSet
 from governance.service_management_api import VIEWSETS
 from governance.topology_api import TopologyMatrixViewSet
 
@@ -195,6 +196,8 @@ router.register("operation/pages", InstitutionalPageViewSet, basename="instituti
 router.register("notifications", NotificationViewSet, basename="notification")
 router.register("search", GlobalSearchViewSet, basename="global-search")
 router.register("management/risks/program", RiskProgramViewSet, basename="risk-program")
+router.register("management/risks/catalog/risks", SCFRiskCatalogViewSet, basename="scf-risk-catalog")
+router.register("management/risks/catalog/threats", SCFThreatCatalogViewSet, basename="scf-threat-catalog")
 router.register("management/risks/policies", RiskPolicyViewSet, basename="risk-policy")
 router.register("management/referrals", RiskReferralViewSet, basename="risk-referral")
 router.register("management/grc-reports", GRCReportViewSet, basename="grc-report")

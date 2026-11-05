@@ -495,6 +495,7 @@ READ_RULES = {
     "risk-program": _read(_CODE.GOVERNANCE_MANAGE, _CODE.COMPLIANCE_VIEW, _CODE.COMPLIANCE_ASSURANCE_READ),
     "risk-reports": _read(_CODE.GOVERNANCE_MANAGE, _CODE.COMPLIANCE_VIEW, _CODE.COMPLIANCE_ASSURANCE_READ),
     "risk-policies": _read(_CODE.GOVERNANCE_MANAGE),
+    "risk-catalogs": _read(_CODE.GOVERNANCE_MANAGE, _CODE.COMPLIANCE_VIEW, _CODE.COMPLIANCE_ASSURANCE_READ),
     "indicators": _read(_CODE.INDICATORS_MANAGE, _CODE.INDICATORS_REVIEW),
     "changes": _read(_CODE.CHANGES_MANAGE, _CODE.CHANGES_REVIEW),
     "continuity": _read(_CODE.CONTINUITY_MANAGE, _CODE.CONTINUITY_REVIEW),
@@ -924,6 +925,9 @@ HELP_ANCHORS = {
 }
 
 LOCAL_ITEMS = {
+    "risk-catalogs": NavigationItem(
+        "risk-catalogs", gettext_lazy("SCF catalogs"), "management:scf-reference-list"
+    ),
     "risk-program": NavigationItem(
         "risk-program", gettext_lazy("Organizational program"), "management:risk-program"
     ),
@@ -947,7 +951,7 @@ LOCAL_ITEMS = {
     ),
 }
 
-RISK_TABS = ("risk-program", "risk-reports", "risk-policies")
+RISK_TABS = ("risk-program", "risk-reports", "risk-policies", "risk-catalogs")
 # Tabs the quick navigation lists under their menu entry.
 PALETTE_TABS = {
     "compliance": tuple(key for key, entry in ITEMS.items() if entry.area == "compliance" and not entry.icon),

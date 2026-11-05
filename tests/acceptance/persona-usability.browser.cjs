@@ -1,11 +1,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium, expect } = require('@playwright/test');
+const { chromium, firefox, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
 const {checkPageHelp} = require('./interface-clarity.browser.cjs');
 const data = JSON.parse(fs.readFileSync(0, 'utf8'));
 (async () => {
-  const browser = await chromium.launch();
+  const engine = {chromium, firefox}[process.env.PERSONA_BROWSER || 'chromium'];
+  if (!engine) throw new Error('Unsupported persona browser');
+  const browser = await engine.launch();
   const findings = [];
   const errors = [];
   const create = async actor => {
@@ -44,6 +46,12 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await page.setViewportSize({width:1440,height:1000});
   };
   const submit = async (page,button) => Promise.all([page.waitForNavigation(),button.click()]);
+  const expectGeneratedLabel = async (cell,label) => {
+    await expect(cell).toHaveAttribute('data-label',label);
+    // Firefox serializes attr() itself, while Chromium returns its resolved text.
+    const content = await cell.evaluate(el => getComputedStyle(el,'::before').content);
+    expect([JSON.stringify(label),'attr(data-label)'],label).toContain(content);
+  };
   try {
     if (data.phase === 'export') {
       const page = await create('finance');
@@ -65,6 +73,17 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await submit(editor,editor.getByRole('button',{name:'Solicitar correção da origem',exact:true}));
       const correction = new URL(editor.url()).pathname;
       await capture(editor,'editorial-request');
+      await editor.setViewportSize({width:390,height:1000});
+      const publicationMenu = editor.locator('.module-navigation-mobile');
+      const publicationSummary = publicationMenu.locator('summary');
+      await expect(publicationSummary).toHaveText('Publicações');
+      await publicationSummary.focus();
+      await editor.keyboard.press('Enter');
+      await expect(publicationMenu).toHaveAttribute('open','');
+      await editor.keyboard.press('Enter');
+      await expect(publicationMenu).not.toHaveAttribute('open','');
+      await expect(publicationSummary).toBeFocused();
+      await editor.setViewportSize({width:1440,height:1000});
       const custodian = await create('custodian');
       await custodian.goto(correction);
       await expect(custodian.getByRole('link',{name:'Abrir publicação',exact:true})).toHaveCount(0);
@@ -119,6 +138,28 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await reviewer.goto(data.dashboard);
       await expect(reviewer.getByRole('heading',{name:'Cobertura de avaliações aprovadas',exact:true})).toBeVisible();
       await capture(reviewer,'assessment-coverage');
+      for (const width of [1440,1024,768,390,320]) {
+        await reviewer.setViewportSize({width,height:1000});
+        const workGrid = reviewer.locator('#dashboard-my-evaluations-heading')
+          .locator('xpath=ancestor::div[contains(@class,"grid-cols-1")][1]');
+        const chart = reviewer.locator('#compliance-chart-title').locator('xpath=ancestor::section[1]');
+        expect((await chart.boundingBox()).y - ((await workGrid.boundingBox()).y + (await workGrid.boundingBox()).height),
+          `space between work and coverage at ${width}`).toBeGreaterThanOrEqual(15);
+        if (width < 768) {
+          await expect(reviewer.locator('.module-navigation-mobile summary')).toHaveText('Conformidade: Visão geral');
+          const values = reviewer.locator('table[aria-labelledby="dashboard-rcm-dsr-heading"] tbody tr').first().locator('td[data-label]');
+          expect(await values.count()).toBe(6);
+          const labels = ['Avaliada','Conforme','Parcial','Não conforme','N/A'];
+          for (let index=0; index<labels.length; index++) await expectGeneratedLabel(values.nth(index+1),labels[index]);
+        }
+      }
+      await reviewer.setViewportSize({width:390,height:1000});
+      await reviewer.evaluate(() => document.documentElement.setAttribute('data-theme','dark'));
+      const darkAudit = await new AxeBuilder({page:reviewer})
+        .include('table[aria-labelledby="dashboard-rcm-dsr-heading"]')
+        .withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();
+      expect(darkAudit.violations,'dark compliance result cards').toEqual([]);
+      await reviewer.evaluate(() => document.documentElement.setAttribute('data-theme','light'));
       const inspector = await create('inspector');
       await inspector.goto(data.contract);
       const pending = inspector.locator('.workflow-next-action');
@@ -127,6 +168,26 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(inspector.locator('textarea[name=summary]')).toHaveValue('Acompanhamento mensal');
       await inspector.goto(data.contract);
       await capture(inspector,'contract-next-action');
+      const monitoring = inspector.locator('#contract-monitoring');
+      const monitoringTable = monitoring.locator('.contract-monitoring-table').first();
+      for (const label of ['Preparado por','Recomendação']) {
+        const header = monitoringTable.getByRole('columnheader',{name:label,exact:true});
+        expect(await header.evaluate(el => getComputedStyle(el).overflowWrap),label).toBe('normal');
+      }
+      await inspector.setViewportSize({width:390,height:1000});
+      const monitoringRow = monitoringTable.locator('tbody tr:not(.workflow-note-row)').first();
+      for (const label of ['Preparado por','Recomendação']) {
+        const labelled = monitoringRow.locator(`td[data-label="${label}"]`);
+        await expect(labelled).toHaveCount(1);
+        await expectGeneratedLabel(labelled,label);
+      }
+      const send = monitoringRow.locator('.workflow-action > summary').filter({hasText:'Enviar para revisão'});
+      await send.focus();
+      await inspector.keyboard.press('Enter');
+      await expect(send.locator('..')).toHaveAttribute('open','');
+      await inspector.keyboard.press('Escape');
+      await expect(send.locator('..')).not.toHaveAttribute('open','');
+      await expect(send).toBeFocused();
       const manager = await create('project_manager');
       await manager.goto(data.tasks);
       await expect(manager.locator('main').getByRole('link',{name:'Projetos',exact:true})).toBeVisible();

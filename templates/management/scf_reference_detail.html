@@ -1,0 +1,20 @@
+{% extends "management/base.html" %}{% load i18n igovmanager %}
+{% block title %}{{ entry.code }} — {{ entry.title }}{% endblock %}
+{% block content %}
+<header class="page-header"><div class="page-header-main"><span class="page-header-eyebrow">SCF {{ entry.edition.version }} · <span lang="en">{{ entry.grouping }}</span></span>
+<h1 lang="en">{{ entry.code|record_code }} — {{ entry.title }}</h1>
+<p class="page-header-description detail-prose" lang="en">{{ entry.description }}</p></div></header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_scf_reference_tabs.html" %}
+<details class="panel mb-4"><summary>{% translate "Source details and materiality" %}</summary><dl class="detail-grid mt-3">
+{% if entry.old_code %}<div><dt>{% translate "Previous code" %}</dt><dd lang="en">{{ entry.old_code }}</dd></div>{% endif %}
+{% if entry.nist_function %}<div><dt>{% translate "NIST function" %}</dt><dd lang="en">{{ entry.nist_function }}</dd></div>{% endif %}
+{% for label,value in materiality %}<div><dt>{{ label }}</dt><dd lang="en">{{ value }}</dd></div>{% endfor %}
+<div><dt>{% translate "Source row" %}</dt><dd>{{ entry.source_row }}</dd></div></dl></details>
+<section aria-labelledby="source-ratings-title"><h2 id="source-ratings-title">{% translate "SCF source control ratings" %}</h2>
+<p class="ui-hint">{% translate "These are SCF reference classifications, not institutional probability scores or evidence of control effectiveness." %}</p>
+<form method="get" class="filter-toolbar mb-4" aria-label="{% translate 'Filter source ratings' %}" data-filter-manual>{% scope_fields %}
+<div class="filter-field"><label class="ui-label" for="likelihood">{% translate "Source rating" %}</label><select id="likelihood" name="likelihood" class="ui-select"><option value="">{% translate "All" %}</option>{% for rating in ratings %}<option value="{{ rating }}" lang="en"{% if likelihood == rating %} selected{% endif %}>{{ rating }}</option>{% endfor %}</select></div>{% include "management/_filter_apply.html" %}</form>
+{% include "management/_scf_control_rows.html" %}</section>
+{% include "compliance/_attribution.html" %}
+{% endblock %}{% block local_navigation %}{% endblock %}

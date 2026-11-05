@@ -125,7 +125,29 @@ def control_detail(request: HttpRequest, pk) -> HttpResponse:
         ),
         pk=pk,
     )
-    return render(request, "compliance/control_detail.html", {"control": control})
+    from compliance.services.scf_references import RATINGS, control_references
+    from core.module_access import availability_for_request
+    from core.navigation import can_read_navigation
+
+    references = []
+    likelihood = request.GET.get("scf_likelihood", "")
+    if likelihood not in RATINGS:
+        likelihood = ""
+    if can_read_navigation(request.user, "risks") and availability_for_request(request).route_enabled(
+        "management:scf-reference-list"
+    ):
+        references = control_references(control, likelihood)
+    reference_page = Paginator(references, PAGE_SIZE).get_page(request.GET.get("scf_page"))
+    return render(
+        request,
+        "compliance/control_detail.html",
+        {
+            "control": control,
+            "scf_reference_page": reference_page,
+            "scf_likelihood": likelihood,
+            "scf_ratings": RATINGS,
+        },
+    )
 
 
 @login_required

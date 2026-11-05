@@ -1,0 +1,10 @@
+{% load i18n igovmanager %}
+{% if scf_reference_page.paginator.count or scf_likelihood %}
+<section class="panel" aria-labelledby="control-scf-references"><h2 id="control-scf-references">{% translate "SCF risk and threat references" %}</h2>
+<p class="ui-hint">{% translate "These are SCF reference classifications, not institutional probability scores or evidence of control effectiveness." %}</p>
+<form method="get" class="filter-toolbar mb-4" data-filter-manual aria-label="{% translate 'Filter source ratings' %}">{% scope_fields %}
+<div class="filter-field"><label class="ui-label" for="scf-likelihood">{% translate "Source rating" %}</label><select class="ui-select" id="scf-likelihood" name="scf_likelihood"><option value="">{% translate "All" %}</option>{% for rating in scf_ratings %}<option value="{{ rating }}" lang="en"{% if scf_likelihood == rating %} selected{% endif %}>{{ rating }}</option>{% endfor %}</select></div>{% include "management/_filter_apply.html" %}</form>
+<div class="ui-table-scroll operational-table" data-scroll-region><table class="ui-table ui-table-compact"><caption class="sr-only">{% translate "SCF risk and threat references" %}</caption><thead><tr><th>{% translate "Code" %}</th><th>{% translate "Reference" %}</th><th>{% translate "Source rating" %}</th></tr></thead>
+<tbody>{% for row in scf_reference_page %}<tr><td data-label="{% translate 'Code' %}"><a class="record-link" href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.entry.code|record_code }}</a></td><td data-label="{% translate 'Reference' %}" lang="en">{{ row.entry.title }}</td><td data-label="{% translate 'Source rating' %}" lang="en">{{ row.likelihood }}</td></tr>{% empty %}<tr><td colspan="3">{% translate "No source ratings found." %}</td></tr>{% endfor %}</tbody></table></div>
+{% include "management/_pagination.html" with page=scf_reference_page page_parameter="scf_page" %}
+</section>{% endif %}

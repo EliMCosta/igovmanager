@@ -57,6 +57,7 @@
 </section>
 {% endif %}
 {% include "management/_risk_planning.html" %}
+{% include "management/_risk_scf_references.html" %}
 
 {% if risk.response == 'ACCEPT' and not risk_posture.exposure.acceptance_valid %}
 <div class="ui-alert ui-alert-warning">{% translate "Acceptance of this risk has expired or no longer meets the current policy. Record a new assessment." %}</div>

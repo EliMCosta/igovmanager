@@ -1,6 +1,6 @@
 {% load i18n igovmanager %}
 {% if not in_overview %}<div class="panel-heading"><h2 class="text-base">{% translate "My work" %}</h2>{% module_link "management:task-list" %}<a href="{% scope_link %}{% url 'management:task-list' %}{% endscope_link %}">{% translate "Open my tasks" %}</a>{% endmodule_link %}</div>
-<div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-4">
   <div class="min-w-0 xl:col-span-7">
     <section class="panel h-full">
       <div class="panel-heading">
@@ -126,19 +126,19 @@
               <td data-label="{% translate "Class" %}">
                 {% module_link row.total_url %}<a href="{% scope_link %}{{ row.total_url }}{% endscope_link %}">{{ row.name }}</a>{% endmodule_link %}
               </td>
-              <td data-label="{% translate "Evaluated" %}">
+              <td class="ui-cell-labelled" data-label="{% translate "Evaluated" %}">
                 {% module_link row.evaluated_url %}<a href="{% scope_link %}{{ row.evaluated_url }}{% endscope_link %}" aria-label="{% blocktranslate with value0=row.evaluated value1=row.total value2=row.name %}View {{ value0 }} of {{ value1 }} assessed controls in class {{ value2 }}{% endblocktranslate %}">{{ row.evaluated }} {% translate "of" %} {{ row.total }}</a>{% endmodule_link %}
               </td>
-              <td data-label="{% translate "Compliant" %}">
+              <td class="ui-cell-labelled" data-label="{% translate "Compliant" %}">
                 {% module_link row.result_urls.CONFORMS %}<a href="{% scope_link %}{{ row.result_urls.CONFORMS }}{% endscope_link %}">{{ row.results.CONFORMS|default:0 }}</a>{% endmodule_link %}
               </td>
-              <td data-label="{% translate "Partial" %}">
+              <td class="ui-cell-labelled" data-label="{% translate "Partial" %}">
                 {% module_link row.result_urls.PARTIAL %}<a href="{% scope_link %}{{ row.result_urls.PARTIAL }}{% endscope_link %}">{{ row.results.PARTIAL|default:0 }}</a>{% endmodule_link %}
               </td>
-              <td data-label="{% translate "Not conforming" %}">
+              <td class="ui-cell-labelled" data-label="{% translate "Not conforming" %}">
                 {% module_link row.result_urls.NONCONFORMING %}<a href="{% scope_link %}{{ row.result_urls.NONCONFORMING }}{% endscope_link %}">{{ row.results.NONCONFORMING|default:0 }}</a>{% endmodule_link %}
               </td>
-              <td data-label="{% translate "N/A" %}">
+              <td class="ui-cell-labelled" data-label="{% translate "N/A" %}">
                 {% module_link row.result_urls.NOT_APPLICABLE %}<a href="{% scope_link %}{{ row.result_urls.NOT_APPLICABLE }}{% endscope_link %}">{{ row.results.NOT_APPLICABLE|default:0 }}</a>{% endmodule_link %}
               </td>
             </tr>
@@ -173,19 +173,19 @@
               <td data-label="{% translate "Source" %}">
                 {% module_link row.total_url %}<a href="{% scope_link %}{{ row.total_url }}{% endscope_link %}">{{ row.name }}</a>{% endmodule_link %}
               </td>
-              <td data-label="{% translate "Evaluated" %}">
+              <td class="ui-cell-labelled" data-label="{% translate "Evaluated" %}">
                 {% module_link row.evaluated_url %}<a href="{% scope_link %}{{ row.evaluated_url }}{% endscope_link %}" aria-label="{% blocktranslate with value0=row.evaluated value1=row.total value2=row.name %}View {{ value0 }} of {{ value1 }} assessed controls from source {{ value2 }}{% endblocktranslate %}">{{ row.evaluated }} {% translate "of" %} {{ row.total }}</a>{% endmodule_link %}
               </td>
-              <td data-label="{% translate "Compliant" %}">
+              <td class="ui-cell-labelled" data-label="{% translate "Compliant" %}">
                 {% module_link row.result_urls.CONFORMS %}<a href="{% scope_link %}{{ row.result_urls.CONFORMS }}{% endscope_link %}">{{ row.results.CONFORMS|default:0 }}</a>{% endmodule_link %}
               </td>
-              <td data-label="{% translate "Partial" %}">
+              <td class="ui-cell-labelled" data-label="{% translate "Partial" %}">
                 {% module_link row.result_urls.PARTIAL %}<a href="{% scope_link %}{{ row.result_urls.PARTIAL }}{% endscope_link %}">{{ row.results.PARTIAL|default:0 }}</a>{% endmodule_link %}
               </td>
-              <td data-label="{% translate "Not conforming" %}">
+              <td class="ui-cell-labelled" data-label="{% translate "Not conforming" %}">
                 {% module_link row.result_urls.NONCONFORMING %}<a href="{% scope_link %}{{ row.result_urls.NONCONFORMING }}{% endscope_link %}">{{ row.results.NONCONFORMING|default:0 }}</a>{% endmodule_link %}
               </td>
-              <td data-label="{% translate "N/A" %}">
+              <td class="ui-cell-labelled" data-label="{% translate "N/A" %}">
                 {% module_link row.result_urls.NOT_APPLICABLE %}<a href="{% scope_link %}{{ row.result_urls.NOT_APPLICABLE }}{% endscope_link %}">{{ row.results.NOT_APPLICABLE|default:0 }}</a>{% endmodule_link %}
               </td>
             </tr>

@@ -564,6 +564,8 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
                 "assessments__policy",
                 "assessments__assessed_by",
                 "treatment_actions__task__assignee",
+                "scf_risks__edition",
+                "scf_threats__edition",
             )
             .filter(pk__in=visible_risks(request.user).values("pk"))
         ),

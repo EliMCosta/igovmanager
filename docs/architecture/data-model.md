@@ -120,6 +120,14 @@ Sources: [governance models](../../governance/models/), [planning](../../governa
 
 ## Indicators, risks, and compliance
 
+Built-in SCF risk and threat entries belong to an immutable SCFReferenceEdition,
+independent of user-imported SCFCatalogRelease records. GovernanceRisk optionally
+links SCFRiskCatalogEntry and SCFThreatCatalogEntry through separate many-to-many
+relations. Source references do not change assessment scores, treatment decisions,
+or the directly linked ProgramControl records. The complete control-rating matrix
+is a hashed, edition-specific JSON asset, resolved by exact version and control code.
+See [source data and reproduction](../../compliance/reference_data/README.md).
+
 ```mermaid
 erDiagram
     PerformanceIndicator ||--o{ IndicatorMeasurement : measures

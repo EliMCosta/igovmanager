@@ -5481,6 +5481,11 @@ a.panel:focus-visible {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* When the full table fits, preserve whole words in headers and values. If it
+   needs more room, its existing scroll region contains the overflow. */
+@container main-content (min-width: 1101px) {
+  .contract-monitoring-table :is(th, td:not([colspan])) { overflow-wrap: normal; }
+}
 
 .management-content:has(#contract-monitoring) :is(.ui-cell-numeric, .metric-currency, .metric-date, .contract-date) {
   overflow-wrap: normal;

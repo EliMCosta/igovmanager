@@ -3089,7 +3089,13 @@ class RiskPolicyViewSet(viewsets.ModelViewSet):
 
 class GovernanceRiskViewSet(ScopedModelViewSet):
     queryset = GovernanceRisk.objects.select_related("unit", "owner", "category").prefetch_related(
-        "services", "processes", "contracts", "program_controls__control", "assessments"
+        "services",
+        "processes",
+        "contracts",
+        "program_controls__control",
+        "assessments",
+        "scf_risks",
+        "scf_threats",
     )
     serializer_class = GovernanceRiskSerializer
     write_roles = (CapabilityCode.GOVERNANCE_MANAGE,)

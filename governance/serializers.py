@@ -11,7 +11,7 @@ from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import exceptions, serializers
 
-from compliance.models import ProgramControl
+from compliance.models import ProgramControl, SCFRiskCatalogEntry, SCFThreatCatalogEntry
 from core.models import (
     CONFIGURATION_CAPABILITIES,
     AccessRole,
@@ -2134,6 +2134,12 @@ class GovernanceRiskAssessmentInputSerializer(serializers.Serializer):
 
 
 class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedModelSerializer):
+    scf_risk_ids = serializers.PrimaryKeyRelatedField(
+        source="scf_risks", queryset=SCFRiskCatalogEntry.objects.all(), many=True, required=False
+    )
+    scf_threat_ids = serializers.PrimaryKeyRelatedField(
+        source="scf_threats", queryset=SCFThreatCatalogEntry.objects.all(), many=True, required=False
+    )
     inherent_score = serializers.IntegerField(read_only=True)
     residual_score = serializers.IntegerField(read_only=True)
     inherent_level = serializers.CharField(read_only=True)
@@ -2259,6 +2265,8 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
             "contracts",
             "program_controls",
             "program_control_ids",
+            "scf_risk_ids",
+            "scf_threat_ids",
             "accepted_until",
             "rationale",
             "policy_version",
