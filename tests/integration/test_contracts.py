@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import Mock, patch
@@ -275,8 +276,7 @@ def test_contract_term_state_in_list_detail_and_export(
     assert "<th>Em renovação</th>" not in response.content.decode()
     detail = client.get(reverse("management:contract-detail", args=[contract.pk]))
     assert detail.status_code == 200
-    assert "<span>Prazo e renovação</span>" in detail.content.decode()
-    assert f">{label}</strong>" in detail.content.decode()
+    assert f"<dt>Prazo e renovação</dt><dd>{label}</dd>" in detail.text
     with organization_locale(language="pt-br"):
         export = ExportRequest.objects.create(requested_by=actor, format="CSV")
     generate_export(export)
@@ -852,12 +852,13 @@ def test_new_contract_page_links_its_gaps_and_closes_in_a_dialog(client, contrac
         reverse("management:assignment-create", args=[contract.pk]),
     }
     assert 'aria-label="Add instrument"' in html
-    dialog = html[html.index('<dialog class="ui-dialog" id="contract-close-dialog"') :]
-    dialog = dialog[: dialog.index("</dialog>")]
+    match = re.search(r'<dialog\b[^>]*id="contract-close-dialog"[^>]*>(.*?)</dialog>', html, re.S)
+    assert match is not None
+    dialog = match[1]
     # The only target is implied, and the warnings sit where the closing is confirmed.
     assert '<input type="hidden" name="target" value="CLOSED">' in dialog and 'type="radio"' not in dialog
-    assert "#contract-obligations" in dialog
-    assert html.count("#contract-obligations") == 1  # not expired: no warning outside the dialog
+    assert "Before closing:" in dialog and "#contract-obligations" in dialog
+    assert "Before closing:" not in html[: match.start()] + html[match.end() :]
 
 
 @pytest.mark.django_db

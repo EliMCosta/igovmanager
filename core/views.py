@@ -251,24 +251,19 @@ def _api_error(request: HttpRequest, status: int, detail: str) -> HttpResponse |
 
 def _forbidden_context(request: HttpRequest, exception=None) -> dict:
     """Use an explicit denial kind; translated messages cannot identify the failed rule."""
-    import re
-
-    from django.urls import NoReverseMatch, reverse
-
     reason = str(exception) if exception else ""
     kind = getattr(exception, "denied_kind", "access")
+    operation = {
+        "management:contract-edit": gettext("Edit contract"),
+        "management:user-list": gettext("Manage users"),
+        "management:finance-entry-create": gettext("Record an expense without a contract"),
+    }.get(getattr(request.resolver_match, "view_name", ""), "")
     if kind == "access" and "/suppliers/assessments/" in request.path:
         kind = "role"
-    related_url = ""
-    if match := re.search(r"/manage/portfolio/contracts/([0-9a-f-]{36})/", request.path):
-        try:
-            related_url = reverse("management:contract-detail", args=[match.group(1)])
-        except NoReverseMatch:
-            related_url = ""
-    return {"reason": reason, "denied_kind": kind, "related_url": related_url}
+    return {"reason": reason, "denied_kind": kind, "denied_operation": operation}
 
 
-def error_403(request: HttpRequest, exception=None) -> HttpResponse:
+def error_403(request: HttpRequest, exception=None, *, related_record_url=None) -> HttpResponse:
     from core.module_access import ModuleDisabled
 
     if response := _api_error(
@@ -279,6 +274,7 @@ def error_403(request: HttpRequest, exception=None) -> HttpResponse:
         return render(request, "management/module_disabled.html", {"message": str(exception)}, status=403)
     context = _forbidden_context(request, exception)
     if request.path.startswith("/manage/") and request.user.is_authenticated:
+        context["related_url"] = related_record_url(request) if related_record_url else ""
         return render(request, "management/forbidden.html", context, status=403)
     return render(request, "403.html", context, status=403)
 

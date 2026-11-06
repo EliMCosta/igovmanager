@@ -310,6 +310,7 @@ def start(
     subject=None,
     responsibilities=None,
     target_date=None,
+    expected_deployment_id=None,
 ):
     """A person (or an API client) starts the process at one of its start events without a trigger, whose
     form, when it has one, makes the variables the values of its task template's active fields, typed (a
@@ -324,6 +325,11 @@ def start(
     deployment, blocker = _deployment(process, is_test)
     if blocker:
         raise ValidationError(blocker)
+    if expected_deployment_id is not None and deployment.pk != expected_deployment_id:
+        raise ValidationError(
+            _("The process deployment changed. Review the current version before starting."),
+            code="deployment_changed",
+        )
     responsibilities = _check_responsibilities(responsibilities, deployment)
     project = parent = None
     events = deployment.triggers.filter(kind=Starts.EVENT, element_id=element_id)

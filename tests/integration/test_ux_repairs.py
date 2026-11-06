@@ -104,7 +104,8 @@ def test_monitoring_context_survives_forms_and_failed_submission(client, plannin
     assert response.status_code == 200
     plan_path = f"/plans/{revision.plan_id}/"
     assert plan_path in response.context["back_url"]
-    assert "Required updates are still pending" in without_analysis_html(response.content.decode())
+    assert response.context["monitoring_pending_count"] > 0
+    assert 'id="monitoring-missing"' in response.text and "Items pending submission" in response.text
     pdca = client.get(
         reverse("management:planning-pdca", args=[revision.pk]),
         {"period": period.pk},
@@ -303,8 +304,8 @@ def test_plan_waiting_for_a_decision_names_the_person_not_the_login(client, plan
     body = without_analysis_html(
         client.get(url, {"tab": "plan", "section": "approvals", "revision": revision.pk}).content.decode()
     )
-    assert "Waiting for Alice Recorder." in body
-    assert f"Waiting {approver.username}." not in body
+    assert "Awaiting decision of Alice Recorder" in body
+    assert f"Awaiting decision of {approver.username}" not in body
 
 
 @pytest.mark.django_db

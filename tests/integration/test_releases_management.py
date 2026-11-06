@@ -1186,7 +1186,7 @@ def test_stage_readiness_shows_the_planning_gate_execution_will_run(release_setu
     response = client.get(reverse("management:release-record", args=["stages", s["stage"].pk]))
     gate = response.context["planning_gate"]
     assert gate and not response.context["readiness"]["ready"]
-    assert 'disabled aria-describedby="planning-gate"' in response.content.decode()
+    assert 'disabled aria-describedby="stage-readiness"' in response.content.decode()
     with pytest.raises(ValidationError) as refused:
         start_execution(actor=s["actor"], stage=s["stage"])
     assert refused.value.messages == [str(issue) for issue in gate["issues"]]
@@ -1304,6 +1304,10 @@ def test_draft_next_action_lists_approval_blockers(release_setup, client):
     assert (
         gettext("Plan at least one stage before you approve.") in response.context["next_action"]["pending"]
     )
+    cancel = reverse("management:release-action", args=["releases", empty.pk, "cancel"])
+    response = client.post(cancel, {"notes": "Cancelled before approval."}, follow=True)
+    assert response.context["object"].state == Release.State.CANCELLED
+    assert gettext("Ready for approval") not in response.content.decode()
 
     s["executor"].enabled = False
     s["executor"].save()

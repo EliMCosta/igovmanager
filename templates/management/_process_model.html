@@ -2,10 +2,6 @@
 <section id="model" class="panel mb-4" aria-labelledby="model-title">
   <div class="panel-heading">
     <h2 id="model-title">{% translate "Model" %}</h2>
-    {% if steps_model.can_edit %}<div class="flex flex-wrap gap-2">
-      {% if not steps_model.problems and not steps_model.grouping %}{% module_link "management:process-steps" hide %}<form method="post" action="{% scope_link %}{% url 'management:process-steps' process.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="operation" value="open"><button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="edit" label=_("Edit steps") %}</button></form>{% endmodule_link %}{% endif %}
-      {% with revision=steps_model.draft|default:steps_model.shown %}{% if revision %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-model' revision.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open in modeler") %}</a>{% endif %}{% endwith %}
-    </div>{% endif %}
   </div>
   {% if steps_model.shown %}
   <p class="text-muted mb-4">{% if steps_model.draft %}{% blocktranslate with version=steps_model.draft.semver|record_code %}Draft {{ version }}, not in force yet.{% endblocktranslate %}{% else %}{% blocktranslate with version=steps_model.shown.semver|record_code %}Version {{ version }}, in force.{% endblocktranslate %}{% endif %}</p>
@@ -19,4 +15,8 @@
   {% else %}
   <p>{% translate "No model yet." %}{% if steps_model.can_edit and not steps_model.grouping %} {% translate "Choose Edit steps to say who does what, in which order." %}{% endif %}</p>
   {% endif %}
+    {% if steps_model.can_edit %}<details class="mt-4"><summary>{% translate "Model editing" %}</summary><div class="flex flex-wrap gap-2 mt-3">
+      {% if not steps_model.problems and not steps_model.grouping %}{% module_link "management:process-steps" hide %}<form method="post" action="{% scope_link %}{% url 'management:process-steps' process.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="operation" value="open"><button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="edit" label=_("Edit steps") %}</button></form>{% endmodule_link %}{% endif %}
+      {% with revision=steps_model.draft|default:steps_model.shown %}{% if revision %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-model' revision.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open in modeler") %}</a>{% endif %}{% endwith %}
+    </div></details>{% endif %}
 </section>

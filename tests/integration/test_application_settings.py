@@ -277,10 +277,20 @@ def test_scoped_role_assignment_web_audit_serializes_unit(client, unit, user_fac
     admin = user_factory(role=Role.ADMIN, unit=None)
     target = user_factory(role=None)
     client.force_login(admin)
+    url = reverse("management:role-assignment-create")
+    assignment_data = {"user": target.pk, "role": Role.VIEWER}
+    assert client.post(url, assignment_data).context["form"].errors["scope"]
+    assert client.post(url, {**assignment_data, "scope": "UNIT"}).context["form"].errors["unit"]
+    assert (
+        client.post(url, {**assignment_data, "scope": "GLOBAL", "unit": str(unit.pk)})
+        .context["form"]
+        .errors["scope"]
+    )
+    assert not RoleAssignment.objects.filter(user=target).exists()
 
     created = client.post(
-        reverse("management:role-assignment-create"),
-        {"user": target.pk, "role": Role.VIEWER, "unit": str(unit.pk)},
+        url,
+        {**assignment_data, "scope": "UNIT", "unit": str(unit.pk)},
     )
 
     assert created.status_code == 302
@@ -317,7 +327,8 @@ def test_add_assignment_from_user_page_preselects_that_user(client, user_factory
     assert f"{reverse('management:role-assignment-create')}?user={target.pk}" in detail
     form = client.get(reverse("management:role-assignment-create"), {"user": target.pk}).context["form"]
     assert str(form["user"].value()) == str(target.pk)
-    assert not form.fields["unit"].help_text
+    assert form.fields["scope"].required
+    assert not form["scope"].value()
 
 
 @pytest.mark.django_db
@@ -580,7 +591,7 @@ def test_role_assignment_api_rolls_back_when_semantic_audit_fails(client, unit, 
         with pytest.raises(RuntimeError, match="audit unavailable"):
             client.post(
                 "/api/v1/settings/assignments/",
-                {"user": target.pk, "role": Role.VIEWER, "unit": str(unit.pk)},
+                {"user": target.pk, "role": Role.VIEWER, "scope": "UNIT", "unit": str(unit.pk)},
                 content_type="application/json",
             )
 

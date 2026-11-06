@@ -19,9 +19,23 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<div class="ui-alert ui-alert-info">
-  {% if period.state == 'APPROVED' %}{% translate "This period contains approved results." %}{% else %}{% translate "Updates of this period are provisional. Official results remain those of the last approved period." %}{% endif %}
-</div>
+<section class="panel mb-4" aria-labelledby="monitoring-period-summary">
+  <h2 id="monitoring-period-summary">{% translate "Period summary" %}</h2>
+  <dl class="detail-grid">
+    <div><dt>{% translate "Period" %}</dt><dd>{{ period.period_start|date:"SHORT_DATE_FORMAT" }} – {{ period.period_end|date:"SHORT_DATE_FORMAT" }}</dd></div>
+    <div><dt>{% translate "Status" %}</dt><dd>{{ period.state_label }}</dd></div>
+    <div><dt>{% if period.state == 'APPROVED' %}{% translate "Approved results" %}{% else %}{% translate "Recorded updates" %}{% endif %}</dt><dd>{{ monitoring_recorded_count }}</dd></div>
+    {% if monitoring_pending and period.state == 'OPEN' or monitoring_pending and period.state == 'RETURNED' %}
+    <div><dt>{% translate "Required updates pending" %}</dt><dd><a href="#monitoring-missing">{{ monitoring_pending_count }} · {% translate "See pending updates" %}</a></dd></div>
+    {% endif %}
+  </dl>
+  {% if period.state == 'APPROVED' %}
+    <p>{% translate "This period contains approved results." %}</p>
+  {% else %}
+    <p>{% translate "Updates of this period are provisional. Official results remain those of the last approved period." %}</p>
+    {% if previous_period %}{% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' previous_period.pk %}{% endscope_link %}">{% translate "Last approved period" %} · {{ previous_period.period_end|date:"SHORT_DATE_FORMAT" }}</a>{% endmodule_link %}{% endif %}
+  {% endif %}
+</section>
 <p>
   {% module_link "management:planning-pdca" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-pdca' period.plan_revision_id %}?period={{ period.pk }}&{{ monitoring_query }}{% endscope_link %}">{% translate "Evaluations, PDCA analysis and improvements" %}</a>{% endmodule_link %}
 </p>
@@ -35,12 +49,12 @@
 <section class="panel mb-4">
   <div class="panel-heading">
     <h2>{{ group.title }}</h2>
-    <span>{% if group.required %}{% translate "Required before submission" %}{% else %}{% translate "Additional update" %}{% endif %}</span>
+    <span>{% if period.state == 'APPROVED' %}{% translate "Approved results" %}{% elif period.state == 'REVIEW' %}{% translate "Awaiting decision" %}{% elif group.required %}{% translate "Required before submission" %}{% else %}{% translate "Additional update" %}{% endif %}</span>
   </div>
 {% if group.can_carry_over %}{% module_link "management:planning-monitoring-carry-over" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-monitoring-carry-over' period.pk %}?{{ monitoring_query }}{% endscope_link %}" class="mb-4">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary" type="submit" data-confirm="{% translate "Record 'no change' for every pending action you can update, repeating its last approved status and progress?" %}">{% include "_action_icon.html" with name="undo" label=_("Carry over unchanged actions") %}</button> <span class="ui-hint">{% translate "Repeats the last approved status and progress of each pending action you can update. Edit any that changed." %}</span></form>{% endmodule_link %}{% endif %}
 {% for row in group.rows %}
-<article class="version-row">
-  <div class="flex justify-between gap-4">
+<article class="version-row" id="monitoring-{{ group.kind }}-{{ row.item.pk }}">
+  <div class="flex flex-wrap justify-between gap-2">
     <strong>{% if group.kind == 'indicator' %}{{ row.item.definition_snapshot.code|record_code }} — {{ row.item.definition_snapshot.name }}{% else %}{{ row.title }}{% endif %}</strong>{% if row.ledger %}<span class="text-sm">{% blocktranslate with committed=row.ledger.committed|money settled=row.ledger.settled|money paid=row.ledger.paid|money %}Ledger: {{ committed }} committed, {{ settled }} recognized, {{ paid }} paid{% endblocktranslate %}</span>{% endif %}{% if row.editable %}{% module_link row.url hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{{ row.url }}{% endscope_link %}" data-action-touch-label>{% action_icon "edit" %}<span data-action-label>{% if row.update %}{% translate "Edit update" %}{% else %}{% translate "Update" %}{% endif %}</span></a>{% endmodule_link %}{% endif %}
   </div>
   {% if group.kind != 'budget' and not row.editable and period.state == 'OPEN' or group.kind != 'budget' and not row.editable and period.state == 'RETURNED' %}
@@ -48,14 +62,27 @@
   {% endif %}
 <p class="text-sm mt-2">{% translate "Responsible:" %} {{ row.owner.get_full_name|default:row.owner }}{% if row.owner.pk == request.user.pk %} · {% translate "Assigned to you" %}{% endif %}
 </p>
+{% if group.kind == 'indicator' %}
+<dl class="detail-grid mt-2">
+  <div><dt>{% translate "Target" %}</dt><dd>{{ row.item.target_value|localized_number }} {{ row.item.definition_snapshot.unit_of_measure.display_label }}</dd></div>
+  <div><dt>{% translate "Measurement" %}</dt><dd>
+    {% if row.update %}{{ row.update.measurement.actual_value|localized_number }} {{ row.item.definition_snapshot.unit_of_measure.display_label }}
+    <span class="ui-badge {% if period.state == 'APPROVED' %}ui-tone-success{% else %}ui-tone-warning{% endif %}">{% if period.state == 'APPROVED' %}{% translate "Approved" %}{% else %}{% translate "Provisional" %}{% endif %}</span>
+    {% elif row.exempt_reason %}{{ row.exempt_reason }}{% else %}{% translate "Update pending." %}{% endif %}
+  </dd></div>
+  <div><dt>{% translate "Last approved result" %}</dt><dd>{% if row.official %}{{ row.official.measurement.actual_value|localized_number }} {{ row.item.definition_snapshot.unit_of_measure.display_label }}{% else %}—{% endif %}</dd></div>
+  {% if row.update %}<div><dt>{% translate "Progress" %}</dt><dd>{% include "management/_key_result.html" with kr=row.kr %}</dd></div>{% endif %}
+</dl>
+{% endif %}
 {% if row.update %}
-<p class="mt-2">{% if period.state != 'APPROVED' %}<span class="ui-badge ui-tone-warning">{% translate "Provisional" %}</span> {% endif %}
-  {% if group.kind == 'indicator' %}{% translate "Measurement:" %} {{ row.update.measurement.actual_value|localized_number }} {% translate "· target" %} {{ row.item.target_value|localized_number }} · {% include "management/_key_result.html" with kr=row.kr %}{% elif group.kind == 'budget' %}{% translate "Committed" %} {{ row.update.committed_amount|money }} {% translate "· executed" %} {{ row.update.executed_amount|money }}{% elif group.kind == 'risk' %}{{ row.update.get_status_display }} {% translate "· P" %}{{ row.update.probability }} {% translate "× I" %}{{ row.update.impact }}{% else %}{{ row.update.get_status_display }} · {{ row.update.progress_percent }}%{% if group.kind == 'personnel' %} · {% translate "People reached:" %} {{ row.update.people_reached }}{% endif %}{% if group.kind == 'objective' and row.update.computed_progress_percent != None %} · {% translate "calculated from key results" %} {{ row.update.computed_progress_percent }}%{% endif %}{% endif %}
-</p>
+{% if group.kind != 'indicator' %}<p class="mt-2">{% if period.state == 'APPROVED' %}<span class="ui-badge ui-tone-success">{% translate "Approved" %}</span>{% else %}<span class="ui-badge ui-tone-warning">{% translate "Provisional" %}</span>{% endif %}
+  {% if group.kind == 'budget' %}{% translate "Committed" %} {{ row.update.committed_amount|money }} {% translate "· executed" %} {{ row.update.executed_amount|money }}{% elif group.kind == 'risk' %}{{ row.update.get_status_display }} {% translate "· P" %}{{ row.update.probability }} {% translate "× I" %}{{ row.update.impact }}{% else %}{{ row.update.get_status_display }} · {{ row.update.progress_percent }}%{% if group.kind == 'personnel' %} · {% translate "People reached:" %} {{ row.update.people_reached }}{% endif %}{% if group.kind == 'objective' and row.update.computed_progress_percent != None %} · {% translate "calculated from key results" %} {{ row.update.computed_progress_percent }}%{% endif %}{% endif %}
+</p>{% endif %}
 {% if row.update.deviation_reason %}
 <p class="text-sm">{{ row.update.deviation_reason }}</p>
 {% endif %}
 <p>{{ row.update.narrative }}</p>
+{% elif group.kind == 'indicator' %}
 {% elif row.exempt_reason %}
 <p class="text-muted mt-2">{% translate "Waived this period:" %} {{ row.exempt_reason }}.</p>
 {% elif group.kind == 'budget' %}
@@ -63,11 +90,11 @@
 {% else %}
 <p class="text-warning mt-2">{% translate "Update pending." %}</p>
 {% endif %}
-{% if row.official %}
+{% if group.kind != 'indicator' and row.official %}
 <p class="text-sm">
-  <strong>{% translate "Last approved result:" %}</strong> {% if group.kind == 'indicator' %}{{ row.official.measurement.actual_value|localized_number }}{% elif group.kind == 'budget' %}{% translate "Executed" %} {{ row.official.executed_amount|money }}{% elif group.kind == 'risk' %}{{ row.official.get_status_display }} {% translate "· P" %}{{ row.official.probability }} {% translate "× I" %}{{ row.official.impact }}{% else %}{{ row.official.get_status_display }} · {{ row.official.progress_percent }}%{% endif %}
+  <strong>{% translate "Last approved result:" %}</strong> {% if group.kind == 'budget' %}{% translate "Executed" %} {{ row.official.executed_amount|money }}{% elif group.kind == 'risk' %}{{ row.official.get_status_display }} {% translate "· P" %}{{ row.official.probability }} {% translate "× I" %}{{ row.official.impact }}{% else %}{{ row.official.get_status_display }} · {{ row.official.progress_percent }}%{% endif %}
 </p>
-{% elif group.kind != 'budget' %}
+{% elif group.kind != 'budget' and group.kind != 'indicator' %}
 <p class="text-sm">{% translate "No approved results." %}</p>
 {% endif %}
 {% for evidence in row.delivery_evidence %}{% if evidence.actual_cost != None %}
@@ -151,7 +178,17 @@
 <p>{% translate "Returned for corrections. Review the decision below before resubmitting." %}</p>
 {% endif %}
 {% if monitoring_pending %}
-<p>{% translate "Required updates are still pending. Complete them before submitting the period." %}</p>
+<div id="monitoring-missing" tabindex="-1">
+  <h3>{% translate "Items pending submission" %} ({{ monitoring_pending_count }})</h3>
+  <ul class="mb-3">
+    {% for group in monitoring_groups %}{% if group.required %}
+      {% for row in group.rows %}{% if not row.update and not row.exempt_reason %}
+      <li><a href="#monitoring-{{ group.kind }}-{{ row.item.pk }}">{{ row.title }}</a> · {{ row.owner|person_label }}</li>
+      {% endif %}{% endfor %}
+    {% endif %}{% endfor %}
+  </ul>
+  {% if mine %}<a href="{% scope_link %}{% querystring mine=None %}#monitoring-missing{% endscope_link %}">{% translate "Show all pending updates" %}</a>{% endif %}
+</div>
 {% endif %}
 {% if missing_analyses %}
 <div class="ui-alert ui-alert-warning" role="status" data-missing-analyses>

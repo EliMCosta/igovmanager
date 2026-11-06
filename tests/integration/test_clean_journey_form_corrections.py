@@ -31,7 +31,7 @@ def test_edit_assignment_keeps_user_and_refuses_missing_user(client, unit, user_
     url = reverse("management:role-assignment-edit", args=[assignment.pk])
     form = client.get(url, {"user": admin.pk}).context["form"]
     assert form["user"].value() == reader.pk
-    data = form_data(form) | {"unit": str(unit.pk)}
+    data = form_data(form) | {"scope": "UNIT", "unit": str(unit.pk)}
     assert client.post(url, data | {"user": ""}).context["form"].errors["user"]
     assignment.refresh_from_db()
     assert assignment.unit_id is None

@@ -1,5 +1,6 @@
 {% load i18n igovmanager %}
 {% if status_filter_choices %}
+{% if status_combinable %}<details class="filter-field"><summary>{% translate "Combine statuses" %}</summary>{% endif %}
 <div class="filter-field">
   <label class="ui-label" for="list-filter-status-tab">{% translate "Status" %}</label>
   <input type="hidden" name="{{ status_filter_parameter }}" value="">
@@ -7,4 +8,5 @@
     {% for value, label in status_filter_choices %}<option value="{{ value }}"{% if value in status_filter_values %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
 </div>
+{% if status_combinable %}</details>{% endif %}
 {% endif %}

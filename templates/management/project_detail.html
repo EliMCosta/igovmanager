@@ -5,7 +5,7 @@
 {% block content %}
 {% include "management/_project_heading.html" %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-{% include "management/_project_schedule_summary.html" %}
+{% if detailed and not project.scrum_visible %}{% include "management/_project_schedule_summary.html" with hide_forecast=True %}{% else %}{% include "management/_project_schedule_summary.html" %}{% endif %}
 {% if detailed %}{% include "management/_project_tabs.html" %}{% endif %}
 {% include "management/_coverage_request.html" %}
 
@@ -41,6 +41,32 @@
   </article>
 </div>
 </div>
+
+{% if detailed %}
+<section class="panel mb-4" aria-labelledby="project-next-delivery">
+  <h2 id="project-next-delivery">{% if project.scrum_visible %}{% translate "Current sprint" %}{% else %}{% translate "Next delivery" %}{% endif %}</h2>
+  {% if project.scrum_visible %}
+    {% if active_sprint %}
+      <p>{% module_link "management:project-scrum-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' active_sprint.pk %}{% endscope_link %}">{{ active_sprint.title }}</a>{% endmodule_link %} · {% translate "Ends" %} {{ active_sprint.end_date|date:"SHORT_DATE_FORMAT" }}</p>
+      {% include "management/_project_sprint_progress.html" with progress=sprint_progress %}
+    {% else %}<p>{% translate "No sprint in progress." %}</p>{% endif %}
+    <p>{% blocktranslate count count=blocked_tasks %}{{ count }} blocked item in your scope{% plural %}{{ count }} blocked items in your scope{% endblocktranslate %}{% if first_blocked_task %} · {% module_link first_blocked_task.url %}<a href="{% scope_link %}{{ first_blocked_task.url }}{% endscope_link %}">{{ first_blocked_task.title }}</a>{% endmodule_link %}{% endif %}</p>
+    {% module_link "management:project-workspace" hide %}
+    {% if active_sprint and project.kanban_enabled %}
+    <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:project-workspace' project.pk 'kanban' %}{% endscope_link %}">{% translate "Open task board" %}</a>
+    {% else %}
+    <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:project-workspace' project.pk 'sprints' %}{% endscope_link %}">{% translate "Open sprints" %}</a>
+    {% endif %}
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-workspace' project.pk 'backlog' %}{% endscope_link %}">{% translate "Open backlog" %}</a>
+    {% endmodule_link %}
+  {% else %}
+    <p>{% if project.status == 'COMPLETED' %}{% translate "Last forecast (historical)" %}{% else %}{% translate "Forecast finish" %}{% endif %} · {{ project.forecast_finish|date:"SHORT_DATE_FORMAT"|default:"—" }}</p>
+    {% if next_delivery %}<p>{% module_link next_delivery.url %}<a class="record-link" href="{% scope_link %}{{ next_delivery.url }}{% endscope_link %}">{{ next_delivery.title }}</a>{% endmodule_link %} · {{ next_delivery.end_date|date:"SHORT_DATE_FORMAT" }}</p>{% else %}<p>{% translate "No scheduled delivery in your scope." %}</p>{% endif %}
+    <p>{% blocktranslate count count=overdue_tasks %}{{ count }} late task in your scope{% plural %}{{ count }} late tasks in your scope{% endblocktranslate %}</p>
+    {% if project.gantt_enabled %}{% module_link "management:project-workspace" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-workspace' project.pk 'gantt' %}{% endscope_link %}">{% translate "Open schedule" %}</a>{% endmodule_link %}{% endif %}
+  {% endif %}
+</section>
+{% endif %}
 
 {% if not detailed %}
   <div class="ui-alert ui-alert-info">{% translate "This is the summary of your unit portfolio. Team, description and tasks are restricted to authorized members and managers." %}</div>

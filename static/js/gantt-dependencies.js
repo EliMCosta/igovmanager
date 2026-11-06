@@ -30,7 +30,13 @@
     return `${d} L ${x} ${y}`;
   }
   function dependencyLabel(dep, title) {
-    return interpolate(gettext("%(value0)s → %(value1)s · %(value2)s · %(value3)s"), {value0: title(dep.predecessor), value1: title(dep.successor), value2: dep.dependency_type || "FS", value3: interpolate(ngettext("%(value0)s working day", "%(value0)s working days", Math.abs(dep.lag || 0)), {value0: dep.lag || 0}, true)}, true);
+    const types = {
+      FS: gettext("Finish to start"),
+      SS: gettext("Start to start"),
+      FF: gettext("Finish to finish"),
+      SF: gettext("Start to finish"),
+    };
+    return interpolate(gettext("%(value0)s → %(value1)s · %(value2)s · %(value3)s"), {value0: title(dep.predecessor), value1: title(dep.successor), value2: types[dep.dependency_type || "FS"], value3: interpolate(ngettext("%(value0)s working day", "%(value0)s working days", Math.abs(dep.lag || 0)), {value0: dep.lag || 0}, true)}, true);
   }
   function textAlternative(chart, dependencies, title, provisional) {
     const root = chart.$svg.closest('.project-timeline') || chart.$svg.parentElement.parentElement;

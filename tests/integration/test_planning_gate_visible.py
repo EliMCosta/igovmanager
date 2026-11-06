@@ -140,7 +140,7 @@ def test_approved_change_shows_the_gate_and_disables_completion(client, release_
     detail = reverse("management:change-detail", args=[change.pk])
 
     html = client.get(detail).content.decode()
-    assert GATE in html and "No IT plan coverage for this change" in html
+    assert GATE in html and "Completion waits for authorized planning coverage." in html
     assert BLOCKED in html
 
     plan_source_execution(change)

@@ -1,0 +1,9 @@
+{% extends "management/form.html" %}
+{% load i18n igovmanager %}
+{% block form_heading_context %}
+<section class="panel mt-3" aria-labelledby="contract-origin-title">
+  <h2 id="contract-origin-title">{% translate "Procurement origin" %}</h2>
+  <p><strong>{{ origin_lot.procurement.title }}</strong> · {% translate "Lot" %} {{ origin_lot.number|record_code }} · {{ origin_lot.title }}</p>
+  <p>{% translate "The contract subject, unit, year and available source document are prefilled. Saving returns to the award when the new contract is eligible." %}</p>
+</section>
+{% endblock %}

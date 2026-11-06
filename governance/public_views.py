@@ -142,6 +142,12 @@ def resource_list(request: HttpRequest, resource_type: str, title: str, descript
             "public/resource_list.html",
             {"resource_type": resource_type, "title": title, "description": description},
         )
+    empty_plan_catalog = resource_type == PublicationResource.PLAN and not snapshots.exists()
+    if resource_type == PublicationResource.SERVICE and request.GET.get("sort") == "-title":
+        sort = "-title"
+        snapshots = snapshots.order_by("-title", "pk")
+    else:
+        sort = "title"
     snapshots, truncated = _search_snapshots(snapshots, query)
     page = Paginator(snapshots, 12).get_page(request.GET.get("page"))
     return _cache_response(
@@ -155,6 +161,8 @@ def resource_list(request: HttpRequest, resource_type: str, title: str, descript
                 "snapshots": page,
                 "page": page,
                 "resource_type": resource_type,
+                "empty_plan_catalog": empty_plan_catalog,
+                "sort": sort,
                 "title": title,
                 "description": description,
                 "query": query,

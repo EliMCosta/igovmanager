@@ -57,8 +57,17 @@
   <ul class="mb-0">{% for issue in authorization_issues %}<li>{{ issue }}</li>{% endfor %}</ul>
 </div>
 {% endif %}
-{% if next_action %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}
-{% include "management/_planning_gate.html" %}
+{% if next_action %}
+  {% if planning_gate and change.status == 'APPROVED' %}{% include "management/_workflow_next_action.html" with steps=workflow_steps hide_pending=True %}
+  {% else %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}
+{% endif %}
+{% if planning_gate %}
+<section class="panel mb-4" id="planning-gate" aria-labelledby="change-coverage-title">
+  <h2 id="change-coverage-title">{% translate "Planning coverage for completion" %}</h2>
+  {% if change.status == 'APPROVED' %}<p>{% translate "Completion waits for authorized planning coverage." %}</p>{% endif %}
+  {% include "management/_planning_resolution.html" %}
+</section>
+{% endif %}
 
 <div class="detail-layout">
   <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">

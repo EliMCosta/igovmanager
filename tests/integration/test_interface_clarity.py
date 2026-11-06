@@ -130,8 +130,12 @@ def test_contract_has_one_primary_action_without_losing_other_priorities(
     assert "Financial operators of this unit" in leading
     financial_url = reverse("management:financial-create", args=[contract.pk])
     assert not any(urlsplit(a.get("href", "")).path == financial_url for a in DisclosureParser(leading).links)
-    roadmap = next(d for d in DisclosureParser(html).disclosures if d.get("class") == "workflow-roadmap")
-    assert "open" not in roadmap
+    roadmaps = [d for d in DisclosureParser(html).disclosures if d.get("class") == "workflow-roadmap"]
+    if complete:
+        [roadmap] = roadmaps
+        assert "open" not in roadmap
+    else:
+        assert not roadmaps and 'id="contract-setup-title"' in leading
     if primary:
         action_body = leading.split('id="workflow-next-action"', 1)[1].split(
             '<details class="workflow-roadmap"', 1

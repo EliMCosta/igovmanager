@@ -813,6 +813,12 @@ def card_move(request, pk, task_pk):
             justification=request.POST.get("justification", ""),
             before=request.POST.get("before") or None,
         )
+        label = gettext("%(task)s moved to %(status)s.") % {
+            "task": changed.display_title,
+            "status": changed.get_status_display(),
+        }
+        if not json_response:
+            messages.success(request, label)
         for warning in getattr(changed, "transition_warnings", []):
             messages.warning(request, warning)
     except PermissionDenied as exc:
@@ -829,7 +835,7 @@ def card_move(request, pk, task_pk):
     query = request.GET.urlencode()
     url = workspace_url(project, "kanban") + (f"?{query}" if query else "")
     if json_response:
-        return JsonResponse({"url": url})
+        return JsonResponse({"url": url, "message": label})
     return redirect(url)
 
 

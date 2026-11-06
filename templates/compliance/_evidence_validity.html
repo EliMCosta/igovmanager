@@ -1,0 +1,7 @@
+{% load i18n %}
+<span class="ui-badge ui-tone-success">{% translate "Attached" %}</span>
+<span class="text-sm{% if item.expired %} text-danger{% endif %}">
+  {% if item.expired %}{% translate "Expired on" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}
+  {% elif item.valid_until %}{% translate "Valid until" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}
+  {% else %}{% translate "No expiry" %}{% endif %}
+</span>

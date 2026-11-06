@@ -49,6 +49,7 @@ from compliance.permissions import (
     can_review_program,
 )
 from compliance.services.procedures import test_snapshot
+from core.audit import digest
 from core.issues import Issue
 from core.localization import localized_choice_label, localized_date
 from core.models import (
@@ -648,7 +649,9 @@ def assessment_submission_issues(assessment: ControlAssessment) -> list[str]:
     if assessment.test_runs.filter(result=TestResult.FAIL).exists() and not assessment.risks.exists():
         issues.append(
             Issue(
-                gettext("There is test with failure. Link one or more existing or new risks before submitting."),
+                gettext(
+                    "There is test with failure. Link one or more existing or new risks before submitting."
+                ),
                 anchor="assessment-conclusion",
             )
         )
@@ -795,9 +798,59 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
     return assessment
 
 
+ASSESSMENT_RETURN_SECTIONS = {
+    "conclusion": gettext_lazy("Conclusion and risks"),
+    "tests": gettext_lazy("Test results"),
+    "evidence": gettext_lazy("Evidence"),
+}
+
+
+def _assessment_section_digests(assessment):
+    return {
+        "conclusion": digest(
+            [
+                assessment.result,
+                assessment.actual_maturity,
+                assessment.justification,
+                list(assessment.risks.order_by("pk").values_list("pk", flat=True)),
+            ]
+        ),
+        "tests": digest(list(assessment.test_runs.order_by("pk").values_list("pk", "result", "notes"))),
+        "evidence": digest(
+            list(assessment.evidence.order_by("pk").values_list("pk", "sha256", "valid_until"))
+        ),
+    }
+
+
+def assessment_return_context(assessment):
+    if not assessment.review_notes:
+        return None
+    returned = (
+        AuditEvent.objects.filter(
+            object_type=assessment._meta.label_lower,
+            object_id=str(assessment.pk),
+            action="WORKFLOW_RETURN",
+        )
+        .order_by("-id")
+        .values_list("metadata", flat=True)
+        .first()
+        or {}
+    )
+    before = returned.get("sections")
+    current = _assessment_section_digests(assessment) if before else {}
+    return {
+        "section": returned.get("section"),
+        "has_comparison": bool(before),
+        "sections": [
+            {"key": key, "label": label, "changed": before and before.get(key) != current[key]}
+            for key, label in ASSESSMENT_RETURN_SECTIONS.items()
+        ],
+    }
+
+
 @program_write("assessment")
 @transaction.atomic
-def return_assessment(assessment: ControlAssessment, actor, notes: str) -> ControlAssessment:
+def return_assessment(assessment: ControlAssessment, actor, notes: str, *, section="") -> ControlAssessment:
     assessment = (
         ControlAssessment.objects.select_for_update(of=("self", "campaign"))
         .select_related("campaign__program", "executor", "reviewer", "program_control__control")
@@ -826,11 +879,18 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
         raise ValidationError(gettext("You may not review assessments in this scope."))
     if not notes.strip():
         raise ValidationError(gettext("Provide a reason for returning this item."))
+    if section and section not in ASSESSMENT_RETURN_SECTIONS:
+        raise ValidationError(gettext("Select a valid assessment section."))
     assessment.state = AssessmentState.RETURNED
     assessment.review_notes = notes
     assessment.save(update_fields=["state", "review_notes", "updated_at"])
     # submit_assessment clears review_notes; the trail keeps every return for the review history.
-    record_transition(assessment, actor, "RETURN", metadata={"notes": notes})
+    record_transition(
+        assessment,
+        actor,
+        "RETURN",
+        metadata={"notes": notes, "section": section, "sections": _assessment_section_digests(assessment)},
+    )
     settle_notifications(f"compliance-submitted:{assessment.pk}:")
     settle_requests(request_subject(assessment))
     _reconcile_review_pool(assessment)

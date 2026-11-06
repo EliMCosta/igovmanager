@@ -73,7 +73,10 @@ async function fields(values, scope) {
     else await field.fill(String(value));
   }
 }
-async function file(name,text,scope) {await (scope||page).locator(`[name="${name}"]`).setInputFiles({name:'ssdp-evidence.txt',mimeType:'text/plain',buffer:Buffer.from(text)});}
+async function file(name,text,scope=page) {
+  if (name==='evidence-file') await scope.locator('[name="evidence-source"][value="file"]').check();
+  await scope.locator(`[name="${name}"]`).setInputFiles({name:'ssdp-evidence.txt',mimeType:'text/plain',buffer:Buffer.from(text)});
+}
 async function saveBrowserExport(locator, destination) {
   if(engine!=='webkit') {
     const event=page.waitForEvent('download');await locator.click();
@@ -177,13 +180,15 @@ async function ssdp() {
       await button('Submit evaluation').click();
       await as('carla');
       await page.reload();
+      await page.getByText('Return for correction', { exact: true }).click();
       const returnForm=page.locator('form[action*="/return/"]');
-      await returnForm.locator('[name=notes]').fill('Detail V09 and V10 and the selection criterion for the ten releases.');
+      await returnForm.locator('[name=return-notes]').fill('Detail V09 and V10 and the selection criterion for the ten releases.');
       await shot('Return for adjustments by the second line','Carla returns the assessment with a reason; Diego must correct and resubmit.');
       await submitAndWait(returnForm.getByRole('button',{name:'Return',exact:true}));await shot('Assessment returned with the second line\'s justification');
       await as('diego');await page.reload();await link('Perform assessment').click();
       await fields({justification:'V01 to V10 sample, selected from releases published in the period: V09 and V10 lack security approval; risk and correction plan recorded.'});
       await button('Save and submit').click();
+      await button('Confirm resubmission').click();
       await expect(page).toHaveURL(/\/assessments\/[\w-]+\/(\?.*)?$/);
       await as('carla');await page.reload();
       await page.getByText('Forward correction in this review', { exact: true }).click();
@@ -505,7 +510,7 @@ async function mitigation() {
   await page.goto(riskURL()); await link('Edit').click(); await fields({status:'TREATING',rationale:'Begin treatment after independent external approval and authorization by the current plan.'}); await button('Save').click();
   await expect(page).toHaveURL(url=>url.pathname===riskURL()); await shot('Risk enters treatment with current planning and decision');
   await page.goto(`/manage/management/risks/${setup.risk}/treatment/`);
-  await page.getByText('Add mitigation action',{exact:true}).click();
+  await page.getByText('Register mitigation action',{exact:true}).click();
   const form=page.locator('form').filter({has:page.locator('[name=action][value=task]')});
   const title=`Review ten releases ${setup.run}`;
   await fields({title,description:'Apply the checklist and security approval.',assignee:setup.diego,due_date:setup.due},form);

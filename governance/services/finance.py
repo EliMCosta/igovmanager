@@ -132,8 +132,25 @@ def entries_for(user, action: str = "read"):
     return _scoped(user, ("entries", action), build)
 
 
-def filter_entries(entries, *, year="", entry_type="", query="", scope="", item="", supplier=""):
+def filter_entries(
+    entries,
+    *,
+    year="",
+    entry_type="",
+    query="",
+    scope="",
+    item="",
+    supplier="",
+    process_reference="",
+    appropriation="",
+    entry="",
+):
     """The ledger filters shared by the list and its export."""
+    for field, value in (("appropriation_id", appropriation), ("pk", entry)):
+        if value:
+            entries = entries.filter(**{field: value}) if _is_uuid(value) else entries.none()
+    if process_reference := process_reference.strip():
+        entries = entries.filter(process_reference__icontains=process_reference)
     if supplier:
         # The supplier page's link: that supplier's contract and direct entries; an unknown one lists nothing.
         entries = (

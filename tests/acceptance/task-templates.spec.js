@@ -68,8 +68,7 @@ test("a task template gives its tasks defaults and required fields the assignee 
   await login(page, "marta.projetos");
   await page.goto(taskUrl);
   await expect(fields).toContainText("Required before completing: Rollback plan.");
-  await page.getByRole("button", { name: "Finish", exact: true }).click();
-  await expect(page.locator("[data-error-message]")).toContainText(
+  await expect(page.locator("#task-completion-gate")).toContainText(
     "Fill in the required fields before completing: Rollback plan.",
   );
   await expect(status).toHaveText("To do");
@@ -81,7 +80,8 @@ test("a task template gives its tasks defaults and required fields the assignee 
   await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.getByText("Custom fields saved.")).toBeVisible();
   await expect(fields).not.toContainText("Required before completing");
-  await page.getByRole("button", { name: "Finish", exact: true }).click();
+  await page.locator('#task-next-action summary').filter({ hasText: 'Complete task' }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Confirm completion", exact: true }));
   await expect(page.getByText("Task status updated.")).toBeVisible();
   await expect(status).toHaveText("Completed");
   await expect(fields).toContainText("Reinstall the previous certificate from the vault.");

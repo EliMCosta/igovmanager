@@ -67,16 +67,58 @@
 {% endmodule_link %}
 {% endif %}
 {% else %}
+{% if kind == "procurements" %}<section class="mb-4">
+    <details class="panel"{% if lots|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Lots" %} ({{ lots|length }})</summary>
+      <div class="detail-section mt-3">
+        {% if can_organize_lots %}<p><a href="{% scope_link %}{% url 'management:planning-value-create' 'lots' %}?procurement={{ record.pk }}{% endscope_link %}">{% translate "Add lot" %}</a></p>{% endif %}
+        {% if lots_unawarded %}
+        <p class="ui-alert ui-alert-warning">{% translate "Every lot ended without an award. Cancel the procurement or register a new procurement for the remaining scope." %}</p>
+        {% endif %}
+        <p>{% translate "Group similar or related items into lots. Each awarded lot belongs to one contract, and a contract may comprise several lots." %}</p>
+        <div class="ui-table-scroll operational-table" data-scroll-region role="region" aria-label="{% translate 'Lots' %}">
+          <table class="ui-table ui-table-compact">
+            <thead>
+              <tr>
+                <th>{% translate "Lot" %}</th>
+                <th>{% translate "Status" %}</th>
+                <th>{% translate "Awarded contract" %}</th>
+                <th>{% translate "Actions" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for lot in lots %}
+              <tr>
+                <td data-label="{% translate "Lot" %}">
+                  <a class="record-link" href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' lot.pk %}{% endscope_link %}">{{ lot }}</a>
+                </td>
+                <td class="ui-cell-labelled" data-label="{% translate 'Lot status' %}">{{ lot.get_state_display }}</td>
+                <td class="ui-cell-labelled" data-label="{% translate 'Awarded contract' %}">
+                  {% if lot.visible_contract %}<a href="{% scope_link %}{% url 'management:contract-detail' lot.visible_contract.pk %}{% endscope_link %}">{{ lot.visible_contract }}</a>{% elif lot.contract_id %}{% translate "Restricted" %}{% else %}—{% endif %}
+                </td>
+                <td class="ui-cell-actions">{% if lot.can_award %}{% module_link "management:planning-lot-command" hide %}<a class="ui-button ui-button-small ui-button-primary" href="{% scope_link %}{% url 'management:planning-lot-command' lot.pk 'award' %}{% endscope_link %}">{% translate "Award the lot" %}</a>{% endmodule_link %}{% else %}—{% endif %}</td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="4">{% translate "No lots. Register at least one lot before supplier selection." %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+</section>{% endif %}
 <div class="detail-layout">
   <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
     <section class="panel">
       <dl class="detail-grid">
-        {% for label,value,is_url in fields %}
+        {% for label,value,is_url in fields %}{% if kind != "procurements" or not is_url %}
         <div>
           <dt>{{ label|capfirst }}</dt>
           <dd class="detail-prose break-words">{% if is_url %}<a href="{% scope_link %}{{ value }}{% endscope_link %}">{{ value }}</a>{% else %}{{ value|linebreaksbr }}{% endif %}</dd>
         </div>
-        {% endfor %}
+        {% endif %}{% endfor %}
       </dl>
       {% if sources %}
       <p>{% translate "Origin" %}: {% for source in sources %}<a href="{% scope_link %}{{ source.url }}{% endscope_link %}">{{ source.label }}</a>{% endfor %}
@@ -85,6 +127,11 @@
     </section>
   </aside>
   <div class="detail-layout-main">
+    {% if kind == "procurements" and record.external_url %}
+    <details class="panel"><summary>{% translate "Reference documents" %}</summary>
+      {% for label,value,is_url in fields %}{% if is_url %}<p class="break-words"><a href="{% scope_link %}{{ value }}{% endscope_link %}">{{ label|capfirst }}</a></p>{% endif %}{% endfor %}
+    </details>
+    {% endif %}
     {% if narrative %}<section class="panel">
       {% for label,value,is_url in narrative %}
       <section class="detail-section">
@@ -196,44 +243,6 @@
       <p>{% blocktranslate count counter=hidden_allocations %}{{ counter }} approved allocation belongs to a technical assessment outside your access.{% plural %}{{ counter }} approved allocations belong to technical assessments outside your access.{% endblocktranslate %}</p>
       {% endif %}{% if can_organize_lots %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-allocation-create' record.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="link" label=_("Allocate approved procurement scope") %}</a>{% endif %}
     </section>
-    <details class="panel"{% if lots|length <= 5 %} open{% endif %}>
-      <summary>{% translate "Lots" %} ({{ lots|length }})</summary>
-      <div class="detail-section mt-3">
-        {% if can_organize_lots %}<p><a href="{% scope_link %}{% url 'management:planning-value-create' 'lots' %}?procurement={{ record.pk }}{% endscope_link %}">{% translate "Add lot" %}</a></p>{% endif %}
-        {% if lots_unawarded %}
-        <p class="ui-alert ui-alert-warning">{% translate "Every lot ended without an award. Cancel the procurement or register a new procurement for the remaining scope." %}</p>
-        {% endif %}
-        <p>{% translate "Group similar or related items into lots. Each awarded lot belongs to one contract, and a contract may comprise several lots." %}</p>
-        <div class="ui-table-scroll" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Lots' %}">
-          <table class="ui-table ui-table-compact">
-            <thead>
-              <tr>
-                <th>{% translate "Lot" %}</th>
-                <th>{% translate "Status" %}</th>
-                <th>{% translate "Contract" %}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for lot in lots %}
-              <tr>
-                <td data-label="{% translate "Lot" %}">
-                  <a href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' lot.pk %}{% endscope_link %}">{{ lot }}</a>
-                </td>
-                <td data-label="{% translate "Status" %}">{{ lot.get_state_display }}</td>
-                <td data-label="{% translate "Contract" %}">
-                  {% if lot.visible_contract %}<a href="{% scope_link %}{% url 'management:contract-detail' lot.visible_contract.pk %}{% endscope_link %}">{{ lot.visible_contract }}</a>{% elif lot.contract_id %}{% translate "Restricted" %}{% else %}—{% endif %}
-                </td>
-              </tr>
-              {% empty %}
-              <tr>
-                <td colspan="3">{% translate "No lots. Register at least one lot before supplier selection." %}</td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </details>
     {% elif kind == 'streams' %}
     {% with process_count=stream_processes|length service_count=stream_services|length %}{% with total=process_count|add:service_count %}
     <details class="panel"{% if total <= 5 %} open{% endif %}>
@@ -275,7 +284,14 @@
     {% endif %}
   </div>
 </div>
-{% if kind == 'procurements' %}{% flow_panel "procurement" record %}{% endif %}
+{% if kind == 'procurements' %}
+  {% if record.state == 'CONTRACTED' %}
+  <details class="panel mt-4"><summary>{% translate "Procurement workflow history" %}</summary>
+    <p>{% translate "The award links the lot to the contract. The procurement workflow shows the internal steps and their history." %}</p>
+    {% flow_panel "procurement" record %}
+  </details>
+  {% else %}{% flow_panel "procurement" record %}{% endif %}
+{% endif %}
 {% endif %}
 {% process_cycles record %}
 {% endblock %}

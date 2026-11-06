@@ -1,0 +1,42 @@
+{% extends "management/base.html" %}
+{% load i18n igovmanager %}
+{% block title %}{{ entry.get_entry_type_display }}{% endblock %}
+{% block content %}
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "New expense without a contract" %}</span>
+    <h1>{{ entry.get_entry_type_display }}</h1>
+    <p>{% if settlement %}{% translate "Recording recognizes the obligation and reduces the amount still to settle." %}{% else %}{% translate "Recording increases the amount paid and reduces the recognized amount still unpaid." %}{% endif %}</p>
+  </div>
+</header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+<section class="panel mb-4" aria-labelledby="financial-review-title">
+  <h2 id="financial-review-title">{% translate "Review before recording" %}</h2>
+  <dl class="detail-grid">
+    <div><dt>{% translate "Supplier" %}</dt><dd>{{ entry.supplier }}</dd></div>
+    <div><dt>{% translate "Appropriation" %}</dt><dd>{{ entry.appropriation }}</dd></div>
+    <div><dt>{% translate "Reference" %}</dt><dd>{{ entry.reference }}</dd></div>
+    {% if entry.process_reference %}<div><dt>{% translate "Case reference" %}</dt><dd>{{ entry.process_reference }}</dd></div>{% endif %}
+    <div><dt>{% translate "Amount" %}</dt><dd>{{ entry.amount|money }}</dd></div>
+    <div><dt>{% translate "Fiscal year" %}</dt><dd>{{ entry.fiscal_year }}</dd></div>
+    <div><dt>{% translate "Entry date" %}</dt><dd>{{ entry.occurred_on|date:"SHORT_DATE_FORMAT" }}</dd></div>
+    {% if entry.accrual_period %}<div><dt>{% translate "Accrual month" %}</dt><dd>{{ entry.accrual_period|date:"F Y" }}</dd></div>{% endif %}
+    <div><dt>{% if settlement %}{% translate "Available to settle" %}{% else %}{% translate "Available to pay" %}{% endif %}</dt><dd>{{ balance|money }}</dd></div>
+    <div><dt>{% translate "Balance after recording" %}</dt><dd>{{ remaining|money }}</dd></div>
+  </dl>
+  {% if references %}
+  <h3>{% if settlement %}{% translate "Commitments in this scope" %}{% else %}{% translate "Recognized obligations in this scope" %}{% endif %}</h3>
+  <ul class="list-disc ps-5">
+    {% for item in references %}<li>{{ item.reference }}{% if item.accrual_period %} · {% translate "Accrual month" %} {{ item.accrual_period|date:"F Y" }}{% endif %}</li>{% endfor %}
+    {% if more_references %}<li>{% translate "More entries are available in the ledger." %}</li>{% endif %}
+  </ul>
+  {% endif %}
+</section>
+<form method="post" class="flex flex-wrap gap-2">
+  {% csrf_token %}
+  {% for name,value in fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <button class="ui-button ui-button-primary" type="submit" name="financial_stage" value="record">{% if settlement %}{% translate "Record settlement" %}{% else %}{% translate "Record payment" %}{% endif %}</button>
+  <button class="ui-button ui-button-secondary" type="submit" name="financial_stage" value="edit">{% translate "Edit entry" %}</button>
+</form>
+{% endblock %}
+{% block local_navigation %}{% endblock %}

@@ -1,0 +1,7 @@
+{% load i18n %}
+<aside class="ui-alert ui-alert-info mt-4" aria-labelledby="assignment-summary-title">
+  <h3 class="text-base" id="assignment-summary-title">{% translate "Review the assignment" %}</h3>
+  <p role="status" data-assignment-preview data-placeholder="{% translate 'Choose the person, role and scope to review the assignment.' %}">{% translate "Choose the person, role and scope to review the assignment." %}</p>
+  <p data-assignment-role-description hidden></p>
+  <p>{% translate "Existing assignments are checked against the segregation rules before saving." %}</p>
+</aside>

@@ -14,28 +14,45 @@
 
 <p>{% translate "Disabling an item hides its menus and blocks its screens, actions and APIs, including for administrators. Data is preserved. Submenu choices are kept when the module is re-enabled." %}</p>
 <p>{% translate "Settings, Overview, Help and Notifications remain available as per access permissions." %}</p>
-<form method="post" data-module-settings>
+<form method="post" data-module-settings{% if not can_update %} data-module-read-only{% endif %}>
   {% csrf_token %}
   {% if form.errors %}
   <div data-error-message class="ui-alert ui-alert-danger" role="alert">{{ form.errors }}</div>
   {% endif %}
-  <button type="button" class="ui-button ui-button-secondary mb-4" data-enable-all-modules hidden>{% include "_action_icon.html" with name="check" label=_("Enable all") %}</button>
-  <div class="settings-grid">
+  {% if can_update %}<button type="button" class="ui-button ui-button-secondary mb-4" data-enable-all-modules hidden>{% include "_action_icon.html" with name="check" label=_("Enable all") %}</button>{% endif %}
+  <div class="grid gap-3">
     {% for section in sections %}
-    <fieldset class="panel p-4">
-      <legend class="text-base">{{ section.label }}</legend>
-      {% for item in section.items %}
-      <div class="ui-check mb-2 module-choice module-depth-{{ item.depth }}">
-        <input class="ui-choice" type="checkbox" name="enabled_keys" value="{{ item.key }}"
-          id="module-{{ item.key }}" data-module-key="{{ item.key }}" data-module-ancestors="{{ item.ancestors }}"{% if item.checked %} checked{% endif %}>
-        <label class="ui-choice-label" for="module-{{ item.key }}">{{ item.label }}</label>
-      </div>
-      {% endfor %}
-    </fieldset>
+    <details class="panel"{% if form.errors %} open{% endif %}>
+      <summary>{{ section.label }} <span class="ui-badge ui-tone-secondary" data-module-section-count></span></summary>
+      <div class="mt-3">{% include "management/_module_choice.html" with node=section %}</div>
+    </details>
     {% endfor %}
   </div>
+  {% if can_update %}
+  <section class="panel mt-4" aria-labelledby="module-changes-title" data-module-changes hidden>
+    <h2 id="module-changes-title">{% translate "Changes to module availability" %}</h2>
+    <p role="status" data-module-count
+      data-summary="{% translate '%(enabled)s enabled, %(disabled)s disabled' %}"></p>
+    <details data-module-list hidden>
+      <summary>{% translate "View affected menus, screens and APIs" %}</summary>
+      <div data-module-enabled-wrap><strong>{% translate "Enabled" %}</strong><ul data-module-enabled class="list-disc ps-5"></ul></div>
+      <div data-module-disabled-wrap><strong>{% translate "Disabled" %}</strong><ul data-module-disabled class="list-disc ps-5"></ul></div>
+    </details>
+  </section>
+  <dialog id="module-changes-dialog" class="ui-dialog" aria-labelledby="module-confirm-title">
+    <div class="ui-dialog-header"><h2 id="module-confirm-title">{% translate "Apply module changes to all users?" %}</h2></div>
+    <div class="ui-dialog-body">
+      <p data-module-confirm-count></p>
+      <p>{% translate "Disabled modules and their submenus disappear from navigation. Their screens, actions and APIs are blocked for everyone, including administrators. Existing data is preserved." %}</p>
+    </div>
+    <div class="ui-dialog-footer">
+      <button class="ui-button ui-button-secondary" type="button" data-dialog-close>{% translate "Review changes" %}</button>
+      <button class="ui-button ui-button-primary" type="submit" data-module-confirm>{% translate "Apply module changes" %}</button>
+    </div>
+  </dialog>
+  {% endif %}
   <div class="flex flex-wrap gap-2 mt-4">
-    <button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="save" label=_("Save") %}</button>
+    {% if can_update %}<button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="save" label=_("Save") %}</button>{% endif %}
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:settings-overview' %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to settings") %}</a>
   </div>
 </form>

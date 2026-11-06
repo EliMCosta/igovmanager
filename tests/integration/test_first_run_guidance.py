@@ -46,7 +46,9 @@ def test_settings_lists_the_setup_steps_until_they_are_done(client, user_factory
         "Choose the modules",
     ):
         assert f"<strong>{step}</strong></a>" in page
-    assert "<strong>Assign roles to people</strong>" in page and "Directory sign-in (optional)" in page
+    assert "Directory sign-in (optional)" in page
+    completed = page.split("<summary>Completed steps", 1)[1].split("</details>", 1)[0]
+    assert "<li>Assign roles to people</li>" in completed
 
     GovernanceSettings.load()
     GovernanceSettings.objects.update(organization_name="City of Example", currency="EUR")

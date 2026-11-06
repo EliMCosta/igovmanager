@@ -24,7 +24,7 @@ from compliance.services.diligences import (
 from compliance.services.findings import create_external_audit_report, create_external_finding
 from core.forms import picker_label
 from core.models import Role
-from governance.models import ExportFormat, PlanningRisk, RiskStatus
+from governance.models import ExportFormat, ExportStatus, PlanningRisk, RiskStatus
 from governance.services.exports import generate_export, request_export
 from governance.templatetags.igovmanager import person_label, render_field
 from tests.support.compliance import _passive_pdf_bytes
@@ -192,12 +192,16 @@ def test_risk_export_applies_the_list_filters(unit, user_factory):
     assert export.parameters["exported_ids"] == [str(open_risk.pk)]
 
 
-def test_export_queued_notice_links_to_the_export_page(client, unit, user_factory):
+def test_export_request_opens_its_queued_status_page(client, unit, user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     client.force_login(manager)
-    response = client.post(reverse("management:export-create", args=["CSV"]), {"resource": "RISKS"})
-    export_path = response["Location"].split("?")[0]
-    assert f'href="{export_path}"' in _messages(response)[0]
+    response = client.post(
+        reverse("management:export-create", args=["CSV"]), {"resource": "RISKS"}, follow=True
+    )
+    export = response.context["export"]
+    assert export.status == ExportStatus.PENDING and export.requested_by == manager
+    assert response.redirect_chain[0][0].split("?")[0] == reverse("management:export-detail", args=[export.pk])
+    assert 'id="export-status"' in response.text and "Your export is queued." in response.text
 
 
 def test_finding_and_planning_risk_have_readable_names(audit):

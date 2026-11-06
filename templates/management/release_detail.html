@@ -17,18 +17,51 @@
 
 {% if kind == "documents" %}{% include "management/_catalog_availability.html" %}{% endif %}
 {% if next_action %}{% include "management/_workflow_next_action.html" with steps=next_action.steps %}{% endif %}
+{% if kind == "releases" %}
+<section class="panel mb-4" id="release-readiness" tabindex="-1" aria-labelledby="release-readiness-title">
+  <h2 id="release-readiness-title">{% translate "Approval and execution" %}</h2>
+  <dl class="detail-grid">
+    <div><dt>{% translate "Release owner" %}</dt><dd>{{ object.owner|person_label }}</dd></div>
+    <div><dt>{% translate "Acceptance owner" %}</dt><dd>{% if release_stage %}{{ release_stage.acceptance_owner|default:object.owner|person_label }}{% else %}—{% endif %}</dd></div>
+    <div><dt>{% translate "Execution window" %}</dt><dd>{% if release_stage %}{{ release_stage.planned_start|date:"SHORT_DATETIME_FORMAT" }} – {{ release_stage.planned_end|date:"SHORT_DATETIME_FORMAT" }}{% else %}{% translate "No stage scheduled." %}{% endif %}</dd></div>
+    <div><dt>{% translate "Validation" %}</dt><dd>
+      {% if object.approved_at %}{{ object.approved_by|person_label }} · {{ object.approved_at|date:"SHORT_DATETIME_FORMAT" }}
+      {% elif next_action.pending %}{% translate "Prerequisites pending" %}
+      {% elif object.state == "DRAFT" %}{% translate "Ready for approval" %}
+      {% else %}{{ object.get_state_display }}{% endif %}
+    </dd></div>
+  </dl>
+  {% if object.acceptance_criteria %}<details><summary>{% translate "Acceptance criteria" %}</summary><p class="detail-prose preline">{{ object.acceptance_criteria }}</p></details>{% endif %}
+  {% if release_stage %}<p class="mt-3">{% module_link "management:release-record" %}<a href="{% scope_link %}{% url 'management:release-record' 'stages' release_stage.pk %}#stage-readiness{% endscope_link %}">{{ release_stage.title }}</a>{% endmodule_link %}</p>
+  {% elif groups.1.create %}<p class="mt-3"><a href="{% scope_link %}{{ groups.1.create }}{% endscope_link %}">{% translate "Plan a stage" %}</a></p>{% endif %}
+</section>
+{% endif %}
 {% if manual_execution %}<p class="panel mb-4">{% translate "Manual execution: deploy outside the system and confirm the result with evidence." %}</p>{% endif %}
 {% if readiness %}
-<section class="panel mb-4" id="stage-readiness">
-  <h2>{% translate "Readiness" %}</h2>
-  {% include "management/_planning_gate.html" %}
+<section class="panel mb-4" id="stage-readiness" tabindex="-1" aria-labelledby="stage-readiness-title">
+  <h2 id="stage-readiness-title">{% translate "Readiness" %}</h2>
   {% if readiness.status %}
   <p class="mb-0">{{ readiness.status }}</p>
   {% elif readiness.ready %}
   <p class="text-success">{% translate "Prerequisites met. Execution will revalidate the conditions and window." %}</p>
-  {% elif readiness.blockers %}
-  <ul>
-    {% for error in readiness.blockers %}<li>{{ error }}{% if error.url %} · <a href="{% scope_link %}{{ error.url }}{% endscope_link %}">{% translate "View" %}</a>{% endif %}</li>{% endfor %}
+  {% else %}
+  <p><strong>{% translate "Execution is blocked" %}</strong> · {% translate "Responsible:" %} {{ stage_readiness_owner|person_label }}</p>
+  <ul class="list-disc ps-5">
+    {% if planning_gate %}
+    <li id="planning-gate">
+      <strong>{% translate "Planning coverage pending" %}</strong>
+      {% include "management/_planning_resolution.html" %}
+    </li>
+    {% endif %}
+    {% for error in readiness.blockers %}
+    <li>
+      {% if error == window_issue %}
+        <strong>{% translate "Execution window" %}</strong> · {{ error }}{% if edit_url %} · <a href="{% scope_link %}{{ edit_url }}{% endscope_link %}">{% translate "Edit stage" %}</a>{% endif %}
+      {% else %}
+        {{ error }}{% if error.section == 'executor' and executor_edit_url %} · {% module_link executor_edit_url hide %}<a href="{% scope_link %}{{ executor_edit_url }}{% endscope_link %}">{% translate "Review executor configuration" %}</a>{% endmodule_link %}{% elif error.url %} · {% module_link error.url %}<a href="{% scope_link %}{{ error.url }}{% endscope_link %}">{% translate "View" %}</a>{% endmodule_link %}{% endif %}
+      {% endif %}
+    </li>
+    {% endfor %}
   </ul>
   {% endif %}
 </section>
@@ -151,7 +184,7 @@
   <div class="grid grid-cols-12 gap-4">
     {% for operation,label,notes in actions %}
     {% if operation == "cancel" or operation == "replan" %}<details class="workflow-action col-span-12 md:col-span-6"><summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="next" label=label %}</summary>{% endif %}
-    <form class="min-w-0 {% if operation == 'confirm-result' %}col-span-12{% elif operation == 'cancel' or operation == 'replan' %}workflow-popover{% else %}col-span-12 md:col-span-6{% endif %}" method="post" action="{% scope_link %}{% url 'management:release-action' kind object.pk operation %}{% endscope_link %}">
+    <form{% if operation == "approve-release" %} id="release-approval" tabindex="-1"{% endif %} class="min-w-0 {% if operation == 'confirm-result' %}col-span-12{% elif operation == 'cancel' or operation == 'replan' %}workflow-popover{% else %}col-span-12 md:col-span-6{% endif %}" method="post" action="{% scope_link %}{% url 'management:release-action' kind object.pk operation %}{% endscope_link %}">
       {% csrf_token %}
       {% if operation == 'confirm-result' %}
       <fieldset class="mb-4">
@@ -178,7 +211,7 @@
         </div>
       </div>
       {% endif %}
-      <button class="ui-button {% if operation == 'confirm-result' %}ui-button-primary{% else %}ui-button-secondary{% endif %}"{% if operation == "execute" and planning_gate %} disabled aria-describedby="planning-gate"{% elif operation == "execute" and window_closed %} disabled aria-describedby="stage-readiness"{% endif %}>{% include "_action_icon.html" with name="next" label=label %}</button>
+      <button class="ui-button {% if operation == 'confirm-result' or operation == 'approve-release' %}ui-button-primary{% else %}ui-button-secondary{% endif %}"{% if operation == "execute" and not readiness.ready %} disabled aria-describedby="stage-readiness"{% elif operation == "approve-release" and next_action.pending %} disabled aria-describedby="release-readiness"{% endif %}>{% include "_action_icon.html" with name="next" label=label %}</button>
     </form>
     {% if operation == "cancel" or operation == "replan" %}</details>{% endif %}
     {% endfor %}

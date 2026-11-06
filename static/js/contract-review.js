@@ -46,6 +46,25 @@
       if (controller === current) measurements.removeAttribute("aria-busy");
     }
   };
+  const summary = form.querySelector("[data-monitoring-summary]");
+  const {gross_amount: gross, recommendation} = form.elements;
+  const dateLabel = value => window.govticLocale?.date(
+    new Date(`${value}T00:00:00Z`),
+    {dateStyle: "short", timeZone: "UTC"}
+  ) || value;
+  function updateSummary() {
+    if (!summary) return;
+    const values = [
+      start.value && end.value && start.value <= end.value && `${dateLabel(start.value)} – ${dateLabel(end.value)}`,
+      window.govticLocale?.moneyInput(gross.value),
+      recommendation.value && recommendation.selectedOptions[0].textContent,
+    ].filter(Boolean);
+    summary.textContent = values.join(" · ");
+    summary.hidden = !values.length;
+  }
+  form.addEventListener("input", updateSummary);
+  form.addEventListener("change", updateSummary);
+  updateSummary();
   start.addEventListener("change", load);
   end.addEventListener("change", load);
   reload.addEventListener("click", event => { event.preventDefault(); load(); });

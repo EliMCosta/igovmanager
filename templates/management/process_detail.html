@@ -8,16 +8,18 @@
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ process.code|record_code }} · {{ process.category.display_label }}</span>
     <h1>{{ process.name }}</h1>
-    <div class="detail-header-meta"><span class="ui-chip">{{ process.unit }}</span></div>
+    <div class="detail-header-meta">
+      <span class="ui-chip">{{ process.unit }}</span>
+    </div>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
-    {% if bpms.can_start %}{% if bpms.blocker %}<button class="ui-button ui-button-primary" type="button" disabled title="{{ bpms.blocker }}" aria-describedby="start-blocked">{% include "_action_icon.html" with name="play" label=_("Start instance") %}</button>{% else %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:process-instance-start' process.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="play" label=_("Start instance") %}</a>{% endif %}{% endif %}
     {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'PROCESS' process.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-workspace' process.pk %}{% endscope_link %}">{% translate "Process improvement" %}</a>
     {% module_link "management:process-lifecycle" hide %}{% if critical %}{% translate "Critical processes retire through an implemented normal change covering them; first announce the retirement." as lifecycle_hint %}{% else %}{% translate "The process owner retires a process that is not critical; first announce the retirement." as lifecycle_hint %}{% endif %}{% include "management/_lifecycle_action.html" with targets=lifecycle_targets url=lifecycle_url changes=retirement_changes ask_change=ask_retirement_change hint=lifecycle_hint %}{% endmodule_link %}
     {% if can_edit %}{% module_link "management:process-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-edit' process.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
+{% include "management/_process_start_summary.html" %}
 <details class="process-section-navigation mb-4">
 <summary>{% translate "Process sections" %}</summary>
 <nav class="flex flex-wrap gap-4" aria-label="{% translate "Process sections" %}">

@@ -8,6 +8,7 @@
 <header class="page-header content-heading">
   <div class="page-header-main">
     <h1>{{ title }}</h1>
+    {% block form_heading_context %}{% endblock %}
     <p class="page-header-description">
       {% if description %}{{ description }} {% endif %}{% if not guidance_only %} {% translate "Required fields are marked with an asterisk (*)." %}{% endif %}</p>
     {% if heading_links %}
@@ -45,13 +46,8 @@
 {% include "management/_preflight.html" %}
 <div class="panel form-panel">
   {% form_layout form form_sections as layout %}
-  <form method="post" enctype="multipart/form-data" novalidate data-track-unsaved{% if contract_review_form %} data-contract-review{% endif %}{% if form_kind == 'glpi' %} data-glpi-form data-version="{{ form_version }}"{% endif %}>
+  <form method="post" enctype="multipart/form-data" novalidate data-track-unsaved{% if review_form_progress %} data-review-form-progress{% endif %}{% if contract_review_form %} data-contract-review{% endif %}{% if form_kind == 'glpi' %} data-glpi-form data-version="{{ form_version }}"{% endif %}>
     {% csrf_token %}
-    {% if contract_review_form %}
-    <p>{% translate "Choose the period to load its eligible approved measurements." %}</p>
-    <button class="ui-button ui-button-secondary" type="submit" name="action" value="load_measurements" formnovalidate>{% include "_action_icon.html" with name="calendar" label=_("Load measurements for the period") %}</button>
-    <p data-measurement-error role="alert" hidden>{% translate "Could not load measurements. Check the period and try again before saving." %}</p>
-    {% endif %}
     {% if form.schedule_preview %}{% include "management/_schedule_preview.html" with preview=form.schedule_preview %}{% endif %}
     {% if deduction_rows %}
     <div class="ui-alert ui-alert-info">
@@ -61,26 +57,33 @@
       </ul>
     </div>
     {% endif %}
-    {% if contract_review_form %}
-    <div class="ui-alert ui-alert-warning" data-unmeasured-indicators{% if not unmeasured_indicators %} hidden{% endif %}>
-      <strong>{% translate "Active indicators without an approved measurement for this month:" %}</strong> <span>{% for item in unmeasured_indicators %}{{ item.code|record_code }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
-    </div>
-    {% endif %}
     {% include "management/_form_errors.html" %}
     <div class="form-sections-layout">
       {% if layout.sections|length > 1 %}
       <nav class="form-section-nav" aria-label="{% translate "Form sections" %}" data-form-sections-nav>
         <ol class="form-section-nav-list">
-          {% for group in layout.sections %}<li><a class="form-section-nav-link" href="#{{ group.fields.0.auto_id }}_section">{{ group.title }}{% if group.errors %} <span class="ui-badge ui-tone-danger">{% translate "Error" %}</span>{% elif group.required %} <span class="field-required" aria-label="{% translate "contains mandatory fields" %}">*</span>{% elif group.required_when %} <span class="field-required" data-required-mark aria-label="{% translate "contains mandatory fields" %}" hidden>*</span>{% endif %}</a></li>
+          {% for group in layout.sections %}<li><a class="form-section-nav-link" href="#{{ group.fields.0.auto_id }}_section"><span data-form-section-title>{{ group.title }}</span>{% if group.errors %} <span class="ui-badge ui-tone-danger">{% translate "Error" %}</span>{% elif group.required %} <span class="field-required" aria-label="{% translate "contains mandatory fields" %}">*</span>{% elif group.required_when %} <span class="field-required" data-required-mark aria-label="{% translate "contains mandatory fields" %}" hidden>*</span>{% endif %}{% if review_form_progress %}<small class="form-section-status" data-form-section-status hidden></small>{% endif %}
+          {% if group.summary_fields %}<small class="form-section-status" data-form-section-summary>{% for field in group.summary_fields %}<span data-field-summary="{{ field.auto_id }}" data-label="{{ field.label }}">{{ field.label }} · {{ field.value|default:"—" }}</span>{% endfor %}</small>{% endif %}</a></li>
           {% endfor %}
         </ol>
       </nav>
       {% endif %}
       <div class="form-sections-layout-main">{% include "management/_form_sections.html" with layout=layout %}</div>
     </div>
+    {% if review_form_progress %}
+    <dialog class="ui-dialog ui-dialog-with-form" id="form-review-dialog" aria-labelledby="form-review-title">
+      <div class="ui-dialog-header"><h2 id="form-review-title">{% translate "Review before saving" %}</h2></div>
+      <div class="ui-dialog-body" data-form-review-content></div>
+      <div class="ui-dialog-footer">
+        <button type="button" class="ui-button ui-button-secondary" data-dialog-close autofocus>{% translate "Keep editing" %}</button>
+        <button type="submit" class="ui-button ui-button-primary" data-form-confirm-save>{{ submit_label|default:_("Save") }}</button>
+      </div>
+    </dialog>
+    {% endif %}
     <div class="form-actions-sticky">
+      {% block form_submit_context %}{% endblock %}
       {% if extra_submit %}<button class="ui-button ui-button-primary" type="submit" name="{{ extra_submit.name }}" value="1"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {{ extra_submit.label }}</button>{% endif %}
-      <button class="ui-button {% if extra_submit %}ui-button-secondary{% else %}ui-button-primary{% endif %}" type="submit"{% if submit_blocked %} disabled aria-describedby="planning-gate"{% endif %}{% if submit_confirmation %} data-confirm="{{ submit_confirmation }}"{% endif %}><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {% if form.schedule_preview %}{% translate "Apply reviewed changes" %}{% else %}{{ submit_label|default:_("Save") }}{% endif %}</button>
+      <button class="ui-button {% if extra_submit %}ui-button-secondary{% else %}ui-button-primary{% endif %}" type="submit"{% if submit_blocked %} disabled aria-describedby="planning-gate"{% endif %}{% if submit_confirmation %} data-confirm="{{ submit_confirmation }}"{% endif %}{% block form_submit_attributes %}{% endblock %}><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {% block form_submit_text %}{% if review_form_progress %}{% translate "Review before saving" %}{% elif form.schedule_preview %}{% translate "Apply reviewed changes" %}{% else %}{{ submit_label|default:_("Save") }}{% endif %}{% endblock %}</button>
       {% module_link cancel_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> {% translate "Cancel" %}</a>{% endmodule_link %}
       <span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
     </div>

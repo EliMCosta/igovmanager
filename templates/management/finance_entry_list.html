@@ -13,30 +13,41 @@
   </div>
 </header>
 {% include "management/_finance_tabs.html" %}
+{% if appropriation %}<p class="mb-3">{% module_link "management:finance-appropriation-detail" %}<a href="{% scope_link %}{% url 'management:finance-appropriation-detail' appropriation.pk %}{% endscope_link %}">{% translate "Back to appropriation" %} · {{ appropriation.code|record_code }}</a>{% endmodule_link %}</p>{% endif %}
 {% include "management/_list_filters.html" %}
+<div class="flex flex-wrap gap-3 items-center mb-3">
+  <strong>{% translate "Results view" %}</strong>
+  <a href="{% scope_link %}{% querystring group="none" page=None %}{% endscope_link %}"{% if not grouped_by_process %} aria-current="true"{% endif %}>{% translate "All entries in one list" %}</a>
+  <a href="{% scope_link %}{% querystring group="process" page=None %}{% endscope_link %}"{% if grouped_by_process %} aria-current="true"{% endif %}>{% translate "Group by case reference" %}</a>
+</div>
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="finance-entry-heading">
     <thead>
       <tr>
-        {% sort_header "date" _("Date") %}
-        <th>{% translate "Type" %}</th>
         {% sort_header "reference" _("Reference") %}
+        <th>{% translate "Type" %}</th>
+        {% sort_header "date" _("Date") %}
         <th>{% translate "Contract or supplier" %}</th>
         {% sort_header "appropriation" _("Appropriation") %}
         <th>{% translate "Plan budget item" %}</th>
         <th>{% translate "Year" %}</th>
         <th>{% translate "Accrual month" %}</th>
         {% sort_header "amount" _("Amount") "text-end" %}
+        <th>{% translate "Actions" %}</th>
       </tr>
     </thead>
     <tbody>
 {% for entry in page %}
-<tr>
-  <td data-label="{% translate "Date" %}">{{ entry.occurred_on|date:"SHORT_DATE_FORMAT" }}</td>
-  <td data-label="{% translate "Type" %}">{{ entry.get_entry_type_display }}</td>
-  <td data-label="{% translate "Reference" %}">
-    {% if entry.contract or not can_update %}{{ entry.reference|record_code }}{% else %}{% module_link "management:finance-entry-edit" %}<a href="{% scope_link %}{% url 'management:finance-entry-edit' entry.pk %}{% endscope_link %}">{{ entry.reference|record_code }}</a>{% endmodule_link %}{% endif %}{% include "management/_entry_reversal.html" %}{% if can_create and not entry.contract and not entry.fully_reversed %}{% if entry.entry_type == 'COMMITMENT' or entry.entry_type == 'SETTLEMENT' or entry.entry_type == 'PAYMENT' %} {% module_link "management:finance-entry-create" %}<a href="{% scope_link %}{% url 'management:finance-entry-create' %}?reversal_of={{ entry.pk }}{% endscope_link %}">{% translate "Reverse" %}</a>{% endmodule_link %}{% endif %}{% endif %}
+{% if grouped_by_process %}{% ifchanged entry.process_reference %}
+{% if not forloop.first %}</tbody><tbody>{% endif %}
+<tr class="finance-case-heading"><th colspan="10" scope="rowgroup">{% if entry.process_reference %}{% translate "Case reference" %} · {{ entry.process_reference|record_code }}{% else %}{% translate "Without a case reference" %}{% endif %}</th></tr>
+{% endifchanged %}{% endif %}
+<tr id="entry-{{ entry.pk }}" tabindex="-1">
+  <td data-label="{% translate "Reference" %}"><strong>{{ entry.reference|record_code }}</strong>{% include "management/_entry_reversal.html" %}
+    {% if entry.process_reference %}<span class="block text-sm">{% translate "Case reference" %} · <a href="{% scope_link %}{% url 'management:finance-entry-list' %}?process_reference={{ entry.process_reference|urlencode }}&amp;group=process{% if appropriation %}&amp;appropriation={{ appropriation.pk }}{% endif %}{% endscope_link %}">{{ entry.process_reference|record_code }}</a></span>{% endif %}
   </td>
+  <td data-label="{% translate "Type" %}">{{ entry.get_entry_type_display }}</td>
+  <td data-label="{% translate "Date" %}">{{ entry.occurred_on|date:"SHORT_DATE_FORMAT" }}</td>
   <td data-label="{% translate "Contract or supplier" %}">
     {% if entry.contract_id in readable_contract_ids %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' entry.contract.pk %}{% endscope_link %}">{{ entry.contract.display_number|record_code }}</a>{% endmodule_link %} · {{ entry.contract.supplier.legal_name }}{% elif entry.contract %}{{ entry.contract.display_number|record_code }} · {{ entry.contract.supplier.legal_name }}{% else %}{{ entry.supplier.legal_name }} · {{ entry.description }}{% endif %}
   </td>
@@ -47,10 +58,15 @@
   <td data-label="{% translate "Year" %}">{{ entry.fiscal_year }}</td>
   <td data-label="{% translate "Accrual month" %}">{{ entry.accrual_period|date:"m/Y"|default:"—" }}</td>
   <td class="text-end" data-label="{% translate "Amount" %}">{{ entry|entry_amount }}</td>
+  <td class="ui-cell-actions" data-label="{% translate "Actions" %}">
+    {% if entry.can_edit_direct %}{% module_link "management:finance-entry-edit" %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:finance-entry-edit' entry.pk %}{% endscope_link %}">{% translate "Edit entry" %}</a>{% endmodule_link %}{% endif %}
+    {% if entry.can_reverse_direct %}{% module_link "management:finance-entry-create" %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:finance-entry-create' %}?reversal_of={{ entry.pk }}{% endscope_link %}">{% translate "Reverse" %}</a>{% endmodule_link %}{% endif %}
+    {% if not entry.can_edit_direct and not entry.can_reverse_direct %}—{% endif %}
+  </td>
 </tr>
 {% empty %}
 <tr>
-  <td colspan="9">
+  <td colspan="10">
     {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No entries.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No entries.") variant="compact" %}{% endif %}
   </td>
 </tr>

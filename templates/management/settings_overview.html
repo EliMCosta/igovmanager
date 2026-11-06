@@ -11,23 +11,29 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-{% if setup_steps %}
+{% if setup_steps or setup_completed %}
 <section class="panel mb-4" aria-labelledby="setup-steps-title">
   <div class="panel-heading">
     <h2 class="text-base mb-0" id="setup-steps-title">{% translate "Getting started" %}</h2>
     <span class="ui-badge ui-tone-warning">{% blocktranslate count count=setup_pending %}{{ count }} step left{% plural %}{{ count }} steps left{% endblocktranslate %}</span>
   </div>
-  <div class="readiness-grid">
+  {% if setup_steps %}<div class="readiness-grid">
     {% for step in setup_steps %}
-    <article class="readiness-item {% if step.done %}is-ready{% elif step.optional %}is-optional{% else %}has-issues{% endif %}">
-      <span class="readiness-icon" aria-hidden="true">{% if step.done %}✓{% elif step.optional %}–{% else %}!{% endif %}</span>
+    <article class="readiness-item {% if step.optional %}is-optional{% else %}has-issues{% endif %}">
+      <span class="readiness-icon" aria-hidden="true">{% if step.optional %}–{% else %}!{% endif %}</span>
       <div>
-        {% if step.url and not step.done %}<a href="{% scope_link %}{{ step.url }}{% endscope_link %}"><strong>{{ step.label }}</strong></a>{% else %}<strong>{{ step.label }}</strong>{% endif %}
-        <small>{% if step.done %}{% translate "Done" %}{% else %}{{ step.hint }}{% endif %}</small>
+        {% if step.url %}<a href="{% scope_link %}{{ step.url }}{% endscope_link %}"><strong>{{ step.label }}</strong></a>{% else %}<strong>{{ step.label }}</strong>{% endif %}
+        <small>{{ step.hint }}</small>
       </div>
     </article>
     {% endfor %}
-  </div>
+  </div>{% endif %}
+  {% if setup_completed %}
+  <details class="mt-3">
+    <summary>{% translate "Completed steps" %} ({{ setup_completed|length }})</summary>
+    <ul class="list-disc ps-5 mt-2">{% for step in setup_completed %}<li>{{ step.label }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
 </section>
 {% endif %}
 

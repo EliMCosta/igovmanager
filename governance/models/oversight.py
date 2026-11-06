@@ -53,6 +53,8 @@ class MonitoringKind(models.TextChoices):
 class ContractPerformanceReview(TimeStampedUUIDModel):
     """Contract execution monitoring: acceptance of what was delivered in a period."""
 
+    audit_digest_fields = {"return_snapshot"}
+
     contract = models.ForeignKey(
         Contract,
         on_delete=models.PROTECT,
@@ -148,6 +150,7 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
     )
     returned_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Returned at"))
     return_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Return reason"))
+    return_snapshot = models.JSONField(default=dict, blank=True, editable=False)
     evidence_snapshot = models.JSONField(
         default=dict, blank=True, editable=False, verbose_name=gettext_lazy("Evidence snapshot")
     )

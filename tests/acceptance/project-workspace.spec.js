@@ -54,7 +54,7 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   await independent.locator("[data-action-submit]").focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(`[data-status=IN_PROGRESS] [data-task="${fixture.c}"]`)).toBeVisible();
-  await expect(page.locator('[data-board-announcement][role=status]')).toHaveText("Move applied.");
+  await expect(page.locator('[data-board-announcement][role=status]')).toHaveText(/moved to In progress\./i);
   const handle = page.locator(`[data-task="${fixture.c}"] [data-card-handle]`);
   await handle.dragTo(page.locator("[data-status=BLOCKED] .project-column-cards"), { targetPosition: { x: 24, y: 24 } });
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -65,7 +65,7 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   await page.getByLabel("Reason for moving").fill("Blocker found during acceptance testing");
   await page.getByRole("button", { name: "Confirm move" }).click();
   await expect(page.locator(`[data-status=WAITING] [data-task="${fixture.c}"]`)).toBeVisible();
-  await expect(page.locator('[data-board-announcement][role=status]')).toHaveText("Move applied.");
+  await expect(page.locator('[data-board-announcement][role=status]')).toHaveText(/moved to Waiting\./i);
   await page.goto(`${projectURL}/schedule/`);
   await page.getByLabel(/^Task\b/).selectOption(fixture.a);
   const start = new Date(`${fixture.start}T12:00:00Z`);
@@ -150,7 +150,7 @@ test("collapsing hierarchy keeps groups, selection, and bars synchronized", asyn
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.setContent(`<div class="project-timeline"><div data-hierarchy-controls><button data-hierarchy-all="expand">Expand all</button><button data-hierarchy-all="collapse">Collapse all</button></div>
-    <select data-gantt-scale><option>Week</option><option>Month</option></select><button data-gantt-start>Start</button><button data-gantt-today>Today</button>
+    <select data-gantt-scale><option>Week</option><option>Month</option></select><button data-gantt-start>Start</button><button data-gantt-today>Today</button><div data-gantt-zoom-controls hidden></div>
     <div class="project-gantt-layout"><div class="project-gantt-list" data-gantt-list><div class="project-gantt-list-heading">Tasks</div>${tasks.map(task => `<div class="project-gantt-row" data-gantt-row="${task.id}" data-hierarchy-row="${task.id}" data-ancestors="${task.ancestors}"><button data-hierarchy-toggle="${task.id}" data-title="${task.name}" aria-expanded="true"><span>▾</span></button>${task.name}<button data-gantt-locate="${task.id}">Locate</button></div>`).join("")}</div><div id="project-gantt"></div></div>
     <div data-gantt-selection></div><script type="application/json" id="project-gantt-data">${JSON.stringify(tasks)}</script><script type="application/json" id="project-calendar-data">[]</script></div>`);
   await page.addStyleTag({ path: "static/vendor/frappe-gantt.css" });

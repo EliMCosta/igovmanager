@@ -4,7 +4,8 @@
   // Firefox/VoiceOver ignores role="alert" in initial HTML; focus ensures announcement.
   // app.js loads without defer, right before </body>, so this still runs immediately
   // after the flash-messages markup above it in the document has been parsed.
-  document.getElementById("flash-messages")?.focus();
+  const arrival = document.getElementById(location.hash.slice(1));
+  (arrival?.hasAttribute("data-focus-on-arrival") ? arrival : document.getElementById("flash-messages"))?.focus();
 
   // Help Center filter: keep only matching subjects, including their collapsed text.
   const helpFilter = document.querySelector("[data-help-filter]");

@@ -1,4 +1,5 @@
-{% if release and not release.is_builtin or control and not control.release.is_builtin %}
+{# 2099.1 is reserved for the fictional testbed fixture. Older snapshots only have its version. #}
+{% if release.version == "2099.1" and not release.is_builtin or control.release.version == "2099.1" and not control.release.is_builtin or snapshot.catalog_version == "2099.1" and not snapshot.catalog_is_builtin %}
 <div class="ui-alert ui-alert-light border mt-4 text-sm" role="note">
   <strong>Catálogo fictício de demonstração — não oficial.</strong>
   Os controles foram criados para esta demo e não representam uma distribuição do Secure Controls Framework (SCF), nem atestam conformidade normativa.

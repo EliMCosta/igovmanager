@@ -922,11 +922,8 @@ def reassign_publication(publication: Publication, actor, reviewer, *, reason: s
     return publication
 
 
-@transaction.atomic
-def withdraw(publication: Publication, publisher, *, reason: str) -> Publication:
-    lock_graph()
-    publication = Publication.objects.select_for_update(of=("self",)).get(pk=publication.pk)
-    if not all(
+def can_withdraw_publication(publisher, publication: Publication) -> bool:
+    return all(
         has_action_capability(
             publisher,
             CapabilityCode.PUBLICATIONS_REVIEW,
@@ -934,7 +931,14 @@ def withdraw(publication: Publication, publisher, *, reason: str) -> Publication
             unit_id=unit_id,
         )
         for unit_id in _publication_scope_ids(publication)
-    ):
+    )
+
+
+@transaction.atomic
+def withdraw(publication: Publication, publisher, *, reason: str) -> Publication:
+    lock_graph()
+    publication = Publication.objects.select_for_update(of=("self",)).get(pk=publication.pk)
+    if not can_withdraw_publication(publisher, publication):
         raise PermissionDenied(gettext("You don't have a publishing role."))
     active_snapshots = publication.snapshots.filter(withdrawn_at__isnull=True)
     if not active_snapshots.exists():

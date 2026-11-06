@@ -10,6 +10,20 @@
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ list_url }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to items") %}</a>
   </div>
 </header>
+{% if item.contract_id %}
+<section class="panel mb-4" aria-labelledby="item-delivery-title">
+  <div class="panel-heading">
+    <h2 id="item-delivery-title">{% translate 'Receipt and acceptance' %}</h2>
+    <a href="#item-history">{% translate 'View history' %}</a>
+  </div>
+  <dl class="detail-grid">
+    <div><dt>{% translate 'Received quantity (provisional)' %}</dt><dd>{{ summary.quantity|quantity_in:summary.unit }}</dd></div>
+    <div><dt>{% translate 'Accepted quantity' %}</dt><dd>{{ summary.accepted_quantity|quantity_in:summary.unit }}</dd></div>
+    <div><dt>{% translate 'Pending acceptance' %}</dt><dd>{{ summary.pending_acceptance|quantity_in:summary.unit }}</dd></div>
+    {% if summary.available_quantity != None %}<div><dt>{% translate 'Available quantity' %}</dt><dd>{{ summary.available_quantity|quantity_in:summary.unit }}</dd></div>{% endif %}
+  </dl>
+</section>
+{% endif %}
 {% if pending %}<div class="ui-alert ui-alert-info mb-4" role="status" id="item-pending">
   <strong>{% translate "Pending items" %}</strong>
   <ul class="mb-0">{% for issue in pending %}<li>{% if issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{{ issue }}</a>{% else %}{{ issue }}{% endif %}</li>{% endfor %}</ul>
@@ -53,9 +67,6 @@
   {% endif %}
   <p>{% translate 'Shared contract ceiling' %}: {% if ceiling %}{{ ceiling.get_amount_state_display }}{% if ceiling.maximum_amount != None %} {{ ceiling.maximum_amount|money_in:ceiling.currency }}{% endif %}{% else %}{% translate 'Not provided' context 'contract ceiling' %}{% endif %}
   </p>
-  <p>{% translate 'Received quantity (provisional)' %}: {{ summary.quantity|quantity_in:summary.unit }}</p>
-  <p>{% translate 'Accepted quantity' %}: {{ summary.accepted_quantity|quantity_in:summary.unit }} · {% translate 'Pending acceptance' %}: {{ summary.pending_acceptance|quantity_in:summary.unit }}</p>
-  <p>{% translate 'Available quantity' %}: {{ summary.available_quantity|quantity_in:summary.unit }}</p>
   {% if summary.available_amount != None %}
   <p>{% translate 'Available item amount' %}: {{ summary.available_amount|money_in:summary.currency }}</p>
   {% endif %}{% if summary.shared_available_amount != None %}
@@ -89,8 +100,8 @@
   {% include "management/_pagination.html" with page=related page_parameter="related_page" %}
 </section>
 {% endif %}
-<section class="panel">
-  <h2>{% translate 'History' %}</h2>
+<section class="panel" aria-labelledby="item-history">
+  <h2 id="item-history" tabindex="-1">{% translate 'History' %}</h2>
   <form method="get">{% scope_fields %}<label for="history-kind">{% translate 'Record type' %}</label><select class="ui-select" name="history" id="history-kind">{% for kind,label in histories %}<option value="{{ kind }}" {% if history == kind %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="open" label=_("Show") %}</button></form>
   <div class="ui-table-scroll operational-table" data-scroll-region>
     <table class="ui-table">

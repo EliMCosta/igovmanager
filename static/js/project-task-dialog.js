@@ -89,7 +89,7 @@
     status = dialog.querySelector("[role=status]");
     closeButton = dialog.querySelector("[data-task-dialog-close]");
     closeButton.textContent = viewport.querySelector("#project-gantt") ? gettext("Back to schedule") : gettext("Back to the board");
-    window.GovActionUI?.setIcon(closeButton, "close", closeButton.textContent);
+    window.GovActionUI?.setIcon(closeButton, "back", closeButton.textContent);
     closeButton.addEventListener("click", requestClose);
     dialog.addEventListener("close", () => {
       window.GovActionUI?.dispose(dialog);

@@ -1,5 +1,6 @@
 import json
 import subprocess
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -47,4 +48,5 @@ def test_contract_review_month_browser(measured_contract, client, live_server, l
     assert result.returncode == 0, result.stdout + result.stderr
     review = contract.performance_reviews.get()
     assert (review.period_start, review.period_end) == tuple(month_period(previous.period_end).values())
+    assert review.gross_amount == Decimal("1000.00")
     assert list(review.measurements.all()) == [previous]

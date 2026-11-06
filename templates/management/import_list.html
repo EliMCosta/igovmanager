@@ -25,7 +25,6 @@
         <th>{% translate "Status" %}</th>
         <th>{% translate "Content" %}</th>
         <th>{% translate "Sent by" %}</th>
-        <th class="ui-cell-numeric">{% translate "Date" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -33,16 +32,15 @@
         <tr>
           <td class="ui-cell-labelled" data-label="{% translate 'Type' %}">{{ item.type }}</td>
           <td>
-            {% module_link item.detail_url %}<a class="record-link" href="{% scope_link %}{{ item.detail_url }}{% endscope_link %}">{{ item.original_name }}</a>{% endmodule_link %}
+            {% module_link item.detail_url %}<a class="record-link" href="{% scope_link %}{{ item.detail_url }}{% endscope_link %}">{{ item.original_name }}</a>{% endmodule_link %}<small class="block text-muted">{{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</small>
           </td>
-          <td class="ui-cell-labelled" data-label="{% translate 'Status' %}"><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.status_label }}</span></td>
+          <td class="ui-cell-labelled" data-label="{% translate 'Status' %}"><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.status_label }}</span>{% if item.next_step %}<small class="block text-muted">{{ item.next_step }}</small>{% endif %}</td>
           <td class="ui-cell-labelled" data-label="{% translate 'Content' %}">{{ item.summary }}</td>
           <td class="ui-cell-labelled" data-label="{% translate 'Sent by' %}">{{ item.uploaded_by }}</td>
-          <td class="ui-cell-numeric" data-label="{% translate 'Date' %}">{{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
         </tr>
       {% empty %}
         <tr>
-          <td colspan="6">
+          <td colspan="5">
             {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No imports.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No imports.") variant="compact" %}{% endif %}
           </td>
         </tr>

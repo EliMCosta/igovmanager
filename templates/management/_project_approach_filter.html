@@ -1,0 +1,8 @@
+{% load i18n %}
+<div class="filter-field">
+  <label class="ui-label" for="project-approach">{% translate "Approach" %}</label>
+  <select class="ui-select" name="approach" id="project-approach">
+    <option value="">{% translate "All" %}</option>
+    {% for value,label in approach_choices %}<option value="{{ value }}"{% if value == selected_approach %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+</div>

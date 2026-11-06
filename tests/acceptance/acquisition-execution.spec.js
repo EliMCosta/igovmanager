@@ -66,11 +66,17 @@ test('need, planning, explicit supply, receipts, acceptance and reversal', async
   await page.locator('#id_evidence').fill('Acceptance document 001');
   await common('Confirmed receipt');
   await submitAndWait(page, page.getByRole('button',{name:'Save',exact:true}));
-  await expect(page.getByText('Consumption exceeds the maximum quantity.',{exact:true})).toBeVisible();
+  await expect(page.locator('#id_quantity_error')).toContainText('Consumption exceeds the maximum quantity.');
+  await expect(page.locator('#id_quantity_error')).toContainText('11 × unit');
+  await expect(page.locator('#id_quantity_error')).toContainText('10 × unit');
+  await expect(page.locator('#id_evidence')).toHaveValue('Acceptance document 001');
+  await page.locator('[data-error-summary] a[href="#id_quantity"]').press('Enter');
+  await expect(page.locator('#id_quantity')).toBeFocused();
   await page.locator('#id_quantity').fill('9');
   await submitAndWait(page, page.getByRole('button',{name:'Save',exact:true}));
   await expect(page.getByRole('link',{name:'Reverse',exact:true})).toBeVisible();
-  for (const width of [1440,768,390]) {
+  await expect(page.getByRole('link',{name:'Record acceptance',exact:true})).toHaveCount(0);
+  for (const width of [1440,768,390,320]) {
     await page.setViewportSize({width,height:1000});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
     for (const theme of ['light','dark']) {
@@ -93,7 +99,8 @@ test('need, planning, explicit supply, receipts, acceptance and reversal', async
   await page.locator('#id_evidence').fill('Acceptance term 001');
   await common('Conforming delivery');
   await submitAndWait(page, page.getByRole('button',{name:'Save',exact:true}));
-  await expect(page.getByRole('region', {name:'History'}).getByText('Definitive acceptance',{exact:false})).toBeVisible();
+  await expect(page.getByRole('region', {name:'History'}).getByRole('cell', {name:/Definitive acceptance · 9/})).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('definitive-acceptance-320.png'),fullPage:true});
   await page.goto('/manage/portfolio/acquisition-items/?view=accepted');
   await expect(page.getByRole('main').locator(`a[href="${detail}"], a[href^="${detail}?"]`)).toBeVisible();
   await page.goto(detail);
@@ -101,6 +108,7 @@ test('need, planning, explicit supply, receipts, acceptance and reversal', async
   await common('Correct the recorded receipt');
   await submitAndWait(page, page.getByRole('button',{name:'Save',exact:true}));
   await expect(page.getByRole('region', {name:'History'}).getByText('Reversed',{exact:false}).first()).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('reversal-320.png'),fullPage:true});
   await page.goto('/manage/portfolio/acquisition-items/?view=consumed');
   await expect(page.getByRole('main').locator(`a[href="${detail}"], a[href^="${detail}?"]`)).toHaveCount(0);
   await page.goto('/manage/portfolio/acquisition-items/?view=accepted');

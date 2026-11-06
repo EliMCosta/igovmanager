@@ -3,6 +3,11 @@
 {% load igovmanager %}
 {% block title %}{{ plan.code }}{% endblock %}
 {% block content %}
+    {% url 'management:continuity-edit' plan.pk as edit_url %}
+    {% url 'management:continuity-submit' plan.pk as submit_url %}
+    {% url 'management:continuity-return' plan.pk as return_url %}
+    {% url 'management:continuity-approve' plan.pk as approve_url %}
+    {% url 'management:continuity-reassign' plan.pk as reassign_url %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ plan.code|record_code }} · {{ plan.strategy.label }}</span>
@@ -19,19 +24,7 @@
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% audit_history_link plan plan.exercises.all %}
-    {% url 'management:continuity-edit' plan.pk as edit_url %}
-    {% url 'management:continuity-submit' plan.pk as submit_url %}
-    {% url 'management:continuity-return' plan.pk as return_url %}
-    {% url 'management:continuity-approve' plan.pk as approve_url %}
-    {% url 'management:continuity-reassign' plan.pk as reassign_url %}
-    {% include "management/_workflow_controls.html" with workflow=workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label=_("Approve plan") csrf_token=csrf_token only %}
-    {% if can_operate and can_exercise %}{% module_link "management:continuity-exercise-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:continuity-exercise-create' plan.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="calendar" label=_("Plan exercise") %}</a>{% endmodule_link %}{% endif %}
-    {% if can_operate %}
-      <details class="workflow-action">
-        <summary class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="archive" label=_("Retire plan") %}</summary>
-        {% module_link "management:continuity-retire" hide %}<form method="post" action="{% scope_link %}{% url 'management:continuity-retire' plan.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button class="ui-button ui-button-danger" data-confirm="{% translate "Do you confirm the withdrawal of this plan?" %}">{% include "_action_icon.html" with name="delete" label=_("Confirm withdrawal") %}</button></form>{% endmodule_link %}
-      </details>
-    {% endif %}
+
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -44,8 +37,29 @@
   {% else %}<p class="mb-0">{% translate "No field changed; only the review state did." %}</p>{% endif %}
 </section>{% endif %}
 {% if next_action %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}
-
-
+{% if workflow.can_edit or workflow.can_submit %}
+<div class="flex flex-wrap gap-2 mb-4">
+  {% if workflow.can_edit %}{% module_link edit_url hide %}<a class="ui-button {% if workflow.can_submit %}ui-button-secondary{% else %}ui-button-primary{% endif %}" href="{% scope_link %}{{ edit_url }}{% endscope_link %}">{% translate "Edit plan" %}</a>{% endmodule_link %}{% endif %}
+  {% if workflow.can_submit %}
+    {% if workflow.reviewer_choices %}{% include "management/_continuity_submit_dialog.html" %}
+    {% else %}<p class="ui-alert ui-alert-warning">{% translate "An eligible reviewer is required to submit this plan." %}</p>{% endif %}
+  {% endif %}
+</div>
+{% endif %}
+{% if can_exercise %}
+<section class="panel mb-4" id="continuity-approved" aria-labelledby="continuity-approved-title">
+  <h2 id="continuity-approved-title">{% translate "Approved revision" %}</h2>
+  <dl class="detail-grid">
+    <div><dt>{% translate "In force since" %}</dt><dd>{{ plan.approved_at|date:"SHORT_DATE_FORMAT"|default:"—" }}{% if plan.approved_by %} · {{ plan.approved_by|person_label }}{% endif %}</dd></div>
+    <div><dt>{% translate "Next revision" %}</dt><dd{% if plan.review_overdue %} class="text-danger"{% endif %}>{{ plan.next_review|date:"SHORT_DATE_FORMAT"|default:"—" }}</dd></div>
+    {% if not plan.product %}
+    <div><dt>RTO</dt><dd>{% if plan.target.rto_hours is None %}—{% else %}{{ plan.target.rto_hours|localized_number }} h{% endif %}</dd></div>
+    <div><dt>RPO</dt><dd>{% if plan.target.rpo_hours is None %}—{% else %}{{ plan.target.rpo_hours|localized_number }} h{% endif %}</dd></div>
+    {% endif %}
+  </dl>
+  {% if can_operate %}{% module_link "management:continuity-exercise-create" hide %}<a class="ui-button {% if plan.status == 'APPROVED' and not plan.review_overdue %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{% url 'management:continuity-exercise-create' plan.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="calendar" label=_("Plan exercise") %}</a>{% endmodule_link %}{% endif %}
+</section>
+{% endif %}
 {% if plan.return_reason and plan.status != 'APPROVED' and plan.status != 'REVIEW_REQUIRED' and plan.status != 'RETIRED' %}
   <div class="ui-alert ui-alert-warning">
     <strong>{% translate "Last return:" %}</strong> {{ plan.return_reason }}{% if plan.returned_by %} · {{ plan.returned_by.get_full_name|default:plan.returned_by.username }}{% endif %}
@@ -59,23 +73,6 @@
 
 <div class="detail-layout">
   <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
-    <div class="record-metrics">
-      <div>
-        <article class="metric-card compact">
-          <span>RTO</span><strong>{% if plan.target.rto_hours is None %}—{% else %}{{ plan.target.rto_hours|localized_number }} h{% endif %}</strong>
-        </article>
-      </div>
-      <div>
-        <article class="metric-card compact">
-          <span>RPO</span><strong>{% if plan.target.rpo_hours is None %}—{% else %}{{ plan.target.rpo_hours|localized_number }} h{% endif %}</strong>
-        </article>
-      </div>
-      <div>
-        <article class="metric-card compact {% if plan.review_overdue %}metric-attention{% endif %}">
-          <span>{% translate "Next revision" %}</span><strong class="metric-date">{{ plan.next_review|date:"SHORT_DATE_FORMAT" }}</strong>
-        </article>
-      </div>
-    </div>
     <section class="panel">
       <dl class="detail-grid">
         <div><dt>{% translate "Owner" %}</dt><dd>{{ plan.owner.get_full_name|default:plan.owner.username }}</dd></div>
@@ -118,6 +115,20 @@
     </section>
   </div>
 </div>
+
+{% if workflow.is_in_review %}
+<section class="panel mb-4" id="continuity-review" tabindex="-1" data-focus-on-arrival aria-labelledby="continuity-review-title">
+  <h2 id="continuity-review-title">{% translate "Continuity review" %}</h2>
+  <p>{{ plan.get_status_display }}{% if plan.reviewer %} · {{ plan.reviewer|person_label }}{% endif %} · {% translate "Submitted version" %} {{ plan.submitted_at|date:"SHORT_DATETIME_FORMAT" }}</p>
+    {% include "management/_workflow_controls.html" with workflow=workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label=_("Approve plan") csrf_token=csrf_token only %}
+</section>
+{% endif %}
+    {% if can_operate %}
+      <details class="panel mt-4">
+        <summary>{% include "_action_icon.html" with name="archive" label=_("Plan lifecycle") %}</summary>
+        {% module_link "management:continuity-retire" hide %}<form method="post" action="{% scope_link %}{% url 'management:continuity-retire' plan.pk %}{% endscope_link %}" class="mt-3">{% csrf_token %}<p>{% translate "Retiring takes the plan out of force and preserves its history." %}</p><label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button class="ui-button ui-button-danger" data-confirm="{% translate "Do you confirm the withdrawal of this plan?" %}">{% include "_action_icon.html" with name="delete" label=_("Confirm withdrawal") %}</button></form>{% endmodule_link %}
+      </details>
+    {% endif %}
 
 {% with exercises=plan.exercises.all %}
 <details class="panel"{% if exercises|length <= 5 %} open{% endif %}>

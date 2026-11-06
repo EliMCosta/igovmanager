@@ -762,7 +762,7 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
             Issue(percent_lazy(gettext_lazy("The stage %(stage)s has no items."), stage=stage.title))
         )
     if not stage.executor.enabled:
-        errors.append(gettext("Executioner disabled."))
+        errors.append(Issue(gettext("Executioner disabled."), section="executor"))
     current = state_map(stage.target)
     proposed = {key: row.installed for key, row in current.items() if row.confirmed_at and row.installed}
     # Earlier stages to this same target contribute only during planning.

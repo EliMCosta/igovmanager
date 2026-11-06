@@ -90,7 +90,10 @@ def assessment_guidance(assessment, user, *, include_pending=True):
         assessment.state == "SUBMITTED"
         and assessment.campaign.status == "ACTIVE"
         and not archived(assessment)
-        and can_review_program(user, assessment.campaign.program)
+        and (
+            can_review_program(user, assessment.campaign.program)
+            or can_review_program(user, assessment.campaign.program, action="approve")
+        )
         and user.pk not in {assessment.executor_id, assessment.submitted_by_id}
         and assessment.reviewer_id in {None, user.pk}
     )
@@ -105,6 +108,8 @@ def assessment_guidance(assessment, user, *, include_pending=True):
         if execute or review
         else ""
     )
+    if review:
+        result["action_url"] += "#assessment-review"
     return result
 
 

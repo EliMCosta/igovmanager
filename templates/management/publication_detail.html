@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n semantic_versions %}
+{% load i18n semantic_versions static %}
 {% load igovmanager %}
 {% block title %}{{ publication.display_title }}{% endblock %}
 {% block page_help %}
@@ -17,23 +17,46 @@
       {% if source_url %}{% module_link source_url %}<a class="ui-chip" href="{% scope_link %}{{ source_url }}{% endscope_link %}">{% translate "Open source record" %}</a>{% endmodule_link %}{% endif %}
       {% if source_restricted %}<span class="ui-hint">{% translate "Separate access required for the source" %}</span>{% endif %}
     </div>
+    {% if current_snapshot and publication.state == 'PUBLISHED' or current_snapshot and not sees_drafts %}
+    <p class="page-header-description">{% translate "Editorial version" %} {{ current_snapshot.revision }} · {{ current_snapshot.published_at|date:"SHORT_DATETIME_FORMAT" }}</p>
+    {% endif %}
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
-    {% url 'management:publication-submit' publication.pk as submit_url %}
-    {% url 'management:publication-return' publication.pk as return_url %}
-    {% url 'management:publication-approve' publication.pk as approve_url %}
-    {% url 'management:publication-reassign' publication.pk as reassign_url %}
-    {% include "management/_workflow_controls.html" with workflow=workflow submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label=_("Approve and publish") csrf_token=csrf_token only %}
-    {% if current_snapshot.public_url %}
-      <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ current_snapshot.public_url }}{% endscope_link %}" target="_blank" rel="noopener">{% include "_action_icon.html" with name="open" label=_("View on portal") %}</a>
+    {% if workflow.can_decide or workflow.can_reassign %}
+    <a class="ui-button ui-button-primary" href="#{% if since_return %}publication-return-comparison{% else %}publication-comparison{% endif %}">{% include "_action_icon.html" with name="open" label=_("Review public changes") %}</a>
+    {% elif workflow.can_submit and not show_return %}
+    <a class="ui-button ui-button-primary" href="#publication-submission">{% include "_action_icon.html" with name="send" label=_("Prepare submission") %}</a>
     {% endif %}
-    {% if current_snapshot %}
-      {% if 'publication.content.publish' in capabilities %}
-        {% module_link "management:publication-withdraw" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-withdraw' publication.pk %}{% endscope_link %}" class="sensitive-action-form">{% csrf_token %}<input class="ui-input" name="reason" placeholder="{% translate "Justification of withdrawal" %}" aria-label="{% translate "Justification of withdrawal" %}" required><button class="ui-button ui-button-destructive" data-confirm="{% translate "Do you confirm the withdrawal of this publication from the portal?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endmodule_link %}
-      {% endif %}
+    {% if current_snapshot.public_url %}
+      <a class="ui-button {% if publication.state == 'PUBLISHED' %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ current_snapshot.public_url }}{% endscope_link %}" target="_blank" rel="noopener">{% include "_action_icon.html" with name="open" label=_("View on portal") %}</a>
+    {% endif %}
+    {% if can_withdraw %}
+      {% module_link "management:publication-withdraw" hide %}<button class="ui-button ui-button-secondary" type="button" data-dialog-open="publication-withdraw-dialog">{% include "_action_icon.html" with name="delete" label=_("Withdraw from portal") %}</button>{% endmodule_link %}
     {% endif %}
   </div>
 </header>
+{% if can_withdraw %}{% module_link "management:publication-withdraw" hide %}
+{% static 'img/icons.svg' as icon_sprite %}
+<dialog class="ui-dialog ui-dialog-with-form" id="publication-withdraw-dialog" aria-labelledby="publication-withdraw-title">
+  <div class="ui-dialog-header">
+    <h2 id="publication-withdraw-title">{% translate "Withdraw from portal" %}</h2>
+    <button class="ui-button ui-button-icon ui-button-quiet" type="button" data-dialog-close aria-label="{% translate "Close" %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#close"></use></svg></button>
+  </div>
+  <form method="post" action="{% scope_link %}{% url 'management:publication-withdraw' publication.pk %}{% endscope_link %}">
+    {% csrf_token %}
+    <div class="ui-dialog-body">
+      <p><strong>{{ current_snapshot.title }}</strong> · {% translate "Editorial version" %} {{ current_snapshot.revision }}</p>
+      <p>{% translate "This version will be removed from the public portal and kept in the publication history." %}</p>
+      <label class="ui-label" for="publication-withdraw-reason">{% translate "Justification of withdrawal" %}</label>
+      <textarea class="ui-input" id="publication-withdraw-reason" name="reason" rows="3" required></textarea>
+    </div>
+    <div class="ui-dialog-footer">
+      <button class="ui-button ui-button-secondary" type="button" data-dialog-close>{% translate "Cancel" %}</button>
+      <button class="ui-button ui-button-destructive" type="submit">{% translate "Withdraw publication" %}</button>
+    </div>
+  </form>
+</dialog>
+{% endmodule_link %}{% endif %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% if active_correction_requests or past_correction_requests %}
@@ -44,7 +67,11 @@
 </section>
 {% endif %}
 
-{% if source_changed %}
+{% url 'management:publication-submit' publication.pk as submit_url %}
+{% url 'management:publication-return' publication.pk as return_url %}
+{% url 'management:publication-approve' publication.pk as approve_url %}
+{% url 'management:publication-reassign' publication.pk as reassign_url %}
+{% if source_changed and not show_return or source_changed and not workflow.can_submit %}
 <div class="ui-alert ui-alert-warning" role="status">
   <strong>{% translate "Source changed since this draft was prepared." %}</strong>
   {% if can_update_draft %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' publication.resource_type publication.resource_id %}{% endscope_link %}" class="inline">{% csrf_token %}<button class="ui-button ui-button-secondary ui-button-small">{% include "_action_icon.html" with name="save" label=_("Update draft") %}</button></form>{% endmodule_link %}{% endif %}
@@ -52,14 +79,51 @@
 {% endif %}
 {% if show_return %}
 <div class="ui-alert ui-alert-warning">
-  <strong>{% translate "Last return:" %}</strong> {{ publication.return_reason }}{% if publication.returned_by %} · {{ publication.returned_by.get_full_name|default:publication.returned_by.username }}{% endif %}
-  {% if publication.state == 'RETURNED' and source_url %}<p class="mb-0">{% translate "To fix the text, edit the source record, then choose Update draft." %}</p>{% endif %}
+  <strong>{% if publication.state == 'RETURNED' %}{% translate "Returned for changes" %}{% else %}{% translate "Last return:" %}{% endif %}</strong>
+  <p>{{ publication.return_reason }}{% if publication.returned_by %} · {{ publication.returned_by|person_label }}{% endif %}{% if publication.returned_at %} · {{ publication.returned_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</p>
 </div>
+{% endif %}
+{% if show_return and workflow.can_submit %}
+<section class="panel mb-4" aria-labelledby="publication-correction-steps">
+  <h2 id="publication-correction-steps">{% translate "Correct the returned draft" %}</h2>
+  {% if source_url %}<p>{% translate "To fix the text, edit the source record, then choose Update draft." %}</p>{% endif %}
+  <ol class="list-decimal ps-5">
+    <li>{% if source_url %}{% module_link source_url %}<a href="{% scope_link %}{{ source_url }}{% endscope_link %}">{% translate "Open source record" %}</a>{% endmodule_link %}{% else %}{% translate "Ask the source team to update the record if needed." %}{% endif %}</li>
+    <li>
+      {% if source_changed %}
+        {% translate "Source changed since this draft was prepared." %}
+        {% if can_update_draft %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' publication.resource_type publication.resource_id %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary ui-button-small">{% include "_action_icon.html" with name="save" label=_("Update draft") %}</button></form>{% endmodule_link %}{% endif %}
+      {% elif publication.state == 'DRAFT' %}
+        {% translate "Draft refreshed. Check the public preview before resubmitting." %}
+      {% else %}{% translate "Check the public preview for the requested corrections." %}{% endif %}
+    </li>
+    <li><a href="#publication-submission">{% translate "Resubmit the draft" %}</a></li>
+  </ol>
+</section>
+{% endif %}
+{% if sees_drafts and workflow.is_in_review %}
+<section class="panel mb-4" aria-labelledby="publication-waiting-title">
+  <h2 id="publication-waiting-title">{% translate "Awaiting editorial review" %}</h2>
+  <p class="mb-2"><strong>{% translate "Reviewer" %}</strong> {{ publication.reviewer|person_label }} · <strong>{% translate "Submitted at" %}</strong> {{ publication.submitted_at|date:"SHORT_DATETIME_FORMAT" }}</p>
+  <p class="mb-0">{% if current_snapshot %}{% blocktranslate with revision=current_snapshot.revision %}Draft under review · public version {{ revision }}{% endblocktranslate %}{% else %}{% translate "First editorial draft under review" %}{% endif %}
+  {% if not workflow.can_decide and not workflow.can_reassign %} · {% translate "You can consult the submitted draft and follow the review here." %}{% endif %}</p>
+</section>
 {% endif %}
 {% if publication.withdraw_reason %}
 <div class="ui-alert ui-alert-secondary">
   <strong>{% translate "Reason for withdrawal:" %}</strong> {{ publication.withdraw_reason }}</div>
 {% endif %}
+{% if since_return %}
+    <section class="panel mb-4" id="publication-return-comparison" tabindex="-1">
+      <h2>{% translate "Changes since the return" %}</h2>
+      {% if changes_since_return %}
+      {% translate "Before" as returned_label %}{% translate "Now" as current_label %}
+      {% include "management/_publication_diff.html" with rows=changes_since_return before_label=returned_label after_label=current_label only %}
+      {% else %}
+      <p class="text-muted">{% translate "No change in the public fields since the return." %}</p>
+      {% endif %}
+    </section>
+    {% endif %}
 <div class="grid grid-cols-12 gap-4">
   <div class="col-span-12 xl:col-span-7">
     <section class="panel">
@@ -78,20 +142,9 @@
     </section>
   </div>
   <div class="col-span-12 xl:col-span-5">
-    {% if since_return %}
-    <section class="panel mb-4">
-      <h2>{% translate "Changes since the return" %}</h2>
-      {% if changes_since_return %}
-      {% translate "Returned" as returned_label %}
-      {% include "management/_publication_diff.html" with rows=changes_since_return before_label=returned_label only %}
-      {% else %}
-      <p class="text-muted">{% translate "No change in the public fields since the return." %}</p>
-      {% endif %}
-    </section>
-    {% endif %}
     {% if sees_drafts %}
-    <section class="panel mb-4">
-      <h2>{% translate "Differences to the current version" %}</h2>
+    <details class="panel mb-4" id="publication-comparison" tabindex="-1"{% if current_snapshot and not since_return %} open{% endif %}>
+      <summary id="publication-comparison-title">{% translate "Differences to the current version" %}</summary>
       {% if not current_snapshot %}
       <p class="text-muted">{% translate "No published version yet. This draft will be the first public version." %}</p>
       {% elif payload_diff %}
@@ -102,6 +155,18 @@
       {% else %}
       <p class="text-muted">{% translate "This will be the first public version." %}</p>
       {% endif %}
+    </details>
+    {% endif %}
+    {% if sees_drafts and workflow.is_in_review %}
+    <section class="panel mb-4" aria-labelledby="publication-decision-title">
+      <h2 id="publication-decision-title">{% translate "Publication review" %}</h2>
+      {% if workflow.can_decide %}<p>{% translate "Approval publishes this editorial version on the public portal." %}</p>{% endif %}
+      {% include "management/_workflow_controls.html" with workflow=workflow return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label=_("Approve and publish") approve_confirmation=_("Publish this editorial version on the public portal?") csrf_token=csrf_token only %}
+    </section>
+    {% elif sees_drafts and workflow.can_submit %}
+    <section class="panel mb-4" id="publication-submission" tabindex="-1" aria-labelledby="publication-submission-title">
+      <h2 id="publication-submission-title">{% if show_return %}{% translate "Resubmit the draft" %}{% else %}{% translate "Send draft for review" %}{% endif %}</h2>
+      {% include "management/_workflow_controls.html" with workflow=workflow submit_url=submit_url submit_confirmation_label=_("Confirm draft submission") csrf_token=csrf_token only %}
     </section>
     {% endif %}
     <details class="panel">

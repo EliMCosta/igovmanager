@@ -734,7 +734,7 @@ def test_exercise_services_lock_the_task_graph_first(unit, user_factory):
 
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
-def test_continuity_plan_reviews_lock_the_task_graph_before_the_plan(unit, user_factory):
+def test_continuity_plan_reviews_and_scheduling_lock_the_task_graph_before_the_plan(client, unit, user_factory):
     from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows
 
     owner, reviewer = (user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit) for _ in range(2))
@@ -755,7 +755,20 @@ def test_continuity_plan_reviews_lock_the_task_graph_before_the_plan(unit, user_
         submit_continuity_plan(plan, owner, reviewer)
         return_continuity_plan(plan, reviewer, reason="Detail the recovery procedure.")
         submit_continuity_plan(plan, owner, reviewer)
-        approve_continuity_plan(plan, reviewer)
+        plan = approve_continuity_plan(plan, reviewer)
+    client.force_login(owner)
+    with advisory_lock_before_rows("governance_continuityplan", GRAPH_LOCK):
+        response = client.post(
+            reverse("management:continuity-exercise-create", args=[plan.pk]),
+            {
+                "exercise_type": reference(ReferenceValueKind.EXERCISE_TYPE, "TECHNICAL").pk,
+                "scheduled_for": timezone.localdate().isoformat(),
+                "led_by": owner.pk,
+                "plan_approval": plan.approved_at.isoformat(),
+            },
+        )
+    assert response.status_code == 302
+    assert plan.exercises.filter(outcome=ExerciseOutcome.PLANNED).exists()
 
 
 @pytest.mark.django_db

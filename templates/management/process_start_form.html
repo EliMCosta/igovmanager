@@ -1,0 +1,17 @@
+{% extends "management/form.html" %}
+{% load i18n igovmanager %}
+{% block form_heading_context %}
+<section class="panel mt-3" aria-labelledby="process-start-context">
+  <h2 id="process-start-context">{{ process.name }}</h2>
+  <p>{% translate "Version" %} {{ process_version|record_code }} · {% if is_test %}{% translate "Test run" %}{% else %}{% translate "Manual start" %}{% endif %} · {{ start_name }}</p>
+  {% if is_test or heading_links %}<p class="ui-hint">{{ form.test.help_text }}</p>{% endif %}
+  {% if human_steps %}
+  <h3 class="text-base">{% translate "Human steps and performers" %}</h3>
+  <ul class="list-disc ps-5">{% for name, performer in human_steps %}<li>{{ name }} · {{ performer }}</li>{% endfor %}</ul>
+  {% endif %}
+  <details class="mt-3">
+    <summary>{% translate "Technical execution details" %}</summary>
+    {% include "management/_process_run_summary.html" %}
+  </details>
+</section>
+{% endblock %}

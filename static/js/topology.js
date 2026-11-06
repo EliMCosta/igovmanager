@@ -50,6 +50,19 @@
         observer.observe(container);
         graph.on("destroy", () => { observer.disconnect(); cancelAnimationFrame(frame); });
       }
+      const controls = document.querySelector("[data-graph-controls]");
+      if (controls) {
+        controls.hidden = false;
+        controls.querySelectorAll("[data-graph-zoom]").forEach(button => {
+          button.addEventListener("click", () => {
+            graph.zoom({
+              level: Math.min(4, Math.max(0.2, graph.zoom() * Number(button.dataset.graphZoom))),
+              renderedPosition: { x: container.clientWidth / 2, y: container.clientHeight / 2 }
+            });
+          });
+        });
+        controls.querySelector("[data-graph-fit]").addEventListener("click", () => graph.fit(undefined, 32));
+      }
       const updateTheme = () => graph.style(stylesheet());
       document.addEventListener("govtic:theme-change", updateTheme);
       graph.on("destroy", () => document.removeEventListener("govtic:theme-change", updateTheme));

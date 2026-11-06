@@ -15,19 +15,29 @@
 {% if routine.last_error %}
 <div class="ui-alert ui-alert-danger mb-4" role="alert" id="routine-error"><p>{{ routine.display_last_error }}</p>{% if can_regenerate %}<form method="post" class="mt-2">{% csrf_token %}<button name="operation" value="generate" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="refresh" label=_("Generate again") %}</button></form>{% endif %}</div>
 {% endif %}
-<section class="panel">
-  <h2>{% translate "Calendar preview" %}</h2>
-  <p>{% translate "Occurrences awaiting generation" %}: {{ preview.pending }}</p>
-  <p>
-    {% for day in preview.pending_dates %}{{ day|date:"SHORT_DATE_FORMAT" }}{% if not forloop.last %}, {% endif %}{% endfor %}
-  </p>
-  <ul>
-    {% for item in preview.next_dates %}<li>{{ item.date|date:"SHORT_DATE_FORMAT" }} — {% translate "Due date" %}: {{ item.due_date|date:"SHORT_DATE_FORMAT" }}</li>{% empty %}<li>{% translate "No future occurrence in the current schedule." %}</li>{% endfor %}
-  </ul>
-{% if can_execute and routine.state != 'CLOSED' %}<form method="post">{% csrf_token %}{% if routine.state == 'DRAFT' %}<button name="operation" value="activate" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="play" label=_("Activate routine") %}</button>{% elif routine.state == 'PAUSED' %}<button name="operation" value="resume" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="play" label=_("Resume routine") %}</button>{% endif %}</form><form method="post">{% csrf_token %}<label for="routine-reason">{% translate "Reason" %}</label><input id="routine-reason" name="reason" class="ui-input" required>{% if routine.state == 'ACTIVE' %}<button name="operation" value="pause" class="ui-button ui-button-warning">{% include "_action_icon.html" with name="pause" label=_("Pause routine") %}</button>{% endif %}<button name="operation" value="close" class="ui-button ui-button-destructive" data-confirm="{% translate "Close this routine?" %}">{% include "_action_icon.html" with name="archive" label=_("Close routine") %}</button></form>{% endif %}
+<section class="panel" aria-labelledby="routine-next-title">
+  <h2 id="routine-next-title">{% translate "Next occurrence" %}</h2>
+  {% with occurrence=preview.next_dates.0 %}
+  {% if occurrence %}<dl class="detail-grid">
+    <div><dt>{% translate "Scheduled date" %}</dt><dd>{{ occurrence.date|date:"SHORT_DATE_FORMAT" }}</dd></div>
+    <div><dt>{% translate "Due date" %}</dt><dd>{{ occurrence.due_date|date:"SHORT_DATE_FORMAT" }}</dd></div>
+  </dl>{% else %}<p>{% translate "No future occurrence in the current schedule." %}</p>{% endif %}
+  {% endwith %}
+  {% if can_execute and routine.state != 'CLOSED' %}
+  <div class="flex flex-wrap gap-2 mt-3">
+    {% if routine.state == 'DRAFT' or routine.state == 'PAUSED' %}
+    <form method="post">{% csrf_token %}
+      {% if routine.state == 'DRAFT' %}<button name="operation" value="activate" class="ui-button ui-button-primary">{% translate "Activate routine" %}</button>
+      {% else %}<button name="operation" value="resume" class="ui-button ui-button-primary">{% translate "Resume routine" %}</button>{% endif %}
+    </form>
+    {% endif %}
+    {% if routine.state == 'ACTIVE' %}{% include "management/_routine_reason_dialog.html" with operation="pause" action_label=_("Pause routine") confirm_label=_("Confirm pause") button_class="ui-button-secondary" %}{% endif %}
+    {% include "management/_routine_reason_dialog.html" with operation="close" action_label=_("Close routine") confirm_label=_("Confirm closure") button_class="ui-button-destructive" %}
+  </div>
+  {% endif %}
 </section>
 <section class="panel">
-  <h2>{% translate "Occurrences" %}</h2>
+  <h2>{% translate "Recent occurrences" %}</h2>
   {% for task in page_obj %}
   <div class="version-row">
     <a href="{% url 'management:task-detail' task.pk %}">{{ task.display_title }}</a><span>{{ task.routine_occurrence.nominal_date|date:"SHORT_DATE_FORMAT" }} · {{ task.get_status_display }} · {{ task.due_date|date:"SHORT_DATE_FORMAT" }}</span>
@@ -39,6 +49,15 @@
 <nav aria-label="{% translate 'Pagination' %}">
   {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">{% translate "Previous" %}</a>{% endif %} {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">{% translate "Next" %}</a>{% endif %}
 </nav>
+<details class="panel">
+  <summary>{% translate "Calendar preview" %} · {% blocktranslate count count=preview.pending %}{{ count }} awaiting generation{% plural %}{{ count }} awaiting generation{% endblocktranslate %}</summary>
+  <p>
+    {% for day in preview.pending_dates %}{{ day|date:"SHORT_DATE_FORMAT" }}{% if not forloop.last %}, {% endif %}{% endfor %}
+  </p>
+  <ul>
+    {% for item in preview.next_dates %}<li>{{ item.date|date:"SHORT_DATE_FORMAT" }} — {% translate "Due date" %}: {{ item.due_date|date:"SHORT_DATE_FORMAT" }}</li>{% empty %}<li>{% translate "No future occurrence in the current schedule." %}</li>{% endfor %}
+  </ul>
+</details>
 <p>{% translate "Last successful generation" %}: {{ routine.last_success_at|date:"SHORT_DATETIME_FORMAT"|default:"—" }}</p>
 <section class="panel">
   <h2>{% translate "Schedule history" %}</h2>

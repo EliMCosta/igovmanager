@@ -10,10 +10,11 @@
     <p class="page-header-description">{% translate "Explore dependencies from any node. The arrow points from the consumer to the dependency." %}</p>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
-    {% if can_edit_edges %}{% module_link "management:edge-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:edge-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New relationship") %}</a>{% endmodule_link %}{% endif %}{% module_link "management:topology-inventory-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-inventory-list' %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("View topology inventory") %}</a>{% endmodule_link %}{% module_link "management:topology-matrix" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-matrix' %}{% endscope_link %}">{% translate "Traceability matrix" %}</a>{% endmodule_link %}
+    {% if can_edit_edges %}{% module_link "management:edge-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:edge-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New relationship") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_topology_views.html" with topology_view="graph" %}
 
 
 <form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}" data-filter-manual>{% scope_fields %}
@@ -49,9 +50,14 @@
       <div class="panel-heading">
         <div>
           <h2>{% translate "Subgraph of" %} {{ root.label }}</h2>
-          <p class="text-sm text-muted mb-0">{% translate "Depth" %} {{ depth }}</p>
+          <p class="text-sm text-muted mb-0">{% translate "Depth" %} {{ depth }} · {% translate "Direction: consumer to dependency" %}</p>
         </div>
         <span class="graph-loading" data-graph-loading role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> {% translate "Loading" %}</span>
+      </div>
+      <div class="flex flex-wrap gap-2 mb-3" data-graph-controls hidden>
+        <button class="ui-button ui-button-secondary ui-button-small" type="button" data-graph-zoom="1.25">{% translate "Zoom in" %}</button>
+        <button class="ui-button ui-button-secondary ui-button-small" type="button" data-graph-zoom="0.8">{% translate "Zoom out" %}</button>
+        <button class="ui-button ui-button-secondary ui-button-small" type="button" data-graph-fit>{% translate "Fit graph" %}</button>
       </div>
       <div id="topology-graph" class="topology-graph" data-graph-url="{% url 'management:topology-graph' root.pk %}?depth={{ depth }}" role="img" aria-label="{% blocktranslate with value0=root.label %}Dependency graph for {{ value0 }}{% endblocktranslate %}" aria-busy="true">
       </div>
@@ -62,10 +68,10 @@
         <p>{% translate "The arrow points from the consumer to its dependency. Node labels and relationship names are also available in the textual representation." %}</p>
       </details>
       <details class="mt-4">
-        <summary>{% translate "Affordable textual representation of the graph" %}</summary>
+        <summary>{% translate "Dependency list" %}</summary>
         <p class="text-sm text-muted mt-2">{% translate "Each item presents consumer, type of relationship and dependence." %}</p>
         <ul class="impact-list">
-          {% for edge in graph_relations %}<li><strong>{{ edge.source.label }}</strong> {{ edge.get_relation_display|lower }} <strong>{{ edge.target.label }}</strong>{% if edge.notes %}<br><small>{{ edge.notes }}</small>{% endif %}</li>{% empty %}<li>{% translate "The selected node has no relations at this depth." %}</li>{% endfor %}
+          {% for edge in graph_relations %}<li>{% module_link "management:topology" %}<a href="{% scope_link %}{% url 'management:topology' %}?root={{ edge.source_id }}&amp;depth={{ depth }}{% endscope_link %}">{{ edge.source.label }}</a>{% endmodule_link %} {{ edge.get_relation_display|lower }} {% module_link "management:topology" %}<a href="{% scope_link %}{% url 'management:topology' %}?root={{ edge.target_id }}&amp;depth={{ depth }}{% endscope_link %}">{{ edge.target.label }}</a>{% endmodule_link %}{% if edge.notes %}<br><small>{{ edge.notes }}</small>{% endif %}</li>{% empty %}<li>{% translate "The selected node has no relations at this depth." %}</li>{% endfor %}
         </ul>
       </details>
     </section>

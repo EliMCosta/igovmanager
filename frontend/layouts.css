@@ -4926,9 +4926,8 @@ a.panel:focus-visible {
     padding: .75rem;
   }
 }
-.module-depth-1 { margin-inline-start: 1rem; }
-.module-depth-2 { margin-inline-start: 2rem; }
-.module-depth-3 { margin-inline-start: 3rem; }
+.module-children { margin-block: .375rem; padding-inline-start: .75rem; border-inline-start: 1px solid var(--gov-border); }
+.module-children > li { margin-block: .375rem; }
 
 /* Compact action menus stay above scrolling tables and inside modal top layers. */
 .action-menu { display: inline-flex; }
@@ -5640,3 +5639,54 @@ a.panel:focus-visible {
 @media (max-width: 24rem) {
   .language-selector { grid-template-columns: minmax(0, 1fr); }
 }
+
+.segregation-matrix tr > th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  background: var(--gov-surface-raised);
+  z-index: 1;
+}
+.segregation-matrix thead tr > th:first-child { z-index: 3; }
+.segregation-matrix td { position: relative; }
+
+.planning-section-select,
+.planning-mobile-context {
+  display: none;
+}
+
+@media (max-width: 47.99rem) {
+  .planning-section-tabs,
+  .planning-workspace-heading .planning-context-secondary {
+    display: none;
+  }
+
+  .planning-mobile-context {
+    display: block;
+    font-size: var(--gov-text-sm);
+  }
+
+  .planning-section-select {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .375rem;
+    align-items: end;
+  }
+
+  .planning-section-select > label { grid-column: 1 / -1; }
+}
+
+.contract-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: var(--gov-space-4);
+}
+.contract-overview-grid > .panel { margin: 0; }
+.export-menu-summary,
+.export-menu-heading { padding: .4rem .75rem; }
+.export-menu-summary { display: grid; gap: .2rem; border-bottom: 1px solid var(--gov-border); font-size: var(--gov-text-sm); overflow-wrap: anywhere; }
+.export-menu-heading { color: var(--gov-muted); font-size: var(--gov-text-xs); font-weight: var(--gov-font-semibold); }
+.finance-case-heading > th { background: var(--gov-bg); text-align: start; }
+
+.form-section-status { display: block; font-weight: var(--gov-font-normal); color: var(--gov-muted); }
+.form-section-status[hidden] { display: none; }
+.form-section-status > span { display: block; overflow-wrap: anywhere; }

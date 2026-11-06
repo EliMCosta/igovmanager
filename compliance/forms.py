@@ -443,7 +443,8 @@ class BaselineDefaultsForm(forms.Form):
 
 class BaselineScheduleForm(forms.Form):
     first_due = forms.DateField(
-        label=gettext_lazy("First assessments due on"), widget=forms.DateInput(attrs={"type": "date"})
+        label=gettext_lazy("First assessments due on"),
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
     )
     spread_days = forms.IntegerField(
         label=gettext_lazy("Spread over (days)"),
@@ -456,6 +457,7 @@ class BaselineScheduleForm(forms.Form):
         label=gettext_lazy("Restrict to domains (optional)"),
         queryset=SCFDomain.objects.none(),
         required=False,
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "ui-choice"}),
     )
     only_unscheduled = forms.BooleanField(
         label=gettext_lazy("Only controls without a due date"), required=False, initial=True
@@ -465,9 +467,8 @@ class BaselineScheduleForm(forms.Form):
         super().__init__(*args, **kwargs)
         if baseline:
             self.fields["domains"].queryset = baseline.release.domains.all()
-        for name, field in self.fields.items():
-            if name != "only_unscheduled":
-                field.widget.attrs["class"] = "ui-input" if name != "domains" else "ui-select"
+        for name in ("first_due", "spread_days"):
+            self.fields[name].widget.attrs["class"] = "ui-input"
 
 
 class ControlTestForm(ComplianceStyledForm):
@@ -689,7 +690,10 @@ TestExecutionFormSet = forms.modelformset_factory(
 
 class EvidenceForm(forms.Form):
     layout_sections = (
-        {"title": gettext_lazy("Evidence"), "fields": ("title", "description", "file", "valid_until", "url")},
+        {
+            "title": gettext_lazy("Evidence"),
+            "fields": ("title", "source", "file", "url", "valid_until", "description"),
+        },
         {
             "title": gettext_lazy("Related information"),
             "fields": ("erl_code", "supersedes", "shared_with_descendants"),
@@ -700,6 +704,12 @@ class EvidenceForm(forms.Form):
     field_presentation = {"file": {"size": "wide"}}
 
     title = forms.CharField(label=gettext_lazy("Title"), max_length=240)
+    source = forms.ChoiceField(
+        label=gettext_lazy("Evidence source"),
+        choices=[("file", gettext_lazy("Private file")), ("url", gettext_lazy("Link"))],
+        widget=forms.RadioSelect,
+        required=False,
+    )
     valid_until = forms.DateField(
         label=gettext_lazy("Valid until"),
         required=False,
@@ -748,6 +758,8 @@ class EvidenceForm(forms.Form):
         data = super().clean()
         if bool(data.get("file")) == bool(data.get("url")):
             raise ValidationError(gettext("Report exactly a file or a link."))
+        if (source := data.get("source")) and not data.get(source):
+            self.add_error(source, gettext("Provide the selected evidence source."))
         return data
 
 
@@ -796,6 +808,20 @@ class ReviewForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields["notes"].required = required
         self.fields["notes"].widget.attrs["class"] = "ui-input"
+
+
+class AssessmentReturnForm(ReviewForm):
+    def __init__(self, *args, **kwargs):
+        from compliance.services.workflow import ASSESSMENT_RETURN_SECTIONS
+
+        super().__init__(*args, required=True, **kwargs)
+        self.fields["notes"].label = gettext("Reason for return")
+        self.fields["section"] = forms.ChoiceField(
+            label=gettext("Section to correct"),
+            choices=[("", gettext("Several sections")), *ASSESSMENT_RETURN_SECTIONS.items()],
+            required=False,
+            widget=forms.Select(attrs={"class": "ui-select"}),
+        )
 
 
 class AssessmentReviewForm(ReviewForm):

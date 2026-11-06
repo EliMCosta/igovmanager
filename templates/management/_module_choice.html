@@ -1,0 +1,13 @@
+{% load i18n %}
+<div class="ui-check">
+  <input class="ui-choice" type="checkbox" name="enabled_keys" value="{{ node.key }}" id="module-{{ node.key }}"
+    data-module-key="{{ node.key }}" data-module-ancestors="{{ node.ancestors|join:' ' }}"
+    data-saved="{% if node.saved %}true{% else %}false{% endif %}"{% if node.checked %} checked{% endif %}{% if not can_update %} disabled{% endif %}>
+  <label class="ui-choice-label" for="module-{{ node.key }}">{{ node.label }}</label>
+  {% if node.children %}<span class="ui-badge ui-tone-secondary" data-module-partial hidden>{% translate "Partial selection" %}</span>{% endif %}
+</div>
+{% if node.children %}
+<ul class="module-children">
+  {% for child in node.children %}<li>{% include "management/_module_choice.html" with node=child %}</li>{% endfor %}
+</ul>
+{% endif %}

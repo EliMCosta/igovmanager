@@ -56,6 +56,7 @@ from core.navigation import can_read_navigation, navigation_read_required
 from core.permissions import (
     active_unit_scope_id,
     has_action_capability,
+    scope_queryset,
 )
 from core.spreadsheets import safe_csv_writer
 from governance.forms import (
@@ -67,6 +68,9 @@ from governance.management_views.common import (
     global_capabilities_required,
 )
 from governance.models import (
+    Contract,
+    ContractAssignment,
+    ContractAssignmentRole,
     ExportFormat,
     ExportRequest,
     ExportStatus,
@@ -360,7 +364,7 @@ def export_create(request: HttpRequest, format: str) -> HttpResponse:
     from governance.services.exports import request_export
 
     try:
-        export, job = request_export(
+        export, _ = request_export(
             actor=request.user,
             format=format,
             unit_id=active_unit_scope_id(request.user),
@@ -370,13 +374,6 @@ def export_create(request: HttpRequest, format: str) -> HttpResponse:
         )
     except AdmissionLimited as exc:
         return limited_response(request, exc, "management:export-list")
-    messages.success(
-        request,
-        format_html(
-            gettext('Export queued. <a href="{}">Open export</a>.'),
-            reverse("management:export-detail", args=[export.pk]),
-        ),
-    )
     return redirect("management:export-detail", pk=export.pk)
 
 
@@ -459,6 +456,12 @@ def export_detail(request: HttpRequest, pk) -> HttpResponse:
     export = get_object_or_404(ExportRequest, pk=pk)
     if not can_open_export(request.user, export):
         raise PermissionDenied
+    if (
+        request.headers.get("HX-Request") == "true"
+        and export.status in {ExportStatus.PENDING, ExportStatus.PROCESSING}
+        and request.GET.get("poll_status") == export.status
+    ):
+        return HttpResponse(status=204)
     return render(request, "management/export_detail.html", _export_context(request, export))
 
 
@@ -514,9 +517,6 @@ def export_regenerate(request: HttpRequest, pk) -> HttpResponse:
         new_export, _ = regenerate_export(export, request.user)
     except AdmissionLimited as exc:
         return limited_response(request, exc, "management:export-list")
-    messages.success(
-        request, gettext("A new export was queued with the original filters and your current permissions.")
-    )
     return redirect("management:export-detail", pk=new_export.pk)
 
 
@@ -568,7 +568,7 @@ def import_upload(request: HttpRequest) -> HttpResponse:
         try:
             with transaction.atomic():
                 batch = create_import_upload(uploaded.read(), uploaded.name, request.user)
-                job, _ = BackgroundJob.enqueue(
+                BackgroundJob.enqueue(
                     "contract.stage_import",
                     {"batch_id": str(batch.pk)},
                     unique_key=f"contract-stage:{batch.pk}",
@@ -577,13 +577,6 @@ def import_upload(request: HttpRequest) -> HttpResponse:
         except ValidationError as exc:
             form.add_error("file", exc)
         else:
-            messages.success(
-                request,
-                format_html(
-                    gettext('File received and validation queued. <a href="{}">Track job</a>.'),
-                    reverse("management:job-detail", args=[job.pk]),
-                ),
-            )
             return redirect("management:import-detail", pk=batch.pk)
 
     return render(
@@ -594,7 +587,7 @@ def import_upload(request: HttpRequest) -> HttpResponse:
             "description": gettext("Send the CSV file for validation before applying the contractual data."),
             "eyebrow": gettext("Operation · Imports"),
             "form": form,
-            "submit_label": gettext("Send to validation"),
+            "submit_label": gettext("Validate CSV"),
             "title": gettext_lazy("Import contracts"),
             "columns": import_column_guidance(),
         },
@@ -726,6 +719,13 @@ def import_list(request: HttpRequest) -> HttpResponse:
             row_count = item["summary"].get("rows")
             item["detail_url"] = reverse("management:import-detail", args=[item["id"]])
             item["status_label"] = contract_status_labels[item["status"]]
+            item["next_step"] = {
+                ImportStatus.UPLOADED: gettext("Waiting for validation"),
+                ImportStatus.VALIDATED: gettext("Review validation before applying"),
+                ImportStatus.PROCESSING: gettext("Applying validated rows"),
+                ImportStatus.COMPLETED: gettext("Consult application results"),
+                ImportStatus.FAILED: gettext("Open the validation or application errors"),
+            }.get(item["status"])
             item["summary"] = (
                 ngettext("{value0} row", "{value0} rows", row_count).format(value0=row_count)
                 if row_count is not None
@@ -818,6 +818,31 @@ def import_detail(request: HttpRequest, pk) -> HttpResponse:
             status__in=filter_values(request.GET, "row_status", allowed=ImportRowStatus.values)
         )
     page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page"))
+    contract_ids = {row.contract_id for row in page if row.contract_id}
+    visible = set(
+        scope_queryset(Contract.objects.all(), request.user)
+        .filter(pk__in=contract_ids)
+        .values_list("pk", flat=True)
+    )
+    assigned = set(
+        ContractAssignment.objects.current()
+        .filter(contract_id__in=visible, role=ContractAssignmentRole.MANAGER)
+        .values_list("contract_id", flat=True)
+    )
+    for row in page:
+        row.can_open_contract = row.contract_id in visible
+        row.pending_manager = (
+            row.status == ImportRowStatus.IMPORTED
+            and row.can_open_contract
+            and row.contract_id not in assigned
+        )
+        row.can_add_manager = (
+            row.pending_manager
+            and not row.contract.is_closed
+            and has_action_capability(
+                request.user, CapabilityCode.CONTRACTS_INSPECT, "create", unit_id=row.contract.unit_id
+            )
+        )
     return render(
         request,
         "management/import_detail.html",
@@ -826,6 +851,11 @@ def import_detail(request: HttpRequest, pk) -> HttpResponse:
             "page": page,
             "row_status": row_status,
             "row_status_choices": ImportRowStatus.choices,
+            "can_confirm": batch.status == ImportStatus.VALIDATED
+            and not batch.summary.get("INVALID")
+            and has_action_capability(
+                request.user, CapabilityCode.CONTRACT_IMPORT_MANAGE, "import", unit_id=""
+            ),
         },
     )
 

@@ -1,6 +1,6 @@
 {% load i18n igovmanager static %}{% if targets %}{% translate "Change lifecycle" as default_label %}
 {% if dialog %}{% static 'img/icons.svg' as icon_sprite %}<button type="button" class="ui-button ui-button-secondary" data-dialog-open="{{ dialog }}">{% include "_action_icon.html" with name="next" label=summary_label|default:default_label %}</button>
-<dialog class="ui-dialog" id="{{ dialog }}" aria-labelledby="{{ dialog }}-title">
+<dialog class="ui-dialog ui-dialog-with-form" id="{{ dialog }}" aria-labelledby="{{ dialog }}-title">
   <div class="ui-dialog-header">
     <h2 id="{{ dialog }}-title">{% firstof summary_label default_label %}</h2>
     <button class="ui-button ui-button-icon ui-button-quiet" type="button" data-dialog-close aria-label="{% translate "Close" %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#close"></use></svg></button>
@@ -8,11 +8,12 @@
 {% else %}<details class="workflow-action">
   <summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="next" label=summary_label|default:default_label %}</summary>
 {% endif %}
-  <form method="post" action="{% scope_link %}{{ url }}{% endscope_link %}" class="{% if dialog %}ui-dialog-body workflow-dialog-form{% else %}workflow-popover{% endif %}">{% csrf_token %}
+  <form method="post" action="{% scope_link %}{{ url }}{% endscope_link %}" class="{% if dialog %}workflow-dialog-form{% else %}workflow-popover{% endif %}">{% csrf_token %}
+    {% if dialog %}<div class="ui-dialog-body">{% endif %}
     {% if warnings %}<div class="ui-alert ui-alert-warning" role="status">
       <strong>{% translate "Before closing:" %}</strong>
       <ul>
-        {% for issue in warnings %}<li>{% if issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{{ issue }}</a>{% else %}{{ issue }}{% endif %}</li>{% endfor %}
+        {% for issue in warnings %}<li>{% if issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}"{% if dialog %} target="_blank" rel="noopener" aria-label="{{ issue }} ({% translate 'opens in a new tab' %})"{% endif %}>{{ issue }}</a>{% else %}{{ issue }}{% endif %}</li>{% endfor %}
       </ul>
     </div>{% endif %}
     {% if targets|length == 1 %}{% with target=targets.0 %}<input type="hidden" name="target" value="{{ target.0 }}">{% endwith %}{% else %}<fieldset><legend class="ui-label">{% translate "New stage" %}</legend>
@@ -31,7 +32,9 @@
     <p class="text-muted">
       {% if hint %}{{ hint }}{% else %}{% translate "Retiring requires ending agreements, rules, improvements, projects and dependencies that still rely on this item." %}{% endif %}
     </p>
-    <button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Confirm change") %}</button>
+    {% if dialog %}</div><div class="ui-dialog-footer"><button class="ui-button ui-button-secondary" type="button" data-dialog-close>{% translate "Cancel" %}</button>{% endif %}
+    <button class="ui-button {% if final_report %}ui-button-destructive{% else %}ui-button-primary{% endif %}" type="submit">{% include "_action_icon.html" with name="check" label=confirm_label|default:_("Confirm change") %}</button>
+    {% if dialog %}</div>{% endif %}
   </form>
 {% if dialog %}</dialog>{% else %}</details>{% endif %}
 {% endif %}

@@ -217,7 +217,10 @@ def test_entry_type_has_one_hint_naming_the_types_it_offers(client, unit, user_f
     client.force_login(actor)
     html = _page(client, "management:finance-entry-create")
     assert 'value="ADJUSTMENT"' not in html
-    assert _hints(html, "entry_type") == ["Use Reversal to undo an identified entry."]
+    [hint] = _hints(html, "entry_type")
+    assert hint.startswith("Types available with your current permissions:")
+    assert hint.endswith("Use Reversal to undo an identified entry.")
+    assert "Adjustment" not in hint
 
 
 def test_recorded_entry_keeps_only_the_recorded_notice_on_its_locked_type(

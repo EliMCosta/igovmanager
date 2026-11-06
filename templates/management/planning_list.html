@@ -21,6 +21,7 @@
         <th>{% translate "Cycle" %}</th>
         <th>{% translate "Coverage" %}</th>
         <th>{% translate "Plans" %}</th>
+        <th>{% translate "Plan revisions" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -28,25 +29,32 @@
       <tr>
         <td>
           <a class="record-link" href="{% scope_link %}{{ cycle.workspace_url }}{% endscope_link %}"><strong>{{ cycle.code|record_code }}</strong> — {{ cycle.title }}</a>
+          {% with plan=cycle.plan_rows.0 %}{% if plan.current_revision.start_date %}<small class="block">{{ plan.current_revision.start_date|date:"SHORT_DATE_FORMAT" }} – {{ plan.current_revision.end_date|date:"SHORT_DATE_FORMAT" }}</small>{% elif plan.display_start %}<small class="block">{{ plan.display_start|date:"SHORT_DATE_FORMAT" }} – {{ plan.display_end|date:"SHORT_DATE_FORMAT" }}</small>{% endif %}{% endwith %}
           {% if not cycle.active %}<span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}
         </td>
         <td data-label="{% translate "Coverage" %}">
           {% if cycle.scope == "INSTITUTIONAL" %}<span class="ui-badge ui-tone-info">{% translate "Organization-wide" %}</span>{% else %}{% for unit in cycle.covered_units.all %}{{ unit.code }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}
         </td>
         <td data-label="{% translate "Plans" %}">
-          <div class="detail-header-meta">
+          <ul class="mb-0">
             {% for plan in cycle.plan_rows %}
-            <span><a class="ui-chip" href="{% scope_link %}{{ plan.workspace_url }}{% endscope_link %}">{{ plan.get_kind_display|capfirst }}{% if plan.unit %} · {{ plan.unit.code }}{% endif %}</a>
-              {% if plan.current_url %}<a class="ui-badge ui-tone-{{ plan.current_revision.state|status_class }}" href="{% scope_link %}{{ plan.current_url }}{% endscope_link %}">{% translate "In force" %}: {{ plan.current_revision.get_state_display|lower }} · {% translate "Revision" %} {{ plan.current_revision.revision }}</a>{% if plan.current_revision.start_date %} <span class="text-muted">{{ plan.current_revision.start_date|date:"Y" }}–{{ plan.current_revision.end_date|date:"Y" }}</span>{% endif %}{% if plan.working_url %} <a class="ui-badge ui-tone-{{ plan.display_state|status_class }}" href="{% scope_link %}{{ plan.working_url }}{% endscope_link %}">{% translate "In preparation" %}: {{ plan.display_state_label|lower }} · {% translate "Revision" %} {{ plan.working_number }}</a>{% if plan.display_start %} <span class="text-muted">{{ plan.display_start|date:"Y" }}–{{ plan.display_end|date:"Y" }}</span>{% endif %}{% endif %}{% else %}<span class="ui-badge ui-tone-{{ plan.display_state|default:'secondary'|status_class }}">{{ plan.display_state_label }}</span>{% if plan.display_start %} <span class="text-muted">{{ plan.display_start|date:"Y" }}–{{ plan.display_end|date:"Y" }}</span>{% endif %}{% endif %}</span>
-            {% empty %}
-            <span class="text-muted">{% translate "No plan in this scope." %}</span>
-            {% endfor %}
+            <li class="mb-1"><a href="{% scope_link %}{{ plan.workspace_url }}{% endscope_link %}">{{ plan.title }}</a><small class="block text-muted">{{ plan.get_kind_display|capfirst }}{% if plan.unit %} · {{ plan.unit.code }}{% endif %}</small></li>
+            {% empty %}<li class="text-muted">{% translate "No plan in this scope." %}</li>{% endfor %}
+          </ul>
+        </td>
+        <td data-label="{% translate "Plan revisions" %}">
+          {% for plan in cycle.plan_rows %}
+          <div class="mb-2">
+            {% if cycle.plan_rows|length > 1 %}<small class="block text-muted">{{ plan.code|record_code }}</small>{% endif %}
+            {% if plan.current_url %}<a href="{% scope_link %}{{ plan.current_url }}{% endscope_link %}">{% translate "In force" %} · {% translate "Revision" %} {{ plan.current_revision.revision }}</a>{% endif %}
+            {% if plan.working_url %}<a class="block" href="{% scope_link %}{{ plan.working_url }}{% endscope_link %}">{{ plan.display_state_label }} · {% translate "Revision" %} {{ plan.working_number }}</a>{% elif not plan.current_url %}<span class="ui-badge ui-tone-{{ plan.display_state|default:'secondary'|status_class }}">{{ plan.display_state_label }}</span>{% endif %}
           </div>
+          {% empty %}—{% endfor %}
         </td>
       </tr>
       {% empty %}
       <tr>
-        <td colspan="3">
+        <td colspan="4">
           {% if has_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No planning cycle matches the filters.") filtered=True variant="compact" %}{% elif can_create %}{% url 'management:planning-cycle-create' as planning_create_url %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") message=_("Create the first cycle to continue.") action_url=planning_create_url action_label=_("New cycle") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") variant="compact" %}{% endif %}
         </td>
       </tr>

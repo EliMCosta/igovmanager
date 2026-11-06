@@ -305,10 +305,11 @@ def test_approved_plan_overview_names_late_reports_and_explains_both_revision_pa
     # The first report is already visible, without a second "next actions" panel pointing at it.
     assert 'id="planning-open-monitoring"' in html
     assert 'href="#planning-open-monitoring"' not in html
-    # Each open period reads as one line: dates, state, lateness and deadline share a block.
-    assert re.search(
-        rf'<div><a href="{detail}[^"]*">[^<]*</a>[^<]*<strong>Late</strong>[^<]*deadline[^<]*</div>', html
-    )
+    # The overdue period shows its dates, state, deadline and the link to its monitoring.
+    row = re.search(r'<div class="version-row version-row-danger">(.*?)\n\s*</div>', html, re.S)
+    assert row is not None
+    assert "<strong>Late</strong>" in row[1] and "deadline" in row[1]
+    assert f'href="{detail}?' in row[1] and "Open monitoring" in row[1]
     assert "only the plan content goes back to deliberation" in html
     assert "a new needs collection and then the plans" in html
     trail = html.split('class="management-breadcrumbs"')[1].split("</nav>")[0]

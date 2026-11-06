@@ -11,7 +11,22 @@
   <p>{{ foundation.execution_capacity }}</p>
   {% endif %}
 </section>
-{% include "management/_planning_content_groups.html" %}
+<section class="panel mb-4" aria-labelledby="diagnosis-needs-summary">
+  <div class="panel-heading">
+    <h2 id="diagnosis-needs-summary">{% translate "Identified needs" %} ({{ needs|length }})</h2>
+    <a href="#planning-identified-needs">{% translate "View needs" %}</a>
+  </div>
+  {% if need_summary %}<dl class="detail-grid">
+    {% for label,count in need_summary %}<div><dt>{{ label }}</dt><dd>{{ count }}</dd></div>{% endfor %}
+  </dl>{% else %}<p class="mb-0">{% translate "No needs registered yet." %}</p>{% endif %}
+</section>
+<details class="panel mb-4">
+  <summary>{% translate "Diagnostic evidence" %}</summary>
+  <ul class="mt-2">
+    {% for group in groups %}<li>{{ group.title }} · {{ group.rows|length }}</li>{% endfor %}
+  </ul>
+  <div class="mt-3">{% include "management/_planning_content_groups.html" %}</div>
+</details>
 <section class="panel mb-4">
   <div class="panel-heading">
     <h2>{% translate "Collection of needs" %}</h2>
@@ -76,7 +91,7 @@
   <p>{% translate "List criteria with weights that total 100%." %}</p>
   {% endfor %}
 </section>
-<section class="panel mb-4"><h2>{% translate "Needs" %}</h2>
+<section class="panel mb-4" id="planning-identified-needs" tabindex="-1"><h2>{% translate "Needs" %}</h2>
 {% for need in needs %}
 <details class="version-row" id="need-{{ need.pk }}"{% if need.ui_can_submit %} open{% endif %}>
   <summary>

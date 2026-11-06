@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load compliance_lifecycle i18n igovmanager %}
+{% load compliance_lifecycle i18n igovmanager static %}
 {% load i18n %}{% block title %}{% translate "Controls baseline" %} {{ baseline.revision }}{% endblock %}{% block content %}
 {% archive_notice baseline %}
 <header class="page-header content-heading">
@@ -18,6 +18,12 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% if baseline.state == 'ACTIVE' and not baseline|program_archived %}
+<section class="panel mb-4" aria-labelledby="baseline-active-title">
+  <h2 id="baseline-active-title">{% translate "Active baseline" %}</h2>
+  <p>{% translate "The activated control composition is fixed. Scheduling changes only the assessment due dates." %}</p>
+</section>
+{% endif %}
 <nav class="panel mb-4" aria-label="{% translate "Preparation sections" %}">
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
     <a class="ui-button ui-button-secondary" href="#baseline-requirements">{% translate "Scope and sources" %}</a>
@@ -79,7 +85,29 @@
   <p class="text-sm text-muted">
     {% if unscheduled_count %}{% blocktranslate count count=unscheduled_count %}{{ count }} recurring control has no due date yet and won't be assessed until scheduled.{% plural %}{{ count }} recurring controls have no due date yet and won't be assessed until scheduled.{% endblocktranslate %}{% else %}{% translate "Every recurring control has a due date. Reschedule a domain if needed." %}{% endif %}
   </p>
-  {% module_link "compliance:baseline-schedule" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-schedule' baseline.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=schedule_form %}<button class="ui-button ui-button-small ui-button-primary">{% include "_action_icon.html" with name="calendar" label=_("Schedule") %}</button></form>{% endmodule_link %}
+  {% module_link "compliance:baseline-schedule" hide %}
+  <form method="post" action="{% scope_link %}{% url 'compliance:baseline-schedule' baseline.pk %}{% endscope_link %}" data-baseline-schedule>
+    {% csrf_token %}
+    {% include "management/_form_field.html" with field=schedule_form.first_due field_class="mb-3" %}
+    {% include "management/_form_field.html" with field=schedule_form.spread_days field_class="mb-3" %}
+    {% include "management/_form_field.html" with field=schedule_form.only_unscheduled field_class="mb-3" %}
+    <details class="panel mb-3">
+      <summary>{% translate "Choose domains" %}</summary>
+      <fieldset class="mt-3">
+        <legend>{% translate "Assessment domains" %}</legend>
+        <p class="ui-hint">{% translate "With no domains selected, the schedule includes all domains." %}</p>
+        {% for option in schedule_form.domains %}<div class="ui-check mb-2">{{ option.tag }}<label for="{{ option.id_for_label }}">{{ option.choice_label }} <span class="ui-hint" data-domain-schedule-count></span></label></div>{% endfor %}
+      </fieldset>
+    </details>
+    <div class="ui-alert ui-alert-info" data-schedule-preview hidden>
+      <strong>{% translate "Schedule preview" %}</strong>
+      <p role="status" data-schedule-count data-template="{% translate 'Controls in this schedule: %(count)s' %}"></p>
+      <p data-schedule-dates></p>
+    </div>
+    <button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="calendar" label=_("Schedule") %}</button>
+  </form>
+  {{ schedule_counts|json_script:"baseline-schedule-counts" }}
+  {% endmodule_link %}
 </section>
 {% endif %}
 {% if can_manage and baseline.state == 'DRAFT' %}
@@ -245,3 +273,5 @@
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}
+
+{% block scripts %}{{ block.super }}{% if can_manage and baseline.state == "ACTIVE" %}<script src="{% static 'js/baseline-schedule.js' %}" defer></script>{% endif %}{% endblock %}

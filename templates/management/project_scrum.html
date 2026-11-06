@@ -25,17 +25,22 @@
 {% include "management/_scrum_board.html" %}
 {% else %}
 {% if backlog_editable %}
-<p>{% translate "Prioritise the demands using Up and Down. Finishing an item requires an explicit decision; cancelled tasks do not represent completed work." %}</p>
+<p>{% translate "Backlog order reflects priority. Use the move controls to reorder items." %}</p>
 {% endif %}
 {% for item in items %}<article class="panel mb-4" aria-label="{{ item.title }}">
 <h3 class="text-base">
   <a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'backlog' item.pk %}{% endscope_link %}">{{ item.title }}</a>
 </h3>
-<p>{% translate "Accept:" %} {{ item.get_state_display }} {% translate "· Implementation:" %} {{ item.delivery.get_status_display }}{% if item.story_points != None %} · {% blocktranslate count count=item.story_points %}{{ count }} point{% plural %}{{ count }} points{% endblocktranslate %}{% endif %}{% if item.allocation %} · <a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' item.allocation.sprint_id %}{% endscope_link %}">{{ item.allocation.sprint.title }}</a>{% elif item.state == 'PENDING' %} {% translate "· Available for sprint" %}{% endif %}
+<p class="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+  <span>{% translate "Priority" %} {{ forloop.counter }}</span>
+  <span>{% translate "Sprint" %} {% if item.allocation %}<a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' item.allocation.sprint_id %}{% endscope_link %}">{{ item.allocation.sprint.title }}</a>{% else %}—{% endif %}</span>
+  <span>{% translate "Story points" %} {{ item.story_points|default_if_none:"—" }}</span>
+  <span>{% translate "Acceptance" %} {{ item.get_state_display }}</span>
+  <span>{% translate "Implementation" %} {{ item.delivery.get_status_display }}</span>
 </p>
-<p class="preline">{{ item.description }}</p>
+{% if item.description %}<details class="mb-3"><summary>{% translate "Description" %}</summary><p class="preline mt-2">{{ item.description }}</p></details>{% endif %}
 {% if item.acceptance_criteria %}
-<p class="preline"><strong>{% translate "Acceptance criteria:" %}</strong> {{ item.acceptance_criteria }}</p>
+<details class="mb-3"><summary>{% translate "Acceptance criteria" %}</summary><p class="preline mt-2">{{ item.acceptance_criteria }}</p></details>
 {% endif %}
 
 {% if backlog_editable %}
@@ -52,10 +57,24 @@
 {% endfor %}
 {% endif %}
 {% else %}
+{% if active_sprints %}
+<section aria-labelledby="active-sprint-title"><h3 id="active-sprint-title">{% translate "Current sprint" %}</h3>
+  {% for sprint in active_sprints %}{% include "management/_project_sprint_card.html" %}{% endfor %}
+</section>
+{% endif %}
+{% if planned_sprints %}
+<h3>{% translate "Planned sprints" %}</h3>
+{% for sprint in planned_sprints %}{% include "management/_project_sprint_card.html" %}{% endfor %}
+{% endif %}
+{% if closed_sprints %}
+<details class="panel mb-4"><summary>{% translate "Closed sprints" %} ({{ closed_sprints|length }})</summary>
+  {% for sprint in closed_sprints %}{% include "management/_project_sprint_card.html" %}{% endfor %}
+</details>
+{% endif %}
+{% if not active_sprints and not planned_sprints and not closed_sprints %}<p class="panel">{% translate "No sprint planned." %}</p>{% endif %}
 {% if velocity.sprints %}
-<section class="panel mb-4" aria-labelledby="velocity-title">
-  <h3 id="velocity-title" class="text-base">{% translate "Velocity" %}</h3>
-<p>{% blocktranslate with average=velocity.average %}Average of {{ average }} story points completed per closed Sprint.{% endblocktranslate %}</p>
+<details class="panel mb-4"><summary>{% translate "Velocity history" %} ({{ velocity.sprints|length }})</summary>
+<p>{% with last=velocity.sprints|last %}{% blocktranslate with average=velocity.average start=velocity.sprints.0.sprint.start_date|date:"SHORT_DATE_FORMAT" end=last.sprint.end_date|date:"SHORT_DATE_FORMAT" %}{{ average }} story points per closed sprint, from {{ start }} to {{ end }}.{% endblocktranslate %}{% endwith %}</p>
 <div data-scroll-region class="ui-table-scroll">
 <table class="ui-table">
   <thead>
@@ -78,20 +97,9 @@
 </tbody>
 </table>
 </div>
-</section>
+</details>
 {% endif %}
-{% for sprint in sprints %}
-<article class="panel mb-4">
-  <h3 class="text-base">
-    <a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' sprint.pk %}{% endscope_link %}">{{ sprint.title }}</a>
-  </h3>
-  <p>{{ sprint.get_state_display }} · {% blocktranslate with start=sprint.start_date|date:"SHORT_DATE_FORMAT" end=sprint.end_date|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</p>
-  <p class="preline">{{ sprint.goal }}</p>
-  {% if scrum_editable and sprint.state == 'PLANNED' %}<a href="{% scope_link %}{% url 'management:project-scrum-edit' project.pk 'sprints' sprint.pk %}{% endscope_link %}">{% translate "Edit sprint" %}</a>{% endif %}
-</article>
-{% empty %}
-<p class="panel">{% translate "No sprint planned." %}</p>
-{% endfor %}
+
 {% endif %}
 {% endblock %}
 

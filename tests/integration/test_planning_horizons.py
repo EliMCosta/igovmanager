@@ -805,8 +805,8 @@ def test_list_shows_and_filters_the_version_in_force_beside_its_draft(client, se
         assert f"revision={approved.pk}" in strategy.current_url
         assert f"revision={draft.pk}" in strategy.working_url
     page = result.content.decode()
-    assert f"In force: approved · Revision {approved.revision}" in page
-    assert f"In preparation: draft · Revision {draft.revision}" in page
+    assert f"In force · Revision {approved.revision}" in page
+    assert f"{draft.get_state_display()} · Revision {draft.revision}" in page
 
 
 def test_a_demand_covered_only_by_the_strategy_asks_to_detail_its_solution(separate_case):

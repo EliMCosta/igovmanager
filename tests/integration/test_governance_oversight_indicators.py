@@ -356,6 +356,48 @@ def test_contract_review_consolidates_approved_measurements(client, unit, user_f
 
 
 @pytest.mark.django_db
+def test_contract_monitoring_comparison_uses_the_return_snapshot_for_the_assigned_reviewer(
+    client, unit, user_factory
+):
+    from governance.services.oversight import return_contract_review
+
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    reviewer = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    other_reviewer = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Comparison supplier")
+    contract = Contract.objects.create(number="20", year=2026, object="Cloud", supplier=supplier, unit=unit)
+    review = ContractPerformanceReview.objects.create(
+        contract=contract,
+        **month_period(timezone.localdate().replace(day=1)),
+        prepared_by=inspector,
+        summary="Original report",
+        gross_amount=Decimal("100"),
+        recommendation=AcceptanceRecommendation.ACCEPT,
+        evidence_url="https://example.invalid/old",
+    )
+    submit_contract_review(review, inspector, reviewer)
+    review = return_contract_review(review, reviewer, reason="Check the source")
+    review.summary = "Revised report"
+    review.evidence_url = "https://example.invalid/new"
+    review.save(update_fields=["summary", "evidence_url"])
+    submit_contract_review(review, inspector, reviewer)
+    url = reverse("management:contract-detail", args=[contract.pk])
+    client.force_login(other_reviewer)
+    assert b"Original report" not in client.get(url, {"monitoring": review.pk}).content
+    client.force_login(reviewer)
+    page = client.get(url, {"monitoring": review.pk})
+    assert b"Original report" in page.content and b"Revised report" in page.content
+    assert b"https://example.invalid/old" not in page.content
+    assert (
+        "return_snapshot"
+        not in client.get(f"/api/v1/portfolio/contracts/performance-reviews/{review.pk}/").json()
+    )
+    ContractPerformanceReview.objects.filter(pk=review.pk).update(return_snapshot={})
+    legacy = client.get(url, {"monitoring": review.pk})
+    assert b"This return predates the comparison." in legacy.content
+
+
+@pytest.mark.django_db
 def test_contract_review_authoring_requires_inspection_capability(client, unit, user_factory):
     inspector_role = AccessRole.objects.create(
         code="CONTRACT_INSPECTOR_ONLY",

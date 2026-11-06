@@ -5,7 +5,7 @@
       <tr>
         <th>{% translate "Field" %}</th>
         <th>{{ before_label }}</th>
-        <th>{% translate "Draft" %}</th>
+        <th>{{ after_label|default:_("Draft") }}</th>
       </tr>
     </thead>
     <tbody>

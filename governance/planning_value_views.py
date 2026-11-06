@@ -11,6 +11,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import resolve, reverse
 from django.utils import timezone
+from django.utils.html import format_html
 from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -596,8 +597,12 @@ def detail(request, kind, pk):
             .filter(pk__in=[lot.contract_id for lot in context["lots"] if lot.contract_id])
             .values_list("pk", flat=True)
         )
+        awardable = set(
+            services.awardable_lots(request.user).filter(procurement=record).values_list("pk", flat=True)
+        )
         for lot in context["lots"]:
             lot.visible_contract = lot.contract if lot.contract_id in contracts else None
+            lot.can_award = lot.pk in awardable
         context["can_edit"] = editable and record.state not in {"CONTRACTED", "CANCELLED"}
         context["can_organize_lots"] = editable and record.state in {"PLANNED", "PREPARATION"}
         states = {lot.state for lot in context["lots"]}
@@ -810,7 +815,7 @@ def command(request, pk, operation):
                     ("OPEN", _("Reopen")),
                     ("VERIFY", _("Ready to verify the outcome")),
                     ("WITHDRAWN", _("Withdraw")),
-                ]
+                ],
             ),
             "reason": forms.CharField(label=_("Reason"), widget=forms.Textarea),
         }
@@ -865,12 +870,18 @@ def lot_command(request, pk, operation):
     planning_view = services.visible(request.user, m.ProcurementLot).filter(pk=lot.pk).exists()
     heading_links = []
     initial = {}
+    submit_label = None
     if operation == "award":
         title = _("Award the lot")
+        submit_label = _("Confirm lot award")
         # Awarding updates the contract: only contracts the user may update, in the award units.
         contracts = services.award_contracts(request.user, lot)
         fields = {
-            "contract": forms.ModelChoiceField(label=_("Contract"), queryset=contracts),
+            "contract": forms.ModelChoiceField(
+                label=_("Contract"),
+                queryset=contracts,
+                help_text=_("Select the contract that will receive this lot."),
+            ),
             "awarded_on": forms.DateField(
                 label=_("Award date"), required=False, widget=forms.DateInput(attrs={"type": "date"})
             ),
@@ -917,7 +928,22 @@ def lot_command(request, pk, operation):
             # Awarding copies the lot's classified items, which also needs acquisition catalog access.
             form.add_error(None, str(exc) or _("You do not have permission for this action in this unit."))
         else:
-            messages.success(request, _("Decision recorded."))
+            if operation == "award":
+                contract = form.cleaned_data["contract"]
+                messages.success(
+                    request,
+                    format_html(
+                        _("Lot {lot} awarded to contract {contract}."),
+                        lot=lot.number,
+                        contract=format_html(
+                            '<a href="{}">{}</a>',
+                            reverse("management:contract-detail", args=[contract.pk]),
+                            contract,
+                        ),
+                    ),
+                )
+            else:
+                messages.success(request, _("Decision recorded."))
             if planning_view:
                 return redirect(url("procurements", lot.procurement_id))
             return redirect("management:contract-detail", pk=form.cleaned_data["contract"].pk)
@@ -936,6 +962,7 @@ def lot_command(request, pk, operation):
             "form": form,
             "cancel_url": url("lots", lot.pk) if planning_view else reverse("management:contract-list"),
             "heading_links": heading_links,
+            "submit_label": submit_label,
         },
     )
 

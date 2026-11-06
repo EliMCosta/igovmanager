@@ -162,7 +162,9 @@ def test_the_task_page_of_a_step_links_its_run_and_says_why_it_cannot_finish_yet
     client.force_login(w.member)
     page = client.get(reverse("management:task-detail", args=[prepare.pk])).content.decode()
     assert reverse("management:process-instance-detail", args=[instance.pk]) in page
-    assert "Process Case handling · step BPM." in page and "Product X" in page
+    origin = page.split('id="task-provenance"', 1)[1].split("</section>", 1)[0]
+    assert "Case handling" in origin and "BPM." in origin and "Open instance" in origin
+    assert "Product X" in page
 
     from work import services as work
 
@@ -176,7 +178,8 @@ def test_the_task_page_of_a_step_links_its_run_and_says_why_it_cannot_finish_yet
     client.force_login(w.operator)
     page = client.get(reverse("management:task-detail", args=[review.pk])).content.decode()
     assert "Must be someone other than who performed Prepare." in page
-    assert 'aria-describedby="process-step-gate"' in page
+    assert 'id="process-step-gate"' in page
+    assert reverse("management:task-transition", args=[review.pk, "done"]) not in page
     assert "Choose Verdict before completing this step." in page
     assert re.search(r"Verdict <span class=\"ui-badge ui-tone-primary\">Decision</span>", page)
 

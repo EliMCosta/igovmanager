@@ -5,6 +5,36 @@
 {% include "management/_project_heading.html" %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_project_tabs.html" %}
+{% if project.status == 'COMPLETED' %}
+<section class="panel mb-4" aria-labelledby="project-completed-title">
+  <h2 id="project-completed-title">{% translate "Project completed" %}</h2>
+  <p>{{ project.completed_at|date:"SHORT_DATETIME_FORMAT" }}{% if completion_event.actor_id %} · {{ completion_event.actor|person_label }}{% endif %}</p>
+  {% if completion_event.metadata.justification %}<p class="detail-prose">{{ completion_event.metadata.justification }}</p>{% endif %}
+  <div class="flex flex-wrap gap-2">
+    {% module_link "management:project-detail" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-detail' project.pk %}{% endscope_link %}">{% translate "Project overview" %}</a>{% endmodule_link %}
+    {% module_link "management:project-workspace" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-workspace' project.pk 'history' %}{% endscope_link %}">{% translate "History" %}</a>{% endmodule_link %}
+  </div>
+</section>
+{% endif %}
+{% if can_execute_project and project.status == 'ACTIVE' %}
+<section class="panel mb-4" aria-labelledby="project-completion-title">
+  <h2 id="project-completion-title">{% if close_issues %}{% translate "Before concluding the project" %}{% else %}{% translate "Project ready to conclude" %}{% endif %}</h2>
+  {% if close_issues %}
+    <ul id="project-close-issues">
+      {% for issue in close_issues %}<li>{% module_link issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{{ issue }}</a>{% endmodule_link %}</li>{% endfor %}
+    </ul>
+  {% else %}
+    <p>{% translate "The completion requirements are met. After completion the project becomes read-only." %}</p>
+  {% endif %}
+  {% module_link "management:project-transition" hide %}
+    <form method="post" action="{% scope_link %}{% url 'management:project-transition' project.pk 'complete' %}{% endscope_link %}">
+      {% csrf_token %}
+      <button class="ui-button ui-button-success" type="submit"{% if close_issues %} disabled aria-describedby="project-close-issues"{% endif %} data-confirm="{% translate "Confirm the completion of the project? It becomes read-only and pending change requests are rejected; it can be reopened with a justification." %}" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Conclude project") %}</button>
+    </form>
+  {% endmodule_link %}
+</section>
+{% endif %}
+
 <div class="page-header content-heading">
   <div>
     <h2>{% translate "Project settings" %}</h2>
@@ -67,18 +97,6 @@
           <button class="ui-button ui-button-warning" type="submit">{% include "_action_icon.html" with name="pause" label=_("Confirm pause") %}</button>
         </form>{% endmodule_link %}
       </details>
-      {% if close_issues %}
-      <div class="ui-alert ui-alert-warning" role="status" id="project-close-issues">
-        <strong>{% translate "Before concluding the project" %}</strong>
-        <ul>
-          {% for issue in close_issues %}<li>{% module_link issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{{ issue }}</a>{% endmodule_link %}</li>{% endfor %}
-        </ul>
-      </div>
-      {% endif %}
-      {% module_link "management:project-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-transition' project.pk 'complete' %}{% endscope_link %}">
-        {% csrf_token %}
-        <button class="ui-button ui-button-success" type="submit"{% if close_issues %} disabled aria-describedby="project-close-issues"{% endif %} data-confirm="{% translate "Confirm the completion of the project? It becomes read-only and pending change requests are rejected; it can be reopened with a justification." %}" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Conclude project") %}</button>
-      </form>{% endmodule_link %}
       {% endif %}
       {% if project.status == 'COMPLETED' %}
       <details class="workflow-action" name="project-transition" data-secondary-action>

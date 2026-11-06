@@ -355,6 +355,7 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
     # ModelForm validation mutates its instance, including on rejected submissions.
     # Guidance must describe the persisted record, never unsaved unit/owner changes.
     planning_risk = GovernanceRisk.objects.get(pk=pk) if pk else None
+    was_closed = planning_risk and planning_risk.status == RiskStatus.CLOSED
     finding = None
     if risk is None and request.GET.get("finding"):
         try:
@@ -494,12 +495,12 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
             else:
                 form.add_error(None, _error_message(exc))
         else:
-            messages.success(
-                request,
-                gettext("Saved risk and recorded assessment.")
-                if form.records_assessment
-                else gettext("Risk saved."),
-            )
+            if item.status == RiskStatus.CLOSED and not was_closed:
+                messages.success(request, gettext("Risk closed and residual assessment recorded."))
+            elif form.records_assessment:
+                messages.success(request, gettext("Saved risk and recorded assessment."))
+            else:
+                messages.success(request, gettext("Risk saved."))
             if assessment:
                 messages.success(request, gettext("Risk linked to the assessment."))
                 return redirect("compliance:assessment-execute", pk=assessment.pk)
@@ -571,7 +572,11 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
         ),
         pk=pk,
     )
-    from governance.services.institutional_risks import central_manager, treatment_issues
+    from governance.services.institutional_risks import (
+        central_manager,
+        requires_external_decision,
+        treatment_issues,
+    )
     from governance.services.planning_access import visible_demands
     from governance.services.planning_value import can_refer
     from work.permissions import can_view_task
@@ -579,6 +584,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
     planning = coverage(risk, request.user)
     start_journey(request, planning)
     can_manage = can_manage_risk(request.user, risk)
+    treatment_pending = treatment_issues(risk) if risk.status == RiskStatus.OPEN else []
     can_decide = can_approve_acceptance(request.user, risk)
     from compliance.services.findings import finding_verifications
 
@@ -609,6 +615,8 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
         {
             "risk": risk,
             "risk_planning": planning,
+            "external_decision_required": risk.status == RiskStatus.OPEN and requires_external_decision(risk),
+            "external_decision_pending": bool(treatment_pending),
             # Readers of the risk see its mitigation tasks; only those they may open are links.
             "viewable_task_ids": {
                 item.task_id

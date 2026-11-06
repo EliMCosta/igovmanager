@@ -52,9 +52,73 @@
       const firstError = entries.find(({ section }) => section.querySelector('[aria-invalid="true"], .is-invalid, .ui-error'));
       activate(firstError || entryFor(targetFor(location.hash)) || entries[0]);
 
+      const form = layout.closest("form");
+      const fieldValue = (control) => {
+        if (!control) return "";
+        if (control instanceof HTMLSelectElement) {
+          return [...control.selectedOptions].filter(option => option.value).map(option => option.label).join(", ");
+        }
+        return control.value.trim();
+      };
+      const summaries = navigation.querySelectorAll("[data-field-summary]");
+      const updateSummaries = () => summaries.forEach(summary => {
+        summary.textContent = `${summary.dataset.label} · ${fieldValue(document.getElementById(summary.dataset.fieldSummary)) || "—"}`;
+      });
+      if (summaries.length) {
+        form.addEventListener("input", updateSummaries);
+        form.addEventListener("change", updateSummaries);
+        updateSummaries();
+      }
+      if (form?.hasAttribute("data-review-form-progress")) {
+        const dialog = form.querySelector("#form-review-dialog");
+        const content = dialog.querySelector("[data-form-review-content]");
+        const sections = entries.map(({ link, section }) => ({
+          title: link.querySelector("[data-form-section-title]").textContent,
+          badge: link.querySelector("[data-form-section-status]"),
+          fields: [...section.querySelectorAll("label[for]")]
+            .map(label => ({ label, control: label.control }))
+            .filter(({ control }) => control?.name && !control.disabled),
+        }));
+        const updateStatus = () => sections.forEach(({ badge, fields }) => {
+          const filled = fields.filter(({ control }) => fieldValue(control)).length;
+          const missing = fields.filter(({ control }) => control.required && !fieldValue(control)).length;
+          badge.textContent = missing
+            ? interpolate(ngettext("%s required field missing", "%s required fields missing", missing), [missing])
+            : interpolate(gettext("%s of %s fields filled"), [filled, fields.length]);
+          badge.hidden = false;
+        });
+        updateStatus();
+        form.addEventListener("input", updateStatus);
+        form.addEventListener("change", updateStatus);
+        form.addEventListener("submit", event => {
+          if (event.submitter?.hasAttribute("data-form-confirm-save")) return;
+          event.preventDefault();
+          content.replaceChildren(...sections.map(({ title, fields }) => {
+            const section = document.createElement("section");
+            const heading = document.createElement("h3");
+            heading.textContent = title;
+            const list = document.createElement("dl");
+            list.className = "detail-grid detail-grid-compact";
+            for (const { label, control } of fields) {
+              const cell = document.createElement("div");
+              const term = document.createElement("dt");
+              const value = document.createElement("dd");
+              term.textContent = label.textContent.trim();
+              value.textContent = fieldValue(control) || "—";
+              value.className = "detail-prose preline";
+              cell.append(term, value);
+              list.append(cell);
+            }
+            section.append(heading, list);
+            return section;
+          }));
+          dialog.showModal();
+        });
+      }
+
       // Native validation must expose the first invalid control before the browser focuses it.
       let firstInvalid = null;
-      layout.closest("form")?.addEventListener("invalid", (event) => {
+      form?.addEventListener("invalid", (event) => {
         const entry = entryFor(event.target);
         if (!entry) return;
         if (firstInvalid) {

@@ -1,0 +1,15 @@
+{% load i18n %}
+{% if referral.recorded_by_id == request.user.pk %}
+<p class="ui-hint">{% translate "You sent this treatment." %} {{ return_recorders }} {% translate "The sender does not record the return, so a second person checks the decision received." %}</p>
+{% else %}
+<details id="referral-return-{{ referral.pk }}"{% if return_open == referral.pk|stringformat:"s" %} open{% endif %}>
+  <summary>{% translate "Register return" %}</summary>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="return">
+    <input type="hidden" name="referral" value="{{ referral.pk }}">
+    {% include "management/_form_fields.html" with form=return_form %}
+    <button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Record the decision received") %}</button>
+  </form>
+</details>
+{% endif %}

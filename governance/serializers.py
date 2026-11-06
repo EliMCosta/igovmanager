@@ -1261,7 +1261,7 @@ class ContractPerformanceReviewSerializer(ImmutableParentSerializerMixin, Valida
 
     class Meta:
         model = ContractPerformanceReview
-        fields = "__all__"
+        exclude = ("return_snapshot",)
         read_only_fields = [
             "id",
             "created_at",

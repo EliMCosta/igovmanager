@@ -1,6 +1,7 @@
 const { chromium, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
 const fs = require('fs');
+const { reveal } = require('./helpers');
 const data = JSON.parse(fs.readFileSync(0, 'utf8'));
 (async () => {
   const browser = await chromium.launch();
@@ -16,7 +17,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     const start = form.locator('[name="period_start"]');
     const end = form.locator('[name="period_end"]');
     const setPeriod = async period => {
-      await start.fill(period.period_start);
+      await (await reveal(start)).fill(period.period_start);
       await end.fill(period.period_end);
       await end.dispatchEvent('change');
     };
@@ -25,9 +26,12 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(start).toHaveValue(data.current.period_start);
     await expect(end).toHaveValue(data.current.period_end);
     await expect(measurements.locator('option')).toHaveCount(1);
-    await measurements.selectOption(data.current.id);
+    await (await reveal(measurements)).selectOption(data.current.id);
     await form.locator('[name="summary"]').fill('Monthly service review');
-    await form.locator('[name="gross_amount"]').fill('1000');
+    const gross = form.locator('[name="gross_amount"]');
+    await (await reveal(gross)).fill(data.language === 'en' ? '1,000.00' : '1.000,00');
+    const preview = new Intl.NumberFormat(data.language, {minimumFractionDigits: 2}).format(1000);
+    await expect(form.locator('[data-monitoring-summary]')).toContainText(preview);
     await form.locator('[name="recommendation"]').selectOption('ACCEPT');
     await setPeriod(data.previous);
     await expect(measurements.locator('option')).toHaveAttribute('value', data.previous.id);
@@ -44,7 +48,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(save).toBeEnabled();
     await setPeriod(data.previous);
     await expect(measurements.locator('option')).toHaveAttribute('value', data.previous.id);
-    await measurements.selectOption(data.previous.id);
+    await (await reveal(measurements)).selectOption(data.previous.id);
     for (const width of [1440, 390]) {
       await page.setViewportSize({width, height: 1000});
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -188,7 +188,9 @@
   .ui-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.25rem 1.5rem 1rem; border-bottom: 1px solid var(--gov-border); }
   .ui-dialog-header :is(h2, h3) { margin: 0; font-size: var(--gov-text-lg); line-height: var(--gov-leading-snug); }
   .ui-dialog-body { padding: 1.25rem 1.5rem; overflow-y: auto; }
-  .ui-dialog-footer { display: flex; justify-content: flex-end; gap: .5rem; padding: 1rem 1.5rem; border-top: 1px solid var(--gov-border); }
+  .ui-dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; padding: 1rem 1.5rem; border-top: 1px solid var(--gov-border); }
+  .ui-dialog-with-form[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .ui-dialog-with-form > form { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
 
   /* Toasts */
   .ui-toast-region {

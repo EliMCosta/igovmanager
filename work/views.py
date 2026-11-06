@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from urllib.parse import urlencode
 from uuid import UUID
 
@@ -83,6 +84,7 @@ from .models import (
     TERMINAL_PROJECT_STATUSES,
     TERMINAL_TASK_STATUSES,
     Project,
+    ProjectApproach,
     ProjectStatus,
     ProjectTemplate,
     ProjectTemplateItem,
@@ -234,6 +236,8 @@ def project_list(request: HttpRequest) -> HttpResponse:
         all_label=pgettext("project status tab", "All"),
     )
     selected_status = status_tabs["status_filter_selected"]
+    approach = request.GET.get("approach", "")
+    approach = approach if approach in ProjectApproach.values else ""
     ppm_visible = can_view_ppm(request.user)
     # The list or Gantt choice is shared with the portfolio and program dashboards for the session.
     selected_view = request.GET.get("view", request.session.get("ppm_view", "list"))
@@ -271,6 +275,8 @@ def project_list(request: HttpRequest) -> HttpResponse:
                     project_filters[f"{field}__in" if name in {"status", "unit", "manager"} else field] = (
                         value
                     )
+        if approach:
+            project_filters["approach"] = approach
         data = ManagementData(request.user, project_filters=project_filters, defer_task_facts=True)
         if not filter_invalid and filter_form.cleaned_data.get("automatic_health"):
             data.load_task_facts(data.objects["project"])
@@ -343,6 +349,8 @@ def project_list(request: HttpRequest) -> HttpResponse:
             queryset = queryset.filter(status__in=status_tabs["status_filter_values"])
         if unit_id:
             queryset = queryset.filter(unit_id__in=filter_values(request.GET, "unit"))
+        if approach:
+            queryset = queryset.filter(approach=approach)
         queryset = apply_sort(queryset, request, PROJECT_SORT_FIELDS)
         projects = list(queryset) if automatic_health else queryset
         health_values = filter_values(
@@ -428,7 +436,9 @@ def project_list(request: HttpRequest) -> HttpResponse:
         "advanced_filters": advanced_filters,
         "project_clear_url": status_tabs["status_filter_clear_url"],
         # The default "ACTIVE" status tab is the plain landing page, not a user-picked filter.
-        "has_filters": bool(query) or advanced_filters,
+        "has_filters": bool(query or approach) or advanced_filters,
+        "selected_approach": approach,
+        "approach_choices": ProjectApproach.choices,
         "selected_view": selected_view,
         "list_query": list_query,
         "gantt_query": gantt_query,
@@ -520,9 +530,46 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
     from .planning import earlier_start_actions, linked_actions, plan_allowed_start, supported_key_results
     from .project_queries import project_scope_rows, workspace_data
 
-    scope_rows = (
-        project_scope_rows(project, workspace_data(project, request.user)["tasks"]) if detailed else []
+    workspace = workspace_data(project, request.user) if detailed else None
+    rows = workspace["tasks"] if workspace else []
+    next_delivery = min(
+        (
+            row
+            for row in rows
+            if row["structure_role"] == "DELIVERY"
+            and row["end"]
+            and row["status"] not in TERMINAL_TASK_STATUSES
+        ),
+        key=lambda row: row["end"],
+        default=None,
     )
+    today = timezone.localdate().isoformat()
+    if next_delivery:
+        next_delivery["end_date"] = date.fromisoformat(next_delivery["end"])
+    active_sprint = (
+        project.sprints.filter(state="ACTIVE").first() if detailed and project.scrum_visible else None
+    )
+    sprint_progress = None
+    attention_rows = rows
+    if active_sprint:
+        from .scrum_services import sprint_report
+
+        sprint_progress = sprint_report(active_sprint, request.user)
+        sprint_deliveries = {
+            str(pk)
+            for pk in active_sprint.items.filter(allocated=True).values_list("item__delivery_id", flat=True)
+        }
+        attention_rows = []
+        for row in rows:  # workspace rows are ordered parent before child
+            if row["id"] in sprint_deliveries or row["parent"] in sprint_deliveries:
+                sprint_deliveries.add(row["id"])
+                attention_rows.append(row)
+    blocked_rows = [
+        row
+        for row in attention_rows
+        if row["status"] not in TERMINAL_TASK_STATUSES
+        and (row["status"] == TaskStatus.BLOCKED or row["blocked_by_dependency"])
+    ]
     context = {
         "project": project,
         "detailed": detailed,
@@ -543,7 +590,20 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
         "product_managers": project_product_managers(project, request.user) if detailed else [],
         "team_members": project_team(project, request.user) if detailed else [],
         "can_manage": can_manage_project(request.user, project),
-        "scope_rows": scope_rows,
+        "scope_rows": project_scope_rows(project, rows) if workspace else [],
+        "next_delivery": next_delivery,
+        "overdue_tasks": sum(
+            row["end"]
+            and row["end"] < today
+            and not row["group"]
+            and row["status"] not in TERMINAL_TASK_STATUSES
+            for row in rows
+            if row["end"]
+        ),
+        "active_sprint": active_sprint,
+        "sprint_progress": sprint_progress,
+        "blocked_tasks": len(blocked_rows),
+        "first_blocked_task": blocked_rows[0] if blocked_rows else None,
         "plan_key_results": supported_key_results(project, request.user) if detailed else [],
         "plan_actions": linked_actions(project, request.user) if detailed else [],
         # The activation baseline is skipped when the activator cannot see every task.
@@ -646,6 +706,14 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
             "planning_issues": planning_issues(project, request.user),
             "earlier_start_actions": earlier_start_actions(project, request.user),
             "close_issues": project_close_issues(project) if project.status == ProjectStatus.ACTIVE else [],
+            "completion_event": project.activities.filter(
+                event_type="STATUS_CHANGED", metadata__to=ProjectStatus.COMPLETED
+            )
+            .select_related("actor")
+            .order_by("-created_at")
+            .first()
+            if project.status == ProjectStatus.COMPLETED
+            else None,
             "title": format_lazy(gettext_lazy("Edit {value0}"), value0=f"{project.code}"),
             "eyebrow": gettext("Project"),
             "cancel_url": reverse("management:project-detail", args=[project.pk]),
@@ -705,7 +773,12 @@ def project_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _validation_text(exc))
     else:
-        messages.success(request, gettext("Status of updated project."))
+        messages.success(
+            request,
+            gettext("Project completed.")
+            if target == ProjectStatus.COMPLETED
+            else gettext("Status of updated project."),
+        )
         if target == ProjectStatus.ACTIVE and not project.schedule_baselines.exists():
             messages.warning(request, gettext(BASELINE_MISSING))
     if request.POST.get("return_to") == "detail":
@@ -1088,6 +1161,7 @@ def task_provenance(user, task):
         from governance.bpms_models import ProcessToken
         from governance.models import ITProcess
         from governance.services.bpmn_ids import display_code
+        from governance.services.bpms_engine import can_start_manually
 
         if task.source_snapshot.get("planned"):  # its token not there yet
             from governance.bpms_models import ProcessInstance
@@ -1109,10 +1183,22 @@ def task_provenance(user, task):
         }
         # The instance page answers 404 to whoever neither reads the process nor, for a project instance, sees
         # the project, as a performer may not.
-        readable = scope_queryset(ITProcess.objects.all(), user).filter(pk=process.pk).exists() or bool(
+        process_readable = scope_queryset(ITProcess.objects.all(), user).filter(pk=process.pk).exists()
+        readable = process_readable or bool(
             instance.project_id and can_view_project_detail(user, instance.project)
         )
-        return {"label": f"{label} · {case}" if case else label, "url": task.source_url if readable else ""}
+        return {
+            "label": f"{label} · {case}" if case else label,
+            "url": task.source_url if readable else "",
+            "process_name": process.name,
+            "process_url": reverse("management:process-detail", args=[process.pk])
+            if process_readable
+            else "",
+            "instance_title": case
+            if process_readable and can_start_manually(user, process)
+            else str(instance.pk)[:8],
+            "step_code": display_code(process, task.source_key.rsplit(":", 1)[-1]),
+        }
     if occurrence := getattr(task, "routine_occurrence", None):
         from .routines import visible_routines
 
@@ -1144,7 +1230,11 @@ def process_step_context(task):
         return None
     token, node = ProcessTokenAdapter._step(task)
     apart = [token.instance.element_name(ident) for ident in node.get("separate_from") or []] if token else []
-    return {"decision": node.get("decision"), "apart": ", ".join(apart)}
+    return {
+        "decision": node.get("decision"),
+        "apart": ", ".join(apart),
+        "name": token.instance.process.name if token else "",
+    }
 
 
 @login_required
@@ -1186,6 +1276,23 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     from .project_services import pending_dependencies
 
     checklist_items = list(task.checklist.all())
+    checklist_added = request.session.get("task_checklist_added")
+    if checklist_added and checklist_added["task"] == str(task.pk):
+        checklist_added = request.session.pop("task_checklist_added")["item"]
+    else:
+        checklist_added = None
+    completion = (
+        next(
+            (
+                event
+                for event in reversed(list(task.activities.all()))
+                if event.event_type == "STATUS_CHANGED" and event.metadata.get("to") == TaskStatus.DONE
+            ),
+            None,
+        )
+        if task.status == TaskStatus.DONE
+        else None
+    )
     mark_awaiting_project([task])
     link_required = planning_link_required(task)
     contacts = planning_contacts(request.user, {task.unit_id}) if link_required else None
@@ -1218,7 +1325,13 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         if link_required and contacts is None
         else None,
         "task_structure_label": structure_label,
+        "task_completion": completion,
+        "first_pending_checklist": next(
+            (item for item in checklist_items if not item.completed and not item.not_applicable), None
+        ),
         "checklist_done": sum(item.completed for item in checklist_items),
+        "checklist_added": checklist_added,
+        "checklist_applicable": sum(not item.not_applicable for item in checklist_items),
         "checklist_total": len(checklist_items),
         "checklist_pending": sum(not item.completed and not item.not_applicable for item in checklist_items),
         "completion_gate": completion_readiness(request.user, task)
@@ -1322,16 +1435,56 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
             or can_manage_task(request.user, task)
         ),
     }
+    project_start = next(
+        (
+            option
+            for option in context["transitions"]
+            if option["target_status"] == TaskStatus.IN_PROGRESS and option["allowed"]
+        ),
+        None,
+    )
+    project_done = next(
+        (
+            option
+            for option in context["transitions"]
+            if option["target_status"] == TaskStatus.DONE and option["allowed"]
+        ),
+        None,
+    )
+    gate = context["completion_gate"]
+    context["project_start"] = project_start
+    context["project_done"] = project_done if not gate or gate["allowed"] else None
+    context["checklist_blocks_completion"] = bool(
+        gate and gate["reason"] == gettext("Complete all items in the checklist.")
+    )
+    context["project_transitions_secondary"] = (
+        [
+            option
+            for option in context["transitions"]
+            if option is not project_start
+            and option is not context["project_done"]
+            and not (option["target_status"] == TaskStatus.DONE and gate and not gate["allowed"])
+        ]
+        if context["can_manage"] or context["can_execute"] or context["can_cancel"]
+        else []
+    )
+    context["start_label"] = (
+        gettext("Start work")
+        if not task.source_managed and task.status == TaskStatus.TODO
+        else gettext("Start/resume")
+    )
     if task.is_terminal:
         next_label = task.get_status_display()
     elif task.completion_managed_by_source:
         next_label = gettext("Open at source")
     elif context["can_claim"]:
         next_label = gettext("Claim task")
-    elif context["completion_gate"] and not context["completion_gate"]["allowed"]:
-        next_label = gettext("Before finishing")
+    elif task.status == TaskStatus.TODO and (project_start or not task.project_id):
+        next_label = context["start_label"]
+    elif gate and not gate["allowed"]:
+        next_label = gettext("Review the completion requirements")
     else:
-        next_label = gettext("Start/resume") if task.status == TaskStatus.TODO else gettext("Finish")
+        next_label = gettext("Complete task")
     context["task_next_action"] = {
         "action": next_label,
         "action_url": source_url if task.completion_managed_by_source else "",
@@ -1534,6 +1687,8 @@ def task_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
                 else gettext("Task status updated, with warnings:")
             )
             messages.warning(request, " ".join([label, *warnings]))
+        elif changed.status == TaskStatus.IN_PROGRESS and changed.status != task.status:
+            messages.success(request, gettext("Work started."))
         else:
             messages.success(request, gettext("Task status updated."))
     return redirect("management:task-detail", pk=task.pk)
@@ -1738,11 +1893,14 @@ def task_checklist_add(request: HttpRequest, pk) -> HttpResponse:
     form = ChecklistItemForm(request.POST)
     if form.is_valid():
         try:
-            add_checklist_item(actor=request.user, task=task, title=form.cleaned_data["title"])
+            item = add_checklist_item(actor=request.user, task=task, title=form.cleaned_data["title"])
         except ValidationError as exc:
             messages.error(request, _validation_text(exc))
         else:
-            messages.success(request, gettext("Item added."))
+            request.session["task_checklist_added"] = {"task": str(task.pk), "item": str(item.pk)}
+            return redirect(
+                reverse("management:task-detail", args=[task.pk], fragment=f"checklist-{item.pk}")
+            )
     else:
         messages.error(request, gettext("Enter a valid title for the item."))
     return redirect("management:task-detail", pk=task.pk)
@@ -1757,7 +1915,7 @@ def task_checklist_toggle(request: HttpRequest, pk, item_pk) -> HttpResponse:
         toggle_checklist_item(actor=request.user, item=item)
     except ValidationError as exc:
         messages.error(request, _validation_text(exc))
-    return redirect("management:task-detail", pk=task.pk)
+    return redirect(reverse("management:task-detail", args=[task.pk], fragment=f"checklist-{item.pk}"))
 
 
 @login_required

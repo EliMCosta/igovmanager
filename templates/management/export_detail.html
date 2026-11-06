@@ -3,7 +3,6 @@
 {% load igovmanager %}
 {% block title %}{% translate "Export" %}{% endblock %}
 {% block content %}
-<div id="export-status" {% if export.status == 'PENDING' or export.status == 'PROCESSING' %}hx-get="{% scope_link %}{% url 'management:export-detail' export.pk %}{% endscope_link %}" hx-trigger="every 2s" hx-select="#export-status" hx-swap="outerHTML"{% endif %}>
   <header class="page-header content-heading">
     <div class="page-header-main">
       <span class="page-header-eyebrow">{% translate "Export" %} {{ export.get_format_display }}</span>
@@ -13,11 +12,10 @@
   </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-  <section class="panel">
+  <section class="panel mb-4">
     <h2 class="text-base">{% translate "Exported selection" %}</h2>
     {% if export_criteria is None %}<p class="ui-hint">{% translate "The effective criteria were not recorded for this request." %}</p>
     {% else %}<dl class="detail-grid">{% for criterion in export_criteria %}<div><dt>{{ criterion.label }}</dt><dd>{{ criterion.value }}</dd></div>{% empty %}<div><dt>{% translate "Filters" %}</dt><dd>{% translate "All authorized records in the selected scope" %}</dd></div>{% endfor %}</dl>{% endif %}
-    {% if export.parameters.result_summary %}<p>{% translate "Exported records" %}: <strong>{{ export.parameters.result_summary.count }}</strong> · {% translate "Generated at" %} {{ export_generated_at|date:"SHORT_DATETIME_FORMAT" }}</p>{% endif %}
     {% if export.parameters.analysis_scope %}
     <p>
       <strong>{% translate "Analysis scope" %}</strong>: {{ export.parameters.analysis_scope.label }}</p>
@@ -25,21 +23,26 @@
     {% if export.parameters.excluded_count %}
     <p class="analysis-note">{% blocktranslate with count=export.parameters.excluded_count %}{{ count }} readable records were excluded because export permission is required for each unit.{% endblocktranslate %}</p>
     {% endif %}
-    <p><span class="ui-badge ui-tone-{% if export.expired %}warning{% else %}{{ export.status|status_class }}{% endif %}">{{ export.availability_label }}</span></p>
+  </section>
+  <div role="status" aria-live="polite" aria-relevant="additions text">
+  <section class="panel" id="export-status" {% if export.status == 'PENDING' or export.status == 'PROCESSING' %}hx-get="{% scope_link %}{% url 'management:export-detail' export.pk %}?poll_status={{ export.status }}{% endscope_link %}" hx-trigger="every 2s" hx-select="#export-status" hx-swap="outerHTML"{% endif %}>
+    <p class="text-sm text-muted"><strong>{{ export.availability_label }}</strong> · {% translate "Last updated" %} {{ export.updated_at|date:"SHORT_DATETIME_FORMAT" }}</p>
     {% if export.expired or export.status == 'READY' and not export.available %}
       <h2>{% if export.expired %}{% translate "Export expired." %}{% else %}{% translate "File unavailable" %}{% endif %}</h2>
       <p>{% translate "The request history is preserved. Generate a new file to obtain current data with the same filters." %}</p>
     {% elif export.available %}
       <h2>{% translate "File ready" %}</h2>
+      {% if export.parameters.result_summary %}<p>{% translate "Exported records" %}: <strong>{{ export.parameters.result_summary.count }}</strong> · {% translate "Generated at" %} {{ export_generated_at|date:"SHORT_DATETIME_FORMAT" }}</p>{% endif %}
       <p>{{ export.filename }} {% translate "· available up to" %} {{ export.expires_at|date:"SHORT_DATETIME_FORMAT" }}</p>
-      {% if can_download %}{% module_link "management:export-download" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:export-download' export.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="download" label=_("Download file") %}</a>{% endmodule_link %}{% else %}<p class="ui-hint">{% translate "Your current permissions do not allow downloading this file." %}</p>{% endif %}
+      {% if can_download %}{% module_link "management:export-download" hide %}{% blocktranslate with format=export.get_format_display asvar download_label %}Download {{ format }}{% endblocktranslate %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:export-download' export.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="download" label=download_label %}</a>{% endmodule_link %}{% else %}<p class="ui-hint">{% translate "Your current permissions do not allow downloading this file." %}</p>{% endif %}
     {% elif export.status == 'FAILED' %}
     <div data-error-message class="ui-alert ui-alert-danger">{{ export.error }}</div>
     {% elif export.status == 'PENDING' %}
-    <p role="status">{% translate "Your export is queued. Processing has not started yet." %}</p>
+    <h2>{% translate "Your export is queued. Processing has not started yet." %}</h2>
+    <p>{% translate "You can leave this page and return to the request from Exports." %}</p>
     {% else %}
     <div class="flex items-center gap-4">
-      <div class="spinner-border text-primary" role="status">
+      <div class="spinner-border text-primary" aria-hidden="true">
         <span class="sr-only">{% translate "Processing" %}</span>
       </div>
       <span>{% translate "The worker is generating the file without blocking its navigation." %}</span>
@@ -49,9 +52,9 @@
       {% if can_regenerate %}{% module_link "management:export-regenerate" hide %}<form class="mt-4" method="post" action="{% url 'management:export-regenerate' export.pk %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-secondary">{% translate "Generate a new file" %}</button><p class="ui-hint">{% translate "Uses the original filters and rechecks access to the selected units." %}</p></form>{% endmodule_link %}{% endif %}
       {% if scope_unavailable %}<p class="ui-hint">{% translate "The original scope is no longer available. Return to the resource list and choose an authorized scope." %}</p>{% endif %}
     {% endif %}
-    <p class="mt-4"><a href="{% url 'management:export-list' %}">{% translate "Back to exports" %}</a></p>
   </section>
-</div>
+  </div>
+  <p class="mt-4"><a href="{% scope_link %}{% url 'management:export-list' %}{% endscope_link %}">{% translate "Back to exports" %}</a></p>
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

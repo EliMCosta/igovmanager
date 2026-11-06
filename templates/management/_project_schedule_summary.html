@@ -2,7 +2,7 @@
 <div class="detail-header-meta project-schedule-summary" aria-label="{% translate 'Project schedule' %}">
 <span class="ui-chip">{% translate "Target finish" %}: {{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</span>
 {% if project.status == 'COMPLETED' %}<span class="ui-chip">{% translate "Completed at" %}: {{ project.completed_at|date:"SHORT_DATE_FORMAT" }}</span>{% endif %}
-<span class="ui-chip">{% if project.status == 'COMPLETED' %}{% translate "Last forecast (historical)" %}{% else %}{% translate "Forecast finish" %}{% endif %}: {{ project.forecast_finish|date:"SHORT_DATE_FORMAT"|default:'—' }}</span>
+{% if not hide_forecast %}<span class="ui-chip">{% if project.status == 'COMPLETED' %}{% translate "Last forecast (historical)" %}{% else %}{% translate "Forecast finish" %}{% endif %}: {{ project.forecast_finish|date:"SHORT_DATE_FORMAT"|default:'—' }}</span>{% endif %}
 {% if project.forecast_variance != None %}<span class="ui-chip">{% translate "Variance (calendar days)" %}: {{ project.forecast_variance }}</span>{% endif %}
 {% if not hide_warning %}{% include "management/_project_schedule_warning.html" %}{% endif %}
 {% if show_progress %}<span class="workspace-progress">{% translate "Implementation:" %} {{ outcomes.execution }}%</span>{% endif %}

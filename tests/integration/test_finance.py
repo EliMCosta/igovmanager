@@ -210,6 +210,35 @@ def test_direct_expenses_follow_the_ledger_rules(unit):
     assert finance.appropriation_rows([appropriation])[0]["paid"] == Decimal("50")
 
 
+def test_direct_settlement_preview_leaves_the_ledger_unchanged_and_rechecks_credit(
+    client, unit, user_factory
+):
+    appropriation = _appropriation(unit)
+    supplier = m.Supplier.objects.create(legal_name="Preview supplier")
+    _direct(supplier, appropriation, "COMMITMENT", "100", "NE-1")
+    client.force_login(user_factory(role=Role.FINANCIAL_EXECUTOR, unit=unit))
+    url = reverse("management:finance-entry-create")
+    data = {
+        "entry_type": "SETTLEMENT",
+        "supplier": supplier.pk,
+        "appropriation": appropriation.pk,
+        "description": "Work verified",
+        "reference": "NL-REVIEW",
+        "amount": "70",
+        "occurred_on": TODAY.isoformat(),
+    }
+    review = client.post(url, {**data, "financial_stage": "review"})
+    assert review.status_code == 200
+    assert review.context["balance"] == Decimal("100")
+    assert review.context["remaining"] == Decimal("30")
+    assert [entry.reference for entry in review.context["references"]] == ["NE-1"]
+    assert not m.FinancialEntry.objects.filter(reference="NL-REVIEW").exists()
+    _direct(supplier, appropriation, "SETTLEMENT", "40", "NL-OTHER")
+    response = client.post(url, {**data, "financial_stage": "record"})
+    assert "amount" in response.context["form"].errors
+    assert not m.FinancialEntry.objects.filter(reference="NL-REVIEW").exists()
+
+
 def test_ledger_is_scoped_by_contract_or_appropriation_unit(unit, other_unit, user_factory, client):
     appropriation = _appropriation(unit)
     supplier = m.Supplier.objects.create(legal_name="Direct supplier")

@@ -183,15 +183,31 @@ def execution_context(user, process):
             (record.pk, bpms_events.label_of(trigger.object_type, record))
             for record in start_records(user, process, trigger)[:100]
         ]
-    # ponytail: the start events offered are the live (else pilot) version's; a pilot with other
-    # start events gets the engine's "choose a start event" error on a test run.
-    starts = [
-        (trigger.element_id, deployment.graph["nodes"][trigger.element_id]["name"] or trigger.element_id)
-        for trigger in triggers
-        if trigger.kind == ProcessStartTrigger.Kind.NONE
-    ]
     blocker = engine.start_blocker(process, is_test=False)
     allow_test = not engine.start_blocker(process, is_test=True)
+    manual_deployment = pilot if blocker and allow_test else deployment
+    nodes = manual_deployment.graph["nodes"] if manual_deployment else {}
+    starts = (
+        [(key, nodes[key]["name"] or key) for key in engine.person_starts(manual_deployment)]
+        if manual_deployment
+        else []
+    )
+    start_fields = {}
+    if can_operate and starts:
+        forms_by_event = {key: nodes[key].get("form") for key, _ in starts}
+        templates = {
+            str(template.pk): template
+            for template in TaskTemplate.objects.filter(
+                pk__in={key for key in forms_by_event.values() if key}
+            ).prefetch_related("task_fields")
+        }
+        start_fields = {
+            key: [
+                field.label for field in templates[form].task_fields.all() if field.active and field.required
+            ]
+            for key, form in forms_by_event.items()
+            if form in templates
+        }
     instances = process.instances.all()  # the page already checked that the user reads the process
     return {
         "bpms": {
@@ -202,12 +218,19 @@ def execution_context(user, process):
             "triggers": triggers,
             "date_starts_at": DATE_STARTS_AT,
             "starts": starts,
+            "start_options": [
+                {"id": key, "label": label, "required_fields": start_fields.get(key, [])}
+                for key, label in starts
+            ],
             "can_start": bool(starts) and can_operate,
             "can_operate": can_operate,  # instance titles name records: for the operators only
             "record_starts": record_starts,
             "blocker": blocker if not allow_test else "",
             "test_only": blocker if allow_test else "",
             "allow_test": allow_test,
+            "can_prepare_pilot": (
+                can_operate and not blocker and pilot is not None and bool(engine.person_starts(pilot))
+            ),
             "instances": listed(instances)[:10],
             "running": instances.filter(state__in=OPEN_STATES).count(),
             # What the version the section is about will do, as its model page says.
@@ -365,7 +388,7 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
         task.source_object_id: task
         for task in Task.objects.filter(
             source_type=engine.SOURCE, source_object_id__in=[str(token.pk) for token in tokens]
-        )
+        ).select_related("assignee")
     }
     can_operate = engine.can_start_manually(request.user, process)
     can_read_data = engine.can_read_data(request.user, instance)
@@ -389,11 +412,28 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
         incident.name = instance.element_name(incident.element_id)
         incident.retryable = incident.token_id in waiting  # e.g. not a refused send: its path went on
         incident.hint = HINTS.get(incident.kind) if incident.state == ProcessIncident.State.OPEN else ""
+        if incident.kind == ProcessIncident.Kind.TASK_CANCELLED and (
+            task := tasks.get(str(incident.token_id))
+        ):
+            if can_view_task(request.user, task):
+                incident.related_task = task
     waits = list(instance.subscriptions.filter(active=True))
     for wait in waits:
         wait.code = display_code(process, wait.element_id)
         if wait.kind == ProcessSubscription.Kind.EVENT:
             _record_wait(wait, can_operate)
+    history = [token for token in tokens if token.state not in LIVE_STATES]
+    last_activity = max(
+        (token for token in history if token.left_at and str(token.pk) in tasks),
+        key=lambda token: token.left_at,
+        default=None,
+    )
+    if last_activity is None and instance.ended_at:
+        last_activity = max(
+            (token for token in history if token.left_at),
+            key=lambda token: token.left_at,
+            default=None,
+        )
     return render(
         request,
         "management/process_instance_detail.html",
@@ -406,7 +446,8 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
             "children": visible.filter(parent=instance),
             "subject_url": _subject_url(request.user, instance) if can_operate else "",
             "live": live,
-            "history": [token for token in tokens if token.state not in LIVE_STATES],
+            "history": history,
+            "last_activity": last_activity,
             "variables": _variables(instance.variables) if can_read_data else None,
             "can_read_data": can_read_data,  # the operators and the project manager
             "reads_process": reads_process,
@@ -521,13 +562,13 @@ class StartForm(FieldlessErrorsMixin, forms.Form):
     test = forms.BooleanField(
         label=gettext_lazy("Test run"),
         required=False,
-        widget=forms.CheckboxInput(attrs={"class": "ui-choice"}),
+        widget=forms.HiddenInput,
         help_text=gettext_lazy(
             "Its tasks go to the real performers, titled “Test · …”; its notify steps reach only you, and its "
             "incidents also the process owner."
         ),
     )
-    field_presentation = {"test": {"size": "full"}}  # a row of its own, apart from the form's fields
+    deployment = forms.UUIDField(required=False, widget=forms.HiddenInput)
 
     def __init__(self, *args, fields=(), test_only=False, **kwargs):
         super().__init__(*args, **kwargs)
@@ -557,24 +598,50 @@ def instance_start(request: HttpRequest, pk) -> HttpResponse:
         )
         messages.success(request, gettext("Process instance started."))
         return _back(instance)
-    blocker, test_blocker = (engine.start_blocker(process, is_test=test) for test in (False, True))
-    asked = request.POST.get("test") if request.method == "POST" else request.GET.get("test") == "1"
-    is_test = not test_blocker and bool(asked or blocker)
-    # The version the start will use, whose start events and forms are the page's: a pilot's may differ.
-    deployment = engine.start_deployment(process, is_test=is_test)
-    page = {"process": process, "title": gettext("Start instance")}
+    live = engine.start_deployment(process, is_test=False)
+    test_deployment = engine.start_deployment(process, is_test=True)
+    if request.method == "POST":
+        is_test = StartForm.base_fields["test"].to_python(request.POST.get("test"))
+    else:
+        is_test = request.GET.get("test") == "1" or (live is None and test_deployment is not None)
+    deployment = test_deployment if is_test else live
+    alternate = live if is_test else test_deployment
+    starts = engine.person_starts(deployment) if deployment else []
+    element = request.GET.get("element") or (starts[0] if len(starts) == 1 else "")
+    start_url = reverse("management:process-instance-start", args=[pk])
+    mode_query = {"test": "1"} if is_test else {}
+    links = []
+    if alternate and (alternate_starts := engine.person_starts(alternate)):
+        switch_query = {} if is_test else {"test": "1"}
+        if element in alternate_starts:
+            switch_query["element"] = element
+        links.append(
+            {
+                "url": reverse("management:process-instance-start", args=[pk], query=switch_query),
+                "label": gettext("Prepare live run") if is_test else gettext("Prepare test run"),
+            }
+        )
+    title = gettext("Start test instance") if is_test else gettext("Start instance")
+    page = {"process": process, "title": title, "heading_links": links}
     cancel_url = reverse("management:process-detail", args=[process.pk]) + "#execution"
     if deployment is None:
         return render(
             request,
             "management/form.html",
-            {**page, "cancel_url": cancel_url, "description": blocker, "guidance_only": True},
+            {
+                **page,
+                "cancel_url": cancel_url,
+                "description": engine.start_blocker(process, is_test=is_test),
+                "guidance_only": True,
+            },
         )
-    nodes, starts = deployment.graph["nodes"], engine.person_starts(deployment)
-    element = request.GET.get("element") or (starts[0] if len(starts) == 1 else "")
+    nodes = deployment.graph["nodes"]
     if element not in starts:  # several: one link to each one's form
-        links = [
-            {"url": f"{request.path}?{urlencode({'element': ident})}", "label": nodes[ident]["name"] or ident}
+        event_links = [
+            {
+                "url": f"{start_url}?{urlencode({'element': ident, **mode_query})}",
+                "label": nodes[ident]["name"] or ident,
+            }
             for ident in starts
         ]
         return render(
@@ -584,7 +651,7 @@ def instance_start(request: HttpRequest, pk) -> HttpResponse:
                 **page,
                 "cancel_url": cancel_url,
                 "description": gettext("Choose one of the start events that a person starts."),
-                "heading_links": links,
+                "heading_links": event_links + links,
                 "guidance_only": True,
             },
         )
@@ -592,9 +659,9 @@ def instance_start(request: HttpRequest, pk) -> HttpResponse:
     template = TaskTemplate.objects.filter(pk=form_id).first() if form_id else None
     form = StartForm(
         request.POST if request.method == "POST" else None,
-        initial={"test": is_test},
+        initial={"test": is_test, "deployment": deployment.pk},
         fields=template.task_fields.filter(active=True) if template else (),
-        test_only=bool(blocker),
+        test_only=live is None,
     )
     if form.is_valid():
         try:
@@ -604,24 +671,45 @@ def instance_start(request: HttpRequest, pk) -> HttpResponse:
                 element_id=element,
                 variables=form.cleaned_data["variables"],
                 business_key=form.cleaned_data["business_key"],
-                is_test=form.cleaned_data["test"],
+                is_test=is_test,
+                expected_deployment_id=form.cleaned_data["deployment"],
             )
         except ValidationError as exc:  # such as a field named like a reserved variable, added since approval
+            if getattr(exc, "code", None) == "deployment_changed":
+                messages.warning(request, exc.message)
+                url = f"{start_url}?{urlencode({'element': element, **mode_query})}"
+                return redirect(scope_url(request, url))
             form.add_error(None, exc)
         else:
-            messages.success(request, gettext("Process instance started."))
+            messages.success(
+                request,
+                gettext("Test instance started.")
+                if is_test
+                else gettext("Process instance started."),
+            )
             return _back(instance)
-    named = [process.name, nodes[element]["name"] or element] if len(starts) > 1 else [process.name]
+    run_summary = bpms_summary.describe(deployment.graph, unit=process.unit)
+    human_steps = [
+        (row["name"] or row["code"], performer)
+        for row in run_summary
+        if nodes[row["code"]]["kind"] == "userTask"
+        for label, performer in row["settings"]
+        if label == gettext("Performer")
+    ]
     return render(
         request,
-        "management/form.html",
+        "management/process_start_form.html",
         {
             **page,
             "cancel_url": cancel_url,
             "form": form,
-            "description": f"{' · '.join(named)}.",
-            "form_warning": blocker,  # only a test run can start, and why
-            "submit_label": gettext("Start instance"),
+            "start_name": nodes[element]["name"] or element,
+            "process_version": deployment.revision.semver,
+            "run_summary": run_summary,
+            "human_steps": human_steps,
+            "form_warning": engine.start_blocker(process, is_test=False) if live is None else "",
+            "submit_label": title,
+            "is_test": is_test,
         },
     )
 

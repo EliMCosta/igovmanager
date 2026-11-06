@@ -103,16 +103,15 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     const taskLink = page.locator('main a[href*="/tasks/"]').first();
     await taskLink.click();
     const taskStatus = page.locator('.detail-header-meta .ui-badge');
-    await page.getByRole('button', { name: 'Start/resume', exact: true }).click();
+    await page.getByRole('button', { name: /^(Start work|Start\/resume)$/ }).click();
     await expect(taskStatus).toHaveText('In progress');
-    const finish = page.getByRole('button', {name: 'Finish', exact: true});
-      if (!(await finish.isVisible())) await page.getByRole('button', {name:'More actions',exact:true}).click();
-    if (await page.locator('#task-completion-note').count()) {
-      await finish.click();
+    if (await page.locator('#process-step-completion').count()) {
+      await page.locator('#process-step-completion > summary').click();
       await page.locator('#task-completion-note').fill('Delivery completed and independently checked.');
-      await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Confirm finish', exact: true }).click()]);
+      await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Confirm step completion', exact: true }).click()]);
     } else {
-      await Promise.all([page.waitForNavigation(), finish.click()]);
+      await page.locator('#task-next-action summary').filter({ hasText: 'Complete task' }).click();
+      await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Confirm completion', exact: true }).click()]);
     }
     await expect(taskStatus).toHaveText('Completed');
     await go(data.cycle);

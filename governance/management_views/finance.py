@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from urllib.parse import urlsplit
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -12,6 +13,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 from django.utils.http import content_disposition_header, url_has_allowed_host_and_scheme, urlencode
 from django.utils.translation import gettext, ngettext, pgettext
 from django.views.decorators.http import require_POST
@@ -23,6 +25,7 @@ from core.list_filters import (
     list_filter_context,
     search_filter,
 )
+from core.localization import format_money
 from core.models import AuditEvent, CapabilityCode
 from core.module_access import availability_for_request
 from core.navigation import navigation_read_required
@@ -49,7 +52,7 @@ from governance.services import finance
 from governance.services.contracts import scoped_suppliers
 from governance.services.exports import _xlsx
 from governance.services.finance_imports import COLUMNS, import_entries
-from governance.services.financial_access import WRITE_ROLES, require_entry_permission
+from governance.services.financial_access import WRITE_ROLES, can_write_entry, require_entry_permission
 from governance.services.planning_access import hidden_action_ids
 
 BUDGET = CapabilityCode.BUDGET_MANAGE
@@ -198,7 +201,10 @@ def appropriation_detail(request: HttpRequest, pk) -> HttpResponse:
             "appropriations",
             appropriation=appropriation,
             row=row,
-            movements=[(movement, movement.signed_amount(appropriation)) for movement in movements],
+            movements=[
+                (movement, movement.signed_amount(appropriation), _movement_evidence(movement.reference))
+                for movement in movements
+            ],
             budget_items=_plan_links(
                 _with_totals(
                     finance.in_force_items()
@@ -235,7 +241,7 @@ def appropriation_edit(request: HttpRequest, pk=None) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
-            messages.success(request, gettext("Record saved."))
+            messages.success(request, gettext("Record saved.") if pk else gettext("Appropriation created."))
             return redirect("management:finance-appropriation-detail", pk=appropriation.pk)
     return render(
         request,
@@ -263,11 +269,25 @@ def movement_create(request: HttpRequest, pk) -> HttpResponse:
         if form.instance.kind == MovementKind.TRANSFER and form.instance.target_id:
             _check_action_unit(request.user, form.instance.target.unit_id, "update", BUDGET)
         try:
-            form.save()
+            movement = form.save()
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
-            messages.success(request, gettext("Record saved."))
+            effect = movement.signed_amount(appropriation)
+            messages.success(
+                request,
+                format_html(
+                    '{} · {} {}{} · <a href="#movement-{}">{}</a>',
+                    gettext("Supplement recorded.")
+                    if movement.kind == MovementKind.SUPPLEMENT
+                    else gettext("Budget movement recorded."),
+                    gettext("Change in authorized credit"),
+                    "+" if effect > 0 else "",
+                    format_money(effect),
+                    movement.pk,
+                    movement.reference,
+                ),
+            )
             return redirect("management:finance-appropriation-detail", pk=appropriation.pk)
     return render(
         request,
@@ -275,9 +295,20 @@ def movement_create(request: HttpRequest, pk) -> HttpResponse:
         {
             "form": form,
             "title": gettext("New budget movement"),
+            "submit_label": gettext("Record budget movement"),
             "cancel_url": reverse("management:finance-appropriation-detail", args=[appropriation.pk]),
         },
     )
+
+
+def _movement_evidence(reference):
+    try:
+        url = urlsplit(reference)
+        if url.scheme in {"https", "http"} and url.hostname and not url.username:
+            return reference
+    except ValueError:
+        pass
+    return ""
 
 
 @navigation_read_required("finance")
@@ -382,6 +413,14 @@ def entry_list(request: HttpRequest) -> HttpResponse:
     scope = scope if scope in {"contract", "direct"} else ""
     item = request.GET.get("item", "").strip()
     supplier = request.GET.get("supplier", "").strip()
+    process_reference = request.GET.get("process_reference", "").strip()
+    appropriation_id = request.GET.get("appropriation", "").strip()
+    focused_entry = request.GET.get("entry", "").strip()
+    appropriation = (
+        finance.appropriations_for(request.user).filter(pk=appropriation_id).first()
+        if finance._is_uuid(appropriation_id)
+        else None
+    )
     entries = finance.filter_entries(
         finance.entries_for(request.user),
         year=filter_values(request.GET, "year"),
@@ -390,13 +429,36 @@ def entry_list(request: HttpRequest) -> HttpResponse:
         scope=filter_values(request.GET, "scope", allowed=("contract", "direct")),
         item=item,
         supplier=supplier,
-    ).select_related("contract__supplier", "supplier", "appropriation", "budget_item__action", "reversal_of")
+        process_reference=process_reference,
+        appropriation=appropriation_id,
+        entry=focused_entry,
+    ).select_related(
+        "contract__supplier",
+        "supplier",
+        "appropriation",
+        "budget_item__action",
+        "reversal_of__appropriation",
+        "reversal_of__budget_item",
+    )
     # Sort by the amount as the list shows it: a reversal reads negative.
     entries = entries.annotate(signed=finance.signed_amount())
-    page = _page(
-        request, apply_sort(entries, request, ENTRY_SORT_FIELDS, ("-occurred_on", "-created_at", "pk"))
+    entries = apply_sort(entries, request, ENTRY_SORT_FIELDS, ("-occurred_on", "-created_at", "pk"))
+    grouped_by_process = (
+        request.GET.get("group", "process" if appropriation or process_reference else "") == "process"
     )
+    if grouped_by_process:
+        entries = entries.order_by("process_reference", *entries.query.order_by)
+    page = _page(request, entries)
     finance.mark_fully_reversed(page.object_list)
+    for entry in page:
+        entry.can_edit_direct = not entry.contract_id and can_write_entry(request.user, entry, "update")
+        entry.can_reverse_direct = (
+            not entry.contract_id
+            and not entry.fully_reversed
+            and entry.entry_type
+            in {FinancialEntryType.COMMITMENT, FinancialEntryType.SETTLEMENT, FinancialEntryType.PAYMENT}
+            and can_write_entry(request.user, entry)
+        )
     # The filter's label names only a supplier the user may read.
     supplier_name = (
         scoped_suppliers(request.user).filter(pk=supplier).values_list("legal_name", flat=True).first()
@@ -425,6 +487,7 @@ def entry_list(request: HttpRequest) -> HttpResponse:
             ),
             choice_filter("type", gettext("Type"), entry_type, FinancialEntryType.choices),
             choice_filter("scope", gettext("Origin"), scope, scopes),
+            search_filter("process_reference", gettext("Case reference"), process_reference),
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=query) if query else None,
@@ -433,8 +496,17 @@ def entry_list(request: HttpRequest) -> HttpResponse:
             dict(scopes).get(scope),
             gettext("plan budget item") if item else None,
             supplier_name,
+            process_reference,
+            str(appropriation) if appropriation else None,
+            gettext("Selected financial entry") if focused_entry else None,
         ],
-        hidden={"item": item, "supplier": supplier},
+        hidden={
+            "item": item,
+            "supplier": supplier,
+            "appropriation": appropriation_id,
+            "entry": focused_entry,
+            "group": request.GET.get("group", "") if request.GET.get("group") in {"process", "none"} else "",
+        },
     )
     from governance.services.export_registry import can_export
 
@@ -446,10 +518,11 @@ def entry_list(request: HttpRequest) -> HttpResponse:
             int(year) if year.isascii() and year.isdigit() else current,
             "entries",
             page=page,
+            appropriation=appropriation,
+            grouped_by_process=grouped_by_process,
             readable_contract_ids=readable_contracts(request.user),
             hidden_action_ids=hidden_action_ids(request.user),
             can_create=any(has_action_capability(request.user, role, "create") for role in WRITE_ROLES),
-            can_update=any(has_action_capability(request.user, role, "update") for role in WRITE_ROLES),
             can_import=_can(request.user, "import"),
             can_export=can_export(request.user, "FINANCIAL_ENTRIES"),
             **filters,
@@ -480,8 +553,19 @@ def entry_edit(request: HttpRequest, pk=None) -> HttpResponse:
         user=request.user,
         initial=initial,
     )
-    if request.method == "POST" and form.is_valid():
+    stage = request.POST.get("financial_stage")
+    if request.method == "POST" and stage != "edit" and form.is_valid():
         entry = form.save(commit=False)
+        if (
+            not pk
+            and stage == "review"
+            and entry.entry_type
+            in {
+                FinancialEntryType.SETTLEMENT,
+                FinancialEntryType.PAYMENT,
+            }
+        ):
+            return _review_direct_entry(request, entry, form)
         try:
             with transaction.atomic():
                 entry.full_clean()
@@ -491,19 +575,82 @@ def entry_edit(request: HttpRequest, pk=None) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
-            messages.success(request, gettext("Record saved."))
+            if pk:
+                messages.success(request, gettext("Record saved."))
+            else:
+                label = {
+                    FinancialEntryType.COMMITMENT: gettext("Commitment recorded."),
+                    FinancialEntryType.SETTLEMENT: gettext("Settlement recorded."),
+                    FinancialEntryType.PAYMENT: gettext("Payment recorded."),
+                }.get(entry.entry_type, gettext("Financial entry recorded."))
+                url = reverse(
+                    "management:finance-entry-list", query={"entry": entry.pk}, fragment=f"entry-{entry.pk}"
+                )
+                messages.success(
+                    request,
+                    format_html(
+                        '{} · <a href="{}">{}</a> · {}',
+                        label,
+                        url,
+                        entry.reference,
+                        format_money(
+                            -entry.amount if entry.entry_type == FinancialEntryType.REVERSAL else entry.amount
+                        ),
+                    ),
+                )
+                if entry.process_reference:
+                    messages.info(
+                        request,
+                        format_html(
+                            '{} · <a href="{}">{}</a>',
+                            gettext("Case reference"),
+                            reverse(
+                                "management:finance-entry-list",
+                                query={"process_reference": entry.process_reference, "group": "process"},
+                            ),
+                            entry.process_reference,
+                        ),
+                    )
             if warning := finance.early_execution_warning(entry):
                 messages.warning(request, warning)
             return redirect("management:finance-entry-list")
     return render(
         request,
-        "management/form.html",
+        "management/form.html" if pk else "management/direct_financial_form.html",
         {
             "form": form,
             "title": gettext("Edit expense without a contract")
             if pk
             else gettext("New expense without a contract"),
             "cancel_url": reverse("management:finance-entry-list"),
+        },
+    )
+
+
+def _review_direct_entry(request, entry, form) -> HttpResponse:
+    settlement = entry.entry_type == FinancialEntryType.SETTLEMENT
+    preceding = FinancialEntryType.COMMITMENT if settlement else FinancialEntryType.SETTLEMENT
+    peers = entry.execution_peers(entry.budget_item)
+    balance = net_financial_amount(peers, preceding) - net_financial_amount(peers, entry.entry_type)
+    net_references = finance.net_by(peers, preceding, "reference")
+    references = list(
+        peers.filter(
+            pk__in=finance.entries_for(request.user).values("pk"),
+            entry_type=preceding,
+            reference__in=[reference for reference, amount in net_references.items() if amount > 0],
+        ).order_by("-occurred_on", "reference")[:6]
+    )
+    return render(
+        request,
+        "management/direct_financial_review.html",
+        {
+            "entry": entry,
+            "settlement": settlement,
+            "balance": balance,
+            "remaining": balance - entry.amount,
+            "references": references[:5],
+            "more_references": len(references) > 5,
+            "fields": [(name, value) for name in form.fields for value in request.POST.getlist(name)],
         },
     )
 

@@ -471,6 +471,7 @@ def decision_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     from governance.services import planning_value
     from governance.services.planning_value import can_refer_decision
+    from work.models import RecordComment
 
     can_edit = _can_edit_decision(request.user, decision)
     # Each object keeps its own state: implementing the decision does not satisfy its demand.
@@ -482,6 +483,10 @@ def decision_detail(request: HttpRequest, pk) -> HttpResponse:
         "management/decision_detail.html",
         {
             "decision": decision,
+            "followup_comment": RecordComment.objects.filter(kind="decision", record_id=decision.pk)
+            .select_related("author")
+            .order_by("-created_at", "-pk")
+            .first(),
             "can_edit": can_edit,
             "related_demands": related_demands,
             "can_propose_need": can_refer_decision(request.user, decision),
@@ -538,6 +543,7 @@ def decision_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
+            "review_form_progress": True,
             "title": gettext_lazy("Governance decision"),
             "cancel_url": (
                 reverse("management:decision-detail", args=[decision.pk])

@@ -1,0 +1,23 @@
+{% load i18n igovmanager %}
+<section class="panel mb-4" aria-labelledby="process-start-title">
+  <h2 id="process-start-title">{% translate "Process execution" %}</h2>
+  <p>{{ bpms.mode }}</p>
+  {% if bpms.live %}<p><strong>{% translate "Deployment in force" %}</strong> · {{ bpms.live.revision.semver|record_code }}</p>{% endif %}
+  {% if bpms.can_operate %}
+  {% if bpms.test_only %}<p class="ui-alert ui-alert-info" role="status">{{ bpms.test_only }}{% if bpms.pilot %} · {% translate "Pilot deployment" %} {{ bpms.pilot.revision.semver|record_code }}{% endif %}</p>{% endif %}
+  {% if bpms.blocker %}
+  <p class="ui-alert ui-alert-warning" id="start-blocked">{{ bpms.blocker }}</p>
+  {% if bpms.start_options %}<button class="ui-button ui-button-primary" type="button" disabled title="{{ bpms.blocker }}" aria-describedby="start-blocked">{% translate "Start instance" %}</button>{% endif %}
+  {% elif bpms.start_options %}
+  <div class="flex flex-wrap gap-3">
+    {% for option in bpms.start_options %}
+    <div>
+      {% if option.required_fields %}<p>{% translate "Required at start" %} · {{ option.required_fields|join:", " }}</p>{% endif %}
+      {% module_link "management:process-instance-start" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:process-instance-start' process.pk %}?element={{ option.id|urlencode }}{% if bpms.test_only %}&amp;test=1{% endif %}{% endscope_link %}">{% action_icon "play" %}<span data-action-label>{% if bpms.test_only %}{% translate "Start test instance" %}{% else %}{% translate "Start instance" %}{% endif %}{% if bpms.start_options|length > 1 %} · {{ option.label }}{% endif %}</span></a>{% endmodule_link %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<p><a href="#execution">{% translate "See available start triggers" %}</a></p>{% endif %}
+  {% if bpms.can_prepare_pilot %}{% module_link "management:process-instance-start" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-instance-start' process.pk %}?test=1{% endscope_link %}">{% translate "Prepare test run" %}</a>{% endmodule_link %}{% endif %}
+  {% endif %}
+</section>

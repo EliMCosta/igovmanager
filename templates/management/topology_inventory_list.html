@@ -8,11 +8,10 @@
     <h1>{% translate "Topology inventory" %}</h1>
     <p class="page-header-description">{% translate "Active nodes and visible relationships that make up the panel indicators." %}</p>
   </div>
-  <div class="page-header-actions" data-action-overflow data-action-limit="3">
-    {% module_link "management:topology" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology' %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open graph") %}</a>{% endmodule_link %}
-  </div>
+
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_topology_views.html" with topology_view="inventory" %}
 
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">

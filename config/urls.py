@@ -7,13 +7,18 @@ from django.views.generic import RedirectView
 from core.forms import TotpAdminAuthenticationForm
 from core.mcp import mcp_endpoint
 from core.translation_catalog import JavaScriptCatalog
-from core.views import organization_logo
+from core.views import error_403, organization_logo
 from governance import mcp_oauth
+from governance.management_views.contracts import forbidden_contract_url
 from integrations.release_transport import release_artifact, release_callback
 
-handler403 = "core.views.error_403"
 handler404 = "core.views.error_404"
 handler500 = "core.views.error_500"
+
+
+def handler403(request, exception):
+    return error_403(request, exception, related_record_url=forbidden_contract_url)
+
 
 admin.site.login_form = TotpAdminAuthenticationForm
 

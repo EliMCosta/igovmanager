@@ -432,9 +432,15 @@ def test_compliance_reports_follow_compliance_access(client, user_factory, role,
         ("management:risk-program", None, "management:risk-program"),
         ("management:grc-report-detail", {"pk": uuid4()}, "management:grc-report-list"),
         ("management:risk-policy-create", None, "management:risk-policy-list"),
+        ("management:scf-reference-list", None, "management:scf-reference-list"),
+        (
+            "management:scf-reference-detail",
+            {"kind": "risks", "pk": uuid4()},
+            "management:scf-reference-list",
+        ),
     ],
 )
-def test_risk_pages_share_register_program_report_and_policy_tabs(route_name, kwargs, tab):
+def test_risk_pages_share_register_program_report_policy_and_catalog_tabs(route_name, kwargs, tab):
     state = management_navigation_state(_request_for(route_name, kwargs=kwargs))
     primary = state["local_navigation"]["primary"]
     assert [str(link["label"]) for link in primary] == [
@@ -442,6 +448,7 @@ def test_risk_pages_share_register_program_report_and_policy_tabs(route_name, kw
         "Organizational program",
         "Periodic reports",
         "Risk policies",
+        "SCF catalogs",
     ]
     assert [link["url"] for link in primary if link["active"]] == [reverse(tab)]
 

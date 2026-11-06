@@ -43,24 +43,37 @@
 </header>
 
 <section class="panel mb-4" aria-labelledby="current-heading">
-  <h2 id="current-heading">{% translate "Current activity" %}</h2>
-  {% if live %}
-  <div data-scroll-region class="ui-table-scroll"><table class="ui-table" aria-labelledby="current-heading">
-    <thead>
-      <tr><th>{% translate "Element" %}</th><th>{% translate "Waiting for" %}</th><th>{% translate "Entered" %}</th><th>{% translate "Task" %}</th></tr>
-    </thead>
-    <tbody>
-      {% for token in live %}
-      <tr>
-        <td>{{ token.code|record_code }}{% if token.name != token.code %} · {{ token.name }}{% endif %}</td>
-        <td>{{ token.get_wait_display|default:"—" }}</td>
-        <td>{{ token.entered_at|date:"SHORT_DATETIME_FORMAT" }}</td>
-        <td>{% if token.task_open %}<a href="{% scope_link %}{% url 'management:task-detail' token.task.pk %}{% endscope_link %}">{{ token.task.display_title }}</a>{% elif token.task and can_operate %}{{ token.task.display_title }}{% else %}—{% endif %}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table></div>
+  <div class="panel-heading">
+    <h2 id="current-heading">{% if instance.ended_at %}{% translate "Execution summary" %}{% else %}{% translate "Current activity" %}{% endif %}</h2>
+    {% if instance.is_test %}<span class="ui-badge ui-tone-info">{% translate "Test run" %}</span>{% endif %}
+  </div>
+  {% if not instance.ended_at and last_activity %}
+  <p class="mb-2"><strong>{% translate "Last activity" %}</strong> {{ last_activity.name }} · {{ last_activity.get_state_display }}{% if last_activity.outcome %} · {{ last_activity.outcome }}{% endif %} · {{ last_activity.left_at|date:"SHORT_DATETIME_FORMAT" }}</p>
+  {% endif %}
+  {% if instance.ended_at %}
+  <dl class="detail-grid">
+    <div><dt>{% translate "Outcome" %}</dt><dd>{{ instance.get_state_display }}</dd></div>
+    <div><dt>{% translate "Last activity" %}</dt><dd>{% if last_activity %}{{ last_activity.name }} · {{ last_activity.get_state_display }}{% if last_activity.outcome %} · {{ last_activity.outcome }}{% endif %} · {{ last_activity.left_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}—{% endif %}</dd></div>
+    <div><dt>{% translate "Started" %}</dt><dd>{{ instance.started_at|date:"SHORT_DATETIME_FORMAT" }}</dd></div>
+    <div><dt>{% translate "Ended" %}</dt><dd>{{ instance.ended_at|date:"SHORT_DATETIME_FORMAT" }}</dd></div>
+  </dl>
+  {% elif live %}
+  <ul class="readiness-grid">
+    {% for token in live %}
+    <li class="readiness-item">
+      <div>
+        <strong>{{ token.name }}</strong>{% if token.code != token.name %}<small class="text-muted">{{ token.code|record_code }}</small>{% endif %}
+        <small>{{ token.get_wait_display|default:token.get_state_display }} · {{ token.entered_at|date:"SHORT_DATETIME_FORMAT" }}</small>
+        {% if token.task_open %}
+        <a href="{% scope_link %}{% url 'management:task-detail' token.task.pk %}{% endscope_link %}">{{ token.task.display_title }}</a>
+        {% if token.task.assignee_id %}<small>{% translate "Assigned to" %} {{ token.task.assignee|person_label }}</small>{% endif %}
+        {% elif token.task and can_operate %}<small>{{ token.task.display_title }}</small>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
   {% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("Nothing is running.") variant="compact" %}{% endif %}
+  <p class="mb-0 mt-3"><a href="#process-history">{% translate "History" %}</a>{% if can_read_data %} · <a href="#process-variables">{% translate "Variables" %}</a>{% endif %}</p>
 </section>
 
 <section class="panel mb-4" id="process-open-incidents" aria-labelledby="open-incidents-heading">
@@ -127,7 +140,7 @@
 {% endif %}
 
 {% if can_read_data %}
-<section class="panel mb-4" aria-labelledby="variables-heading">
+<section class="panel mb-4" id="process-variables" aria-labelledby="variables-heading">
   <h2 id="variables-heading">{% translate "Variables" %}</h2>
   {% if variables %}
   <div data-scroll-region class="ui-table-scroll"><table class="ui-table" aria-labelledby="variables-heading">
@@ -140,7 +153,7 @@
 </section>
 {% endif %}
 
-<details class="panel mb-4"{% if history|length <= 5 %} open{% endif %}>
+<details class="panel mb-4" id="process-history"{% if history|length <= 5 %} open{% endif %}>
   <summary>{% translate "History" %} ({{ history|length }})</summary>
   {% if history %}
   <div data-scroll-region class="ui-table-scroll"><table class="ui-table">

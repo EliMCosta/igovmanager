@@ -622,7 +622,6 @@ def test_execute_only_assignee_completes_checklist_comments_and_finishes(client,
     from work.services import (
         add_checklist_item,
         add_comment,
-        set_checklist_item_not_applicable,
         toggle_checklist_item,
         transition_task,
     )
@@ -647,14 +646,22 @@ def test_execute_only_assignee_completes_checklist_comments_and_finishes(client,
 
     task = transition_task(actor=executor, task=task, action="start")
     client.force_login(executor)
-    page = client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
+    detail = reverse("management:task-detail", args=[task.pk])
+    applicability = reverse("management:task-checklist-not-applicable", args=[task.pk, skipped_item.pk])
+    page = client.get(detail).text
     assert reverse("management:task-checklist-toggle", args=[task.pk, done_item.pk]) in page
     assert reverse("management:task-checklist-remove", args=[task.pk, done_item.pk]) not in page
     assert reverse("management:task-comment", args=[task.pk]) in page
+    assert applicability in page
     toggle_checklist_item(actor=executor, item=done_item)
-    set_checklist_item_not_applicable(
-        actor=executor, item=skipped_item, not_applicable=True, reason="Not needed"
-    )
+    page = client.post(applicability, {"reason": "Not needed"}, follow=True)
+    assert applicability in page.text and 'name="restore" value="1"' in page.text
+    skipped_item.refresh_from_db()
+    assert skipped_item.not_applicable
+    assert client.post(applicability, {"restore": "1"}).status_code == 302
+    skipped_item.refresh_from_db()
+    assert not skipped_item.not_applicable
+    assert client.post(applicability, {"reason": "Still not needed"}).status_code == 302
     add_comment(actor=executor, task=task, body="Done and checked")
     with pytest.raises(PermissionDenied):
         add_checklist_item(actor=executor, task=task, title="Executors don't plan")

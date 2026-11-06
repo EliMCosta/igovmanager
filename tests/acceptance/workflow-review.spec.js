@@ -67,14 +67,14 @@ test("imports reject invalid files, import CSV, and export through the worker", 
   await login(page, "elena.contratos");
   await page.goto("/manage/operation/imports/create/");
   await page.getByLabel("CSV file").setInputFiles({ name: "invalid.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("invalid") });
-  await submitAndWait(page, page.getByRole("button", { name: "Send to validation" }));
-  await expect(page.locator(".error-summary")).toContainText("CSV");
+  await page.getByRole("button", { name: "Validate CSV" }).click();
+  await expect(page.locator("[data-import-file-summary]")).toContainText("Send a file in CSV format.");
   const csv = [
     "number;year;supplier_name;tax_id;tax_country;object;unit;start_date;end_date;value",
     `REV-${suffix};2026;[PW] Review supplier;11222333000181;BR;[PW] Delivery ${suffix};TIC;2026-01-01;2027-12-31;1000`,
   ].join("\n");
   await page.getByLabel("CSV file").setInputFiles({ name: `review-${suffix}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
-  await submitAndWait(page, page.getByRole("button", { name: "Send to validation" }));
+  await submitAndWait(page, page.getByRole("button", { name: "Validate CSV" }));
   await expect(page.getByRole("button", { name: "Confirm import" })).toBeVisible({ timeout: 60000 });
   await expect(page.getByRole("heading", { name: "Batch lines" })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: `REV-${suffix}` })).toBeVisible();
@@ -85,13 +85,13 @@ test("imports reject invalid files, import CSV, and export through the worker", 
   }, { timeout: 60000 }).toContain("Completed");
   await page.goto("/manage/portfolio/contracts/");
   await page.getByRole("button", { name: "Export contracts", exact: true }).click();
-  await page.getByRole("button", { name: "Full CSV", exact: true }).click();
+  await page.getByRole("button", { name: "Export filtered results (CSV)", exact: true }).click();
   // A refused export is never queued: fail on the warning instead of waiting for a file.
-  const download = page.getByRole("link", { name: "Download file" });
+  const download = page.getByRole("link", { name: "Download CSV", exact: true });
   const refusal = page.locator(".ui-alert-warning[role=alert]");
   await expect(download.or(refusal)).toBeVisible({ timeout: 60000 });
   expect(await refusal.allInnerTexts(), "export refused").toEqual([]);
-  const response = await page.request.get(await page.getByRole("link", { name: "Download file" }).getAttribute("href"));
+  const response = await page.request.get(await download.getAttribute("href"));
   expect(response.status()).toBe(200);
   expect(await response.text()).toContain(`[PW] Delivery ${suffix}`);
 });

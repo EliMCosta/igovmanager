@@ -270,11 +270,17 @@ def filter_topology_matrix(user, params) -> tuple[dict, dict]:
 @navigation_read_required("topology")
 def topology_matrix(request: HttpRequest) -> HttpResponse:
     matrix, filters = filter_topology_matrix(request.user, request.GET)
+    matrix_rows = [
+        {"node": row["node"], "pairs": list(zip(matrix["dependencies"], row["cells"], strict=True))}
+        for row in [*matrix["processes"], *matrix["services"]]
+    ]
     return render(
         request,
         "management/topology_matrix.html",
         {
             "matrix": matrix,
+            "matrix_rows": matrix_rows,
+            "matrix_list_view": request.GET.get("view") == "list",
             **filters,
             "dependency_kinds": (
                 (NodeKind.CI, gettext("Configuration item")),

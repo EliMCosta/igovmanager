@@ -307,34 +307,8 @@
         window.GanttGroups.syncRows(list, chart.$container);
         if (selectedId) selectTask(selectedId);
       };
-      const zoom = document.createElement("div");
-      zoom.className = "gantt-navigation-buttons";
-      zoom.setAttribute("role", "group");
-      zoom.setAttribute("aria-label", gettext("Zoom"));
-      const zoomMenu = document.createElement("details");
-      zoomMenu.className = "gantt-zoom-menu";
-      const zoomSummary = document.createElement("summary");
-      zoomSummary.className = "ui-button ui-button-small ui-button-secondary";
-      const zoomLabel = document.createElement("span");
-      zoomLabel.className = "sr-only";
-      zoomLabel.textContent = `${gettext("Zoom")} `;
-      const zoomValue = document.createElement("span");
-      zoomValue.textContent = "100%";
-      zoomSummary.append(zoomLabel, zoomValue);
-      zoomMenu.append(zoomSummary, zoom);
-      const positionZoom = () => {
-        if (!zoomMenu.open) return;
-        const bounds = zoomSummary.getBoundingClientRect();
-        zoom.style.left = `${Math.max(8, Math.min(bounds.left, document.documentElement.getBoundingClientRect().width - zoom.offsetWidth - 8))}px`;
-        zoom.style.top = `${Math.max(8, Math.min(bounds.bottom + 4, document.documentElement.clientHeight - zoom.offsetHeight - 8))}px`;
-      };
-      zoomMenu.addEventListener("toggle", positionZoom);
-      window.addEventListener("resize", positionZoom);
-      document.addEventListener("scroll", positionZoom, { passive: true, capture: true });
-      zoomMenu.addEventListener("keydown", event => {
-        if (event.key === "Escape") { zoomMenu.open = false; zoomSummary.focus(); event.stopPropagation(); }
-      });
-      document.addEventListener("click", event => { if (!zoomMenu.contains(event.target)) zoomMenu.open = false; });
+      const zoom = root.querySelector("[data-gantt-zoom-controls]");
+      zoom.hidden = false;
       let factor = 1;
       const zoomButtons = [];
       for (const [label, text, value] of [[gettext("Zoom out"), "−", -0.25], [gettext("Reset zoom"), "100%", 0], [gettext("Zoom in"), "+", 0.25]]) {
@@ -354,7 +328,6 @@
           factor = value ? Math.min(2, Math.max(0.5, factor + value)) : 1;
           zoomButtons[0].disabled = factor === 0.5;
           zoomButtons[1].textContent = `${Math.round(factor * 100)}%`;
-          zoomValue.textContent = zoomButtons[1].textContent;
           zoomButtons[2].disabled = factor === 2;
           root.ganttZoom.redraw();
           const updated = root.querySelector(".gantt-container");
@@ -362,7 +335,6 @@
         });
         zoomButtons.push(button); zoom.append(button);
       }
-      root.querySelector("[data-gantt-scale]").parentElement.append(zoomMenu);
       root.ganttZoom = {
         apply(target) {
           const width = (target.config.view_mode.column_width || 45) * factor;
@@ -446,6 +418,14 @@
   const board = document.querySelector("[data-project-board]");
   if (!board) return;
   document.querySelector("[data-board-compact]").addEventListener("change", event => board.classList.toggle("is-compact", event.target.checked));
+  const statusPicker = document.querySelector("[data-board-status-picker]");
+  statusPicker.hidden = false;
+  statusPicker.querySelector("select").addEventListener("change", event => {
+    const column = document.getElementById(event.target.value);
+    if (!column) return;
+    column.scrollIntoView({block: "nearest", inline: "nearest"});
+    column.focus({preventScroll: true});
+  });
   const announcement = document.querySelector("[data-board-announcement]");
   const announce = (message, error = false) => {
     announcement.classList.toggle("is-error", error);
@@ -556,9 +536,12 @@
         const result = await response.json();
         if (!response.ok) throw new Error(result.message || gettext("Could not apply move."));
         if (typeof result.url !== "string" || !result.url) throw new Error(gettext("Invalid response. Refresh the board to check the move."));
+        const task = form.closest("[data-task]").dataset.task;
         pendingMove = null;
         await refreshBoard(result.url);
-        announce(gettext("Move applied."));
+        announce(result.message);
+        const moved = board.querySelector(`[data-task="${CSS.escape(task)}"]`);
+        (moved?.querySelector("summary") || moved?.querySelector("h4 a"))?.focus();
       } catch (error) {
         revertMove();
         announce(error instanceof TypeError

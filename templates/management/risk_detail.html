@@ -22,6 +22,29 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% if risk.status == 'OPEN' and risk.response != 'ACCEPT' %}
+<section class="panel mb-4" aria-labelledby="risk-prerequisites-title">
+  <h2 id="risk-prerequisites-title">{% translate "Treatment prerequisites" %}</h2>
+  <dl class="detail-grid">
+    {% if risk_planning %}
+    <div><dt>{% translate "Planning link" %}</dt>
+      <dd>{% if risk_planning.has_link %}{% translate "Link created" %}{% else %}{% translate "Pending" %}{% endif %} · <a href="#risk-planning-content">{% translate "Review planning links" %}</a></dd>
+    </div>
+    <div><dt>{% translate "Plan revision approval" %}</dt>
+      <dd>{% if risk_planning.revision_approved %}{% translate "Approved revision" %}{% else %}{% translate "Pending" %}{% endif %}
+        {% if risk_planning.rows %} · <a href="#risk-planning-content">{% translate "View linked revisions" %}</a>{% endif %}
+      </dd>
+    </div>
+    <div><dt>{% translate "Authorization to execute" %}</dt><dd>{{ risk_planning.label }}</dd></div>
+    {% endif %}
+    <div><dt>{% translate "External decision" %}</dt>
+      <dd>{% if external_decision_pending %}{% translate "Pending" %}{% elif external_decision_required %}{% translate "External decision recorded" %}{% else %}{% translate "Not required" %}{% endif %}
+        {% if external_decision_required %} · {% module_link "management:risk-treatment" %}<a href="{% scope_link %}{% url 'management:risk-treatment' risk.pk %}{% endscope_link %}#treatment-sequence-title">{% translate "Review external referral" %}</a>{% endmodule_link %}{% endif %}
+      </dd>
+    </div>
+  </dl>
+</section>
+{% endif %}
 {% include "management/_workflow_next_action.html" with steps=workflow_steps %}
 {% if can_decide_acceptance %}
 <section class="panel mb-4" id="risk-acceptance-decision">

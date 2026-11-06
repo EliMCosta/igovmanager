@@ -71,6 +71,7 @@ from governance.services.oversight import (
     submit_continuity_plan,
 )
 from work.project_configuration import planning_gate
+from work.project_services import lock_graph
 
 CONTINUITY_WRITE_ROLES = (CapabilityCode.CONTINUITY_MANAGE,)
 
@@ -308,6 +309,9 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     # "Send for review" goes back to the plan's reviewer, else its last approver (R4-XCUT-07).
     workflow["preselected_reviewer_id"] = plan.reviewer_id or plan.approved_by_id
+    workflow["can_submit"] = workflow["can_submit"] and has_action_capability(
+        request.user, CapabilityCode.CONTINUITY_MANAGE, "execute", unit_id=str(plan.unit_id)
+    )
     can_operate = plan.status != ContinuityPlanStatus.RETIRED and any(
         has_action_capability(request.user, role, "update", unit_id=str(plan.unit_id))
         for role in CONTINUITY_WRITE_ROLES
@@ -391,17 +395,38 @@ def continuity_exercise_edit(
     exercise = get_object_or_404(ContinuityExercise, pk=exercise_pk, plan=plan) if exercise_pk else None
     if exercise and exercise.outcome != ExerciseOutcome.PLANNED:
         raise PermissionDenied(gettext("Only planned exercises can be altered."))
-    form = ContinuityExerciseForm(request.POST or None, instance=exercise, plan=plan)
+    approval = plan.approved_at.isoformat() if plan.approved_at else ""
+    form = ContinuityExerciseForm(
+        request.POST or None, instance=exercise, plan=plan, initial={"plan_approval": approval}
+    )
     if request.method == "POST" and form.is_valid():
-        saved = form.save(commit=False)
-        saved.plan = plan
-        saved.full_clean()
-        saved.save()
-        messages.success(request, gettext("Exercise planning saved."))
-        return redirect("management:continuity-detail", pk=plan.pk)
+        with transaction.atomic():
+            lock_graph()
+            plan = ContinuityPlan.objects.select_for_update().get(pk=plan.pk)
+            _check_action_unit(request.user, plan.unit_id, action, *CONTINUITY_WRITE_ROLES)
+            require_exercisable_plan(plan)
+            if exercise and not plan.exercises.filter(pk=exercise.pk, outcome=ExerciseOutcome.PLANNED).exists():
+                raise PermissionDenied(gettext("Only planned exercises can be altered."))
+            current_approval = plan.approved_at.isoformat() if plan.approved_at else ""
+            if "plan_approval" in request.POST and form.cleaned_data["plan_approval"] != current_approval:
+                form.add_error(
+                    None,
+                    gettext("The approved revision changed. Review the plan before scheduling the exercise."),
+                )
+            else:
+                saved = form.save(commit=False)
+                saved.plan = plan
+                saved.full_clean()
+                saved.save()
+                if not exercise and current_approval:
+                    record_transition(
+                        saved, request.user, "PLAN_EXERCISE", metadata={"plan_approved_at": current_approval}
+                    )
+                messages.success(request, gettext("Exercise planning saved."))
+                return redirect("management:continuity-detail", pk=plan.pk)
     return render(
         request,
-        "management/form.html",
+        "management/continuity_exercise_form.html",
         {
             "form": form,
             "planning_gate": planning_gate(plan, request.user),
@@ -580,6 +605,7 @@ def continuity_submit(request: HttpRequest, pk) -> HttpResponse:
         )
         submit_continuity_plan(plan, request.user, reviewer)
         messages.success(request, gettext("Plan sent to the assigned reviewer."))
+        return redirect(reverse("management:continuity-detail", args=[pk], fragment="continuity-review"))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:continuity-detail", pk=pk)

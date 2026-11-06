@@ -28,9 +28,10 @@
     </thead>
     <tbody>
 {% for page in pages %}
-<tr>
+<tr id="page-{{ page.pk }}">
   <td data-label="{% translate "Title" %}">
     {% if 'publication.pages.update' in global_capabilities %}{% module_link "management:page-edit" %}<a href="{% scope_link %}{% url 'management:page-edit' page.pk %}{% endscope_link %}">{{ page.title }}</a>{% endmodule_link %}{% else %}{{ page.title }}{% endif %}
+    {% if updated_page == page.pk|stringformat:"s" %}<span class="ui-badge ui-tone-success">{% translate "Just updated" %}</span>{% endif %}
   </td>
   <td data-label="{% translate "Slug" %}">{{ page.slug }}</td>
   <td data-label="{% translate "Order" %}" class="ui-cell-numeric">{{ page.navigation_order }}</td>

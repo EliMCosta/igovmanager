@@ -5,11 +5,11 @@
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Error 403" %}</span>
-    <h1>{% translate "You don't have access to this content" %}</h1>
+    <h1>{% if related_url and request.resolver_match.url_name == "contract-edit" and denied_kind != "lifecycle" %}{% translate "You can consult this contract" %}{% else %}{% translate "You don't have access to this content" %}{% endif %}</h1>
+    {% if denied_operation %}<p class="page-header-description"><strong>{% translate "Requested operation" %}</strong> · {{ denied_operation }}</p>{% endif %}
     <p class="page-header-description">{% if reason %}{{ reason }}{% else %}{% translate "Your profile or unit scope does not allow you to perform this operation." %}{% endif %}</p>
   </div>
 </header>
-{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <section class="panel" aria-labelledby="forbidden-next-steps">
   <h2 class="text-base" id="forbidden-next-steps">{% translate "What to do next" %}</h2>
   {% if denied_kind == "lifecycle" %}

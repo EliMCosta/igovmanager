@@ -1,0 +1,6 @@
+{% extends "management/form.html" %}
+{% load i18n igovmanager %}
+{% block form_heading_context %}
+<p>{% module_link "management:continuity-detail" %}<a href="{% scope_link %}{% url 'management:continuity-detail' plan.pk %}#continuity-approved{% endscope_link %}">{{ plan.code|record_code }} · {{ plan.title }}</a>{% endmodule_link %}
+{% if plan.approved_at %} · {% translate "Revision approved on" %} {{ plan.approved_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</p>
+{% endblock %}

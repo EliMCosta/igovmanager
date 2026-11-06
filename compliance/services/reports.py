@@ -194,6 +194,7 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
         "generated_at": timezone.now().isoformat(),
         "program": {"id": str(program.pk), "code": program.code, "name": program.name},
         "catalog_version": baseline.release.version if baseline else "",
+        "catalog_is_builtin": baseline.release.is_builtin,
         "baseline": {
             "id": str(baseline.pk) if baseline else "",
             "revision": baseline.revision if baseline else None,

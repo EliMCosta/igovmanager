@@ -350,9 +350,13 @@ def items(request):
     )
     page = Paginator(queryset, PAGE_SIZE).get_page(request.GET.get("page"))
     page.object_list = service.attach_current(page.object_list)
-
+    origin_ids = {
+        pk for record in page.object_list for pk in (record.source_item_id, record.planned_item_id) if pk
+    }
+    origins = {item.pk: item for item in scope.filter(pk__in=origin_ids)}
     for record in page.object_list:
         record.operation_label = AcquisitionOperation.Status(record.operational_status).label
+        record.visible_origin = origins.get(record.source_item_id or record.planned_item_id)
     return render(
         request,
         "management/acquisition_items.html",
@@ -779,8 +783,14 @@ def execution_command(request, pk, operation):
         if request.method == "POST" and form.is_valid():
             try:
                 execution.reverse(request.user, item, original, form.cleaned_data)
-                messages.success(request, _("Reversal recorded."))
-                return redirect(cancel)
+                messages.success(
+                    request,
+                    _("Receipt reversed: %(quantity)s.")
+                    % {
+                        "quantity": format_quantity(original.quantity, original.unit),
+                    },
+                )
+                return redirect(cancel + "?history=consumptions")
             except ValidationError as exc:
                 form.add_error(None, exc)
         return _form(request, form, _("Reverse provisional receipt"), cancel)
@@ -794,7 +804,13 @@ def execution_command(request, pk, operation):
         if request.method == "POST" and form.is_valid():
             try:
                 execution.accept(request.user, item, receipt, form.cleaned_data)
-                messages.success(request, _("Acceptance recorded."))
+                messages.success(
+                    request,
+                    _("Definitive acceptance recorded: %(quantity)s.")
+                    % {
+                        "quantity": format_quantity(receipt.quantity, receipt.unit),
+                    },
+                )
                 return redirect(cancel + "?history=acceptances")
             except ValidationError as exc:
                 form.add_error(None, exc)

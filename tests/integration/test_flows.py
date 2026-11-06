@@ -918,9 +918,7 @@ def test_the_next_action_never_links_to_a_flow_start_the_window_refuses(client, 
     assert str(contract_next_action(contract, manager)["action"]) == "Record the renewal decision"
     client.force_login(manager)
     html = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
-    assert (
-        '<strong class="metric-state">Renewal decision pending</strong>' in html
-    )  # not "Renewal" (R5-FIN-04)
+    assert "<dt>Term and renewal</dt><dd>Renewal decision pending</dd>" in html
     Contract.objects.filter(pk=contract.pk).update(renewal_decision="RENEW")
     contract.refresh_from_db()
     action = contract_next_action(contract, manager)

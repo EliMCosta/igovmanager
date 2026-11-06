@@ -1,6 +1,7 @@
 """Read-only, actor-scoped guidance for the risk execution gate."""
 
 from urllib.parse import urlencode, urlsplit
+from uuid import UUID
 
 from django.core.exceptions import ValidationError
 from django.db.models import Q
@@ -16,6 +17,18 @@ from governance.services import pdca, planning_access, planning_workspace
 
 # ponytail: first entries per kind; the planning list holds the rest.
 PATH_LIMIT = 5
+
+
+def action_origin(user, action, reference):
+    """Resolve the risk that opened this action, through the reader's risk scope."""
+    from governance.services.institutional_risks import visible_risks
+
+    try:
+        risk_id = UUID(reference)
+    except ValueError:
+        return None
+    risk = visible_risks(user).filter(pk=risk_id).first()
+    return risk if risk and pdca.risk_actions(risk).filter(pk=action.pk).exists() else None
 
 
 def _period_label(period):
@@ -738,24 +751,26 @@ def coverage(risk, actor):
         ):
             continue
         url = planning_workspace.cycle_url(cycle, "plan", revision=revision, section="actions")
+        url += "&" + urlencode({"focus_action": action.pk, "source_risk": risk.pk})
         reason = pdca.authorization_reason(action)
         editable = planning_workspace.managers(actor, cycle)
         try:
             planning_access.editable(revision)
         except ValidationError:
             editable = False
+        edit_path = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
+        edit_url = f"{edit_path}?{urlencode({'source_risk': risk.pk})}" if editable else None
+        resolution_url = reason.url if reason and editable else url
+        if resolution_url == edit_path:
+            resolution_url = edit_url
         rows.append(
             {
                 "title": str(action),
                 "reason": reason,
                 "url": url + "#item-" + str(action.pk),
-                "edit_url": reverse(
-                    "management:planning-content-edit", args=["action", revision.pk, action.pk]
-                )
-                if editable
-                else None,
+                "edit_url": edit_url,
                 # Reading the workspace is safe even when the actor cannot edit the action.
-                "resolution_url": reason.url if reason and editable else url,
+                "resolution_url": resolution_url,
                 # Whoever edits the revision sees all that is left at once, not one cause at a time.
                 "pending": _pending(action, reason) if editable else [],
                 "planned_start": action.planned_start,
@@ -763,6 +778,9 @@ def coverage(risk, actor):
                 "provenance": provenance[action.pk],
                 "owner": person_label(action.owner),
                 "revision_state": revision.get_state_display(),
+                "revision_url": planning_workspace.cycle_url(
+                    cycle, "plan", revision=revision, section="approvals"
+                ),
             }
         )
     from governance.services.planning_value import can_refer
@@ -785,6 +803,8 @@ def coverage(risk, actor):
     return {
         "state": state,
         "coverage_state": state,
+        "has_link": bool(actions),
+        "revision_approved": any(action.plan_revision.state == "APPROVED" for action in actions),
         "regularizing": regularizing,
         "label": labels[state],
         "request_url": reverse("management:risk-planning-request", args=[risk.pk])

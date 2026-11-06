@@ -14,30 +14,7 @@
   </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
   {% include "management/_list_filters.html" %}
-  <div data-scroll-region class="ui-table-scroll mb-4">
-    <table class="ui-table ui-table-compact ui-table-bordered ui-table-sticky align-middle text-center">
-      <caption class="caption-top">{% translate "Symmetric view of active incompatibilities" %}</caption>
-      <thead>
-        <tr>
-          <th scope="col" class="text-start">{% translate "Role" %}</th>
-          {% for role in roles %}<th scope="col">{{ role.display_name }}</th>{% endfor %}
-        </tr>
-      </thead>
-      <tbody>
-      {% for row in matrix %}
-        <tr>
-          <th scope="row" class="text-start">{{ row.role.display_name }}</th>
-          {% for cell in row.cells %}
-            <td class="{% if cell.diagonal %}table-light{% elif cell.incompatible %}table-danger{% else %}table-success{% endif %}">
-              {% if cell.diagonal %}—{% elif cell.incompatible %}{% translate "×" %}{% else %}✓{% endif %}
-            </td>
-          {% endfor %}
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table ui-table-sticky align-middle" aria-labelledby="segregation-rule-list-heading">
       <thead>
         <tr>
@@ -52,11 +29,11 @@
       <tbody>
       {% for rule in rules %}
         <tr>
-          <td>{{ rule.role_a.display_name }}</td>
-          <td>{{ rule.role_b.display_name }}</td>
-          <td>{% translate rule.reason %}</td>
-          <td>{{ rule.active|yesno:_("Active,Inactive") }}</td>
-          <td class="ui-cell-actions">
+          <td data-label="{% translate "Role" %}">{{ rule.role_a.display_name }}</td>
+          <td data-label="{% translate "Incompatible with" %}">{{ rule.role_b.display_name }}</td>
+          <td data-label="{% translate 'Reason' %}">{% translate rule.reason %}</td>
+          <td data-label="{% translate 'Status' %}">{{ rule.active|yesno:_("Active,Inactive") }}</td>
+          <td class="ui-cell-actions" data-label="{% translate 'Actions' %}">
             <a class="ui-button ui-button-small ui-button-icon ui-button-secondary" title="{% translate "Edit incompatibility" %}" aria-label="{% blocktranslate with value0=rule.role_a.name value1=rule.role_b.name %}Edit incompatibility between {{ value0 }} and {{ value1 }}{% endblocktranslate %}" href="{% scope_link %}{% url 'management:segregation-rule-edit' rule.pk %}{% endscope_link %}" data-action-touch-label>{% include "_action_icon.html" with name="edit" label=_("Edit incompatibility") %}</a>
             <form method="post" class="inline" action="{% scope_link %}{% url 'management:segregation-rule-delete' rule.pk %}{% endscope_link %}">
               {% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" type="submit" data-confirm="{% translate "Do you confirm the removal of this incompatibility rule?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button>
@@ -73,6 +50,33 @@
       </tbody>
     </table>
   </div>
+  <details class="panel mt-4">
+    <summary>{% translate "Open the incompatibility matrix" %}</summary>
+  <div data-scroll-region class="ui-table-scroll">
+    <table class="ui-table ui-table-compact ui-table-bordered ui-table-sticky segregation-matrix align-middle text-center">
+      <caption class="caption-top">{% translate "Symmetric view of active incompatibilities" %}</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="text-start">{% translate "Role" %}</th>
+          {% for role in roles %}<th scope="col">{{ role.display_name }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+      {% for row in matrix %}
+        <tr>
+          <th scope="row" class="text-start">{{ row.role.display_name }}</th>
+          {% for cell in row.cells %}
+            <td class="{% if cell.diagonal %}table-light{% elif cell.incompatible %}table-danger{% else %}table-success{% endif %}">
+              <span aria-hidden="true">{% if cell.diagonal %}—{% elif cell.incompatible %}×{% else %}✓{% endif %}</span>
+              <span class="sr-only">{% if cell.diagonal %}{% translate "Same role" %}{% elif cell.incompatible %}{% translate "Incompatible roles" %}{% else %}{% translate "No active incompatibility" %}{% endif %}</span>
+            </td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  </details>
 </div>
 {% endblock %}
 

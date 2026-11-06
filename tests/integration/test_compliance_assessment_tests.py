@@ -143,7 +143,12 @@ def test_detail_page_says_who_acts_next_and_why_it_was_returned(client, assessme
     assessment.state = AssessmentState.SUBMITTED
     assessment.save()
     page = without_analysis_html(client.get(detail).content.decode())
-    assert "Review the evaluation" in page
+    waiting = page.split('id="assessment-waiting"', 1)[1].split("</section>", 1)[0]
+    assert "Awaiting second-line review" in waiting and reviewer.get_username() in waiting
+    assert 'href="#assessment-review"' not in waiting
+    client.force_login(reviewer)
+    assert 'href="#assessment-review"' in client.get(detail).text
+    client.force_login(manager)
     assessment.state = AssessmentState.RETURNED
     assessment.review_notes = "Detail the sampled versions."
     assessment.save()

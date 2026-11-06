@@ -1,0 +1,6 @@
+{% load i18n %}
+<dl class="detail-grid detail-grid-compact">
+  {% if progress.capacity != None %}<div><dt>{% translate "Capacity" %}</dt><dd>{{ progress.capacity }} {% translate "story points" %}</dd></div>{% endif %}
+  <div><dt>{% translate "Sprint progress" %}</dt><dd>{% blocktranslate with completed=progress.completed committed=progress.committed %}{{ completed }} of {{ committed }} story points completed{% endblocktranslate %}</dd></div>
+  {% if progress.unestimated %}<div><dt>{% translate "Items without an estimate" %}</dt><dd>{{ progress.unestimated }}</dd></div>{% endif %}
+</dl>

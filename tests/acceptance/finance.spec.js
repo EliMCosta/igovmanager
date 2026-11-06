@@ -10,9 +10,8 @@ test("budget manager funds an appropriation and a separate executor commits with
   const name = `Cloud services ${suffix}`;
   const year = String(new Date().getFullYear());
   const field = id => reveal(page.locator(`#id_${id}`));
-  const save = () => submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
-  // The metric cards and the execution panel pair each label with its figure.
-  const figure = label => page.locator(".metric-card, .detail-grid > div")
+  const save = (name = "Save") => submitAndWait(page, page.getByRole("button", { name, exact: true }));
+  const figure = label => page.locator(".detail-grid > div")
     .filter({ has: page.getByText(label, { exact: true }) });
 
   // Budget administration does not grant financial execution.
@@ -55,11 +54,11 @@ test("budget manager funds an appropriation and a separate executor commits with
   await (await field("appropriation")).selectOption(await option.getAttribute("value"));
   await (await field("reference")).fill(`NE-${suffix}`);
   await (await field("amount")).fill("130000");
-  await save();
+  await save("Record commitment");
   await expect(page.locator(".error-summary")).toContainText("exceeds the available credit of the appropriation");
   await expect(page.locator(".error-summary")).toContainText("125,000.00");
   await (await field("amount")).fill("40000");
-  await save();
+  await save("Record commitment");
   await expect(page.getByRole("row").filter({ hasText: `NE-${suffix}` })).toContainText("40,000.00");
 
   await resetSession(page);
@@ -68,6 +67,7 @@ test("budget manager funds an appropriation and a separate executor commits with
   await expect(figure("Authorized")).toContainText("125,000.00");
   await expect(figure("Committed")).toContainText("40,000.00");
   await expect(figure("Available")).toContainText("85,000.00");
+  await page.getByText("Credit composition and planning", { exact: true }).click();
   await expect(figure("Initial")).toContainText("100,000.00");
   await expect(figure("Movements")).toContainText("25,000.00");
   await expect(page.getByRole("row").filter({ hasText: `SUP-${suffix}` })).toContainText("Supplement");

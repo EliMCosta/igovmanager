@@ -11,12 +11,24 @@ for (const width of [1440, 390]) {
       inputs.filter((input) => input.checked).map((input) => input.value),
     );
     const checkbox = (key) => page.locator(`[data-module-key="${key}"]`);
+    const openSection = async (key) => {
+      const section = checkbox(key).locator("xpath=ancestor::details[1]");
+      if (await section.getAttribute("open") === null) await section.locator(":scope > summary").click();
+    };
     const save = async () => {
-      await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
+      const button = page.getByRole("button", { name: "Save", exact: true });
+      if (await page.locator("[data-module-list]").isVisible()) {
+        await button.click();
+        const apply = page.getByRole("button", { name: "Apply module changes", exact: true });
+        await submitAndWait(page, apply);
+      } else {
+        await submitAndWait(page, button);
+      }
       await expect(page.getByText("Updated modules and menus.")).toBeVisible();
     };
     try {
       await page.getByRole("button", { name: "Enable all" }).click();
+      await openSection("planning");
       await checkbox("planning-objectives").uncheck();
       await checkbox("planning").uncheck();
       await expect(checkbox("planning-cycles")).toBeChecked();
@@ -35,10 +47,13 @@ for (const width of [1440, 390]) {
       expect(dimensions.actual).toBeLessThanOrEqual(dimensions.available + 1);
       await page.screenshot({ path: testInfo.outputPath(`module-settings-${width}.png`), fullPage: true });
 
+      await openSection("planning");
       await checkbox("planning").check();
       await expect(checkbox("planning-cycles")).toBeEnabled();
       await expect(checkbox("planning-objectives")).not.toBeChecked();
+      await openSection("services");
       await checkbox("services").uncheck();
+      await openSection("compliance-programs");
       await checkbox("compliance-programs").uncheck();
       await checkbox("compliance-campaigns").uncheck();
       await save();

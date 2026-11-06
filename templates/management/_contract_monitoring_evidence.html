@@ -1,0 +1,7 @@
+{% load i18n igovmanager %}
+{% if item.state == 'APPROVED' %}
+  {% for measurement in item.evidence_snapshot.measurements %}<p>{{ measurement.indicator_code|record_code }} · {% translate "Measured value" %}: {{ measurement.actual_value|floatformat:"-4" }}</p>{% endfor %}
+{% else %}
+  {% for measurement in item.measurements.all %}<p>{{ measurement.indicator.code|record_code }} · {% translate "Measured value" %}: {{ measurement.actual_value }} · {% translate "Target" %}: {{ measurement.indicator.target_value }} · {{ measurement.result_label }}</p>{% endfor %}
+{% endif %}
+<strong>{% translate "Report:" %}</strong> <span class="detail-prose">{{ item.summary }}</span>{% if item.deduction_override_reason %}<br><strong>{% translate "Deductions differ from the indicator bands:" %}</strong> <span class="detail-prose">{{ item.deduction_override_reason }}</span>{% endif %}{% if item.evidence_url %} · {% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "evidence" %}</a>{% endmodule_link %}{% endif %}{% if item.return_reason and item.state != 'APPROVED' %}<br><strong>{% translate "Last return:" %}</strong> <span class="detail-prose">{{ item.return_reason }}</span>{% endif %}

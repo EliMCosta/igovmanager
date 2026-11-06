@@ -1,16 +1,16 @@
 {% extends "management/form.html" %}
-{% load i18n %}
+{% load i18n static %}
+{% block form_heading_context %}
+<p>
+  <a class="ui-button ui-button-secondary" href="{% url 'management:import-template' %}">{% include "_action_icon.html" with name="download" label=_("Download template CSV") %}</a>
+</p>
+{% endblock %}
+{% block form_submit_context %}
+<p class="w-full mb-0 text-sm" role="status" data-import-file-summary data-max-bytes="{{ form.max_upload_bytes|stringformat:'d' }}" data-invalid-format="{% translate 'Send a file in CSV format.' %}" data-invalid-size="{% translate 'The file must not exceed 20 MiB.' %}">{% translate "Select a CSV file to validate." %}</p>
+{% endblock %}
 {% block after_form %}
-<div class="panel">
-  <div class="page-header content-heading">
-    <div>
-      <h2 id="import-columns-heading">{% translate "CSV columns" %}</h2>
-      <p>{% translate "Download a template with the exact headers and an example row, or check the accepted columns below." %}</p>
-    </div>
-  </div>
-  <p>
-    <a class="ui-button ui-button-secondary" href="{% url 'management:import-template' %}">{% include "_action_icon.html" with name="download" label=_("Download template CSV") %}</a>
-  </p>
+<details class="panel mt-4">
+  <summary id="import-columns-heading">{% translate "CSV columns" %}</summary>
   <div data-scroll-region class="ui-table-scroll">
     <table class="ui-table ui-table-sticky" aria-labelledby="import-columns-heading">
       <thead>
@@ -31,5 +31,6 @@
       </tbody>
     </table>
   </div>
-</div>
+</details>
 {% endblock %}
+{% block scripts %}{{ block.super }}<script src="{% static 'js/import-file-summary.js' %}" defer></script>{% endblock %}

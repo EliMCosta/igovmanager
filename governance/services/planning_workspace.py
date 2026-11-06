@@ -1192,6 +1192,12 @@ def workspace(request, cycle):
     )
     for indicator in indicators:
         indicator.ui_key_result = indicator.key_result(user=user)
+        objective = indicator.parent
+        indicator.ui_objective = (
+            objective
+            if objective and visible(type(objective).objects.filter(pk=objective.pk), user, cycle).exists()
+            else None
+        )
     for objective in objectives:
         objective.ui_links = relation_links(objective, user, cycle)
         objective.ui_alignments = visible(objective.institutional_alignments.all(), user, cycle)
@@ -1218,9 +1224,19 @@ def workspace(request, cycle):
         if editable and revision.plan.kind != ICTPlanKind.STRATEGIC
         else []
     )
+    focused_action = None
+    origin_risk = None
     for group in groups:
         for row in group["rows"] if group["kind"] == "action" else ():
-            row["notices"] = [notice for notice in start_notices if notice.action_id == row["item"].pk]
+            action = row["item"]
+            row["notices"] = [notice for notice in start_notices if notice.action_id == action.pk]
+            if str(action.pk) == request.GET.get("focus_action"):
+                row["focused"] = True
+                focused_action = action
+    if focused_action and request.GET.get("source_risk"):
+        from governance.services.risk_planning import action_origin
+
+        origin_risk = action_origin(user, focused_action, request.GET["source_risk"])
     foundation_issues = []
     if preparation_editable:
         foundation_issues = domain.preparation_issues(foundation)
@@ -1274,8 +1290,12 @@ def workspace(request, cycle):
         destination = getattr(message, "url", None) or (
             url(target) if target in {"preparation", "needs"} else url("plan", target)
         )
-        if getattr(message, "anchor", None):
-            destination += f"#{message.anchor}"
+        path, _, fragment = destination.partition("#")
+        if getattr(message, "url", None):
+            joiner = "&" if "?" in path else "?"
+            path = f"{path}{joiner}return=readiness"
+        fragment = getattr(message, "anchor", None) or fragment
+        destination = f"{path}#{fragment}" if fragment else path
         issue_links.append((message, destination))
     overview_pending = [
         {"message": message, "owner": cycle.owner, "url": destination} for message, destination in issue_links
@@ -1379,7 +1399,68 @@ def workspace(request, cycle):
     from governance.services.planning_solutions import visible as visible_solutions
 
     returned = m.PlanningDecision.objects.filter(outcome="RETURNED").select_related("recorded_by")
+    deliberations = None
+    if revision and tab == "plan" and section == "approvals":
+        decisions = list(
+            revision.decisions.select_related("body", "recorded_by", "submitted_by").order_by(
+                "created_at", "pk"
+            )
+        )
+        gates = {
+            decision.gate
+            for decision in decisions
+            if decision.outcome == "APPROVED" and decision.snapshot_hash == revision.content_hash
+        }
+        appraisal = revision.state == "APPRAISAL"
+        deliberations = {
+            "decisions": decisions,
+            "completed": len(gates & {m.PlanningGate.COMMITTEE_APPRAISAL, m.PlanningGate.FINAL_DRAFT}),
+            "stage": (m.PlanningGate.COMMITTEE_APPRAISAL if appraisal else m.PlanningGate.FINAL_DRAFT).label,
+            "body": cycle.appraisal_body if appraisal else revision.plan.approval_body,
+            "appraisal": next(
+                (
+                    d
+                    for d in reversed(decisions)
+                    if d.gate == m.PlanningGate.COMMITTEE_APPRAISAL
+                    and d.outcome == "APPROVED"
+                    and d.snapshot_hash == revision.content_hash
+                ),
+                None,
+            ),
+        }
+    tactical_resources = None
+    latest_approved_period = None
+    budget_by_year = {}
+    if revision and tab == "plan" and section == "resources":
+        restricted = planning_access.can_view_cycle(user, cycle, restricted=True)
+        tactical_resources = planning_tactical.resources_panels(
+            revision,
+            restricted=restricted,
+            level=_spend_level(request),
+            contracts=scope_queryset(m.Contract.objects.all(), user),
+        )
+        latest_approved_period = (
+            revision.monitoring_periods.filter(state="APPROVED").order_by("-period_end", "-pk").first()
+        )
+        for row in tactical_resources["execution"] or ():
+            year = row["fiscal_year"]
+            budget_by_year[year] = budget_by_year.get(year, Decimal(0)) + row["executed"]
+        for row in tactical_resources["budget_classes"]["years"]:
+            row["executed"] = budget_by_year.get(row["year"]) if latest_approved_period else None
     return {
+        "deliberations": deliberations,
+        "focused_action": focused_action,
+        "origin_risk": origin_risk,
+        "need_summary": [
+            (label, sum(need.state == state for need in needs))
+            for state, label in PlanningNeedState.choices
+            if any(need.state == state for need in needs)
+        ]
+        if tab == "needs"
+        else [],
+        "latest_approved_period": latest_approved_period,
+        "plan_actions_url": url("plan", "actions") + "#planning-section-content",
+        "plan_monitoring_url": url("execution"),
         # Why a draft came back, shown where its next step is taken rather than only in the history.
         "plan_return": returned.filter(plan_revision=revision).order_by("-created_at").first()
         if revision and revision.state == "RETURNED"
@@ -1424,14 +1505,7 @@ def workspace(request, cycle):
         )
         if revision and section == "actions" and revision.plan.kind != ICTPlanKind.STRATEGIC
         else [],
-        "tactical_resources": planning_tactical.resources_panels(
-            revision,
-            restricted=planning_access.can_view_cycle(user, cycle, restricted=True),
-            level=_spend_level(request),
-            contracts=scope_queryset(m.Contract.objects.all(), user),
-        )
-        if revision and section == "resources"
-        else None,
+        "tactical_resources": tactical_resources,
         "overview_pending": overview_pending,
         "pending_periods": pending_periods,
         "overdue_periods": [period for period in pending_periods if period.is_overdue],
@@ -1446,6 +1520,15 @@ def workspace(request, cycle):
         "revision": revision,
         "revisions": revisions,
         "open_draft_url": open_draft_url,
+        "in_force_execution_url": cycle_url(
+            cycle,
+            "execution",
+            revision=focused_plan.current_revision,
+            plan=focused_plan,
+            filters=request.GET,
+        )
+        if focused_plan and focused_plan.current_revision_id
+        else None,
         # The base on its own (as the inventory's approval opens it) leads to the drafts in preparation (R9-PLAN-03).
         "base_drafts": [
             Issue(
@@ -1540,7 +1623,8 @@ def workspace(request, cycle):
         "section": section,
         "palette_url": url(tab, section if tab == "plan" else None),
         "phase_links": [(k, label, url(k)) for k, label in TABS],
-        "section_links": [(k, label, url("plan", k)) for k, label in SECTIONS],
+        "section_links": [(k, label, url("plan", k) + "#planning-section-content") for k, label in SECTIONS],
+        "section_label": dict(SECTIONS)[section],
         "resources_url": url("plan", "resources"),
         "can_manage": can_manage,
         # Submitting and withdrawing a plan revision require the publish action.
@@ -1696,7 +1780,13 @@ def monitoring_workspace(period, user, *, mine=False):
         return {key: Decimal(str(row.get(key, 0))) for key in ("committed", "settled", "paid")}
 
     groups = []
-    pending = False
+    pending_count = 0
+    recorded_count = 0
+    previous_period = (
+        period.plan_revision.monitoring_periods.filter(state="APPROVED", period_end__lt=period.period_end)
+        .order_by("-period_end", "-pk")
+        .first()
+    )
     for kind, label, relation, field in (
         ("objective", gettext("Objectives"), "objective_updates", "objective_version"),
         ("action", gettext("Actions"), "action_updates", "action"),
@@ -1706,11 +1796,6 @@ def monitoring_workspace(period, user, *, mine=False):
         ("risk", gettext("Risks"), "risk_updates", "risk"),
     ):
         updates = {getattr(x, field + "_id"): x for x in getattr(period, relation).all()}
-        previous_period = (
-            period.plan_revision.monitoring_periods.filter(state="APPROVED", period_end__lt=period.period_end)
-            .order_by("-period_end")
-            .first()
-        )
         approved_updates = (
             {getattr(x, field + "_id"): x for x in getattr(previous_period, relation).all()}
             if previous_period
@@ -1727,8 +1812,9 @@ def monitoring_workspace(period, user, *, mine=False):
             }
         for item in monitoring_targets(period, kind, user):
             update = updates.get(item.pk)
-            if kind in {"objective", "action", "indicator"} and not update and item.pk not in exempt:
-                pending = True
+            required = kind in {"objective", "action", "indicator"} and item.pk not in exempt
+            pending_count += required and update is None
+            recorded_count += update is not None
             owner_id = monitoring_owner(item, kind)
             editable = (
                 kind != "budget"
@@ -1855,7 +1941,10 @@ def monitoring_workspace(period, user, *, mine=False):
         "back_url": cycle_url(cycle, "execution", revision=period.plan_revision),
         "monitoring_context": context,
         "monitoring_query": urlencode(context),
-        "monitoring_pending": pending,
+        "monitoring_pending": bool(pending_count),
+        "monitoring_pending_count": pending_count,
+        "monitoring_recorded_count": recorded_count,
+        "previous_period": previous_period,
         # Linked only for whom the review form admits (pdca_views.review_edit).
         "missing_analyses": [
             (

@@ -1,4 +1,87 @@
 {% load i18n igovmanager %}
+{% if focused_action %}
+<section class="panel mb-4" aria-labelledby="planning-saved-action">
+  <h3 id="planning-saved-action">{{ focused_action.code|record_code }} · {{ focused_action.title }}</h3>
+  <p>{% if editable %}{% translate "Draft revision" %}{% else %}{% translate "Revision" %}{% endif %} {{ revision.revision }} · {{ revision.get_state_display }}</p>
+  <a href="#item-{{ focused_action.pk }}">{% translate "Open saved action" %}</a>
+  {% if origin_risk %} · {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' origin_risk.pk %}{% endscope_link %}">{% translate "Back to risk" %} {{ origin_risk.code|record_code }}</a>{% endmodule_link %}{% endif %}
+</section>
+{% endif %}
+{% if section == 'approvals' %}
+{% if deliberations and revision.state == 'APPRAISAL' or deliberations and revision.state == 'REVIEW' or deliberations.completed %}
+<section class="panel mb-4" aria-labelledby="plan-deliberation-title">
+  <h2 id="plan-deliberation-title">{% translate "Plan deliberations" %}</h2>
+  <p><strong>{{ revision.plan.code|record_code }}</strong> · {% translate "Revision" %} {{ revision.revision }} · {{ revision.get_state_display }}</p>
+  <p>{% blocktranslate with count=deliberations.completed %}{{ count }} of 2 approvals recorded for this content.{% endblocktranslate %}</p>
+  {% if revision.state == 'APPRAISAL' or revision.state == 'REVIEW' %}
+  <dl class="detail-grid">
+    <div><dt>{% translate "Next deliberation" %}</dt><dd>{{ deliberations.stage }}</dd></div>
+    <div><dt>{% translate "Approving body" %}</dt><dd>{{ deliberations.body|default:"—" }}</dd></div>
+    <div><dt>{% translate "Responsible for registering the decision" %}</dt><dd>{{ revision.decision_recorder|person_label }}</dd></div>
+  </dl>
+  {% elif deliberations.completed == 2 %}<p>{% translate "The final approval followed committee appraisal of the same content." %}</p>{% endif %}
+</section>
+{% endif %}
+<section class="panel mb-4" id="plan-readiness" tabindex="-1" data-focus-on-arrival aria-labelledby="plan-readiness-title">
+  <h3 id="plan-readiness-title">{% if revision.state == 'APPROVED' %}{% translate "Revision approved" %}{% elif editable %}{% translate "Readiness for submission" %}{% else %}{% translate "Review and submit" %}{% endif %}</h3>
+  <p><strong>{% translate "Revision" %} {{ revision.revision }}</strong> · {{ revision.start_date|date:"SHORT_DATE_FORMAT" }} – {{ revision.end_date|date:"SHORT_DATE_FORMAT" }}</p>
+  {% include "management/_return_reason.html" with reason=plan_return.opinion actor=plan_return.recorded_by at=plan_return.created_at %}
+  {% include "management/_planning_tactical_notices.html" %}
+  {% if inherited_links %}
+  <div class="ui-alert ui-alert-info">
+    <strong>{% translate "Work inherited from the previous revision" %}</strong>
+    <p>{% translate "These projects, activities and routines keep executing the revised actions. Confirm or unlink them on each action's execution page." %}</p>
+    <ul>
+      {% for row in inherited_links %}<li>{% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.action }} · {{ row.label }}</a>{% endmodule_link %}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  {% if issues %}
+  <div class="ui-alert ui-alert-warning">
+    <strong>{% translate "Pending items for submission" %} ({{ issues|length }})</strong>
+    <ul>
+      {% for issue, destination in issue_links %}<li>{% module_link destination %}<a href="{% scope_link %}{{ destination }}{% endscope_link %}">{{ issue }}</a>{% endmodule_link %} · {{ cycle.owner.get_full_name|default:cycle.owner.username }}</li>{% endfor %}
+    </ul>
+  </div>
+  <p>{% translate "Strategy" %} → {% translate "Solutions and goals" %} → {% translate "Actions and delivery" %} → {% translate "Resources and risks" %}</p>
+  {% elif editable %}
+  <p>{% translate "Content ready for submission. Rules are checked again when you submit." %}</p>
+  {% endif %}{% if editable and can_submit %}{% module_link "management:planning-plan-submit" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-plan-submit' revision.pk %}?{{ planning_context_query }}{% endscope_link %}" class="mt-3" id="plan-submit">{% csrf_token %}<p>{% translate "Submission destination" %} · {{ cycle.appraisal_body|default:"—" }}</p>{% if unstaffed_final_body %}{% include "management/_planning_recorder.html" with recorders=None body=unstaffed_final_body stage=_("Final draft") change_url=final_authority_url change_label=_("Final approving authority") %}{% else %}{% include "management/_planning_recorder.html" with recorders=final_recorders gate="plan" body=cycle.appraisal_body stage=_("Committee appraisal") button_label=_("Submit for approval") %}{% endif %}</form>{% endmodule_link %}{% elif revision.state == 'REVIEW' or revision.state == 'APPRAISAL' %}
+  <p><strong>{% translate "Awaiting decision of" %} {{ revision.decision_recorder|person_label }}</strong> · {{ deliberations.body }} · {% translate "Submitted at" %} {{ revision.submitted_at|date:"SHORT_DATETIME_FORMAT" }}</p>
+  <p>{% translate "Submission reference" %} · {{ revision.plan.code|record_code }} / {{ revision.revision }}{% if deliberations.appraisal %} · {% translate "Appraisal record" %} {{ deliberations.appraisal.reference|record_code }}{% endif %}</p>
+  {% if can_approve and revision.decision_recorder_id == request.user.pk %}{% module_link "management:planning-plan-decide" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-plan-decide' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Register deliberation") %}</a>{% endmodule_link %}{% endif %}{% if can_submit and revision.submitted_by_id == request.user.pk %}{% module_link "management:planning-plan-withdraw" hide %}
+  <details class="workflow-action">
+    <summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="more" label=_("Other submission actions") %}</summary>
+    <form method="post" action="{% scope_link %}{% url 'management:planning-plan-withdraw' revision.pk %}?{{ planning_context_query }}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Justification of withdrawal" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="delete" label=_("Confirm withdrawal") %}</button></form>
+  </details>
+  {% endmodule_link %}{% endif %}{% endif %}{% if can_discard %}<details class="mt-4"><summary>{% translate "Draft management" %}</summary>{% module_link "management:planning-plan-revision-discard" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-plan-revision-discard' revision.plan_id revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-destructive" data-confirm="{% blocktranslate with revision=revision.revision plan=revision.plan.code %}Revision {{ revision }} of {{ plan }} will be kept in history as discarded and can no longer be edited, submitted or approved. Urgent starts authorized on it stop authorizing work, and pending requests are closed. Discard it?{% endblocktranslate %}">{% include "_action_icon.html" with name="delete" label=_("Discard draft") %}</button></form>{% endmodule_link %}</details>{% endif %}
+{% if revision.state == 'APPROVED' %}
+<nav class="flex flex-wrap gap-3 mt-3" aria-label="{% translate 'Approved plan navigation' %}">
+  <a href="{% scope_link %}{{ plan_actions_url }}{% endscope_link %}">{% translate "Actions and linked work" %}</a>
+  <a href="{% scope_link %}{{ plan_monitoring_url }}{% endscope_link %}">{% translate "Open monitoring" %}</a>
+</nav>
+{% endif %}
+{% if deliberations.decisions %}
+  <h3 class="text-base mt-4">{% translate "Recorded deliberations" %}</h3>
+  {% include "management/_planning_decisions.html" with decisions=deliberations.decisions %}
+{% endif %}
+</section>
+{% if revision.narrative_visibility != 'RESTRICTED' or can_view_restricted %}
+<details class="panel mb-4">
+  <summary>{% translate "Plan texts" %}</summary>
+  <h3 class="text-sm">{% translate "Presentation" %}</h3>
+  <p class="preline">{{ revision.presentation }}</p>
+  <h3 class="text-sm">{% translate "Introduction" %}</h3>
+  <p class="preline">{{ revision.introduction }}</p>
+  {% if revision.terms_and_abbreviations %}
+  <h3 class="text-sm">{% translate "Terms and abbreviations" %}</h3>
+  <p class="preline">{{ revision.terms_and_abbreviations }}</p>
+  {% endif %}
+</details>
+{% endif %}
+
+{% endif %}
+
 {% if can_view_restricted or editable %}
 <details class="mb-4" id="planning-additional-options">
   <summary>{% translate "Additional plan options" %}</summary>
@@ -139,11 +222,13 @@
   {% for item in indicators %}
   <div class="version-row">
     {% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.indicator_id %}{% endscope_link %}">{{ item.definition_snapshot.code|record_code }} — {{ item.definition_snapshot.name }}</a>{% endmodule_link %}
-    <p>
-      {% if item.baseline_value != None %}{% translate "Reference value" %} {{ item.baseline_value|localized_number }} → {% endif %}{% translate "Target" %} {{ item.target_value|localized_number }} {{ item.definition_snapshot.unit_of_measure.display_label }} {% translate "up to" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }}</p>
-    <p class="text-sm">
-      {% include "management/_key_result.html" with kr=item.ui_key_result %}
-    </p>
+    <dl class="detail-grid mt-2">
+      <div><dt>{% translate "Objective" %}</dt><dd>{{ item.ui_objective|default_if_none:"—" }}</dd></div>
+      <div><dt>{% translate "Target" %}</dt><dd>{{ item.target_value|localized_number }} {{ item.definition_snapshot.unit_of_measure.display_label }}</dd></div>
+      <div><dt>{% translate "Target date" %}</dt><dd>{{ item.target_date|date:"SHORT_DATE_FORMAT" }}</dd></div>
+      <div><dt>{% translate "Progress" %}</dt><dd>{% include "management/_key_result.html" with kr=item.ui_key_result %}</dd></div>
+      {% if item.baseline_value != None %}<div><dt>{% translate "Reference value" %}</dt><dd>{{ item.baseline_value|localized_number }}</dd></div>{% endif %}
+    </dl>
     {% if item.objective_id and item.definition_snapshot.nature.code == "INPUT" or item.objective_id and item.definition_snapshot.nature.code == "OUTPUT" %}
     <p class="text-warning">{% translate "This indicator measures inputs or deliveries; a key result should measure an outcome." %}</p>
     {% endif %}{% if item.definition_stale %}
@@ -213,15 +298,31 @@
 </details>
 {% endif %}
 {% if section == 'resources' %}
-<section class="panel mb-4">
-  <h2>{% translate "Additional resource forecast" %}</h2>
+<section class="panel mb-4" aria-labelledby="planning-budget-summary">
+  <h3 id="planning-budget-summary">{% translate "Budget forecast and execution" %}</h3>
+  {% if tactical_resources.budget_classes.years %}
+  <dl class="detail-grid">
+    {% for row in tactical_resources.budget_classes.years %}
+    <div><dt>{% translate "Budget forecast" %} · {{ row.year }}</dt><dd>{{ row.total|money }}</dd></div>
+    {% if latest_approved_period %}<div><dt>{% translate "Approved execution" %} · {{ row.year }}</dt><dd>{{ row.executed|money }}</dd></div>{% endif %}
+    {% endfor %}
+  </dl>
+  {% endif %}
+  {% if latest_approved_period %}
+    <p>{% translate "Last approved period" %} · {{ latest_approved_period.period_start|date:"SHORT_DATE_FORMAT" }} – {{ latest_approved_period.period_end|date:"SHORT_DATE_FORMAT" }}</p>
+    {% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' latest_approved_period.pk %}#budget-execution{% endscope_link %}">{% translate "Open budget statement" %}</a>{% endmodule_link %}
+  {% else %}<p>{% translate "Approved execution will appear after the first monitoring period is approved." %}</p>{% endif %}
+</section>
+{% include 'management/_planning_resource_position.html' %}
+<details class="panel mb-4">
+  <summary>{% translate "Additional resource forecast" %}</summary>
   {% if revision.narrative_visibility != 'RESTRICTED' or can_view_restricted %}
   <p>
     <strong>{% translate "Staff:" %}</strong> {{ revision.no_personnel_reason|default:_("Detailed forecast on personnel items.") }}</p>
   <p>
     <strong>{% translate "Budget:" %}</strong> {{ revision.no_budget_reason|default:_("Detailed forecast for budget items.") }}</p>
   {% endif %}
-</section>
+</details>
 {% endif %}
 {% include "management/_planning_content_groups.html" %}
 {% if coverage_warnings %}
@@ -232,54 +333,12 @@
   </ul>
 </aside>
 {% endif %}
-{% if section == 'approvals' %}{% if revision.narrative_visibility != 'RESTRICTED' or can_view_restricted %}
-<section class="panel mb-4">
-  <h2>{% translate "Plan texts" %}</h2>
-  <h3 class="text-sm">{% translate "Presentation" %}</h3>
-  <p class="preline">{{ revision.presentation }}</p>
-  <h3 class="text-sm">{% translate "Introduction" %}</h3>
-  <p class="preline">{{ revision.introduction }}</p>
-  {% if revision.terms_and_abbreviations %}
-  <h3 class="text-sm">{% translate "Terms and abbreviations" %}</h3>
-  <p class="preline">{{ revision.terms_and_abbreviations }}</p>
-  {% endif %}
-</section>
+{% if section == 'resources' and tactical_resources %}
+<details class="panel mb-4">
+  <summary>{% translate "Detailed resource statements" %}</summary>
+  {% include 'management/_planning_tactical_resources.html' %}
+</details>
 {% endif %}
-<section class="panel mb-4">
-  <h2>{% translate "Review and submit" %}</h2>
-  {% include "management/_return_reason.html" with reason=plan_return.opinion actor=plan_return.recorded_by at=plan_return.created_at %}
-  {% include "management/_planning_tactical_notices.html" %}
-  {% if inherited_links %}
-  <div class="ui-alert ui-alert-info">
-    <strong>{% translate "Work inherited from the previous revision" %}</strong>
-    <p>{% translate "These projects, activities and routines keep executing the revised actions. Confirm or unlink them on each action's execution page." %}</p>
-    <ul>
-      {% for row in inherited_links %}<li>{% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.action }} · {{ row.label }}</a>{% endmodule_link %}</li>{% endfor %}
-    </ul>
-  </div>
-  {% endif %}
-  {% if issues %}
-  <div class="ui-alert ui-alert-warning">
-    <strong>{% translate "Pending items for submission" %}</strong>
-    <ul>
-      {% for issue, destination in issue_links %}<li>{% module_link destination %}<a href="{% scope_link %}{{ destination }}{% endscope_link %}">{{ issue }}</a>{% endmodule_link %} · {{ cycle.owner.get_full_name|default:cycle.owner.username }}</li>{% endfor %}
-    </ul>
-  </div>
-  <p>{% translate "Strategy" %} → {% translate "Solutions and goals" %} → {% translate "Actions and delivery" %} → {% translate "Resources and risks" %}</p>
-  {% elif editable %}
-  <p>{% translate "Content ready for submission. Rules are checked again when you submit." %}</p>
-  {% endif %}{% if editable and can_submit %}{% module_link "management:planning-plan-submit" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-plan-submit' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}{% if unstaffed_final_body %}{% include "management/_planning_recorder.html" with recorders=None body=unstaffed_final_body stage=_("Final draft") change_url=final_authority_url change_label=_("Final approving authority") %}{% else %}{% include "management/_planning_recorder.html" with recorders=final_recorders gate="plan" body=cycle.appraisal_body stage=_("Committee appraisal") button_label=_("Submit for approval") %}{% endif %}</form>{% endmodule_link %}{% elif revision.state == 'REVIEW' or revision.state == 'APPRAISAL' %}
-  <p>{% blocktranslate with person=revision.decision_recorder|person_label %}Waiting for {{ person }}{% endblocktranslate %}.</p>
-  {% if can_approve and revision.decision_recorder_id == request.user.pk %}{% module_link "management:planning-plan-decide" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-plan-decide' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Register deliberation") %}</a>{% endmodule_link %}{% endif %}{% if can_submit and revision.submitted_by_id == request.user.pk %}{% module_link "management:planning-plan-withdraw" hide %}
-  <details class="workflow-action">
-    <summary class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="delete" label=_("Withdraw") %}</summary>
-    <form method="post" action="{% scope_link %}{% url 'management:planning-plan-withdraw' revision.pk %}?{{ planning_context_query }}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Justification of withdrawal" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="delete" label=_("Confirm withdrawal") %}</button></form>
-  </details>
-  {% endmodule_link %}{% endif %}{% endif %}{% if can_discard %}{% module_link "management:planning-plan-revision-discard" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-plan-revision-discard' revision.plan_id revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-destructive" data-confirm="{% blocktranslate with revision=revision.revision plan=revision.plan.code %}Revision {{ revision }} of {{ plan }} will be kept in history as discarded and can no longer be edited, submitted or approved. Urgent starts authorized on it stop authorizing work, and pending requests are closed. Discard it?{% endblocktranslate %}">{% include "_action_icon.html" with name="delete" label=_("Discard draft") %}</button></form>{% endmodule_link %}{% endif %}{% include "management/_planning_decisions.html" with decisions=revision.decisions.all %}
-</section>
-{% endif %}
-
-{% if section == 'resources' %}{% include 'management/_planning_resource_position.html' %}{% if tactical_resources %}{% include 'management/_planning_tactical_resources.html' %}{% endif %}{% endif %}
 
 {% if section == 'actions' and solution_choices %}
 <section class="panel mt-4">

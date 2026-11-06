@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
+from tests.support.client import without_analysis_html
 from tests.support.project_workspace import project_setup as project_setup
 from tests.support.project_workspace import task_for as task_for
 from tests.support.task_workflow import policy as policy
@@ -456,12 +457,16 @@ def test_project_task_page_offers_the_next_step_as_a_button(project_setup, clien
     actor, project = project_setup
     task = task_for(actor, project, "Next step")
     client.force_login(actor)
-    html = client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
-    start = html.split('value="IN_PROGRESS">')[1].split("</form>")[0]
-    assert "ui-button-primary" in start and "justification" not in start
+    html = without_analysis_html(client.get(reverse("management:task-detail", args=[task.pk])).text)
+    panel = html.split('id="task-next-action"', 1)[1].split("</section>", 1)[0]
+    start_url = reverse("management:task-transition", args=[task.pk, "start"])
+    start = panel.split(f'action="{start_url}"', 1)[1].split("</form>", 1)[0]
+    assert "ui-button-primary" in start and "Start work" in start and "justification" not in start
     # Only the transitions the policy asks a reason for carry a (required) reason field.
     assert 'id="transition-reason-WAITING" name="justification" required' in html
-    assert 'id="transition-reason-DONE"' not in html and 'value="DONE">' in html
+    done_url = reverse("management:task-transition", args=[task.pk, "done"])
+    done = panel.split(f'action="{done_url}"', 1)[1].split("</form>", 1)[0]
+    assert "Confirm completion" in done and "required" not in done
 
 
 def test_task_history_shows_the_transition_reason(project_setup, client):

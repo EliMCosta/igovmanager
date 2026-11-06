@@ -129,6 +129,9 @@ def risk_treatment(request, pk):
             elif action == "return" and return_form.is_valid():
                 referral = get_object_or_404(risk.referrals, pk=request.POST.get("referral"))
                 risks.return_treatment(referral, request.user, **return_form.cleaned_data)
+                if return_form.cleaned_data["outcome"] == "RETURNED":
+                    messages.warning(request, gettext("Treatment returned for adjustments."))
+                    return redirect("management:risk-treatment", pk=pk)
                 done = gettext("External decision recorded.")
             elif action == "cancel-task":
                 item = get_object_or_404(risk.treatment_actions, pk=request.POST.get("item"))
@@ -150,6 +153,7 @@ def risk_treatment(request, pk):
     can_edit = can_read_documents and request.user.pk == risk.owner_id
     actions = list(risk.treatment_actions.select_related("task__assignee"))
     referrals = list(risk.referrals.all())
+    latest = referrals[0] if referrals else None
     # Who records a pending return, named once for the gate and for the sender's hint.
     pending = next((item for item in referrals if item.outcome == "PENDING"), None)
     recorders = (
@@ -193,6 +197,7 @@ def risk_treatment(request, pk):
             "send_open": any(issue.anchor == "treatment-send" for issue in issues),
             # Readers see that each referral exists and how it ended; protocol and documents stay restricted.
             "referrals": referrals,
+            "latest_referral": latest,
             "referral_pending": any(referral.outcome == "PENDING" for referral in referrals),
             # Sending is refused while this very treatment awaits its return (send_treatment).
             "awaiting_return": any(

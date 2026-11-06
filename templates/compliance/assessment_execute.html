@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n igovmanager %}
+{% load i18n igovmanager static %}
 {% block title %}{% translate "Perform assessment" %}{% endblock %}
 {% block content %}
 <header class="page-header content-heading">
@@ -11,10 +11,7 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-{% if assessment.review_notes %}
-<div class="ui-alert ui-alert-warning">
-  <strong>{% translate "Complement requested:" %}</strong> {{ assessment.review_notes }}</div>
-{% endif %}
+{% if return_context %}{% include "compliance/_assessment_return_guidance.html" with execution=True %}{% endif %}
 {% if submission_issues %}
 <section class="ui-alert ui-alert-info assessment-submission" aria-labelledby="assessment-submission-title">
   <h2 class="text-base" id="assessment-submission-title">{% translate "Pending items from the last save" %}</h2>
@@ -24,9 +21,9 @@
   </ul>
 </section>
 {% endif %}
-<form class="panel" method="post" enctype="multipart/form-data" novalidate data-track-unsaved>
+<form class="panel" method="post" enctype="multipart/form-data" novalidate data-track-unsaved{% if return_context %} data-assessment-revision{% endif %}>
 {% csrf_token %}
-<h2 class="text-base" id="assessment-conclusion" data-assessment-section tabindex="-1">{% translate "Conclusion and risks" %}</h2>
+<div data-assessment-edit-group="conclusion"><h2 class="text-base" id="assessment-conclusion" data-assessment-section tabindex="-1">{% translate "Conclusion and risks" %}</h2>
 <p>{% translate "Target maturity:" %} <strong>{{ assessment.snapshot.target_maturity }}</strong>
 </p>
 {% if assessment.snapshot.maturity_criteria %}
@@ -45,8 +42,8 @@
 {% else %}
 <p>{% translate "For new risks, request registration from the risk manager and select them here." %}</p>
 {% endif %}
-<hr>
-  <h2 class="text-base" id="assessment-tests" data-assessment-section tabindex="-1">{% translate "Test results" %}</h2>
+</div><hr>
+  <div data-assessment-edit-group="tests"><h2 class="text-base" id="assessment-tests" data-assessment-section tabindex="-1">{% translate "Test results" %}</h2>
   <p>{% translate "Select Pass or Fail in each test performed. A failure requires a link to risks before submission. The control owner will receive the finding for acknowledgment and resolution." %}</p>
 {{ formset.management_form }}{% if formset.non_form_errors %}
 <div data-error-message class="ui-alert ui-alert-danger" role="alert">{{ formset.non_form_errors }}</div>
@@ -63,10 +60,10 @@
   {% module_link "compliance:assessment-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}#assessment-tests{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Adjust tests") %}</a>{% endmodule_link %}
 </p>
 {% endfor %}
-<hr><h2 class="text-base" id="assessment-evidence" data-assessment-section tabindex="-1">{% translate "Evidence" %}</h2>
+</div><hr><div data-assessment-edit-group="evidence"><h2 class="text-base" id="assessment-evidence" data-assessment-section data-focus-on-arrival tabindex="-1">{% translate "Evidence" %}</h2>
 {% for item in assessment.evidence.all %}
 <p>
-  <strong>{{ item.title }}</strong> · {% if item.file %}{% if item.pk in downloadable_evidence %}{% module_link "compliance:evidence-download" %}<a href="{% scope_link %}{% url 'compliance:evidence-download' item.pk %}{% endscope_link %}">{% translate "Download" %} {{ item.original_name }}</a>{% endmodule_link %}{% else %}{{ item.original_name }}{% endif %}{% else %}{% module_link item.access_url %}<a href="{% scope_link %}{{ item.access_url }}{% endscope_link %}" rel="external">{% translate "Open link" %}</a>{% endmodule_link %}{% endif %} {% translate "· SHA-256" %} <code>{{ item.sha256|slice:":12" }}…</code>{% if item.valid_until %} · {% if item.expired %}<span class="text-danger">{% translate "Expired on" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{% translate "Valid until" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}{% endif %}{% endif %}{% if item.reused_from_id %} · <span class="text-muted">{% translate "Reused" %}</span>{% endif %}
+  <strong>{{ item.title }}</strong> {% include "compliance/_evidence_validity.html" %} · {% if item.file %}{% if item.pk in downloadable_evidence %}{% module_link "compliance:evidence-download" %}<a href="{% scope_link %}{% url 'compliance:evidence-download' item.pk %}{% endscope_link %}">{% translate "Download" %} {{ item.original_name }}</a>{% endmodule_link %}{% else %}{{ item.original_name }}{% endif %}{% else %}{% module_link item.access_url %}<a href="{% scope_link %}{{ item.access_url }}{% endscope_link %}" rel="external">{% translate "Open link" %}</a>{% endmodule_link %}{% endif %} {% translate "· SHA-256" %} <code>{{ item.sha256|slice:":12" }}…</code>{% if item.reused_from_id %} · <span class="text-muted">{% translate "Reused" %}</span>{% endif %}
 </p>
 {% empty %}
 <p>{% translate "No evidence attached." %}</p>
@@ -74,7 +71,7 @@
 {% module_link "compliance:evidence-upload" hide %}<details{% if evidence_form.errors %} open{% endif %}>
 <summary>{% translate "Add evidence" %}</summary>
 <p>{% translate "Fill out a title and choose a file or link. To add more evidence, save and continue on this screen." %}</p>
-{% include "management/_form_fields.html" with form=evidence_form %}
+<div data-evidence-source-fields>{% include "management/_form_fields.html" with form=evidence_form %}</div>
 </details>
 {% endmodule_link %}
 {% if reusable_evidence %}{% module_link "compliance:evidence-upload" hide %}
@@ -84,6 +81,17 @@
   {% for item in reusable_evidence %}<div class="mb-2"><input type="checkbox" class="ui-choice" id="reuse-evidence-{{ item.pk }}" name="reuse_evidence" value="{{ item.pk }}"{% if item.pk|stringformat:"s" in reuse_selected %} checked{% endif %}> <label class="ui-choice-label" for="reuse-evidence-{{ item.pk }}"><strong>{{ item.title }}</strong> <span class="text-muted">{{ item.assessment.program_control.control.code|record_code }} · {{ item.created_at|date:"SHORT_DATE_FORMAT" }}{% if item.valid_until %} · {% translate "Valid until" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}{% endif %}</span></label></div>{% endfor %}
 </fieldset>
 {% endmodule_link %}{% endif %}
+</div>
+{% if return_context %}
+<dialog class="ui-dialog ui-dialog-with-form" id="assessment-resubmit" aria-labelledby="assessment-resubmit-title">
+  <div class="ui-dialog-header"><h2 id="assessment-resubmit-title">{% translate "Review changes before resubmitting" %}</h2></div>
+  <div class="ui-dialog-body">{% include "compliance/_assessment_change_list.html" %}</div>
+  <div class="ui-dialog-footer">
+    <button type="button" class="ui-button ui-button-secondary" data-dialog-close autofocus>{% translate "Keep editing" %}</button>
+    <button type="submit" class="ui-button ui-button-primary" name="intent" value="submit" data-confirm-resubmit>{% translate "Confirm resubmission" %}</button>
+  </div>
+</dialog>
+{% endif %}
 <div class="form-actions-sticky">
   <button class="ui-button ui-button-primary" name="intent" value="submit">{% include "_action_icon.html" with name="save" label=_("Save and submit") %}</button><button class="ui-button ui-button-secondary" name="intent" value="save">{% include "_action_icon.html" with name="save" label=_("Save draft") %}</button>{% module_link "compliance:assessment-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}{% endscope_link %}" title="{% translate "Back to review" %}">{% include "_action_icon.html" with name="back" label=_("Back to review") %}</a>{% endmodule_link %}<span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
 </div>
@@ -91,3 +99,5 @@
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}
+
+{% block scripts %}{{ block.super }}<script src="{% static 'js/compliance-assessment.js' %}" defer></script>{% endblock %}

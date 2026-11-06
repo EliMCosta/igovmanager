@@ -9,13 +9,12 @@
     <h1>{% translate "Consumer × dependency matrix" %}</h1>
     <p class="page-header-description">{% translate "Transitive tracing between processes, business services, CIs and contracts within its scope." %}</p>
   </div>
-  <div class="page-header-actions" data-action-overflow data-action-limit="3">
-    {% module_link "management:topology" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology' %}{% endscope_link %}" title="{% translate "Return to graph" %}" aria-label="{% translate "Return to graph" %}">{% include "_action_icon.html" with name="back" label=_("Return to graph") %}</a>{% endmodule_link %}
-  </div>
+
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_topology_views.html" with topology_view="matrix" %}
 
-<form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
+<form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}{% if matrix_list_view %}<input type="hidden" name="view" value="list">{% endif %}
   <div class="filter-search">
     <label class="sr-only" for="consumer-filter">{% translate "Consumer" %}</label><input class="ui-input" id="consumer-filter" name="consumer" value="{{ consumer_query }}" placeholder="{% translate "Procedure or service" %}">
   </div>
@@ -39,10 +38,25 @@
   </details>
   <button class="ui-button ui-button-secondary" formaction="{% url 'management:topology-matrix-export' %}">{% include "_action_icon.html" with name="download" label=_("Export CSV") %}</button>
 </form>
+<nav class="ui-tabs ui-tabs-pills mb-4" aria-label="{% translate 'Dependency presentation' %}">
+  <a class="ui-tab{% if not matrix_list_view %} active{% endif %}"{% if not matrix_list_view %} aria-current="page"{% endif %} href="{% querystring view=None %}">{% translate "Matrix" %}</a>
+  <a class="ui-tab{% if matrix_list_view %} active{% endif %}"{% if matrix_list_view %} aria-current="page"{% endif %} href="{% querystring view='list' %}">{% translate "Dependency list" %}</a>
+</nav>
 {% if matrix.truncated %}
 <div class="ui-alert ui-alert-info">{% translate "The view was limited to the first 50 processes, services and dependencies. The CSV exports all the relationships that correspond to the filters." %}</div>
 {% endif %}
-{% if matrix.services or matrix.processes %}{% if matrix.dependencies %}
+{% if matrix_rows %}{% if matrix.dependencies %}
+{% if matrix_list_view %}
+<ul class="panel impact-list">
+  {% for row in matrix_rows %}
+    <li><strong>{{ row.node.label }}</strong>
+      <ul class="list-disc ps-5">
+        {% for dependency,linked in row.pairs %}{% if linked %}<li>{{ dependency.get_kind_display }} · {{ dependency.label }}</li>{% endif %}{% endfor %}
+      </ul>
+    </li>
+  {% endfor %}
+</ul>
+{% else %}
 <div class="matrix-scroll-hint" id="matrix-scroll-hint">{% translate "Slide horizontally to consult all dependencies." %}</div>
 <div data-scroll-region class="panel ui-table-scroll matrix-table-wrap" aria-describedby="matrix-scroll-hint">
   <table class="ui-table ui-table-bordered align-middle matrix-table">
@@ -57,23 +71,12 @@
       </tr>
     </thead>
     <tbody>
-      {% for row in matrix.processes %}
+      {% for row in matrix_rows %}
       <tr>
-        <th scope="row">
-          <span class="matrix-kind">{% translate "Process" %}</span>{{ row.node.label }}</th>
-        {% for linked in row.cells %}
+        <th scope="row"><span class="matrix-kind">{{ row.node.get_kind_display }}</span>{{ row.node.label }}</th>
+        {% for dependency,linked in row.pairs %}
         <td class="text-center">
-          {% if linked %}<span class="matrix-linked" aria-label="{% translate "Has dependency" %}">●</span>{% else %}<span aria-hidden="true">—</span><span class="sr-only">{% translate "No dependency" %}</span>{% endif %}
-        </td>
-        {% endfor %}
-      </tr>
-      {% endfor %}{% for row in matrix.services %}
-      <tr>
-        <th scope="row">
-          <span class="matrix-kind">{% translate "Business service" %}</span>{{ row.node.label }}</th>
-        {% for linked in row.cells %}
-        <td class="text-center">
-          {% if linked %}<span class="matrix-linked" aria-label="{% translate "Has dependency" %}">●</span>{% else %}<span aria-hidden="true">—</span><span class="sr-only">{% translate "No dependency" %}</span>{% endif %}
+          {% if linked %}<span class="matrix-linked" role="img" aria-label="{% blocktranslate with consumer=row.node.label dependency=dependency.label %}{{ consumer }} depends on {{ dependency }}{% endblocktranslate %}">●</span>{% else %}<span aria-hidden="true">—</span><span class="sr-only">{% translate "No dependency" %}</span>{% endif %}
         </td>
         {% endfor %}
       </tr>
@@ -81,6 +84,7 @@
     </tbody>
   </table>
 </div>
+{% endif %}
 {% else %}
 <div class="empty-state">{% translate "No dependency matches the filters." %}</div>
 {% endif %}{% else %}

@@ -1295,6 +1295,12 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
         foundation=parent if parent_field == "foundation" else None,
     )
     ensure_cycle_manager(request.user, cycle, action="update" if pk else "create")
+    return_to_readiness = parent_field == "plan_revision" and request.GET.get("return") == "readiness"
+    if return_to_readiness:
+        parent_url = _planning_cycle_tab_url(request, cycle.pk, "approvals", revision=parent)
+        parent_url += "#plan-readiness"
+    elif parent_field == "plan_revision":
+        parent_url += "#planning-section-content"
     item = get_object_or_404(model, pk=pk, **{parent_field: parent}) if pk else None
     exclude = [parent_field]
     if model is PlanningAction:
@@ -1590,6 +1596,15 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
             form.add_error(None, _error_message(exc))
         else:
             messages.success(request, gettext("{value0} saved.").format(value0=title))
+            if model is PlanningAction and not return_to_readiness:
+                from governance.services.risk_planning import action_origin
+
+                origin = request.GET.get("source_risk") or request.GET.get("governance_risks", "")
+                params = {"focus_action": saved.pk}
+                if origin and (risk := action_origin(request.user, saved, origin)):
+                    params["source_risk"] = risk.pk
+                path = parent_url.partition("#")[0]
+                return redirect(f"{path}&{urlencode(params)}#item-{saved.pk}")
             return redirect(parent_url)
     if model is PlanningAction and item is not None:
         from governance.services.pdca import action_pending
@@ -2173,7 +2188,14 @@ def planning_foundation_decide(request: HttpRequest, pk, gate: str) -> HttpRespo
 def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpResponse:
     plan = get_object_or_404(ICTPlan.objects.select_related("cycle__current_foundation"), pk=plan_pk)
     ensure_cycle_manager(request.user, plan.cycle, action="update" if pk else "create")
-    section = "actions" if plan.kind == ICTPlanKind.TACTICAL else "strategy"
+    section = (
+        "approvals"
+        if request.GET.get("return") == "readiness"
+        else "actions"
+        if plan.kind == ICTPlanKind.TACTICAL
+        else "strategy"
+    )
+    fragment = "#plan-readiness" if section == "approvals" else "#planning-section-content"
     revision = get_object_or_404(ICTPlanRevision, pk=pk, plan=plan) if pk else None
     if revision and revision.state not in {
         ICTPlanRevisionState.DRAFT,
@@ -2216,7 +2238,9 @@ def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpR
                 if revision is None
                 else gettext("Revision of the saved plan."),
             )
-            return redirect(_planning_cycle_tab_url(request, plan.cycle_id, section, revision=item))
+            return redirect(
+                _planning_cycle_tab_url(request, plan.cycle_id, section, revision=item) + fragment
+            )
     return render(
         request,
         "management/form.html",
@@ -2231,7 +2255,8 @@ def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpR
             ),
             "cancel_url": _planning_cycle_tab_url(
                 request, plan.cycle_id, section, revision=revision, plan=plan
-            ),
+            )
+            + fragment,
             "navigation_cycle": plan.cycle,
             "navigation_plan": plan,
             **(
@@ -2453,7 +2478,7 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
     if request.method == "POST" and form.is_valid():
         values = form.cleaned_data
         try:
-            decide_plan_revision(
+            decided_revision = decide_plan_revision(
                 revision,
                 request.user,
                 outcome=values["outcome"],
@@ -2467,7 +2492,12 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, gettext("Decision recorded."))
+            messages.success(
+                request,
+                gettext("Revision approved.")
+                if decided_revision.state == ICTPlanRevisionState.APPROVED
+                else gettext("Decision recorded."),
+            )
             return redirect(
                 _planning_cycle_tab_url(request, revision.plan.cycle_id, "approvals", revision=revision)
             )

@@ -34,25 +34,14 @@
               <span class="ui-badge ui-tone-{{ item.state|status_class }}">{{ item.get_state_display }}</span>
             </td>
             <td data-label="{% translate "Actions" %}" class="ui-cell-actions">
-              {% url 'management:contract-review-edit' contract.pk item.pk as edit_url %}
-              {% url 'management:contract-review-submit' item.pk as submit_url %}
-              {% url 'management:contract-review-return' item.pk as return_url %}
-              {% url 'management:contract-review-approve' item.pk as approve_url %}
-              {% url 'management:contract-review-reassign' item.pk as reassign_url %}
-              {% url 'management:contract-review-reassign-preparer' item.pk as reassign_preparer_url %}
-              {% if not contract.is_closed %}{% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url reassign_preparer_url=reassign_preparer_url csrf_token=csrf_token only %}{% endif %}
-              {% if item.workflow.can_edit %}{% module_link "management:contract-review-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:contract-review-delete' item.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Delete this monitoring record?" %}">{% include "_action_icon.html" with name="delete" label=_("Delete") %}</button></form>{% endmodule_link %}{% endif %}
-              {% if can_settle_financial and item.state == 'APPROVED' %}{% if item.unrecognized > 0 %}{% module_link "management:financial-create" %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}?review={{ item.pk }}{% endscope_link %}">{% translate "Record recognized obligation" %}</a>{% endmodule_link %}{% elif item.recommendation != 'REJECT' %}<span class="text-sm text-muted">{% translate "Accepted amount recognized" %}</span>{% endif %}{% endif %}
+              {% if primary_monitoring.id == item.pk and not focused_review %}{% translate "Highlighted above" %}
+              {% elif focused_review.pk == item.pk %}<a href="#monitoring-decision">{% translate "Review this monitoring record" %}</a>
+              {% else %}{% include "management/_contract_monitoring_actions.html" %}{% endif %}
             </td>
           </tr>
           <tr class="workflow-note-row">
             <td colspan="9">
-              {% if item.state == 'APPROVED' %}
-                {% for measurement in item.evidence_snapshot.measurements %}<p>{{ measurement.indicator_code|record_code }} · {% translate "Measured value" %}: {{ measurement.actual_value|floatformat:"-4" }}</p>{% endfor %}
-              {% else %}
-                {% for measurement in item.measurements.all %}<p>{{ measurement.indicator.code|record_code }} · {% translate "Measured value" %}: {{ measurement.actual_value }} · {% translate "Target" %}: {{ measurement.indicator.target_value }} · {{ measurement.result_label }}</p>{% endfor %}
-              {% endif %}
-              <strong>{% translate "Report:" %}</strong> {{ item.summary }}{% if item.deduction_override_reason %}<br><strong>{% translate "Deductions differ from the indicator bands:" %}</strong> {{ item.deduction_override_reason }}{% endif %}{% if item.evidence_url %} · {% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "evidence" %}</a>{% endmodule_link %}{% endif %}{% if item.return_reason and item.state != 'APPROVED' %}<br><strong>{% translate "Last return:" %}</strong> {{ item.return_reason }}{% endif %}
+              {% include "management/_contract_monitoring_evidence.html" %}
             </td>
           </tr>
         {% empty %}

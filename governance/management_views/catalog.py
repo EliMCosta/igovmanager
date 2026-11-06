@@ -145,7 +145,6 @@ def service_list(request: HttpRequest) -> HttpResponse:
                 gettext("Focus"),
                 focus,
                 [
-                    ("active", gettext("Assets")),
                     ("high", gettext("High or critical assets")),
                     ("critical", gettext("Critical assets")),
                 ],
@@ -154,7 +153,7 @@ def service_list(request: HttpRequest) -> HttpResponse:
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
-            labels.get(focus),
+            labels.get(focus) if focus != "active" or lifecycle != Lifecycle.ACTIVE else None,
         ],
     )
     return render(
@@ -165,6 +164,7 @@ def service_list(request: HttpRequest) -> HttpResponse:
             "query": query,
             "focus": focus,
             "lifecycle": lifecycle,
+            "status_combinable": True,
             **status_tabs,
             **filters,
         },
@@ -260,13 +260,21 @@ def service_edit(request: HttpRequest, pk) -> HttpResponse:
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, gettext("Service updated."))
-        return redirect("management:service-detail", pk=service.pk)
+        return redirect(
+            reverse("management:service-detail", args=[service.pk], fragment="service-description")
+        )
     return render(
         request,
         "management/form.html",
         {
             "form": form,
             "title": format_lazy(gettext_lazy("Edit {value0}"), value0=f"{service.name}"),
+            "heading_links": [
+                {
+                    "url": reverse("management:service-detail", args=[service.pk]),
+                    "label": gettext("Back to service"),
+                }
+            ],
             "cancel_url": reverse("management:service-detail", args=[service.pk]),
         },
     )

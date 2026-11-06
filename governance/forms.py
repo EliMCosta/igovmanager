@@ -24,7 +24,14 @@ from django.utils.translation import get_language, gettext, gettext_lazy
 from compliance.models import ProgramControl, SCFControl
 from core.fields import MoneyFormField
 from core.forms import label_blank_choice, picker_label
-from core.localization import format_date, format_money, format_number, validate_money
+from core.localization import (
+    format_date,
+    format_money,
+    format_number,
+    money_label,
+    money_quantum,
+    validate_money,
+)
 from core.models import (
     CONFIGURATION_CAPABILITIES,
     KEY_ID_BYTES,
@@ -891,6 +898,12 @@ class WorkflowPreparerReassignForm(forms.Form):
 
 
 class ServiceForm(StyledModelForm):
+    field_descriptions = {
+        "description": gettext_lazy(
+            "This description appears in the service record and can be used in its public version after editorial approval."
+        ),
+    }
+
     layout_sections = (
         {"title": gettext_lazy("Identification"), "fields": ("name", "service_type", "description")},
         {
@@ -1463,25 +1476,61 @@ class AccessRoleForm(StyledModelForm):
         return cleaned_data
 
 
+class AssignmentRoleSelect(forms.Select):
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        if hasattr(value, "instance"):
+            option["attrs"]["data-role-description"] = value.instance.display_description
+        return option
+
+
 class RoleAssignmentForm(StyledModelForm):
-    field_descriptions = {
-        "unit": gettext_lazy(
-            "Select the unit where the role will be valid; it also grants read access to the units below "
-            "it. Leave blank for global scope."
-        )
-    }
+    scope = forms.ChoiceField(
+        label=gettext_lazy("Assignment scope"),
+        choices=[
+            ("", gettext_lazy("Choose the scope")),
+            ("UNIT", gettext_lazy("Specific unit")),
+            ("GLOBAL", gettext_lazy("Global scope (all units)")),
+        ],
+        widget=forms.Select(attrs={"data-hides-fields": "unit", "data-hides-when": "GLOBAL"}),
+    )
+    field_presentation = {"unit": {"required_when": "scope=UNIT"}}
+    layout_sections = (
+        {
+            "title": gettext_lazy("Role assignment"),
+            "fields": ("user", "role", "scope", "unit"),
+            "include": "management/_role_assignment_preview.html",
+        },
+    )
 
     class Meta:
         model = RoleAssignment
-        fields = ["user", "role", "unit"]
-        help_texts = {"unit": ""}  # The description above already explains the scope.
+        fields = ["user", "role", "scope", "unit"]
+        widgets = {"role": AssignmentRoleSelect}
+        help_texts = {
+            "unit": gettext_lazy("This role also grants read access to the units below the selected unit.")
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["role"].queryset = AccessRole.objects.filter(active=True)
+        if not self.instance._state.adding:
+            self.initial["scope"] = "UNIT" if self.instance.unit_id else "GLOBAL"
         self.fields["user"].queryset = get_user_model().objects.order_by(
             "first_name", "last_name", "username"
         )
+
+    def clean(self):
+        cleaned = super().clean()
+        if "unit" in cleaned:
+            if cleaned.get("scope") == "UNIT" and cleaned["unit"] is None:
+                self.add_error("unit", gettext("Select the unit for this assignment."))
+            elif cleaned.get("scope") == "GLOBAL" and cleaned["unit"] is not None:
+                self.add_error("scope", gettext("Clear the unit before assigning a global role."))
+        return cleaned
+
+    class Media:
+        js = ("js/role-assignment-preview.js",)
 
 
 class JobPositionForm(StyledModelForm):
@@ -1952,7 +2001,7 @@ class FinancialEntryForm(StyledModelForm):
                 ]
                 + [
                     f"{kind}:reversal_of"
-                    for kind in FinancialEntryType.values
+                    for kind in ("", *FinancialEntryType.values)
                     if kind != FinancialEntryType.REVERSAL
                 ]
             )
@@ -2010,7 +2059,7 @@ class FinancialEntryForm(StyledModelForm):
         field.label_from_instance = label
 
     def _limit_appropriations(self, appropriations) -> None:
-        from governance.services.finance import appropriation_rows
+        from governance.services.finance import appropriation_rows, appropriations_for
 
         if self.instance.appropriation_id:
             appropriations = appropriations | BudgetAppropriation.objects.filter(
@@ -2021,18 +2070,30 @@ class FinancialEntryForm(StyledModelForm):
         # Available credit loads once, on the first label rendered.
         available = {}
 
-        def label(appropriation):
+        def balance_for(appropriation):
             if not available:
                 available.update(
                     (row["appropriation"].pk, row["available"]) for row in appropriation_rows(field.queryset)
                 )
+            return format_money(available[appropriation.pk])
+
+        def label(appropriation):
             if not self._commitment_chosen():
                 return str(appropriation)
             return gettext("{value0} · available for commitment {value1}").format(
-                value0=appropriation, value1=format_money(available[appropriation.pk])
+                value0=appropriation, value1=balance_for(appropriation)
             )
 
         field.label_from_instance = label
+        if isinstance(field.widget, AppropriationBalanceSelect):
+            readable = (
+                set(appropriations_for(self.user).filter(pk__in=field.queryset).values_list("pk", flat=True))
+                if self.user
+                else set()
+            )
+            field.widget.balance_for = (
+                lambda appropriation: balance_for(appropriation) if appropriation.pk in readable else ""
+            )
 
     def clean(self):
         from governance.services.finance import blank_fiscal_year
@@ -2055,29 +2116,40 @@ class FinancialEntryForm(StyledModelForm):
         return cleaned_data
 
 
+class AppropriationBalanceSelect(forms.Select):
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        if hasattr(value, "instance"):
+            option["attrs"]["data-available-credit"] = self.balance_for(value.instance)
+        return option
+
+
 class DirectFinancialEntryForm(FinancialEntryForm):
     """An expense without a contract: the supplier and the appropriation identify it."""
 
     layout_sections = (
         {
-            "title": gettext_lazy("Financial entry"),
+            "title": gettext_lazy("Expense identification"),
             "fields": (
                 "entry_type",
                 "reversal_of",
                 "supplier",
                 "description",
-                "appropriation",
-                "budget_item",
                 "reference",
-                "amount",
-                "fiscal_year",
-                "occurred_on",
+                "process_reference",
             ),
         },
-        {"title": gettext_lazy("Accrual"), "fields": ("accrual_period",)},
+        {
+            "title": gettext_lazy("Budget classification"),
+            "fields": ("appropriation", "budget_item", "fiscal_year"),
+        },
+        {
+            "title": gettext_lazy("Amount and dates"),
+            "fields": ("amount", "occurred_on", "accrual_period"),
+        },
         {
             "title": gettext_lazy("Related information"),
-            "fields": ("process_reference", "notes"),
+            "fields": ("notes",),
             "secondary": True,
         },
     )
@@ -2085,6 +2157,7 @@ class DirectFinancialEntryForm(FinancialEntryForm):
     class Meta:
         model = FinancialEntry
         exclude = ["contract", "performance_review"]
+        widgets = {"appropriation": AppropriationBalanceSelect}
 
     def __init__(self, *args, appropriations, **kwargs):
         super().__init__(*args, **kwargs)
@@ -2093,7 +2166,13 @@ class DirectFinancialEntryForm(FinancialEntryForm):
             choice for choice in self.fields["entry_type"].choices if choice[0] != "ADJUSTMENT"
         ]
         if self.instance._state.adding:
+            field = self.fields["entry_type"]
+            types = ", ".join(str(label) for value, label in field.choices if value)
+            permissions_hint = gettext(
+                "Types available with your current permissions: %(types)s."
+            ) % {"types": types}
             self._describe_entry_types()
+            field.help_text = f"{permissions_hint} {field.help_text}"
         self.fields["supplier"].queryset = Supplier.objects.order_by("legal_name")
         self.fields["description"].required = True
         self._limit_appropriations(appropriations)
@@ -2146,6 +2225,27 @@ class ContractObligationForm(StyledModelForm):
 
 
 class ContractPerformanceReviewForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Monitoring period"),
+            "fields": ("kind", "period_start", "period_end"),
+            "include": "management/_contract_monitoring_period_fields.html",
+        },
+        {
+            "title": gettext_lazy("Measurements and analysis"),
+            "fields": ("measurements", "summary", "evidence_url"),
+        },
+        {
+            "title": gettext_lazy("Values and recommendation"),
+            "fields": (
+                "gross_amount",
+                "recommendation",
+                "deduction_override_amount",
+                "deduction_override_reason",
+            ),
+        },
+    )
+
     class Media:
         js = ("js/contract-review.js",)
 
@@ -3630,6 +3730,8 @@ class ContinuityPlanForm(StyledModelForm):
 
 
 class ContinuityExerciseForm(StyledModelForm):
+    plan_approval = forms.CharField(required=False, widget=forms.HiddenInput)
+
     def __init__(self, *args, plan=None, **kwargs):
         super().__init__(*args, **kwargs)
         # The lead records the result, which takes execution in the plan's unit.
@@ -3840,6 +3942,7 @@ class PublicationDraftForm(StyledModelForm):
 
 
 class ImportUploadForm(forms.Form):
+    max_upload_bytes = 20 * 1024 * 1024
     file = forms.FileField(
         label=gettext_lazy("CSV file"),
         widget=forms.ClearableFileInput(attrs={"class": "ui-input", "accept": ".csv,text/csv"}),
@@ -3853,7 +3956,7 @@ class ImportUploadForm(forms.Form):
         uploaded = self.cleaned_data["file"]
         if not uploaded.name.lower().endswith(".csv"):
             raise forms.ValidationError(gettext("Send a file in CSV format."))
-        if uploaded.size > 20 * 1024 * 1024:
+        if uploaded.size > self.max_upload_bytes:
             raise forms.ValidationError(gettext("The file must not exceed 20 MiB."))
         return uploaded
 
@@ -4667,6 +4770,21 @@ class PlanningRiskUpdateForm(StyledModelForm):
 
 
 class BudgetAppropriationForm(StyledModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["initial_amount"].help_text = gettext(
+            "Amount in the configured currency, for example %(example)s."
+        ) % {
+            "example": format_money(1250),
+        }
+        self.fields["initial_amount"].label = money_label(self.fields["initial_amount"].label)
+        self.fields["initial_amount"].widget.attrs.update(
+            inputmode="decimal",
+            placeholder=number_format(
+                1250, decimal_pos=-money_quantum().as_tuple().exponent, use_l10n=True, force_grouping=True
+            ),
+        )
+
     layout_sections = (
         {
             "title": gettext_lazy("Appropriation"),
@@ -4675,6 +4793,8 @@ class BudgetAppropriationForm(StyledModelForm):
         {
             "title": gettext_lazy("Classification"),
             "fields": ("funding_source", "expense_nature", "notes"),
+            "secondary": True,
+            "summary_fields": ("funding_source", "expense_nature"),
         },
     )
 
@@ -4695,8 +4815,17 @@ class BudgetAppropriationForm(StyledModelForm):
 
 
 class BudgetMovementForm(StyledModelForm):
+    field_presentation = {"target": {"required_when": "kind=TRANSFER"}}
+    layout_sections = (
+        {
+            "title": gettext_lazy("Budget movement"),
+            "fields": ("kind", "target", "amount", "occurred_on", "reference", "reason"),
+            "include": "management/_budget_movement_preview.html",
+        },
+    )
     field_descriptions = {
         "amount": gettext_lazy("Enter the amount of credit moved."),
+        "reference": gettext_lazy("Enter the reference number or a web address for the supporting document."),
         "reason": gettext_lazy("Explain why the credit is moved."),
     }
 
@@ -4706,9 +4835,13 @@ class BudgetMovementForm(StyledModelForm):
         model = BudgetMovement
         fields = ["kind", "target", "amount", "occurred_on", "reference", "reason"]
         widgets = {
+            "kind": forms.Select(attrs={"data-hides-fields": ":target SUPPLEMENT:target REDUCTION:target"}),
             "occurred_on": forms.DateInput(attrs={"type": "date"}),
             "reason": forms.Textarea(attrs={"rows": 3}),
         }
+
+    class Media:
+        js = ("js/budget-movement-preview.js",)
 
 
 class FinancialForecastForm(StyledModelForm):

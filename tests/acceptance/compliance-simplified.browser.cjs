@@ -22,6 +22,7 @@ const { chromium, expect } = require('@playwright/test');
     await page.locator('[name="risks"]').selectOption(setup.risk);
     await page.getByText('Add evidence', { exact: true }).click();
     await page.locator('[name="evidence-title"]').fill('Initial sample');
+    await page.locator('[name="evidence-source"][value="file"]').check();
     await page.locator('[name="evidence-file"]').setInputFiles({ name: 'sample.txt', mimeType: 'text/plain', buffer: Buffer.from('Initial sample') });
     await page.screenshot({ path: '/screenshots/assessment-desktop.png', fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });

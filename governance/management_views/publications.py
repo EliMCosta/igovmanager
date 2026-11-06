@@ -69,6 +69,7 @@ from governance.services.publication import (
     approve,
     can_prepare_resource,
     can_see_publication_drafts,
+    can_withdraw_publication,
     has_publication_capability,
     is_publication_administrator,
     prepare_draft,
@@ -143,7 +144,14 @@ def page_list(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "management/page_list.html",
-        {"pages": page, "page": page, "query": query, "active": active, **filters},
+        {
+            "pages": page,
+            "page": page,
+            "query": query,
+            "active": active,
+            "updated_page": request.GET.get("updated", ""),
+            **filters,
+        },
     )
 
 
@@ -171,8 +179,7 @@ def page_edit(request: HttpRequest, pk=None) -> HttpResponse:
                     request,
                     format_html(
                         gettext(
-                            'Organizational page saved. <a href="{}">Update the returned draft</a> and send it '
-                            "for review again."
+                            'Organizational page saved. <a href="{}">Back to the returned publication</a> to update its draft.'
                         ),
                         reverse("management:publication-detail", args=[returned.pk]),
                     ),
@@ -193,6 +200,14 @@ def page_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 )
             else:
                 messages.success(request, gettext("Organizational page saved."))
+            if returned:
+                return redirect(
+                    reverse(
+                        "management:page-list",
+                        query={"q": page.slug, "updated": page.pk},
+                        fragment=f"page-{page.pk}",
+                    )
+                )
             return redirect("management:page-list")
     return render(
         request,
@@ -679,6 +694,7 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
             "form": form,
             "workflow": workflow,
             "current_snapshot": current_snapshot,
+            "can_withdraw": bool(current_snapshot and can_withdraw_publication(request.user, publication)),
             "sees_drafts": sees_drafts,
             "preview_title": publication.title
             if sees_drafts
@@ -753,7 +769,7 @@ def publication_return(request: HttpRequest, pk) -> HttpResponse:
     publication = get_object_or_404(Publication, pk=pk)
     try:
         return_for_revision(publication, request.user, reason=_posted_reason(request))
-        messages.success(request, gettext("Publication returned to the editor."))
+        messages.warning(request, gettext("Publication returned to the editor."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:publication-detail", pk=pk)

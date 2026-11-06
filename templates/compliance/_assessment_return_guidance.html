@@ -1,0 +1,19 @@
+{% load i18n igovmanager %}
+<section class="ui-alert ui-alert-warning" aria-labelledby="assessment-return-guidance">
+  <h2 id="assessment-return-guidance">{% translate "Complement requested:" %}</h2>
+  <p class="detail-prose preline">{{ assessment.review_notes }}</p>
+  {% if not execution and can_execute %}{% url 'compliance:assessment-execute' assessment.pk as execute_url %}{% endif %}
+  {% if execution or execute_url %}
+  <div class="flex gap-3 flex-wrap">
+    {% for item in return_context.sections %}
+    {% if not return_context.section or return_context.section == item.key %}
+    <a href="{% scope_link %}{{ execute_url|default:'' }}#assessment-{{ item.key }}{% endscope_link %}">{{ item.label }}</a>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if execution %}
+    <h3 class="text-base mt-3">{% translate "Changes since return" %}</h3>
+    {% include "compliance/_assessment_change_list.html" %}
+  {% endif %}
+</section>

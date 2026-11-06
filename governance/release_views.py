@@ -849,6 +849,9 @@ def _stage_next_action(user, release):
         "responsible": person_label(release.owner),
         "can_act": has_action_capability(user, services.EXECUTE_CAP, "execute", unit_id=unit_id),
         "pending": pending + ([stage.display_blocker] if stage.blocker else []),
+        "action_url": detail_url("stages", stage) + "#stage-readiness"
+        if api.scoped(user, ReleaseStage).filter(pk=stage.pk).exists()
+        else "",
     }
 
 
@@ -928,6 +931,15 @@ def record_detail(request, kind="releases", pk=None):
     elif contextual_version := related_version(obj):
         context.update(version_context(request, contextual_version))
     if kind == "releases":
+        release_stage = (
+            api.scoped(request.user, ReleaseStage)
+            .filter(release=obj)
+            .exclude(state__in=["ACCEPTED", "FAILED", "ROLLED_BACK"])
+            .select_related("acceptance_owner", "executor")
+            .order_by("-required", "position")
+            .first()
+        )
+        context["release_stage"] = release_stage
         for child_kind, queryset, parameter in (
             ("items", api.scoped(request.user, ReleaseItem).filter(release=obj), "release"),
             ("stages", api.scoped(request.user, ReleaseStage).filter(release=obj), "release"),
@@ -981,7 +993,16 @@ def record_detail(request, kind="releases", pk=None):
             context["next_action"] = release_next_action(request.user, obj)
         if obj.state == "DRAFT":
             # The button follows approve_release: only the owner, holding approval and execution.
-            if context["next_action"]["can_act"]:
+            next_action = context["next_action"]
+            if next_action["pending"]:
+                next_action["action_url"] = "#release-readiness"
+                if release_stage and not release_stage.executor.enabled:
+                    next_action["action_url"] = detail_url("stages", release_stage) + "#stage-readiness"
+                if next_action["can_act"]:
+                    next_action["action"] = gettext("Resolve prerequisites for approval")
+            elif next_action["can_act"]:
+                next_action["action_url"] = "#release-approval"
+            if next_action["can_act"]:
                 actions.append(("approve-release", gettext("Approve release"), False))
         elif obj.state in {"APPROVED", "RUNNING"}:
             actions.append(("replan", gettext("Replan"), True))
@@ -1001,6 +1022,16 @@ def record_detail(request, kind="releases", pk=None):
                 context["readiness"]["blockers"].append(window)
                 context["readiness"]["ready"] = False
                 context["window_closed"] = True
+                context["window_issue"] = window
+            context["stage_readiness_owner"] = obj.release.owner
+            if (
+                not obj.executor.enabled
+                and _can_write(request.user, ReleaseExecutor, "update", str(obj.executor.unit_id or ""))
+                and api.scoped(request.user, ReleaseExecutor).filter(pk=obj.executor_id).exists()
+            ):
+                context["executor_edit_url"] = reverse(
+                    "management:release-edit", args=["executors", obj.executor_id]
+                )
         else:
             # Once run, readiness is history: the panel says where the stage stands.
             from core.forms import person_label

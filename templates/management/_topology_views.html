@@ -1,0 +1,9 @@
+{% load i18n %}
+<nav class="ui-tabs ui-tabs-pills mb-4" aria-label="{% translate 'Topology view' %}">
+  {% url 'management:topology' as graph_url %}
+  {% url 'management:topology-inventory-list' as inventory_url %}
+  {% url 'management:topology-matrix' as matrix_url %}
+  {% module_link graph_url hide %}<a class="ui-tab{% if topology_view == 'graph' %} active{% endif %}"{% if topology_view == 'graph' %} aria-current="page"{% endif %} href="{% scope_link %}{{ graph_url }}{% querystring page=None %}{% endscope_link %}">{% translate "Graph" %}</a>{% endmodule_link %}
+  {% module_link inventory_url hide %}<a class="ui-tab{% if topology_view == 'inventory' %} active{% endif %}"{% if topology_view == 'inventory' %} aria-current="page"{% endif %} href="{% scope_link %}{{ inventory_url }}{% querystring page=None %}{% endscope_link %}">{% translate "Topology inventory" %}</a>{% endmodule_link %}
+  {% module_link matrix_url hide %}<a class="ui-tab{% if topology_view == 'matrix' %} active{% endif %}"{% if topology_view == 'matrix' %} aria-current="page"{% endif %} href="{% scope_link %}{{ matrix_url }}{% querystring page=None %}{% endscope_link %}">{% translate "Traceability matrix" %}</a>{% endmodule_link %}
+</nav>

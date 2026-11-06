@@ -1,0 +1,7 @@
+{% load igovmanager analysis_scope %}
+{% module_link "management:export-create" hide %}
+<li><form method="post" action="{% scope_link %}{% url 'management:export-create' format %}{% endscope_link %}">
+  {% csrf_token %}{% export_filter_fields %}
+  <button class="ui-menu-item" type="submit">{% include "_action_icon.html" with name="download" label=option_label %}</button>
+</form></li>
+{% endmodule_link %}

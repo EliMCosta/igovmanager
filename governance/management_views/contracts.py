@@ -33,16 +33,19 @@ from core.list_filters import (
     list_filter_context,
     search_filter,
 )
-from core.localization import format_money
+from core.localization import format_date, format_money
 from core.models import CapabilityCode, OrganizationUnit
 from core.module_access import current_availability
 from core.navigation import navigation_read_required
 from core.permissions import (
+    action_capability_candidates,
+    authorized_queryset,
     has_action_capability,
     is_access_administrator,
     scope_queryset,
 )
 from core.review import reviewer_queryset
+from core.unit_scope import scope_label
 from governance.forms import (
     ContractAssignmentForm,
     ContractForm,
@@ -95,6 +98,7 @@ from governance.services.contracts import (
     ensure_contract_open,
     filter_contracts,
     financial_warnings,
+    last_close,
     notify_assignment,
     open_renewal_demands,
     recognized_by_review,
@@ -118,6 +122,7 @@ from governance.services.finance import (
 )
 from governance.services.oversight import (
     approve_contract_review,
+    contract_monitoring_snapshot,
     eligible_review_measurements,
     indicators_missing_review_measurement,
     reassign_contract_preparer,
@@ -131,6 +136,15 @@ from work import flows
 from work.project_services import lock_graph
 
 CONTRACT_SORT_FIELDS = {"end": "current_end_date", "value": "current_value"}
+
+
+def forbidden_contract_url(request: HttpRequest) -> str:
+    match = request.resolver_match
+    if match and match.route.startswith("manage/portfolio/contracts/<uuid:pk>/"):
+        pk = match.kwargs["pk"]
+        if scope_queryset(Contract.objects.all(), request.user).filter(pk=pk).exists():
+            return reverse("management:contract-detail", args=[pk])
+    return ""
 
 
 @navigation_read_required("contracts")
@@ -215,6 +229,20 @@ def contract_list(request: HttpRequest) -> HttpResponse:
             horizon_labels.get(horizon),
         ],
     )
+    export_allowed = can_export(request.user, "CONTRACTS")
+    statuses = dict(status_tabs["status_filter_choices"])
+    export_status = ", ".join(
+        statuses[value] for value in status_tabs["status_filter_values"] if value in statuses
+    )
+    export_count = (
+        authorized_queryset(
+            queryset,
+            request.user,
+            roles=action_capability_candidates(CapabilityCode.CONTRACTS_MANAGE, "export"),
+        ).count()
+        if export_allowed
+        else 0
+    )
     return render(
         request,
         "management/contract_list.html",
@@ -229,7 +257,10 @@ def contract_list(request: HttpRequest) -> HttpResponse:
             "filter_summary_label": gettext("Current value of the set"),
             "filter_summary_format": "currency",
             "has_filter_summary": bool(query or focus or state or horizon),
-            "can_export": can_export(request.user, "CONTRACTS"),
+            "can_export": export_allowed and not status_tabs["status_filter_invalid"],
+            "export_count": export_count,
+            "export_scope_label": scope_label(request),
+            "export_status_label": export_status or gettext("All statuses"),
             "awardable_lots": (
                 planning_value.awardable_lots(request.user).select_related("procurement")
                 if current_availability().route_enabled("management:planning-lot-command")
@@ -329,12 +360,13 @@ def contract_create(request: HttpRequest) -> HttpResponse:
     )
     if request.method == "POST" and form.is_valid():
         contract = form.save()
-        messages.success(request, gettext("Contract created."))
         if lot and _can_award_with(request.user, lot, contract):
             # Back to the award, with the new contract selected.
+            messages.success(request, gettext("Contract created. The lot still needs to be awarded."))
             return redirect(
                 f"{reverse('management:planning-lot-command', args=[lot.pk, 'award'])}?contract={contract.pk}"
             )
+        messages.success(request, gettext("Contract created."))
         if lot:
             messages.info(
                 request,
@@ -343,17 +375,12 @@ def contract_create(request: HttpRequest) -> HttpResponse:
         return redirect("management:contract-detail", pk=contract.pk)
     return render(
         request,
-        "management/form.html",
+        "management/contract_from_lot.html" if lot else "management/form.html",
         {
             "form": form,
             "title": gettext_lazy("New contract"),
-            "description": (
-                gettext("Prefilled from lot {value0} of {value1}.").format(
-                    value0=lot.number, value1=lot.procurement.title
-                )
-                if lot
-                else ""
-            ),
+            "submit_label": gettext_lazy("Save and return to lot award") if lot else None,
+            "origin_lot": lot,
             "cancel_url": (
                 reverse("management:planning-lot-command", args=[lot.pk, "award"])
                 if lot
@@ -361,6 +388,31 @@ def contract_create(request: HttpRequest) -> HttpResponse:
             ),
         },
     )
+
+
+def _monitoring_changes(review):
+    if not review.return_snapshot:
+        return None  # This return predates the comparison.
+    current = contract_monitoring_snapshot(review)
+    changes = []
+    for name, after in current.items():
+        before = review.return_snapshot.get(name)
+        if name not in review.return_snapshot or before == after:
+            continue
+        field = review._meta.get_field(name)
+        if name in {"evidence_url", "measurements"}:
+            changes.append({"label": field.verbose_name, "changed": True})
+            continue
+        if field.choices:
+            labels = dict(field.flatchoices)
+            before, after = labels.get(before, before), labels.get(after, after)
+        elif name in {"period_start", "period_end"}:
+            before, after = format_date(date.fromisoformat(before)), format_date(date.fromisoformat(after))
+        elif name in {"gross_amount", "deduction_amount", "deduction_override_amount"}:
+            before = format_money(Decimal(before)) if before is not None else None
+            after = format_money(Decimal(after)) if after is not None else None
+        changes.append({"label": field.verbose_name, "before": before, "after": after})
+    return changes
 
 
 @login_required
@@ -431,6 +483,20 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             and review.unrecognized > 0
         )
     monitoring_attention = _contract_monitoring_attention(request.user, contract, performance_reviews)
+    returned_monitoring = next(
+        (row for row in monitoring_attention["mine"] if row["state"] == MeasurementState.RETURNED), None
+    )
+    focused_review = next(
+        (review for review in performance_reviews if str(review.pk) == request.GET.get("monitoring")), None
+    )
+    open_obligations = [
+        item for item in contract.obligations.all() if item.status in {"PENDING", "NONCOMPLIANT"}
+    ]
+    next_obligation = min(
+        (item for item in open_obligations if item.due_date),
+        key=lambda item: item.due_date,
+        default=None,
+    )
     next_action = contract_next_action(contract, request.user)
     primary_monitoring = None
     # Renewal, closure and record-quality steps keep precedence over routine monitoring.
@@ -439,11 +505,23 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
         and monitoring_attention["mine"]
     ):
         first = monitoring_attention["mine"][0]
-        next_action.update(action=first["action"], action_url=first["url"], responsible=first["responsible"])
+        if not focused_review or focused_review.pk != first["id"]:
+            next_action.update(
+                action=first["action"], action_url=first["url"], responsible=first["responsible"]
+            )
         primary_monitoring = first
+    if returned_monitoring is primary_monitoring:
+        returned_monitoring = None
     # Each instrument restates the global value: show what it changed from the previous one.
-    previous = None
+    previous = current_addendum = original_instrument = None
+    today = timezone.localdate()
     for item in instruments_in_value_order(contract.instruments.all()):
+        if item.instrument_type == InstrumentType.ORIGINAL:
+            original_instrument = item
+        elif item.instrument_type == InstrumentType.ADDENDUM and (
+            not item.start_date or item.start_date <= today
+        ):
+            current_addendum = item
         item.value_delta = None
         if item.value is not None:
             if previous is not None:
@@ -456,6 +534,10 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     from work.flows import running_run  # the next action's rule for an undecided renewal
 
+    # Inherited read shows child-unit contracts; writing needs the action in their unit.
+    can_edit = has_action_capability(
+        request.user, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)
+    )
     return render(
         request,
         "management/contract_detail.html",
@@ -464,10 +546,7 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "ledger": ledger,
             "budget_rows": contract_budget_rows(contract),
             "hidden_action_ids": hidden_action_ids(request.user),
-            # Inherited read shows child-unit contracts; writing needs the action in their unit.
-            "can_edit": has_action_capability(
-                request.user, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)
-            ),
+            "can_edit": can_edit,
             # Closed contracts are read-only, apart from settling their ledger.
             "can_create_records": not contract.is_closed
             and has_action_capability(
@@ -492,6 +571,30 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "supplier_evaluations": supplier_evaluations[:10],
             "more_supplier_evaluations": len(supplier_evaluations) > 10,
             "performance_reviews": performance_reviews,
+            "focused_review": focused_review,
+            "next_obligation": next_obligation,
+            "overdue_obligations": sum(item.is_overdue for item in open_obligations),
+            "returned_monitoring": returned_monitoring,
+            "latest_approved_monitoring": max(
+                (
+                    item
+                    for item in performance_reviews
+                    if item.approved_at and item.state == MeasurementState.APPROVED
+                ),
+                key=lambda item: item.approved_at,
+                default=None,
+            ),
+            "original_instrument": original_instrument,
+            "current_addendum": current_addendum,
+            "current_responsible": [item for item in contract.assignments.all() if item.is_current()],
+            "monitoring_changes": _monitoring_changes(focused_review)
+            if focused_review
+            and focused_review.workflow["can_decide"]
+            and focused_review.returned_at
+            and focused_review.submitted_at
+            and focused_review.submitted_at > focused_review.returned_at
+            else None,
+            "closing_event": last_close(contract) if contract.is_closed and can_edit else None,
             "pending_performance_reviews": [item for item in performance_reviews if item.needs_attention],
             "historical_performance_reviews": [
                 item for item in performance_reviews if not item.needs_attention
@@ -499,9 +602,9 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "next_action": next_action,
             "monitoring_attention": monitoring_attention,
             "primary_monitoring": primary_monitoring,
-            "other_monitoring": monitoring_attention["mine"][1:]
-            if primary_monitoring
-            else monitoring_attention["mine"],
+            "other_monitoring": [
+                row for row in monitoring_attention["mine"] if row not in (primary_monitoring, returned_monitoring)
+            ],
             # The decision belongs to its window, until it is recorded.
             "renewal_decision_due": contract.renewal_state in {RenewalState.START, RenewalState.URGENT},
             # The demand for the renewal (or the new procurement) stays open after the decision.
@@ -700,7 +803,14 @@ def _contract_child(
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
-            messages.success(request, gettext("Record saved."))
+            messages.success(
+                request,
+                gettext("Original instrument recorded.")
+                if model is ContractInstrument
+                and not child_pk
+                and child.instrument_type == InstrumentType.ORIGINAL
+                else gettext("Record saved."),
+            )
             for warning in after_save(contract, child) if after_save else []:
                 messages.warning(request, warning)
             return redirect("management:contract-detail", pk=contract.pk)
@@ -888,7 +998,10 @@ def _contract_monitoring_attention(user, contract, reviews):
     ):
         if not review.needs_attention:
             continue
-        url = reverse("management:contract-detail", args=[contract.pk]) + "#contract-monitoring"
+        url = (
+            reverse("management:contract-detail", args=[contract.pk])
+            + f"?monitoring={review.pk}#monitoring-decision"
+        )
         if review.state == MeasurementState.APPROVED:
             action, responsible, can_act = (
                 gettext("Record recognized obligation"),
@@ -910,15 +1023,19 @@ def _contract_monitoring_attention(user, contract, reviews):
                 else gettext("Complete execution monitoring")
             )
             responsible, can_act = person_label(review.prepared_by), review.workflow["can_edit"]
-            if can_act:
+            if can_act and review.state == MeasurementState.RETURNED:
                 url = reverse("management:contract-review-edit", args=[contract.pk, review.pk])
         result["mine" if can_act else "waiting"].append(
             {
+                "id": review.pk,
                 "action": action,
                 "responsible": responsible,
                 "url": url,
                 "period_start": review.period_start,
                 "period_end": review.period_end,
+                "status": review.get_state_display(),
+                "state": review.state,
+                "updated_at": review.updated_at,
                 "reason": review.return_reason if review.state == MeasurementState.RETURNED else "",
             }
         )
@@ -958,6 +1075,8 @@ def _attach_contract_review_workflows(user, reviews) -> None:
             exclude_user_ids={review.prepared_by_id},
             approval_action="approve",
         )
+        if review.workflow["can_submit"] and not review.workflow["reviewer_choices"]:
+            review.workflow.update(can_submit=False, no_reviewer=True)
         # The preparer of a draft or returned record can be handed over by whoever may reassign reviewers.
         review.workflow["can_reassign_preparer"] = bool(
             review.state in {MeasurementState.DRAFT, MeasurementState.RETURNED}
@@ -1199,10 +1318,13 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
                 return redirect("management:contract-detail", pk=contract.pk)
     return render(
         request,
-        "management/form.html",
+        "management/contract_monitoring_form.html",
         {
             "form": form,
             "title": gettext_lazy("Contract execution monitoring"),
+            "submit_label": gettext_lazy("Save corrections")
+            if review and review.state == MeasurementState.RETURNED
+            else gettext_lazy("Save draft"),
             "cancel_url": reverse("management:contract-detail", args=[contract.pk]),
             "contract": contract,
             "review": review,

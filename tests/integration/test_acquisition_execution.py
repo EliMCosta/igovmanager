@@ -883,7 +883,7 @@ def test_acceptance_form_shows_the_receipt_and_commands_confirm(client, reviewer
         {**command(evidence="Term"), "effective_on": DAY.isoformat()},
         follow=True,
     )
-    assert "Acceptance recorded." in response.content.decode()
+    assert "Definitive acceptance recorded: 2 × unit." in response.content.decode()
 
 
 @pytest.mark.locale("pt-br")

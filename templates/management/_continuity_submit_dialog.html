@@ -1,0 +1,27 @@
+{% load i18n igovmanager %}
+{% module_link submit_url hide %}
+<button class="ui-button ui-button-primary" type="button" data-dialog-open="continuity-submit-dialog" aria-haspopup="dialog">{% translate "Send for review" %}</button>
+<dialog class="ui-dialog ui-dialog-with-form" id="continuity-submit-dialog" aria-labelledby="continuity-submit-title">
+  <div class="ui-dialog-header"><h2 id="continuity-submit-title">{% translate "Send for review" %}</h2></div>
+  <form method="post" action="{% scope_link %}{{ submit_url }}{% endscope_link %}" class="workflow-dialog-form">
+    {% csrf_token %}
+    <div class="ui-dialog-body">
+      <p><strong>{{ plan.code|record_code }}</strong> · {% translate "Version saved on" %} {{ plan.updated_at|date:"SHORT_DATETIME_FORMAT" }}</p>
+      {% if approval_changes.fields %}
+      <p><strong>{% translate "Changes since the last approval" %}</strong> · {{ approval_changes.fields|join:", " }}</p>
+      {% elif plan.approved_at and next_action.pending %}
+      <p>{{ next_action.pending|first }}</p>
+      {% else %}<p>{% translate "First submission of this continuity plan." %}</p>{% endif %}
+      <label class="ui-label" for="continuity-reviewer">{% translate "Responsible reviewer" %}</label>
+      <select class="ui-select" id="continuity-reviewer" name="reviewer" required autofocus>
+        <option value="">{% translate "Select" %}</option>
+        {% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}"{% if reviewer.pk == workflow.preselected_reviewer_id %} selected{% endif %}>{{ reviewer|person_label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="ui-dialog-footer">
+      <button class="ui-button ui-button-secondary" type="button" data-dialog-close>{% translate "Cancel" %}</button>
+      <button class="ui-button ui-button-primary" type="submit">{% translate "Confirm submission" %}</button>
+    </div>
+  </form>
+</dialog>
+{% endmodule_link %}

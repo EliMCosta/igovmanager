@@ -1,0 +1,9 @@
+{% load i18n %}
+<aside class="ui-alert ui-alert-info mt-4" aria-labelledby="movement-summary-title">
+  <h3 class="text-base" id="movement-summary-title">{% translate "Effect on the authorized amount" %}</h3>
+  <p>{{ form.instance.appropriation }}</p>
+  <p role="status" data-budget-movement-preview
+     data-supplement="{% translate 'Increase the authorized amount' %}"
+     data-reduction="{% translate 'Reduce the authorized amount' %}"
+     data-transfer="{% translate 'Move credit to the receiving appropriation' %}"></p>
+</aside>

@@ -1,31 +1,19 @@
-{% load i18n %}
-{# The next step (start, finish) is a direct button, as on personal tasks; the rest stay under "Change status". #}
-{% for option in transitions %}{% if option.target_status == 'DONE' and completion_gate and not completion_gate.allowed %}
-<button class="ui-button ui-button-success" type="button" disabled aria-describedby="{% if process_step %}process-step-gate{% else %}task-completion-gate{% endif %}" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Finish") %}</button>
-{% elif option.allowed and not option.reason_required and option.target_status == 'IN_PROGRESS' or option.allowed and not option.reason_required and option.target_status == 'DONE' %}
-<form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'transition' %}{% endscope_link %}">
-{% csrf_token %}<input type="hidden" name="target_status" value="{{ option.target_status }}">
-{% for warning in option.warnings %}<p>{{ warning }}</p>{% endfor %}
-<button class="ui-button {% if option.target_status == 'DONE' %}ui-button-success{% else %}ui-button-primary{% endif %}" type="submit" data-action-keep>{% if option.target_status == 'DONE' %}{% include "_action_icon.html" with name="check" label=_("Finish") %}{% else %}{% include "_action_icon.html" with name="play" label=_("Start/resume") %}{% endif %}</button>
-</form>
-{% elif process_step and option.target_status == 'DONE' and not option.allowed %}{# a process step says why it can't be finished yet #}
-<button class="ui-button ui-button-success" type="button" disabled aria-describedby="process-step-gate" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Finish") %}</button>
-<p class="ui-hint" id="process-step-gate">{{ option.reason }}</p>
-{% endif %}{% endfor %}
+{% load i18n igovmanager %}
+{% module_link "management:task-transition" hide %}
 <details class="workflow-action task-action" data-secondary-action>
   <summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="edit" label=_("Change status") %}</summary>
-<div class="workflow-popover">
-{% for option in transitions %}
-{% if option.target_status == 'DONE' and completion_gate and not completion_gate.allowed %}
-{% elif option.allowed and not option.reason_required and option.target_status == 'IN_PROGRESS' or option.allowed and not option.reason_required and option.target_status == 'DONE' %}
-{% elif option.allowed %}
-<form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'transition' %}{% endscope_link %}">
-{% csrf_token %}<input type="hidden" name="target_status" value="{{ option.target_status }}">
-{% for warning in option.warnings %}<p>{{ warning }}</p>{% endfor %}
-{% if option.reason_required %}<label for="transition-reason-{{ option.target_status }}">{{ option.label }} · {% translate "Reason (required)" %}</label>
-<input class="ui-input" id="transition-reason-{{ option.target_status }}" name="justification" required>{% endif %}
-<button class="ui-button ui-button-secondary" type="submit">{% include "_action_icon.html" with name="next" label=option.label %}</button>
-</form>
-{% else %}<p>{{ option.label }} — {{ option.reason }}</p>{% endif %}
-{% endfor %}
-</div></details>
+  <div class="workflow-popover">
+    {% for option in project_transitions_secondary %}
+    {% if option.allowed %}
+    <form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'transition' %}{% endscope_link %}">
+      {% csrf_token %}<input type="hidden" name="target_status" value="{{ option.target_status }}">
+      {% for warning in option.warnings %}<p>{{ warning }}</p>{% endfor %}
+      {% if option.reason_required %}<label for="transition-reason-{{ option.target_status }}">{{ option.label }} · {% translate "Reason (required)" %}</label>
+      <input class="ui-input" id="transition-reason-{{ option.target_status }}" name="justification" required>{% endif %}
+      <button class="ui-button ui-button-secondary" type="submit">{% include "_action_icon.html" with name="next" label=option.label %}</button>
+    </form>
+    {% else %}<p>{{ option.label }} — {{ option.reason }}</p>{% endif %}
+    {% endfor %}
+  </div>
+</details>
+{% endmodule_link %}

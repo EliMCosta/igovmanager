@@ -1,6 +1,7 @@
 import json
 import re
 from datetime import timedelta
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -86,11 +87,14 @@ def test_the_start_button_and_page_follow_permission_and_blockers(client, actors
 
     client.force_login(owner)
     page = without_analysis_html(detail(client, process))
-    # The header button opens the start page; the Execution section links each start event a person starts.
+    # The execution summary leads to the selected start event.
     assert has_control(
-        page, "Start instance", tag="a", href=start_url, **{"class": "ui-button ui-button-primary"}
+        page,
+        "Start instance",
+        tag="a",
+        href=f"{start_url}?element=SE-0601",
+        **{"class": "ui-button ui-button-primary"},
     )
-    assert has_control(page, "Start instance", tag="a", href=f"{start_url}?element=SE-0601")
     form = client.get(start_url).content.decode()
     assert 'name="business_key"' in form and "Reference (optional)" in form and 'name="test"' in form
     assert (
@@ -197,6 +201,51 @@ def test_a_test_run_starts_on_the_live_version_without_a_pilot(client, actors, p
     client.force_login(actors[0])
     client.post(reverse("management:process-instance-start", args=[process.pk]), {"test": "on"})
     assert m.ProcessInstance.objects.get().is_test
+
+
+def test_manual_start_confirms_the_selected_pilot_version_and_fields(client, actors, process):
+    from governance.services import bpm
+
+    owner, reviewer = actors
+    live = adopt(actors, process, flow_of(REVIEW))
+    cycle = process.bpm_cycles.get()
+    bpm.transition(
+        reviewer, cycle, "verify", evidence="Measured operation", version=cycle.version, outcome="EFFECTIVE"
+    )
+    template = TaskTemplate.objects.create(name="Pilot start")
+    TaskFieldDefinition.objects.create(
+        template=template, key="ticket", label="Pilot ticket", field_type="TEXT", required=True
+    )
+    pilot_start = element("startEvent", "SE-0611", name="Pilot intake", govtic__template=str(template.pk))
+    pilot_review = ("userTask", "UT-0612", {"govtic__performer": "owner", "name": "Pilot review"})
+    second_start = chain(("startEvent", "SE-0621"), ("endEvent", "EE-0629"))
+    cycle, _delivery = implement(
+        actors, process, definitions(chain(pilot_start, pilot_review, ("endEvent", "EE-0619")) + second_start)
+    )
+    pilot = m.ProcessDeployment.objects.get(revision=cycle.selected)
+    client.force_login(owner)
+    route = reverse("management:process-instance-start", args=[process.pk])
+
+    live_form = client.get(route)
+    assert live_form.context["process_version"] == live.revision.semver
+    assert "cf_ticket" not in live_form.context["form"].fields
+    assert {"url": f"{route}?test=1", "label": "Prepare test run"} in live_form.context["heading_links"]
+
+    choose = client.get(f"{route}?test=1")
+    url = next(link["url"] for link in choose.context["heading_links"] if link["label"] == "Pilot intake")
+    params = parse_qs(urlsplit(url).query)
+    assert params["test"] == ["1"] and params["element"][0] in engine.person_starts(pilot)
+    pilot_form = client.get(url)
+    assert pilot_form.context["process_version"] == pilot.revision.semver
+    assert "Pilot review" in pilot_form.text and "Pilot ticket" in pilot_form.text
+    assert pilot_form.context["form"]["deployment"].value() == str(pilot.pk)
+
+    data = {"test": "True", "cf_ticket": "PILOT-1"}
+    stale = client.post(url, data | {"deployment": live.pk}, follow=True)
+    assert "The process deployment changed." in stale.text and not process.instances.exists()
+    assert client.post(url, data | {"deployment": pilot.pk}).status_code == 302
+    instance = process.instances.get()
+    assert instance.is_test and instance.deployment == pilot and instance.variables == {"ticket": "PILOT-1"}
 
 
 def test_incidents_are_retried_and_resolved_and_instances_cancelled(client, actors, process, user_factory):
@@ -826,14 +875,18 @@ def test_a_process_task_names_its_origin_and_links_its_instance_only_for_whoever
 
     client.force_login(owner)
     page = client.get(task_url)
-    assert page.context["provenance"] == {"label": origin, "url": instance_url}
-    assert f'href="{instance_url}' in page.text and "Open at source" in page.text
+    assert page.context["provenance"]["label"] == origin
+    assert page.context["provenance"]["url"] == instance_url
+    assert page.context["provenance"]["instance_title"] == "CASE-7"
+    assert f'href="{instance_url}' in page.text and "Open instance" in page.text
     # The performer reads only their task: its origin is named, but nothing links to the instance page,
     # which would answer 404.
     client.force_login(performer)
     page = client.get(task_url)
-    assert page.context["provenance"] == {"label": origin, "url": ""}
-    assert origin in page.text and instance_url not in page.text and "Open at source" not in page.text
+    assert page.context["provenance"]["label"] == origin
+    assert page.context["provenance"]["url"] == ""
+    assert page.context["provenance"]["process_url"] == ""
+    assert "BPM.UT-0602" in page.text and instance_url not in page.text and "Open instance" not in page.text
     assert client.get(instance_url).status_code == 404
 
 
@@ -1119,5 +1172,5 @@ def test_an_operator_who_cannot_open_a_current_task_reads_its_title_without_a_li
     client.force_login(operator)
     assert client.get(task_url).status_code == 403  # no task rights in its unit
     page = client.get(reverse("management:process-instance-detail", args=[instance.pk])).content.decode()
-    assert "<td>Review · CASE-7</td>" in page and task_url not in page
+    assert "<small>Review · CASE-7</small>" in page and task_url not in page
     assert editor_config(page)["links"] == {}

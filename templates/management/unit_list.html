@@ -33,7 +33,7 @@
       <tbody>
         {% for item in units %}
         <tr>
-          <td>{{ item.code }}</td>
+          <td><a class="record-link" href="{% scope_link %}?parent={{ item.pk }}{% endscope_link %}">{{ item.code }}</a></td>
           <td class="ui-cell-labelled" data-label="{% translate 'Name' %}">{{ item.name }}</td>
           <td class="ui-cell-labelled" data-label="{% translate 'Upper unit' %}">{{ item.parent|default:'—' }}</td>
           <td class="ui-cell-labelled" data-label="{% translate 'Unit head' %}">
@@ -44,7 +44,7 @@
           </td>
           <td class="ui-cell-labelled" data-label="{% translate 'Status' %}">{{ item.active|yesno:_("Active,Inactive") }}</td>
           <td class="ui-cell-actions">
-            <a href="{% scope_link %}{% url 'management:unit-edit' item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>
+            <a href="{% scope_link %}{% url 'management:unit-edit' item.pk %}{% endscope_link %}">{% blocktranslate with code=item.code %}Edit {{ code }}{% endblocktranslate %}</a>
           </td>
         </tr>
         {% empty %}

@@ -19,6 +19,7 @@ from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_http_methods, require_POST
 
+from core.forms import person_label
 from core.list_filters import (
     apply_sort,
     choice_filter,
@@ -105,25 +106,30 @@ def module_settings(request: HttpRequest) -> HttpResponse:
         messages.success(request, gettext("Updated modules and menus."))
         return redirect("management:module-settings")
     enabled = set(form["enabled_keys"].value() or ())
-    sections = []
+    tree = {}
     for module in MODULES.values():
-        ancestors = []
-        parent = module.parent
-        while parent:
-            ancestors.append(parent)
-            parent = MODULES[parent].parent
-        if not module.parent:
-            sections.append({"label": module.label, "items": []})
-        sections[-1]["items"].append(
-            {
-                "key": module.key,
-                "label": module.label,
-                "ancestors": " ".join(ancestors),
-                "depth": len(ancestors),
-                "checked": module.key in enabled,
-            }
-        )
-    return render(request, "management/module_settings.html", {"form": form, "sections": sections})
+        parent = tree.get(module.parent)
+        tree[module.key] = node = {
+            "key": module.key,
+            "label": module.label,
+            "ancestors": (*parent["ancestors"], module.parent) if parent else (),
+            "checked": module.key in enabled,
+            "saved": module.key not in availability.disabled,
+            "children": [],
+        }
+        if parent:
+            parent["children"].append(node)
+    return render(
+        request,
+        "management/module_settings.html",
+        {
+            "form": form,
+            "sections": [node for node in tree.values() if not node["ancestors"]],
+            "can_update": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE, "update", unit_id=""
+            ),
+        },
+    )
 
 
 def _setup_steps(user) -> list[dict]:
@@ -220,7 +226,8 @@ def settings_overview(request: HttpRequest) -> HttpResponse:
         request,
         "management/settings_overview.html",
         {
-            "setup_steps": setup_steps,
+            "setup_steps": [step for step in setup_steps if not step["done"]],
+            "setup_completed": [step for step in setup_steps if step["done"]],
             "setup_pending": sum(not step["done"] and not step.get("optional") for step in setup_steps),
             "can_manage_organization": has_action_capability(
                 request.user, CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE, "update", unit_id=""
@@ -280,6 +287,15 @@ def unit_list(request: HttpRequest) -> HttpResponse:
     units = filter_field(
         units, request.GET, "active", "active", default=active, allowed={"", "yes", "no"}, true_value="yes"
     )
+    parent_choices = [("root", gettext("Top-level units"))]
+    parent_choices += [(str(unit.pk), str(unit)) for unit in OrganizationUnit.objects.order_by("code")]
+    parent = request.GET.get("parent", "")
+    if parent == "root":
+        units = units.filter(parent__isnull=True)
+    elif parent in dict(parent_choices):
+        units = units.filter(parent_id=parent)
+    else:
+        parent = ""
     page = _page(request, apply_sort(units, request, UNIT_SORT_FIELDS))
     filters = list_filter_context(
         clear_url=reverse("management:unit-list"),
@@ -292,6 +308,7 @@ def unit_list(request: HttpRequest) -> HttpResponse:
                 query,
                 placeholder=gettext("Code, unit or higher unit"),
             ),
+            choice_filter("parent", gettext("Upper unit"), parent, parent_choices),
             choice_filter(
                 "active",
                 gettext("Status"),
@@ -303,6 +320,7 @@ def unit_list(request: HttpRequest) -> HttpResponse:
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             {"yes": gettext("Active units"), "no": gettext("inactive units")}.get(active),
+            dict(parent_choices).get(parent),
         ],
     )
     return render(
@@ -594,7 +612,7 @@ def user_list(request: HttpRequest) -> HttpResponse:
             "position__career_position",
             "position__function",
         )
-        .prefetch_related("role_assignments__role", "role_assignments__unit")
+        .prefetch_related("role_assignments")
         .order_by("first_name", "last_name", "username")
     )
     query = request.GET.get("q", "").strip()
@@ -679,12 +697,23 @@ def user_detail(request: HttpRequest, pk) -> HttpResponse:
         pk=pk,
     )
     assignments = user.role_assignments.select_related("role", "unit")
+    assignment_scopes = {"global": gettext("Global scope (all units)")}
+    assignment_scopes.update((str(item.unit_id), str(item.unit)) for item in assignments if item.unit_id)
+    assignment_scope = request.GET.get("assignment_scope", "")
     return render(
         request,
         "management/user_detail.html",
         {
             "managed_user": user,
-            "assignments": assignments,
+            "assignments": [
+                item
+                for item in assignments
+                if assignment_scope not in assignment_scopes
+                or assignment_scope == (str(item.unit_id) if item.unit_id else "global")
+            ],
+            "assignment_scopes": assignment_scopes,
+            "assignment_scope": assignment_scope,
+            "updated_assignment": request.GET.get("updated", ""),
             "can_edit_user": has_action_capability(
                 request.user, CapabilityCode.SETTINGS_USERS_MANAGE, "update", unit_id=""
             ),
@@ -786,9 +815,11 @@ def responsible_edit(request: HttpRequest, pk=None) -> HttpResponse:
 
 @global_capabilities_required(CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE)
 def access_role_list(request: HttpRequest) -> HttpResponse:
-    roles = AccessRole.objects.annotate(assignment_count=Count("assignments")).prefetch_related(
-        "capabilities"
-    )
+    roles = AccessRole.objects.annotate(
+        assignment_count=Count("assignments", distinct=True),
+        has_global_assignment=Count("assignments", filter=Q(assignments__unit__isnull=True), distinct=True),
+        scoped_unit_count=Count("assignments__unit", distinct=True),
+    ).prefetch_related("capabilities")
     query = request.GET.get("q", "").strip()
     role_type = request.GET.get("type", "").strip()
     active = request.GET.get("active", "").strip()
@@ -903,6 +934,10 @@ def access_role_detail(request: HttpRequest, code: str) -> HttpResponse:
 def segregation_rule_list(request: HttpRequest) -> HttpResponse:
     roles = list(AccessRole.objects.order_by("name", "code"))
     query = request.GET.get("q", "").strip()
+    selected_role = request.GET.get("role", "").strip()
+    role_names = {role.pk: role.display_name for role in roles}
+    if selected_role not in role_names:
+        selected_role = ""
     active = request.GET.get("active", "").strip()
     if active not in {"", "yes", "no"}:
         active = ""
@@ -918,6 +953,8 @@ def segregation_rule_list(request: HttpRequest) -> HttpResponse:
             | Q(reason__icontains=query)
         )
 
+    if selected_role:
+        rules = rules.filter(Q(role_a_id=selected_role) | Q(role_b_id=selected_role))
     rules = filter_field(
         rules, request.GET, "active", "active", default=active, allowed={"", "yes", "no"}, true_value="yes"
     )
@@ -959,10 +996,12 @@ def segregation_rule_list(request: HttpRequest) -> HttpResponse:
                 [("yes", gettext("Active")), ("no", gettext("Inactive"))],
                 empty_label=gettext("All statuses"),
             ),
+            choice_filter("role", gettext("Role"), selected_role, list(role_names.items())),
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             {"yes": gettext("active rules"), "no": gettext("inactive rules")}.get(active),
+            role_names.get(selected_role),
         ],
     )
     return render(
@@ -1202,8 +1241,23 @@ def role_assignment_edit(request: HttpRequest, pk=None) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, " ".join(exc.messages))
         else:
-            messages.success(request, gettext("Role assigned."))
-            return redirect("management:user-detail", pk=item.user_id)
+            messages.success(
+                request,
+                gettext("%(role)s assigned to %(person)s · %(scope)s.")
+                % {
+                    "role": item.role,
+                    "person": person_label(item.user),
+                    "scope": item.unit or gettext("Global scope (all units)"),
+                },
+            )
+            return redirect(
+                reverse(
+                    "management:user-detail",
+                    args=[item.user_id],
+                    query={"updated": item.pk},
+                    fragment=f"assignment-{item.pk}",
+                )
+            )
     return render(
         request,
         "management/form.html",

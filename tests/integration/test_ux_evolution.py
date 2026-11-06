@@ -95,7 +95,8 @@ def test_completion_preview_uses_server_gates_and_does_not_mutate_task(client, u
     client.force_login(executor)
     page = client.get(reverse("management:task-detail", args=[task.pk]))
     assert page.context["checklist_pending"] == 1
-    assert "Before finishing" in page.text and 'href="#task-checklist"' in page.text
+    assert 'id="task-completion-gate"' in page.text
+    assert f'href="#checklist-{item.pk}"' in page.text and "before finishing" in page.text
     assert_references_resolve(page.text)
     refused = client.post(reverse("management:task-transition", args=[task.pk, "done"]))
     assert refused.status_code == 302

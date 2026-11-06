@@ -55,13 +55,25 @@
   </div>
   <div class="col-span-12 lg:col-span-8">
     <section class="panel h-full">
-      <div class="panel-heading">
+      <div class="panel-heading" id="user-assignments" tabindex="-1">
         <div>
           <h2>{% translate "Assignments" %}</h2>
           <p class="mb-0 text-muted">{% translate "Role, scope and origin of each responsibility." %}</p>
         </div>
         {% if can_create_assignment %}<a href="{% scope_link %}{% url 'management:role-assignment-create' %}?user={{ managed_user.pk }}{% endscope_link %}">{% translate "Add assignment" %}</a>{% endif %}
       </div>
+      {% if assignment_scopes|length > 1 %}
+      <form class="filter-toolbar mb-3" method="get" action="#user-assignments">{% scope_fields %}
+        <div>
+          <label class="ui-label" for="assignment-scope">{% translate "Assignment scope" %}</label>
+          <select class="ui-select" name="assignment_scope" id="assignment-scope">
+            <option value="">{% translate "All scopes" %}</option>
+            {% for value,label in assignment_scopes.items %}<option value="{{ value }}"{% if value == assignment_scope %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="ui-button ui-button-secondary">{% translate "Filter" %}</button>
+      </form>
+      {% endif %}
       {% include "management/_role_assignments_table.html" %}
     </section>
   </div>

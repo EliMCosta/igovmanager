@@ -31,11 +31,13 @@
         {% for item in roles %}
         <tr>
           <td>
-            <a class="record-link" href="{% scope_link %}{% url 'management:access-role-detail' item.code %}{% endscope_link %}"><strong>{{ item.display_name }}</strong></a><br><code>{{ item.code }}</code>
+            <a class="record-link" href="{% scope_link %}{% url 'management:access-role-detail' item.code %}{% endscope_link %}"><strong>{{ item.display_name }}</strong></a><br><small class="text-muted"><code>{{ item.code }}</code></small>
           </td>
           <td class="ui-cell-labelled" data-label="{% translate 'Type' %}">{{ item.protected|yesno:_("Protected Pattern,Customized") }}</td>
-          <td class="ui-cell-numeric" data-label="{% translate 'Permissions' %}">{{ item.capabilities.count }}</td>
-          <td class="ui-cell-numeric" data-label="{% translate 'Assignments' %}">{{ item.assignment_count }}</td>
+          <td class="ui-cell-numeric" data-label="{% translate 'Permissions' %}"><a href="{% scope_link %}{% url 'management:access-role-detail' item.code %}{% endscope_link %}">{% blocktranslate count count=item.capabilities.count %}{{ count }} permission{% plural %}{{ count }} permissions{% endblocktranslate %}</a></td>
+          <td class="ui-cell-numeric" data-label="{% translate 'Assignments' %}">{{ item.assignment_count }}
+            {% if item.assignment_count %}<small class="block text-muted">{% if item.has_global_assignment %}{% translate "Global" %}{% endif %}{% if item.has_global_assignment and item.scoped_unit_count %} · {% endif %}{% if item.scoped_unit_count %}{% blocktranslate count count=item.scoped_unit_count %}{{ count }} unit{% plural %}{{ count }} units{% endblocktranslate %}{% endif %}</small>{% endif %}
+          </td>
           <td class="ui-cell-labelled" data-label="{% translate 'Status' %}">{{ item.active|yesno:_("Active,Inactive") }}</td>
         </tr>
         {% empty %}

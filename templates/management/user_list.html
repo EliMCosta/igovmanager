@@ -53,7 +53,7 @@
       <thead>
         <tr>
           {% sort_header "name" _("User") %}
-          <th>{% translate "Staff position" %}</th>
+          <th>{% translate "Home unit" %}</th>
           <th>{% translate "Origin" %}</th>
           <th>{% translate "Roles" %}</th>
           {% sort_header "status" _("Status") %}
@@ -65,12 +65,12 @@
           <td>
             <a class="record-link" href="{% scope_link %}{% url 'management:user-detail' item.pk %}{% endscope_link %}"><strong>{{ item.get_full_name|default:item.username }}</strong></a><br><span class="text-muted">{{ item.username }} · {{ item.email|default:_("no email") }}</span>
           </td>
-          <td class="ui-cell-labelled" data-label="{% translate 'Staff position' %}">
-            {% if item.position %}{{ item.position.unit.code }} · {{ item.position.career_position.name }}{% if item.position.function %} / {{ item.position.function.name }}{% endif %}{% else %}—{% endif %}
+          <td class="ui-cell-labelled" data-label="{% translate 'Home unit' %}">
+            {% if item.position %}<strong>{{ item.position.unit.code }}</strong><small class="block text-muted">{{ item.position.unit.name }}</small>{% else %}—{% endif %}
           </td>
           <td class="ui-cell-labelled" data-label="{% translate 'Origin' %}">{{ item.identity_metadata.get_source_display|default:_("Local reference") }}</td>
           <td class="ui-cell-labelled" data-label="{% translate 'Roles' %}">
-            {% for assignment in item.role_assignments.all %}<span class="ui-badge ui-tone-light">{{ assignment.role.display_name }} · {{ assignment.unit.code|default:_("Global") }}</span> {% empty %}—{% endfor %}
+            {% with total=item.role_assignments.all|length %}{% if total %}<a href="{% scope_link %}{% url 'management:user-detail' item.pk %}#user-assignments{% endscope_link %}">{% blocktranslate count count=total %}{{ count }} assignment{% plural %}{{ count }} assignments{% endblocktranslate %}</a>{% else %}—{% endif %}{% endwith %}
           </td>
           <td class="ui-cell-labelled" data-label="{% translate 'Status' %}">{{ item.is_active|yesno:_("Active,Inactive") }}</td>
         </tr>

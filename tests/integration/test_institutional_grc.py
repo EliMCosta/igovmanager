@@ -936,16 +936,10 @@ def test_mitigation_finish_is_a_primary_action_with_a_required_note_and_optional
     client.force_login(assignee)
     finish = reverse("management:task-transition", args=[task.pk, "done"])
     detail = client.get(reverse("management:task-detail", args=[task.pk])).text
-    panel = re.search(
-        r'<details class="workflow-action task-action"[^>]*>\s*<summary\b[^>]*>.*?</summary>\s*<form[^>]*'
-        + re.escape(finish),
-        detail,
-        re.S,
-    )
-    # Not moved into "More actions": the note-taking finish stays beside the other primary buttons.
-    assert panel and "data-secondary-action" not in panel[0]
-    assert re.search(r'<textarea[^>]*name="justification"[^>]*required', detail)
-    assert 'name="evidence"' in detail and 'enctype="multipart/form-data"' in detail
+    panel = detail.split('id="task-next-action"', 1)[1].split("</section>", 1)[0]
+    assert finish in panel and "Finish" in panel
+    assert re.search(r'<textarea[^>]*name="justification"[^>]*required', panel)
+    assert 'name="evidence"' in panel and 'enctype="multipart/form-data"' in panel
 
     response = client.post(finish, {"justification": "Failover tested.", "evidence": pdf_upload()})
     assert response.status_code == 302
@@ -2010,12 +2004,12 @@ def test_closed_risk_offers_no_mitigation_or_demand_but_can_be_reopened(grc_case
     edit = reverse("management:risk-edit", args=[risk.pk])
     page = client.get(detail).text
     assert edit in page and "Register as a demand" in page
-    assert "Add mitigation action" in client.get(treatment).text
+    assert 'id="treatment-add-action"' in client.get(treatment).text
     GovernanceRisk.objects.filter(pk=risk.pk).update(status="CLOSED")
     page = client.get(detail).text
     # Editing reopens a risk that re-emerges.
     assert edit in page and "Register as a demand" not in page
-    assert "Add mitigation action" not in client.get(treatment).text
+    assert 'id="treatment-add-action"' not in client.get(treatment).text
 
 
 def test_external_return_is_recorded_by_someone_other_than_the_sender(grc_case, user_factory, client):

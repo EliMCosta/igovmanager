@@ -5,7 +5,7 @@ from tests.settings.acceptance import *  # noqa: F403
 
 TESTBED_MODE = True
 
-# The default catalogue in this stack is fictional; do not attribute it as official SCF content.
+# The fictional demo catalogue has its own notice alongside the official catalogues.
 TEMPLATES = deepcopy(TEMPLATES)  # noqa: F405
 TEMPLATES[0]["DIRS"].insert(0, str(Path(__file__).resolve().parents[1] / "support" / "testbed_templates"))
 LANGUAGE_CODE = "pt-br"

@@ -74417,3 +74417,1243 @@ msgstr "Consultar importaciones históricas del catálogo SCF. Las actualizacion
 
 msgid "Application distribution"
 msgstr "Distribución de la aplicación"
+
+#, python-format
+msgid "Consumption exceeds the maximum quantity. You entered %(requested)s; the available quantity under the limit on %(date)s is %(available)s."
+msgstr "La recepción supera la cantidad máxima. Indicó %(requested)s. La cantidad disponible según el límite del %(date)s es %(available)s."
+
+#, python-format
+msgid "Receipt reversed: %(quantity)s."
+msgstr "Recepción revertida: %(quantity)s."
+
+#, python-format
+msgid "Definitive acceptance recorded: %(quantity)s."
+msgstr "Aceptación definitiva registrada: %(quantity)s."
+
+msgid "Receipt and acceptance"
+msgstr "Recepción y aceptación"
+
+msgid "View history"
+msgstr "Ver historial"
+
+msgid "Confirm lot award"
+msgstr "Confirmar adjudicación del lote"
+
+msgid "Select the contract that will receive this lot."
+msgstr "Seleccione el contrato al que se adjudicará este lote."
+
+#, python-format
+msgid "Lot %(lot)s awarded to contract %(contract)s."
+msgstr "Lote %(lot)s adjudicado al contrato %(contract)s."
+
+msgid "Contract created. The lot still needs to be awarded."
+msgstr "Contrato creado. La adjudicación del lote está pendiente."
+
+msgid "Save and return to lot award"
+msgstr "Guardar y volver a la adjudicación"
+
+msgid "Draft saved. Resolve the pending items before submitting."
+msgstr "Borrador guardado. Resuelva los pendientes antes de enviar."
+
+msgid "You can leave this page and return to the request from Exports."
+msgstr "Puede salir de esta página y volver a la solicitud desde Exportaciones."
+
+msgid "File received. Waiting for validation."
+msgstr "Archivo recibido. En espera de validación."
+
+msgid "Applying the confirmed lines."
+msgstr "Aplicando las filas confirmadas."
+
+msgid "Review before applying"
+msgstr "Revise antes de aplicar"
+
+#, python-format
+msgid "Ready to apply · Valid: %(valid)s · With reservations: %(warnings)s"
+msgstr "Listas para aplicar · Válidas: %(valid)s · Con observaciones: %(warnings)s"
+
+msgid "Review the reservations in the batch lines below."
+msgstr "Revise las observaciones en las filas del lote."
+
+msgid "Withdraw from portal"
+msgstr "Retirar del portal"
+
+msgid "This version will be removed from the public portal and kept in the publication history."
+msgstr "Esta versión se retirará del portal público y se conservará en el historial de publicaciones."
+
+msgid "Withdraw publication"
+msgstr "Retirar publicación"
+
+msgid "Confirm contract closure"
+msgstr "Confirmar cierre del contrato"
+
+msgid "opens in a new tab"
+msgstr "se abre en una pestaña nueva"
+
+msgid "Requested operation"
+msgstr "Operación solicitada"
+
+msgid "Manage users"
+msgstr "Gestionar usuarios"
+
+msgid "Record an expense without a contract"
+msgstr "Registrar un gasto sin contrato"
+
+msgid "Risk closed and residual assessment recorded."
+msgstr "Riesgo cerrado y evaluación residual registrada."
+
+msgid "Treatment returned for adjustments."
+msgstr "Tratamiento devuelto para ajustes."
+
+msgid "Start test instance"
+msgstr "Iniciar instancia de prueba"
+
+msgid "Test instance started."
+msgstr "Instancia de prueba iniciada."
+
+#, python-format
+msgid "Download %(format)s"
+msgstr "Descargar %(format)s"
+
+msgid "Global scope (all units)"
+msgstr "Ámbito global (todas las unidades)"
+
+#, python-format
+msgid "Types available with your current permissions: %(types)s."
+msgstr "Tipos disponibles con sus permisos actuales: %(types)s."
+
+#, python-format
+msgid "Financial entry recorded: %(type)s · %(reference)s."
+msgstr "Registro registrado: %(type)s · %(reference)s."
+
+#, python-format
+msgid "%(role)s assigned to %(person)s · %(scope)s."
+msgstr "%(role)s asignado a %(person)s · %(scope)s."
+
+msgid "Project ready to conclude"
+msgstr "Proyecto listo para concluir"
+
+msgid "The completion requirements are met. After completion the project becomes read-only."
+msgstr "Se cumplen los requisitos de cierre. Después de concluir, el proyecto queda disponible para consulta."
+
+msgid "Related task"
+msgstr "Tarea relacionada"
+
+msgid "Reopen the task for its performers?"
+msgstr "¿Reabrir la tarea para sus ejecutores?"
+
+msgid "Run this step again with the current process data?"
+msgstr "¿Ejecutar de nuevo esta etapa con los datos actuales del proceso?"
+
+msgid "Retry step"
+msgstr "Reintentar etapa"
+
+msgid "Resolve manually"
+msgstr "Resolver manualmente"
+
+msgid "End this process path and keep the resolution note in its history?"
+msgstr "¿Cerrar esta ruta del proceso y guardar la nota de resolución en el historial?"
+
+msgid "Confirm manual resolution"
+msgstr "Confirmar resolución manual"
+
+msgid "Assignment scope"
+msgstr "Ámbito de la asignación"
+
+msgid "Choose the scope"
+msgstr "Elija el ámbito"
+
+msgid "Specific unit"
+msgstr "Unidad específica"
+
+msgid "This role also grants read access to the units below the selected unit."
+msgstr "Este rol también concede acceso de lectura a las unidades subordinadas a la unidad seleccionada."
+
+msgid "Select the unit for this assignment."
+msgstr "Seleccione la unidad de esta asignación."
+
+msgid "Clear the unit before assigning a global role."
+msgstr "Borre la unidad antes de asignar un rol global."
+
+msgid "Review the assignment"
+msgstr "Revise la asignación"
+
+msgid "Choose the person, role and scope to review the assignment."
+msgstr "Elija la persona, el rol y el ámbito para revisar la asignación."
+
+msgid "Existing assignments are checked against the segregation rules before saving."
+msgstr "Las asignaciones existentes se comprueban con las reglas de segregación antes de guardar."
+
+#, python-format
+msgid "Remove the assignment of %(role)s to %(person)s in %(scope)s?"
+msgstr "¿Eliminar la asignación de %(role)s a %(person)s en el ámbito %(scope)s?"
+
+msgid "Review this monitoring record"
+msgstr "Revisar este seguimiento"
+
+msgid "Resubmitted after corrections"
+msgstr "Reenviado después de correcciones"
+
+msgid "Plan deliberations"
+msgstr "Deliberaciones del plan"
+
+#, python-format
+msgid "%(count)s of 2 approvals recorded for this content."
+msgstr "%(count)s de 2 aprobaciones registradas para este contenido."
+
+msgid "Next deliberation"
+msgstr "Próxima deliberación"
+
+msgid "The final approval followed committee appraisal of the same content."
+msgstr "La aprobación final siguió a la evaluación del mismo contenido por el comité."
+
+msgid "Recorded deliberations"
+msgstr "Deliberaciones registradas"
+
+msgid "Same role"
+msgstr "Mismo rol"
+
+msgid "Incompatible roles"
+msgstr "Roles incompatibles"
+
+msgid "No active incompatibility"
+msgstr "Sin incompatibilidad activa"
+
+msgid "Open the incompatibility matrix"
+msgstr "Abrir la matriz de incompatibilidades"
+
+msgid "Effect on the authorized amount"
+msgstr "Efecto sobre el importe autorizado"
+
+msgid "Increase the authorized amount"
+msgstr "Aumentar el importe autorizado"
+
+msgid "Reduce the authorized amount"
+msgstr "Reducir el importe autorizado"
+
+msgid "Move credit to the receiving appropriation"
+msgstr "Transferir crédito a la dotación de destino"
+
+msgid "Record budget movement"
+msgstr "Registrar movimiento de crédito"
+
+msgid "Open continuity review"
+msgstr "Abrir revisión de continuidad"
+
+msgid "Continuity review"
+msgstr "Revisión de continuidad"
+
+msgid "Plan lifecycle"
+msgstr "Vigencia del plan"
+
+msgid "Retiring takes the plan out of force and preserves its history."
+msgstr "La retirada finaliza la vigencia del plan y conserva su historial."
+
+msgid "Contract closure record"
+msgstr "Registro de cierre del contrato"
+
+msgid "Review public changes"
+msgstr "Revisar los cambios públicos"
+
+msgid "Prepare submission"
+msgstr "Preparar el envío"
+
+msgid "Returned for changes"
+msgstr "Devuelta para ajustes"
+
+msgid "Correct the returned draft"
+msgstr "Corregir el borrador devuelto"
+
+msgid "Ask the source team to update the record if needed."
+msgstr "Si hace falta, pida al equipo responsable que actualice el registro de origen."
+
+msgid "Check the public preview for the requested corrections."
+msgstr "Compruebe en la vista previa pública que se hayan aplicado los ajustes solicitados."
+
+msgid "Resubmit the draft"
+msgstr "Reenviar el borrador"
+
+msgid "Publication review"
+msgstr "Revisión de la publicación"
+
+msgid "Approval publishes this editorial version on the public portal."
+msgstr "La aprobación publica esta versión editorial en el portal público."
+
+msgid "Publish this editorial version on the public portal?"
+msgstr "¿Publicar esta versión editorial en el portal público?"
+
+msgid "Send draft for review"
+msgstr "Enviar el borrador a revisión"
+
+msgid "Confirm draft submission"
+msgstr "Confirmar el envío del borrador"
+
+msgid "Draft refreshed. Check the public preview before resubmitting."
+msgstr "Borrador actualizado. Compruebe la vista previa pública antes de reenviarlo."
+
+msgid "Remove assignment"
+msgstr "Retirar asignación"
+
+msgid "Partial selection"
+msgstr "Selección parcial"
+
+msgid "Changes to module availability"
+msgstr "Cambios en la disponibilidad de los módulos"
+
+msgid "%(enabled)s enabled, %(disabled)s disabled"
+msgstr "%(enabled)s habilitados, %(disabled)s deshabilitados"
+
+msgid "View affected menus, screens and APIs"
+msgstr "Ver menús, pantallas y API afectados"
+
+msgid "Apply module changes to all users?"
+msgstr "¿Aplicar los cambios de los módulos a todos los usuarios?"
+
+msgid "Disabled modules and their submenus disappear from navigation. Their screens, actions and APIs are blocked for everyone, including administrators. Existing data is preserved."
+msgstr "Los módulos deshabilitados y sus submenús desaparecen de la navegación. Sus pantallas, acciones y API se bloquean para todos, incluso administradores. Los datos existentes se conservan."
+
+msgid "Apply module changes"
+msgstr "Aplicar cambios de los módulos"
+
+msgid "Active baseline"
+msgstr "Línea base activa"
+
+msgid "The activated control composition is fixed. Scheduling changes only the assessment due dates."
+msgstr "La composición de controles de la línea base activa es fija. La programación solo cambia los vencimientos de las evaluaciones."
+
+msgid "Choose domains"
+msgstr "Seleccionar dominios"
+
+msgid "Assessment domains"
+msgstr "Dominios de la evaluación"
+
+msgid "With no domains selected, the schedule includes all domains."
+msgstr "Con la selección vacía, la programación incluye todos los dominios."
+
+msgid "Controls in this schedule: %(count)s"
+msgstr "Controles en esta programación: %(count)s"
+
+msgid "Record implementation evidence"
+msgstr "Registrar evidencia de la implementación"
+
+msgid "After carrying out the decision, attach its evidence address to mark the implementation complete."
+msgstr "Después de ejecutar la decisión, indique la dirección de la evidencia para completar la implementación."
+
+msgid "Cancellation closes the decision and records its reason in the history."
+msgstr "La cancelación cierra la decisión y registra el motivo en el historial."
+
+msgid "Other options for this decision"
+msgstr "Otras opciones de esta decisión"
+
+msgid "Planning coverage for completion"
+msgstr "Cobertura de planificación para la finalización"
+
+msgid "Completion waits for authorized planning coverage."
+msgstr "La finalización espera cobertura de planificación autorizada."
+
+msgid "Execution is blocked"
+msgstr "Ejecución bloqueada"
+
+msgid "Planning coverage pending"
+msgstr "Cobertura de planificación pendiente"
+
+msgid "Review executor configuration"
+msgstr "Revisar la configuración del ejecutor"
+
+msgid "Execution window"
+msgstr "Ventana de ejecución"
+
+msgid "Edit stage"
+msgstr "Editar etapa"
+
+msgid "Conclude step of %(process)s"
+msgstr "Completar etapa de %(process)s"
+
+msgid "Conclude process step"
+msgstr "Completar etapa del proceso"
+
+msgid "The note and evidence stay with this step. After confirmation, the process continues in the background and prepares the next work when applicable."
+msgstr "La nota y la evidencia quedan vinculadas a la etapa. Tras la confirmación, el proceso continúa en segundo plano y prepara el siguiente trabajo cuando corresponda."
+
+msgid "Confirm step completion"
+msgstr "Confirmar finalización de la etapa"
+
+msgid "This return predates the comparison. Review the updated report and the return reason below."
+msgstr "Esta devolución es anterior al registro de la comparación. Consulte el informe actualizado y el motivo de la devolución a continuación."
+
+msgid "At return"
+msgstr "Al devolver"
+
+msgid "Resubmitted"
+msgstr "Al reenviar"
+
+msgid "No monitoring fields changed since the return."
+msgstr "Ningún campo del seguimiento cambió desde la devolución."
+
+msgid "Treatment prerequisites"
+msgstr "Requisitos previos del tratamiento"
+
+msgid "Planning link"
+msgstr "Vínculo de planificación"
+
+msgid "Link created"
+msgstr "Vínculo creado"
+
+msgid "Review planning links"
+msgstr "Revisar vínculos de planificación"
+
+msgid "Plan revision approval"
+msgstr "Aprobación de la revisión del plan"
+
+msgid "View linked revisions"
+msgstr "Ver revisiones vinculadas"
+
+msgid "Authorization to execute"
+msgstr "Autorización para ejecutar"
+
+msgid "External decision"
+msgstr "Decisión externa"
+
+msgid "Review external referral"
+msgstr "Revisar el envío externo"
+
+msgid "Current external referral"
+msgstr "Envío externo actual"
+
+msgid "An external decision is not required."
+msgstr "La decisión externa es opcional."
+
+msgid "Entry stage"
+msgstr "Etapa del registro"
+
+msgid "Choose the entry type"
+msgstr "Seleccione el tipo de registro"
+
+msgid "Review settlement"
+msgstr "Revisar liquidación"
+
+msgid "Review payment"
+msgstr "Revisar pago"
+
+msgid "Recording recognizes the obligation and reduces the amount still to settle."
+msgstr "El registro reconoce la obligación y reduce el saldo pendiente de liquidar."
+
+msgid "Recording increases the amount paid and reduces the recognized amount still unpaid."
+msgstr "El registro aumenta el importe pagado y reduce el saldo reconocido pendiente de pago."
+
+msgid "Review before recording"
+msgstr "Revisar antes de registrar"
+
+msgid "Available to settle"
+msgstr "Saldo por liquidar"
+
+msgid "Available to pay"
+msgstr "Saldo por pagar"
+
+msgid "Balance after recording"
+msgstr "Saldo después del registro"
+
+msgid "Commitments in this scope"
+msgstr "Compromisos en este ámbito"
+
+msgid "Recognized obligations in this scope"
+msgstr "Liquidaciones en este ámbito"
+
+msgid "More entries are available in the ledger."
+msgstr "Consulte los demás registros en el libro mayor."
+
+msgid "Record settlement"
+msgstr "Registrar liquidación"
+
+msgid "Edit entry"
+msgstr "Editar registro"
+
+msgid "Need items"
+msgstr "Ítems de la necesidad"
+
+msgid "Planning action items"
+msgstr "Ítems de la acción del plan"
+
+msgid "Item status"
+msgstr "Estado del ítem"
+
+msgid "Status and origin"
+msgstr "Estado y origen"
+
+msgid "Source planning item"
+msgstr "Ítem planificado de origen"
+
+msgid "Source need item"
+msgstr "Ítem de la necesidad de origen"
+
+msgid "View item"
+msgstr "Abrir ítem"
+
+msgid "View item %(item)s"
+msgstr "Abrir ítem %(item)s"
+
+msgid "Awarded contract"
+msgstr "Contrato adjudicado"
+
+msgid "Lot status"
+msgstr "Estado del lote"
+
+msgid "Procurement origin"
+msgstr "Origen de la contratación"
+
+msgid "The contract subject, unit, year and available source document are prefilled. Saving returns to the award when the new contract is eligible."
+msgstr "El objeto, la unidad, el ejercicio y el documento de origen disponible ya están completados. Al guardar un contrato elegible, volverá a la adjudicación."
+
+msgid "Lot {lot} awarded to contract {contract}."
+msgstr "Lote {lot} adjudicado al contrato {contract}."
+
+msgid "Reference documents"
+msgstr "Documentos de referencia"
+
+msgid "Procurement workflow history"
+msgstr "Historial del flujo de contratación"
+
+msgid "The award links the lot to the contract. The procurement workflow shows the internal steps and their history."
+msgstr "La adjudicación vincula el lote al contrato. El flujo de contratación registra las etapas internas y su historial."
+
+msgid "Monitoring record returned for correction"
+msgstr "Seguimiento devuelto para corrección"
+
+msgid "Latest monitoring approval"
+msgstr "Último seguimiento aprobado"
+
+msgid "View approved monitoring record"
+msgstr "Abrir seguimiento aprobado"
+
+msgid "Term and responsibilities"
+msgstr "Vigencia y responsables"
+
+msgid "Latest effective addendum"
+msgstr "Última adenda vigente"
+
+msgid "Original instrument recorded."
+msgstr "Instrumento original registrado."
+
+msgid "This notice identifies missing coverage. You can save the draft and review the measurements before submitting."
+msgstr "Hay indicadores sin cobertura. Puede guardar el borrador y revisar las mediciones antes de enviarlo."
+
+msgid "Save corrections"
+msgstr "Guardar correcciones"
+
+msgid "Appropriation created."
+msgstr "Dotación creada."
+
+msgid "Supplement recorded."
+msgstr "Suplementación registrada."
+
+msgid "Budget movement recorded."
+msgstr "Movimiento presupuestario registrado."
+
+msgid "Commitment recorded."
+msgstr "Compromiso registrado."
+
+msgid "Settlement recorded."
+msgstr "Liquidación registrada."
+
+msgid "Payment recorded."
+msgstr "Pago registrado."
+
+msgid "Financial entry recorded."
+msgstr "Registro financiero registrado."
+
+msgid "Selected financial entry"
+msgstr "Registro financiero seleccionado"
+
+msgid "Record commitment"
+msgstr "Registrar compromiso"
+
+msgid "View appropriation entries"
+msgstr "Ver registros de la dotación"
+
+msgid "Back to appropriation"
+msgstr "Volver a la dotación"
+
+msgid "Authorized minus committed"
+msgstr "Autorizado menos comprometido"
+
+msgid "Credit composition and planning"
+msgstr "Composición del crédito y planificación"
+
+msgid "Expense identification"
+msgstr "Identificación del gasto"
+
+msgid "Budget classification"
+msgstr "Clasificación presupuestaria"
+
+msgid "Amount and dates"
+msgstr "Importe y fechas"
+
+msgid "Amount in the configured currency, for example %(example)s."
+msgstr "Importe en la moneda configurada, por ejemplo %(example)s."
+
+msgid "Execution summary"
+msgstr "Resumen de la ejecución"
+
+msgid "Last activity"
+msgstr "Última actividad"
+
+msgid "Human steps and performers"
+msgstr "Etapas humanas y responsables"
+
+msgid "Technical execution details"
+msgstr "Detalles técnicos de la ejecución"
+
+msgid "Open instance"
+msgstr "Abrir instancia"
+
+msgid "Carry out the step named above and record its result to continue the process."
+msgstr "Realice la etapa indicada y registre su resultado para continuar el proceso."
+
+msgid "Awaiting editorial review"
+msgstr "En espera de revisión editorial"
+
+msgid "Draft under review · public version %(revision)s"
+msgstr "Borrador en revisión · versión pública %(revision)s"
+
+msgid "First editorial draft under review"
+msgstr "Primer borrador editorial en revisión"
+
+msgid "You can consult the submitted draft and follow the review here."
+msgstr "Puede consultar el borrador enviado y seguir la revisión aquí."
+
+msgid "Organizational page saved. <a href=\"{}\">Back to the returned publication</a> to update its draft."
+msgstr "Página institucional guardada. <a href=\"{}\">Volver a la publicación devuelta</a> para actualizar el borrador."
+
+msgid "Just updated"
+msgstr "Recién actualizado"
+
+msgid "Completed steps"
+msgstr "Etapas completadas"
+
+msgid "Show request ID"
+msgstr "Ver ID de la solicitud"
+
+msgid "Top-level units"
+msgstr "Unidades de nivel superior"
+
+msgid "Edit %(code)s"
+msgstr "Editar %(code)s"
+
+msgid "All scopes"
+msgstr "Todos los ámbitos"
+
+msgid "You can consult this contract"
+msgstr "Puede consultar este contrato"
+
+msgid "Sort by name"
+msgstr "Ordenar por nombre"
+
+msgid "A to Z"
+msgstr "A a Z"
+
+msgid "Z to A"
+msgstr "Z a A"
+
+msgid "Availability and how to request"
+msgstr "Disponibilidad y cómo solicitar"
+
+msgid "No ICT plans have been published yet."
+msgstr "Aún no se han publicado planes de TIC."
+
+msgid "Browse guiding documents"
+msgstr "Consultar documentos orientadores"
+
+msgid "View timeline"
+msgstr "Ver cronología"
+
+msgid "Work started."
+msgstr "Trabajo iniciado."
+
+msgid "Checklist item added: %(title)s"
+msgstr "Criterio añadido: %(title)s"
+
+msgid "Checklist completed"
+msgstr "Lista de verificación completada"
+
+msgid "Review the completion checklist"
+msgstr "Consultar criterios de finalización"
+
+msgid "Validate CSV"
+msgstr "Validar CSV"
+
+msgid "Select a CSV file to validate."
+msgstr "Seleccione un archivo CSV para validar."
+
+msgid "Waiting for validation"
+msgstr "En espera de validación"
+
+msgid "Review validation before applying"
+msgstr "Revisar la validación antes de aplicar"
+
+msgid "Applying validated rows"
+msgstr "Aplicando filas validadas"
+
+msgid "Consult application results"
+msgstr "Consultar el resultado de la aplicación"
+
+msgid "Open the validation or application errors"
+msgstr "Abrir errores de validación o aplicación"
+
+msgid "%(count)s assignment"
+msgid_plural "%(count)s assignments"
+msgstr[0] "%(count)s asignación"
+msgstr[1] "%(count)s asignaciones"
+
+msgid "%(count)s permission"
+msgid_plural "%(count)s permissions"
+msgstr[0] "%(count)s permiso"
+msgstr[1] "%(count)s permisos"
+
+msgid "%(count)s unit"
+msgid_plural "%(count)s units"
+msgstr[0] "%(count)s unidad"
+msgstr[1] "%(count)s unidades"
+
+msgid "Now"
+msgstr "Ahora"
+
+msgid "Manual start"
+msgstr "Inicio manual"
+
+msgid "Plan revisions"
+msgstr "Revisiones de los planes"
+
+msgid "No unit assigned"
+msgstr "Unidad sin asignar"
+
+msgid "No drafting team members."
+msgstr "No hay integrantes del equipo de elaboración."
+
+msgid "This approved revision has no monitoring periods yet."
+msgstr "Esta revisión aprobada aún no tiene períodos de seguimiento."
+
+msgid "Monitoring for this revision begins after final approval."
+msgstr "El seguimiento de esta revisión comienza tras la aprobación final."
+
+msgid "Open monitoring of the revision in force"
+msgstr "Abrir seguimiento de la revisión vigente"
+
+msgid "Revision approved"
+msgstr "Revisión aprobada"
+
+msgid "Next delivery"
+msgstr "Próxima entrega"
+
+msgid "Open schedule"
+msgstr "Abrir cronograma"
+
+msgid "Current sprint"
+msgstr "Sprint actual"
+
+msgid "No sprint in progress."
+msgstr "No hay sprints en curso."
+
+msgid "Open backlog"
+msgstr "Abrir backlog"
+
+msgid "Planned sprints"
+msgstr "Sprints planificados"
+
+msgid "Closed sprints"
+msgstr "Sprints cerrados"
+
+msgid "Velocity history"
+msgstr "Historial de velocidad"
+
+msgid "Go to status"
+msgstr "Ir a estado"
+
+msgid "Select status"
+msgstr "Seleccione el estado"
+
+msgid "Move to"
+msgstr "Mover a"
+
+msgid "%(task)s moved to %(status)s."
+msgstr "%(task)s se movió a %(status)s."
+
+msgid "Project completed"
+msgstr "Proyecto completado"
+
+msgid "Project completed."
+msgstr "Proyecto completado."
+
+msgid "%(count)s blocked item in your scope"
+msgid_plural "%(count)s blocked items in your scope"
+msgstr[0] "%(count)s ítem bloqueado en su ámbito"
+msgstr[1] "%(count)s ítems bloqueados en su ámbito"
+
+msgid "%(count)s late task in your scope"
+msgid_plural "%(count)s late tasks in your scope"
+msgstr[0] "%(count)s tarea atrasada en su ámbito"
+msgstr[1] "%(count)s tareas atrasadas en su ámbito"
+
+msgid "This description appears in the service record and can be used in its public version after editorial approval."
+msgstr "La descripción aparece en la ficha del servicio y puede usarse en la versión pública tras la aprobación editorial."
+
+msgid "Back to service"
+msgstr "Volver al servicio"
+
+msgid "Service at a glance"
+msgstr "Resumen del servicio"
+
+msgid "Open service topology"
+msgstr "Abrir topología del servicio"
+
+msgid "Direction: consumer to dependency"
+msgstr "Dirección de la dependencia: del consumidor al recurso"
+
+msgid "Fit graph"
+msgstr "Ajustar grafo a la pantalla"
+
+msgid "Dependency list"
+msgstr "Lista de dependencias"
+
+msgid "Dependency presentation"
+msgstr "Presentación de dependencias"
+
+msgid "Topology view"
+msgstr "Vista de topología"
+
+msgid "%(consumer)s depends on %(dependency)s"
+msgstr "%(consumer)s depende de %(dependency)s"
+
+msgid "Warnings before application"
+msgstr "Avisos previos a la aplicación"
+
+msgid "Assign contract manager"
+msgstr "Designar gestor del contrato"
+
+msgid "Validation notes"
+msgstr "Observaciones de la validación"
+
+msgid "%(average)s story points per closed sprint, from %(start)s to %(end)s."
+msgstr "%(average)s puntos de historia por sprint cerrado, del %(start)s al %(end)s."
+
+msgid "%(completed)s of %(committed)s story points completed"
+msgstr "%(completed)s de %(committed)s puntos de historia completados"
+
+msgid "%s of %s fields filled"
+msgstr "%s de %s campos completados"
+
+msgid "A reviewer with access to this contract is required before submission."
+msgstr "Seleccione un revisor con acceso al contrato antes de enviar."
+
+msgid "Actions and linked work"
+msgstr "Acciones y trabajos vinculados"
+
+msgid "Active indicators without an approved measurement in this period:"
+msgstr "Indicadores activos sin medición aprobada en este período:"
+
+msgid "Add completion criterion"
+msgstr "Añadir criterio de finalización"
+
+msgid "All entries in one list"
+msgstr "Todos los registros en una lista"
+
+msgid "An eligible reviewer is required to submit this plan."
+msgstr "Se requiere un revisor elegible para enviar el plan."
+
+msgid "Appraisal record"
+msgstr "Registro del dictamen"
+
+msgid "Appropriation balance available for commitments"
+msgstr "Saldo de la dotación disponible para compromisos"
+
+msgid "Approval and execution"
+msgstr "Aprobación y ejecución"
+
+msgid "Approved execution"
+msgstr "Ejecución aprobada"
+
+msgid "Approved execution will appear after the first monitoring period is approved."
+msgstr "La ejecución aprobada aparecerá tras la aprobación del primer período de seguimiento."
+
+msgid "Approved plan navigation"
+msgstr "Navegación del plan aprobado"
+
+msgid "Assessment deadline"
+msgstr "Plazo de la evaluación"
+
+msgid "Attached"
+msgstr "Adjunta"
+
+msgid "Available second-line reviewers"
+msgstr "Revisores disponibles de segunda línea"
+
+msgid "Awaiting second-line review"
+msgstr "En espera de revisión de segunda línea"
+
+msgid "Backlog order reflects priority. Use the move controls to reorder items."
+msgstr "El orden del backlog indica la prioridad. Use los controles de movimiento para reordenar los elementos."
+
+msgid "Budget forecast"
+msgstr "Previsión presupuestaria"
+
+msgid "Budget forecast and execution"
+msgstr "Previsión y ejecución presupuestaria"
+
+msgid "Change in authorized credit"
+msgstr "Variación del crédito autorizado"
+
+msgid "Changed in the saved draft"
+msgstr "Modificado en el borrador guardado"
+
+msgid "Changes since return"
+msgstr "Cambios desde la devolución"
+
+msgid "Check project dependencies"
+msgstr "Consultar dependencias del proyecto"
+
+msgid "Checklist item added"
+msgstr "Criterio de finalización añadido"
+
+msgid "Combine statuses"
+msgstr "Combinar estados"
+
+msgid "Complete task"
+msgstr "Completar tarea"
+
+msgid "Confirm closure"
+msgstr "Confirmar cierre"
+
+msgid "Confirm resubmission"
+msgstr "Confirmar reenvío"
+
+msgid "Confirm submission"
+msgstr "Confirmar envío"
+
+msgid "Contract list"
+msgstr "Lista de contratos"
+
+msgid "Detailed contract report"
+msgstr "Informe detallado de contratos"
+
+msgid "Detailed resource statements"
+msgstr "Informes detallados de recursos"
+
+msgid "Diagnostic evidence"
+msgstr "Evidencias del diagnóstico"
+
+msgid "Draft management"
+msgstr "Gestionar borrador"
+
+msgid "Draft revision"
+msgstr "Revisión en borrador"
+
+msgid "Drag a card or use “Move to” to change its column."
+msgstr "Arrastre la tarjeta o use «Mover a» para cambiar de columna."
+
+msgid "Edited in this form"
+msgstr "Modificado en este formulario"
+
+msgid "Ends"
+msgstr "Finaliza"
+
+msgid "Enter the reference number or a web address for the supporting document."
+msgstr "Indique el número de referencia o la dirección del comprobante."
+
+msgid "Evidence source"
+msgstr "Origen de la evidencia"
+
+msgid "First submission of this continuity plan."
+msgstr "Primer envío de este plan de continuidad."
+
+msgid "Follow-up guidance"
+msgstr "Orientación de seguimiento"
+
+msgid "Full report (PDF)"
+msgstr "Informe completo (PDF)"
+
+msgid "Graph"
+msgstr "Grafo"
+
+msgid "Group by case reference"
+msgstr "Agrupar por referencia del proceso"
+
+msgid "Highlighted above"
+msgstr "Destacado arriba"
+
+msgid "Identified needs"
+msgstr "Necesidades identificadas"
+
+msgid "Instance"
+msgstr "Instancia"
+
+msgid "Interactive report (HTML)"
+msgstr "Informe interactivo (HTML)"
+
+msgid "Items pending submission"
+msgstr "Elementos pendientes para el envío"
+
+msgid "Items without an estimate"
+msgstr "Elementos sin estimación"
+
+msgid "Keep editing"
+msgstr "Seguir editando"
+
+msgid "Last approved period"
+msgstr "Último período aprobado"
+
+msgid "Last approved result"
+msgstr "Último resultado aprobado"
+
+msgid "Model editing"
+msgstr "Edición del modelo"
+
+msgid "Monitoring draft"
+msgstr "Borrador del seguimiento"
+
+msgid "Navigate schedule"
+msgstr "Navegar por el cronograma"
+
+msgid "Next occurrence"
+msgstr "Próxima ocurrencia"
+
+msgid "Next open deadline"
+msgstr "Próximo vencimiento abierto"
+
+msgid "No expiry"
+msgstr "Sin vencimiento"
+
+msgid "No follow-up comment yet."
+msgstr "Aún no hay comentarios de seguimiento."
+
+msgid "No open obligation has a deadline."
+msgstr "Ninguna obligación abierta tiene plazo definido."
+
+msgid "No saved change"
+msgstr "Sin cambios guardados"
+
+msgid "No scheduled delivery in your scope."
+msgstr "No hay entregas programadas en su alcance."
+
+msgid "No stage scheduled."
+msgstr "Ninguna etapa programada."
+
+msgid "Open budget statement"
+msgstr "Abrir estado presupuestario"
+
+msgid "Open comment history"
+msgstr "Abrir historial de comentarios"
+
+msgid "Open saved action"
+msgstr "Abrir acción guardada"
+
+msgid "Open sprints"
+msgstr "Abrir sprints"
+
+msgid "Open task board"
+msgstr "Abrir tablero de tareas"
+
+msgid "Other submission actions"
+msgstr "Otras acciones de envío"
+
+msgid "Period summary"
+msgstr "Resumen del período"
+
+msgid "Plan a stage"
+msgstr "Planificar una etapa"
+
+msgid "Plan identification"
+msgstr "Identificación del plan"
+
+msgid "Plan section"
+msgstr "Sección del plan"
+
+msgid "Prerequisites pending"
+msgstr "Requisitos pendientes"
+
+msgid "Provide the selected evidence source."
+msgstr "Indique el origen de evidencia seleccionado."
+
+msgid "Readiness for submission"
+msgstr "Preparación para el envío"
+
+msgid "Ready for approval"
+msgstr "Listo para aprobación"
+
+msgid "Reason for starting"
+msgstr "Motivo para iniciar"
+
+msgid "Recent occurrences"
+msgstr "Ocurrencias recientes"
+
+msgid "Recorded result"
+msgstr "Resultado registrado"
+
+msgid "Recorded updates"
+msgstr "Actualizaciones registradas"
+
+msgid "Register mitigation action"
+msgstr "Registrar acción de mitigación"
+
+msgid "Release owner"
+msgstr "Responsable del despliegue"
+
+msgid "Remarks"
+msgstr "Observaciones"
+
+msgid "Required at start"
+msgstr "Obligatorio al iniciar"
+
+msgid "Required updates pending"
+msgstr "Actualizaciones obligatorias pendientes"
+
+msgid "Resolve prerequisites for approval"
+msgstr "Resolver impedimentos de aprobación"
+
+msgid "Result to record"
+msgstr "Resultado a registrar"
+
+msgid "Results view"
+msgstr "Vista de resultados"
+
+msgid "Review before saving"
+msgstr "Revisar antes de guardar"
+
+msgid "Review changes before resubmitting"
+msgstr "Revisar cambios antes de reenviar"
+
+msgid "Review the completion requirements"
+msgstr "Revisar los requisitos de finalización"
+
+msgid "Revision approved on"
+msgstr "Revisión aprobada el"
+
+msgid "Saved action"
+msgstr "Acción guardada"
+
+msgid "Scheduled date"
+msgstr "Fecha prevista"
+
+msgid "Section to correct"
+msgstr "Sección a corregir"
+
+msgid "See available start triggers"
+msgstr "Ver disparadores de inicio disponibles"
+
+msgid "See pending updates"
+msgstr "Ver actualizaciones pendientes"
+
+msgid "See totals for these results"
+msgstr "Ver totales de estos resultados"
+
+msgid "Select a valid assessment section."
+msgstr "Seleccione una sección válida de la evaluación."
+
+msgid "Service relationships"
+msgstr "Relaciones del servicio"
+
+msgid "Several sections"
+msgstr "Varias secciones"
+
+msgid "Show all pending updates"
+msgstr "Mostrar todas las actualizaciones pendientes"
+
+msgid "Spreadsheet report (XLSX)"
+msgstr "Informe en hoja de cálculo (XLSX)"
+
+msgid "Sprint progress"
+msgstr "Avance del sprint"
+
+msgid "Start work"
+msgstr "Iniciar trabajo"
+
+msgid "Submission destination"
+msgstr "Destinatario del envío"
+
+msgid "Submission reference"
+msgstr "Referencia del envío"
+
+msgid "Submitted version"
+msgstr "Versión enviada"
+
+msgid "Supporting document"
+msgstr "Comprobante"
+
+msgid "The approved revision changed. Review the plan before scheduling the exercise."
+msgstr "La revisión aprobada cambió. Revise el plan antes de programar el ejercicio."
+
+msgid "The project workflow allows completion from the current status. The result will appear in the task timeline."
+msgstr "El flujo del proyecto permite completar la tarea desde el estado actual. El resultado aparecerá en el historial de la tarea."
+
+msgid "This return has no saved comparison. Review the guidance before submitting."
+msgstr "Esta devolución no tiene una comparación guardada. Revise la orientación antes de enviar."
+
+msgid "Version saved on"
+msgstr "Versión guardada el"
+
+msgid "View financial entries"
+msgstr "Ver registros financieros"
+
+msgid "View needs"
+msgstr "Ver necesidades"
+
+msgid "View obligations"
+msgstr "Ver obligaciones"
+
+msgid "Without a case reference"
+msgstr "Sin referencia del proceso"
+
+msgid "story points"
+msgstr "puntos de historia"
+
+msgid "%(count)s awaiting generation"
+msgid_plural "%(count)s awaiting generation"
+msgstr[0] "%(count)s pendiente de generación"
+msgstr[1] "%(count)s pendientes de generación"
+
+msgid "%(count)s contract to export"
+msgid_plural "%(count)s contracts to export"
+msgstr[0] "%(count)s contrato para exportar"
+msgstr[1] "%(count)s contratos para exportar"
+
+msgid "%(count)s overdue obligation"
+msgid_plural "%(count)s overdue obligations"
+msgstr[0] "%(count)s obligación vencida"
+msgstr[1] "%(count)s obligaciones vencidas"
+
+msgid "Complete %(pending)s pending checklist item before finishing."
+msgid_plural "Complete %(pending)s pending checklist items before finishing."
+msgstr[0] "Resuelva %(pending)s elemento pendiente de la lista antes de finalizar."
+msgstr[1] "Resuelva %(pending)s elementos pendientes de la lista antes de finalizar."
+
+msgid "%s required field missing"
+msgid_plural "%s required fields missing"
+msgstr[0] "Falta %s campo obligatorio"
+msgstr[1] "Faltan %s campos obligatorios"
+
+msgid "Other pending monitoring records"
+msgstr "Otros registros de seguimiento pendientes"
+
+msgid "Finish to start"
+msgstr "Fin a inicio"
+
+msgid "Start to start"
+msgstr "Inicio a inicio"
+
+msgid "Finish to finish"
+msgstr "Fin a fin"
+
+msgid "Start to finish"
+msgstr "Inicio a fin"
+
+msgid "Measurements and analysis"
+msgstr "Mediciones y análisis"
+
+msgid "Values and recommendation"
+msgstr "Importes y recomendación"
+
+msgid "Prepare live run"
+msgstr "Preparar ejecución real"
+
+msgid "Prepare test run"
+msgstr "Preparar ejecución de prueba"
+
+msgid "The process deployment changed. Review the current version before starting."
+msgstr "Cambió el despliegue del proceso. Revise la versión actual antes de iniciar."

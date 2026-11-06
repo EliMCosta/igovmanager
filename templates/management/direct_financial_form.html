@@ -1,0 +1,16 @@
+{% extends "management/form.html" %}
+{% load i18n static %}
+{% block form_heading_context %}
+  <span hidden data-direct-balance-label="{% translate "Appropriation balance available for commitments" %}"></span>
+  <p><strong>{% translate "Entry stage" %}</strong> · <span data-direct-stage role="status"
+    data-placeholder="{% translate 'Choose the entry type' %}">{% translate "Choose the entry type" %}</span></p>
+{% endblock %}
+{% block form_submit_context %}
+  <p class="w-full mb-0 text-sm" data-direct-summary hidden></p>
+{% endblock %}
+{% block form_submit_attributes %} name="financial_stage" value="review"{% endblock %}
+{% block form_submit_text %}
+  <span data-direct-submit data-save="{% translate 'Save' %}" data-settlement="{% translate 'Review settlement' %}"
+    data-payment="{% translate 'Review payment' %}" data-commitment="{% translate 'Record commitment' %}">{% translate "Continue" %}</span>
+{% endblock %}
+{% block scripts %}{{ block.super }}<script src="{% static 'js/direct-financial-form.js' %}" defer></script>{% endblock %}

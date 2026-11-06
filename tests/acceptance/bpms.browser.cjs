@@ -185,9 +185,13 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await section.getByText('What this process will do', { exact: true }).click();
       await expect(section.getByRole('table', { name: 'What this process will do' })).toContainText('Approve request');
       await section.screenshot({ path: `${data.artifacts}/process-run-summary.png` });
-      // The header button opens the start page: a reference, a test run and the start form's fields.
-      await page.locator('.page-header-actions').getByRole('link', { name: 'Start instance', exact: true }).click();
+      // The execution panel opens the start page for the deployment in force.
+      const startPanel = page.getByRole('region', { name: 'Process execution', exact: true });
+      await startPanel.getByRole('link', { name: 'Start instance', exact: true }).click();
       await expect(page.locator('h1')).toHaveText('Start instance');
+      await page.getByRole('link', { name: 'Prepare test run', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Start test instance', exact: true })).toBeVisible();
+      await page.getByRole('link', { name: 'Prepare live run', exact: true }).click();
       await page.getByLabel('Reference (optional)').fill('ACC-1');
       await page.getByLabel('Amount').fill('1200');
       await check();
@@ -205,12 +209,13 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(page.getByText('Custom fields saved.')).toBeVisible();
       const start = page.getByRole('button', { name: 'Start/resume', exact: true });
       if (await start.isVisible()) await Promise.all([page.waitForNavigation(), start.click()]);
-      if (await page.locator('#task-completion-note').count()) {
-        await page.locator('details:has(#task-completion-note) > summary').click();
+      if (await page.locator('#process-step-completion').count()) {
+        await page.locator('#process-step-completion > summary').click();
         await page.locator('#task-completion-note').fill('Request approved after reviewing its fields.');
-        await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Confirm finish', exact: true }).click()]);
+        await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Confirm step completion', exact: true }).click()]);
       } else {
-        await Promise.all([page.waitForNavigation(), page.getByRole('button', {name:'Finish',exact:true}).click()]);
+        await page.locator('#task-next-action summary').filter({ hasText: 'Complete task' }).click();
+        await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Confirm completion', exact: true }).click()]);
       }
       await expect(page.locator('.detail-header-meta .ui-badge').first()).toHaveText('Completed');
     } else if (data.step === 'incident') {

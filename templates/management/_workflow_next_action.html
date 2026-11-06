@@ -13,10 +13,11 @@
     {% endif %}
     {% if attention_item %}
     <p class="mb-0">{{ attention_item.period_start|date:"SHORT_DATE_FORMAT" }}–{{ attention_item.period_end|date:"SHORT_DATE_FORMAT" }}</p>
+    {% if attention_item.state == "DRAFT" %}<p class="mb-0">{% translate "Version saved on" %} {{ attention_item.updated_at|date:"SHORT_DATETIME_FORMAT" }}</p>{% endif %}
     {% if attention_item.reason %}<p class="mb-0"><strong>{% translate "Last return:" %}</strong> {{ attention_item.reason }}</p>{% endif %}
     {% endif %}
     {% if next_action.deadline %}<p class="mb-0">{% translate "Deadline" %}: <strong>{{ next_action.deadline|date:"SHORT_DATE_FORMAT" }}</strong></p>{% endif %}
-    {% if next_action.pending %}<ul class="mb-0">
+    {% if next_action.pending and not hide_pending %}<ul class="mb-0">
       {% for issue in next_action.pending %}<li>{% if issue.url and next_action.can_act is not False or issue.url and issue.linked %}{% with parts=issue.link_parts %}{% if issue.link_text %}{{ parts.0 }}{% endif %}{% module_link issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{% if issue.link_text %}{{ parts.1 }}{% else %}{{ issue }}{% endif %}</a>{% endmodule_link %}{% if issue.link_text %}{{ parts.2 }}{% endif %}{% endwith %}{% else %}{{ issue }}{% endif %}</li>{% endfor %}
     </ul>{% endif %}
   </div>

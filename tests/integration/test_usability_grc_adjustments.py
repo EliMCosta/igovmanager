@@ -38,9 +38,8 @@ def test_risk_without_actions_can_be_sent_and_return_is_independent(grc_case, us
     page = client.get(url)
     assert "No action is registered for this treatment" in page.text
     assert "#treatment-add-action" in page.text
-    assert re.search(
-        r'<details id="treatment-add-action">\s*<summary>Add mitigation action</summary>', page.text
-    )
+    action_panel = page.text.split('id="treatment-add-action"', 1)[1].split("</details>", 1)[0]
+    assert "Register mitigation action" in action_panel and 'name="action" value="task"' in action_panel
     assert "This treatment needs an approved external decision" in page.text
     today = timezone.localdate().isoformat()
     sent = client.post(

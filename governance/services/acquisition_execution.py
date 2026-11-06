@@ -13,7 +13,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from core.localization import format_date, localized_number
+from core.localization import format_date, format_quantity, localized_number
 from core.models import BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability
 from core.review import notify, record_transition
@@ -246,7 +246,16 @@ def validate_ledger(contract):
             if totals["units"] != {term.unit}:
                 raise ValidationError(_("The unit cannot change after consumption."))
             if term.maximum_state == LimitState.DEFINED and totals["quantity"] > term.maximum_quantity:
-                raise ValidationError(_("Consumption exceeds the maximum quantity."))
+                raise ValidationError(
+                    _("Consumption exceeds the maximum quantity."),
+                    code="receipt_quantity_limit",
+                    params={
+                        "item_id": pk,
+                        "day": day,
+                        "quantity": totals["quantity"],
+                        "limit": term.maximum_quantity,
+                    },
+                )
             if term.amount_state == LimitState.DEFINED:
                 if totals["currencies"] != {term.currency}:
                     raise ValidationError(_("Consumption requires an amount in the limit currency."))
@@ -433,7 +442,25 @@ def consume(actor, item, values):
         raise ValidationError(_("Formalize the supply conditions before recording consumption."))
     receipt = AcquisitionConsumption(**values, unit=term.unit, created_by=actor)
     save_record(receipt)
-    validate_ledger(contract)
+    try:
+        validate_ledger(contract)
+    except ValidationError as exc:
+        if getattr(exc, "code", None) != "receipt_quantity_limit" or exc.params["item_id"] != item.pk:
+            raise
+        available = max(Decimal(0), exc.params["limit"] - (exc.params["quantity"] - receipt.quantity))
+        raise ValidationError(
+            {
+                "quantity": _(
+                    "Consumption exceeds the maximum quantity. You entered %(requested)s; "
+                    "the available quantity under the limit on %(date)s is %(available)s."
+                )
+                % {
+                    "requested": format_quantity(receipt.quantity, term.unit),
+                    "date": format_date(exc.params["day"]),
+                    "available": format_quantity(available, term.unit),
+                }
+            }
+        ) from exc
     record_transition(receipt, actor, "ACQUISITION_RECEIPT")
     # Their acceptance task opens with the receipt (responsibilities.py); this tells them at once.
     for manager in acceptance_managers(contract):

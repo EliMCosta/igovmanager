@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, ngettext_lazy
 
+from core.audit import digest, json_value
 from core.localization import localized_choice_label
 from core.models import CapabilityCode, NotificationSeverity
 from core.permissions import has_action_capability, scope_queryset
@@ -1314,7 +1315,17 @@ def return_contract_review(
     review.returned_by = actor
     review.returned_at = timezone.now()
     review.return_reason = reason
-    review.save(update_fields=["state", "returned_by", "returned_at", "return_reason", "updated_at"])
+    review.return_snapshot = contract_monitoring_snapshot(review)
+    review.save(
+        update_fields=[
+            "state",
+            "returned_by",
+            "returned_at",
+            "return_reason",
+            "return_snapshot",
+            "updated_at",
+        ]
+    )
     notify(
         review.prepared_by,
         key=f"contract-review-returned:{review.pk}:{review.returned_at.isoformat()}",
@@ -1329,6 +1340,26 @@ def return_contract_review(
     )
     record_transition(review, actor, "RETURN", metadata={"reason": reason})
     return review
+
+
+CONTRACT_MONITORING_FIELDS = (
+    "kind",
+    "period_start",
+    "period_end",
+    "summary",
+    "gross_amount",
+    "deduction_override_amount",
+    "deduction_override_reason",
+    "deduction_amount",
+    "recommendation",
+)
+
+
+def contract_monitoring_snapshot(review):
+    snapshot = {name: json_value(getattr(review, name)) for name in CONTRACT_MONITORING_FIELDS}
+    snapshot["evidence_url"] = digest(review.evidence_url)
+    snapshot["measurements"] = digest(sorted(str(item.pk) for item in review.measurements.all()))
+    return snapshot
 
 
 @transaction.atomic

@@ -73,14 +73,29 @@ def workspace(request, project, tab):
     context = context_for(request, project, tab)
     items = [
         item
-        for item in project.backlog_items.select_related("delivery").prefetch_related(
-            "sprint_entries__sprint"
-        )
+        for item in project.backlog_items.select_related("delivery")
+        .prefetch_related("sprint_entries__sprint")
+        .order_by("position", "created_at", "pk")
         if can_view_task(request.user, item.delivery)
     ]
     for item in items:
         item.allocation = next((e for e in item.sprint_entries.all() if e.allocated), None)
-    context.update(items=items, sprints=project.sprints.all(), velocity=velocity(project, request.user))
+    context["items"] = items
+    if tab == "sprints":
+        sprints = list(project.sprints.all())
+        active = [sprint for sprint in sprints if sprint.state == "ACTIVE"]
+        for sprint in active:
+            sprint.progress = sprint_report(sprint, request.user)
+        history = velocity(project, request.user)
+        context.update(
+            active_sprints=active,
+            planned_sprints=sorted(
+                (sprint for sprint in sprints if sprint.state == "PLANNED"),
+                key=lambda sprint: sprint.start_date,
+            ),
+            closed_sprints=[sprint for sprint in sprints if sprint.state not in {"ACTIVE", "PLANNED"}],
+            velocity=history,
+        )
     context["board_view"] = tab == "backlog" and request.GET.get("view") == "kanban"
     if context["board_view"]:
         visible = items

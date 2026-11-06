@@ -1,0 +1,8 @@
+{% extends "management/form.html" %}
+{% load i18n %}
+{% block form_heading_context %}
+  <p><strong>{% translate "Contract" %}</strong> · {{ contract.display_number }}</p>
+{% endblock %}
+{% block form_submit_context %}
+  <p class="w-full mb-0 text-sm" data-monitoring-summary hidden></p>
+{% endblock %}

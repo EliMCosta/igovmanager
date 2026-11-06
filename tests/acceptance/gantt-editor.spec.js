@@ -31,7 +31,7 @@ async function setup(page, overrides = {}, edit = true) {
   await page.setContent(`<section class="project-timeline" style="--project-color: #287a73" data-project-viewport data-gantt-columns-user="1" data-gantt-columns-project="test">
     <div class="project-view-toolbar"><h2>Schedule</h2><div class="project-timeline-controls">
     <div data-hierarchy-controls><button data-hierarchy-all="expand">Expand all</button><button data-hierarchy-all="collapse">Collapse all</button></div>
-    <select data-gantt-scale><option>Day</option><option selected>Week</option><option>Month</option></select><button data-gantt-start>Start</button><button data-gantt-today>Today</button>
+    <select data-gantt-scale><option>Day</option><option selected>Week</option><option>Month</option></select><button data-gantt-start>Start</button><button data-gantt-today>Today</button><div data-gantt-zoom-controls hidden></div>
     <div data-gantt-editor-toolbar data-simulate-url="https://gantt.test/gantt/simulate/" data-apply-url="https://gantt.test/gantt/apply/" data-data-url="https://gantt.test/gantt/data/">
       <input type="hidden" name="csrfmiddlewaretoken" value="test"><button data-gantt-edit>Edit Gantt</button>
       <div data-gantt-edit-actions hidden><button data-gantt-new>New task</button><button data-gantt-undo>Undo</button><button data-gantt-redo>Redo</button><button data-gantt-discard>Quit edit</button><button data-gantt-review>Review and apply</button><button data-gantt-help>Shortcuts</button></div><span data-gantt-editor-message role="status"></span>
@@ -342,12 +342,12 @@ test("four dependency types, duplicates, and cycles preserve valid targets", asy
     await port(page, "second", "S").click(); await port(page, "second", "F").click(); await page.keyboard.up("Control");
   }
   await expect(page.locator(".gantt-dependency-target")).toHaveCount(4);
-  for (const type of ["FS", "SS", "FF", "SF"]) await expect(page.locator(`.gantt-dependency-target[aria-label*="· ${type} ·"]`)).toHaveCount(1);
+  for (const type of ["Finish to start", "Start to start", "Finish to finish", "Start to finish"]) await expect(page.locator(`.gantt-dependency-target[aria-label*="· ${type} ·"]`)).toHaveCount(1);
   await expect(page.locator('.gantt-typed-line[aria-label]')).toHaveCount(0);
   const textual = page.locator('[data-gantt-dependency-list="saved"]');
   await textual.locator('summary').click();
   await expect(textual.locator('li')).toHaveCount(4);
-  for (const type of ["FS", "SS", "FF", "SF"]) await expect(textual).toContainText(`· ${type} ·`);
+  for (const type of ["Finish to start", "Start to start", "Finish to finish", "Start to finish"]) await expect(textual).toContainText(`· ${type} ·`);
   const accessibility = await new AxeBuilder({ page }).include('.project-timeline').withRules(['aria-prohibited-attr']).analyze();
   expect(accessibility.violations).toEqual([]);
   await page.keyboard.down("Control"); await port(page, "first", "F").click();
@@ -555,7 +555,6 @@ for (const theme of ['light', 'dark']) test(`zoom preserves scale, rows and edit
   const zoomOut = page.locator('[data-gantt-zoom="-0.25"]');
   const reset = page.locator('[data-gantt-zoom="0"]');
   expect(await width()).toBe(140);
-  await page.locator('.gantt-zoom-menu > summary').click();
   await zoomIn.click();
   expect(await width()).toBe(175);
   await expect(reset).toHaveText('125%');
@@ -563,7 +562,6 @@ for (const theme of ['light', 'dark']) test(`zoom preserves scale, rows and edit
   expect(await width()).toBe(150);
   await page.getByRole('button', { name: 'Edit Gantt', exact: true }).click();
   expect(await width()).toBe(150);
-  await page.locator('.gantt-zoom-menu > summary').click();
   await zoomIn.click();
   expect(await width()).toBe(180);
   await expect(page.locator('[data-gantt-review]')).toBeDisabled();
@@ -581,7 +579,7 @@ for (const theme of ['light', 'dark']) test(`zoom preserves scale, rows and edit
   await expect(page.locator('#project-gantt .tick.thick').first()).toHaveCSS('stroke-width', '1.2px');
   for (const width of [390, 320]) {
     await page.setViewportSize({width, height: 844});
-    const panel = page.locator('.gantt-zoom-menu > .gantt-navigation-buttons');
+    const panel = page.locator('[data-gantt-zoom-controls]');
     await expect(panel).toBeInViewport({ratio: 1});
     expect((await panel.boundingBox()).height).toBeGreaterThan(0);
     await expect(zoomIn).toBeInViewport({ratio: 1});

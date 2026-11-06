@@ -1,0 +1,47 @@
+{% load i18n igovmanager %}
+{% if can_claim or can_execute or project_start or project_done %}
+<section class="panel mb-4" id="task-next-action" tabindex="-1" aria-labelledby="task-next-action-title">
+  <h2 id="task-next-action-title">{% translate "Next action" %}</h2>
+  {% if task.assignee %}<p><strong>{% translate "Responsible" %}</strong> · {{ task.assignee|person_label }}</p>{% endif %}
+  {% if can_claim %}
+    {% module_link "management:task-claim" hide %}
+    <form method="post" action="{% scope_link %}{% url 'management:task-claim' task.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="assign" label=_("Claim task") %}</button></form>
+    {% endmodule_link %}
+  {% else %}
+    {% module_link "management:task-transition" hide %}
+    {% if project_start or not task.project_id and task.status != 'IN_PROGRESS' %}
+      <form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'start' %}{% endscope_link %}" class="mb-3">
+        {% csrf_token %}
+        {% for warning in project_start.warnings %}<p>{{ warning }}</p>{% endfor %}
+        {% if project_start.reason_required %}<label class="ui-label">{% translate "Reason for starting" %}<input class="ui-input" name="justification" required></label>{% endif %}
+        <button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="play" label=start_label %}</button>
+      </form>
+    {% endif %}
+    {% if completion_gate and not completion_gate.allowed %}
+      <p class="ui-alert ui-alert-warning mb-0" id="{% if process_step %}process-step-gate{% else %}task-completion-gate{% endif %}">
+        {% if checklist_blocks_completion %}
+          <a href="#checklist-{{ first_pending_checklist.pk }}">{% blocktranslate count pending=checklist_pending %}Complete {{ pending }} pending checklist item before finishing.{% plural %}Complete {{ pending }} pending checklist items before finishing.{% endblocktranslate %}</a>
+        {% else %}{{ completion_gate.reason }}{% endif %}
+      </p>
+    {% elif project_done or not task.project_id %}
+      {% if checklist_total and not checklist_pending %}<p><a href="#task-checklist">{% translate "Checklist completed" %}</a></p>{% endif %}
+      {% if process_step and not task.project_id %}
+        <details class="mt-2" id="process-step-completion" tabindex="-1">
+          <summary class="ui-button ui-button-success">{% translate "Conclude process step" %}</summary>
+          <p class="mt-2">{% translate "The note and evidence stay with this step. After confirmation, the process continues in the background and prepares the next work when applicable." %}</p>
+          {% include "management/_task_completion_form.html" with completion_form_class="mt-3" completion_button=_("Confirm step completion") %}
+        </details>
+      {% else %}
+        {% if task.project_id %}<p>{% translate "The project workflow allows completion from the current status. The result will appear in the task timeline." %}</p>{% endif %}
+        <details class="mt-2"{% if project_done and not project_start %} open{% endif %}>
+          <summary class="ui-button {% if task.status == 'IN_PROGRESS' or not project_start and task.project_id %}ui-button-success{% else %}ui-button-secondary{% endif %}">{% if completion_form_offered and not task.project_id %}{% translate "Finish" %}{% else %}{% translate "Complete task" %}{% endif %}</summary>
+          {% if completion_form_offered and not task.project_id %}{% include "management/_task_completion_form.html" with completion_form_class="mt-3" %}{% else %}
+          {% include "management/_task_completion_form.html" with completion_form_class="mt-3" completion_button=_("Confirm completion") %}
+          {% endif %}
+        </details>
+      {% endif %}
+    {% endif %}
+    {% endmodule_link %}
+  {% endif %}
+</section>
+{% endif %}

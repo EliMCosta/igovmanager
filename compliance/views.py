@@ -22,6 +22,7 @@ from django.views.decorators.http import require_POST
 from compliance.forms import (
     AssessmentForm,
     AssessmentReassignForm,
+    AssessmentReturnForm,
     AssessmentReviewForm,
     AssessmentTestForm,
     BaselineCreateForm,
@@ -204,6 +205,7 @@ from compliance.services.workflow import (
     EXCEPTION_RENEWAL_WINDOW_DAYS,
     add_assessment_test,
     approve_assessment,
+    assessment_return_context,
     assessment_submission_issues,
     campaign_next_action,
     cancel_campaign,
@@ -1330,6 +1332,16 @@ def baseline_detail(
             request.user,
             next((item.reason.url for item in references if item.reason and item.reason.url), None),
         ) or next((path.url for path in paths if path.url), None)
+    can_manage = can_manage_program(request.user, baseline.program)
+    schedule_counts = {}
+    if can_manage and baseline.state == BaselineState.ACTIVE:
+        schedule_counts = {
+            str(row["control__domain_id"]): [row["total"], row["unscheduled"]]
+            for row in schedulable_controls(baseline)
+            .order_by()
+            .values("control__domain_id")
+            .annotate(total=Count("pk"), unscheduled=Count("pk", filter=Q(next_due__isnull=True)))
+        }
     return render(
         request,
         "compliance/baseline_detail.html",
@@ -1345,7 +1357,7 @@ def baseline_detail(
             ),
             "query": query,
             "diff": baseline_diff(baseline),
-            "can_manage": can_manage_program(request.user, baseline.program),
+            "can_manage": can_manage,
             "can_activate": can_manage_program(request.user, baseline.program, action="execute"),
             "can_discard": can_manage_program(request.user, baseline.program, action="delete"),
             "requirement_form": requirement_form
@@ -1355,11 +1367,8 @@ def baseline_detail(
             "schedule_form": BaselineScheduleForm(
                 baseline=baseline, initial={"first_due": timezone.localdate() + timedelta(days=7)}
             ),
-            "unscheduled_count": (
-                schedulable_controls(baseline).filter(next_due__isnull=True).count()
-                if baseline.state == BaselineState.ACTIVE
-                else 0
-            ),
+            "schedule_counts": schedule_counts,
+            "unscheduled_count": sum(count[1] for count in schedule_counts.values()),
             "readiness": readiness,
             "baseline_ready": bool(readiness) and all(item["ready"] for item in readiness),
         },
@@ -2666,7 +2675,7 @@ def evidence_list(request: HttpRequest) -> HttpResponse:
 
 
 @compliance_access
-def assessment_detail(request: HttpRequest, pk, *, review_form=None) -> HttpResponse:
+def assessment_detail(request: HttpRequest, pk, *, review_form=None, return_form=None) -> HttpResponse:
     assessment = _assessment_for_user(request, pk)
     central = inherited_result(assessment.program_control)
     editable = assessment.campaign.status == CampaignStatus.ACTIVE and assessment.state in {
@@ -2679,11 +2688,18 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None) -> HttpResp
     from compliance.services.journey import assessment_guidance
 
     next_action = assessment_guidance(assessment, request.user)
+    reviewer_turn = (
+        assessment.state == AssessmentState.SUBMITTED
+        and assessment.campaign.status == CampaignStatus.ACTIVE
+        and request.user.pk not in {assessment.executor_id, assessment.submitted_by_id}
+        and assessment.reviewer_id in {None, request.user.pk}
+    )
     return render(
         request,
         "compliance/assessment_detail.html",
         {
             "assessment": assessment,
+            "return_context": assessment_return_context(assessment) if editable else None,
             "central_result": central,
             "next_action": next_action,
             "workflow_steps": ASSESSMENT_STEPS,
@@ -2705,15 +2721,15 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None) -> HttpResp
             .select_related("actor")
             .order_by("id"),
             "downloadable_evidence": downloadable_evidence(request.user, assessment.evidence.all()),
-            "can_review": can_review_program(request.user, assessment.campaign.program)
-            and assessment.campaign.status == CampaignStatus.ACTIVE
-            and request.user.pk not in {assessment.executor_id, assessment.submitted_by_id}
-            and assessment.reviewer_id in {None, request.user.pk},
+            "can_review": reviewer_turn and can_review_program(request.user, assessment.campaign.program),
+            "can_validate": reviewer_turn
+            and can_review_program(request.user, assessment.campaign.program, action="approve"),
             "can_withdraw": assessment.executor_id == request.user.pk
             and assessment.state == AssessmentState.SUBMITTED
             and assessment.campaign.status == CampaignStatus.ACTIVE
             and can_execute_program(request.user, assessment.campaign.program),
             "evidence_form": EvidenceForm(assessment=assessment),
+            "return_form": return_form or AssessmentReturnForm(prefix="return"),
             "review_form": review_form
             or AssessmentReviewForm(
                 program=assessment.campaign.program,
@@ -2818,7 +2834,9 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
                         unexpected = [message for message in exc.messages if message not in prerequisites]
                         if prerequisites and not unexpected:
                             # The execution page lists each actionable issue once, with its destination.
-                            messages.success(request, gettext("Draft saved."))
+                            messages.warning(
+                                request, gettext("Draft saved. Resolve the pending items before submitting.")
+                            )
                         else:
                             # Keep state, permission or campaign errors that are not field prerequisites.
                             messages.warning(request, "; ".join(unexpected) or _error_message(exc))
@@ -2830,7 +2848,15 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
                     messages.success(
                         request, gettext("Draft and evidence saved. You can continue on this screen.")
                     )
-                    return redirect("compliance:assessment-execute", pk=assessment.pk)
+                    return redirect(
+                        reverse(
+                            "compliance:assessment-execute",
+                            args=[assessment.pk],
+                            fragment="assessment-evidence"
+                            if evidence_form.has_changed() or reuse_ids
+                            else None,
+                        )
+                    )
                 else:
                     messages.success(request, gettext("Execution saved in draft."))
                 return redirect("compliance:assessment-detail", pk=assessment.pk)
@@ -2839,6 +2865,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
         "compliance/assessment_execute.html",
         {
             "assessment": assessment,
+            "return_context": assessment_return_context(assessment),
             "form": form,
             "formset": formset,
             "evidence_form": evidence_form,
@@ -2873,21 +2900,26 @@ def assessment_review(request: HttpRequest, pk, decision: str) -> HttpResponse:
         action="approve" if decision == "approve" else "review",
     ):
         raise PermissionDenied
-    form = AssessmentReviewForm(
-        request.POST,
-        required=decision == "return",
-        program=assessment.campaign.program,
-        can_coordinate=decision == "approve"
-        and can_coordinate_findings(
-            request.user,
-            assessment.campaign.program,
-            action="create",
+    returning = decision == "return"
+    return_prefix = "return" if "return-notes" in request.POST or "return-section" in request.POST else None
+    form = (
+        AssessmentReturnForm(request.POST, prefix=return_prefix)
+        if returning
+        else AssessmentReviewForm(
+            request.POST,
+            program=assessment.campaign.program,
+            can_coordinate=decision == "approve"
+            and can_coordinate_findings(
+                request.user,
+                assessment.campaign.program,
+                action="create",
+            )
+            and (
+                assessment.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
+                or assessment.test_runs.filter(result=TestResult.FAIL).exists()
+            ),
+            owner=assessment.program_control.owner_id,
         )
-        and (
-            assessment.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
-            or assessment.test_runs.filter(result=TestResult.FAIL).exists()
-        ),
-        owner=assessment.program_control.owner_id,
     )
     if form.is_valid():
         try:
@@ -2914,7 +2946,9 @@ def assessment_review(request: HttpRequest, pk, decision: str) -> HttpResponse:
                     )
                     return redirect("compliance:finding-detail", pk=assessment.findings.get().pk)
             else:
-                return_assessment(assessment, request.user, form.cleaned_data["notes"])
+                return_assessment(
+                    assessment, request.user, form.cleaned_data["notes"], section=form.cleaned_data["section"]
+                )
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
@@ -2931,7 +2965,9 @@ def assessment_review(request: HttpRequest, pk, decision: str) -> HttpResponse:
                 messages.info(request, gettext("No more assessments awaiting your review."))
                 return redirect(f"{reverse('compliance:assessment-list')}?focus=review")
             return redirect("compliance:assessment-detail", pk=assessment.pk)
-    return assessment_detail(request, pk, review_form=form)
+    return assessment_detail(
+        request, pk, return_form=form if returning else None, review_form=None if returning else form
+    )
 
 
 @login_required
@@ -3009,7 +3045,9 @@ def evidence_upload(request: HttpRequest, pk) -> HttpResponse:
             messages.success(request, gettext("Evidence recorded with hash SHA-256."))
     else:
         messages.error(request, "; ".join(sum(form.errors.values(), [])))
-    return redirect("compliance:assessment-detail", pk=assessment.pk)
+    return redirect(
+        reverse("compliance:assessment-detail", args=[assessment.pk], fragment="assessment-evidence")
+    )
 
 
 @login_required

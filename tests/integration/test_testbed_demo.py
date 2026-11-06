@@ -265,22 +265,49 @@ def test_unexpected_warning_aborts_load():
         )
 
 
-def test_demo_catalog_notice_is_explicit_and_scoped_to_testbed(demo_environment, settings):
+def test_demo_catalog_notice_is_explicit_and_scoped_to_testbed(demo_environment, settings, user_factory):
     from copy import deepcopy
     from pathlib import Path
 
     from django.template.loader import render_to_string
+    from django.test import override_settings
 
+    from compliance.models import BaselineRevision, ComplianceProgram, ComplianceReport, SCFCatalogRelease
+    from compliance.services.reports import build_report_snapshot
     from tests.settings import testbed
 
     templates = deepcopy(settings.TEMPLATES)
     templates[0]["DIRS"].insert(0, str(Path(demo.__file__).parent.parent / "testbed_templates"))
     assert templates[0]["DIRS"][0] == testbed.TEMPLATES[0]["DIRS"][0]
-    settings.TEMPLATES = templates
-    notice = render_to_string("compliance/_attribution.html")
-    assert "Catálogo fictício de demonstração" in notice
-    assert "não oficial" in notice
-    assert "CC BY-ND" not in notice
-    report = render_to_string("exports/compliance_report_pdf.html", {"snapshot": {}})
-    assert "Catálogo fictício de demonstração" in report
-    assert "CC BY-ND" not in report
+
+    actor = user_factory()
+    fictional = demo._catalog(actor)
+    builtin = SCFCatalogRelease.objects.get(is_builtin=True, version="2026.3")
+    imported = SCFCatalogRelease.objects.create(
+        version=builtin.version, source_hash="a" * 64, source_name="scf.csv", imported_by=actor
+    )
+    program = ComplianceProgram.objects.create(code="SCF-NOTICE", name="Catalog attribution")
+    notice_template = "compliance/_attribution.html"
+    report_template = "exports/compliance_report_pdf.html"
+    demo_notice = "Catálogo fictício de demonstração — não oficial."
+
+    with override_settings(TEMPLATES=templates):
+        for revision, release in enumerate((fictional, builtin, imported), start=1):
+            program.current_baseline = BaselineRevision.objects.create(
+                program=program, release=release, revision=revision, created_by=actor
+            )
+            snapshot = build_report_snapshot(ComplianceReport(program=program, requested_by=actor))
+            pages = [
+                render_to_string(notice_template, {"release": release}),
+                render_to_string(report_template, {"snapshot": snapshot}),
+            ]
+            if control := release.controls.first():
+                pages.append(render_to_string(notice_template, {"control": control}))
+            for page in pages:
+                assert (demo_notice in page) == (release == fictional)
+                assert ("CC BY-ND 4.0" in page) == (release != fictional)
+        legacy_demo = render_to_string(report_template, {"snapshot": {"catalog_version": fictional.version}})
+        assert demo_notice in legacy_demo and "CC BY-ND" not in legacy_demo
+
+    standard = render_to_string(notice_template, {"release": fictional})
+    assert demo_notice not in standard and "CC BY-ND 4.0" in standard

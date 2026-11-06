@@ -1,0 +1,11 @@
+{% load i18n %}
+{% if not return_context.has_comparison %}<p>{% translate "This return has no saved comparison. Review the guidance before submitting." %}</p>{% endif %}
+<ul class="ui-list ui-list-flush">
+  {% for item in return_context.sections %}
+  <li class="ui-list-item">
+    <strong>{{ item.label }}</strong>
+    {% if return_context.has_comparison %} · {% if item.changed %}{% translate "Changed in the saved draft" %}{% else %}{% translate "No saved change" %}{% endif %}{% endif %}
+    <span class="ui-badge ui-tone-warning" data-assessment-dirty="{{ item.key }}" hidden>{% translate "Edited in this form" %}</span>
+  </li>
+  {% endfor %}
+</ul>

@@ -1,0 +1,16 @@
+{% load i18n %}
+<button type="button" class="ui-button {{ button_class }}" data-dialog-open="routine-{{ operation }}" aria-haspopup="dialog">{{ action_label }}</button>
+<dialog class="ui-dialog ui-dialog-with-form" id="routine-{{ operation }}" aria-labelledby="routine-{{ operation }}-title">
+  <div class="ui-dialog-header"><h2 id="routine-{{ operation }}-title">{{ action_label }}</h2></div>
+  <form method="post" class="workflow-dialog-form">
+    {% csrf_token %}<input type="hidden" name="operation" value="{{ operation }}">
+    <div class="ui-dialog-body">
+      <label class="ui-label" for="routine-{{ operation }}-reason">{% translate "Reason" %}</label>
+      <textarea class="ui-input" id="routine-{{ operation }}-reason" name="reason" rows="3" autofocus required></textarea>
+    </div>
+    <div class="ui-dialog-footer">
+      <button class="ui-button ui-button-secondary" type="button" data-dialog-close>{% translate "Cancel" %}</button>
+      <button type="submit" class="ui-button {% if operation == 'close' %}ui-button-destructive{% else %}ui-button-primary{% endif %}">{{ confirm_label }}</button>
+    </div>
+  </form>
+</dialog>

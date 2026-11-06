@@ -1010,6 +1010,12 @@ class FinancialEntry(TimeStampedUUIDModel):
             contract__isnull=True, supplier_id=self.supplier_id, appropriation_id=self.appropriation_id
         )
 
+    def execution_peers(self, item):
+        from governance.models import budget_item_lineage
+
+        peers = self._peers()
+        return peers.filter(budget_item__in=budget_item_lineage(item)) if item is not None else peers
+
     def clean(self) -> None:
         from governance.models import budget_item_lineage, current_budget_item
 
@@ -1403,9 +1409,7 @@ class FinancialEntry(TimeStampedUUIDModel):
             FinancialEntryType.SETTLEMENT: FinancialEntryType.COMMITMENT,
             FinancialEntryType.PAYMENT: FinancialEntryType.SETTLEMENT,
         }[self.entry_type]
-        own = self._peers()
-        if item is not None:
-            own = own.filter(budget_item__in=budget_item_lineage(item))
+        own = self.execution_peers(item)
         balance = net_financial_amount(own, preceding) - net_financial_amount(own, self.entry_type)
         if self.amount > balance:
             raise ValidationError(
