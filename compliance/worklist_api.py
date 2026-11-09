@@ -149,7 +149,7 @@ class EffectiveControlSerializer(serializers.Serializer):
             OpenApiParameter(
                 "maturity",
                 str,
-                description="measured, target-defined, below-target or a maturity level from 0 to 5",
+                description="included-in-average, measured, target-defined, below-target or a maturity level from 0 to 5",
             ),
         ]
     )

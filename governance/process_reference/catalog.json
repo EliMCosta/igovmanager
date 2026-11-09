@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "version": "2.5.4",
+  "version": "2.5.5",
   "verified_against": "Process lifecycle: change advisory board, critical process releases and owner adoption, 2026-10-15",
   "classification": "iGovManager hierarchy inspired by APQC; no official PCF element mapping.",
   "entries": [
@@ -24766,7 +24766,7 @@
         {
           "id": "prepare",
           "type": "userTask",
-          "name": "Execute assessment and tests",
+          "name": "Perform the assessment",
           "actor": "First-line executor"
         },
         {
@@ -24905,6 +24905,8 @@
       "sources": [
         "compliance/jobs.py#compliance_schedule",
         "compliance/lifecycle.py",
+        "compliance/services/assessment_objectives.py#objective_snapshot",
+        "compliance/services/assessment_objectives.py#objective_submission_issues",
         "compliance/services/dispositions.py#create_pending",
         "compliance/services/evidence.py#create_evidence",
         "compliance/services/evidence.py#reuse_evidence",
@@ -24914,6 +24916,8 @@
         "compliance/services/workflow.py#_reassign_assessment",
         "compliance/services/workflow.py#add_assessment_test",
         "compliance/services/workflow.py#approve_assessment",
+        "compliance/services/workflow.py#assessment_snapshot",
+        "compliance/services/workflow.py#assessment_submission_issues",
         "compliance/services/workflow.py#cancel_campaign",
         "compliance/services/workflow.py#close_campaign_with_open_items",
         "compliance/services/workflow.py#reassign_assessment_executor",
@@ -24938,7 +24942,7 @@
         "A designated reviewer is optional; otherwise an authorized second-line reviewer different from the executor can decide.",
         "Nonconforming results may submit without evidence. Stored result codes retain their historical spelling.",
         "Campaign cancellation is explicit. Authorized managers may reassign an unapproved assessment in an active campaign with a reason, preserving reviewer/executor separation across the campaign.",
-        "Starting a campaign requires at least one approved test procedure for every selected control; an RTA can be requested only for an approved assessment.",
+        "Campaigns link approved tests when available. An RTA can be requested for an approved assessment.",
         "Campaigns and recurrence run only on a baseline with planning coverage: a management commitment in an approved, current plan or a valid urgent authorization.",
         "A campaign whose open assessments are all removed without any approval is cancelled automatically."
       ],
@@ -24954,7 +24958,7 @@
       ],
       "decisions": [
         "Withdrawn before review?: Withdrawn by the executor → Withdraw a submitted assessment; Left for review → Review assessment independently.",
-        "Approve or return?: Return with reason → Execute assessment and tests; Approve → Preserve assessment and update campaign."
+        "Approve or return?: Return with reason → Perform the assessment; Approve → Preserve assessment and update campaign."
       ],
       "related": [
         {
@@ -24985,14 +24989,14 @@
     {
       "key": "control-assessment-prepare",
       "code": "GOVTIC-5.2.2.1",
-      "name": "Execute assessment and tests",
+      "name": "Perform the assessment",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "control-assessment",
       "operational_category": "GOVERNANCE",
-      "description": "Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure. Attach new evidence or reuse earlier evidence for conforming or partial results; describe the deficiency for partial or nonconforming results and justify not-applicable ones.",
-      "purpose": "Execute assessment and tests",
-      "inputs": "Assigned control and approved test procedures",
+      "description": "Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones.",
+      "purpose": "Perform the assessment",
+      "inputs": "Assigned control assessment",
       "outputs": "Assessment results and evidence",
       "actor": "First-line executor",
       "element_id": "Activity_prepare",
@@ -25003,14 +25007,14 @@
         "compliance/services/workflow.py#add_assessment_test",
         "compliance/views.py#assessment_execute"
       ],
-      "trigger": "Ready to execute assessment and tests: Assigned control and approved test procedures.",
+      "trigger": "Ready to execute assessment and tests: Assigned control assessment.",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
           "actor": "First-line executor",
-          "name": "Assigned control and approved test procedures",
-          "documentation": "Ready to execute assessment and tests: Assigned control and approved test procedures."
+          "name": "Assigned control assessment",
+          "documentation": "Ready to execute assessment and tests: Assigned control assessment."
         },
         {
           "id": "control-assessment-prepare-1",
@@ -25049,15 +25053,15 @@
     {
       "key": "control-assessment-prepare-1",
       "code": "GOVTIC-5.2.2.1.1",
-      "name": "Execute control tests",
+      "name": "Record assessment work",
       "level": "TASK",
       "level_label": "Task",
       "parent": "control-assessment-prepare",
       "operational_category": "GOVERNANCE",
-      "description": "Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure.",
-      "purpose": "Execute assessment and tests",
-      "inputs": "Assigned control and approved procedure snapshot",
-      "outputs": "Test execution results",
+      "description": "Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion.",
+      "purpose": "Perform the assessment",
+      "inputs": "Assigned control assessment",
+      "outputs": "Assessment methods and results",
       "actor": "First-line executor",
       "element_id": "Activity_control_assessment_prepare_1",
       "sources": [
@@ -25065,12 +25069,12 @@
         "compliance/services/workflow.py#add_assessment_test",
         "compliance/views.py#assessment_execute"
       ],
-      "instructions": "Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure.",
+      "instructions": "Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Assigned control and approved procedure snapshot available.",
+      "trigger": "Assigned control assessment available.",
       "prerequisites": "Assigned executor with compliance program execute permission; active campaign; assessment in draft, in progress or returned. The campaign already passed the baseline planning gate.",
-      "completion_evidence": "Test execution results. Verify the saved record and its source evidence.",
+      "completion_evidence": "Assessment methods and results. Verify the saved record and its source evidence.",
       "destinations": [
         {
           "route": "compliance:assessment-list",
@@ -25091,9 +25095,9 @@
       "level_label": "Task",
       "parent": "control-assessment-prepare",
       "operational_category": "GOVERNANCE",
-      "description": "Attach new evidence or reuse earlier evidence for conforming or partial results; describe the deficiency for partial or nonconforming results and justify not-applicable ones.",
-      "purpose": "Execute assessment and tests",
-      "inputs": "Test results and control evidence",
+      "description": "Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones.",
+      "purpose": "Perform the assessment",
+      "inputs": "Assessment results and supporting evidence",
       "outputs": "Assessment evidence or justified non-applicability",
       "actor": "First-line executor",
       "element_id": "Activity_control_assessment_prepare_2",
@@ -25102,10 +25106,10 @@
         "compliance/services/evidence.py#create_evidence",
         "compliance/services/evidence.py#reuse_evidence"
       ],
-      "instructions": "Attach new evidence or reuse earlier evidence for conforming or partial results; describe the deficiency for partial or nonconforming results and justify not-applicable ones.",
+      "instructions": "Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Test results and control evidence available.",
+      "trigger": "Assessment results and supporting evidence available.",
       "prerequisites": "Assigned executor of an open assessment in an active campaign.",
       "completion_evidence": "Assessment evidence or justified non-applicability. Verify the saved record and its source evidence.",
       "destinations": [
@@ -25128,24 +25132,26 @@
       "level_label": "Activity",
       "parent": "control-assessment",
       "operational_category": "GOVERNANCE",
-      "description": "Only the assigned executor submits. Every test needs a Pass or Fail result, the assessment an overall result and maturity; a conforming or partial result needs unexpired evidence, a conforming one all tests passed; partial, nonconforming and not-applicable results need a justification, and any failed test a linked risk. The reviewers are notified.",
+      "description": "Only the assigned executor submits. An applicable assessment needs documented examination, interview or completed tests, an overall result and maturity. Planned tests need a result or a reason to skip. Each captured SCF objective needs a justified result and supporting work when applicable. A justified not-applicable conclusion can cover the whole control. Conforming and partial results need current evidence. A failed test requires a linked risk and rules out a conforming conclusion. The reviewers are notified.",
       "purpose": "Validate and submit assessment",
-      "inputs": "Assessment results and passing applicable tests",
+      "inputs": "Assessment results ready for review",
       "outputs": "Submitted assessment",
       "actor": "First-line executor",
       "element_id": "Activity_submit",
       "sources": [
         "compliance/lifecycle.py",
+        "compliance/services/assessment_objectives.py#objective_submission_issues",
+        "compliance/services/workflow.py#assessment_submission_issues",
         "compliance/services/workflow.py#submit_assessment"
       ],
-      "trigger": "Ready to validate and submit assessment: Assessment results and passing applicable tests.",
+      "trigger": "Ready to validate and submit assessment: Assessment results ready for review.",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
           "actor": "First-line executor",
-          "name": "Assessment results and passing applicable tests",
-          "documentation": "Ready to validate and submit assessment: Assessment results and passing applicable tests."
+          "name": "Assessment results ready for review",
+          "documentation": "Ready to validate and submit assessment: Assessment results ready for review."
         },
         {
           "id": "control-assessment-submit-1",
@@ -25180,20 +25186,22 @@
       "level_label": "Task",
       "parent": "control-assessment-submit",
       "operational_category": "GOVERNANCE",
-      "description": "Only the assigned executor submits. Every test needs a Pass or Fail result, the assessment an overall result and maturity; a conforming or partial result needs unexpired evidence, a conforming one all tests passed; partial, nonconforming and not-applicable results need a justification, and any failed test a linked risk. The reviewers are notified.",
+      "description": "Only the assigned executor submits. An applicable assessment needs documented examination, interview or completed tests, an overall result and maturity. Planned tests need a result or a reason to skip. Each captured SCF objective needs a justified result and supporting work when applicable. A justified not-applicable conclusion can cover the whole control. Conforming and partial results need current evidence. A failed test requires a linked risk and rules out a conforming conclusion. The reviewers are notified.",
       "purpose": "Validate and submit assessment",
-      "inputs": "Assessment results and passing applicable tests",
+      "inputs": "Assessment results ready for review",
       "outputs": "Submitted assessment",
       "actor": "First-line executor",
       "element_id": "Activity_control_assessment_submit_1",
       "sources": [
         "compliance/lifecycle.py",
+        "compliance/services/assessment_objectives.py#objective_submission_issues",
+        "compliance/services/workflow.py#assessment_submission_issues",
         "compliance/services/workflow.py#submit_assessment"
       ],
-      "instructions": "Only the assigned executor submits. Every test needs a Pass or Fail result, the assessment an overall result and maturity; a conforming or partial result needs unexpired evidence, a conforming one all tests passed; partial, nonconforming and not-applicable results need a justification, and any failed test a linked risk. The reviewers are notified.",
+      "instructions": "Only the assigned executor submits. An applicable assessment needs documented examination, interview or completed tests, an overall result and maturity. Planned tests need a result or a reason to skip. Each captured SCF objective needs a justified result and supporting work when applicable. A justified not-applicable conclusion can cover the whole control. Conforming and partial results need current evidence. A failed test requires a linked risk and rules out a conforming conclusion. The reviewers are notified.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to validate and submit assessment: Assessment results and passing applicable tests.",
+      "trigger": "Ready to validate and submit assessment: Assessment results ready for review.",
       "prerequisites": "Assigned executor with execute permission; active campaign; assessment in draft, in progress or returned; no submission issue left.",
       "completion_evidence": "SUBMITTED assessment, submitter, timestamp and SUBMIT transition.",
       "destinations": [
@@ -25218,7 +25226,7 @@
       "operational_category": "GOVERNANCE",
       "description": "A second-line reviewer of the program scope, other than the executor and submitter and the designated reviewer when one is set, checks result, evidence and tests, then approves or returns with a reason for correction.",
       "purpose": "Review assessment independently",
-      "inputs": "Submitted evidence and test results",
+      "inputs": "Submitted conclusions, methods and evidence",
       "outputs": "Approved or returned assessment",
       "actor": "Second-line reviewer",
       "element_id": "Activity_review",
@@ -25227,14 +25235,14 @@
         "compliance/services/workflow.py#approve_assessment",
         "compliance/services/workflow.py#return_assessment"
       ],
-      "trigger": "Ready to review assessment independently: Submitted evidence and test results.",
+      "trigger": "Ready to review assessment independently: Submitted conclusions, methods and evidence.",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
           "actor": "Second-line reviewer",
-          "name": "Submitted evidence and test results",
-          "documentation": "Ready to review assessment independently: Submitted evidence and test results."
+          "name": "Submitted conclusions, methods and evidence",
+          "documentation": "Ready to review assessment independently: Submitted conclusions, methods and evidence."
         },
         {
           "id": "control-assessment-review-1",
@@ -25271,7 +25279,7 @@
       "operational_category": "GOVERNANCE",
       "description": "A second-line reviewer of the program scope, other than the executor and submitter and the designated reviewer when one is set, checks result, evidence and tests, then approves or returns with a reason for correction.",
       "purpose": "Review assessment independently",
-      "inputs": "Submitted evidence and test results",
+      "inputs": "Submitted conclusions, methods and evidence",
       "outputs": "Approved or returned assessment",
       "actor": "Second-line reviewer",
       "element_id": "Activity_control_assessment_review_1",
@@ -25283,7 +25291,7 @@
       "instructions": "A second-line reviewer of the program scope, other than the executor and submitter and the designated reviewer when one is set, checks result, evidence and tests, then approves or returns with a reason for correction.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to review assessment independently: Submitted evidence and test results.",
+      "trigger": "Ready to review assessment independently: Submitted conclusions, methods and evidence.",
       "prerequisites": "SUBMITTED assessment in an active campaign; compliance program review permission (approve to approve) in the program scope; actor is not the executor or submitter.",
       "completion_evidence": "APPROVE or RETURN transition with notes; executor notified.",
       "destinations": [
@@ -48926,7 +48934,7 @@
       "level_label": "Activity",
       "parent": "control-assessment",
       "operational_category": "GOVERNANCE",
-      "description": "Start the campaign with eligible controls, current approved procedures and scoped executors and reviewers. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls. Reassign the executor or the reviewer of an unapproved assessment in a running campaign with a reason; the new reviewer cannot execute or have submitted any assessment of the campaign. The new person is notified and the tasks move. Cancel an open campaign with a reason; its executor and reviewer tasks close and the assessment and cancellation history is kept. Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage, or without an approved procedure, are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders. Set the first due date of the active baseline's recurring controls, optionally spread over a number of days and filtered by domain; activation leaves them unscheduled. Approval of each assessment then moves the next due date by the control cadence. Take an open assessment out of a running campaign with a reason; the record is kept for history, the control skips this cycle and the campaign completes or, without any approval, is cancelled once nothing is open. Complete a running campaign that has at least one approved assessment by removing its remaining open assessments with the reason; without any approval, cancel it instead.",
+      "description": "Start the campaign with eligible controls and scoped executors and reviewers. Link current approved test procedures when available. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls. Reassign the executor or the reviewer of an unapproved assessment in a running campaign with a reason; the new reviewer cannot execute or have submitted any assessment of the campaign. The new person is notified and the tasks move. Cancel an open campaign with a reason; its executor and reviewer tasks close and the assessment and cancellation history is kept. Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders. Set the first due date of the active baseline's recurring controls, optionally spread over a number of days and filtered by domain; activation leaves them unscheduled. Approval of each assessment then moves the next due date by the control cadence. Take an open assessment out of a running campaign with a reason; the record is kept for history, the control skips this cycle and the campaign completes or, without any approval, is cancelled once nothing is open. Complete a running campaign that has at least one approved assessment by removing its remaining open assessments with the reason; without any approval, cancel it instead.",
       "purpose": "Manage assessment campaigns",
       "inputs": "Active baseline and campaign scope",
       "outputs": "Scheduled compliance work",
@@ -49142,8 +49150,10 @@
       "sources": [
         "compliance/jobs.py#compliance_schedule",
         "compliance/lifecycle.py",
+        "compliance/services/assessment_objectives.py#objective_snapshot",
         "compliance/services/programs.py#schedule_baseline_controls",
         "compliance/services/workflow.py#_reassign_assessment",
+        "compliance/services/workflow.py#assessment_snapshot",
         "compliance/services/workflow.py#cancel_campaign",
         "compliance/services/workflow.py#close_campaign_with_open_items",
         "compliance/services/workflow.py#reassign_assessment_executor",
@@ -49166,10 +49176,10 @@
       "level_label": "Task",
       "parent": "control-assessment-campaign",
       "operational_category": "GOVERNANCE",
-      "description": "Start the campaign with eligible controls, current approved procedures and scoped executors and reviewers. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls.",
+      "description": "Start the campaign with eligible controls and scoped executors and reviewers. Link current approved test procedures when available. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls.",
       "purpose": "Manage assessment campaigns",
       "actor": "Program manager",
-      "instructions": "Start the campaign with eligible controls, current approved procedures and scoped executors and reviewers. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls.",
+      "instructions": "Start the campaign with eligible controls and scoped executors and reviewers. Link current approved test procedures when available. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Active baseline and campaign scope available.",
@@ -49186,6 +49196,8 @@
       ],
       "sources": [
         "compliance/lifecycle.py",
+        "compliance/services/assessment_objectives.py#objective_snapshot",
+        "compliance/services/workflow.py#assessment_snapshot",
         "compliance/services/workflow.py#start_campaign",
         "governance/services/pdca.py#require_baseline"
       ],
@@ -49277,10 +49289,10 @@
       "level_label": "Task",
       "parent": "control-assessment-campaign",
       "operational_category": "GOVERNANCE",
-      "description": "Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage, or without an approved procedure, are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders.",
+      "description": "Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders.",
       "purpose": "Manage assessment campaigns",
       "actor": "Worker",
-      "instructions": "Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage, or without an approved procedure, are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders.",
+      "instructions": "Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Due compliance schedules available.",
@@ -49298,6 +49310,8 @@
       "sources": [
         "compliance/jobs.py#compliance_schedule",
         "compliance/lifecycle.py",
+        "compliance/services/assessment_objectives.py#objective_snapshot",
+        "compliance/services/workflow.py#assessment_snapshot",
         "compliance/services/workflow.py#schedule_compliance_work"
       ],
       "element_id": "Activity_control_assessment_campaign_schedule",

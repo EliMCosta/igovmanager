@@ -10,11 +10,14 @@ from django.db.migrations.executor import MigrationExecutor
 
 from compliance.models import (
     CatalogImportStatus,
+    SCFAssessmentObjective,
     SCFCatalogImport,
     SCFCatalogRelease,
 )
 from compliance.services.evidence import create_evidence
+from compliance.services.workflow import approve_assessment, submit_assessment
 from core.management.commands.verify_audit import verify_chain
+from core.models import Role
 from tests.support.scf_upgrade import discard_unreferenced_builtin_test_fixture
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 from tests.support.compliance_campaigns import running_campaign
@@ -31,7 +34,6 @@ def test_upgrade_adds_full_builtin_and_preserves_every_existing_row_and_link(
     latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
     previous = [("compliance", "0007_builtin_catalog_origin")]
     try:
-        MigrationExecutor(connection).migrate(previous)
         discard_unreferenced_builtin_test_fixture()
         actor, campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
         legacy = campaign.baseline.release
@@ -44,6 +46,13 @@ def test_upgrade_adds_full_builtin_and_preserves_every_existing_row_and_link(
             title="Historical evidence",
             url="https://example.org/original-evidence",
         )
+        assessment.test_runs.update(result="PASS")
+        assessment.snapshot.pop("assessment_objectives")
+        assessment.result = "CONFORMS"
+        assessment.actual_maturity = 3
+        assessment.save()
+        submit_assessment(assessment, actor)
+        approve_assessment(assessment, user_factory(role=Role.COMPLIANCE_MANAGER))
         for index, status in enumerate(
             (
                 CatalogImportStatus.COMPLETED,
@@ -85,10 +94,13 @@ def test_upgrade_adds_full_builtin_and_preserves_every_existing_row_and_link(
 
         with monkeypatch.context() as routed:
             routed.setattr(router, "db_for_write", route_catalog_relations)
+            MigrationExecutor(connection).migrate(previous)
             MigrationExecutor(connection).migrate(latest)
         builtin = SCFCatalogRelease.objects.get(is_builtin=True, version="2026.3")
         assert builtin.pk != legacy.pk and builtin.controls.count() == 1591
         assert SCFCatalogRelease.objects.filter(version="2026.3").count() == 2
+        assert SCFAssessmentObjective.objects.filter(control__release=builtin).count() == 6446
+        assert not SCFAssessmentObjective.objects.filter(control__release=legacy).exists()
         assert SCFCatalogRelease.objects.filter(pk=other.pk).exists()
         for model, rows in snapshots.items():
             assert (
@@ -102,6 +114,8 @@ def test_upgrade_adds_full_builtin_and_preserves_every_existing_row_and_link(
         campaign.baseline.refresh_from_db()
         assert campaign.baseline.release_id == legacy.pk
         assessment.refresh_from_db()
+        assert assessment.state == "APPROVED"
+        assert "assessment_objectives" not in assessment.snapshot
         evidence.refresh_from_db()
         assert evidence.assessment_id == assessment.pk
         assert verify_chain()["head_hash"] == chain["head_hash"]

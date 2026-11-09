@@ -1,0 +1,11 @@
+{% load i18n %}
+<dl class="detail-grid">
+  <div class="detail-field-wide">
+    <dt>{% translate "Procedure" %}</dt>
+    <dd class="detail-prose">{{ run.test_snapshot.procedure|default:"—" }}</dd>
+  </div>
+  <div class="detail-field-wide">
+    <dt>{% translate "Expected result" %}</dt>
+    <dd class="detail-prose">{{ run.test_snapshot.expected_result|default:"—" }}</dd>
+  </div>
+</dl>

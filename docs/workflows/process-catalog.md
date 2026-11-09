@@ -1,6 +1,8 @@
 # Implemented process coverage
 
-The catalog is maintained in `governance/process_reference/catalog.json`. Catalog **2.5.3**, schema **2**, documents 54 built-in processes, 365 activities and 470 tasks across seven categories and 19 groups: 915 classification entries and 419 BPMN artifacts. Every activity, including a single-task activity, has an explicit task diagram.
+The catalog is maintained in `governance/process_reference/catalog.json`. Catalog **2.5.5**, schema **2**, documents 54 built-in processes, 365 activities and 470 tasks across seven categories and 19 groups. Every activity, including a single-task activity, has an explicit task diagram.
+
+Version 2.5.5 separates examination, interview and testing in control assessments. It records conclusions against the assessment objectives captured from the SCF edition and documents when an assessment can proceed without testing.
 
 Version 2.5.3 documents the explicit initial partial measurement and renewal evidence reuse, including preservation of future step assignments. Existing graph identities, independent review and adopted snapshots are preserved.
 

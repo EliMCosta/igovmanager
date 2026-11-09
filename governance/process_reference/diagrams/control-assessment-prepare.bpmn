@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_control-assessment-prepare" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_control-assessment-prepare">
-    <bpmn:participant id="Pool" name="Execute assessment and tests" processRef="Process_control-assessment-prepare" />
+    <bpmn:participant id="Pool" name="Perform the assessment" processRef="Process_control-assessment-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-assessment-prepare" isExecutable="false">
-    <bpmn:documentation>Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure. Attach new evidence or reuse earlier evidence for conforming or partial results; describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
+    <bpmn:documentation>Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="First-line executor">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -13,17 +13,17 @@
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_start" name="Assigned control and approved test procedures">
-      <bpmn:documentation>Ready to execute assessment and tests: Assigned control and approved test procedures.</bpmn:documentation>
+    <bpmn:startEvent id="Event_start" name="Assigned control assessment">
+      <bpmn:documentation>Ready to execute assessment and tests: Assigned control assessment.</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_control_assessment_prepare_1" name="Execute control tests">
-      <bpmn:documentation>Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure.</bpmn:documentation>
+    <bpmn:userTask id="Activity_control_assessment_prepare_1" name="Record assessment work">
+      <bpmn:documentation>Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_control_assessment_prepare_2" name="Record assessment evidence">
-      <bpmn:documentation>Attach new evidence or reuse earlier evidence for conforming or partial results; describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
+      <bpmn:documentation>Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>

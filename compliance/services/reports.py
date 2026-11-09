@@ -14,6 +14,7 @@ from django.utils.translation import gettext, ngettext
 from weasyprint import HTML
 
 from compliance.models import (
+    AssessmentMethod,
     AssessmentState,
     ComplianceFinding,
     ComplianceReport,
@@ -23,6 +24,7 @@ from compliance.models import (
     ReportFormat,
     ReportStatus,
 )
+from compliance.services.assessment_objectives import objective_review_rows
 from core.forms import person_label
 from core.spreadsheets import safe_csv_writer
 
@@ -394,11 +396,19 @@ def create_rta(a, actor):
         raise ValidationError(gettext("The RTA requires approved evaluation."))
     if not can_export_program(actor, a.campaign.program):
         raise ValidationError(gettext("The user is not allowed to export in this scope."))
-    rows = []
-    for run in a.test_runs.all():
+    rows = [
+        [str(method.label), notes, "", ""]
+        for method, notes in (
+            (AssessmentMethod.EXAMINE, a.examination_notes),
+            (AssessmentMethod.INTERVIEW, a.interview_notes),
+        )
+        if notes
+    ]
+    runs = list(a.test_runs.all())
+    for run in runs:
         rows.append(
             [
-                run.test_snapshot.get("name", ""),
+                run.reference_label,
                 "\n".join(
                     f"{label}: {run.test_snapshot.get(key, chr(8212))}"
                     for key, label in [
@@ -408,17 +418,28 @@ def create_rta(a, actor):
                         ("expected_result", gettext("Expected result")),
                     ]
                 ),
-                run.get_result_display(),
-                run.notes,
+                gettext("Not run") if run.skip_reason else run.get_result_display(),
+                "\n".join(filter(None, [run.skip_reason, run.notes])),
             ]
         )
+    for row in objective_review_rows(a, runs):
+        if row["result_label"]:
+            rows.append(
+                [
+                    row["objective"]["code"],
+                    row["objective"]["statement"],
+                    row["result_label"],
+                    "\n".join(filter(None, [row["notes"], ", ".join(row["sources"])])),
+                ]
+            )
     rows.append(
         [
             gettext("Conclusion"),
             a.justification,
             a.get_result_display(),
             gettext("Maturity {value0}; target {value1}").format(
-                value0=f"{a.actual_maturity}", value1=f"{a.snapshot.get('target_maturity')}"
+                value0=a.actual_maturity if a.actual_maturity is not None else "—",
+                value1=a.snapshot.get("target_maturity", "—"),
             ),
         ]
     )
@@ -437,7 +458,7 @@ def create_rta(a, actor):
         "consolidated_at": a.approved_at.isoformat(),
         "layout": "CARDS",
         "headers": [
-            gettext("Test / record"),
+            gettext("Method / objective / record"),
             gettext("Procedure / evidence"),
             gettext("Result / hash"),
             gettext("Observation"),

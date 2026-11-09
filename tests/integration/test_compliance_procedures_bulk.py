@@ -54,7 +54,7 @@ def test_drafts_start_from_scf_and_are_approved_in_bulk(client, catalog_factory,
     assert test.approved_revision_id == revision.pk
 
 
-def test_campaign_lists_every_control_without_an_approved_procedure(catalog_factory, user_factory, unit):
+def test_campaign_does_not_link_unapproved_procedures(catalog_factory, user_factory, unit):
     manager, program, baseline, item = _baseline(catalog_factory, user_factory, unit)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
@@ -62,11 +62,10 @@ def test_campaign_lists_every_control_without_an_approved_procedure(catalog_fact
         program_control=item, name="Unapproved", objective="o", procedure="p", expected_result="e"
     )
     today = timezone.localdate()
-    with pytest.raises(ValidationError) as error:
-        start_campaign(
-            program=program, name="C", starts_on=today, due_date=today + timedelta(days=5), actor=manager
-        )
-    assert item.control.code in " ".join(error.value.messages)
+    campaign = start_campaign(
+        program=program, name="C", starts_on=today, due_date=today + timedelta(days=5), actor=manager
+    )
+    assert not campaign.assessments.get().test_runs.exists()
     assert not ControlTestRevision.objects.exists()
 
 

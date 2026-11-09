@@ -112,6 +112,7 @@ def control_detail(request: HttpRequest, pk) -> HttpResponse:
             "evidence_requests",
             "risk_references",
             "threat_references",
+            "assessment_objectives",
         ),
         pk=pk,
     )

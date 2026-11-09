@@ -3,6 +3,7 @@
 from django.apps import apps
 
 from compliance.models import (
+    SCFAssessmentObjective,
     SCFCatalogRelease,
     SCFControl,
     SCFControlReferenceMapping,
@@ -20,6 +21,7 @@ def discard_unreferenced_builtin_test_fixture():
     # never delete the builtin release. No institutional record exists at this point.
     assert not apps.get_model("compliance", "BaselineRevision").objects.exists()
     release = SCFCatalogRelease.objects.get(is_builtin=True)
+    SCFAssessmentObjective.objects.filter(control__release=release).delete()
     SCFControlReferenceMapping.objects.filter(control__release=release).delete()
     SCFReference.objects.filter(source__release=release).delete()
     SCFReferenceSource.objects.filter(release=release).delete()

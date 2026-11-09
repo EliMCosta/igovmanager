@@ -12,8 +12,8 @@
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_start" name="Submitted evidence and test results">
-      <bpmn:documentation>Ready to review assessment independently: Submitted evidence and test results.</bpmn:documentation>
+    <bpmn:startEvent id="Event_start" name="Submitted conclusions, methods and evidence">
+      <bpmn:documentation>Ready to review assessment independently: Submitted conclusions, methods and evidence.</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_control_assessment_review_1" name="Review assessment independently">

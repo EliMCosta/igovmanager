@@ -12,7 +12,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from compliance.models import AssessmentCampaign, CampaignStatus
+from compliance.models import AssessmentCampaign, CampaignStatus, ControlAssessment
 from core.models import Role
 from governance.services import pdca
 from tests.support.beginner_journey import beginner_campaign
@@ -150,6 +150,31 @@ def test_compliance_shortcuts_keep_scope_and_reach_the_correct_queues(campaign_c
         403,
         404,
     }
+
+
+def test_dashboard_maturity_links_list_only_controls_in_the_averages(campaign_case, client):
+    case = campaign_case
+    now = timezone.now()
+    # Include a historical not-applicable result with a score and a stale measured result.
+    ControlAssessment.objects.filter(pk=case.draft.pk).update(
+        state="APPROVED", result="NOT_APPLICABLE", actual_maturity=5, approved_at=now
+    )
+    ControlAssessment.objects.filter(pk=case.removed.pk).update(
+        state="APPROVED", result="CONFORMS", actual_maturity=1, approved_at=now
+    )
+    stale = case.removed.program_control
+    stale.next_due = timezone.localdate() - timedelta(days=1)
+    stale.save(update_fields=["next_due"])
+
+    client.force_login(case.manager)
+    dashboard = client.get(reverse("compliance:dashboard"))
+    context = dashboard.context["compliance_dashboard"]
+    assert context["maturity"] == {"current": 3.0, "target": 3.0}
+    for key in ("maturity_current", "maturity_target"):
+        drilldown = client.get(context["urls"][key])
+        assert drilldown.status_code == 200
+        assert drilldown.context["applied_filters"] == ["Included in maturity averages"]
+        assert [row["assessment"].pk for row in drilldown.context["page"]] == [case.approved.pk]
 
 
 def test_campaign_shortcuts_preserve_filters_and_history(campaign_case, client):

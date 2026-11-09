@@ -117,16 +117,28 @@
       </div>
     </details>
     {% endwith %}
-    {% with runs=assessment.test_runs.all %}
+    <section class="panel" aria-labelledby="assessment-methods">
+      <h2 class="text-base" id="assessment-methods">{% translate "Examination and interview" %}</h2>
+      <dl class="detail-grid">
+        <div class="detail-field-wide">
+          <dt>{% translate "Examination record" %}</dt>
+          <dd class="detail-prose">{{ assessment.examination_notes|default:"—" }}</dd>
+        </div>
+        <div class="detail-field-wide">
+          <dt>{% translate "Interview record" %}</dt>
+          <dd class="detail-prose">{{ assessment.interview_notes|default:"—" }}</dd>
+        </div>
+      </dl>
+    </section>
     <details class="panel" id="assessment-tests"{% if runs|length <= 5 %} open{% endif %}>
       <summary>{% translate "Tests" %} ({{ runs|length }})</summary>
       <div class="detail-section mt-3">
 {% if can_add_test %}
 <details class="mb-4">
   <summary>{% translate "Adjust this assessment's tests" %}</summary>
-  <p class="text-sm text-muted">{% translate "Tests are prepared before the campaign. Use this only to fix an assessment that already exists." %}</p>
+  <p class="text-sm text-muted">{% translate "Add an approved procedure if the assessment needs another test." %}</p>
 {% if test_form.fields.test.queryset.exists %}{% module_link "compliance:assessment-add-test" hide %}<form class="mb-4" method="post" action="{% scope_link %}{% url 'compliance:assessment-add-test' assessment.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=test_form %}<button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="add" label=_("Add test") %}</button></form>{% endmodule_link %}{% else %}
-<p>{% translate "There are no new active tests available. The program manager can register tests for this control." %}</p>
+<p>{% translate "No additional approved tests are available for this control." %}</p>
 {% endif %}
 {% endif %}
 {% if can_create_test %}
@@ -137,18 +149,33 @@
 {% if can_add_test %}</details>{% endif %}
 {% for run in runs %}
 <div class="detail-section">
-  <strong>{{ run.test_snapshot.name|default:_("Basic SCF criterion") }}</strong>
-  <p class="mb-1 detail-prose">{{ run.test_snapshot.procedure }}</p>
-  <span>{% translate "Result:" %} {{ run.get_result_display|default:_("Pending") }}</span>{% if run.notes %}
+  <strong>{{ run.reference_label }}</strong>
+  {% include "compliance/_test_procedure_snapshot.html" %}
+  <p>{% translate "Result" %} · {% if run.skip_reason %}{% translate "Not run" %}{% else %}{{ run.get_result_display|default:_("Pending") }}{% endif %}</p>
+  {% if run.skip_reason %}<p class="detail-prose">{{ run.skip_reason }}</p>{% endif %}
+  {% if run.notes %}
   <p class="mb-0 detail-prose">{{ run.notes }}</p>
   {% endif %}
 </div>
 {% empty %}
-<p>{% translate "No linked tests. Add at least one test and register your result to submit to the review." %}</p>
+<p>{% translate "No tests linked." %}</p>
 {% endfor %}
       </div>
     </details>
-    {% endwith %}
+    <details class="panel" id="assessment-objectives"{% if objective_rows|length <= 5 %} open{% endif %}>
+      <summary>{% translate "SCF assessment objectives" %} ({{ objective_rows|length }})</summary>
+      {% for row in objective_rows %}
+      <div class="detail-section mt-3">
+        <strong>{{ row.objective.code|record_code }}</strong>
+        {% if row.result_label %} · {{ row.result_label }}{% elif assessment.result == "NOT_APPLICABLE" %} · {% translate "See the control's not applicable conclusion." %}{% else %} · {% translate "Pending" %}{% endif %}
+        {% include "compliance/_scf_objective_statement.html" with objective=row.objective %}
+        {% if row.notes %}<p class="detail-prose">{{ row.notes }}</p>{% endif %}
+        {% if row.sources %}<p>{% translate "Supporting work" %} · {{ row.sources|join:", " }}</p>{% endif %}
+      </div>
+      {% empty %}
+      <p class="text-muted mt-3">{% translate "No SCF assessment objectives were captured for this assessment." %}</p>
+      {% endfor %}
+    </details>
     {% with evidence=assessment.evidence.all %}
     <details class="panel" id="assessment-evidence"{% if evidence|length <= 5 %} open{% endif %}>
       <summary>{% translate "Evidence" %} ({{ evidence|length }})</summary>

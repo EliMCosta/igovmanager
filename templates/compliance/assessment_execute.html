@@ -5,8 +5,8 @@
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ assessment.campaign.program.code|record_code }} · {{ assessment.campaign.name }}</span>
-    <h1>{% translate "Run" %} {{ assessment.program_control.control.code|record_code }}</h1>
-    <p class="page-header-description">{% translate "Register tests, completion, risks and evidence. Save to continue later or submit to review." %}</p>
+    <h1>{% translate "Perform assessment" %} · {{ assessment.program_control.control.code|record_code }}</h1>
+    <p class="page-header-description">{% translate "Record the work performed, the evidence and the conclusion. Save a draft or send the assessment for review." %}</p>
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -23,6 +23,56 @@
 {% endif %}
 <form class="panel" method="post" enctype="multipart/form-data" novalidate data-track-unsaved{% if return_context %} data-assessment-revision{% endif %}>
 {% csrf_token %}
+{% include "management/_form_errors.html" %}
+<div data-assessment-edit-group="methods">
+  <h2 class="text-base" id="assessment-methods" data-assessment-section tabindex="-1">{% translate "Examination and interview" %}</h2>
+  <p>{% translate "Record the methods you used. Document an examination or interview when the assessment can be completed without a test." %}</p>
+  <div class="form-fields-grid">
+    {% include "management/_form_field.html" with field=form.examination_notes %}
+    {% include "management/_form_field.html" with field=form.interview_notes %}
+  </div>
+</div>
+<hr>
+  <div data-assessment-edit-group="tests"><h2 class="text-base" id="assessment-tests" data-assessment-section tabindex="-1">{% translate "Test results" %}</h2>
+  <p>{% translate "Compare the observed and expected results for each test you run. Record a reason for each planned test you skip. Link a risk if any test fails." %}</p>
+{{ formset.management_form }}{% if formset.non_form_errors %}
+<div data-error-message class="ui-alert ui-alert-danger" role="alert">{{ formset.non_form_errors }}</div>
+{% endif %}
+{% for test_form in formset %}
+<div class="border rounded p-4 mb-4">
+  <strong>{{ test_form.instance.reference_label }}</strong>
+  {% include "compliance/_test_procedure_snapshot.html" with run=test_form.instance %}
+  {% include "management/_form_fields.html" with form=test_form %}
+</div>
+{% empty %}
+<p>{% translate "No tests linked." %}</p>
+{% endfor %}
+<p>
+  {% module_link "compliance:assessment-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}#assessment-tests{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Adjust tests") %}</a>{% endmodule_link %}
+</p>
+</div>
+<hr>
+<div data-assessment-edit-group="objectives">
+  <h2 class="text-base" id="assessment-objectives" data-assessment-section tabindex="-1">{% translate "SCF assessment objectives" %}</h2>
+  {% if objective_forms %}
+  <p>{% blocktranslate with version=assessment.snapshot.catalog_version %}Objectives from SCF {{ version }} were captured when this assessment opened.{% endblocktranslate %}</p>
+  <p>{% translate "Justify each result and select supporting work for applicable objectives. If the whole control is not applicable, justify that conclusion once for the control." %}</p>
+  {% for objective_form in objective_forms %}
+  <details class="form-section" {% if objective_form.errors or objective_forms|length <= 5 %}open{% endif %}>
+    <summary><strong>{{ objective_form.objective.code|record_code }}</strong> · {{ objective_form.result_label }} · {{ objective_form.objective.statement|truncatewords:12 }}</summary>
+    <div class="detail-section mt-3">
+      {% include "compliance/_scf_objective_statement.html" with objective=objective_form.objective %}
+      <div class="form-fields-grid">
+        {% for field in objective_form %}{% include "management/_form_field.html" %}{% endfor %}
+      </div>
+    </div>
+  </details>
+  {% endfor %}
+  {% else %}
+  <p class="text-muted">{% translate "No SCF assessment objectives were captured for this assessment." %}</p>
+  {% endif %}
+</div>
+<hr>
 <div data-assessment-edit-group="conclusion"><h2 class="text-base" id="assessment-conclusion" data-assessment-section tabindex="-1">{% translate "Conclusion and risks" %}</h2>
 <p>{% translate "Target maturity:" %} <strong>{{ assessment.snapshot.target_maturity }}</strong>
 </p>
@@ -35,32 +85,21 @@
   </dl>
 </details>
 {% endif %}
-{% include "management/_form_fields.html" with form=form %}
+<div class="form-fields-grid">
+  {% include "management/_form_field.html" with field=form.result %}
+  {% include "management/_form_field.html" with field=form.actual_maturity %}
+  {% include "management/_form_field.html" with field=form.justification %}
+  {% include "management/_form_field.html" with field=form.risks %}
+</div>
 {% if "governance.strategy.create" in capabilities %}
 <p>
   {% module_link "management:risk-create" %}<a href="{% scope_link %}{% url 'management:risk-create' %}?assessment={{ assessment.pk }}{% endscope_link %}">{% translate "Create linked risk" %}</a>{% endmodule_link %} {% translate "· Opens the risk form pre-filled from this control. Saving links the risk here and brings you back automatically." %}</p>
 {% else %}
 <p>{% translate "For new risks, request registration from the risk manager and select them here." %}</p>
 {% endif %}
-</div><hr>
-  <div data-assessment-edit-group="tests"><h2 class="text-base" id="assessment-tests" data-assessment-section tabindex="-1">{% translate "Test results" %}</h2>
-  <p>{% translate "Select Pass or Fail in each test performed. A failure requires a link to risks before submission. The control owner will receive the finding for acknowledgment and resolution." %}</p>
-{{ formset.management_form }}{% if formset.non_form_errors %}
-<div data-error-message class="ui-alert ui-alert-danger" role="alert">{{ formset.non_form_errors }}</div>
-{% endif %}
-{% for test_form in formset %}
-<div class="border rounded p-4 mb-4">
-  <strong>{{ test_form.instance.test_snapshot.name|default:_("Test") }}</strong>
-  <p>{{ test_form.instance.test_snapshot.procedure }}</p>
-  {% include "management/_form_fields.html" with form=test_form %}
 </div>
-{% empty %}
-<p>{% translate "No linked tests. Add at least one test before submitting." %}</p>
-<p>
-  {% module_link "compliance:assessment-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}#assessment-tests{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Adjust tests") %}</a>{% endmodule_link %}
-</p>
-{% endfor %}
-</div><hr><div data-assessment-edit-group="evidence"><h2 class="text-base" id="assessment-evidence" data-assessment-section data-focus-on-arrival tabindex="-1">{% translate "Evidence" %}</h2>
+<hr>
+<div data-assessment-edit-group="evidence"><h2 class="text-base" id="assessment-evidence" data-assessment-section data-focus-on-arrival tabindex="-1">{% translate "Evidence" %}</h2>
 {% for item in assessment.evidence.all %}
 <p>
   <strong>{{ item.title }}</strong> {% include "compliance/_evidence_validity.html" %} · {% if item.file %}{% if item.pk in downloadable_evidence %}{% module_link "compliance:evidence-download" %}<a href="{% scope_link %}{% url 'compliance:evidence-download' item.pk %}{% endscope_link %}">{% translate "Download" %} {{ item.original_name }}</a>{% endmodule_link %}{% else %}{{ item.original_name }}{% endif %}{% else %}{% module_link item.access_url %}<a href="{% scope_link %}{{ item.access_url }}{% endscope_link %}" rel="external">{% translate "Open link" %}</a>{% endmodule_link %}{% endif %} {% translate "· SHA-256" %} <code>{{ item.sha256|slice:":12" }}…</code>{% if item.reused_from_id %} · <span class="text-muted">{% translate "Reused" %}</span>{% endif %}

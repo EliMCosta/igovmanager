@@ -21,6 +21,7 @@ from django.views.decorators.http import require_POST
 
 from compliance.forms import (
     AssessmentForm,
+    AssessmentObjectiveForm,
     AssessmentReassignForm,
     AssessmentReturnForm,
     AssessmentReviewForm,
@@ -62,6 +63,7 @@ from compliance.models import (
     LEGACY_ASSESSMENT_STATES,
     LEGACY_CONFORMITY_RESULTS,
     AssessmentCampaign,
+    AssessmentMethod,
     AssessmentState,
     BaselineDirectControl,
     BaselineRequirementSnapshot,
@@ -132,12 +134,14 @@ from compliance.permissions import (
     scoped_findings,
     scoped_programs,
 )
+from compliance.services.assessment_objectives import objective_review_rows
 from compliance.services.dashboard import (
     build_compliance_dashboard,
     compliance_posture,
     decision_sources,
     diligence_next_action,
     external_audit_followups,
+    included_in_maturity_averages,
     pending_finding_followups,
     program_summary,
     tracking_sort_key,
@@ -418,7 +422,7 @@ def filter_effective_controls(user, params) -> tuple:
         source = ""
     if issue not in {"", "no-test", "no-approved-test", "rasci-gap", "exception", "retest-due"}:
         issue = ""
-    allowed_maturity = {"", "measured", "target-defined", "below-target", *map(str, range(6))}
+    allowed_maturity = {"", "included-in-average", "measured", "target-defined", "below-target", *map(str, range(6))}
     if maturity not in allowed_maturity:
         maturity = ""
 
@@ -510,7 +514,9 @@ def filter_effective_controls(user, params) -> tuple:
     )
 
     def _filter_maturity(rows, maturity):
-        if maturity == "measured":
+        if maturity == "included-in-average":
+            rows = [row for row in rows if included_in_maturity_averages(row)]
+        elif maturity == "measured":
             rows = [row for row in rows if row["actual_maturity"] is not None]
         elif maturity == "target-defined":
             rows = [row for row in rows if row["assessment"] and row["target_maturity"] is not None]
@@ -579,6 +585,7 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
                 "retest-due": gettext("retest due"),
             }.get(issue),
             {
+                "included-in-average": gettext("Included in maturity averages"),
                 "measured": gettext("measured maturity"),
                 "target-defined": gettext("defined maturity target"),
                 "below-target": gettext("maturity below target"),
@@ -630,6 +637,7 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
                 ("retest-due", gettext("Expired / retest due")),
             ],
             "maturity_choices": [
+                ("included-in-average", gettext("Included in maturity averages")),
                 ("measured", gettext("With measured maturity")),
                 ("target-defined", gettext("With defined target")),
                 ("below-target", gettext("Beneath the goal")),
@@ -2061,14 +2069,7 @@ def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
         return items
 
     baseline_controls = program.current_baseline.controls
-    controls = narrow(
-        baseline_controls.select_related("control__domain", "owner").annotate(
-            active_test_count=Count("tests", filter=Q(tests__active=True)),
-            approved_test_count=Count(
-                "tests", filter=Q(tests__active=True, tests__approved_revision__state="APPROVED")
-            ),
-        )
-    )
+    controls = narrow(baseline_controls.select_related("control__domain", "owner"))
     if program.unit_id:
         controls = controls.filter(execution_mode="LOCAL")
     controls = controls.order_by("control__source_order", "control__code").distinct()
@@ -2685,9 +2686,11 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None, return_form
     }
     can_manage = can_manage_program(request.user, assessment.campaign.program)
     can_execute = can_execute_assessment(request.user, assessment)
+    can_add_test = editable and (can_manage or assessment.executor_id == request.user.pk)
     from compliance.services.journey import assessment_guidance
 
     next_action = assessment_guidance(assessment, request.user)
+    runs = list(assessment.test_runs.all())
     reviewer_turn = (
         assessment.state == AssessmentState.SUBMITTED
         and assessment.campaign.status == CampaignStatus.ACTIVE
@@ -2704,9 +2707,11 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None, return_form
             "next_action": next_action,
             "workflow_steps": ASSESSMENT_STEPS,
             "submission_blocked": bool(next_action.get("pending")),
-            "can_add_test": editable and (can_manage or assessment.executor_id == request.user.pk),
+            "can_add_test": can_add_test,
             "can_create_test": editable and can_manage,
-            "test_form": AssessmentTestForm(assessment=assessment),
+            "test_form": AssessmentTestForm(assessment=assessment) if can_add_test else None,
+            "runs": runs,
+            "objective_rows": objective_review_rows(assessment, runs),
             "can_execute": can_execute,
             "can_reassign": assessment.campaign.status == CampaignStatus.ACTIVE
             and assessment.state not in CLOSED_ASSESSMENT_STATES
@@ -2768,6 +2773,9 @@ def assessment_add_test(request: HttpRequest, pk) -> HttpResponse:
 def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
     assessment = _assessment_for_user(request, pk)
     if request.method == "POST":
+        from work.project_services import lock_graph
+
+        lock_graph()
         assessment = (
             ControlAssessment.objects.select_for_update(of=("self", "campaign"))
             .select_related("campaign", "program_control__control")
@@ -2776,14 +2784,30 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
         )
     if not can_execute_assessment(request.user, assessment):
         raise PermissionDenied
-    form = AssessmentForm(request.POST or None, instance=assessment, user=request.user)
+    data = request.POST if request.method == "POST" else None
+    form = AssessmentForm(data, instance=assessment, user=request.user)
+    tests = assessment.test_runs.all()
     formset = TestExecutionFormSet(
-        request.POST or None,
-        queryset=assessment.test_runs.all(),
+        data,
+        queryset=tests,
         prefix="tests",
     )
+    source_choices = [
+        *AssessmentMethod.choices,
+        *((str(run.pk), run.reference_label) for run in tests),
+    ]
+    existing_outcomes = {row["code"]: row for row in assessment.objective_results}
+    objective_forms = [
+        AssessmentObjectiveForm(
+            data,
+            objective=objective,
+            outcome=existing_outcomes.get(objective["code"], {}),
+            source_choices=source_choices,
+        )
+        for objective in assessment.snapshot.get("assessment_objectives", [])
+    ]
     evidence_form = EvidenceForm(
-        request.POST if request.method == "POST" else None,
+        data,
         request.FILES or None,
         assessment=assessment,
         prefix="evidence",
@@ -2792,7 +2816,14 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
     )
     reuse_ids = request.POST.getlist("reuse_evidence")
     if request.method == "POST":
-        valid = all([form.is_valid(), formset.is_valid(), evidence_form.is_valid()])
+        valid = all(
+            [
+                form.is_valid(),
+                formset.is_valid(),
+                evidence_form.is_valid(),
+                *[row.is_valid() for row in objective_forms],
+            ]
+        )
         if valid:
             if evidence_form.has_changed() or reuse_ids:
                 require_modules(request, "compliance-evidence")
@@ -2800,6 +2831,9 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
                 with transaction.atomic():
                     item = form.save(commit=False)
                     item.state = AssessmentState.IN_PROGRESS
+                    item.objective_results = [
+                        outcome for row in objective_forms if (outcome := row.outcome())
+                    ]
                     item.save()
                     form.save_m2m()
                     formset.save()
@@ -2868,6 +2902,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
             "return_context": assessment_return_context(assessment),
             "form": form,
             "formset": formset,
+            "objective_forms": objective_forms,
             "evidence_form": evidence_form,
             "downloadable_evidence": downloadable_evidence(request.user, assessment.evidence.all()),
             "reusable_evidence": reusable_evidence(assessment),

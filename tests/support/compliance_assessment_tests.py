@@ -15,7 +15,6 @@ from tests.support import compliance as compliance_cases
 from tests.support.compliance import configured_baseline as configured_baseline
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.procedure_helpers import approve_test as approve_test
-from tests.support.procedure_helpers import prepare_procedures as prepare_procedures
 
 catalog_factory = compliance_cases.catalog_factory
 
@@ -25,11 +24,10 @@ def assessment_setup(catalog_factory, user_factory):
     release, control, _ = catalog_factory()
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
-    program = ComplianceProgram.objects.create(code="TESTS", name="Required tests")
-    baseline, item = configured_baseline(program, release, control, manager)
+    program = ComplianceProgram.objects.create(code="TESTS", name="Assessment and tests")
+    baseline, _ = configured_baseline(program, release, control, manager)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
-    prepare_procedures(program)
     campaign = start_campaign(
         program=program,
         name="Assess",
@@ -39,10 +37,7 @@ def assessment_setup(catalog_factory, user_factory):
         reviewer=reviewer,
     )
     assessment = campaign.assessments.get()
-    # Model a migrated editable evaluation with no executions yet.
-    assessment.test_runs.all().delete()
-    assessment.program_control.tests.update(active=False)
-    assessment.result = ConformityResult.NOT_APPLICABLE
+    assessment.result = ConformityResult.NONCONFORMING
     assessment.actual_maturity = 0
     assessment.justification = "Justification"
     assessment.save()

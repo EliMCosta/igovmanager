@@ -212,6 +212,7 @@ class ControlViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
             "evidence_requests",
             "risk_references",
             "threat_references",
+            "assessment_objectives",
         )
         if release := self.request.query_params.get("release"):
             queryset = queryset.filter(release_id=serializers.UUIDField().run_validation(release))
@@ -723,7 +724,7 @@ class AssessmentViewSet(
         return Response({"report": str(report.pk)}, status=201)
 
     def get_queryset(self):
-        return scoped_assessments(self.request.user)
+        return scoped_assessments(self.request.user).prefetch_related("test_runs")
 
     @transaction.atomic
     def perform_update(self, serializer):

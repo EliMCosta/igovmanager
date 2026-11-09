@@ -1,5 +1,6 @@
 """Complete builtin content, upgrade-only mutations, and historical read access."""
 
+import gzip
 import hashlib
 import importlib
 from types import SimpleNamespace
@@ -14,6 +15,7 @@ from drf_spectacular.generators import SchemaGenerator
 from compliance.forms import BaselineCreateForm
 from compliance.models import (
     CatalogImportStatus,
+    SCFAssessmentObjective,
     SCFCatalogImport,
     SCFCatalogRelease,
     SCFControl,
@@ -22,6 +24,7 @@ from compliance.models import (
     SCFRiskReference,
     SCFThreatReference,
 )
+from compliance.reference_data.extract_scf_catalog import encode, extract_objectives
 from compliance.reference_data.extract_scf_controls import encode_controls, extract_controls
 from compliance.services.scf_references import ROOT
 from core.jobs import handlers, load_handlers
@@ -31,6 +34,7 @@ from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 catalog_factory = _fixture_catalog_factory
 
 seed_module = importlib.import_module("compliance.migrations.0008_seed_builtin_scf_2026_3")
+objective_seed = importlib.import_module("compliance.migrations.0010_seed_scf_assessment_objectives_2026_3")
 API = "/api/v1/management/compliance/"
 
 
@@ -43,6 +47,32 @@ def test_complete_control_bundle_reproduces_all_original_workbook_cells():
     assert all(len(control["source_values"]) == 431 for control in data["controls"])
     assert data["summary"]["controls"] == 1591
     assert not data["warnings"]
+
+
+@pytest.mark.django_db
+def test_objectives_match_frozen_source_and_are_read_only_in_catalog(client, user_factory):
+    root = ROOT / "2026.3"
+    source = extract_objectives(root / "source.xlsx")
+    assert gzip.compress(encode(source), mtime=0) == (root / "objectives.json.gz").read_bytes()
+    objectives = SCFAssessmentObjective.objects.filter(control__release__is_builtin=True)
+    fields = ("control", "code", "statement", "source_row", "source_metadata")
+    assert list(objectives.values_list("control__code", *fields[1:])) == [
+        tuple(row[field] for field in fields) for row in source["objectives"]
+    ]
+    first = objectives.first()
+    with pytest.raises(ValidationError):
+        first.save()
+    with pytest.raises(ValidationError):
+        first.delete()
+    original_ids = list(objectives.values_list("pk", flat=True))
+    objective_seed.seed(apps, SimpleNamespace(connection=connection))
+    assert list(objectives.values_list("pk", flat=True)) == original_ids
+
+    client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER))
+    page = client.get(reverse("compliance:control-detail", args=[first.control_id]))
+    assert page.status_code == 200 and first.code in page.text
+    detail = client.get(f"{API}controls/{first.control_id}/").json()
+    assert detail["assessment_objectives"][0]["statement"] == first.statement
 
 
 @pytest.mark.django_db

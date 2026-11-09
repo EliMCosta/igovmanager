@@ -237,6 +237,16 @@ def effective_control_rows(programs) -> list[dict]:
     return rows
 
 
+def included_in_maturity_averages(row) -> bool:
+    return (
+        row["assessment"] is not None
+        and not row["retest_due"]
+        and row["result"] != ConformityResult.NOT_APPLICABLE
+        and row["actual_maturity"] is not None
+        and row["target_maturity"] is not None
+    )
+
+
 def compliance_posture(programs) -> dict:
     rows = effective_control_rows(programs)
     classification = defaultdict(lambda: {"total": 0, "evaluated": 0, "results": defaultdict(int)})
@@ -258,9 +268,8 @@ def compliance_posture(programs) -> dict:
         for source in row["sources"]:
             source_results[source]["evaluated"] += 1
             source_results[source]["results"][row["result"]] += 1
-        if row["actual_maturity"] is not None:
+        if included_in_maturity_averages(row):
             maturity_current.append(row["actual_maturity"])
-        if row["target_maturity"] is not None:
             maturity_target.append(row["target_maturity"])
 
     evaluated = sum(1 for row in rows if row["assessment"] and not row["retest_due"])
@@ -551,6 +560,7 @@ def build_compliance_dashboard(user) -> dict:
                 },
             }
         )
+    maturity_url = _filtered_url("compliance:effective-control-list", maturity="included-in-average")
     context = {
         "chart": compliance_chart(posture),
         "program_count": programs.count(),
@@ -594,8 +604,8 @@ def build_compliance_dashboard(user) -> dict:
             "late_responses": _filtered_url("compliance:tracking-list", deadline="response-overdue"),
             "late_remediations": _filtered_url("compliance:tracking-list", deadline="remediation-overdue"),
             "late_diligences": _filtered_url("compliance:tracking-list", deadline="diligence-overdue"),
-            "maturity_current": _filtered_url("compliance:effective-control-list", maturity="measured"),
-            "maturity_target": _filtered_url("compliance:effective-control-list", maturity="target-defined"),
+            "maturity_current": maturity_url,
+            "maturity_target": maturity_url,
         },
     }
     return context

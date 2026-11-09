@@ -30,8 +30,6 @@ def control_readiness(item, *, on_date=None, busy=None):
         reason = "exception"
     elif not item.owner_id or not item.owner.is_active:
         reason = "owner"
-    elif not tests:
-        reason = "procedure"
     elif not executor or not executor.is_active or not can_execute_program(executor, program):
         reason = "executor"
     elif (
@@ -55,7 +53,6 @@ REASONS = {
     "central": gettext_lazy("Assessed by the organizational program"),
     "exception": gettext_lazy("Effective exception"),
     "owner": gettext_lazy("Assign an active control owner"),
-    "procedure": gettext_lazy("Approve a compatible test procedure"),
     "executor": gettext_lazy("Assign an eligible executor"),
     "busy": gettext_lazy("Already in a running campaign"),
 }

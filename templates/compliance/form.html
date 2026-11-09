@@ -12,16 +12,15 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% if campaign_preparation and finding %}
-<div class="ui-alert ui-alert-info">{% translate "New assessment to verify the correction of" %} {% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{{ finding.display_title }}</a>{% endmodule_link %}{% translate ". Check the control of the current baseline, reviewer and deadline. Tests will start without results; register evidence of the new verification." %}</div>
+<div class="ui-alert ui-alert-info">{% translate "New assessment to verify the correction of" %} {% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{{ finding.display_title }}</a>{% endmodule_link %}{% translate ". Check the control of the current baseline, reviewer and deadline. Record evidence from the new assessment." %}</div>
 {% endif %}
 {% if campaign_preparation and journey %}<details class="panel mb-4"><summary>{% translate "Program readiness and responsibilities" %}</summary>{% include "compliance/_program_journey.html" %}</details>{% endif %}
 {% if campaign_preparation %}
-<section class="panel mb-4" aria-label="{% translate "Prepare campaign tests" %}">
-  <h2 class="text-base">{% translate "1. Prepare the controls tests" %}</h2>
-  <p>{% translate "Each selected control needs an approved, compatible procedure and an eligible executor. Controls already in a running campaign are left out." %}</p>
-  {% if program.current_baseline_id %}{% module_link "compliance:baseline-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:baseline-detail' program.current_baseline_id %}{% endscope_link %}" target="_blank" rel="noopener">{% translate "Prepare control tests" %} <span class="sr-only">{% translate "(Opens in new tab)" %}</span></a>{% endmodule_link %}{% endif %}
-  <h2 class="text-base mt-4">{% translate "2. Create the campaign" %}</h2>
-  <p class="mb-0">{% translate "Select the prepared controls and set the period and the reviewer. The assessors then record the results with “Perform test”." %}</p>
+<section class="panel mb-4" aria-labelledby="campaign-preparation-title">
+  <h2 class="text-base" id="campaign-preparation-title">{% translate "Prepare the campaign" %}</h2>
+  <p>{% translate "Select controls with an eligible assessor and set the period and reviewer. Controls already in a running campaign are left out." %}</p>
+  <p>{% translate "Approved test procedures are linked when available. Assessors can record examination or interview work and use tests where appropriate." %}</p>
+  {% if program.current_baseline_id %}{% module_link "compliance:baseline-procedures" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:baseline-procedures' program.current_baseline_id %}{% endscope_link %}" target="_blank" rel="noopener">{% translate "Test procedures" %} <span class="sr-only">{% translate "(Opens in new tab)" %}</span></a>{% endmodule_link %}{% endif %}
   {% if program.current_baseline_id %}<p class="text-sm text-muted mt-2 mb-0">{% translate "A campaign runs once. Recurring assessments are configured on the active baseline:" %} {% module_link "compliance:baseline-detail" hide %}<a href="{% scope_link %}{% url 'compliance:baseline-detail' program.current_baseline_id %}{% endscope_link %}#baseline-schedule-title">{% translate "Schedule assessments" %}</a>{% endmodule_link %}</p>{% endif %}
 </section>
 {% endif %}

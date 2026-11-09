@@ -39,13 +39,13 @@
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_13</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="Activity_prepare" name="Execute assessment and tests" calledElement="Process_control-assessment-prepare">
-      <bpmn:documentation>Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure. Attach new evidence or reuse earlier evidence for conforming or partial results; describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
+    <bpmn:callActivity id="Activity_prepare" name="Perform the assessment" calledElement="Process_control-assessment-prepare">
+      <bpmn:documentation>Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
       <bpmn:incoming>Flow_13</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_submit" name="Validate and submit assessment" calledElement="Process_control-assessment-submit">
-      <bpmn:documentation>Only the assigned executor submits. Every test needs a Pass or Fail result, the assessment an overall result and maturity; a conforming or partial result needs unexpired evidence, a conforming one all tests passed; partial, nonconforming and not-applicable results need a justification, and any failed test a linked risk. The reviewers are notified.</bpmn:documentation>
+      <bpmn:documentation>Only the assigned executor submits. An applicable assessment needs documented examination, interview or completed tests, an overall result and maturity. Planned tests need a result or a reason to skip. Each captured SCF objective needs a justified result and supporting work when applicable. A justified not-applicable conclusion can cover the whole control. Conforming and partial results need current evidence. A failed test requires a linked risk and rules out a conforming conclusion. The reviewers are notified.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
@@ -88,7 +88,7 @@
       </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_campaign" name="Manage assessment campaigns" calledElement="Process_control-assessment-campaign">
-      <bpmn:documentation>Start the campaign with eligible controls, current approved procedures and scoped executors and reviewers. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls. Reassign the executor or the reviewer of an unapproved assessment in a running campaign with a reason; the new reviewer cannot execute or have submitted any assessment of the campaign. The new person is notified and the tasks move. Cancel an open campaign with a reason; its executor and reviewer tasks close and the assessment and cancellation history is kept. Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage, or without an approved procedure, are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders. Set the first due date of the active baseline's recurring controls, optionally spread over a number of days and filtered by domain; activation leaves them unscheduled. Approval of each assessment then moves the next due date by the control cadence. Take an open assessment out of a running campaign with a reason; the record is kept for history, the control skips this cycle and the campaign completes or, without any approval, is cancelled once nothing is open. Complete a running campaign that has at least one approved assessment by removing its remaining open assessments with the reason; without any approval, cancel it instead.</bpmn:documentation>
+      <bpmn:documentation>Start the campaign with eligible controls and scoped executors and reviewers. Link current approved test procedures when available. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls. Reassign the executor or the reviewer of an unapproved assessment in a running campaign with a reason; the new reviewer cannot execute or have submitted any assessment of the campaign. The new person is notified and the tasks move. Cancel an open campaign with a reason; its executor and reviewer tasks close and the assessment and cancellation history is kept. Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders. Set the first due date of the active baseline's recurring controls, optionally spread over a number of days and filtered by domain; activation leaves them unscheduled. Approval of each assessment then moves the next due date by the control cadence. Take an open assessment out of a running campaign with a reason; the record is kept for history, the control skips this cycle and the campaign completes or, without any approval, is cancelled once nothing is open. Complete a running campaign that has at least one approved assessment by removing its remaining open assessments with the reason; without any approval, cancel it instead.</bpmn:documentation>
       <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:outgoing>Flow_12</bpmn:outgoing>
     </bpmn:callActivity>
@@ -122,10 +122,10 @@
     </bpmn:textAnnotation>
   </bpmn:process>
   <bpmn:collaboration id="control-assessment-prepare__Collaboration_control-assessment-prepare">
-    <bpmn:participant id="control-assessment-prepare__Pool" name="Execute assessment and tests" processRef="Process_control-assessment-prepare" />
+    <bpmn:participant id="control-assessment-prepare__Pool" name="Perform the assessment" processRef="Process_control-assessment-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-assessment-prepare" isExecutable="false">
-    <bpmn:documentation>Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure. Attach new evidence or reuse earlier evidence for conforming or partial results; describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
+    <bpmn:documentation>Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
     <bpmn:laneSet id="control-assessment-prepare__LaneSet">
       <bpmn:lane id="control-assessment-prepare__Lane_0" name="First-line executor">
         <bpmn:flowNodeRef>control-assessment-prepare__Event_start</bpmn:flowNodeRef>
@@ -134,17 +134,17 @@
         <bpmn:flowNodeRef>control-assessment-prepare__Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="control-assessment-prepare__Event_start" name="Assigned control and approved test procedures">
-      <bpmn:documentation>Ready to execute assessment and tests: Assigned control and approved test procedures.</bpmn:documentation>
+    <bpmn:startEvent id="control-assessment-prepare__Event_start" name="Assigned control assessment">
+      <bpmn:documentation>Ready to execute assessment and tests: Assigned control assessment.</bpmn:documentation>
       <bpmn:outgoing>control-assessment-prepare__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="control-assessment-prepare__Activity_control_assessment_prepare_1" name="Execute control tests">
-      <bpmn:documentation>Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure.</bpmn:documentation>
+    <bpmn:userTask id="control-assessment-prepare__Activity_control_assessment_prepare_1" name="Record assessment work">
+      <bpmn:documentation>Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion.</bpmn:documentation>
       <bpmn:incoming>control-assessment-prepare__Flow_1</bpmn:incoming>
       <bpmn:outgoing>control-assessment-prepare__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="control-assessment-prepare__Activity_control_assessment_prepare_2" name="Record assessment evidence">
-      <bpmn:documentation>Attach new evidence or reuse earlier evidence for conforming or partial results; describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
+      <bpmn:documentation>Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
       <bpmn:incoming>control-assessment-prepare__Flow_2</bpmn:incoming>
       <bpmn:outgoing>control-assessment-prepare__Flow_3</bpmn:outgoing>
     </bpmn:userTask>
@@ -160,7 +160,7 @@
     <bpmn:participant id="control-assessment-submit__Pool" name="Validate and submit assessment" processRef="Process_control-assessment-submit" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-assessment-submit" isExecutable="false">
-    <bpmn:documentation>Only the assigned executor submits. Every test needs a Pass or Fail result, the assessment an overall result and maturity; a conforming or partial result needs unexpired evidence, a conforming one all tests passed; partial, nonconforming and not-applicable results need a justification, and any failed test a linked risk. The reviewers are notified.</bpmn:documentation>
+    <bpmn:documentation>Only the assigned executor submits. An applicable assessment needs documented examination, interview or completed tests, an overall result and maturity. Planned tests need a result or a reason to skip. Each captured SCF objective needs a justified result and supporting work when applicable. A justified not-applicable conclusion can cover the whole control. Conforming and partial results need current evidence. A failed test requires a linked risk and rules out a conforming conclusion. The reviewers are notified.</bpmn:documentation>
     <bpmn:laneSet id="control-assessment-submit__LaneSet">
       <bpmn:lane id="control-assessment-submit__Lane_0" name="First-line executor">
         <bpmn:flowNodeRef>control-assessment-submit__Event_start</bpmn:flowNodeRef>
@@ -168,12 +168,12 @@
         <bpmn:flowNodeRef>control-assessment-submit__Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="control-assessment-submit__Event_start" name="Assessment results and passing applicable tests">
-      <bpmn:documentation>Ready to validate and submit assessment: Assessment results and passing applicable tests.</bpmn:documentation>
+    <bpmn:startEvent id="control-assessment-submit__Event_start" name="Assessment results ready for review">
+      <bpmn:documentation>Ready to validate and submit assessment: Assessment results ready for review.</bpmn:documentation>
       <bpmn:outgoing>control-assessment-submit__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="control-assessment-submit__Activity_control_assessment_submit_1" name="Validate and submit assessment">
-      <bpmn:documentation>Only the assigned executor submits. Every test needs a Pass or Fail result, the assessment an overall result and maturity; a conforming or partial result needs unexpired evidence, a conforming one all tests passed; partial, nonconforming and not-applicable results need a justification, and any failed test a linked risk. The reviewers are notified.</bpmn:documentation>
+      <bpmn:documentation>Only the assigned executor submits. An applicable assessment needs documented examination, interview or completed tests, an overall result and maturity. Planned tests need a result or a reason to skip. Each captured SCF objective needs a justified result and supporting work when applicable. A justified not-applicable conclusion can cover the whole control. Conforming and partial results need current evidence. A failed test requires a linked risk and rules out a conforming conclusion. The reviewers are notified.</bpmn:documentation>
       <bpmn:incoming>control-assessment-submit__Flow_1</bpmn:incoming>
       <bpmn:outgoing>control-assessment-submit__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -196,8 +196,8 @@
         <bpmn:flowNodeRef>control-assessment-review__Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="control-assessment-review__Event_start" name="Submitted evidence and test results">
-      <bpmn:documentation>Ready to review assessment independently: Submitted evidence and test results.</bpmn:documentation>
+    <bpmn:startEvent id="control-assessment-review__Event_start" name="Submitted conclusions, methods and evidence">
+      <bpmn:documentation>Ready to review assessment independently: Submitted conclusions, methods and evidence.</bpmn:documentation>
       <bpmn:outgoing>control-assessment-review__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="control-assessment-review__Activity_control_assessment_review_1" name="Review assessment independently">
@@ -244,7 +244,7 @@
     <bpmn:participant id="control-assessment-campaign__Pool" name="Manage assessment campaigns" processRef="Process_control-assessment-campaign" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-assessment-campaign" isExecutable="false">
-    <bpmn:documentation>Start the campaign with eligible controls, current approved procedures and scoped executors and reviewers. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls. Reassign the executor or the reviewer of an unapproved assessment in a running campaign with a reason; the new reviewer cannot execute or have submitted any assessment of the campaign. The new person is notified and the tasks move. Cancel an open campaign with a reason; its executor and reviewer tasks close and the assessment and cancellation history is kept. Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage, or without an approved procedure, are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders. Set the first due date of the active baseline's recurring controls, optionally spread over a number of days and filtered by domain; activation leaves them unscheduled. Approval of each assessment then moves the next due date by the control cadence. Take an open assessment out of a running campaign with a reason; the record is kept for history, the control skips this cycle and the campaign completes or, without any approval, is cancelled once nothing is open. Complete a running campaign that has at least one approved assessment by removing its remaining open assessments with the reason; without any approval, cancel it instead.</bpmn:documentation>
+    <bpmn:documentation>Start the campaign with eligible controls and scoped executors and reviewers. Link current approved test procedures when available. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls. Reassign the executor or the reviewer of an unapproved assessment in a running campaign with a reason; the new reviewer cannot execute or have submitted any assessment of the campaign. The new person is notified and the tasks move. Cancel an open campaign with a reason; its executor and reviewer tasks close and the assessment and cancellation history is kept. Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders. Set the first due date of the active baseline's recurring controls, optionally spread over a number of days and filtered by domain; activation leaves them unscheduled. Approval of each assessment then moves the next due date by the control cadence. Take an open assessment out of a running campaign with a reason; the record is kept for history, the control skips this cycle and the campaign completes or, without any approval, is cancelled once nothing is open. Complete a running campaign that has at least one approved assessment by removing its remaining open assessments with the reason; without any approval, cancel it instead.</bpmn:documentation>
     <bpmn:laneSet id="control-assessment-campaign__LaneSet">
       <bpmn:lane id="control-assessment-campaign__Lane_0" name="Program manager">
         <bpmn:flowNodeRef>control-assessment-campaign__Activity_control_assessment_campaign_start</bpmn:flowNodeRef>
@@ -275,7 +275,7 @@
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:userTask id="control-assessment-campaign__Activity_control_assessment_campaign_start" name="Start a control campaign">
-      <bpmn:documentation>Start the campaign with eligible controls, current approved procedures and scoped executors and reviewers. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls.</bpmn:documentation>
+      <bpmn:documentation>Start the campaign with eligible controls and scoped executors and reviewers. Link current approved test procedures when available. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls.</bpmn:documentation>
       <bpmn:incoming>control-assessment-campaign__Flow_10</bpmn:incoming>
       <bpmn:outgoing>control-assessment-campaign__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -290,7 +290,7 @@
       <bpmn:outgoing>control-assessment-campaign__Flow_6</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:serviceTask id="control-assessment-campaign__Activity_control_assessment_campaign_schedule" name="Schedule due compliance work">
-      <bpmn:documentation>Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage, or without an approved procedure, are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders.</bpmn:documentation>
+      <bpmn:documentation>Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders.</bpmn:documentation>
       <bpmn:incoming>control-assessment-campaign__Flow_8</bpmn:incoming>
       <bpmn:outgoing>control-assessment-campaign__Flow_7</bpmn:outgoing>
     </bpmn:serviceTask>

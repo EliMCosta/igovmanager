@@ -218,6 +218,23 @@ class SCFControl(ImmutableCatalogModel, TimeStampedUUIDModel):
         return f"{self.code} — {self.title}"
 
 
+class SCFAssessmentObjective(ImmutableCatalogModel, TimeStampedUUIDModel):
+    control = models.ForeignKey(SCFControl, on_delete=models.PROTECT, related_name="assessment_objectives")
+    code = models.CharField(max_length=64)
+    statement = models.TextField()
+    source_row = models.PositiveSmallIntegerField()
+    source_metadata = models.JSONField(default=dict)
+
+    class Meta:
+        ordering = ["source_row"]
+        constraints = [
+            models.UniqueConstraint(fields=["control", "code"], name="uniq_scf_control_objective_code")
+        ]
+
+    def __str__(self) -> str:
+        return self.code
+
+
 class ReferenceSourceKind(models.TextChoices):
     PROFILE = "PROFILE", gettext_lazy("SCF profile")
     EXTERNAL = "EXTERNAL", gettext_lazy("Law, regulation or framework")
@@ -1299,6 +1316,17 @@ class ConformityResult(models.TextChoices):
     NOT_APPLICABLE = "NOT_APPLICABLE", gettext_lazy("Not applicable")
 
 
+class ObjectiveResult(models.TextChoices):
+    MET = "MET", gettext_lazy("Met")
+    NOT_MET = "NOT_MET", gettext_lazy("Not met")
+    NOT_APPLICABLE = "NOT_APPLICABLE", gettext_lazy("Not applicable")
+
+
+class AssessmentMethod(models.TextChoices):
+    EXAMINE = "EXAMINE", gettext_lazy("Examination")
+    INTERVIEW = "INTERVIEW", gettext_lazy("Interview")
+
+
 # The codes stored before compliance 0003 renamed them (Portuguese). The rows were converted; frozen records
 # keep them: audit trail snapshots, submitted PDCA period snapshots and recorded process events.
 LEGACY_ASSESSMENT_STATES = {
@@ -1364,6 +1392,9 @@ class ControlAssessment(TimeStampedUUIDModel):
         GovernanceRisk, blank=True, related_name="control_assessments", verbose_name=gettext_lazy("Risks")
     )
     justification = models.TextField(blank=True, verbose_name=gettext_lazy("Reason"))
+    examination_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Examination record"))
+    interview_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Interview record"))
+    objective_results = models.JSONField(default=list, blank=True)
     snapshot = models.JSONField(default=dict, editable=False, verbose_name=gettext_lazy("Snapshot"))
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1499,6 +1530,7 @@ class TestExecution(TimeStampedUUIDModel):
         max_length=16, choices=TestResult.choices, blank=True, verbose_name=gettext_lazy("Result")
     )
     notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
+    skip_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Reason the test was not run"))
 
     class Meta:
         verbose_name = gettext_lazy("Test execution")
@@ -1509,11 +1541,26 @@ class TestExecution(TimeStampedUUIDModel):
                 fields=["assessment", "test"],
                 condition=Q(test__isnull=False),
                 name="uniq_assessment_control_test",
-            )
+            ),
+            models.CheckConstraint(
+                condition=Q(result="") | Q(skip_reason=""), name="compliance_test_result_or_skip"
+            ),
         ]
+
+    @property
+    def reference_label(self):
+        name = self.test_snapshot.get("name") or gettext("Test")
+        return f"{name} · {self.pk}"
+
+    def clean(self):
+        if self.result and self.skip_reason:
+            raise ValidationError(
+                {"skip_reason": gettext("Clear the test result before recording a reason to skip.")}
+            )
 
     @program_write("self")
     def save(self, *args: Any, **kwargs: Any) -> None:
+        self.clean()
         if self.result and self.result not in TestResult.values:
             raise ValidationError({"result": gettext("Select pass or fail for the test.")})
         if self.assessment_id:

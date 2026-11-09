@@ -56,19 +56,16 @@ def test_activation_leaves_controls_unscheduled_until_scheduled(client, catalog_
     assert schedule_baseline_controls(baseline, manager, first_due=first_due) == 0
 
 
-def test_missing_procedure_reminder_is_weekly(catalog_factory, user_factory, unit):
+def test_recurrence_without_tests_is_idempotent(catalog_factory, user_factory, unit):
     manager, baseline, item = _active(catalog_factory, user_factory, unit)
     item.tests.all().delete()
     schedule_baseline_controls(baseline, manager, first_due=timezone.localdate())
-    schedule_compliance_work()
-    schedule_compliance_work()
-    keys = list(
-        Notification.objects.filter(dedup_key__startswith=f"procedure-required:{item.pk}:").values_list(
-            "dedup_key", flat=True
-        )
-    )
-    year, week, _ = timezone.localdate().isocalendar()
-    assert keys == [f"procedure-required:{item.pk}:{year}-W{week}"]
+    assert schedule_compliance_work()["created"] == 1
+    assert schedule_compliance_work()["created"] == 0
+    assessment = ControlAssessment.objects.get(program_control=item)
+    assert assessment.executor_id == manager.pk
+    assert not assessment.test_runs.exists()
+    assert Notification.objects.filter(dedup_key=f"compliance-due:{assessment.pk}").count() == 1
 
 
 def test_unit_programs_do_not_schedule_central_controls(catalog_factory, user_factory, unit):

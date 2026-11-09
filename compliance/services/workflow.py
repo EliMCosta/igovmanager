@@ -48,6 +48,7 @@ from compliance.permissions import (
     can_manage_program,
     can_review_program,
 )
+from compliance.services.assessment_objectives import objective_snapshot, objective_submission_issues
 from compliance.services.procedures import test_snapshot
 from core.audit import digest
 from core.issues import Issue
@@ -133,6 +134,7 @@ def assessment_snapshot(
         "control_description": item.control.description,
         "control_question": item.control.question,
         "control_weight": item.control.weight,
+        "assessment_objectives": objective_snapshot(item.control),
         "maturity_criteria": item.control.maturity_criteria,
         "classification": item.classification,
         "origins": item.origins,
@@ -200,7 +202,9 @@ def start_campaign(
     )
     busy = queryset.filter(control_id__in=open_assessments)
     busy_codes = sorted(set(busy.values_list("control__code", flat=True)))
-    items = list(queryset.exclude(pk__in=busy.values("pk")))
+    items = list(
+        queryset.exclude(pk__in=busy.values("pk")).prefetch_related("control__assessment_objectives")
+    )
     if not items and busy_codes:
         raise ValidationError(
             gettext("These controls are already open in another active campaign: {value0}.").format(
@@ -210,28 +214,17 @@ def start_campaign(
     if not items:
         raise ValidationError(gettext("No local control was selected for the campaign."))
     plan = {}
-    missing = []
-    for item in items:
-        from compliance.services.journey import control_readiness
+    from compliance.services.journey import control_readiness
 
+    for item in items:
         readiness = control_readiness(item, on_date=starts_on)
-        active_tests = readiness["tests"]
         if readiness["reason"] in {"owner", "executor"}:
             raise ValidationError(
                 gettext("Assign an active, eligible executor for {control}.").format(
                     control=item.control.code
                 )
             )
-        if not active_tests:
-            missing.append(item.control.code)
-            continue
-        plan[item.pk] = (active_tests, readiness["executor"])
-    if missing:
-        raise ValidationError(
-            gettext("These controls require at least one approved test procedure: {value0}.").format(
-                value0=", ".join(sorted(missing))
-            )
-        )
+        plan[item.pk] = (readiness["tests"], readiness["executor"])
     if reviewer and (not reviewer.is_active or not can_review_program(reviewer, program)):
         raise ValidationError(
             gettext("The reviewer shall have the role of Conformity Manager within the scope of the program.")
@@ -285,15 +278,6 @@ def start_campaign(
             about=assessment,
         )
     return campaign
-
-
-def _campaign_executor(active_tests, owner, program):
-    """The control owner runs the assessment unless its primary test names a default
-    executor who is still active and eligible to execute in this program."""
-    candidate = active_tests[0].default_executor
-    if candidate and candidate.is_active and can_execute_program(candidate, program):
-        return candidate
-    return owner
 
 
 @program_write("campaign")
@@ -590,14 +574,24 @@ def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestEx
 
 def assessment_submission_issues(assessment: ControlAssessment) -> list[str]:
     issues = []
-    if not assessment.test_runs.exists():
+    runs = list(assessment.test_runs.all())
+    not_applicable = assessment.result == ConformityResult.NOT_APPLICABLE
+    pending_tests = any(not (run.result or run.skip_reason.strip()) for run in runs)
+    if (
+        not not_applicable
+        and not pending_tests
+        and not any(run.result in TestResult.values for run in runs)
+        and not (assessment.examination_notes.strip() or assessment.interview_notes.strip())
+    ):
         issues.append(
             Issue(
-                gettext("Add at least one test and record its result before submitting the assessment."),
-                anchor="assessment-tests",
+                gettext("Document an examination, an interview or a completed test before submitting."),
+                anchor="assessment-methods",
             )
         )
-    if assessment.result not in ConformityResult.values or assessment.actual_maturity is None:
+    if assessment.result not in ConformityResult.values or (
+        not not_applicable and assessment.actual_maturity is None
+    ):
         issues.append(
             Issue(gettext("Report the overall result and current maturity."), anchor="assessment-conclusion")
         )
@@ -626,27 +620,27 @@ def assessment_submission_issues(assessment: ControlAssessment) -> list[str]:
                 anchor="assessment-conclusion",
             )
         )
-    if assessment.test_runs.filter(Q(result="") | Q(result__isnull=True)).exists():
+    if pending_tests:
         issues.append(
-            Issue(gettext("Record the results of all tests before submitting."), anchor="assessment-tests")
+            Issue(
+                gettext("Record a result or a reason to skip for each planned test."),
+                anchor="assessment-tests",
+            )
         )
-    if (
-        assessment.result == ConformityResult.CONFORMS
-        and assessment.test_runs.exclude(result=TestResult.PASS).exists()
-    ):
+    failed = any(run.result == TestResult.FAIL for run in runs)
+    if assessment.result == ConformityResult.CONFORMS and failed:
         issues.append(
-            Issue(gettext("A compliant result requires all tests to have passed."), anchor="assessment-tests")
+            Issue(
+                gettext("All completed tests must have passed for a compliant result."),
+                anchor="assessment-tests",
+            )
         )
 
-    if (
-        assessment.test_runs.exclude(result__in=TestResult.values)
-        .exclude(Q(result="") | Q(result__isnull=True))
-        .exists()
-    ):
+    if any(run.result and run.result not in TestResult.values for run in runs):
         issues.append(
             Issue(gettext("Select Pass or Fail for all tests before submitting."), anchor="assessment-tests")
         )
-    if assessment.test_runs.filter(result=TestResult.FAIL).exists() and not assessment.risks.exists():
+    if failed and not assessment.risks.exists():
         issues.append(
             Issue(
                 gettext(
@@ -655,7 +649,7 @@ def assessment_submission_issues(assessment: ControlAssessment) -> list[str]:
                 anchor="assessment-conclusion",
             )
         )
-    return issues
+    return issues + objective_submission_issues(assessment, runs)
 
 
 def validate_assessment_result(assessment: ControlAssessment) -> None:
@@ -703,7 +697,9 @@ def assessment_next_action(assessment: ControlAssessment, *, can_execute: bool =
         "action": action,
         "responsible": person_label(assessment.executor),
         "step": 1,
-        "pending": [Issue(issue, url=url) for issue in assessment_submission_issues(assessment)]
+        "pending": [
+            Issue(issue, url=f"{url}#{issue.anchor}") for issue in assessment_submission_issues(assessment)
+        ]
         if can_execute
         else [],
     }
@@ -800,7 +796,9 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
 
 ASSESSMENT_RETURN_SECTIONS = {
     "conclusion": gettext_lazy("Conclusion and risks"),
+    "methods": gettext_lazy("Examination and interview"),
     "tests": gettext_lazy("Test results"),
+    "objectives": gettext_lazy("SCF assessment objectives"),
     "evidence": gettext_lazy("Evidence"),
 }
 
@@ -815,7 +813,16 @@ def _assessment_section_digests(assessment):
                 list(assessment.risks.order_by("pk").values_list("pk", flat=True)),
             ]
         ),
-        "tests": digest(list(assessment.test_runs.order_by("pk").values_list("pk", "result", "notes"))),
+        "methods": digest([assessment.examination_notes, assessment.interview_notes]),
+        "tests": digest(
+            [
+                [pk, result, notes, skip_reason] if skip_reason else [pk, result, notes]
+                for pk, result, notes, skip_reason in assessment.test_runs.order_by("pk").values_list(
+                    "pk", "result", "notes", "skip_reason"
+                )
+            ]
+        ),
+        "objectives": digest(assessment.objective_results),
         "evidence": digest(
             list(assessment.evidence.order_by("pk").values_list("pk", "sha256", "valid_until"))
         ),
@@ -838,6 +845,9 @@ def assessment_return_context(assessment):
     )
     before = returned.get("sections")
     current = _assessment_section_digests(assessment) if before else {}
+    if before:
+        # Returns recorded before methods and objectives used the same digest for the original sections.
+        before = {"methods": digest(["", ""]), "objectives": digest([]), **before}
     return {
         "section": returned.get("section"),
         "has_comparison": bool(before),
@@ -1768,8 +1778,10 @@ def schedule_compliance_work() -> dict:
     # Keep program first, as start_campaign does, then audit before controls,
     # as request_exception does: recurrence and exception requests must not invert these locks.
     AuditEvent.lock_trail()
-    due_items = due_items.select_for_update(of=("self",)).select_related(
-        "baseline__program", "control", "owner"
+    due_items = (
+        due_items.select_for_update(of=("self",))
+        .select_related("baseline__program", "control", "owner")
+        .prefetch_related("control__assessment_objectives")
     )
     recurrence_name = gettext("Recurrence {value0}").format(value0=localized_date(today))
     recurrence_due_date = today + timedelta(days=RECURRENCE_DUE_DAYS)
@@ -1814,18 +1826,7 @@ def schedule_compliance_work() -> dict:
 
         readiness = control_readiness(item, on_date=today)
         active_tests = readiness["tests"]
-        if readiness["reason"] in {"owner", "executor", "central", "exception", "busy"}:
-            continue
-        if not active_tests:
-            year, week, _weekday = today.isocalendar()
-            notify(
-                item.owner,
-                # Weekly, not daily: the owner needs time to prepare and approve the procedure.
-                key=f"procedure-required:{item.pk}:{year}-W{week}",
-                title=gettext_lazy("Prepare test procedure"),
-                message=gettext_lazy("Recurrence requires at least one approved procedure."),
-                link=reverse("compliance:baseline-detail", kwargs={"pk": item.baseline_id}),
-            )
+        if readiness["reason"]:
             continue
         campaign, _ = AssessmentCampaign.objects.get_or_create(
             program=item.baseline.program,

@@ -1402,27 +1402,30 @@ def test_external_planning_decision_is_recorded_by_a_manager_other_than_its_auth
     assert decision.evidence_sha256
 
 
-def test_new_assessments_require_approved_procedures_and_recurrence_does_not_create_empty_campaign(grc_case):
+def test_manual_and_recurring_assessments_exclude_unapproved_procedures(grc_case):
     from compliance.services.workflow import schedule_compliance_work
 
     owner, reviewer, baseline, test, _ = grc_case
     ControlTest.objects.filter(pk=test.pk).update(approved_revision=None)
-    with pytest.raises(ValidationError, match="approved"):
-        start_campaign(
-            program=baseline.program,
-            name="Blocked",
-            actor=owner,
-            reviewer=reviewer,
-            starts_on=timezone.localdate(),
-            due_date=timezone.localdate() + timedelta(days=2),
-        )
+    from compliance.services.workflow import cancel_campaign
+
+    campaign = start_campaign(
+        program=baseline.program,
+        name="Manual",
+        actor=owner,
+        reviewer=reviewer,
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=2),
+    )
+    assert not campaign.assessments.get().test_runs.exists()
+    cancel_campaign(campaign, owner, reason="Exercise the recurring path")
     # Activation leaves scheduling to the baseline's schedule step; make the control due now.
     type(test.program_control).objects.filter(pk=test.program_control_id).update(
         next_due=timezone.localdate()
     )
-    assert schedule_compliance_work()["created"] == 0
-    assert not baseline.program.campaigns.exists()
-    assert Notification.objects.filter(dedup_key__startswith="procedure-required:").exists()
+    assert schedule_compliance_work()["created"] == 1
+    recurrence = baseline.program.campaigns.exclude(pk=campaign.pk).get()
+    assert not recurrence.assessments.get().test_runs.exists()
 
 
 def test_legacy_flag_does_not_authorize_new_measurement_and_report_keeps_result(unit, user_factory):

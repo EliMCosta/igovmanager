@@ -10,6 +10,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
     AssessmentCampaign,
+    AssessmentMethod,
     AssessmentState,
     BaselineDirectControl,
     BaselineRevision,
@@ -36,6 +37,7 @@ from compliance.models import (
     FindingDeadlineKind,
     FindingResponseStatus,
     FindingSeverity,
+    ObjectiveResult,
     ProgramControl,
     ProgramStatus,
     ReportFormat,
@@ -501,8 +503,11 @@ class AssessmentTestForm(forms.Form):
     )
 
     def __init__(self, *args, assessment, **kwargs):
+        from compliance.services.procedures import approved_tests
+
         super().__init__(*args, **kwargs)
-        self.fields["test"].queryset = assessment.program_control.tests.filter(active=True).exclude(
+        eligible_ids = [test.pk for test in approved_tests(assessment.program_control)]
+        self.fields["test"].queryset = assessment.program_control.tests.filter(pk__in=eligible_ids).exclude(
             pk__in=assessment.test_runs.filter(test__isnull=False).values("test_id")
         )
         self.fields["test"].label_from_instance = lambda test: test.name
@@ -583,7 +588,8 @@ class CampaignForm(ComplianceStyledForm):
                 "release_field_id": "",
                 "multiple": True,
                 "help": gettext(
-                    "List the tests before selecting the controls. Active tests will be automatically linked to evaluations when creating the campaign. Selecting a field or source without picking controls scopes the campaign to every matching baseline control."
+                    "Approved tests are linked automatically when available. Selecting a domain or source "
+                    "without picking controls scopes the campaign to every matching baseline control."
                 ),
                 "extra_include": f"#{self['domains'].auto_id}, #{self['sources'].auto_id}",
             }
@@ -612,22 +618,6 @@ class CampaignForm(ComplianceStyledForm):
                 self.add_error("controls", gettext("Select at least one control, or a field/source filter."))
             elif not self.selected_controls():
                 self.add_error("controls", gettext("No baseline control matches the selected filters."))
-            else:
-                from compliance.services.journey import control_readiness
-
-                missing_tests = [
-                    item.control.code
-                    for item in self.selected_controls()
-                    if control_readiness(item, on_date=cleaned_data.get("starts_on"))["reason"] == "procedure"
-                ]
-                if missing_tests:
-                    self.add_error(
-                        "controls",
-                        gettext(
-                            "These controls need an active test with an approved procedure before the "
-                            "campaign: {value0}."
-                        ).format(value0=", ".join(missing_tests)),
-                    )
         return cleaned_data
 
     def selected_controls(self):
@@ -649,8 +639,25 @@ class CampaignForm(ComplianceStyledForm):
 class AssessmentForm(ComplianceStyledForm):
     class Meta:
         model = ControlAssessment
-        fields = ["result", "actual_maturity", "justification", "risks"]
-        widgets = {"actual_maturity": forms.RadioSelect}
+        fields = [
+            "result",
+            "actual_maturity",
+            "justification",
+            "risks",
+            "examination_notes",
+            "interview_notes",
+        ]
+        widgets = {
+            "actual_maturity": forms.RadioSelect,
+            "examination_notes": forms.Textarea(attrs={"rows": 3}),
+            "interview_notes": forms.Textarea(attrs={"rows": 3}),
+        }
+        help_texts = {
+            "examination_notes": gettext_lazy("Identify the material examined and record what you observed."),
+            "interview_notes": gettext_lazy(
+                "Identify the participants or roles, the date and what you learned."
+            ),
+        }
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -679,13 +686,69 @@ class AssessmentForm(ComplianceStyledForm):
 class TestExecutionForm(ComplianceStyledForm):
     class Meta:
         model = TestExecution
-        fields = ["result", "notes"]
-        widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
+        fields = ["result", "notes", "skip_reason"]
+        widgets = {
+            "notes": forms.Textarea(attrs={"rows": 3}),
+            "skip_reason": forms.Textarea(attrs={"rows": 2}),
+        }
+        help_texts = {
+            "skip_reason": gettext_lazy("Leave the result blank if the test was not run."),
+        }
 
 
 TestExecutionFormSet = forms.modelformset_factory(
     TestExecution, form=TestExecutionForm, extra=0, edit_only=True
 )
+
+
+class AssessmentObjectiveForm(forms.Form):
+    result = forms.ChoiceField(
+        label=gettext_lazy("Objective result"),
+        choices=[("", gettext_lazy("Pending")), *ObjectiveResult.choices],
+        required=False,
+        widget=forms.Select(attrs={"class": "ui-select"}),
+    )
+    notes = forms.CharField(
+        label=gettext_lazy("Reason"),
+        required=False,
+        widget=forms.Textarea(attrs={"class": "ui-input", "rows": 2}),
+    )
+    sources = forms.MultipleChoiceField(
+        label=gettext_lazy("Supporting work"), required=False, widget=forms.CheckboxSelectMultiple
+    )
+
+    def __init__(self, *args, objective, outcome, source_choices, **kwargs):
+        self.objective = objective
+        super().__init__(
+            *args,
+            prefix=f"objective-{objective['code']}",
+            initial={
+                **outcome,
+                "sources": [*outcome.get("methods", []), *outcome.get("test_executions", [])],
+            },
+            **kwargs,
+        )
+        self.fields["sources"].choices = source_choices
+
+    @property
+    def result_label(self):
+        return dict(self.fields["result"].choices).get(self["result"].value() or "", gettext("Pending"))
+
+    def outcome(self):
+        if not any(self.cleaned_data.values()):
+            return None
+        selected = set(self.cleaned_data["sources"])
+        return {
+            "code": self.objective["code"],
+            "result": self.cleaned_data["result"],
+            "notes": self.cleaned_data["notes"],
+            "methods": [method for method in AssessmentMethod.values if method in selected],
+            "test_executions": [
+                value
+                for value, _label in self.fields["sources"].choices
+                if value in selected and value not in AssessmentMethod.values
+            ],
+        }
 
 
 class EvidenceForm(forms.Form):

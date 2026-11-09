@@ -4,6 +4,7 @@ This is a release tool, never a request-time or migration-time Excel reader.
 """
 
 import argparse
+import gzip
 import hashlib
 import json
 import shutil
@@ -17,6 +18,20 @@ MATERIALITY = (
     "total_assets_0_5_percent",
     "total_equity_1_percent",
     "total_revenue_0_5_percent",
+)
+OBJECTIVE_METADATA = (
+    "reciprocal_objectives",
+    "parameters",
+    "applicability",
+    "rigor",
+    "origins",
+    "notes",
+    "legacy_control",
+    "cmmc_l1",
+    "nist_800_53a",
+    "nist_800_171a",
+    "nist_800_171a_r3",
+    "nist_800_172a",
 )
 
 
@@ -100,12 +115,58 @@ def encode(value):
     return (json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode()
 
 
+def extract_objectives(path):
+    from openpyxl import load_workbook
+
+    if hashlib.sha256(Path(path).read_bytes()).hexdigest() != SOURCE_HASH:
+        raise ValueError("The workbook does not match the frozen SCF 2026.3 source.")
+    book = load_workbook(path, read_only=True, data_only=True, keep_links=False)
+    try:
+        rows = book[f"Assessment Objectives {VERSION}"].iter_rows(values_only=True)
+        if next(rows)[:2] != ("SCF #", "SCF AO #"):
+            raise ValueError("Missing SCF assessment objective identity headers")
+        objectives = []
+        seen = set()
+        for source_row, row in enumerate(rows, 2):
+            control, code, statement = row[:3]
+            if (
+                not control
+                or not code
+                or not statement
+                or not code.startswith(f"{control}_A")
+                or code in seen
+            ):
+                raise ValueError(f"Duplicate or incomplete SCF assessment objective at row {source_row}")
+            seen.add(code)
+            objectives.append(
+                {
+                    "control": control,
+                    "code": code,
+                    "statement": statement,
+                    "source_row": source_row,
+                    "source_metadata": {
+                        name: value
+                        for name, value in zip(OBJECTIVE_METADATA, row[3:15], strict=True)
+                        if value is not None
+                    },
+                }
+            )
+        if len(objectives) != 6446:
+            raise ValueError("Unexpected number of SCF assessment objectives")
+        return {"version": VERSION, "objectives": objectives}
+    finally:
+        book.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("--output", type=Path, default=Path(__file__).parent / VERSION)
     args = parser.parse_args()
     catalog, matrix = extract(args.source)
+    objectives = extract_objectives(args.source)
+    if {item["control"] for item in objectives["objectives"]} != set(catalog["controls"]):
+        raise ValueError("SCF assessment objectives do not cover the frozen control catalog")
     args.output.mkdir(parents=True, exist_ok=True)
     source = args.output / "source.xlsx"
     if args.source.resolve() != source.resolve():
@@ -118,12 +179,21 @@ def main():
         content = encode(data)
         (args.output / name).write_bytes(content)
         files[name] = hashlib.sha256(content).hexdigest()
+    content = gzip.compress(encode(objectives), mtime=0)
+    (args.output / "objectives.json.gz").write_bytes(content)
+    files["objectives.json.gz"] = hashlib.sha256(content).hexdigest()
     (args.output / "manifest.json").write_bytes(
         encode(
             {
                 "version": VERSION,
                 "files": files,
-                "counts": {"risks": 65, "threats": 45, "controls": 1591, "ratings": 175010},
+                "counts": {
+                    "risks": 65,
+                    "threats": 45,
+                    "controls": 1591,
+                    "ratings": 175010,
+                    "assessment_objectives": len(objectives["objectives"]),
+                },
                 "copyright": "Secure Controls Framework Council, LLC",
                 "source_url": "https://securecontrolsframework.com/",
                 "license_url": "https://creativecommons.org/licenses/by-nd/4.0/",

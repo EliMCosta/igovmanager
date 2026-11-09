@@ -62,7 +62,7 @@ def test_assessment_inbox_reuses_detail_action_gates(client, case, actor, expect
     assert bool(response.context["next_action"]) == bool(expected)
     if expected:
         assert response.context["assessments"][0].guidance["can_act"]
-        assert ("Review assessment" if actor == "reviewer" else "Perform test") in response.text
+        assert ("Review assessment" if actor == "reviewer" else "Perform assessment") in response.text
     assert_references_resolve(response.text)
 
 

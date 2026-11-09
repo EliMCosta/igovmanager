@@ -63,6 +63,7 @@ def test_posture_keeps_results_approved_under_an_earlier_revision(catalog_factor
     )
     before = compliance_posture([program])
     assert before["evaluated_count"] == 1
+    assert before["maturity"] == {"current": 3.0, "target": 3.0}
     assert before["rows"][0]["assessed_revision"] is None
 
     _activate_next_revision(program, release, manager)

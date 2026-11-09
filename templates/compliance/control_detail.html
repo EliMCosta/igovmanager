@@ -61,6 +61,19 @@
       <p class="detail-prose"><strong>{{ size }}:</strong> {{ text|default:"—" }}</p>
       {% endfor %}
     </div>
+    {% with objectives=control.assessment_objectives.all %}
+    {% if objectives %}
+    <details class="panel" {% if objectives|length <= 5 %}open{% endif %}>
+      <summary>{% translate "SCF assessment objectives" %} ({{ objectives|length }})</summary>
+      <dl class="mt-3">
+        {% for objective in objectives %}
+        <dt>{{ objective.code|record_code }}</dt>
+        <dd>{% include "compliance/_scf_objective_statement.html" %}</dd>
+        {% endfor %}
+      </dl>
+    </details>
+    {% endif %}
+    {% endwith %}
     {% with mappings=control.reference_mappings.all %}
     <details class="panel"{% if mappings|length <= 5 %} open{% endif %}>
       <summary>{% translate "Citations and mappings" %} ({{ mappings|length }})</summary>

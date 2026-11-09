@@ -46,7 +46,7 @@ def test_complete_flow_and_submission_guard(client, assessment_setup, api):
     submit_url = base + "submit/" if api else reverse("compliance:assessment-submit", args=[assessment.pk])
     response = client.get(detail)
     assert b'disabled aria-describedby="submission-blocked"' in response.content
-    assert b"Add at least one test and register your result" in response.content
+    assert b"Document an examination, an interview or a completed test" in response.content
     response = client.post(submit_url)
     assert response.status_code == (400 if api else 302)
     assessment.refresh_from_db()
@@ -117,8 +117,9 @@ def test_complete_flow_and_submission_guard(client, assessment_setup, api):
 
 
 @pytest.mark.parametrize("api", [False, True])
-def test_old_submission_without_tests_must_be_returned(client, assessment_setup, api):
+def test_old_submission_without_supporting_work_must_be_returned(client, assessment_setup, api):
     assessment, _, reviewer = assessment_setup
+    assessment.snapshot.pop("assessment_objectives", None)
     assessment.state = AssessmentState.SUBMITTED
     assessment.save()
     client.force_login(reviewer)
@@ -130,7 +131,9 @@ def test_old_submission_without_tests_must_be_returned(client, assessment_setup,
     response = client.post(url)
     assert response.status_code == (400 if api else 200)
     if not api:
-        assert "Add at least one test" in without_analysis_html(response.content.decode())
+        assert "Document an examination, an interview or a completed test" in without_analysis_html(
+            response.text
+        )
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.SUBMITTED
     assert assessment.approved_at is None
@@ -155,7 +158,7 @@ def test_detail_page_says_who_acts_next_and_why_it_was_returned(client, assessme
     page = without_analysis_html(client.get(detail).content.decode())
     assert "Address the return and submit the evaluation again" in page
     assert "Detail the sampled versions." in page
-    assert "Add at least one test" in page
+    assert "Document an examination, an interview or a completed test" in page
 
 
 def test_add_preserves_snapshot_and_rejects_duplicates_and_invalid_tests(assessment_setup, catalog_factory):
@@ -490,7 +493,7 @@ def test_list_offers_test_execution_for_editable_assessments(client, assessment_
         response = client.get(institutional_url(reverse("compliance:assessment-list")))
         assert response.status_code == 200
         assert f'href="{execute_url}"' in without_analysis_html(response.text)
-        assert "Perform test" in without_analysis_html(response.text)
+        assert "Perform assessment" in without_analysis_html(response.text)
         assert f'href="{detail_url}"' in without_analysis_html(response.text)
         execution = client.get(institutional_url(execute_url))
         assert execution.status_code == 200
@@ -541,7 +544,7 @@ def test_list_does_not_offer_execution_for_locked_assessments(client, assessment
         assert client.get(institutional_url(execute_url)).status_code == 403
 
 
-def test_campaign_ui_requires_tests_before_creation(client, assessment_setup):
+def test_campaign_ui_can_start_without_tests_and_freezes_approved_procedures(client, assessment_setup):
     assessment, manager, reviewer = assessment_setup
     program = assessment.campaign.program
     client.force_login(manager)
@@ -558,31 +561,26 @@ def test_campaign_ui_requires_tests_before_creation(client, assessment_setup):
     }
     response = client.get(url)
     assert response.status_code == 200
-    assert "1. Prepare the controls tests" in without_analysis_html(response.text)
+    assert "Prepare the campaign" in without_analysis_html(response.text)
     assert has_control(without_analysis_html(response.text), "Create campaign", tag="button")
     response = client.get(search_url)
-    assert "No active test" in without_analysis_html(response.text)
+    assert "No approved test to link" in without_analysis_html(response.text)
     assert f'href="{create_test_url}"' in without_analysis_html(response.text)
     response = client.post(url, data)
     assert response.status_code == 200
-    assert "need an active test with an approved procedure before the campaign" in without_analysis_html(
-        response.text
-    )
+    assert "are already open in another active campaign" in without_analysis_html(response.text)
     assert program.campaigns.count() == initial_count
-    test = create_test(assessment, active=False)
+    type(assessment.campaign).objects.filter(pk=assessment.campaign_id).update(status="CANCELLED")
     response = client.post(url, data)
-    assert response.status_code == 200
-    assert program.campaigns.count() == initial_count
-    test.active = True
-    test.save()
+    assert response.status_code == 302
+    without_tests = program.campaigns.exclude(pk=assessment.campaign_id).get()
+    assert not without_tests.assessments.get().test_runs.exists()
+    test = create_test(assessment)
     response = client.get(search_url)
     assert "1 approved test" in without_analysis_html(response.text)
-    assert "No active test" not in without_analysis_html(response.text)
-    # The control is still open in the setup campaign, so it can't be opened twice.
-    response = client.post(url, data)
-    assert response.status_code == 200
-    assert "are already open in another active campaign" in without_analysis_html(response.text)
-    type(assessment.campaign).objects.filter(pk=assessment.campaign_id).update(status="CANCELLED")
+    assert "No approved test to link" not in without_analysis_html(response.text)
+    type(without_tests).objects.filter(pk=without_tests.pk).update(status="CANCELLED")
+    data["name"] = "Campaign with an approved procedure"
     response = client.post(url, data)
     assert response.status_code == 302
     campaign = program.campaigns.get(name=data["name"])

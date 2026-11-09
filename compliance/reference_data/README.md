@@ -28,6 +28,12 @@ mappings and ERL/risk/threat relationships, plus all 431 original source columns
 and their cell values. Its SHA-256 is pinned in the migration and the manifest.
 The release retains the workbook hash as its source identity.
 
+The same workbook contains 6,446 assessment objectives. The catalog extraction
+command above also reproduces `objectives.json.gz` from the Assessment Objectives
+tab. Migration `compliance.0010` installs this hash-checked asset against the
+built-in release and preserves each objective's wording, metadata and worksheet row.
+Preserved imports with the same version number retain their own content.
+
 Build the additional release asset with Django configured (development only):
 
 ```sh

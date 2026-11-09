@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
@@ -9,6 +10,7 @@ from compliance.archive_api import ProgramArchiveSerializerMixin
 from compliance.journey_serializers import FindingFollowupSerializer, NextActionSerializer
 from compliance.models import (
     AssessmentCampaign,
+    AssessmentMethod,
     BaselineDirectControl,
     BaselineRequirementSnapshot,
     BaselineRevision,
@@ -30,7 +32,9 @@ from compliance.models import (
     FindingAction,
     FindingDeadlineExtension,
     FindingResponse,
+    ObjectiveResult,
     ProgramControl,
+    SCFAssessmentObjective,
     SCFCatalogImport,
     SCFCatalogRelease,
     SCFControl,
@@ -39,6 +43,7 @@ from compliance.models import (
     TestExecution,
 )
 from compliance.permissions import can_export_program
+from compliance.services.assessment_objectives import validate_objective_links
 from compliance.services.dashboard import FindingStatus, with_finding_status
 from core.semver import validate as validate_semver
 from core.semver_api import SemVerSerializerMixin
@@ -82,10 +87,17 @@ class ReferenceSourceSerializer(ProgramArchiveSerializerMixin, serializers.Model
         ]
 
 
+class SCFAssessmentObjectiveSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SCFAssessmentObjective
+        fields = ["code", "statement", "source_row", "source_metadata"]
+
+
 class ControlSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     domain_code = serializers.CharField(source="domain.code", read_only=True)
     parent_code = serializers.CharField(source="parent.code", read_only=True, allow_null=True)
     citations = serializers.SerializerMethodField()
+    assessment_objectives = SCFAssessmentObjectiveSerializer(many=True, read_only=True)
     erl_codes = serializers.SlugRelatedField(
         source="evidence_requests", slug_field="code", many=True, read_only=True
     )
@@ -133,6 +145,7 @@ class ControlSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializ
             "content_hash",
             "source_values",
             "citations",
+            "assessment_objectives",
             "erl_codes",
             "risk_codes",
             "threat_codes",
@@ -403,8 +416,29 @@ class AssessmentTestSerializer(serializers.Serializer):
 class TestExecutionSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = TestExecution
-        fields = ["id", "assessment", "test", "test_snapshot", "result", "notes"]
+        fields = ["id", "assessment", "test", "test_snapshot", "result", "notes", "skip_reason"]
         read_only_fields = ["assessment", "test", "test_snapshot"]
+
+
+class AssessmentObjectiveResultSerializer(serializers.Serializer):
+    code = serializers.CharField(max_length=64)
+    result = serializers.ChoiceField(choices=ObjectiveResult.choices, allow_blank=True, required=False)
+    notes = serializers.CharField(allow_blank=True, required=False)
+    methods = serializers.ListField(
+        child=serializers.ChoiceField(choices=AssessmentMethod.choices), required=False
+    )
+    test_executions = serializers.ListField(child=serializers.UUIDField(), required=False)
+
+    def validate(self, attrs):
+        if "code" not in attrs:
+            raise serializers.ValidationError({"code": gettext("This field is required.")})
+        return {
+            "code": attrs["code"],
+            "result": attrs.get("result", ""),
+            "notes": attrs.get("notes", ""),
+            "methods": list(dict.fromkeys(attrs.get("methods", []))),
+            "test_executions": list(dict.fromkeys(str(value) for value in attrs.get("test_executions", []))),
+        }
 
 
 class AssessmentSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
@@ -418,6 +452,14 @@ class AssessmentSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeria
         return action_payload(assessment_guidance(instance, request.user)) if request else {}
 
     tests = TestExecutionSerializer(source="test_runs", many=True, read_only=True)
+    objective_results = AssessmentObjectiveResultSerializer(many=True, required=False)
+
+    def validate_objective_results(self, rows):
+        try:
+            validate_objective_links(self.instance, rows)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return rows
 
     def validate_risks(self, risks):
         from core.permissions import authorized_queryset
@@ -447,6 +489,9 @@ class AssessmentSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeria
             "result",
             "actual_maturity",
             "justification",
+            "examination_notes",
+            "interview_notes",
+            "objective_results",
             "snapshot",
             "submitted_by",
             "submitted_at",

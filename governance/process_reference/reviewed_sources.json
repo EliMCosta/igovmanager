@@ -114,8 +114,8 @@
   "compliance-reports": {
     "compliance/jobs.py#report_generate": "0f5e4c1132e250e750a2005da6755354ea6a060740aa370639366be46ec2f46e",
     "compliance/review_views.py#request_rta": "4e0e4a6e9698af752a37d42f6bf4da2839cf1d76cc2bc4ca6f676a5984d4f1f1",
-    "compliance/services/reports.py": "a5cda9d185be0b79f9bc6eddc9a8182e3f339a68ccf8a698460337f257e5f3fb",
-    "compliance/services/reports.py#create_rta": "b9344718ebef2fce7da837614257e1d2ff3d8df5e7acc9e301ceb4b4a951ac31",
+    "compliance/services/reports.py": "f29403e99136087f2e5f25f2d956761de66d84e4fdc66796d6dfe378add44d7e",
+    "compliance/services/reports.py#create_rta": "0802fcf66c648861832cbd1d53509345e84e35729657b282bf658aef8741f3a9",
     "compliance/services/reports.py#generate_report": "2bbd41e40acfcb448993c12fb02fc2af0701daed21068a1e62264700983c0d8a",
     "compliance/views.py#report_download": "8245c638ad8492b6238013c94957f5d273eeea9b7ff79efb78f8fe919d7eea1a",
     "compliance/views.py#report_request": "7761dead4aa401a37e555ac3b89bbeedbbc07f9680d6cf5568250d81ff674fef",
@@ -237,6 +237,8 @@
   "control-assessment": {
     "compliance/jobs.py#compliance_schedule": "365d0bc43fe51dc1ed145293f965ea896adc44930bb454d5c75fe3db7d369119",
     "compliance/lifecycle.py": "e3677a6693dd636ba133b202bfdd14447f9bae80df9bc6cab2ca437ce1f3f3d8",
+    "compliance/services/assessment_objectives.py#objective_snapshot": "8e91ad570c77b094867aacbe79e1e2e210b13da60d83685470a983f8eb1325ae",
+    "compliance/services/assessment_objectives.py#objective_submission_issues": "c23abfef4e5571a43476110d76a8ea04dc8eac26cf597d46ad8b0c4bdea78e26",
     "compliance/services/dispositions.py#create_pending": "87c7d2847130a2dc94d9c3a281f253efbbb006d3e35262b7569963a3a8b95226",
     "compliance/services/evidence.py#create_evidence": "2df3c5d5d2e8387b4bad46ebbb86e6edd43f5d7dbb27cb6d9f9e89c31b5ce17f",
     "compliance/services/evidence.py#reuse_evidence": "d2743488602d13f60761f3a839c8fa233e96941ede32a2e803d964f050ce8696",
@@ -246,17 +248,19 @@
     "compliance/services/workflow.py#_reassign_assessment": "a324caf5675199dbc4f1ad5c77d27c66674b1c627ccbf14bb33be2fb49f1cf3f",
     "compliance/services/workflow.py#add_assessment_test": "910fb631396ca6441b480d26db44a79bf33ccd986c7493ae9427c0e4fb48f3b9",
     "compliance/services/workflow.py#approve_assessment": "499ebdecdf77820f999bb2eac05db24115475a35dff9f7063afa430c62d0df00",
+    "compliance/services/workflow.py#assessment_snapshot": "796bd4e444d7eed432f325cce163c744fc1d82c5f34ec0f50346630520381103",
+    "compliance/services/workflow.py#assessment_submission_issues": "6515b41d366e1326ebe60eb881eb07f442d949b78a4a99481b24d01b04799614",
     "compliance/services/workflow.py#cancel_campaign": "0c83d78d767fc61cac17a1bc558a4f81ff1b6fe1d2bb48b16bafce9055cfceb2",
     "compliance/services/workflow.py#close_campaign_with_open_items": "22a814a5e9738ba11b4d6cd6e2ac8574f92867f2ea57f4d5dd180637483117fb",
     "compliance/services/workflow.py#reassign_assessment_executor": "cc8b77993100fb7d86492a01ec7b53523f3fd75e35cfa3998018d5b269f9534f",
     "compliance/services/workflow.py#reassign_assessment_reviewer": "1c6b3a10f0a8f2c33d8f947b25639cd95597c7a6bf1eb4b026488042dffea9e6",
     "compliance/services/workflow.py#remove_assessment": "0191d28ef407a201d338da826adbc9ea9eeebf4b61dba77412ceb078bad66dd3",
     "compliance/services/workflow.py#return_assessment": "8d47b87a8e7a2542d2ea7e6acbdf37e865640a31424ebacd94d2f8ecd0a2f1ed",
-    "compliance/services/workflow.py#schedule_compliance_work": "1490d835863ad9eb5608f392dd351676654c3891b0e5b00eddef027bf92512fa",
-    "compliance/services/workflow.py#start_campaign": "77cc9712926d76d6c67221d7a618927e4fe0ccb7d80723739925e7ed1f110e07",
+    "compliance/services/workflow.py#schedule_compliance_work": "5e37acfb44632a7ed241e6e2d00a7ed075eee900b56afd6484493a1fe8585f11",
+    "compliance/services/workflow.py#start_campaign": "5945adaf66b6c285fd8a667819f3e81036e2da31ac7fcb2c8e794d187ee52aca",
     "compliance/services/workflow.py#submit_assessment": "bba5f9d89f0260f627e1176e6f610d275b4a87888e45df43e107d1bde2d2a79c",
     "compliance/services/workflow.py#withdraw_assessment": "b9894d2ff5ef560169216c60e3e4c726f3371baeb532cbb634e7b7cdbbbfdcda",
-    "compliance/views.py#assessment_execute": "b3ce9ce938454a06e1ba8bf3380b8548ea27b1682f1c88a4202a0e573efd4d9a",
+    "compliance/views.py#assessment_execute": "e2710996b10edb6b0090f4ee5c57a292995bc2abf0171ef0933ddddc51e5e733",
     "governance/services/pdca.py#require_baseline": "3b01295d42f8887d5195c9da331294497e0066d63c311e526639abab49244caa"
   },
   "control-exception": {
@@ -267,7 +271,7 @@
     "compliance/services/workflow.py#exception_request_state": "e4f9d4ae4eba1d03f7d8d8ae2a57792a46400d2cb693d215d889365eb21d2398",
     "compliance/services/workflow.py#request_exception": "ad61dd47b445bd650ede4ca043c71c698bfe0cd372ef9f85f6506d7e842f0220",
     "compliance/services/workflow.py#revoke_exception": "9d6172d93d81225c1d3226e53cbbdc721d25fd7a8a2818f010a8e4999526671d",
-    "compliance/services/workflow.py#schedule_compliance_work": "1490d835863ad9eb5608f392dd351676654c3891b0e5b00eddef027bf92512fa",
+    "compliance/services/workflow.py#schedule_compliance_work": "5e37acfb44632a7ed241e6e2d00a7ed075eee900b56afd6484493a1fe8585f11",
     "compliance/services/workflow.py#suspend_excepted_assessments": "76cabba9be3d6bd8cf132d72c96c9102e7fc4f7c3874a635846c3f449c51e180"
   },
   "control-test-procedures": {
@@ -280,8 +284,8 @@
     "compliance/services/procedures.py#submit_revision": "4859bc030bfb000c2e016c8fea2243a952b077e83d3cd80c3568e6f75df50248",
     "compliance/services/procedures.py#test_snapshot": "49b085c078c592a46ca2498973fff304ab5eceb20ec8028a55e7ca22c7df0b50",
     "compliance/services/workflow.py#add_assessment_test": "910fb631396ca6441b480d26db44a79bf33ccd986c7493ae9427c0e4fb48f3b9",
-    "compliance/services/workflow.py#schedule_compliance_work": "1490d835863ad9eb5608f392dd351676654c3891b0e5b00eddef027bf92512fa",
-    "compliance/services/workflow.py#start_campaign": "77cc9712926d76d6c67221d7a618927e4fe0ccb7d80723739925e7ed1f110e07",
+    "compliance/services/workflow.py#schedule_compliance_work": "5e37acfb44632a7ed241e6e2d00a7ed075eee900b56afd6484493a1fe8585f11",
+    "compliance/services/workflow.py#start_campaign": "5945adaf66b6c285fd8a667819f3e81036e2da31ac7fcb2c8e794d187ee52aca",
     "compliance/views.py#control_test_create": "6f99b270811b3bdece066e38ede7c4a968e873a0769814fad73661f15048c30a"
   },
   "demand-solutions": {

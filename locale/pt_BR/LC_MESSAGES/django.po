@@ -3005,6 +3005,9 @@ msgstr "Exceção efetiva"
 msgid "Expired / retest due"
 msgstr "Vencido / requer novo teste"
 
+msgid "Included in maturity averages"
+msgstr "Incluído nas médias de maturidade"
+
 msgid "With measured maturity"
 msgstr "Com maturidade medida"
 
@@ -76138,3 +76141,238 @@ msgstr "Preparar execução de teste"
 
 msgid "The process deployment changed. Review the current version before starting."
 msgstr "A implantação do processo mudou. Revise a versão atual antes de iniciar."
+
+msgid "Met"
+msgstr "Atendido"
+
+msgid "Not met"
+msgstr "Não atendido"
+
+msgid "Examination"
+msgstr "Exame documental"
+
+msgid "Interview"
+msgstr "Entrevista"
+
+msgid "Examination record"
+msgstr "Registro do exame documental"
+
+msgid "Interview record"
+msgstr "Registro da entrevista"
+
+msgid "Reason the test was not run"
+msgstr "Motivo para não executar o teste"
+
+msgid "Clear the test result before recording a reason to skip."
+msgstr "Limpe o resultado do teste antes de informar o motivo da não execução."
+
+msgid "Use each objective from this assessment at most once."
+msgstr "Use apenas objetivos desta avaliação, uma vez por objetivo."
+
+msgid "Select only tests linked to this assessment."
+msgstr "Selecione apenas testes vinculados a esta avaliação."
+
+#, python-format
+msgid "Record and justify the result for these SCF objectives: %(codes)s."
+msgstr "Registre e justifique o resultado dos seguintes objetivos do SCF. %(codes)s."
+
+#, python-format
+msgid "Link documented examination, interview or completed tests to these SCF objectives: %(codes)s."
+msgstr "Vincule exame ou entrevista documentados, ou testes concluídos, aos seguintes objetivos do SCF. %(codes)s."
+
+#, python-format
+msgid "Reconcile the overall conclusion with these SCF objectives: %(codes)s."
+msgstr "Ajuste a conclusão geral de acordo com os seguintes objetivos do SCF. %(codes)s."
+
+msgid "Use a not applicable conclusion when none of the SCF objectives applies."
+msgstr "Use a conclusão Não aplicável quando nenhum objetivo do SCF se aplicar."
+
+msgid "Document an examination, an interview or a completed test before submitting."
+msgstr "Documente um exame, uma entrevista ou um teste concluído antes de enviar."
+
+msgid "Record a result or a reason to skip for each planned test."
+msgstr "Registre o resultado ou o motivo da não execução de cada teste planejado."
+
+msgid "Examination and interview"
+msgstr "Exame documental e entrevista"
+
+msgid "SCF assessment objectives"
+msgstr "Objetivos de avaliação do SCF"
+
+msgid "Approved tests are linked automatically when available. Selecting a domain or source without picking controls scopes the campaign to every matching baseline control."
+msgstr "Os testes aprovados são vinculados automaticamente quando disponíveis. Se escolher um domínio ou uma fonte sem selecionar controles, a campanha incluirá todos os controles da linha de base que correspondam ao filtro."
+
+msgid "Identify the material examined and record what you observed."
+msgstr "Identifique o material examinado e registre o que observou."
+
+msgid "Identify the participants or roles, the date and what you learned."
+msgstr "Identifique os participantes ou seus papéis, a data e as informações obtidas."
+
+msgid "Leave the result blank if the test was not run."
+msgstr "Deixe o resultado em branco se o teste não foi executado."
+
+msgid "Objective result"
+msgstr "Resultado do objetivo"
+
+msgid "Supporting work"
+msgstr "Atividades de verificação"
+
+#, python-format
+msgid "Test — %(name)s"
+msgstr "Teste — %(name)s"
+
+msgid "Not run"
+msgstr "Não executado"
+
+msgid "Method / objective / record"
+msgstr "Método / objetivo / registro"
+
+msgid "Assessment rigor"
+msgstr "Rigor da avaliação"
+
+msgid "SCF defined parameters"
+msgstr "Parâmetros definidos pelo SCF"
+
+msgid "Add an approved procedure if the assessment needs another test."
+msgstr "Adicione um procedimento aprovado se a avaliação precisar de outro teste."
+
+msgid "No additional approved tests are available for this control."
+msgstr "Não há outros testes aprovados disponíveis para este controle."
+
+msgid "No tests linked."
+msgstr "Nenhum teste vinculado."
+
+msgid "See the control's not applicable conclusion."
+msgstr "Consulte a justificativa de não aplicabilidade do controle."
+
+msgid "No SCF assessment objectives were captured for this assessment."
+msgstr "Esta avaliação não tem objetivos do SCF registrados."
+
+msgid "Record the work performed, the evidence and the conclusion. Save a draft or send the assessment for review."
+msgstr "Registre o trabalho realizado, as evidências e a conclusão. Salve um rascunho ou envie a avaliação para revisão."
+
+msgid "Record the methods you used. Document an examination or interview when the assessment can be completed without a test."
+msgstr "Registre os métodos utilizados. Documente o exame ou a entrevista quando a avaliação puder ser concluída sem teste."
+
+msgid "Compare the observed and expected results for each test you run. Record a reason for each planned test you skip. Link a risk if any test fails."
+msgstr "Compare os resultados observado e esperado de cada teste realizado. Justifique cada teste planejado que deixar de executar. Vincule um risco se algum teste falhar."
+
+#, python-format
+msgid "Objectives from SCF %(version)s were captured when this assessment opened."
+msgstr "Os objetivos do SCF %(version)s foram registrados na abertura desta avaliação."
+
+msgid "Justify each result and select supporting work for applicable objectives. If the whole control is not applicable, justify that conclusion once for the control."
+msgstr "Justifique cada resultado e indique as atividades de verificação dos objetivos aplicáveis. Se o controle inteiro não se aplicar, justifique a conclusão no nível do controle."
+
+#, python-format
+msgid "Perform assessment for %(value0)s"
+msgstr "Executar avaliação de %(value0)s"
+
+msgid "Prepare procedures for controls that need testing. Only approved procedures can be linked to an assessment."
+msgstr "Prepare procedimentos para os controles que precisam de teste. Somente procedimentos aprovados podem ser vinculados à avaliação."
+
+msgid ". Check the control of the current baseline, reviewer and deadline. Record evidence from the new assessment."
+msgstr ". Confira o controle da linha de base vigente, o revisor e o prazo. Registre as evidências da nova avaliação."
+
+msgid "Prepare the campaign"
+msgstr "Preparar a campanha"
+
+msgid "Select controls with an eligible assessor and set the period and reviewer. Controls already in a running campaign are left out."
+msgstr "Selecione os controles com avaliador elegível e defina o período e o revisor. Controles já incluídos em uma campanha em andamento ficam de fora."
+
+msgid "Approved test procedures are linked when available. Assessors can record examination or interview work and use tests where appropriate."
+msgstr "Procedimentos de teste aprovados são vinculados quando disponíveis. Avaliadores podem registrar exames ou entrevistas e executar testes quando couber."
+
+msgid "No approved test to link"
+msgstr "Nenhum teste aprovado para vincular"
+
+msgctxt "process reference"
+msgid "Approve or return?: Return with reason → Perform the assessment; Approve → Preserve assessment and update campaign."
+msgstr "Aprovar ou devolver? Devolver com motivo → Executar a avaliação. Aprovar → Preservar a avaliação e atualizar a campanha."
+
+msgctxt "process reference"
+msgid "Assessment methods and results"
+msgstr "Métodos e resultados da avaliação"
+
+msgctxt "process reference"
+msgid "Assessment methods and results. Verify the saved record and its source evidence."
+msgstr "Métodos e resultados da avaliação. Verifique o registro salvo e as evidências que o sustentam."
+
+msgctxt "process reference"
+msgid "Assessment results and supporting evidence"
+msgstr "Resultados e evidências da avaliação"
+
+msgctxt "process reference"
+msgid "Assessment results and supporting evidence available."
+msgstr "Resultados e evidências da avaliação disponíveis."
+
+msgctxt "process reference"
+msgid "Assessment results ready for review"
+msgstr "Resultados prontos para revisão"
+
+msgctxt "process reference"
+msgid "Assigned control assessment"
+msgstr "Avaliação de controle atribuída"
+
+msgctxt "process reference"
+msgid "Assigned control assessment available."
+msgstr "Avaliação de controle atribuída disponível."
+
+msgctxt "process reference"
+msgid "Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones."
+msgstr "Anexe ou reutilize evidências para resultados conformes ou parcialmente conformes. Descreva a deficiência para resultados parciais ou não conformes e justifique a não aplicabilidade."
+
+msgctxt "process reference"
+msgid "Campaigns link approved tests when available. An RTA can be requested for an approved assessment."
+msgstr "As campanhas vinculam testes aprovados quando disponíveis. O RTA pode ser solicitado para uma avaliação aprovada."
+
+msgctxt "process reference"
+msgid "Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders."
+msgstr "Diariamente, abra uma campanha recorrente para os controles de linhas de base ativas com avaliação devida e sem exceção vigente ou avaliação aberta. Notifique os responsáveis. Quando a linha de base não tem cobertura de planejamento, deixe os controles de fora e informe o motivo. A rotina também expira exceções e envia lembretes de prazo."
+
+msgctxt "process reference"
+msgid "Only the assigned executor submits. An applicable assessment needs documented examination, interview or completed tests, an overall result and maturity. Planned tests need a result or a reason to skip. Each captured SCF objective needs a justified result and supporting work when applicable. A justified not-applicable conclusion can cover the whole control. Conforming and partial results need current evidence. A failed test requires a linked risk and rules out a conforming conclusion. The reviewers are notified."
+msgstr "Somente o executor designado envia a avaliação. Uma avaliação aplicável exige exame ou entrevista documentados, ou testes concluídos, além de resultado geral e maturidade. Informe um resultado ou justifique a não execução de cada teste planejado. Cada objetivo do SCF registrado exige resultado justificado e atividades de verificação quando aplicável. A não aplicabilidade pode ser justificada para todo o controle. Resultados conformes e parciais exigem evidência vigente. Um teste reprovado exige risco vinculado e impede a conclusão conforme. Os revisores são notificados."
+
+msgctxt "process reference"
+msgid "Perform the assessment"
+msgstr "Executar a avaliação"
+
+msgctxt "process reference"
+msgid "Ready to execute assessment and tests: Assigned control assessment."
+msgstr "A avaliação de controle atribuída está pronta para execução."
+
+msgctxt "process reference"
+msgid "Ready to review assessment independently: Submitted conclusions, methods and evidence."
+msgstr "As conclusões, os métodos e as evidências foram enviados para revisão independente."
+
+msgctxt "process reference"
+msgid "Ready to validate and submit assessment: Assessment results ready for review."
+msgstr "Os resultados da avaliação estão prontos para validação e envio."
+
+msgctxt "process reference"
+msgid "Record assessment work"
+msgstr "Registrar atividades da avaliação"
+
+msgctxt "process reference"
+msgid "Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion."
+msgstr "Registre separadamente o exame e a entrevista. Quando couber teste, compare o resultado observado com o esperado na versão aprovada do procedimento. Registre os resultados dos objetivos do SCF vinculados à avaliação e a conclusão geral."
+
+msgctxt "process reference"
+msgid "Start the campaign with eligible controls and scoped executors and reviewers. Link current approved test procedures when available. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls."
+msgstr "Inicie a campanha com controles elegíveis e executores e revisores autorizados no escopo. Vincule procedimentos de teste aprovados quando disponíveis. Exclua controles com exceção vigente ou que já estejam em outra campanha ativa. O revisor não pode executar controles da campanha."
+
+msgctxt "process reference"
+msgid "Submitted conclusions, methods and evidence"
+msgstr "Conclusões, métodos e evidências enviados"
+
+msgctxt "process reference"
+msgid "Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones."
+msgstr "Registre separadamente o exame e a entrevista. Quando couber teste, compare o resultado observado com o esperado na versão aprovada do procedimento. Registre os resultados dos objetivos do SCF vinculados à avaliação e a conclusão geral. Anexe ou reutilize evidências para resultados conformes ou parcialmente conformes. Descreva a deficiência para resultados parciais ou não conformes e justifique a não aplicabilidade."
+
+msgctxt "process reference"
+msgid "Start the campaign with eligible controls and scoped executors and reviewers. Link current approved test procedures when available. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls. Reassign the executor or the reviewer of an unapproved assessment in a running campaign with a reason; the new reviewer cannot execute or have submitted any assessment of the campaign. The new person is notified and the tasks move. Cancel an open campaign with a reason; its executor and reviewer tasks close and the assessment and cancellation history is kept. Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders. Set the first due date of the active baseline's recurring controls, optionally spread over a number of days and filtered by domain; activation leaves them unscheduled. Approval of each assessment then moves the next due date by the control cadence. Take an open assessment out of a running campaign with a reason; the record is kept for history, the control skips this cycle and the campaign completes or, without any approval, is cancelled once nothing is open. Complete a running campaign that has at least one approved assessment by removing its remaining open assessments with the reason; without any approval, cancel it instead."
+msgstr "Inicie a campanha com controles elegíveis e executores e revisores autorizados no escopo. Vincule procedimentos de teste aprovados quando disponíveis. Exclua controles com exceção vigente ou que já estejam em outra campanha ativa. O revisor não pode executar controles da campanha. Reatribua o executor ou revisor de uma avaliação ainda não aprovada em campanha ativa com um motivo. O novo revisor não pode executar nem ter enviado uma avaliação da campanha. O sistema notifica o novo responsável e transfere as tarefas. Cancele uma campanha aberta com um motivo. As tarefas são encerradas e o histórico é preservado. Diariamente, abra uma campanha recorrente para os controles de linhas de base ativas com avaliação devida e sem exceção vigente ou avaliação aberta. Notifique os responsáveis. Quando a linha de base não tem cobertura de planejamento, deixe os controles de fora e informe o motivo. A rotina também expira exceções e envia lembretes de prazo. Defina o primeiro vencimento dos controles recorrentes da linha de base ativa. É possível distribuir as datas e filtrar por domínio. A ativação deixa os controles sem agendamento. A aprovação avança o vencimento conforme a periodicidade. Retire uma avaliação aberta com um motivo para preservar seu registro e pular o ciclo. Quando nada estiver pendente, a campanha é concluída se houver aprovação e cancelada nos demais casos. Encerre uma campanha com avaliações aprovadas removendo as pendentes com um motivo. Sem aprovação, use o cancelamento."
+
+msgid "All completed tests must have passed for a compliant result."
+msgstr "Todos os testes realizados devem ter sido aprovados para uma conclusão conforme."
