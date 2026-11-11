@@ -221,7 +221,7 @@ API_EXEMPT_VIEWS = frozenset(
         "integrations.release_transport.release_artifact",
         "rest_framework.routers.APIRootView",
         "drf_spectacular.views.SpectacularAPIView",
-        "drf_spectacular.views.SpectacularSwaggerView",
+        "drf_spectacular.views.SpectacularSwaggerSplitView",
     }
 )
 

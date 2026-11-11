@@ -3588,7 +3588,7 @@ urlpatterns = [
         name="access-role-detail",
         item="settings-roles",
         label=gettext_lazy("Role"),
-        label_source="access_role.name",
+        label_source="access_role.display_name",
     ),
     nav_path(
         "settings/roles/<str:code>/edit/",

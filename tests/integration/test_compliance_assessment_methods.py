@@ -131,6 +131,7 @@ def test_api_justified_not_applicable_assessment_needs_no_tests_or_objective_gra
     assert client.patch(url, reason, content_type="application/json").status_code == 200
     if planned_test:
         run = add_assessment_test(assessment, executor, create_test(assessment).pk)
+        assert run.reference_label == "Verify access"
         assert client.post(f"{url}submit/").status_code == 400
         assert (
             client.patch(
@@ -160,8 +161,8 @@ def test_api_validates_objective_scope_test_support_and_conclusion(client, scf_a
     test = create_test(assessment)
     run = add_assessment_test(assessment, executor, test.pk)
     other_run = add_assessment_test(assessment, executor, create_test(assessment).pk)
-    run_label = f"{test.name} · {run.pk}"
-    other_label = f"{test.name} · {other_run.pk}"
+    run_label = f"{test.name} · {str(run.pk)[:8]}"
+    other_label = f"{test.name} · {str(other_run.pk)[:8]}"
     create_evidence(
         actor=executor,
         program=assessment.campaign.program,

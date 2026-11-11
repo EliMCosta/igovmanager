@@ -1549,8 +1549,15 @@ class TestExecution(TimeStampedUUIDModel):
 
     @property
     def reference_label(self):
-        name = self.test_snapshot.get("name") or gettext("Test")
-        return f"{name} · {self.pk}"
+        name = self.test_snapshot.get("name")
+        # ponytail: one query per label; precompute per assessment if test lists grow large.
+        if name and not (
+            TestExecution.objects.filter(assessment_id=self.assessment_id, test_snapshot__name=name)
+            .exclude(pk=self.pk)
+            .exists()
+        ):
+            return name
+        return f"{name or gettext('Test')} · {str(self.pk)[:8]}"
 
     def clean(self):
         if self.result and self.skip_reason:

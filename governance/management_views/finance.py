@@ -83,6 +83,10 @@ def _can(user, action: str, unit_id=None) -> bool:
     return has_action_capability(user, BUDGET, action, unit_id=None if unit_id is None else str(unit_id))
 
 
+def _can_record(user) -> bool:
+    return any(has_action_capability(user, role, "create") for role in WRITE_ROLES)
+
+
 def _context(request, year: int, tab: str, **extra) -> dict:
     return {"year": year, "finance_tab": tab, "year_choices": _year_choices(request.user, year), **extra}
 
@@ -522,8 +526,9 @@ def entry_list(request: HttpRequest) -> HttpResponse:
             grouped_by_process=grouped_by_process,
             readable_contract_ids=readable_contracts(request.user),
             hidden_action_ids=hidden_action_ids(request.user),
-            can_create=any(has_action_capability(request.user, role, "create") for role in WRITE_ROLES),
-            can_import=_can(request.user, "import"),
+            can_create=_can_record(request.user),
+            # The import saves each row through the ledger rules, so it needs the same write access.
+            can_import=_can_record(request.user),
             can_export=can_export(request.user, "FINANCIAL_ENTRIES"),
             **filters,
         ),
@@ -657,7 +662,7 @@ def _review_direct_entry(request, entry, form) -> HttpResponse:
 
 @navigation_read_required("finance")
 def entry_import(request: HttpRequest) -> HttpResponse:
-    if not _can(request.user, "import"):
+    if not _can_record(request.user):
         raise PermissionDenied
     form = FinancialImportForm(request.POST or None, request.FILES or None)
     results = None

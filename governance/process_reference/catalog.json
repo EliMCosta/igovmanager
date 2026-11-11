@@ -44874,7 +44874,7 @@
           "id": "import",
           "type": "userTask",
           "name": "Preview and import ledger entries",
-          "actor": "Budget manager"
+          "actor": "Authorized financial recorder"
         },
         {
           "id": "export",
@@ -44921,7 +44921,7 @@
           "id": "end_import",
           "type": "endEvent",
           "name": "Imported financial entries and row results",
-          "actor": "Budget manager",
+          "actor": "Authorized financial recorder",
           "documentation": "Imported financial entries and row results"
         },
         {
@@ -44974,7 +44974,7 @@
           "id": "request_import",
           "type": "startEvent",
           "name": "The accounting system exported ledger entries",
-          "actor": "Budget manager",
+          "actor": "Authorized financial recorder",
           "documentation": "The accounting system exported ledger entries.",
           "event_kind": "message"
         },
@@ -45469,17 +45469,17 @@
       "level_label": "Activity",
       "parent": "financial-ledger",
       "operational_category": "MANAGEMENT",
-      "description": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
+      "description": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "purpose": "Preview and import ledger entries",
       "inputs": "Financial import file",
       "outputs": "Imported financial entries and row results",
-      "actor": "Budget manager",
+      "actor": "Authorized financial recorder",
       "element_id": "Activity_import",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "Budget manager",
+          "actor": "Authorized financial recorder",
           "name": "Financial import file",
           "documentation": "The accounting system exported ledger entries."
         },
@@ -45487,7 +45487,7 @@
           "id": "join_preview",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "Budget manager"
+          "actor": "Authorized financial recorder"
         },
         {
           "id": "preview",
@@ -45497,7 +45497,7 @@
           "id": "rows",
           "type": "exclusiveGateway",
           "name": "Every row accepted?",
-          "actor": "Budget manager"
+          "actor": "Authorized financial recorder"
         },
         {
           "id": "commit",
@@ -45506,7 +45506,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "Budget manager",
+          "actor": "Authorized financial recorder",
           "name": "Imported financial entries and row results",
           "documentation": "Imported financial entries and row results"
         }
@@ -45559,16 +45559,16 @@
       "level_label": "Task",
       "parent": "financial-ledger-import",
       "operational_category": "MANAGEMENT",
-      "description": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
+      "description": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "purpose": "Preview and import ledger entries",
-      "actor": "Budget manager",
-      "instructions": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
+      "actor": "Authorized financial recorder",
+      "instructions": "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "The accounting system exported ledger entries.",
       "inputs": "Financial import file",
       "outputs": "Row validation results",
-      "prerequisites": "Financial import file. Budget management \"import\". Contract rows also need contract inspection or budget management \"create\" in the contract unit; other rows budget management \"create\" in the appropriation unit.",
+      "prerequisites": "Financial import file. Each row needs financial execution \"create\" (commitments, recognized obligations and their reversals) or payments \"create\" (payments and their reversals) in its unit; where these duties are segregated, obligations and payments go in separate files.",
       "completion_evidence": "Row validation results. Retain the source record and supporting evidence.",
       "destinations": [
         {
@@ -45594,16 +45594,16 @@
       "level_label": "Task",
       "parent": "financial-ledger-import",
       "operational_category": "MANAGEMENT",
-      "description": "Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
+      "description": "Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "purpose": "Preview and import ledger entries",
-      "actor": "Budget manager",
-      "instructions": "Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
+      "actor": "Authorized financial recorder",
+      "instructions": "Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Reviewed import file available.",
       "inputs": "Reviewed import file",
       "outputs": "Imported financial entries and row results",
-      "prerequisites": "Reviewed import file with every row accepted. Budget management \"import\". Contract rows also need contract inspection or budget management \"create\" in the contract unit; other rows budget management \"create\" in the appropriation unit.",
+      "prerequisites": "Reviewed import file with every row accepted. Each row needs financial execution \"create\" (commitments, recognized obligations and their reversals) or payments \"create\" (payments and their reversals) in its unit; where these duties are segregated, obligations and payments go in separate files.",
       "completion_evidence": "Imported financial entries and row results. Retain the source record and supporting evidence.",
       "destinations": [
         {

@@ -54,6 +54,20 @@ def test_api_requires_authentication(client):
 
 
 @pytest.mark.django_db
+def test_api_docs_load_only_same_origin_scripts(client, user_factory):
+    # The CSP allows script-src 'self' only: CDN assets or an inline initializer leave a blank page.
+    import re
+
+    client.force_login(user_factory())
+    html = client.get("/api/v1/docs/").content.decode()
+    assert "cdn." not in html and not re.search(r"<script>", html)
+    sources = re.findall(r'<script src="([^"]+)"', html)
+    assert len(sources) == 3 and all(src.startswith("/") for src in sources)
+    response = client.get(sources[-1].replace("&amp;", "&"))
+    assert response.status_code == 200 and "SwaggerUIBundle" in response.content.decode()
+
+
+@pytest.mark.django_db
 def test_api_and_management_are_scoped_by_unit(client, unit, other_unit, user_factory):
     visible = Service.objects.create(
         name="TIC service", service_type=ServiceType.BUSINESS, description="Visible", unit=unit

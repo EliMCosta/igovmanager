@@ -45,6 +45,18 @@ def test_old_roles_do_not_write_finance(client, user_factory, contract_case, rol
     assert client.post(API, data(c), content_type="application/json").status_code == 403
 
 
+def test_finance_import_follows_ledger_write_access(client, user_factory, contract_case):
+    _, _, c = contract_case
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=c.unit))
+    import_url = reverse("management:finance-import")
+    assert import_url not in client.get(reverse("management:finance-entry-list")).content.decode()
+    assert client.get(import_url).status_code == 403
+    for resource in ("governance.financial-execution", "governance.payments"):
+        client.force_login(actor(user_factory, c.unit, resource))
+        assert import_url in client.get(reverse("management:finance-entry-list")).content.decode()
+        assert client.get(import_url).status_code == 200
+
+
 def test_executor_cannot_pay_or_reverse_payment(client, user_factory, contract_case):
     _, _, c = contract_case
     for kind in ["COMMITMENT", "SETTLEMENT", "PAYMENT"]:

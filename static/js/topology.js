@@ -37,12 +37,13 @@
         layout: { name: "breadthfirst", directed: true, padding: 40, spacingFactor: 1, nodeDimensionsIncludeLabels: true },
         style: stylesheet()
       });
-      if (container.dataset.fitOnResize && typeof ResizeObserver !== "undefined") {
+      if (typeof ResizeObserver !== "undefined") {
         let frame;
         const observer = new ResizeObserver(() => {
           cancelAnimationFrame(frame);
           frame = requestAnimationFrame(() => {
             graph.resize();
+            if (!container.dataset.fitOnResize) return;
             graph.fit(undefined, 32);
             if (graph.zoom() > 1.5) { graph.zoom(1.5); graph.center(); }
           });

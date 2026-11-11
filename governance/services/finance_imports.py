@@ -1,8 +1,9 @@
 """CSV import of financial entries from the organization's accounting system.
 
-Each row is saved through ``FinancialEntry.save()``, so imported entries obey exactly the rules
-of the form. A preview runs the whole file and rolls it back; a confirmation keeps it only when
-every row is accepted. Later rows may refer to earlier ones (a payment after its obligation).
+Each row is saved through ``FinancialEntry.save()``, so imported entries obey the same rules and
+per-type unit permissions as the form. A preview runs the whole file and rolls it back; a
+confirmation keeps it only when every row is accepted. Where financial execution and payments are
+segregated, obligations and the payments that follow them are imported in separate files.
 """
 
 from __future__ import annotations

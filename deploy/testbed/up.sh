@@ -29,16 +29,21 @@ EOF
 fi
 . "./$env_file"
 
-# Append once when upgrading an existing testbed. Keep all previous secrets,
-# tester passwords and Caddy volumes. Order matches testbed_data.PERSONAS.
-personas="bruno.governanca carla.conformidade diego.arquiteto elena.contratos fabio.fiscal gina.editorial hugo.auditor iris.leitora marta.projetos joao.multifuncao katia.tic lucas.orcamento rafael.execucao"
-if [ -z "${TESTBED_PERSONA_PASSWORDS:-}" ]; then
-  persona_passwords=""
-  for persona in $personas; do
+# Top up when upgrading an existing testbed: keep existing persona passwords and
+# append only for new personas. Order matches testbed_data.PERSONAS.
+personas="bruno.governanca carla.conformidade diego.arquiteto elena.contratos fabio.fiscal gina.editorial hugo.auditor iris.leitora marta.projetos joao.multifuncao katia.tic lucas.orcamento rafael.execucao olivia.financeiro paulo.pagamentos"
+persona_passwords=${TESTBED_PERSONA_PASSWORDS:-}
+have=$(printf '%s' "$persona_passwords" | tr , '\n' | grep -c . || true)
+set -- $personas
+if [ "$have" -lt "$#" ]; then
+  while [ "$have" -lt "$#" ]; do
     persona_passwords="${persona_passwords:+$persona_passwords,}$(password)"
+    have=$((have + 1))
   done
   umask 077
-  printf '\nTESTBED_PERSONA_PASSWORDS=%s\n' "$persona_passwords" >> "$env_file"
+  sed -i '/^TESTBED_PERSONA_PASSWORDS=/d' "$env_file"
+  [ -s "$env_file" ] && [ -n "$(tail -c 1 "$env_file")" ] && printf '\n' >> "$env_file"
+  printf 'TESTBED_PERSONA_PASSWORDS=%s\n' "$persona_passwords" >> "$env_file"
   TESTBED_PERSONA_PASSWORDS=$persona_passwords
 fi
 

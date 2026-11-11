@@ -3934,6 +3934,8 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
 
 .topology-graph {
   width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   min-height: 38rem;
   border: 1px solid var(--gov-bg-strong);
   border-radius: var(--gov-radius);

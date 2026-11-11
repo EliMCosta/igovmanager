@@ -77,6 +77,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "drf_spectacular",
+    "drf_spectacular_sidecar",
     "core.apps.CoreConfig",
     "work.apps.WorkConfig",
     "governance.apps.GovernanceConfig",
@@ -294,6 +295,9 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Authenticated API for the Open ICT Governance Platform",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    # Self-hosted Swagger UI: the CSP allows only same-origin scripts and styles.
+    "SWAGGER_UI_DIST": "SIDECAR",
+    "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
     "ENUM_NAME_OVERRIDES": {
         "PlanningExecutionLinkOperationEnum": ["link", "remove"],
         "ChecklistMoveDirectionEnum": ["up", "down"],

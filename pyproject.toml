@@ -14,6 +14,7 @@ dependencies = [
   "django-storages[s3]>=1.14,<2",
   "djangorestframework>=3.18.2,<3.19",
   "drf-spectacular>=0.28.0,<0.29",
+  "drf-spectacular-sidecar>=2026.10.1,<2027",
   "gunicorn>=23.0,<24",
   "httpx>=0.28.1,<0.29",
   "ldap3>=2.9.1,<3",

@@ -125,6 +125,19 @@ PERSONAS = (
     ),
     ("lucas.orcamento", "Lucas", "Orçamento", ((Role.BUDGET_MANAGER, None),)),
     ("rafael.execucao", "Rafael", "Execução", ((Role.VIEWER, "TIC"),)),
+    # Separate people per the FINANCIAL_EXECUTOR × PAYMENT_OFFICER segregation rule.
+    (
+        "olivia.financeiro",
+        "Olivia",
+        "Financeiro",
+        ((Role.FINANCIAL_EXECUTOR, "ADM"), (Role.FINANCIAL_EXECUTOR, "TIC")),
+    ),
+    (
+        "paulo.pagamentos",
+        "Paulo",
+        "Pagamentos",
+        ((Role.PAYMENT_OFFICER, "ADM"), (Role.PAYMENT_OFFICER, "TIC")),
+    ),
 )
 
 

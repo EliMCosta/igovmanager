@@ -61,10 +61,12 @@ As unidades possuem chefias e cargos fictícios. `admin.local` continua restrito
 | `marta.projetos` | Projetos, programas da TIC e colaboração no planejamento |
 | `joao.multifuncao` | Publicação independente e gestão de contratos/arquitetura na TIC |
 | `katia.tic` | Gestão e leitura limitadas à TIC, colaboração editorial |
-| `lucas.orcamento` | Orçamento e finanças |
+| `lucas.orcamento` | Dotações e acompanhamento orçamentário |
 | `rafael.execucao` | Execução de tarefas e leitura na TIC |
+| `olivia.financeiro` | Execução financeira na ADM e TIC: empenho e liquidação |
+| `paulo.pagamentos` | Pagamentos na ADM e TIC |
 
-O script imprime as credenciais locais. As senhas das personas são individuais e ficam em `TESTBED_PERSONA_PASSWORDS`, na ordem da tabela acima. Nunca versione esse arquivo ou inclua suas senhas em relatórios e screenshots.
+O script imprime as credenciais locais. As senhas das personas são individuais e ficam em `TESTBED_PERSONA_PASSWORDS`, na ordem da tabela acima; `up.sh` acrescenta senhas para personas novas sem alterar as existentes. Execução financeira e pagamento ficam com pessoas distintas, conforme a segregação de funções. Nunca versione esse arquivo ou inclua suas senhas em relatórios e screenshots.
 
 ## Cenários disponíveis
 
@@ -74,7 +76,7 @@ A carga conecta duas iniciativas: **Desenvolvimento do iGovManager** e **Moderni
 - Planejamento: ciclo consolidado com necessidade priorizada, solução avaliada, plano aprovado, orçamento, capacidade, riscos, compromissos de controles/continuidade, monitoramento aprovado com desvios e revisão em elaboração.
 - Portfólio: portal, barramento, aplicação de protocolo, cluster, produtos iGovManager e Portal de Serviços Digitais, processos e topologia conectados.
 - Trabalho: portfólio institucional vinculado ao plano, programa com os três projetos e relatos executivos com próxima ação; rotina semanal com ocorrência concluída e próxima ocorrência; fluxo sequencial de renovação em execução; melhoria BPM com modelo atual aprovado e desenho futuro em elaboração. Projeto tradicional de modernização, projeto de capacitação com Kanban habilitado e projeto Scrum `GOVTIC-DEV`; EAP, dependências, marcos, custos, riscos, sprints concluída/ativa/futuras, tarefas em estados diferentes e evidências.
-- Contratos: seis contratos fictícios importados pelo fluxo CSV real, com responsáveis, aditivo, empenho, liquidação, pagamento, renovação, encerramento, planejamento e suspensão. A sanção fictícia de um fornecedor é posterior à formalização e demonstra a necessidade de substituição.
+- Contratos: seis contratos fictícios importados pelo fluxo CSV real, com dotação do exercício corrente, responsáveis, aditivo, empenho, liquidação, pagamento, renovação, encerramento, planejamento e suspensão. A sanção fictícia de um fornecedor é posterior à formalização e demonstra a necessidade de substituição.
 - Aquisições: catálogo publicado, item planejado, fornecimento formalizado, teto contratual, recebimento e aceite. O valor atual do contrato vem do instrumento vigente; não é a soma dos instrumentos históricos.
 - Gestão: SLA aprovado, observação com desvio, benefício esperado, capacidade, indicadores, mudanças, continuidade, exercícios e avaliações de fornecedores.
 - Conformidade: catálogo pequeno com onze controles fictícios, programas institucional e de TIC, baselines, procedimentos revisados, campanha, avaliações aprovada/devolvida/pendente, evidências privadas, exceção com compensação e auditoria externa com diligências e achados.

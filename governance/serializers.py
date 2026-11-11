@@ -1589,7 +1589,7 @@ class RoleAssignmentSerializer(ValidatedModelSerializer):
             if conflicts:
                 labels = ", ".join(
                     gettext("{value0} × {value1}").format(
-                        value0=f"{item.role_a.name}", value1=f"{item.role_b.name}"
+                        value0=f"{item.role_a.display_name}", value1=f"{item.role_b.display_name}"
                     )
                     for item in conflicts
                 )
@@ -1610,8 +1610,8 @@ class RoleAssignmentSerializer(ValidatedModelSerializer):
 class SegregationRuleSerializer(ValidatedModelSerializer):
     role_a = serializers.SlugRelatedField(slug_field="code", queryset=AccessRole.objects.all())
     role_b = serializers.SlugRelatedField(slug_field="code", queryset=AccessRole.objects.all())
-    role_a_name = serializers.CharField(source="role_a.name", read_only=True)
-    role_b_name = serializers.CharField(source="role_b.name", read_only=True)
+    role_a_name = serializers.CharField(source="role_a.display_name", read_only=True)
+    role_b_name = serializers.CharField(source="role_b.display_name", read_only=True)
 
     class Meta:
         model = SegregationRule

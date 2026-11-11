@@ -73046,11 +73046,11 @@ msgid "Use Reverse on the ledger row (on the contract page for contract entries)
 msgstr "Use Revertir en la fila del registro (en la página del contrato para registros de contrato) para registrar un REVERSAL vinculado al compromiso, reconocimiento o pago original, con fecha y motivo. Toma las imputaciones, el beneficiario, el ejercicio y el mes de devengo del original, no puede tener fecha anterior a la del original, no puede exceder lo aún no revertido y no puede dejar menos comprometido que reconocido ni menos reconocido que pagado; revierta primero los registros posteriores. Es la única corrección de importe, tipo, imputación o fecha; el original nunca se edita ni se elimina. Una reversión no puede revertirse: corrija una reversión errónea registrando de nuevo el original como un registro nuevo. Exigir permiso de ejecución financiera o de pago según el tipo y la unidad del registro. La fiscalización y la gestión presupuestaria no conceden estos permisos. Las reversiones requieren el permiso del registro original. Los nuevos registros contractuales sin partida o asignación presupuestaria requieren una justificación de excepción registrada. La justificación queda inmutable; se conservan los registros históricos."
 
 msgctxt "process reference"
-msgid "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged."
+msgid "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged."
 msgstr "Cargue el CSV en UTF-8 de compromisos, obligaciones reconocidas, pagos y reversiones; los ajustes solo se registran en pantalla. iGovManager aplica las reglas del libro mayor a cada fila, muestra el resultado de cada una y no guarda nada. Si se rechaza una fila, corrija el archivo y vuelva a generar la vista previa. Exigir permiso de ejecución financiera o de pago según el tipo y la unidad del registro. La fiscalización y la gestión presupuestaria no conceden estos permisos. Las reversiones requieren el permiso del registro original. Los nuevos registros contractuales sin partida o asignación presupuestaria requieren una justificación de excepción registrada. La justificación queda inmutable; se conservan los registros históricos."
 
 msgctxt "process reference"
-msgid "Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged."
+msgid "Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged."
 msgstr "Confirme el archivo revisado. Cada fila se guarda de nuevo con las reglas del libro mayor y el archivo solo se conserva cuando todas pasan; de lo contrario, no se importa nada y se muestran los errores de las filas. Exigir permiso de ejecución financiera o de pago según el tipo y la unidad del registro. La fiscalización y la gestión presupuestaria no conceden estos permisos. Las reversiones requieren el permiso del registro original. Los nuevos registros contractuales sin partida o asignación presupuestaria requieren una justificación de excepción registrada. La justificación queda inmutable; se conservan los registros históricos."
 
 msgctxt "process reference"
@@ -73070,7 +73070,7 @@ msgid "Record the COMMITMENT on the contract page, or as a new expense without a
 msgstr "Registre el COMMITMENT en la página del contrato, o como nuevo gasto sin contrato con proveedor, descripción y partida. Seleccione la partida y, cuando el contrato atiende acciones del plan, el ítem presupuestario del plan vigente en el ejercicio. El compromiso no puede exceder el crédito disponible de la partida, el límite anual del ítem ni lo que la contratación del contrato proyectó en el ítem; un contrato cerrado o un proveedor impedido de contratar no recibe nuevo compromiso. Exigir permiso de ejecución financiera o de pago según el tipo y la unidad del registro. La fiscalización y la gestión presupuestaria no conceden estos permisos. Las reversiones requieren el permiso del registro original. Los nuevos registros contractuales sin partida o asignación presupuestaria requieren una justificación de excepción registrada. La justificación queda inmutable; se conservan los registros históricos. Registre un ADJUSTMENT contra el saldo de un contrato abierto con referencia de respaldo. Esta operación no imputa presupuesto del plan ni partida; omita esos vínculos. Un ajuste no se revierte; corríjalo con un ajuste opuesto. Exigir permiso de ejecución financiera o de pago según el tipo y la unidad del registro. La fiscalización y la gestión presupuestaria no conceden estos permisos. Las reversiones requieren el permiso del registro original. Los nuevos registros contractuales sin partida o asignación presupuestaria requieren una justificación de excepción registrada. La justificación queda inmutable; se conservan los registros históricos."
 
 msgctxt "process reference"
-msgid "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged."
+msgid "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged."
 msgstr "Cargue el CSV en UTF-8 de compromisos, obligaciones reconocidas, pagos y reversiones; los ajustes solo se registran en pantalla. iGovManager aplica las reglas del libro mayor a cada fila, muestra el resultado de cada una y no guarda nada. Si se rechaza una fila, corrija el archivo y vuelva a generar la vista previa. Exigir permiso de ejecución financiera o de pago según el tipo y la unidad del registro. La fiscalización y la gestión presupuestaria no conceden estos permisos. Las reversiones requieren el permiso del registro original. Los nuevos registros contractuales sin partida o asignación presupuestaria requieren una justificación de excepción registrada. La justificación queda inmutable; se conservan los registros históricos. Confirme el archivo revisado. Cada fila se guarda de nuevo con las reglas del libro mayor y el archivo solo se conserva cuando todas pasan; de lo contrario, no se importa nada y se muestran los errores de las filas. Exigir permiso de ejecución financiera o de pago según el tipo y la unidad del registro. La fiscalización y la gestión presupuestaria no conceden estos permisos. Las reversiones requieren el permiso del registro original. Los nuevos registros contractuales sin partida o asignación presupuestaria requieren una justificación de excepción registrada. La justificación queda inmutable; se conservan los registros históricos."
 
 msgctxt "process reference"
@@ -75925,3 +75925,41 @@ msgstr "Tipo de elemento"
 
 msgid "Send X-GLPI-Timestamp and X-GLPI-Signature (HMAC-SHA256 of the raw JSON body followed by the timestamp). Do not add itemtype in the query string."
 msgstr "Envíe X-GLPI-Timestamp y X-GLPI-Signature (HMAC-SHA256 del cuerpo JSON original seguido del timestamp). No añada itemtype a los parámetros de URL."
+
+msgid "Each row needs permission for its type in its unit: financial execution for commitments, recognized obligations and their reversals; payments for payments and their reversals. Where these duties are segregated, import them in separate files."
+msgstr "Cada fila requiere permiso para su tipo en su unidad: ejecución financiera para compromisos, obligaciones reconocidas y sus reversiones; pagos para pagos y sus reversiones. Cuando estas funciones están segregadas, impórtelas en archivos separados."
+
+msgctxt "process reference"
+msgid "Financial import file. Each row needs financial execution \"create\" (commitments, recognized obligations and their reversals) or payments \"create\" (payments and their reversals) in its unit; where these duties are segregated, obligations and payments go in separate files."
+msgstr "Archivo de importación financiera. Cada fila requiere \"crear\" en ejecución financiera (compromisos, obligaciones reconocidas y sus reversiones) o en pagos (pagos y sus reversiones) en su unidad; cuando estas funciones están segregadas, las obligaciones y los pagos van en archivos separados."
+
+msgctxt "process reference"
+msgid "Reviewed import file with every row accepted. Each row needs financial execution \"create\" (commitments, recognized obligations and their reversals) or payments \"create\" (payments and their reversals) in its unit; where these duties are segregated, obligations and payments go in separate files."
+msgstr "Archivo de importación revisado con todas las filas aceptadas. Cada fila requiere \"crear\" en ejecución financiera (compromisos, obligaciones reconocidas y sus reversiones) o en pagos (pagos y sus reversiones) en su unidad; cuando estas funciones están segregadas, las obligaciones y los pagos van en archivos separados."
+
+msgid "Availability target"
+msgstr "Objetivo de disponibilidad"
+
+msgid "Matrix"
+msgstr "Matriz"
+
+msgid "Contract items"
+msgstr "Ítems del contrato"
+
+msgid "Assigned to"
+msgstr "Asignado a"
+
+msgid "Project overview"
+msgstr "Resumen del proyecto"
+
+msgid "Record payment"
+msgstr "Registrar pago"
+
+msgid "External decision recorded"
+msgstr "Decisión externa registrada"
+
+#, python-format
+msgid "%(count)s item with a pending dependency"
+msgid_plural "%(count)s items with a pending dependency"
+msgstr[0] "%(count)s elemento con dependencia pendiente"
+msgstr[1] "%(count)s elementos con dependencia pendiente"

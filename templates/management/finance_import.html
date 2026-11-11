@@ -6,6 +6,7 @@
   <div class="page-header-main">
     <h1>{% translate "Import financial entries" %}</h1>
     <p class="page-header-description">{% translate "Load commitments, recognized obligations, payments and reversals exported by the accounting system. Every row follows the same rules as the form; the file is imported only when all rows are accepted." %}</p>
+    <p class="page-header-description">{% translate "Each row needs permission for its type in its unit: financial execution for commitments, recognized obligations and their reversals; payments for payments and their reversals. Where these duties are segregated, import them in separate files." %}</p>
   </div>
 </header>
 {% include "management/_finance_tabs.html" %}

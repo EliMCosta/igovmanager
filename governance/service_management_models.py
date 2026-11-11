@@ -1,5 +1,7 @@
 """Service governance records; operational work remains in its owning domain."""
 
+from decimal import Decimal
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -361,21 +363,24 @@ class CapacityMetric(ManagedRecord):
     )
     unit_of_measure = models.CharField(_("Unit of measure"), max_length=40)
     capacity = models.DecimalField(
-        _("Installed capacity"), max_digits=20, decimal_places=4, validators=[MinValueValidator(0.0001)]
+        _("Installed capacity"),
+        max_digits=20,
+        decimal_places=4,
+        validators=[MinValueValidator(Decimal("0.0001"))],
     )
     warning_percent = models.DecimalField(
         _("Warning threshold (%)"),
         max_digits=5,
         decimal_places=2,
         default=80,
-        validators=[MinValueValidator(0.01), MaxValueValidator(100)],
+        validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(100)],
     )
     critical_percent = models.DecimalField(
         _("Critical threshold (%)"),
         max_digits=5,
         decimal_places=2,
         default=95,
-        validators=[MinValueValidator(0.01), MaxValueValidator(100)],
+        validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(100)],
     )
     forecast_days = models.PositiveIntegerField(
         _("Forecast horizon (days)"), default=90, validators=[MinValueValidator(1)]

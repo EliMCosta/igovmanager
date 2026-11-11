@@ -21222,9 +21222,7 @@ msgid "Secure Controls Framework (SCF)"
 msgstr "Secure Controls Framework (SCF)"
 
 msgid ", made available under"
-msgstr ""
-",\n"
-"  disponibilizado sob"
+msgstr ", disponibilizado sob"
 
 msgid "CC BY-ND 4.0"
 msgstr "CC BY-ND 4.0"
@@ -21233,8 +21231,7 @@ msgid ""
 "Local guidelines and obligations are maintained separately from the original "
 "catalog."
 msgstr ""
-".\n"
-"  Orientações e obrigações locais são mantidas separadamente do catálogo "
+"Orientações e obrigações locais são mantidas separadamente do catálogo "
 "original."
 
 msgid "Confirm defaults"
@@ -73527,11 +73524,11 @@ msgid "Use Reverse on the ledger row (on the contract page for contract entries)
 msgstr "Use Estornar na linha do lançamento (na página do contrato para lançamentos de contrato) para registrar um REVERSAL vinculado ao empenho, à liquidação ou ao pagamento original, com data e motivo. Ele herda as vinculações orçamentárias, o favorecido, o exercício e o mês de competência do original, não pode ter data anterior à do original, não pode exceder o que ainda não foi estornado e não pode deixar menos empenhado que liquidado nem menos liquidado que pago; estorne primeiro os lançamentos posteriores. É a única correção de valor, tipo, vinculação ou data; o original nunca é editado nem removido. Um estorno não pode ser estornado: corrija um estorno errado registrando o original de novo como lançamento novo. Exigir permissão de execução financeira ou de pagamento conforme o tipo e a unidade do lançamento. Fiscalização e gestão orçamentária não concedem essas permissões. Em estornos, exigir a permissão correspondente ao lançamento original. Novos lançamentos contratuais sem item orçamentário ou dotação precisam de justificativa de exceção registrada. A justificativa não pode ser alterada após o registro; lançamentos históricos são preservados."
 
 msgctxt "process reference"
-msgid "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged."
+msgid "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged."
 msgstr "Carregue o CSV em UTF-8 de empenhos, liquidações, pagamentos e estornos; ajustes só são registrados em tela. O iGovManager aplica as regras do razão a cada linha, mostra o resultado de cada uma e não grava nada. Se uma linha for rejeitada, corrija o arquivo e gere a prévia de novo. Exigir permissão de execução financeira ou de pagamento conforme o tipo e a unidade do lançamento. Fiscalização e gestão orçamentária não concedem essas permissões. Em estornos, exigir a permissão correspondente ao lançamento original. Novos lançamentos contratuais sem item orçamentário ou dotação precisam de justificativa de exceção registrada. A justificativa não pode ser alterada após o registro; lançamentos históricos são preservados."
 
 msgctxt "process reference"
-msgid "Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged."
+msgid "Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged."
 msgstr "Confirme o arquivo revisado. Cada linha é gravada de novo pelas regras do razão e o arquivo só é mantido quando todas passam; caso contrário, nada é importado e os erros das linhas são exibidos. Exigir permissão de execução financeira ou de pagamento conforme o tipo e a unidade do lançamento. Fiscalização e gestão orçamentária não concedem essas permissões. Em estornos, exigir a permissão correspondente ao lançamento original. Novos lançamentos contratuais sem item orçamentário ou dotação precisam de justificativa de exceção registrada. A justificativa não pode ser alterada após o registro; lançamentos históricos são preservados."
 
 msgctxt "process reference"
@@ -73551,7 +73548,7 @@ msgid "Record the COMMITMENT on the contract page, or as a new expense without a
 msgstr "Registre o COMMITMENT na página do contrato, ou como nova despesa sem contrato com fornecedor, descrição e dotação. Selecione a dotação e, quando o contrato atende a ações do plano, o item orçamentário do plano vigente no exercício. O empenho não pode exceder o crédito disponível da dotação, o limite anual do item nem o que a contratação do contrato projetou no item; um contrato encerrado ou um fornecedor impedido de contratar não recebe novo empenho. Exigir permissão de execução financeira ou de pagamento conforme o tipo e a unidade do lançamento. Fiscalização e gestão orçamentária não concedem essas permissões. Em estornos, exigir a permissão correspondente ao lançamento original. Novos lançamentos contratuais sem item orçamentário ou dotação precisam de justificativa de exceção registrada. A justificativa não pode ser alterada após o registro; lançamentos históricos são preservados. Registre um ADJUSTMENT contra o saldo de um contrato aberto com referência de apoio. Esta operação não onera orçamento do plano nem dotação; omita esses vínculos. Um ajuste não é estornado; corrija-o com um ajuste oposto. Exigir permissão de execução financeira ou de pagamento conforme o tipo e a unidade do lançamento. Fiscalização e gestão orçamentária não concedem essas permissões. Em estornos, exigir a permissão correspondente ao lançamento original. Novos lançamentos contratuais sem item orçamentário ou dotação precisam de justificativa de exceção registrada. A justificativa não pode ser alterada após o registro; lançamentos históricos são preservados."
 
 msgctxt "process reference"
-msgid "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit, in addition to import access. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged."
+msgid "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. iGovManager runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Each row requires financial execution or payment permission for its type and unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown. Each row requires financial execution or payment permission for its type and unit. A new contract entry without a plan budget item or appropriation requires a recorded budget exception justification. Historical entries remain unchanged."
 msgstr "Carregue o CSV em UTF-8 de empenhos, liquidações, pagamentos e estornos; ajustes só são registrados em tela. O iGovManager aplica as regras do razão a cada linha, mostra o resultado de cada uma e não grava nada. Se uma linha for rejeitada, corrija o arquivo e gere a prévia de novo. Exigir permissão de execução financeira ou de pagamento conforme o tipo e a unidade do lançamento. Fiscalização e gestão orçamentária não concedem essas permissões. Em estornos, exigir a permissão correspondente ao lançamento original. Novos lançamentos contratuais sem item orçamentário ou dotação precisam de justificativa de exceção registrada. A justificativa não pode ser alterada após o registro; lançamentos históricos são preservados. Confirme o arquivo revisado. Cada linha é gravada de novo pelas regras do razão e o arquivo só é mantido quando todas passam; caso contrário, nada é importado e os erros das linhas são exibidos. Exigir permissão de execução financeira ou de pagamento conforme o tipo e a unidade do lançamento. Fiscalização e gestão orçamentária não concedem essas permissões. Em estornos, exigir a permissão correspondente ao lançamento original. Novos lançamentos contratuais sem item orçamentário ou dotação precisam de justificativa de exceção registrada. A justificativa não pode ser alterada após o registro; lançamentos históricos são preservados."
 
 msgctxt "process reference"
@@ -76406,3 +76403,41 @@ msgstr "Tipo de item"
 
 msgid "Send X-GLPI-Timestamp and X-GLPI-Signature (HMAC-SHA256 of the raw JSON body followed by the timestamp). Do not add itemtype in the query string."
 msgstr "Envie X-GLPI-Timestamp e X-GLPI-Signature (HMAC-SHA256 do corpo JSON original seguido do timestamp). Não adicione itemtype aos parâmetros da URL."
+
+msgid "Each row needs permission for its type in its unit: financial execution for commitments, recognized obligations and their reversals; payments for payments and their reversals. Where these duties are segregated, import them in separate files."
+msgstr "Cada linha exige permissão para o seu tipo na sua unidade: execução financeira para empenhos, liquidações e seus estornos; pagamentos para pagamentos e seus estornos. Quando essas funções são segregadas, importe-as em arquivos separados."
+
+msgctxt "process reference"
+msgid "Financial import file. Each row needs financial execution \"create\" (commitments, recognized obligations and their reversals) or payments \"create\" (payments and their reversals) in its unit; where these duties are segregated, obligations and payments go in separate files."
+msgstr "Arquivo de importação financeira. Cada linha exige \"criar\" em execução financeira (empenhos, liquidações e seus estornos) ou em pagamentos (pagamentos e seus estornos) na sua unidade; quando essas funções são segregadas, liquidações e pagamentos vão em arquivos separados."
+
+msgctxt "process reference"
+msgid "Reviewed import file with every row accepted. Each row needs financial execution \"create\" (commitments, recognized obligations and their reversals) or payments \"create\" (payments and their reversals) in its unit; where these duties are segregated, obligations and payments go in separate files."
+msgstr "Arquivo de importação revisado com todas as linhas aceitas. Cada linha exige \"criar\" em execução financeira (empenhos, liquidações e seus estornos) ou em pagamentos (pagamentos e seus estornos) na sua unidade; quando essas funções são segregadas, liquidações e pagamentos vão em arquivos separados."
+
+msgid "Availability target"
+msgstr "Meta de disponibilidade"
+
+msgid "Matrix"
+msgstr "Matriz"
+
+msgid "Contract items"
+msgstr "Itens do contrato"
+
+msgid "Assigned to"
+msgstr "Atribuído a"
+
+msgid "Project overview"
+msgstr "Visão geral do projeto"
+
+msgid "Record payment"
+msgstr "Registrar pagamento"
+
+msgid "External decision recorded"
+msgstr "Decisão externa registrada"
+
+#, python-format
+msgid "%(count)s item with a pending dependency"
+msgid_plural "%(count)s items with a pending dependency"
+msgstr[0] "%(count)s item com dependência pendente"
+msgstr[1] "%(count)s itens com dependência pendente"

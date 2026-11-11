@@ -429,7 +429,7 @@
     "core/auth.py#_sync_roles": "198805391770d96252b468075aed02c68cf44c3e40121cb383596525b155239f",
     "core/management/commands/bootstrap_admin.py": "6b9c2ff7d1f19996eff5e0356dc24c2fede289764d94ffdd7de573dd61357e5b",
     "core/mfa.py#requires_totp": "7b77caf58b7dfb0ae6da63123e92f7cbb3413699ce286a9297f23f17d7e5f2dd",
-    "core/models.py#RoleAssignment": "5c6b36ddf26fa157d2074fe22d321145aed9251cbba5e9e83c213b1eecfde0ae",
+    "core/models.py#RoleAssignment": "4c2765d5fc8965796861398d5db22ef5b9ce3da095b01227b9c3ca5e8466ef2c",
     "core/permissions.py": "443b784a2a71725bcf5e1a5cb8baa26558d6a676c02c8f89bd6dcf7f02c9e377",
     "core/positions.py#save_position": "7b8c4b49b53f4fc789a343a929525169c272d62b4ac952d8a7bb35e9a3ce5f2b",
     "core/positions.py#sync_position_roles": "9948a329f84d04a814db2dcebb5f6054eeda35d64401431bf7ba9bc67577b392",

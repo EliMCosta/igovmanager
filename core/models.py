@@ -790,7 +790,7 @@ class SegregationRule(TimeStampedUUIDModel):
 
     def __str__(self) -> str:
         return gettext("{value0} × {value1}").format(
-            value0=f"{self.role_a.name}", value1=f"{self.role_b.name}"
+            value0=f"{self.role_a.display_name}", value1=f"{self.role_b.display_name}"
         )
 
     def clean(self) -> None:
@@ -947,7 +947,7 @@ class RoleAssignment(TimeStampedUUIDModel):
             return super().delete(*args, **kwargs)
 
     def get_role_display(self) -> str:
-        return self.role.name
+        return self.role.display_name
 
     def clean(self) -> None:
         if not self.user_id:
@@ -973,7 +973,7 @@ class RoleAssignment(TimeStampedUUIDModel):
             if conflicts:
                 labels = ", ".join(
                     gettext("{value0} × {value1}").format(
-                        value0=f"{item.role_a.name}", value1=f"{item.role_b.name}"
+                        value0=f"{item.role_a.display_name}", value1=f"{item.role_b.display_name}"
                     )
                     for item in conflicts
                 )

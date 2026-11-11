@@ -85,6 +85,14 @@ def test_full_demo_load_is_idempotent_and_verify_only_is_read_only(demo_environm
     )
     executor_task = Task.objects.get(title="Validar o atendimento por teclado")
     assert can_execute_task(users["rafael.execucao"], executor_task)
+    from governance.models import BudgetAppropriation
+
+    assert BudgetAppropriation.objects.filter(fiscal_year=timezone.localdate().year).exists()
+    for username, capability in (
+        ("olivia.financeiro", CapabilityCode.FINANCIAL_EXECUTE),
+        ("paulo.pagamentos", CapabilityCode.FINANCIAL_PAY),
+    ):
+        assert has_action_capability(users[username], capability, "create", unit_id=adm.pk)
     get_user_model().objects.filter(username="elena.contratos").update(is_active=False)
     with pytest.raises(CommandError, match="Inactive person in demo responsibility"):
         demo.verify_demo()

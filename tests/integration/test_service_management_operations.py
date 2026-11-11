@@ -569,6 +569,19 @@ def capacity_values(s, unit, metric, value, event, days_ago=0):
 
 
 def test_capacity_metric_thresholds_are_ordered(release_setup, unit):
+    from decimal import Decimal
+
+    metric = make_capacity_metric(
+        release_setup,
+        unit,
+        capacity=Decimal("0.0001"),
+        warning_percent=Decimal("0.01"),
+        critical_percent=Decimal("0.02"),
+    )
+    metric.refresh_from_db()
+    metric.full_clean()
+    with pytest.raises(ValidationError):
+        make_capacity_metric(release_setup, unit, capacity=Decimal("0"))
     with pytest.raises(ValidationError):
         make_capacity_metric(release_setup, unit, warning_percent=95, critical_percent=80)
 

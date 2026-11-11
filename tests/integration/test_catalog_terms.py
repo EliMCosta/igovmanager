@@ -58,6 +58,7 @@ def test_appropriation_headers_and_import_button_agree_in_portuguese(client, uni
     html = client.get(reverse("management:finance-appropriation-list")).content.decode()
     heads = [_text(head) for head in re.findall(r"<th[^>]*>(.*?)</th>", html, re.S)]
     assert {"Planejado", "Empenhado", "Pago"} <= set(heads) and "Planejada" not in heads
+    client.force_login(user_factory(role=Role.FINANCIAL_EXECUTOR, unit=unit))
     html = client.get(reverse("management:finance-import")).content.decode()
     buttons = [_text(button) for button in re.findall(r"<button[^>]*>(.*?)</button>", html, re.S)]
     assert "Importar" in buttons and "Importação" not in buttons

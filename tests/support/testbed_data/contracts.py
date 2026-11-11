@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from core.localization import locale_snapshot
 from governance.models import (
+    BudgetAppropriation,
     Contract,
     ContractAssignmentRole,
     ContractObligation,
@@ -199,6 +200,17 @@ def _seed_contracts(context: SyntheticContext):
     blocked.sanction_reason = "Sanção fictícia posterior à contratação; não admitir novos fornecimentos."
     blocked.save()
     normal = context.contracts["normal"]
+    # Credit for new commitments; the historical entries below stay explicit exceptions.
+    BudgetAppropriation.objects.create(
+        fiscal_year=today.year,
+        unit=normal.unit,
+        code=f"DEMO-DOT-{today.year}",
+        name="Dotação fictícia de serviços de TIC",
+        funding_source="Tesouro (fictício)",
+        expense_nature="3.3.90.40",
+        initial_amount=Decimal("5000000.00"),
+        notes="Dotação fictícia da demonstração.",
+    )
     for kind, reference, offset, amount in (
         (FinancialEntryType.COMMITMENT, "DEMO-NE-001", -120, "1200000.00"),
         (FinancialEntryType.SETTLEMENT, "DEMO-NL-001", -30, "100000.00"),
