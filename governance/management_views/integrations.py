@@ -52,9 +52,7 @@ def integration_list(request: HttpRequest) -> HttpResponse:
     connections = list(
         GLPIConnection.objects.prefetch_related(
             Prefetch("webhook_subscriptions", queryset=GLPIWebhookSubscription.objects.order_by("item_type"))
-        ).annotate(
-            latest_sync_job_id=Subquery(sync_jobs.values("pk")[:1])
-        )
+        ).annotate(latest_sync_job_id=Subquery(sync_jobs.values("pk")[:1]))
     )
     latest_jobs = BackgroundJob.objects.in_bulk(
         {row.latest_sync_job_id for row in connections if row.latest_sync_job_id}
@@ -164,7 +162,9 @@ def integration_webhook_create(request: HttpRequest, pk) -> HttpResponse:
         with transaction.atomic():
             AuditEvent.lock_trail()
             connection = get_object_or_404(GLPIConnection.objects.select_for_update(), pk=pk)
-            form = WebhookSubscriptionForm(request.POST, instance=GLPIWebhookSubscription(connection=connection))
+            form = WebhookSubscriptionForm(
+                request.POST, instance=GLPIWebhookSubscription(connection=connection)
+            )
             if form.is_valid():
                 item = form.save()
                 AuditEvent.append(

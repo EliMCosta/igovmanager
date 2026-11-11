@@ -20,7 +20,7 @@ services:
     cpus: 0.5
     mem_limit: 256m
   postgres:
-    image: docker.io/library/postgres:15.19-alpine@sha256:fe0737ba566a2c5b2a28f34433c0a423261900ec17b9bf7ad115e1aae7e57f1b
+    image: docker.io/library/postgres:15.19-alpine@sha256:aae6554de426ae1990f1a939ff183a0299146cf7142a6f4c379c3357af9cc2d8
     cpus: ${PERF_DB_CPU:-0.6}
     mem_limit: ${PERF_DB_MEMORY:-1280m}
     environment:
@@ -69,7 +69,7 @@ services:
       - ./tests:/app/tests:ro,z
       - media:/app/private-media:U
   proxy:
-    image: docker.io/library/nginx:1.30.4-alpine@sha256:dc5069ad14f19660b141b21236140b91656bf89bbc3e2417c70ae650cd66104c
+    image: docker.io/library/nginx:1.30.6-alpine@sha256:583b7f2fce1cdb8da5ad5c39ebd3c33b98b87d493190e548bdee1fa8c619c311
     cpus: ${PERF_PROXY_CPU:-0.1}
     mem_limit: ${PERF_PROXY_MEMORY:-128m}
     ports: ['127.0.0.1:18084:8080']

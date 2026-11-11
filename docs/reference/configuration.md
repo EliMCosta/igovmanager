@@ -116,7 +116,7 @@ Connection/executor tokens and webhook secrets live in encrypted application rec
 
 ## Telemetry
 
-Web, worker, and host monitoring/operations use [telemetry](../../core/telemetry.py). Production requires enabled, verified HTTPS OTLP; local setup disables it. Optional blank OTLP entries are removed before exporter initialization.
+Web, worker, and host monitoring/operations use [telemetry](../../core/telemetry.py). Telemetry is opt-in (`OTEL_SDK_DISABLED=true` by default) and recommended in production; when enabled, production checks require verified HTTPS OTLP. Optional blank OTLP entries are removed before exporter initialization.
 
 | Variable | Default / requirement | Purpose |
 | --- | --- | --- |
@@ -145,14 +145,14 @@ Exporter timeouts/queues and privacy filtering are implementation-controlled. Do
 | --- | --- | --- |
 | `GOVTIC_ENV_FILE` | Operations CLI: repository `.env`; monitor: `/etc/govtic/production.env` | Host protected dotenv file; set explicitly in production. CLI `--env-file` takes precedence. |
 | `COMPOSE_PROJECT_NAME` | Operations `govtic` | Shared project identity for deployment and recovery; drills use a distinct `-drill` project. |
-| `COMPOSE_FILE` | Operations `compose.yml` | Colon-separated base/overlay files, resolved by host operations; add `compose.tls.yml` when iGovManager Nginx owns TLS. |
+| `COMPOSE_FILE` | Operations `compose.yml` | Colon-separated base/overlay files, resolved by host operations; append `compose.tls.yml` when iGovManager Nginx owns TLS, `compose.glpi-ca.yml` for `GLPI_CA_BUNDLE`, `compose.s3-ca.yml` for `MEDIA_S3_CA_BUNDLE`, and `compose.drill.yml` in drill environments. |
 | `CONTAINER_ENGINE` | `podman` when installed, else `docker` | Host operations drive `podman-compose` or `docker compose`. |
-| `LOG_DRIVER` | Compose `k8s-file`; operations use `json-file` with Docker | Container log driver; set `json-file` when running `docker compose` by hand. |
+| `LOG_DRIVER` | Compose `k8s-file`; operations use `json-file` with Docker | Container log driver; set `LOG_DRIVER=json-file` in the environment file when running `docker compose` commands directly. |
 | `GOVTIC_IMAGE` | Required immutable digest | Application image for web, worker, maintenance, and backup manifest identity. |
 | `POSTGRES_IMAGE`, `NGINX_IMAGE` | Reviewed digest defaults in compose.yml | Infrastructure images; choose reviewed digests and coordinate database major changes. |
 | `HTTP_BIND` | `127.0.0.1` | Host address the proxy HTTP port is published on: loopback for a reverse proxy on the same host, the server address (plus a firewall rule) for one on another server, `0.0.0.0` with the TLS overlay. |
 | `HTTP_PORT` | `8084` | Host HTTP port → proxy 8080. |
-| `UPSTREAM_PROXY_CIDR` | `10.89.240.0/24` | Extra peer whose `X-Forwarded-For` iGovManager Nginx trusts, besides `GOVTIC_SUBNET`: a remote reverse proxy reached through Docker, which keeps its own address. |
+| `UPSTREAM_PROXY_CIDR` | `10.89.240.0/24` | Extra peer CIDR whose `X-Forwarded-For` iGovManager Nginx trusts, besides `GOVTIC_SUBNET`: a remote centralized proxy reached through Docker (which keeps its source IP) or an upstream WAF hop when the centralized proxy forwards the full chain instead of normalizing `X-Forwarded-For` to `$remote_addr`. |
 | `GOVTIC_SUBNET` | `10.89.240.0/24` | Fixed subnet of the Compose network; iGovManager Nginx trusts `X-Forwarded-For` from it (published-port traffic arrives from inside it). Change it if it overlaps another network; drill projects need a different one. |
 | `HTTPS_PORT` | `443` | TLS-overlay host port → proxy 8443. |
 | `TLS_CERT_PATH`, `TLS_KEY_PATH` | Required by TLS overlay | Host certificate and **secret key** mounts; unused for corporate termination. |
@@ -171,7 +171,7 @@ Use the appropriate [deployment](../operations/deployment.md), [recovery](../ope
 | --- | --- | --- |
 | `LOCAL_ADMIN_USERNAME` | `admin` | Account selected by `bootstrap_admin`. |
 | `LOCAL_ADMIN_PASSWORD` | Required, at least 14 characters | **Secret:** command-only input; never permanent web/worker configuration. |
-| `LOCAL_ADMIN_TOTP_SECRET` | Obsolete | Still present as a blank legacy entry in `.env.example`; remove from maintained environments. Current MFA requires individual enrollment, not a shared secret. |
+| `LOCAL_ADMIN_TOTP_SECRET` | Obsolete | Removed from `.env.example`; remove from maintained environments. Current MFA requires individual enrollment, not a shared secret. |
 
 ## Acceptance and test environments
 

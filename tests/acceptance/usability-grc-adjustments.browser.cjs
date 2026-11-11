@@ -34,10 +34,13 @@ const AxeBuilder = require('@axe-core/playwright').default;
         const response = await page.goto(url);
         expect(response.status(), `${locale}/${name}`).toBe(200);
         if (name === 'decision') {
-          const cancel = page.locator('details:has(#decision-cancel-reason) > summary');
+          const cancelOuter = page.locator('details:has(details:has(#decision-cancel-reason)) > summary');
+          const cancel = page.locator('details[data-destructive]:has(#decision-cancel-reason) > summary');
+          await cancelOuter.click();
           await cancel.click();
           await expect(page.locator('#decision-cancel-reason')).toBeVisible();
           await cancel.click();
+          await cancelOuter.click();
           await page.locator('details:has(#decision-evidence-url) > summary').click();
           await expect(page.locator('#decision-evidence-url')).toBeVisible();
         }
@@ -55,6 +58,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
         if (name === 'campaigns') await expect(page.getByText(messages[locale].history, {exact:true})).toBeVisible();
         for (const width of [1440, 768, 390]) {
           await page.setViewportSize({width, height:900});
+          await page.evaluate(() => scrollTo({top: 0, behavior: 'instant'}));
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
           expect(overflow, `${locale}/${name}/${width} overflows`).toBe(false);
           const audit = await new AxeBuilder({page}).include('main').withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();

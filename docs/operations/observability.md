@@ -8,7 +8,7 @@ Health endpoints `/account/live/` (process), `/account/ready/` (database; 503 wi
 
 Telemetry is optional and recommended. Without a collector (`OTEL_SDK_DISABLED=true`, the default), containers still write JSON logs to the container runtime (`podman logs`/`docker logs`); watch `/account/ready/` with an external HTTPS probe and leave `igovmanager-monitor.timer` disabled, as it only exports through OTLP (it exits with an error while telemetry is off).
 
-With a collector, web, worker, and operations export traces, metrics, and logs through verified-TLS OTLP HTTP/protobuf. Set `OTEL_SDK_DISABLED=false`, `OTEL_EXPORTER_OTLP_ENDPOINT`, authentication headers through `OTEL_EXPORTER_OTLP_HEADERS`, and `OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=production`. Signal-specific endpoints are supported. For a custom CA, mount the PEM into web/worker/maintenance and set `OTEL_EXPORTER_OTLP_CERTIFICATE`; the host monitor also needs a readable CA path.
+With a collector, web, worker, and operations export traces, metrics, and logs through verified-TLS OTLP HTTP/protobuf. Set `OTEL_SDK_DISABLED=false`, `OTEL_EXPORTER_OTLP_ENDPOINT`, authentication headers through `OTEL_EXPORTER_OTLP_HEADERS`, and `OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=production`. Signal-specific endpoints are supported. For a custom CA, mount the PEM at the same readable absolute path on the host and in web/worker/maintenance, then set `OTEL_EXPORTER_OTLP_CERTIFICATE` so both container processes and the host monitor can read it.
 
 Defaults are parent-based 10% sampling and 60-second metric export. Exporters initialize after Gunicorn fork, with bounded queues and a three-second timeout. Collector outages do not block requests; full queues may drop messages. Suggested backend retention is 30 days; business audit remains in PostgreSQL without automatic deletion.
 
@@ -21,12 +21,13 @@ Assign operational owners and alert recipients, configure an HTTPS probe outside
 
 ## Scheduling
 
-Supplied systemd units are user units run by the container-owning account. Adjust `WorkingDirectory`, `ExecStart`, and `GOVTIC_ENV_FILE` when needed, and enable user-manager linger (`loginctl enable-linger ACCOUNT`); the enterprise backup pre-process reaches the backup unit through that user manager.
+Supplied systemd units are user units run by the container-owning account. Adjust `WorkingDirectory`, `ExecStart`, and `GOVTIC_ENV_FILE` when needed, and enable user-manager linger (`sudo loginctl enable-linger ACCOUNT`); the enterprise backup pre-process reaches the backup unit through that user manager. With rootless Podman, also enable `podman-restart.service` so `restart: unless-stopped` containers resume after a host reboot.
 
 ```bash
 mkdir -p ~/.config/systemd/user
 cp deploy/systemd/* ~/.config/systemd/user/
 systemctl --user daemon-reload
+systemctl --user enable --now podman-restart.service      # rootless Podman only
 systemctl --user enable --now igovmanager-audit.timer
 systemctl --user enable --now igovmanager-monitor.timer   # only with an OTLP collector
 # only with BACKUP_ENABLED=true; the backup timer only without an enterprise backup scheduler

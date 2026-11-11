@@ -481,3 +481,56 @@ def test_reconcile_replaces_a_stored_monitoring_title_that_froze_the_dates_as_te
     task.refresh_from_db()
     with translation.override("pt-br"):
         assert "01/09/2026–30/09/2026" in task.display_title
+
+
+@pytest.mark.django_db
+def test_task_list_query_count_stays_constant_as_rows_grow(client, unit, user_factory):
+    from datetime import date
+
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from core.models import AccessRole, Capability
+    from work.models import Project, Task
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    capability = Capability.objects.first()
+    access_role = AccessRole.objects.get(pk=Role.GOVERNANCE_MANAGER)
+    project = Project.objects.create(
+        code="PRJ-Q",
+        title="Query Project",
+        description="Query check",
+        unit=unit,
+        manager=owner,
+        planned_start=date(2026, 1, 1),
+        planned_end=date(2026, 12, 31),
+        created_by=owner,
+    )
+
+    def create_batch(prefix, count):
+        for index in range(count):
+            peer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit, username=f"{prefix}_peer_{index}")
+            Task.objects.create(
+                title=f"{prefix} task {index}",
+                project=project if index % 2 == 0 else None,
+                unit=unit,
+                assignee=owner,
+                created_by=peer,
+                required_role=access_role if index % 2 == 0 else None,
+                required_capability=capability if index % 2 == 1 else None,
+            )
+
+    create_batch("initial", 2)
+    client.force_login(owner)
+    url = reverse("management:task-list")
+    # Warm session/content-type caches once before comparing 2 rows vs 12 rows.
+    assert client.get(url).status_code == 200
+    with CaptureQueriesContext(connection) as two_rows:
+        response = client.get(url)
+    assert response.status_code == 200
+
+    create_batch("extra", 10)
+    with CaptureQueriesContext(connection) as twelve_rows:
+        response = client.get(url)
+    assert response.status_code == 200
+    assert len(twelve_rows) == len(two_rows)

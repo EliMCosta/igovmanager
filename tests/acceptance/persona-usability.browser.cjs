@@ -121,12 +121,17 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       const reviewer = await create('reviewer');
       await reviewer.goto(data.assessment);
       let form = reviewer.locator(`form[action^="${data.returnAssessment}"]`);
+      const returnDetails = form.locator('xpath=ancestor::details[1]');
+      if (await returnDetails.count() && await returnDetails.getAttribute('open') === null) {
+        await returnDetails.locator(':scope > summary').click();
+      }
       await form.locator('textarea').fill('Detalhar a correção proposta.');
       await submit(reviewer,form.getByRole('button').first());
       await assessor.goto(data.execute);
       await expect(assessor.locator('main')).toContainText('Detalhar a correção proposta.');
       await assessor.locator('#id_justification').fill('Correção proposta: revisar acessos e obter aceite formal.');
-      await submit(assessor,assessor.locator('button[name=intent][value=submit]'));
+      await assessor.locator('button[name=intent][value=submit]:not([data-confirm-resubmit])').click();
+      await submit(assessor,assessor.locator('button[data-confirm-resubmit]'));
       await reviewer.goto(data.assessment);
       form = reviewer.locator(`form[action^="${data.approveAssessment}"]`);
       if (await form.locator('textarea[name=notes]').count()) await form.locator('textarea[name=notes]').fill('Correção conferida.');

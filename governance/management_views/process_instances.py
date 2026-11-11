@@ -712,9 +712,7 @@ def instance_start(request: HttpRequest, pk) -> HttpResponse:
         else:
             messages.success(
                 request,
-                gettext("Test instance started.")
-                if is_test
-                else gettext("Process instance started."),
+                gettext("Test instance started.") if is_test else gettext("Process instance started."),
             )
             return _back(instance)
     run_summary = bpms_summary.describe(deployment.graph, unit=process.unit)

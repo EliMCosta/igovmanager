@@ -5,6 +5,10 @@
 	https_port {$TESTBED_HTTPS_PORT}
 }
 
-{$TESTBED_HOST} {
+http://{$TESTBED_HOST}:{$TESTBED_HTTP_PORT} {
+	redir https://{$TESTBED_HOST}:{$TESTBED_HTTPS_PORT}{uri} 308
+}
+
+https://{$TESTBED_HOST}:{$TESTBED_HTTPS_PORT} {
 	reverse_proxy 127.0.0.1:{$TESTBED_PROXY_PORT}
 }

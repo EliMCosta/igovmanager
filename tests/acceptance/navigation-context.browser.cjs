@@ -111,7 +111,7 @@ const unscoped = href => {
         await expect(row).toHaveCount(1);
         const record = row.getByRole('link', {name:data.directoryUser, exact:true});
         await expect(record).toBeVisible();
-        for (const label of ['Staff position', 'Origin', 'Roles', 'Status']) {
+        for (const label of ['Home unit', 'Origin', 'Roles', 'Status']) {
           await expect(row.locator(`[data-label="${label}"]`)).toBeVisible();
         }
         if (directoryWidth < 600) {

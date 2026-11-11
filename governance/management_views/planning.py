@@ -1604,7 +1604,8 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
                 if origin and (risk := action_origin(request.user, saved, origin)):
                     params["source_risk"] = risk.pk
                 path = parent_url.partition("#")[0]
-                return redirect(f"{path}&{urlencode(params)}#item-{saved.pk}")
+                sep = "&" if "?" in path else "?"
+                return redirect(f"{path}{sep}{urlencode(params)}#item-{saved.pk}")
             return redirect(parent_url)
     if model is PlanningAction and item is not None:
         from governance.services.pdca import action_pending

@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: ${POSTGRES_IMAGE:-docker.io/library/postgres@sha256:fe0737ba566a2c5b2a28f34433c0a423261900ec17b9bf7ad115e1aae7e57f1b}
+    image: ${POSTGRES_IMAGE:-docker.io/library/postgres@sha256:aae6554de426ae1990f1a939ff183a0299146cf7142a6f4c379c3357af9cc2d8}
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-govtic}
       POSTGRES_USER: ${POSTGRES_USER:-govtic}
@@ -164,7 +164,7 @@ services:
     restart: unless-stopped
 
   proxy:
-    image: ${NGINX_IMAGE:-docker.io/library/nginx@sha256:dc5069ad14f19660b141b21236140b91656bf89bbc3e2417c70ae650cd66104c}
+    image: ${NGINX_IMAGE:-docker.io/library/nginx@sha256:583b7f2fce1cdb8da5ad5c39ebd3c33b98b87d493190e548bdee1fa8c619c311}
     ports:
       # Loopback by default: a reverse proxy on the same host. Set HTTP_BIND to the
       # server address (plus a firewall rule) for a proxy on another server.

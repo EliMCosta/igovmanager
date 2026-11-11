@@ -200,7 +200,9 @@ def test_export_request_opens_its_queued_status_page(client, unit, user_factory)
     )
     export = response.context["export"]
     assert export.status == ExportStatus.PENDING and export.requested_by == manager
-    assert response.redirect_chain[0][0].split("?")[0] == reverse("management:export-detail", args=[export.pk])
+    assert response.redirect_chain[0][0].split("?")[0] == reverse(
+        "management:export-detail", args=[export.pk]
+    )
     assert 'id="export-status"' in response.text and "Your export is queued." in response.text
 
 

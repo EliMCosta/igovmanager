@@ -651,3 +651,46 @@ def test_document_made_publishable_after_approval_tells_the_other_editors(client
     assert response.status_code == 302
     # Whoever made it publishable is not told about their own change.
     assert [notice.recipient for notice in notices] == [editor]
+
+
+@pytest.mark.django_db
+def test_budget_manager_opens_listed_guiding_documents_within_scope(client, unit, other_unit, user_factory):
+    author = user_factory(role=Role.GOVERNANCE_MANAGER)
+    global_budget = user_factory(role=Role.BUDGET_MANAGER)
+    scoped_budget = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    institutional = GuidingDocument.objects.create(code="POL-INST", kind="POLICY", unit=None, owner=author)
+    local_doc = GuidingDocument.objects.create(code="POL-UNIT", kind="POLICY", unit=unit, owner=author)
+    foreign_doc = GuidingDocument.objects.create(
+        code="POL-FOREIGN", kind="POLICY", unit=other_unit, owner=author
+    )
+
+    client.force_login(global_budget)
+    list_response = client.get(reverse("management:guiding-document-list"))
+    assert list_response.status_code == 200
+    listed_ids = {
+        item.pk for item in list_response.context["page"] if not getattr(item, "is_scf_catalog", False)
+    }
+    assert {institutional.pk, local_doc.pk, foreign_doc.pk} <= listed_ids
+    for doc in (institutional, local_doc, foreign_doc):
+        detail = client.get(reverse("management:guiding-document-detail", args=[doc.pk]))
+        assert detail.status_code == 200
+        assert doc.code in detail.content.decode()
+
+    client.force_login(scoped_budget)
+    scoped_list = client.get(reverse("management:guiding-document-list"))
+    scoped_ids = {
+        item.pk for item in scoped_list.context["page"] if not getattr(item, "is_scf_catalog", False)
+    }
+    assert {institutional.pk, local_doc.pk} <= scoped_ids
+    assert foreign_doc.pk not in scoped_ids
+    assert (
+        client.get(reverse("management:guiding-document-detail", args=[institutional.pk])).status_code == 200
+    )
+    assert client.get(reverse("management:guiding-document-detail", args=[local_doc.pk])).status_code == 200
+    assert client.get(reverse("management:guiding-document-detail", args=[foreign_doc.pk])).status_code == 404
+    assert (
+        client.get(
+            reverse("management:guiding-document-detail", args=[local_doc.pk]) + "?tab=versions"
+        ).status_code
+        == 403
+    )

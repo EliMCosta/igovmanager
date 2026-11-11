@@ -99,6 +99,8 @@ def _seed_governance(context: SyntheticContext) -> None:
         defaults={
             "organization_name": "Organização Pública de Demonstração",
             "institutional_description": "Ambiente inteiramente fictício para demonstração do iGovManager.",
+            "access_to_information_url": "https://lai.example.invalid/",
+            "ombudsman_url": "https://ouvidoria.example.invalid/",
             "start_renewal_days": 180,
             "urgent_renewal_days": 120,
             "alert_days": [180, 120, 90, 60, 30],

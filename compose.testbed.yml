@@ -33,7 +33,7 @@ x-app-environment: &app_environment
 services:
   postgres:
     mem_limit: 512m
-    image: docker.io/library/postgres:15.19-alpine@sha256:fe0737ba566a2c5b2a28f34433c0a423261900ec17b9bf7ad115e1aae7e57f1b
+    image: docker.io/library/postgres:15.19-alpine@sha256:aae6554de426ae1990f1a939ff183a0299146cf7142a6f4c379c3357af9cc2d8
     environment:
       POSTGRES_DB: govtic
       POSTGRES_USER: govtic
@@ -117,7 +117,7 @@ services:
 
   proxy:
     mem_limit: 128m
-    image: docker.io/library/nginx:1.30.4-alpine@sha256:dc5069ad14f19660b141b21236140b91656bf89bbc3e2417c70ae650cd66104c
+    image: docker.io/library/nginx:1.30.6-alpine@sha256:583b7f2fce1cdb8da5ad5c39ebd3c33b98b87d493190e548bdee1fa8c619c311
     # Reachable only by Caddy, which runs on the host network.
     ports:
       - "127.0.0.1:${TESTBED_PROXY_PORT:-8080}:8080"
@@ -139,7 +139,7 @@ services:
 
   caddy:
     mem_limit: 128m
-    image: docker.io/library/caddy:2.11.4-alpine@sha256:5f5c8640aae01df9654968d946d8f1a56c497f1dd5c5cda4cf95ab7c14d58648
+    image: docker.io/library/caddy:2.11.9-alpine@sha256:78bd35025c7ba85961dd149ae670315129954e77abe2383ac47c89106b35ade9
     # Host network: rootless port forwarding would hide the testers' IPs, and the login
     # throttle and nginx rate limits would then lock out every tester at once.
     network_mode: host

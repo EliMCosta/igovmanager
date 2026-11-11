@@ -419,13 +419,15 @@
   if (!board) return;
   document.querySelector("[data-board-compact]").addEventListener("change", event => board.classList.toggle("is-compact", event.target.checked));
   const statusPicker = document.querySelector("[data-board-status-picker]");
-  statusPicker.hidden = false;
-  statusPicker.querySelector("select").addEventListener("change", event => {
-    const column = document.getElementById(event.target.value);
-    if (!column) return;
-    column.scrollIntoView({block: "nearest", inline: "nearest"});
-    column.focus({preventScroll: true});
-  });
+  if (statusPicker) {
+    statusPicker.hidden = false;
+    statusPicker.querySelector("select").addEventListener("change", event => {
+      const column = document.getElementById(event.target.value);
+      if (!column) return;
+      column.scrollIntoView({block: "nearest", inline: "nearest"});
+      column.focus({preventScroll: true});
+    });
+  }
   const announcement = document.querySelector("[data-board-announcement]");
   const announce = (message, error = false) => {
     announcement.classList.toggle("is-error", error);

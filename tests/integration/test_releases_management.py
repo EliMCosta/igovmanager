@@ -1028,6 +1028,7 @@ def test_manual_result_form_browser(release_setup, live_server, client, tmp_path
     from tests.support.paths import REPO_ROOT
 
     s = release_setup
+    plan_source_execution(s["release"])
     s["actor"].first_name, s["actor"].last_name = "Dana", "Architect"
     s["actor"].save()
     s["executor"].manual, s["executor"].endpoint, s["executor"].secret = True, "", ""

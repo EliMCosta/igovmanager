@@ -118,7 +118,7 @@ Expect HTTP 200, a zero exit status for the worker check, and a valid audit chai
 
 An empty database has no synthetic acceptance scenario. Use [acceptance fixtures](acceptance.md) for LDAP personas and GLPI; use [testing](testing.md) for disposable test databases.
 
-See [API usage](../reference/api.md) for session/CSRF examples and the currently observed authenticated-schema limitation.
+See [API usage](../reference/api.md) for session/CSRF examples.
 
 ## Stop or reset
 

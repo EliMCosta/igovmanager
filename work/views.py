@@ -879,7 +879,11 @@ def task_list(request: HttpRequest) -> HttpResponse:
         tasks = apply_analysis_scope(tasks, personal_scope)
         accessible = apply_analysis_scope(accessible, personal_scope)
     tasks = apply_sort(
-        tasks.annotate(priority_rank=priority_rank(), status_rank=status_rank()), request, TASK_SORT_FIELDS
+        tasks.select_related("project", "assignee", "unit", "required_role", "required_capability").annotate(
+            priority_rank=priority_rank(), status_rank=status_rank()
+        ),
+        request,
+        TASK_SORT_FIELDS,
     )
     if query_order:
         tasks = tasks.order_by(*query_order, "pk")
@@ -893,6 +897,11 @@ def task_list(request: HttpRequest) -> HttpResponse:
     )
     if selected_assignee:
         selected_assignee = available_assignees.filter(pk=selected_assignee.pk).first()
+    counters = open_tasks.aggregate(
+        open=Count("pk", distinct=True),
+        overdue=Count("pk", filter=Q(due_date__lt=today), distinct=True),
+        blocked=Count("pk", filter=Q(status=TaskStatus.BLOCKED), distinct=True),
+    )
     context = {
         "page": _page(request, tasks.distinct()),
         "selected_tab": tab,
@@ -941,11 +950,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
             has_action_capability(request.user, flow_type.operate_capability, "update")
             for flow_type in flow_types().values()
         ),
-        "counters": {
-            "open": open_tasks.count(),
-            "overdue": open_tasks.filter(due_date__lt=today).count(),
-            "blocked": open_tasks.filter(status=TaskStatus.BLOCKED).count(),
-        },
+        "counters": counters,
     }
     context["board_view"] = board_view
     context["task_clear_url"] = (
@@ -972,7 +977,11 @@ def task_list(request: HttpRequest) -> HttpResponse:
     from core.navigation import can_read_navigation
 
     context["has_accessible_projects"] = (
-        can_read_navigation(request.user, "projects") and project_queryset_for_user(request.user).exists()
+        not board_view
+        and not context["page"]
+        and tab == "mine"
+        and can_read_navigation(request.user, "projects")
+        and project_queryset_for_user(request.user).exists()
     )
     if tab == "pools":
         context["closed_pool_count"], pools = _closed_pools(request.user)

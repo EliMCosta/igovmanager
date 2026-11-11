@@ -79,10 +79,16 @@ const AxeBuilder = require('@axe-core/playwright').default;
                 expect(Math.abs(header.x - main.x)).toBeLessThan(1);
                 expect(Math.abs(header.width - main.width)).toBeLessThan(1);
               }
-              // The brand shares its row with the tools, and no empty scrollbar gutter shows beside the header.
+              // The brand shares its row with the tools down to 390px, wraps cleanly at 320px, and shows no empty scrollbar gutter.
               const brand = await page.locator('.public-brand').boundingBox();
+              const tools = await page.locator('.public-header-tools').boundingBox();
               const management = await page.locator('.public-management-link').boundingBox();
-              expect(management.y).toBeLessThan(brand.y + brand.height);
+              if (width >= 390) {
+                expect(management.y).toBeLessThan(brand.y + brand.height);
+                expect(brand.x + brand.width).toBeLessThanOrEqual(tools.x + 1);
+              } else {
+                expect(brand.y + brand.height).toBeLessThanOrEqual(tools.y + 1);
+              }
               expect(await page.evaluate(() => document.documentElement.clientWidth - document.documentElement.scrollWidth)).toBeLessThan(1);
               await expect(page.getByRole('search')).toBeVisible();
               await expect(page.getByRole('search').locator('input[name=q]')).toBeVisible();

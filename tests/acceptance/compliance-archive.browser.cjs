@@ -25,7 +25,11 @@ const { chromium, expect } = require('@playwright/test');
     await page.goto(setup.campaignListURL);
     await expect(page.getByRole('link', { name: 'Open campaign', exact: true })).toHaveCount(0);
     await page.locator('summary').filter({ hasText: 'Filters' }).click();
-    await Promise.all([page.waitForNavigation(), page.locator('[name="program_archived"]').selectOption('true')]);
+    await page.locator('#list-filter-program_archived').selectOption('true', { force: true });
+    await Promise.all([
+      page.waitForNavigation(),
+      page.getByRole('button', { name: 'Apply filters', exact: true }).click(),
+    ]);
     await expect(page.getByRole('link', { name: 'Open campaign', exact: true })).toBeVisible();
     await expect(page.locator('body')).toContainText('Status at archiving: Running');
     await page.screenshot({ path: '/screenshots/history-filter.png', fullPage: true });

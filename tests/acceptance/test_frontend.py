@@ -108,6 +108,8 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         "management_unit_scope": {
             "units": [SimpleNamespace(pk="review", code="TIC", name="Technology and governance unit")]
         },
+        "overdue_tasks": 0,
+        "blocked_tasks": 0,
     }
     context["management_pinned"] = pinned_navigation(
         context["management_navigation"],
@@ -588,6 +590,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
                 context
                 | {
                     "batch": batch,
+                    "can_confirm": ready,
                     "page": Paginator(rows, 10).page(1),
                     "row_status": "",
                 },

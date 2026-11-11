@@ -61,7 +61,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
       await expect(manager.locator('.assessment-user-roles')).toHaveCount(2);
       await expect(manager.locator('.assessment-user-roles').first()).toContainText('Executor');
       await expect(manager.locator('.assessment-user-roles').first()).toContainText('Gestor do programa');
-      await expect(manager.getByRole('link',{name:/^Realizar teste de /})).toBeVisible();
+      await expect(manager.getByRole('link',{name:/^Executar avaliação de /})).toBeVisible();
       await capture(manager,'assessment-pending');
       await manager.goto(data.campaign);
       await expect(manager.getByRole('link',{name:/Minha vez/})).toHaveCount(0);
@@ -101,6 +101,10 @@ const AxeBuilder = require('@axe-core/playwright').default;
       await reviewLink.focus();
       await Promise.all([reviewer.waitForNavigation(),reviewer.keyboard.press('Enter')]);
       const returnForm=reviewer.locator(`form[action^="${data.returnAssessment}"]`);
+      const returnDetails=returnForm.locator('xpath=ancestor::details[1]');
+      if (await returnDetails.count() && await returnDetails.getAttribute('open') === null) {
+        await returnDetails.locator(':scope > summary').click();
+      }
       await returnForm.locator('textarea').fill('Detalhar a evidência de acesso.');
       await submit(reviewer,returnForm);
       await reviewer.goto(data.assessments+'?assessments=pending');

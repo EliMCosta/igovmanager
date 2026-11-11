@@ -1,4 +1,4 @@
-FROM node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 AS assets
+FROM node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202 AS assets
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -14,24 +14,15 @@ RUN npm run build
 
 FROM ghcr.io/astral-sh/uv:0.8@sha256:1d31be550ff927957472b2a491dc3de1ea9b5c2d319a9cea5b6a48021e2990a6 AS uv
 
-FROM python:3.13.15-slim-trixie@sha256:9d2e5553305c7c7b0097999bb17187c69b921ccd6bc9d40e4bb5ebe652c00285 AS python
-
-FROM python AS expat-build
-RUN apt-get update \
-    && apt-get install --no-install-recommends -y build-essential debhelper docbook-to-man docbook2x \
-    && rm -rf /var/lib/apt/lists/*
-COPY deploy/build-runtime-expat.sh /build-runtime-expat.sh
-RUN sh /build-runtime-expat.sh
+FROM python:3.13.18-slim-trixie@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 AS python
 
 FROM python AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/app/.venv/bin:$PATH"
-COPY --from=expat-build /out/libexpat1_*.deb /tmp/expat/
 RUN apt-get update \
     && apt-get upgrade --no-install-recommends -y \
-    && apt-get install --no-install-recommends -y /tmp/expat/*.deb ca-certificates fonts-dejavu-core libpango-1.0-0 libpangoft2-1.0-0 \
-    && rm -rf /tmp/expat \
+    && apt-get install --no-install-recommends -y ca-certificates fonts-dejavu-core libpango-1.0-0 libpangoft2-1.0-0 \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /usr/local/lib/python3.13/ensurepip \
         /usr/local/lib/python3.13/site-packages/pip \
@@ -39,8 +30,7 @@ RUN apt-get update \
     && rm -f /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.13 \
     && groupadd --system govtic \
     && useradd --system --gid govtic --home-dir /app govtic
-COPY --from=expat-build /out/python/ /usr/local/
-RUN python -c 'import pyexpat; assert pyexpat.version_info >= (2, 8, 4), pyexpat.EXPAT_VERSION'
+RUN python -c 'import pyexpat; assert pyexpat.version_info >= (2, 9, 0), pyexpat.EXPAT_VERSION'
 WORKDIR /app
 
 FROM base AS build

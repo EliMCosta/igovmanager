@@ -40,7 +40,7 @@ const results = [];
       assert.equal(await form.evaluate(element => element.checkValidity()), true);
       assert.equal(await form.getByRole('button', {name: 'Confirm result', exact: true}).count(), 1);
       await page.route('**/static/confirmation-test-axe.js', route => route.fulfill({
-        contentType: 'application/javascript', body: fs.readFileSync('/app/node_modules/axe-core/axe.min.js'),
+        contentType: 'application/javascript', body: fs.readFileSync(require.resolve('axe-core/axe.min.js')),
       }));
       await page.addScriptTag({url: fixture.base_url + '/static/confirmation-test-axe.js'});
       for (const enlarged of [false, true]) {

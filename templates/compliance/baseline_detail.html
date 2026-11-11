@@ -187,7 +187,7 @@
       {% for item in page %}
       <tr>
         <td data-label="{% translate "Control" %}">
-          {% module_link "compliance:control-detail" %}<a href="{% scope_link %}{% url 'compliance:control-detail' item.control.pk %}{% endscope_link %}"><strong>{{ item.local_title|default:item.control.title }}</strong></a>{% endmodule_link %}<br><small>{{ item.control.code|record_code }} · {{ item.control.title }}</small>{% if item.inherited %}<br><span class="ui-badge ui-tone-info">{% translate "Inherited" %}</span>{% endif %}
+          {% module_link "compliance:control-detail" %}<a href="{% scope_link %}{% url 'compliance:control-detail' item.control.pk %}{% endscope_link %}"><strong>{% if item.local_title %}{{ item.local_title }}{% elif baseline.release.is_builtin %}<span lang="en">{{ item.control.title }}</span>{% else %}{{ item.control.title }}{% endif %}</strong></a>{% endmodule_link %}<br><small>{{ item.control.code|record_code }} · {% if baseline.release.is_builtin %}<span lang="en">{{ item.control.title }}</span>{% else %}{{ item.control.title }}{% endif %}</small>{% if item.inherited %}<br><span class="ui-badge ui-tone-info">{% translate "Inherited" %}</span>{% endif %}
         </td>
         <td data-label="{% translate "Class/origin" %}">
           <strong>{{ item.classification }}</strong>

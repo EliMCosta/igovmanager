@@ -1,11 +1,11 @@
 {% load i18n %}
-<p class="detail-prose">{{ objective.statement }}</p>
+<p class="detail-prose"{% if english %} lang="en"{% endif %}>{{ objective.statement }}</p>
 {% with metadata=objective.source_metadata %}
 <p class="text-sm text-muted detail-prose">
-  {% if metadata.origins %}{% translate "Origin" %} {{ metadata.origins }} · {% endif %}
+  {% if metadata.origins %}{% translate "Origin" %} <span{% if english %} lang="en"{% endif %}>{{ metadata.origins }}</span> · {% endif %}
   {% if metadata.applicability %}PPTDF {{ metadata.applicability }} · {% endif %}
-  {% if metadata.rigor %}{% translate "Assessment rigor" %} {{ metadata.rigor }} · {% endif %}
+  {% if metadata.rigor %}{% translate "Assessment rigor" %} <span{% if english %} lang="en"{% endif %}>{{ metadata.rigor }}</span> · {% endif %}
   {% translate "Source row" %} {{ objective.source_row }}
 </p>
-{% if metadata.parameters %}<p class="text-sm detail-prose">{% translate "SCF defined parameters" %} {{ metadata.parameters }}</p>{% endif %}
+{% if metadata.parameters %}<p class="text-sm detail-prose">{% translate "SCF defined parameters" %} <span{% if english %} lang="en"{% endif %}>{{ metadata.parameters }}</span></p>{% endif %}
 {% endwith %}

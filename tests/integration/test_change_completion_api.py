@@ -31,9 +31,10 @@ def test_change_completion_uses_domain_authority_and_audit(
     plan_source_execution(change)
     path = f"management/changes/{change.pk}/complete/"
     client.force_login(user_factory(role=Role.VIEWER, unit=unit))
-    assert client.post(
-        "/api/v1/" + path, {"outcome": "BOGUS"}, content_type="application/json"
-    ).status_code == 403
+    assert (
+        client.post("/api/v1/" + path, {"outcome": "BOGUS"}, content_type="application/json").status_code
+        == 403
+    )
     assert client.post(
         "/api/v1/" + path, {"outcome": outcome, "reason": "No permission"}, content_type="application/json"
     ).status_code in {403, 404}

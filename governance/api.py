@@ -1883,6 +1883,7 @@ class ICTPlanViewSet(viewsets.ReadOnlyModelViewSet):
         data = request.data.copy()
         data["plan"] = str(plan.pk)
         command = ICTPlanRevisionSerializer(data=data, context={"request": request}, partial=True)
+        command.validators = []
         command.is_valid(raise_exception=True)
         values = dict(command.validated_data)
         values.pop("plan")

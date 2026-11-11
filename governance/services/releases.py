@@ -124,20 +124,25 @@ def visible(actor, model, capability, field="unit_id"):
 
 
 def visible_versions(actor):
+    from core.unit_scope import authorization_only
+    from governance.services.scoped_records import scoped_governance_records
+
     rows = visible(actor, ItemVersion, VERSION_CAP)
     allowed = Q(pk__in=[])
     for name in TARGET_FIELDS:
         model = ItemVersion._meta.get_field(name).related_model
-        cap = (
-            DOCUMENT_CAP
-            if name == "technical_document"
-            else "governance.guiding_documents.manage"
-            if name == "guiding_document"
-            else CapabilityCode.PROCESSES_MANAGE
-            if name == "process"
-            else None
-        )
-        targets = authorized_queryset(model.objects.all(), actor, capability=cap)
+        if name == "guiding_document":
+            with authorization_only(actor):
+                targets = scoped_governance_records(model.objects.all(), actor)
+        else:
+            cap = (
+                DOCUMENT_CAP
+                if name == "technical_document"
+                else CapabilityCode.PROCESSES_MANAGE
+                if name == "process"
+                else None
+            )
+            targets = authorized_queryset(model.objects.all(), actor, capability=cap)
         allowed |= Q(**{f"{name}__in": targets})
     return rows.filter(allowed)
 

@@ -10,8 +10,7 @@ from django.db.models import Q
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.formats import date_format
-from django.utils.html import escape, format_html
-from django.utils.safestring import mark_safe
+from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext
 
 from core.form_presentation import field_describedby, field_presentation, form_layout
@@ -312,16 +311,14 @@ def sort_header(context, key: str, label, css_class: str = ""):
     query["sort"] = next_sort
     for stale in [name for name in query if name.startswith("page")]:
         query.pop(stale, None)
-    # css_class/direction are call-site literals, never user input; safe to splice as raw attrs.
-    attrs = (f' class="{css_class}"' if css_class else "") + (
-        f' aria-sort="{direction}"' if direction else ""
-    )
-    return format_html(
-        '<th{}><a class="ui-sort-link" href="?{}">{}</a></th>',
-        mark_safe(attrs),
-        query.urlencode(),
-        label,
-    )
+    link = format_html('<a class="ui-sort-link" href="?{}">{}</a>', query.urlencode(), label)
+    if css_class and direction:
+        return format_html('<th class="{}" aria-sort="{}">{}</th>', css_class, direction, link)
+    if css_class:
+        return format_html('<th class="{}">{}</th>', css_class, link)
+    if direction:
+        return format_html('<th aria-sort="{}">{}</th>', direction, link)
+    return format_html("<th>{}</th>", link)
 
 
 @register.simple_tag(takes_context=True)
@@ -467,7 +464,9 @@ def entry_amount(entry) -> str:
 @register.filter
 def break_after_slash(value) -> str:
     """Let reference numbers such as process codes wrap only after their "/" separators."""
-    return mark_safe(escape(value).replace("/", "/<wbr>")) if value else ""
+    if not value:
+        return ""
+    return format_html_join(format_html("{}/<wbr>", ""), "{}", ((part,) for part in str(value).split("/")))
 
 
 @register.filter

@@ -734,7 +734,9 @@ def test_exercise_services_lock_the_task_graph_first(unit, user_factory):
 
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
-def test_continuity_plan_reviews_and_scheduling_lock_the_task_graph_before_the_plan(client, unit, user_factory):
+def test_continuity_plan_reviews_and_scheduling_lock_the_task_graph_before_the_plan(
+    client, unit, user_factory
+):
     from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows
 
     owner, reviewer = (user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit) for _ in range(2))

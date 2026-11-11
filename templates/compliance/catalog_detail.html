@@ -19,7 +19,7 @@
     <div class="filter-options-body">
       <div class="filter-fields">
         <div class="filter-field">
-          <label class="ui-label" for="catalog-domain">{% translate "Domain" %}</label><input type="hidden" name="domain" value=""><select class="ui-select" id="catalog-domain" name="domain" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for item in domains %}{% if domain == item.pk|stringformat:'s' %}{% filter_option_selected "domain" item.pk True as option_selected %}{% else %}{% filter_option_selected "domain" item.pk as option_selected %}{% endif %}<option value="{{ item.pk }}"{% if option_selected %} selected{% endif %}>{{ item.code }} — {{ item.name }}</option>{% endfor %}</select>
+          <label class="ui-label" for="catalog-domain">{% translate "Domain" %}</label><input type="hidden" name="domain" value=""><select class="ui-select" id="catalog-domain" name="domain" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for item in domains %}{% if domain == item.pk|stringformat:'s' %}{% filter_option_selected "domain" item.pk True as option_selected %}{% else %}{% filter_option_selected "domain" item.pk as option_selected %}{% endif %}<option value="{{ item.pk }}"{% if release.is_builtin %} lang="en"{% endif %}{% if option_selected %} selected{% endif %}>{{ item.code }} — {{ item.name }}</option>{% endfor %}</select>
         </div>
       </div>
 
@@ -47,7 +47,7 @@
           {% module_link "compliance:control-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:control-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }}</a>{% endmodule_link %}
         </td>
         <td data-label="{% translate "Domain" %}">{{ item.domain.code|record_code }}</td>
-        <td data-label="{% translate "Control" %}">{{ item.title }}{% if item.deprecated %} <span class="ui-badge ui-tone-secondary">{% translate "Discontinued" %}</span>{% endif %}
+        <td data-label="{% translate "Control" %}">{% if release.is_builtin %}<span lang="en">{{ item.title }}</span>{% else %}{{ item.title }}{% endif %}{% if item.deprecated %} <span class="ui-badge ui-tone-secondary">{% translate "Discontinued" %}</span>{% endif %}
         </td>
         <td data-label="{% translate "Weight" %}" class="ui-cell-numeric">{{ item.weight }}</td>
         <td data-label="{% translate "Cadence" %}">{{ item.get_cadence_display }}</td>
@@ -79,7 +79,7 @@
       <tbody>
         {% for source in sources %}
         <tr>
-          <td data-label="{% translate "Source" %}">{{ source.name }}</td>
+          <td data-label="{% translate "Source" %}"{% if release.is_builtin %} lang="en"{% endif %}>{{ source.name }}</td>
           <td data-label="{% translate "Type" %}">{{ source.get_kind_display }}</td>
           <td data-label="{% translate "Mapping" %}" class="ui-cell-numeric">{{ source.mapping_count }}</td>
           {% if 'governance.guiding_documents.create' in capabilities %}<td data-label="{% translate "Actions" %}">

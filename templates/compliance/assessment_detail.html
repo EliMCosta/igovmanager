@@ -5,7 +5,7 @@
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ assessment.campaign.program.code|record_code }} · {{ assessment.campaign.name }}</span>
-    <h1>{{ assessment.program_control.control.code|record_code }} — {{ assessment.program_control.control.title }}</h1>
+    <h1>{{ assessment.program_control.control.code|record_code }} — {% if assessment.program_control.control.release.is_builtin %}<span lang="en">{{ assessment.program_control.control.title }}</span>{% else %}{{ assessment.program_control.control.title }}{% endif %}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ assessment.state|status_class }}">{{ assessment|archive_status:assessment.get_state_display }}</span>
       <span class="ui-chip">{% translate "Deadline" %} {{ assessment.due_date|date:"SHORT_DATE_FORMAT" }}</span>
@@ -168,7 +168,7 @@
       <div class="detail-section mt-3">
         <strong>{{ row.objective.code|record_code }}</strong>
         {% if row.result_label %} · {{ row.result_label }}{% elif assessment.result == "NOT_APPLICABLE" %} · {% translate "See the control's not applicable conclusion." %}{% else %} · {% translate "Pending" %}{% endif %}
-        {% include "compliance/_scf_objective_statement.html" with objective=row.objective %}
+        {% include "compliance/_scf_objective_statement.html" with objective=row.objective english=assessment.program_control.control.release.is_builtin %}
         {% if row.notes %}<p class="detail-prose">{{ row.notes }}</p>{% endif %}
         {% if row.sources %}<p>{% translate "Supporting work" %} · {{ row.sources|join:", " }}</p>{% endif %}
       </div>

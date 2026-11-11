@@ -328,7 +328,10 @@ def test_another_unit_cannot_reach_instances_or_incidents(
         f"{INCIDENTS}{incident.pk}/resolve/",
     ):
         assert client.post(url, body, content_type="application/json").status_code == 404, url
-    assert client.post(f"{INSTANCES}{instance}/responsibility/", {}, content_type="application/json").status_code == 404
+    assert (
+        client.post(f"{INSTANCES}{instance}/responsibility/", {}, content_type="application/json").status_code
+        == 404
+    )
     incident.refresh_from_db()
     assert incident.state == "OPEN"
 
@@ -367,7 +370,12 @@ def test_responsibility_action_checks_permissions_before_payload_and_start_accep
 
     viewer = user_factory(role=Role.VIEWER, unit=process.unit)
     client.force_login(viewer)
-    assert client.post(f"{INSTANCES}{instance_id}/responsibility/", {}, content_type="application/json").status_code == 403
+    assert (
+        client.post(
+            f"{INSTANCES}{instance_id}/responsibility/", {}, content_type="application/json"
+        ).status_code
+        == 403
+    )
 
     client.force_login(manager)
     bad = client.post(f"{INSTANCES}{instance_id}/responsibility/", {}, content_type="application/json")
@@ -378,7 +386,9 @@ def test_responsibility_action_checks_permissions_before_payload_and_start_accep
         content_type="application/json",
     )
     assert changed.status_code == 200
-    assert client.get(f"{INSTANCES}{instance_id}/").json()["responsibilities"] == {"handler": f"user:{owner.pk}"}
+    assert client.get(f"{INSTANCES}{instance_id}/").json()["responsibilities"] == {
+        "handler": f"user:{owner.pk}"
+    }
 
 
 def test_the_owner_and_unit_of_an_executable_process_change_only_through_its_operators(

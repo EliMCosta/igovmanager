@@ -422,7 +422,14 @@ def filter_effective_controls(user, params) -> tuple:
         source = ""
     if issue not in {"", "no-test", "no-approved-test", "rasci-gap", "exception", "retest-due"}:
         issue = ""
-    allowed_maturity = {"", "included-in-average", "measured", "target-defined", "below-target", *map(str, range(6))}
+    allowed_maturity = {
+        "",
+        "included-in-average",
+        "measured",
+        "target-defined",
+        "below-target",
+        *map(str, range(6)),
+    }
     if maturity not in allowed_maturity:
         maturity = ""
 

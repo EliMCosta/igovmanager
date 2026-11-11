@@ -142,6 +142,7 @@ def test_contract_has_one_primary_action_without_losing_other_priorities(
         )[0]
         assert "Include the acceptance record" in action_body
         assert not response.context["other_monitoring"]
+        assert reverse("management:contract-review-submit", args=[returned.pk]) in html
 
 
 def test_editor_sees_active_correction_and_can_open_previous_requests(client, editorial_case):

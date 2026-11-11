@@ -34,8 +34,7 @@
               <span class="ui-badge ui-tone-{{ item.state|status_class }}">{{ item.get_state_display }}</span>
             </td>
             <td data-label="{% translate "Actions" %}" class="ui-cell-actions">
-              {% if primary_monitoring.id == item.pk and not focused_review %}{% translate "Highlighted above" %}
-              {% elif focused_review.pk == item.pk %}<a href="#monitoring-decision">{% translate "Review this monitoring record" %}</a>
+              {% if focused_review.pk == item.pk %}<a href="#monitoring-decision">{% translate "Review this monitoring record" %}</a>
               {% else %}{% include "management/_contract_monitoring_actions.html" %}{% endif %}
             </td>
           </tr>

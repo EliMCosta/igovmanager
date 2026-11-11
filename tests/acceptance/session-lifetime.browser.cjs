@@ -146,8 +146,10 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     catch (error) { throw new Error(`Session recovery failed. Checks: ${JSON.stringify(sessionChecks)}. ${error.message}`); }
     // Exercise manual recovery separately while the server session is active.
     await page.route(sessionURL, route => route.fulfill({status: 401, contentType: 'application/json', body: '{}'}));
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await expect(dialog.locator('[data-session-signed-out]')).toBeVisible();
+    await expect.poll(async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      return dialog.locator('[data-session-signed-out]').isVisible();
+    }).toBe(true);
     await page.unroute(sessionURL);
     await check.click();
     await expect(dialog).not.toBeVisible();

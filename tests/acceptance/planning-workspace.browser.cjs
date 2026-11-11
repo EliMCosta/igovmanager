@@ -62,9 +62,20 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
   async function link(name) { await follow(page.getByRole('link', {name, exact: true, includeHidden: true}).first()); }
   async function action(name) { await Promise.all([page.waitForNavigation(), page.getByRole('button', {name, exact: true}).click()]); }
   // Cycle-level actions live in the header's overflow menu.
-  async function cycleAction(name) { await page.getByRole('button', {name:'More cycle actions', exact:true}).click(); await link(name); }
+  async function cycleAction(name) { await page.getByRole('button', {name:'Cycle actions', exact:true}).click(); await link(name); }
   async function area(name) { await follow(page.getByRole('navigation', {name:'Planning phases'}).getByRole('link', {name,exact:true})); }
-  async function section(name) { await follow(page.getByRole('navigation', {name:'Content of the plan'}).getByRole('link', {name,exact:true})); }
+  async function section(name) {
+    const select = page.locator('#planning-section');
+    if (await select.isVisible()) {
+      await select.selectOption({label: name});
+      await Promise.all([
+        page.waitForNavigation({waitUntil: 'load'}),
+        select.locator('xpath=ancestor::form[1]').getByRole('button', {name: 'Open', exact: true}).click(),
+      ]);
+      return;
+    }
+    await follow(page.getByRole('navigation', {name:'Content of the plan'}).getByRole('link', {name,exact:true}));
+  }
   // Gate submissions must finish before decide() swaps the session to the approver.
   async function submit(recorder, button) {
     await page.locator(recorder).selectOption(data.approver, {force: true});
@@ -249,9 +260,9 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       return;
     }
     await go(data.resumeUrl);
-    await area('Plan');await section('Actions and delivery');await page.locator('#group-action summary').first().click();await link('Action execution');await link('Create project from action');await save({code:data.code+'-PROJ'});
+    await area('Plan');await section('Actions and delivery');if (!await page.locator('#group-action').evaluate(el => el.open)) await page.locator('#group-action > summary').click();await link('Action execution');await link('Create project from action');await save({code:data.code+'-PROJ'});
     await expect(page.getByRole('heading',{name:'Links with IT planning'})).toBeVisible();
-    await page.getByRole('link',{name:'ACAO-BROWSER — Deploy redundancy',exact:true}).click();
+    await page.getByRole('link',{name:/^ACAO-BROWSER — Deploy redundancy/}).first().click();
     // Periods are listed earliest due first; the first one ends today (the Python test shortened it).
     await area('Monitoring');await page.locator('a.version-row').first().click();
     const periodUrl = page.url();
@@ -275,6 +286,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await go(periodUrl);if(await page.locator('#lessons-learned').count()) await page.locator('#lessons-learned').fill('Validate results and operational capacity before renewing the plan.');await submit('#recorder-monitoring','Close period and submit');await decide();
     await expect(page.locator('body')).toContainText('approved results');
     await link('Back to plan');await area('Plan');await section('Resources and risks');
+    const detailedResources = page.locator('details > summary').filter({hasText:'Detailed resource statements'});
+    if (await detailedResources.count() && await detailedResources.locator('..').getAttribute('open') === null) await detailedResources.click();
     for(const name of ['Sustaining operations versus projects','Training by track','Budget execution','Planned budget by economic class']) await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
     const panel = name => page.locator('section.panel').filter({has:page.getByRole('heading',{name,exact:true})});
     await expect(panel('Training by track').locator('tbody tr td')).toHaveText(['DevOps and SRE','1','4','3']);
@@ -303,7 +316,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await page.screenshot({path:'/artifacts/'+data.mode+'-mobile.png',fullPage:true,animations:'disabled'});
     await go(data.mobileEditUrl);
     await save({description:"Detailed execution on the small screen."});
-    await page.locator("#group-action summary").first().click();
+    if (!await page.locator("#group-action").evaluate(el => el.open)) await page.locator("#group-action > summary").click();
     await expect(page.locator("#group-action")).toContainText("Detailed execution on the small screen.");
     expect(errors).toEqual([]);
     console.log(JSON.stringify({cycleUrl,mode:data.mode}));

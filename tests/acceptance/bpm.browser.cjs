@@ -121,6 +121,10 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await adopt.getByLabel('Evidence or decision reason').fill('Owner accepted the delivered procedure');
     await adopt.getByRole('button', { name: 'Accept and adopt TO BE', exact: true }).click();
     await expect(page).toHaveURL(url => url.pathname === data.cycle);
+    await expect(page.locator('.workflow-current-stage')).toContainText('Measure results');
+    if (await page.locator('.workflow-roadmap').getAttribute('open') === null) {
+      await page.locator('.workflow-roadmap > summary').click();
+    }
     await expect(page.getByRole('list', { name: 'Improvement stages' }).locator('[aria-current="step"]')).toContainText('Measure results');
     await review.goto(new URL(data.cycle, data.base).href);
     await expect(review.locator('#decision-verify')).toHaveAttribute('open', '');

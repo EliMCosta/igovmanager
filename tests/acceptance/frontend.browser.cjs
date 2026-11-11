@@ -140,7 +140,9 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       for (const width of [320, 390, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto('http://frontend.test/help.html');
-        const firstLink = page.getByRole('navigation', { name: 'Flow index' }).getByRole('link').first();
+        const lastTopic = page.locator('.help-center section > details').last();
+        await lastTopic.locator(':scope > summary').click();
+        const firstLink = lastTopic.getByRole('link', { name: 'Back to index' });
         const target = await firstLink.getAttribute('href');
         await firstLink.click();
         const headerBottom = await page.locator('.topbar').evaluate(element => element.getBoundingClientRect().bottom);

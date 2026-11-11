@@ -512,3 +512,35 @@ def test_api_enforces_unit_scope_assignment_access_and_viewer_read_only(
     response = client.get("/api/v1/management/compliance/assessments/")
     assert response.status_code == 200
     assert [entry["id"] for entry in response.json()["results"]] == [str(assessment.pk)]
+
+
+@pytest.mark.django_db
+def test_builtin_scf_catalog_marks_english_source_prose_with_lang_en(client, catalog_factory, user_factory):
+    from compliance.models import SCFAssessmentObjective
+
+    release, control, _ = catalog_factory()
+    SCFAssessmentObjective.objects.create(
+        control=control,
+        code="GOV-01(a)",
+        statement="Establish and maintain a cybersecurity governance program.",
+        source_row=1,
+    )
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    client.force_login(manager)
+    detail_url = institutional_url(reverse("compliance:control-detail", args=[control.pk]))
+
+    custom_html = client.get(detail_url, HTTP_ACCEPT_LANGUAGE="pt-br").content.decode()
+    assert '<span lang="en">Governance</span>' not in custom_html
+    assert (
+        '<p class="detail-prose" lang="en">Establish and maintain a cybersecurity governance program.</p>'
+        not in custom_html
+    )
+
+    SCFCatalogRelease = type(release)
+    SCFCatalogRelease.objects.filter(pk=release.pk).update(is_builtin=True)
+    builtin_html = client.get(detail_url, HTTP_ACCEPT_LANGUAGE="pt-br").content.decode()
+    assert '<span lang="en">Governance</span>' in builtin_html
+    assert (
+        '<p class="detail-prose" lang="en">Establish and maintain a cybersecurity governance program.</p>'
+        in builtin_html
+    )

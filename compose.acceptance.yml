@@ -78,7 +78,7 @@ services:
   postgres:
     cpus: 1.0
     mem_limit: 1g
-    image: docker.io/library/postgres:15.19-alpine@sha256:fe0737ba566a2c5b2a28f34433c0a423261900ec17b9bf7ad115e1aae7e57f1b
+    image: docker.io/library/postgres:15.19-alpine@sha256:aae6554de426ae1990f1a939ff183a0299146cf7142a6f4c379c3357af9cc2d8
     environment:
       POSTGRES_DB: govtic_acceptance
       POSTGRES_USER: govtic_acceptance
@@ -192,7 +192,7 @@ services:
   glpi-tls:
     cpus: 0.5
     mem_limit: 256m
-    image: docker.io/library/caddy:2.11.4-alpine@sha256:5f5c8640aae01df9654968d946d8f1a56c497f1dd5c5cda4cf95ab7c14d58648
+    image: docker.io/library/caddy:2.11.9-alpine@sha256:78bd35025c7ba85961dd149ae670315129954e77abe2383ac47c89106b35ade9
     networks:
       default:
         aliases:
@@ -214,7 +214,7 @@ services:
     restart: unless-stopped
 
   glpi-ca:
-    image: docker.io/library/caddy:2.11.4-alpine@sha256:5f5c8640aae01df9654968d946d8f1a56c497f1dd5c5cda4cf95ab7c14d58648
+    image: docker.io/library/caddy:2.11.9-alpine@sha256:78bd35025c7ba85961dd149ae670315129954e77abe2383ac47c89106b35ade9
     entrypoint: ["/bin/sh", "-ec"]
     command: ["cp /data/caddy/pki/authorities/local/root.crt /ca/root.crt && chmod 644 /ca/root.crt && exec tail -f /dev/null"]
     volumes:
@@ -357,7 +357,7 @@ services:
   proxy:
     cpus: 0.5
     mem_limit: 256m
-    image: docker.io/library/nginx:1.30.4-alpine@sha256:dc5069ad14f19660b141b21236140b91656bf89bbc3e2417c70ae650cd66104c
+    image: docker.io/library/nginx:1.30.6-alpine@sha256:583b7f2fce1cdb8da5ad5c39ebd3c33b98b87d493190e548bdee1fa8c619c311
     ports:
       - "127.0.0.1:${ACCEPTANCE_HTTP_PORT:-8084}:8080"
     volumes:

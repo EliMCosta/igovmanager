@@ -254,7 +254,9 @@ def test_reference_detail_shows_purpose_only_when_it_adds_text(client, actors):
         assert response.context["breadcrumb_ancestors"][0]["label"] == "iGovManager workflows"
 
 
-def test_reference_outline_shows_shared_parent_instruction_once_and_keeps_frozen_content(client, actors, unit):
+def test_reference_outline_shows_shared_parent_instruction_once_and_keeps_frozen_content(
+    client, actors, unit
+):
     actor = actors[0]
     client.force_login(actor)
     sentence = "Validate the source, content and designated reviewer before submission."
@@ -263,9 +265,12 @@ def test_reference_outline_shows_shared_parent_instruction_once_and_keeps_frozen
     assert outline.count(sentence) == 1
     assert reverse("management:process-reference-detail", args=["guiding-documents-submit"]) in outline
     assert reverse("management:process-reference-detail", args=["guiding-documents-submit-1"]) in outline
-    assert sentence in client.get(
-        reverse("management:process-reference-detail", args=["guiding-documents-submit-1"])
-    ).content.decode()
+    assert (
+        sentence
+        in client.get(
+            reverse("management:process-reference-detail", args=["guiding-documents-submit-1"])
+        ).content.decode()
+    )
 
     process, _ = adoption(actor, unit, "guiding-documents")
     saved = deepcopy(process.reference_snapshot)
@@ -281,7 +286,9 @@ def test_outline_does_not_hide_a_similar_instruction_from_a_different_parent(cli
     from governance.process_reference_views import document_context
 
     client.force_login(actors[0])
-    request = client.get(reverse("management:process-reference-detail", args=["guiding-documents"])).wsgi_request
+    request = client.get(
+        reverse("management:process-reference-detail", args=["guiding-documents"])
+    ).wsgi_request
     document = {
         "outline": [
             {"key": "activity", "level": "ACTIVITY", "element_id": "A", "description": "Same text"},

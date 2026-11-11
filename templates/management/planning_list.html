@@ -44,10 +44,10 @@
         </td>
         <td data-label="{% translate "Plan revisions" %}">
           {% for plan in cycle.plan_rows %}
-          <div class="mb-2">
+          <div class="mb-2 flex flex-col items-start gap-1">
             {% if cycle.plan_rows|length > 1 %}<small class="block text-muted">{{ plan.code|record_code }}</small>{% endif %}
-            {% if plan.current_url %}<a href="{% scope_link %}{{ plan.current_url }}{% endscope_link %}">{% translate "In force" %} · {% translate "Revision" %} {{ plan.current_revision.revision }}</a>{% endif %}
-            {% if plan.working_url %}<a class="block" href="{% scope_link %}{{ plan.working_url }}{% endscope_link %}">{{ plan.display_state_label }} · {% translate "Revision" %} {{ plan.working_number }}</a>{% elif not plan.current_url %}<span class="ui-badge ui-tone-{{ plan.display_state|default:'secondary'|status_class }}">{{ plan.display_state_label }}</span>{% endif %}
+            {% if plan.current_url %}<a class="inline-flex min-h-6 items-center py-0.5" href="{% scope_link %}{{ plan.current_url }}{% endscope_link %}">{% translate "In force" %} · {% translate "Revision" %} {{ plan.current_revision.revision }}</a>{% endif %}
+            {% if plan.working_url %}<a class="inline-flex min-h-6 items-center py-0.5" href="{% scope_link %}{{ plan.working_url }}{% endscope_link %}">{{ plan.display_state_label }} · {% translate "Revision" %} {{ plan.working_number }}</a>{% elif not plan.current_url %}<span class="ui-badge ui-tone-{{ plan.display_state|default:'secondary'|status_class }}">{{ plan.display_state_label }}</span>{% endif %}
           </div>
           {% empty %}—{% endfor %}
         </td>

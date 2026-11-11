@@ -44,12 +44,25 @@ const AxeBuilder = require('@axe-core/playwright').default;
     await expect(planner.locator('#group-action')).toHaveAttribute('open','');
     await expect(planner.locator('#planning-need-destinations')).toHaveAttribute('open','');
     await capture(planner,'planning-pending');
+    const pendingDetails = planner.locator('details:has(#planning-next-task)');
+    if (await pendingDetails.count() && await pendingDetails.getAttribute('open') === null) {
+      await pendingDetails.locator(':scope > summary').click();
+    }
     const next = planner.locator('#planning-next-task a');
+    const before = new URL(planner.url());
+    const target = new URL(await next.getAttribute('href'), planner.url());
     await next.focus();
-    await Promise.all([planner.waitForNavigation(), planner.keyboard.press('Enter')]);
+    if (before.pathname === target.pathname && before.search === target.search) {
+      await planner.keyboard.press('Enter');
+      await expect(planner).toHaveURL(url => url.hash === target.hash);
+    } else {
+      await Promise.all([planner.waitForNavigation(), planner.keyboard.press('Enter')]);
+    }
     expect(new URL(planner.url()).searchParams.get('revision')).toBe(data.revision);
-    await planner.locator(`#item-${data.action} > summary`).focus();
-    await planner.keyboard.press('Enter');
+    if (await planner.locator(`#item-${data.action}`).getAttribute('open') === null) {
+      await planner.locator(`#item-${data.action} > summary`).focus();
+      await planner.keyboard.press('Enter');
+    }
     await planner.locator(`#item-${data.action} a[href^="${data.editAction}"]`).click();
     await planner.locator('#id_execution_unit').selectOption(data.unit);
     await Promise.all([planner.waitForNavigation(), planner.locator('main form button.ui-button-primary[type="submit"]').last().click()]);
@@ -115,8 +128,12 @@ const AxeBuilder = require('@axe-core/playwright').default;
     const reviewer = await create('reviewer');
     await reviewer.goto(data.campaign + '?assessments=pending');
     await expect(reviewer.locator('tbody tr')).toHaveCount(2);
-    await reviewer.getByRole('link',{name:'Revisar avaliação',exact:true}).click();
+    await Promise.all([reviewer.waitForNavigation(), reviewer.getByRole('link',{name:'Revisar avaliação',exact:true}).click()]);
     const returnForm = reviewer.locator(`form[action^="${data.returnURL}"]`);
+    const returnDetails = returnForm.locator('xpath=ancestor::details[1]');
+    if (await returnDetails.count() && await returnDetails.getAttribute('open') === null) {
+      await returnDetails.locator(':scope > summary').click();
+    }
     await returnForm.locator('textarea').fill('Detalhar a evidência de acesso.');
     await Promise.all([reviewer.waitForNavigation(), returnForm.getByRole('button').click()]);
     await expect(reviewer.locator('main')).toContainText('Detalhar a evidência de acesso.');

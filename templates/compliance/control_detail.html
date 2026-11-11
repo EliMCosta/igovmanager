@@ -4,8 +4,8 @@
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ control.release }} · {{ control.domain.code|record_code }}</span>
-    <h1>{{ control.code|record_code }} — {{ control.title }}</h1>
-    <p class="page-header-description detail-prose">{{ control.description }}</p>
+    <h1>{{ control.code|record_code }} — {% if control.release.is_builtin %}<span lang="en">{{ control.title }}</span>{% else %}{{ control.title }}{% endif %}</h1>
+    <p class="page-header-description detail-prose"{% if control.release.is_builtin %} lang="en"{% endif %}>{{ control.description }}</p>
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -50,15 +50,15 @@
   <div class="detail-layout-main">
     <div class="panel">
       <h2 class="text-base">{% translate "Basic criterion" %}</h2>
-      <p class="detail-prose">{{ control.question|default:_("Not informed.") }}</p>
+      <p class="detail-prose"{% if control.release.is_builtin and control.question %} lang="en"{% endif %}>{{ control.question|default:_("Not informed.") }}</p>
       {# The criteria keep the catalog's line breaks, so each bullet starts its own line. #}
       <h2 class="text-base">{% translate "SCR-CMM 0–5 criteria" %}</h2>
       {% for level,text in control.maturity_criteria.items %}
-      <p class="detail-prose"><strong>{% translate "Level" %} {{ level }}:</strong> {{ text|default:"—" }}</p>
+      <p class="detail-prose"><strong>{% translate "Level" %} {{ level }}:</strong> {% if control.release.is_builtin and text %}<span lang="en">{{ text }}</span>{% else %}{{ text|default:"—" }}{% endif %}</p>
       {% endfor %}
       <h2 class="text-base">{% translate "Possible solutions" %}</h2>
       {% for size,text in control.solutions.items %}
-      <p class="detail-prose"><strong>{{ size }}:</strong> {{ text|default:"—" }}</p>
+      <p class="detail-prose"><strong{% if control.release.is_builtin %} lang="en"{% endif %}>{{ size }}:</strong> {% if control.release.is_builtin and text %}<span lang="en">{{ text }}</span>{% else %}{{ text|default:"—" }}{% endif %}</p>
       {% endfor %}
     </div>
     {% with objectives=control.assessment_objectives.all %}
@@ -68,7 +68,7 @@
       <dl class="mt-3">
         {% for objective in objectives %}
         <dt>{{ objective.code|record_code }}</dt>
-        <dd>{% include "compliance/_scf_objective_statement.html" %}</dd>
+        <dd>{% include "compliance/_scf_objective_statement.html" with english=control.release.is_builtin %}</dd>
         {% endfor %}
       </dl>
     </details>

@@ -110,6 +110,12 @@
       menu.hidden = !desktop.matches && !open;
     };
     publicToggle.addEventListener('click', () => setOpen(publicToggle.getAttribute('aria-expanded') !== 'true'));
+    publicToggle.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !desktop.matches && publicToggle.getAttribute('aria-expanded') === 'true') {
+        event.preventDefault();
+        setOpen(false);
+      }
+    });
     menu.addEventListener('keydown', event => {
       if (event.key === 'Escape' && !desktop.matches) { setOpen(false); publicToggle.focus(); }
     });

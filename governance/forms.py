@@ -2168,9 +2168,9 @@ class DirectFinancialEntryForm(FinancialEntryForm):
         if self.instance._state.adding:
             field = self.fields["entry_type"]
             types = ", ".join(str(label) for value, label in field.choices if value)
-            permissions_hint = gettext(
-                "Types available with your current permissions: %(types)s."
-            ) % {"types": types}
+            permissions_hint = gettext("Types available with your current permissions: %(types)s.") % {
+                "types": types
+            }
             self._describe_entry_types()
             field.help_text = f"{permissions_hint} {field.help_text}"
         self.fields["supplier"].queryset = Supplier.objects.order_by("legal_name")

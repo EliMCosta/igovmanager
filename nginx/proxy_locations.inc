@@ -2,6 +2,8 @@ client_max_body_size 257m;
 server_tokens off;
 
 gzip on;
+gzip_proxied any;
+gzip_vary on;
 gzip_types text/plain text/css application/json application/javascript image/svg+xml;
 gzip_min_length 1024;
 

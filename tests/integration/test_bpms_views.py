@@ -320,7 +320,10 @@ def test_instances_follow_process_visibility_and_operator_rights(
     client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))
     page = client.get(page_url).content.decode()
     assert "CASE-9" not in page and cancel not in page
-    assert "CASE-9" not in client.get(reverse("management:process-instance-list"), {"q": "CASE"}).content.decode()
+    assert (
+        "CASE-9"
+        not in client.get(reverse("management:process-instance-list"), {"q": "CASE"}).content.decode()
+    )
     assert "Only the process owner" in client.post(cancel, {"reason": "No"}, follow=True).content.decode()
     instance.refresh_from_db()
     assert instance.state == "RUNNING"
@@ -672,8 +675,7 @@ def test_instance_titles_and_waited_records_are_shown_to_operators_and_reference
     pages = [client.get(url).content.decode() for url in urls]
     assert not any("Purchase request" in page or str(task.pk) in page for page in pages)
     assert all(
-        "<th>Reference</th>" in page and re.search(r"<td(?:\s[^>]*)?>—</td>", page)
-        for page in pages[:2]
+        "<th>Reference</th>" in page and re.search(r"<td(?:\s[^>]*)?>—</td>", page) for page in pages[:2]
     )
     assert f"<h1>{process.name}</h1>" in pages[2] and "Task · Status becomes · Completed</li>" in pages[2]
 
@@ -1187,7 +1189,9 @@ def test_start_form_offers_target_date_only_for_steps_and_distinguishes_default_
     owner = actors[0]
     adopt(actors, process, gated())  # exclusive gateway: outside the steps profile
     client.force_login(owner)
-    non_steps_form = client.get(reverse("management:process-instance-start", args=[process.pk])).context["form"]
+    non_steps_form = client.get(reverse("management:process-instance-start", args=[process.pk])).context[
+        "form"
+    ]
     assert "target_date" not in non_steps_form.fields
 
     steps_process = another(process, "STP")
@@ -1206,7 +1210,13 @@ def test_start_form_offers_target_date_only_for_steps_and_distinguishes_default_
         revision,
         steps=[
             {"code": "Step_1", "name": "Prepare", "performer": "binding:exec", "duration": 2},
-            {"code": "Step_2", "name": "Review", "performer": "binding:rev", "predecessors": ["Step_1"], "duration": 1},
+            {
+                "code": "Step_2",
+                "name": "Review",
+                "performer": "binding:rev",
+                "predecessors": ["Step_1"],
+                "duration": 1,
+            },
         ],
         responsibilities=[
             {"key": "exec", "name": "Executor", "default": ""},
@@ -1215,7 +1225,9 @@ def test_start_form_offers_target_date_only_for_steps_and_distinguishes_default_
         version=revision.version,
     )
     bpm.publish(owner, revision, version=revision.version)
-    start_form = client.get(reverse("management:process-instance-start", args=[steps_process.pk])).context["form"]
+    start_form = client.get(reverse("management:process-instance-start", args=[steps_process.pk])).context[
+        "form"
+    ]
     assert "target_date" in start_form.fields
     assert start_form.fields["responsibility_exec"].choices[0] == ("", "—")
     assert start_form.fields["responsibility_rev"].choices[0] == ("", "Use default pool")

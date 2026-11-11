@@ -603,7 +603,9 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "monitoring_attention": monitoring_attention,
             "primary_monitoring": primary_monitoring,
             "other_monitoring": [
-                row for row in monitoring_attention["mine"] if row not in (primary_monitoring, returned_monitoring)
+                row
+                for row in monitoring_attention["mine"]
+                if row not in (primary_monitoring, returned_monitoring)
             ],
             # The decision belongs to its window, until it is recorded.
             "renewal_decision_due": contract.renewal_state in {RenewalState.START, RenewalState.URGENT},

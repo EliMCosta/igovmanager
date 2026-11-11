@@ -20,6 +20,12 @@ Regional defaults are neutral: `TZ` defaults to `UTC` (it was `America/Sao_Paulo
 
 For PostgreSQL major upgrades, create another project and empty volume, then use `restore SET_PATH --allow-major-upgrade`; downgrade is refused. Revalidate extensions, permissions, data, and performance before switching traffic. Never attach the new major image to the old physical volume.
 
+## Bundled SCF 2026.3 catalog, financial roles, and session lifetime
+
+- **Bundled SCF 2026.3 catalog and retired uploads (`compliance.0005`–`0010`):** `migrate` installs the built-in SCF 2026.3 control catalog, assessment objectives, and risk/threat reference catalogs while preserving existing catalog releases, baselines, assessments, and institutional links. Web and API SCF CSV upload and confirmation routes are retired; read-only import history remains, and any queued legacy catalog jobs drain without mutating catalogs.
+- **Separated financial roles and budget exceptions (`core.0005`, `governance.0008`):** `BUDGET_MANAGER` is renamed to **Budget manager** without ledger write permissions, and `FINANCIAL_EXECUTOR` (commitments and obligations) and `PAYMENT_OFFICER` (payments) are added with default segregation incompatibilities (`PAYMENT_OFFICER` versus `FINANCIAL_EXECUTOR`, and `PAYMENT_OFFICER` versus `CONTRACT_INSPECTOR`). Resolve any custom role using those two reserved codes before upgrading, and assign the new roles explicitly per unit afterward ([financial permissions](../financial-permissions.md)).
+- **Browser session lifetime:** browser sessions expire after 30 minutes of inactivity and at most eight hours after login ([browser sessions](../architecture/security.md#browser-sessions)). Existing browser sessions created before this policy lack the server lifetime timestamps and require signing in again once after upgrading.
+
 ## Systemd unit-name migration
 
 The iGovManager rename changes the supplied user units to `igovmanager-audit.timer`, `igovmanager-backup.timer`, `igovmanager-drill.timer`, `igovmanager-monitor.timer`, `igovmanager-monitor.service` and `igovmanager-operation@.service`. Timer schedules and maintenance behavior are unchanged.
@@ -46,7 +52,7 @@ podman compose --env-file /etc/govtic/production.env -f compose.yml up -d
 podman network inspect govtic_default | grep -i subnet   # must show GOVTIC_SUBNET
 ```
 
-Add `-f compose.tls.yml` with the TLS overlay; use `docker compose` and `docker network inspect` with Docker. Then check that the `client` field of the proxy access log shows user addresses.
+Add `-f compose.tls.yml` with the TLS overlay; use `docker compose` (with `LOG_DRIVER=json-file` set in `/etc/govtic/production.env`) and `docker network inspect` with Docker. Then check that the `client` field of the proxy access log shows user addresses.
 
 ## MCP access on by default
 

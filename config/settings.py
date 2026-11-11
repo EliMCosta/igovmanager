@@ -314,7 +314,13 @@ SPECTACULAR_SETTINGS = {
         "SyncStateEnum": "integrations.models.SyncState.choices",
         "WebhookStateEnum": "integrations.models.WebhookState.choices",
         "PlanningVisibilityEnum": "governance.models.PlanningVisibility.choices",
+        "FoundationItemPhaseEnum": "governance.models.FoundationItemPhase.choices",
         "PlanningActionStatusEnum": "governance.models.PlanningActionStatus.choices",
+        "ArchitectureRecordStateEnum": [
+            ("DRAFT", gettext_lazy("Pending verification")),
+            ("VERIFIED", gettext_lazy("Verified")),
+            ("RETIRED", gettext_lazy("Retired")),
+        ],
         "ArchitectureVisibilityEnum": [
             ("INTERNAL", gettext_lazy("Internal")),
             ("RESTRICTED", gettext_lazy("Restricted")),

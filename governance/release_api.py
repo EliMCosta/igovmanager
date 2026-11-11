@@ -141,7 +141,9 @@ def scoped(actor, model):
     if model is Task:
         return task_queryset_for_user(actor)
     if model is GuidingDocument:
-        return services.visible(actor, model, "governance.guiding_documents.manage")
+        from governance.services.scoped_records import scoped_governance_records
+
+        return scoped_governance_records(model.objects.all(), actor)
     if model in {GuidingDocumentRevision, InstitutionalObjective}:
         return model.objects.filter(document__in=scoped(actor, GuidingDocument))
     if model in MODEL_CAPABILITIES:

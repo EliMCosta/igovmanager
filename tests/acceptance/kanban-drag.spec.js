@@ -14,6 +14,7 @@ test.beforeEach(async ({ page }) => {
   await page.setContent(`
     <section class="project-board-view" data-project-viewport="test:kanban">
     <div class="project-view-toolbar">
+    <div data-board-status-picker hidden><select><option value="">Select status</option></select></div>
     <label><input type="checkbox" data-board-compact>Compact</label>
     <button data-project-expand aria-label="Expand" hidden><span data-action-label>Expand</span></button>
     </div>

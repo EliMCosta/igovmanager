@@ -56,7 +56,7 @@ HTTP 202 returns `{"accepted": true, "duplicate": false}` (or `true` for duplica
 
 ## Release executors and callbacks
 
-Release automation uses separately provisioned executor records/secrets and the `RELEASE_ALLOWED_ORIGINS`, `RELEASE_ALLOWED_PRIVATE_ORIGINS`, and `RELEASE_CALLBACK_BASE_URL` settings. These settings are not forwarded by the stock production Compose environment: an installation using this feature needs its own reviewed environment overlay. Do not assume that merely adding host variables configures a container.
+Release automation uses separately provisioned executor records/secrets and the `RELEASE_ALLOWED_ORIGINS`, `RELEASE_ALLOWED_PRIVATE_ORIGINS`, and `RELEASE_CALLBACK_BASE_URL` settings forwarded by `compose.yml`.
 
 Dispatch sends a signed payload to the executor. Callbacks use `/integrations/releases/<execution_id>/callback/`; artifact GET uses `/integrations/releases/<execution_id>/artifacts/<version_id>/`. These routes have trailing slashes and are outside the ordinary session API.
 

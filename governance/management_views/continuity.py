@@ -405,7 +405,10 @@ def continuity_exercise_edit(
             plan = ContinuityPlan.objects.select_for_update().get(pk=plan.pk)
             _check_action_unit(request.user, plan.unit_id, action, *CONTINUITY_WRITE_ROLES)
             require_exercisable_plan(plan)
-            if exercise and not plan.exercises.filter(pk=exercise.pk, outcome=ExerciseOutcome.PLANNED).exists():
+            if (
+                exercise
+                and not plan.exercises.filter(pk=exercise.pk, outcome=ExerciseOutcome.PLANNED).exists()
+            ):
                 raise PermissionDenied(gettext("Only planned exercises can be altered."))
             current_approval = plan.approved_at.isoformat() if plan.approved_at else ""
             if "plan_approval" in request.POST and form.cleaned_data["plan_approval"] != current_approval:

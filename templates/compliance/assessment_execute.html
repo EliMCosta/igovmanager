@@ -59,9 +59,9 @@
   <p>{% translate "Justify each result and select supporting work for applicable objectives. If the whole control is not applicable, justify that conclusion once for the control." %}</p>
   {% for objective_form in objective_forms %}
   <details class="form-section" {% if objective_form.errors or objective_forms|length <= 5 %}open{% endif %}>
-    <summary><strong>{{ objective_form.objective.code|record_code }}</strong> · {{ objective_form.result_label }} · {{ objective_form.objective.statement|truncatewords:12 }}</summary>
+    <summary><strong>{{ objective_form.objective.code|record_code }}</strong> · {{ objective_form.result_label }} · {% if assessment.program_control.control.release.is_builtin %}<span lang="en">{{ objective_form.objective.statement|truncatewords:12 }}</span>{% else %}{{ objective_form.objective.statement|truncatewords:12 }}{% endif %}</summary>
     <div class="detail-section mt-3">
-      {% include "compliance/_scf_objective_statement.html" with objective=objective_form.objective %}
+      {% include "compliance/_scf_objective_statement.html" with objective=objective_form.objective english=assessment.program_control.control.release.is_builtin %}
       <div class="form-fields-grid">
         {% for field in objective_form %}{% include "management/_form_field.html" %}{% endfor %}
       </div>
@@ -81,7 +81,7 @@
   <summary>{% translate "View criteria" %}</summary>
   <dl>
     {% for level, text in assessment.snapshot.maturity_criteria.items %}{% if text %}<dt>{% translate "Level" %} {{ level }}</dt>
-    <dd class="detail-prose">{{ text|linebreaksbr }}</dd>{% endif %}{% endfor %}
+    <dd class="detail-prose"{% if assessment.program_control.control.release.is_builtin %} lang="en"{% endif %}>{{ text|linebreaksbr }}</dd>{% endif %}{% endfor %}
   </dl>
 </details>
 {% endif %}
