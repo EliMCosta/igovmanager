@@ -1469,6 +1469,47 @@ def test_an_open_commitment_carried_over_from_last_year_covers_this_years_foreca
     assert gaps() == ([], [])
 
 
+def test_commitment_cover_ignores_later_year_cancellations_and_restores_prior_recognition(unit):
+    contract = _contract(unit, number="HISTORICAL-COVER")
+    commitment = financial_entry(
+        contract,
+        "COMMITMENT",
+        "1000",
+        "NE-HISTORY",
+        occurred_on=date(YEAR - 1, 12, 1),
+        fiscal_year=YEAR - 1,
+    )
+    recognized = financial_entry(
+        contract,
+        "SETTLEMENT",
+        "600",
+        "NL-HISTORY",
+        occurred_on=date(YEAR - 1, 12, 20),
+        fiscal_year=YEAR - 1,
+    )
+    entries = m.FinancialEntry.objects.all()
+    assert finance.commitment_cover(entries, YEAR)[contract.pk] == Decimal("400")
+    financial_entry(
+        contract, "REVERSAL", "200", "NL-UNDO", reversal_of=recognized, occurred_on=date(YEAR, 2, 1)
+    )
+    assert finance.commitment_cover(entries, YEAR)[contract.pk] == Decimal("600")
+    financial_entry(
+        contract, "REVERSAL", "100", "NE-FUTURE", reversal_of=commitment, occurred_on=date(YEAR + 1, 1, 1)
+    )
+    assert finance.commitment_cover(entries, YEAR)[contract.pk] == Decimal("600")
+
+
+def test_current_year_commitment_cover_excludes_future_cancellations(unit):
+    contract = _contract(unit, number="CURRENT-COVER")
+    commitment = financial_entry(
+        contract, "COMMITMENT", "1000", "NE-CURRENT", occurred_on=date(YEAR, 1, 1), fiscal_year=YEAR
+    )
+    financial_entry(
+        contract, "REVERSAL", "100", "NE-LATER", reversal_of=commitment, occurred_on=date(YEAR + 1, 1, 1)
+    )
+    assert finance.commitment_cover(m.FinancialEntry.objects.all(), YEAR)[contract.pk] == Decimal("1000")
+
+
 def test_an_execution_dated_before_its_commitment_is_saved_with_a_warning(unit, user_factory, client):
     """S02-15: recorded as entered (a regularization), but the monthly views will show it out of order."""
     from django.contrib.messages import get_messages

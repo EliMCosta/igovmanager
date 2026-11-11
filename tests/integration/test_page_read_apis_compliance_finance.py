@@ -230,3 +230,26 @@ def test_carried_over_commitments_read_like_their_page(client, user_factory, uni
     outsider = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
     assert page(outsider, "management:finance-carryover").status_code == 403
     assert call(client, mcp_key(outsider)[1], "management/finance/carried-over")[0] == "HTTP 403"
+
+
+@pytest.mark.parametrize("contract_access", [False, True])
+def test_carryover_contract_links_follow_contract_read_access(client, user_factory, unit, contract_access):
+    from core.models import AccessRole, Capability, RoleAssignment
+
+    contract = _contract(unit, "CARRY-PRIVATE", date(YEAR - 1, 1, 1), date(YEAR - 1, 12, 31))
+    financial_entry(
+        contract, "COMMITMENT", "1000", "NE-PRIVATE", occurred_on=date(YEAR - 1, 3, 1), fiscal_year=YEAR - 1
+    )
+    role = AccessRole.objects.create(code="CARRY_READER", name="Budget reader")
+    role.capabilities.add(Capability.objects.get(code="governance.budget.read"))
+    reader = user_factory(role=role, unit=unit)
+    if contract_access:
+        RoleAssignment.objects.create(user=reader, role_id=Role.CONTRACT_INSPECTOR, unit=unit)
+    response = page(reader, "management:finance-carryover", year=YEAR)
+    assert response.status_code == 200
+    assert str(contract) in response.text
+    contract_url = reverse("management:contract-detail", args=[contract.pk])
+    assert (contract_url in response.text) == contract_access
+    status, body = call(client, mcp_key(reader)[1], "management/finance/carried-over", year=str(YEAR))
+    assert status == "HTTP 200"
+    assert body["rows"][0]["contract"] == (str(contract.pk) if contract_access else None)

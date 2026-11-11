@@ -40,6 +40,7 @@ from governance.services.releases import (
 from integrations.release_models import ReleaseExecution, ReleaseExecutor
 from tests.support.client import without_analysis_html
 from tests.support.frontend import has_control
+from tests.support.planning_helpers import plan_source_execution
 from tests.support.releases import callback as callback
 from tests.support.releases import dispatch as dispatch
 from tests.support.releases import release_actor as _fixture_release_actor
@@ -114,6 +115,7 @@ def test_release_read_permission_does_not_expose_executor_or_results(release_set
 
 def test_full_release_separates_installed_from_available(release_setup):
     s = release_setup
+    plan_source_execution(s["release"])
     approve_release(actor=s["actor"], release=s["release"])
     op = dispatch(start_execution(actor=s["actor"], stage=s["stage"]))
     assert op.state == "RUNNING"
@@ -127,6 +129,7 @@ def test_full_release_separates_installed_from_available(release_setup):
 
 def test_changed_executor_endpoint_invalidates_release_approval(release_setup):
     s = release_setup
+    plan_source_execution(s["release"])
     approve_release(actor=s["actor"], release=s["release"])
     s["executor"].endpoint = "https://executor.example/other"
     s["executor"].save()
@@ -151,6 +154,7 @@ def test_native_document_revocation_blocks_availability(release_setup, client):
     from governance.services.guiding_documents import revoke_revision
 
     s = release_setup
+    plan_source_execution(s["release"])
     catalog = SCFCatalogRelease.objects.create(
         version="release-norma", source_hash="a" * 64, source_name="fixture.csv", imported_by=s["actor"]
     )
@@ -531,6 +535,7 @@ def test_technical_document_file_and_executor_download(release_setup, client, tm
 
     settings.MEDIA_ROOT = tmp_path
     s = release_setup
+    plan_source_execution(s["release"])
     document = TechnicalDocument.objects.create(
         code="MANUAL", title="Service manual", unit=s["target"].unit, owner=s["actor"]
     )
@@ -919,6 +924,7 @@ def test_manual_stage_confirmation_form_records_the_performer(release_setup, cli
     from django.urls import reverse
 
     s = release_setup
+    plan_source_execution(s["release"])
     s["executor"].manual, s["executor"].endpoint, s["executor"].secret = True, "", ""
     s["executor"].save()
     approve_release(actor=s["actor"], release=s["release"])
@@ -964,6 +970,7 @@ def test_stage_confirmation_requires_an_explicit_valid_result(release_setup, cli
     from django.urls import reverse
 
     s = release_setup
+    plan_source_execution(s["release"])
     s["executor"].manual, s["executor"].endpoint, s["executor"].secret = True, "", ""
     s["executor"].save()
     approve_release(actor=s["actor"], release=s["release"])
@@ -986,6 +993,7 @@ def test_stage_result_confirmation_preserves_execution_permission(release_setup,
     from tests.support.client import refused_post
 
     s = release_setup
+    plan_source_execution(s["release"])
     s["executor"].manual, s["executor"].endpoint, s["executor"].secret = True, "", ""
     s["executor"].save()
     approve_release(actor=s["actor"], release=s["release"])
@@ -1140,6 +1148,7 @@ def test_manual_executor_runs_a_link_only_version(release_actor, release_reviewe
         planned_end=timezone.now() + timedelta(hours=1),
     )
     StageItem.objects.create(stage=stage, item=ReleaseItem.objects.create(release=release, version=version))
+    plan_source_execution(release)
     approve_release(actor=release_actor, release=release)
     assert start_execution(actor=release_actor, stage=stage).state == "VERIFYING"
     # An automatic executor still needs the uploaded, verified bytes.
@@ -1190,6 +1199,19 @@ def test_stage_readiness_shows_the_planning_gate_execution_will_run(release_setu
     with pytest.raises(ValidationError) as refused:
         start_execution(actor=s["actor"], stage=s["stage"])
     assert refused.value.messages == [str(issue) for issue in gate["issues"]]
+
+
+def test_execution_cannot_bypass_planning_before_the_scheduler_creates_tasks(release_setup):
+    from work.models import Task
+
+    s = release_setup
+    # Simulate restored/legacy approval data whose task projection has not run yet.
+    with patch("work.release_services.reconcile_release_task"):
+        approve_release(actor=s["actor"], release=s["release"])
+    assert not Task.objects.filter(source_type="release", source_object_id=str(s["release"].pk)).exists()
+    with pytest.raises(ValidationError, match="authorized plan action"):
+        start_execution(actor=s["actor"], stage=s["stage"])
+    assert not ReleaseExecution.objects.filter(stage=s["stage"]).exists()
 
 
 def test_change_gate_asks_to_link_before_completing(release_setup, unit):
@@ -1333,6 +1355,7 @@ def test_approved_release_next_action_runs_then_accepts_the_stage(release_setup,
     from django.utils.translation import gettext
 
     s = release_setup
+    plan_source_execution(s["release"])
     approve_release(actor=s["actor"], release=s["release"])
     url = reverse("management:release-record", args=["releases", s["release"].pk])
     client.force_login(s["actor"])

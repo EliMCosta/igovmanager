@@ -218,17 +218,16 @@ def publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
 
 NOT_LOADED = object()
 
-# Who prepares, reviews, manages pages or audits sees drafts; other readers see what is published.
+# Editorial and audit grants cover domain drafts; page management covers page drafts only.
 PUBLICATION_DRAFT_ACTIONS = (
     (CapabilityCode.PUBLICATIONS_PREPARE, "update"),
     (CapabilityCode.PUBLICATIONS_REVIEW, "review"),
-    (CapabilityCode.PAGES_MANAGE, "update"),
     (CapabilityCode.AUDIT_VIEW, "read"),
 )
 
 
 def publication_draft_unit_ids(user) -> set[str] | None:
-    """The units whose publication drafts ``user`` sees; None means every unit."""
+    """The units whose domain publication drafts ``user`` sees; None means every unit."""
     grants = CapabilityGrants(user)
     units = set()
     for capability, action in PUBLICATION_DRAFT_ACTIONS:
@@ -239,18 +238,34 @@ def publication_draft_unit_ids(user) -> set[str] | None:
     return units
 
 
-def can_see_publication_drafts(user, publication: Publication, *, units=NOT_LOADED) -> bool:
-    """The list's rule for one publication; ``units`` reuses publication_draft_unit_ids(user)."""
+def can_see_publication_drafts(user, publication: Publication, *, units=NOT_LOADED, pages=NOT_LOADED) -> bool:
+    """The list's rule for one publication; ``units`` and ``pages`` reuse list-level checks."""
     units = publication_draft_unit_ids(user) if units is NOT_LOADED else units
-    return units is None or (
-        bool(units)
-        and Publication.objects.filter(_publication_draft_resources(units), pk=publication.pk).exists()
-    )
+    if units is None:
+        return True
+    if publication.resource_type == PublicationResource.PAGE:
+        return (
+            has_action_capability(user, CapabilityCode.PAGES_MANAGE, "update", unit_id="")
+            if pages is NOT_LOADED
+            else bool(pages)
+        )
+    if not units:
+        return False
+    return Publication.objects.filter(
+        _publication_draft_resources(user, units, pages=False), pk=publication.pk
+    ).exists()
 
 
-def _publication_draft_resources(unit_ids) -> Q:
+def _publication_draft_resources(user, unit_ids, *, pages=NOT_LOADED) -> Q:
     """Editorial access must cover the whole source; institutional reads grant no draft access."""
     resources = Q(pk__in=[])
+    can_manage_pages = (
+        has_action_capability(user, CapabilityCode.PAGES_MANAGE, "update", unit_id="")
+        if pages is NOT_LOADED
+        else bool(pages)
+    )
+    if can_manage_pages:
+        resources |= Q(resource_type=PublicationResource.PAGE)
     if not unit_ids:
         return resources
     for resource_type, model in _PUBLICATION_UNIT_MODELS.items():
@@ -268,7 +283,7 @@ def _publication_draft_resources(unit_ids) -> Q:
 def _publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
     queryset = Publication.objects.all()
     drafts = publication_draft_unit_ids(user)
-    draft_resources = _publication_draft_resources(drafts)
+    draft_resources = None if drafts is None else _publication_draft_resources(user, drafts)
     if drafts is not None:
         queryset = queryset.filter(
             Q(pk__in=PublishedSnapshot.objects.filter(withdrawn_at__isnull=True).values("publication_id"))

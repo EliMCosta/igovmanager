@@ -376,6 +376,57 @@ def test_readers_see_only_the_published_version_while_editorial_roles_see_drafts
 
 
 @pytest.mark.django_db
+def test_page_managers_read_page_drafts_but_only_published_domain_content(
+    client, contract, user_factory, django_assert_num_queries
+):
+    role = AccessRole.objects.create(code="PAGE_DRAFTER", name="Page drafter")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=["publication.pages.read", "publication.pages.update"])
+    )
+    manager = user_factory(role=role)
+    editor = user_factory(role=Role.EDITOR)
+    publisher = user_factory(role=Role.PUBLISHER)
+    page = InstitutionalPage.objects.create(title="Page draft", slug="page-only", summary="Text", body="Body")
+    page_draft = prepare_draft(page, editor)
+    domain_draft = prepare_draft(contract, editor)
+    api = f"/api/v1/operation/publications/{domain_draft.pk}/"
+
+    assert can_see_publication_drafts(manager, page_draft)
+    assert not can_see_publication_drafts(manager, domain_draft)
+    with django_assert_num_queries(0):
+        assert can_see_publication_drafts(manager, page_draft, units=set(), pages=True)
+        assert not can_see_publication_drafts(manager, domain_draft, units=set(), pages=True)
+        assert not can_see_publication_drafts(manager, domain_draft, units=set(), pages=False)
+    assert set(scoped_publications(manager).values_list("pk", flat=True)) == {page_draft.pk}
+    client.force_login(manager)
+    assert client.get(api).status_code == 404
+    assert client.get(reverse("management:publication-detail", args=[domain_draft.pk])).status_code == 404
+
+    submit_for_review(domain_draft, editor, publisher)
+    snapshot = approve(domain_draft, publisher)
+    domain_draft = prepare_draft(contract, editor)
+    domain_draft.title = "Private replacement title"
+    domain_draft.save()
+    data = client.get(api).json()
+    assert data["title"] == snapshot.title
+    assert "draft_payload" not in data
+    assert "Private replacement title" not in str(data)
+    _, raw = mcp_key(manager)
+    result = rpc(
+        client,
+        raw,
+        "tools/call",
+        {"name": "get", "arguments": {"path": f"operation/publications/{domain_draft.pk}"}},
+    ).json()["result"]
+    assert not result["isError"]
+    assert "Private replacement title" not in str(result)
+    # Page management must not remove independent editorial grants in their own unit.
+    RoleAssignment.objects.create(user=manager, role=Role.EDITOR, unit=contract.unit)
+    assert can_see_publication_drafts(manager, domain_draft)
+    assert can_see_publication_drafts(manager, page_draft)
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("unit_editor", [False, True])
 def test_institutional_drafts_require_global_editorial_rights(client, unit, user_factory, unit_editor):
     author = user_factory(role=Role.GOVERNANCE_MANAGER)

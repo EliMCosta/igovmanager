@@ -197,10 +197,12 @@ def test_release_edit_keeps_a_current_owner_no_longer_eligible(release_setup, us
 
 def test_manual_confirmation_defaults_inside_a_closed_window(release_setup, client):
     from governance.services.releases import approve_release, start_execution
+    from tests.support.planning_helpers import plan_source_execution
 
     s = release_setup
     s["executor"].manual, s["executor"].endpoint, s["executor"].secret = True, "", ""
     s["executor"].save()
+    plan_source_execution(s["release"])
     approve_release(actor=s["actor"], release=s["release"])
     start_execution(actor=s["actor"], stage=s["stage"])
     end = timezone.now() - timedelta(minutes=1)

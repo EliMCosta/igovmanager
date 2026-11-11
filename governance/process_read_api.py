@@ -221,7 +221,9 @@ class ProcessMonitoringViewSet(viewsets.GenericViewSet):
         data = execution_list_data(request, key)
         page = self.paginate_queryset(data["executions"])
         response = self.get_paginated_response(
-            ExecutionSerializer(with_current_activity(page, data["names"]), many=True).data
+            ExecutionSerializer(
+                with_current_activity(page, data["names"], mask_code=data["mask_code"]), many=True
+            ).data
         )
         response.data.update(
             {

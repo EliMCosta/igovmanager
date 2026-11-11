@@ -224,7 +224,7 @@ class FinancialForecastViewSet(ScopedModelViewSet):
 
 class DirectEntryViewSet(_AppropriationScoped):
     write_roles = (CapabilityCode.FINANCIAL_EXECUTE, CapabilityCode.FINANCIAL_PAY)
-    read_roles = (BUDGET,)
+    read_roles = (BUDGET, *write_roles)
     queryset = FinancialEntry.objects.filter(contract__isnull=True).select_related(
         "supplier", "appropriation"
     )
@@ -237,6 +237,11 @@ class DirectEntryViewSet(_AppropriationScoped):
         )
         if original is not None:
             return str(original.appropriation.unit_id) if original.appropriation_id else ""
+        item = serializer.validated_data.get("budget_item") or getattr(
+            serializer.instance, "budget_item", None
+        )
+        if item is not None and item.appropriation_id:
+            return str(item.appropriation.unit_id)
         return super()._validated_unit_id(serializer)
 
     def perform_destroy(self, instance):
@@ -342,7 +347,10 @@ class CarriedOverAmountsSerializer(serializers.Serializer):
 class CarriedOverRowSerializer(CarriedOverAmountsSerializer):
     fiscal_year = serializers.IntegerField()
     label = serializers.CharField(help_text="Contract or supplier")
-    contract = serializers.UUIDField(source="contract_id", allow_null=True)
+    contract = serializers.SerializerMethodField()
+
+    def get_contract(self, row) -> str | None:
+        return str(row["contract_id"]) if row["contract_id"] in self.context["readable_contracts"] else None
 
 
 class CarriedOverSerializer(serializers.Serializer):
@@ -364,7 +372,8 @@ class FinanceCarriedOverViewSet(viewsets.GenericViewSet):
         year = finance_year(request.query_params)
         rows = finance.carried_over(request.user, year)
         report = {"year": year, "rows": rows, "totals": finance.carried_over_totals(rows)}
-        return Response(CarriedOverSerializer(report).data)
+        context = {"readable_contracts": readable_contracts(request.user)}
+        return Response(CarriedOverSerializer(report, context=context).data)
 
 
 @extend_schema_view(

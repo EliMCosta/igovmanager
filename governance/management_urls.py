@@ -3929,6 +3929,13 @@ urlpatterns = [
         item="integrations",
     ),
     nav_path(
+        "settings/integrations/glpi/<uuid:pk>/webhooks/create/",
+        integrations.integration_webhook_create,
+        name="integration-webhook-create",
+        item="integrations",
+        label=gettext_lazy("Create webhook subscription"),
+    ),
+    nav_path(
         "settings/integrations/glpi/<uuid:pk>/sync/",
         integrations.integration_sync,
         name="integration-sync",

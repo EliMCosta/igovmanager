@@ -31,6 +31,60 @@ def live(actors, process):
     return adopt(actors, process, XML)
 
 
+def test_standalone_responsibilities_start_and_recovery_api(client, actors, process, user_factory):
+    from django.urls import reverse
+
+    from governance.services import bpm, bpm_steps
+
+    owner, performer = actors
+    revision = bpm.steps_draft(owner, process)
+    revision = bpm.save_steps(
+        owner,
+        revision,
+        steps=[
+            {
+                "name": "Handle case",
+                "performer": "binding:handler",
+            }
+        ],
+        responsibilities=[{"key": "handler", "name": "Case handler", "default": ""}],
+        version=revision.version,
+    )
+    bpm.publish(owner, revision, version=revision.version)
+    client.force_login(owner)
+    page = client.get(reverse("management:process-instance-start", args=[process.pk]))
+    # The start form offers the same declared responsibility the API accepts.
+    assert page.status_code == 200
+    assert "responsibility_handler" in page.context["form"].fields
+    response = start(client, process, responsibilities={"handler": f"user:{performer.pk}"})
+    assert response.status_code == 201, response.content
+    instance = m.ProcessInstance.objects.get(pk=response.json()["id"])
+    assert instance.responsibilities == {"handler": f"user:{performer.pk}"}
+    assert bpm_steps.steps_from_xml(revision.xml)[1][0]["key"] == "handler"
+    url = f"{INSTANCES}{instance.pk}/"
+    for action, state in (("suspend", "SUSPENDED"), ("resume", "RUNNING")):
+        response = client.post(
+            url + action + "/", {"reason": "Operational recovery"}, content_type="application/json"
+        )
+        assert response.status_code == 200, response.content
+        instance.refresh_from_db()
+        assert instance.state == state
+    response = client.post(
+        url + "responsibility/",
+        {"key": "handler", "value": f"user:{owner.pk}"},
+        content_type="application/json",
+    )
+    assert response.status_code == 200, response.content
+    instance.refresh_from_db()
+    assert instance.responsibilities["handler"] == f"user:{owner.pk}"
+    client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))
+    for action, data in (
+        ("suspend", {"reason": "Not authorized"}),
+        ("responsibility", {"key": "handler", "value": f"user:{performer.pk}"}),
+    ):
+        assert client.post(url + action + "/", data, content_type="application/json").status_code == 403
+
+
 def start(client, process, **payload):
     return client.post(
         f"/api/v1/portfolio/processes/{process.pk}/instances/", payload, content_type="application/json"
@@ -56,7 +110,46 @@ def test_start_with_variables_lists_and_retrieves_the_instance(client, actors, p
 
     client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))  # reads the instance, not its data
     seen = client.get(f"{INSTANCES}{data['id']}/").json()
-    assert (seen["business_key"], seen["state"], seen["variables"]) == ("API-1", "RUNNING", None)
+    assert (seen["business_key"], seen["state"], seen["variables"]) == ("", "RUNNING", None)
+
+
+def test_instance_identifying_data_is_operator_only_on_every_read_surface(
+    client, actors, process, live, user_factory
+):
+    from tests.support.access_tokens import mcp_key, rpc
+
+    client.force_login(actors[0])
+    instance_id = start(client, process, business_key="Restricted contract title").json()["id"]
+    instance = m.ProcessInstance.objects.get(pk=instance_id)
+    instance.subject_type = "governance.contract"
+    instance.subject_id = str(process.pk)
+    instance.save()
+    operator_data = client.get(f"{INSTANCES}{instance_id}/").json()
+    assert operator_data["subject"] == {"type": instance.subject_type, "id": instance.subject_id}
+    assert operator_data["business_key"] == "Restricted contract title"
+
+    reader = user_factory(role=Role.VIEWER, unit=process.unit)
+    client.force_login(reader)
+    for url in (
+        INSTANCES,
+        f"/api/v1/portfolio/processes/{process.pk}/instances/",
+        f"{INSTANCES}{instance_id}/",
+    ):
+        response = client.get(url)
+        assert response.status_code == 200
+        data = response.json()
+        row = data["results"][0] if "results" in data else data
+        assert row["business_key"] == "" and row["subject"] is None
+        assert "Restricted contract title" not in response.text
+    _, raw = mcp_key(reader)
+    result = rpc(
+        client,
+        raw,
+        "tools/call",
+        {"name": "get", "arguments": {"path": f"portfolio/processes/instances/{instance_id}"}},
+    ).json()["result"]
+    assert not result["isError"]
+    assert "Restricted contract title" not in str(result)
 
 
 def test_start_refusals(client, actors, process, live, user_factory):
@@ -230,12 +323,62 @@ def test_another_unit_cannot_reach_instances_or_incidents(
     for url in (
         f"{INSTANCES}{instance}/cancel/",
         f"{INSTANCES}{instance}/correct/",
+        f"{INSTANCES}{instance}/responsibility/",
         f"{INCIDENTS}{incident.pk}/retry/",
         f"{INCIDENTS}{incident.pk}/resolve/",
     ):
         assert client.post(url, body, content_type="application/json").status_code == 404, url
+    assert client.post(f"{INSTANCES}{instance}/responsibility/", {}, content_type="application/json").status_code == 404
     incident.refresh_from_db()
     assert incident.state == "OPEN"
+
+
+def test_responsibility_action_checks_permissions_before_payload_and_start_accepts_blank_default(
+    client, actors, process, user_factory
+):
+    from core.models import AccessRole, Capability
+    from governance.services import bpm
+    from work.models import TaskPoolPolicy
+
+    owner, manager = actors
+    role = AccessRole.objects.create(code="API_RESP_POOL", name="API responsibility pool")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=["management.tasks.read", "management.tasks.execute"])
+    )
+    TaskPoolPolicy.objects.create(
+        unit=process.unit, required_role=role, self_claim_enabled=True, configured_by=owner
+    )
+    revision = bpm.steps_draft(owner, process)
+    revision = bpm.save_steps(
+        owner,
+        revision,
+        steps=[{"code": "", "name": "Handle", "performer": "binding:handler", "duration": 1}],
+        responsibilities=[{"key": "handler", "name": "Handler", "default": f"role:{role.id}"}],
+        version=revision.version,
+    )
+    bpm.publish(owner, revision, version=revision.version)
+
+    client.force_login(owner)
+    started = start(client, process, responsibilities={"handler": ""}, target_date="2027-06-01")
+    assert started.status_code == 201, started.content
+    instance_id = started.json()["id"]
+    detail = client.get(f"{INSTANCES}{instance_id}/").json()
+    assert detail["responsibilities"] == {} and detail["target_date"] == "2027-06-01"
+
+    viewer = user_factory(role=Role.VIEWER, unit=process.unit)
+    client.force_login(viewer)
+    assert client.post(f"{INSTANCES}{instance_id}/responsibility/", {}, content_type="application/json").status_code == 403
+
+    client.force_login(manager)
+    bad = client.post(f"{INSTANCES}{instance_id}/responsibility/", {}, content_type="application/json")
+    assert bad.status_code == 400 and set(bad.json()["error"]["detail"]) == {"key", "value"}
+    changed = client.post(
+        f"{INSTANCES}{instance_id}/responsibility/",
+        {"key": "handler", "value": f"user:{owner.pk}"},
+        content_type="application/json",
+    )
+    assert changed.status_code == 200
+    assert client.get(f"{INSTANCES}{instance_id}/").json()["responsibilities"] == {"handler": f"user:{owner.pk}"}
 
 
 def test_the_owner_and_unit_of_an_executable_process_change_only_through_its_operators(

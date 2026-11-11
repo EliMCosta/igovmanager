@@ -249,6 +249,8 @@ BPMN overlays appear only on elements whose IDs a test validates against the cat
 
 ## Performance
 
+Executable-process monitoring repairs missing or failed projections during the daily `bpms.reproject` job, up to 200 instances per pass. It uses retained token timestamps and known terminal state, marks reconstructed events **BACKFILL** and coverage **PARTIAL**, and does not infer a complete history from missing/purged tokens. Repeated repair does not duplicate stays or terminal events, and late observations cannot move the last-event timestamp backwards. Projection failure never stops the business engine.
+
 Measured on PostgreSQL with 10,000 executions (20,000 stays) over a 50-unit tree, as the median of 5 runs (`tests/performance/bench_process_execution.py`):
 
 | Actor | Process page | Overview | Execution list | `summary` | `stays` | `monthly_series` |

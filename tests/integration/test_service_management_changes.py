@@ -33,7 +33,15 @@ local_baseline = grc_fixtures.local_baseline
 dispatch = release_fixtures.dispatch
 release_actor = release_fixtures.release_actor
 release_reviewer = release_fixtures.release_reviewer
-release_setup = release_fixtures.release_setup
+_unplanned_release_setup = release_fixtures.release_setup
+
+
+@pytest.fixture
+def release_setup(_unplanned_release_setup):
+    # The change's own authorization gate remains independent of this release's plan link.
+    plan_source_execution(_unplanned_release_setup["release"])
+    return _unplanned_release_setup
+
 
 pytestmark = pytest.mark.django_db
 

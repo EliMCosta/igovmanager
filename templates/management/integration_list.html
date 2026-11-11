@@ -55,8 +55,11 @@
     {% if item.direction == 'READ_ONLY' %}
     <p class="text-sm text-muted mt-4 mb-0">{% translate "Read only: no data from the platform will be sent to GLPI." %}</p>
     {% endif %}
-    <p class="text-sm text-muted mt-2 mb-0">{% translate "Webhook:" %} {% url 'integrations:glpi-webhook' item.pk %}{% if item.version == '11' %}?itemtype=Computer <span class="block">{% translate "In GLPI 11, replace" %} <code>Computer</code> {% translate "by the type configured in webhook: NetworkEquipment, Appliance, Software, Supplier, Ticket or Change." %}</span>{% endif %}
+    <p class="text-sm text-muted mt-2 mb-0">{% translate "Webhook:" %} {% url 'integrations:glpi-webhook' item.pk %}
+      <span class="block">{% translate "Sign the itemtype in the JSON body, or use a subscription URL bound to one item type. Query-string and header item-type overrides are rejected." %}</span>
     </p>
+    {% if item.webhook_subscriptions.all %}<ul class="text-sm mt-2">{% for subscription in item.webhook_subscriptions.all %}<li>{{ subscription.item_type }} · {% if subscription.enabled %}{% translate "Enabled" %}{% else %}{% translate "Disabled" %}{% endif %} · <code>{% url 'integrations:glpi-subscription-webhook' item.pk subscription.pk %}</code></li>{% endfor %}</ul>{% endif %}
+    {% if 'settings.integrations.create' in global_capabilities %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:integration-webhook-create' item.pk %}{% endscope_link %}">{% translate "Create webhook subscription" %}</a>{% endif %}
   </article>
   </div>
   {% empty %}

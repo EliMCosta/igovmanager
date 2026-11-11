@@ -1728,14 +1728,25 @@ def test_validated_report_reaches_the_third_line_but_its_draft_does_not(
     settings.MEDIA_ROOT = tmp_path
     report = report_for(grc_case)
     detail = reverse("management:grc-report-detail", args=[report.pk])
-    client.force_login(user_factory(role=Role.AUDITOR))
+    auditor = user_factory(role=Role.AUDITOR)
+    client.force_login(auditor)
     listing = client.get(reverse("management:grc-report-list")).text
     assert detail not in listing
     assert "Governance managers prepare these reports." in listing
     assert client.get(detail).status_code == 403
+    api = f"/api/v1/management/grc-reports/{report.pk}/"
+    assert client.get(api).status_code == 404
     reviewer = user_factory(role=Role.GOVERNANCE_MANAGER)
     report = reports.submit_report(report, grc_case[0], reviewer)
     reports.generate_report(reports.review_report(report, reviewer, approve=True))
+    assert client.get(api).status_code == 200
+    assert client.get(api + "preview/").status_code == 200
+    assert str(report.pk) in str(client.get("/api/v1/management/grc-reports/").json())
+    assert (
+        client.patch(api, {"recipients": "Not permitted"}, content_type="application/json").status_code == 404
+    )
+    for action in ("review", "new-version", "communication"):
+        assert client.post(api + action + "/", {}, content_type="application/json").status_code in {400, 404}
     assert detail in client.get(reverse("management:grc-report-list")).text
     page = client.get(detail).text
     assert reverse("management:grc-report-action", args=[report.pk, "revise"]) not in page
@@ -1743,6 +1754,37 @@ def test_validated_report_reaches_the_third_line_but_its_draft_does_not(
     for file_format in ("PDF", "CSV"):
         url = reverse("management:grc-report-download", args=[report.pk, file_format])
         assert url in page and client.get(url).status_code == 200
+        assert client.get(api + f"file/?format={file_format}").status_code == 200
+    from tests.support.access_tokens import mcp_key, rpc
+
+    _, raw = mcp_key(auditor)
+    result = rpc(
+        client,
+        raw,
+        "tools/call",
+        {
+            "name": "get",
+            "arguments": {"path": f"management/grc-reports/{report.pk}/file", "query": {"format": "CSV"}},
+        },
+    ).json()["result"]
+    assert not result["isError"]
+    assert result["content"][1]["resource"]["mimeType"] == "text/csv"
+
+
+@pytest.mark.parametrize("role", [Role.AUDITOR, Role.GOVERNANCE_MANAGER])
+def test_risk_program_api_reads_like_the_page_for_scoped_readers(client, unit, user_factory, role):
+    reader = user_factory(role=role, unit=unit)
+    client.force_login(reader)
+    assert client.get(reverse("management:risk-program")).status_code == 200
+    response = client.get("/api/v1/management/risks/program/")
+    assert response.status_code == 200, response.content
+    assert response.json()["count"] >= 1
+
+
+@pytest.mark.parametrize("route", ["management:risk-program", "management:grc-report-list"])
+def test_risk_workspaces_require_their_navigation_read_permission(client, unit, user_factory, route):
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=unit))
+    assert client.get(reverse(route)).status_code == 403
 
 
 def test_restricted_referrals_are_listed_without_protocol_or_documents(
@@ -1801,6 +1843,9 @@ def test_validated_report_with_decision_references_stays_with_who_prepares_it(gr
         assert reverse("management:grc-report-detail", args=[restricted.pk]) not in listing
         assert reverse("management:grc-report-detail", args=[readable.pk]) in listing
         assert client.get(reverse("management:grc-report-detail", args=[readable.pk])).status_code == 200
+        for suffix in ("", "preview/", "file/"):
+            assert client.get(f"/api/v1/management/grc-reports/{restricted.pk}/{suffix}").status_code == 404
+        assert client.get(f"/api/v1/management/grc-reports/{readable.pk}/").status_code == 200
     client.force_login(reviewer)
     assert client.get(reverse("management:grc-report-detail", args=[restricted.pk])).status_code == 200
 

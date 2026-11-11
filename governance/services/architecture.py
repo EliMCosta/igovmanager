@@ -651,7 +651,7 @@ def realize(actor, transition, evidence, *, stage=None, change=None):
             node = transition.element.resource
             targets = {
                 name: getattr(node, f"{name}_id")
-                for name in ("product", "service", "application", "configuration_item")
+                for name in ("product", "service", "application", "configuration_item", "process")
                 if getattr(node, f"{name}_id")
             }
             if (

@@ -158,6 +158,41 @@ def test_a_projection_failure_does_not_stop_the_engine(actors, process, monkeypa
     assert instance.state == "COMPLETED"
     assert execution(instance).state == "COMPLETED"  # what did not fail was still written
     assert not execution(instance).occurrences.exists()
+    assert execution(instance).coverage == "PARTIAL"
+
+
+def test_missing_projection_is_rebuilt_idempotently_as_partial_history(actors, process, monkeypatch):
+    from governance.services import bpms_projection as projection
+
+    adopt(actors, process, ONE_TASK)
+    with monkeypatch.context() as patcher:
+        patcher.setattr(projection, "started", lambda instance: None)
+        instance = begin(actors[0], process)
+        work.transition_task(actor=actors[0], task=open_task(instance), action="done")
+        run_jobs()
+    assert not m.ProcessExecution.objects.filter(subject_id=str(instance.pk)).exists()
+    assert projection.reconcile_instances() == {"repaired": 1, "failed": 0}
+    observed = execution(instance)
+    assert observed.state == "COMPLETED" and observed.coverage == "PARTIAL"
+    assert observed.occurrences.count() == 1
+    assert observed.events.count() == 4
+    assert set(observed.events.values_list("ingestion", flat=True)) == {"BACKFILL"}
+    latest = observed.last_event_at
+    projection.reconcile_instance(instance.pk)
+    observed.refresh_from_db()
+    assert observed.events.count() == 4 and observed.last_event_at == latest
+
+
+def test_late_projection_event_cannot_move_last_observation_backwards(actors, process):
+    from governance.services import bpms_projection as projection
+
+    adopt(actors, process, ONE_TASK)
+    instance = begin(actors[0], process)
+    observed = execution(instance)
+    latest = observed.last_event_at
+    projection._event(observed, "ENTERED", instance.started_at, activity="UT-0952", attempt=1)
+    observed.refresh_from_db()
+    assert observed.last_event_at == latest
 
 
 def test_monitoring_pages_render_for_an_executable_process(client, actors, process):
@@ -336,3 +371,116 @@ def test_a_suspended_instance_is_not_late_while_suspended(actors, process, user_
     assert monitoring.alert_overdue(now=later)["sent"] == 0
     engine.resume(owner, instance, reason="Strike over")
     assert monitoring.alert_overdue(now=later)["sent"] == 1  # its time counts again, the pause included
+
+
+def test_reconcile_instances_does_not_rescan_caught_up_partial_history_unless_progress_lags(
+    actors, process, monkeypatch
+):
+    from governance.services import bpms_projection as projection
+
+    adopt(actors, process, ONE_TASK)
+    with monkeypatch.context() as patcher:
+        patcher.setattr(projection, "started", lambda instance: None)
+        instance = begin(actors[0], process, business_key="CASE-ONCE")
+    assert projection.reconcile_instances() == {"repaired": 1, "failed": 0}
+    assert projection.reconcile_instances() == {"repaired": 0, "failed": 0}
+
+    with monkeypatch.context() as patcher:
+        patcher.setattr(
+            m.ProcessEvent.objects,
+            "create",
+            lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("event write failed")),
+        )
+        work.transition_task(actor=actors[0], task=open_task(instance), action="done")
+        run_jobs()
+    assert execution(instance).state != "COMPLETED"
+    assert projection.reconcile_instances() == {"repaired": 1, "failed": 0}
+    assert execution(instance).state == "COMPLETED"
+    assert projection.reconcile_instances() == {"repaired": 0, "failed": 0}
+
+
+def test_projection_fallback_database_error_stays_isolated_in_its_own_savepoint(actors, process, monkeypatch):
+    from django.db import DatabaseError, connection
+
+    adopt(actors, process, ONE_TASK)
+    instance = begin(actors[0], process, business_key="CASE-DB-SAFE")
+    original_filter = m.ProcessExecution.objects.filter
+
+    calls = []
+
+    def broken_update(*args, **kwargs):
+        calls.append(True)
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT * FROM nonexistent_projection_table")
+        raise DatabaseError("unreachable")
+
+    class BrokenQuerySet:
+        def update(self, *args, **kwargs):
+            return broken_update(*args, **kwargs)
+
+    with monkeypatch.context() as patcher:
+        patcher.setattr(
+            m.ProcessEvent.objects,
+            "create",
+            lambda *args, **kwargs: (_ for _ in ()).throw(DatabaseError("event write failed")),
+        )
+        patcher.setattr(
+            m.ProcessExecution.objects,
+            "filter",
+            lambda *args, **kwargs: (
+                BrokenQuerySet()
+                if kwargs.get("subject_id") == str(instance.pk)
+                else original_filter(*args, **kwargs)
+            ),
+        )
+        work.transition_task(actor=actors[0], task=open_task(instance), action="done")
+        run_jobs()
+        assert not connection.needs_rollback
+    assert calls
+    instance.refresh_from_db()
+    assert instance.state == "COMPLETED"
+
+
+def test_executable_monitoring_redacts_references_for_non_operators(client, actors, process, user_factory):
+    from tests.support.access_tokens import mcp_key, rpc
+
+    owner, starter = actors
+    adopt(actors, process, ONE_TASK)
+    instance = begin(starter, process, business_key="CONFIDENTIAL-CASE-42")
+    observed = execution(instance)
+    key = f"itprocess:{process.pk}"
+
+    reader = user_factory(role=Role.VIEWER, unit=process.unit)
+    client.force_login(reader)
+    html_list = client.get(reverse("management:process-execution-list", args=[key]))
+    assert "CONFIDENTIAL-CASE-42" not in html_list.content.decode()
+    assert [row.subject_label for row in html_list.context["page"]][0].startswith(f"{process.code} · ")
+    oracle = client.get(reverse("management:process-execution-list", args=[key]), {"q": "CONFIDENTIAL"})
+    assert list(oracle.context["page"]) == []
+    html_detail = client.get(reverse("management:process-execution-detail", args=[observed.pk]))
+    assert "CONFIDENTIAL-CASE-42" not in html_detail.content.decode()
+
+    api_list = client.get(f"/api/v1/portfolio/processes/monitoring/{key}/executions/")
+    assert api_list.status_code == 200 and "CONFIDENTIAL-CASE-42" not in api_list.text
+    assert (
+        client.get(f"/api/v1/portfolio/processes/monitoring/{key}/executions/", {"q": "CONFIDENTIAL"}).json()[
+            "results"
+        ]
+        == []
+    )
+    api_detail = client.get(f"/api/v1/portfolio/processes/executions/{observed.pk}/")
+    assert api_detail.status_code == 200 and "CONFIDENTIAL-CASE-42" not in api_detail.text
+
+    _, raw = mcp_key(reader)
+    mcp_result = rpc(
+        client,
+        raw,
+        "tools/call",
+        {"name": "get", "arguments": {"path": f"portfolio/processes/executions/{observed.pk}"}},
+    ).json()["result"]
+    assert not mcp_result["isError"] and "CONFIDENTIAL-CASE-42" not in str(mcp_result)
+
+    client.force_login(owner)
+    assert client.get(f"/api/v1/portfolio/processes/executions/{observed.pk}/").json()["record"] == (
+        "CONFIDENTIAL-CASE-42"
+    )

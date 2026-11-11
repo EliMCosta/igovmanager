@@ -1408,7 +1408,16 @@ class PublicationSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
         if "publication_draft_units" not in context:
             context["publication_draft_units"] = publication_draft_unit_ids(request.user)
         units = context["publication_draft_units"]
-        if not can_see_publication_drafts(request.user, instance, units=units):
+        if units is not None and "publication_draft_pages" not in context:
+            context["publication_draft_pages"] = has_action_capability(
+                request.user, CapabilityCode.PAGES_MANAGE, "update", unit_id=""
+            )
+        if not can_see_publication_drafts(
+            request.user,
+            instance,
+            units=units,
+            pages=context.get("publication_draft_pages", False),
+        ):
             # Fail closed if the current snapshot was withdrawn after this row was selected.
             for name in self.DRAFT_FIELDS:
                 data.pop(name, None)
@@ -2502,6 +2511,7 @@ class ProcessInstanceSerializer(serializers.ModelSerializer):
     """An instance as ``bpms_models.listed`` loads it, without the data it holds."""
 
     version = serializers.CharField(source="deployment.revision.semver", read_only=True)
+    business_key = serializers.SerializerMethodField()
     subject = serializers.SerializerMethodField()
     current_elements = serializers.ListField(child=serializers.CharField(), read_only=True)
     open_incidents = serializers.IntegerField(read_only=True)
@@ -2524,8 +2534,13 @@ class ProcessInstanceSerializer(serializers.ModelSerializer):
         )
         read_only_fields = fields
 
+    def get_business_key(self, instance) -> str:
+        return instance.business_key if _operates(self, instance.process) else ""
+
     def get_subject(self, instance) -> dict | None:
-        return {"type": instance.subject_type, "id": instance.subject_id} if instance.subject_type else None
+        if instance.subject_type and _operates(self, instance.process):
+            return {"type": instance.subject_type, "id": instance.subject_id}
+        return None
 
 
 def _operates(serializer, process) -> bool:
@@ -2540,15 +2555,31 @@ class ProcessInstanceDetailSerializer(ProcessInstanceSerializer):
     its project."""
 
     variables = serializers.SerializerMethodField()
+    responsibilities = serializers.SerializerMethodField()
+    target_date = serializers.SerializerMethodField()
 
     class Meta(ProcessInstanceSerializer.Meta):
-        fields = (*ProcessInstanceSerializer.Meta.fields, "variables")
+        fields = (*ProcessInstanceSerializer.Meta.fields, "variables", "responsibilities", "target_date")
         read_only_fields = fields
 
-    def get_variables(self, instance) -> dict | None:
+    def _can_read(self, instance) -> bool:
+        cached = getattr(self, "_readable_instance", None)
+        if cached and cached[0] == instance.pk:
+            return cached[1]
         from governance.services.bpms_engine import can_read_data
 
-        return instance.variables if can_read_data(self.context["request"].user, instance) else None
+        allowed = can_read_data(self.context["request"].user, instance)
+        self._readable_instance = (instance.pk, allowed)
+        return allowed
+
+    def get_variables(self, instance) -> dict | None:
+        return instance.variables if self._can_read(instance) else None
+
+    def get_responsibilities(self, instance) -> dict | None:
+        return instance.responsibilities if self._can_read(instance) else None
+
+    def get_target_date(self, instance) -> str | None:
+        return instance.target_date.isoformat() if instance.target_date and self._can_read(instance) else None
 
 
 class ProcessIncidentSerializer(serializers.ModelSerializer):
@@ -2649,11 +2680,20 @@ class ProcessStepsInputSerializer(serializers.Serializer):
     version = serializers.IntegerField(min_value=1, required=False, allow_null=True)
 
 
+class ProcessResponsibilityChangeSerializer(serializers.Serializer):
+    key = serializers.CharField(max_length=80)
+    value = serializers.CharField(max_length=255)
+
+
 class ProcessStartSerializer(serializers.Serializer):
     business_key = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
     variables = serializers.DictField(required=False, default=dict)
     test = serializers.BooleanField(required=False, default=False)
     element = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    responsibilities = serializers.DictField(
+        child=serializers.CharField(max_length=255, allow_blank=True), required=False, default=dict
+    )
+    target_date = serializers.DateField(required=False, allow_null=True)
 
     def validate_variables(self, value):
         from governance.services.bpms_engine import check_input

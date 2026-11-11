@@ -224,6 +224,7 @@ from governance.serializers import (
     ProcessInstanceDetailSerializer,
     ProcessInstanceSerializer,
     ProcessMessageSerializer,
+    ProcessResponsibilityChangeSerializer,
     ProcessStartSerializer,
     ProcessStepsInputSerializer,
     PublicationSerializer,
@@ -794,7 +795,9 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
         process = self.get_object()
         if request.method == "GET":
             page = self.paginate_queryset(listed(process.instances.all()))
-            return self.get_paginated_response(ProcessInstanceSerializer(page, many=True).data)
+            return self.get_paginated_response(
+                ProcessInstanceSerializer(page, many=True, context=self.get_serializer_context()).data
+            )
         bpms_engine.require_operator(request.user, process)  # 403 before any 400 or 409
         payload = ProcessStartSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
@@ -807,9 +810,14 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
             variables=payload.validated_data["variables"],
             business_key=payload.validated_data["business_key"],
             is_test=payload.validated_data["test"],
+            responsibilities=payload.validated_data["responsibilities"],
+            target_date=payload.validated_data.get("target_date"),
         )
         return response.Response(
-            ProcessInstanceSerializer(listed(ProcessInstance.objects.filter(pk=instance.pk)).get()).data,
+            ProcessInstanceSerializer(
+                listed(ProcessInstance.objects.filter(pk=instance.pk)).get(),
+                context=self.get_serializer_context(),
+            ).data,
             status=status.HTTP_201_CREATED,
         )
 
@@ -989,7 +997,13 @@ class ProcessInstanceViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [RolePermission]
     write_roles = (CapabilityCode.PROCESSES_MANAGE,)
     # Whoever reads the instance reaches the action; the engine decides who may operate it.
-    action_permission_names = {"cancel": "read", "correct": "read"}
+    action_permission_names = {
+        "cancel": "read",
+        "correct": "read",
+        "suspend": "read",
+        "resume": "read",
+        "responsibility": "read",
+    }
 
     def get_serializer_class(self):
         return ProcessInstanceDetailSerializer if self.action == "retrieve" else ProcessInstanceSerializer
@@ -1012,6 +1026,33 @@ class ProcessInstanceViewSet(viewsets.ReadOnlyModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
         bpms_engine.cancel(request.user, self.get_object(), reason=_request_reason(request))
+        return response.Response(self.get_serializer(self.get_object()).data)
+
+    @extend_schema(request=inline_serializer("ProcessInstanceSuspend", {"reason": serializers.CharField()}))
+    @decorators.action(detail=True, methods=["post"])
+    def suspend(self, request, pk=None):
+        bpms_engine.suspend(request.user, self.get_object(), reason=_request_reason(request))
+        return response.Response(self.get_serializer(self.get_object()).data)
+
+    @extend_schema(request=inline_serializer("ProcessInstanceResume", {"reason": serializers.CharField()}))
+    @decorators.action(detail=True, methods=["post"])
+    def resume(self, request, pk=None):
+        bpms_engine.resume(request.user, self.get_object(), reason=_request_reason(request))
+        return response.Response(self.get_serializer(self.get_object()).data)
+
+    @extend_schema(request=ProcessResponsibilityChangeSerializer)
+    @decorators.action(detail=True, methods=["post"])
+    def responsibility(self, request, pk=None):
+        instance = self.get_object()
+        bpms_engine.require_operator_or_manager(request.user, instance)
+        payload = ProcessResponsibilityChangeSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        bpms_engine.change_responsibility(
+            request.user,
+            instance,
+            key=payload.validated_data["key"],
+            value=payload.validated_data["value"],
+        )
         return response.Response(self.get_serializer(self.get_object()).data)
 
     @extend_schema(request=ProcessCorrectionSerializer)
@@ -1108,7 +1149,7 @@ class ContractViewSet(ScopedModelViewSet):
     serializer_class = ContractSerializer
     write_roles = (CapabilityCode.CONTRACTS_MANAGE,)
     read_roles = (CapabilityCode.CONTRACTS_MANAGE, CapabilityCode.CONTRACTS_INSPECT)
-    action_permission_names = {"close": "update", "reopen": "update"}
+    action_permission_names = {"close": "update", "reopen": "update", "request_renewal_planning": "update"}
     # The contract list's rules (governance.services.contracts.filter_contracts), without its default tab.
     query_filters = {
         "q": QueryFilter(
@@ -1161,6 +1202,15 @@ class ContractViewSet(ScopedModelViewSet):
         contract = reopen_contract(
             actor=request.user, contract=self.get_object(), reason=_request_reason(request)
         )
+        return response.Response(self.get_serializer(contract).data)
+
+    @extend_schema(request=None)
+    @decorators.action(detail=True, methods=["post"], url_path="request-renewal-planning")
+    def request_renewal_planning(self, request, pk=None):
+        from governance.services.contracts import request_renewal_planning
+
+        contract = self.get_object()
+        request_renewal_planning(contract, request.user)
         return response.Response(self.get_serializer(contract).data)
 
 
@@ -3540,14 +3590,33 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
     def reject(self, request, pk=None):
         return self._decide(request, approve=False)
 
-    def _close(self, request, outcome):
+    def _close(self, request, outcome, *, change=None):
+        target = change if change is not None else self.get_object()
         try:
-            change = close_change(
-                self.get_object(), request.user, outcome=outcome, notes=_request_reason(request)
-            )
+            closed = close_change(target, request.user, outcome=outcome, notes=_request_reason(request))
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
-        return response.Response(self.get_serializer(change).data)
+        return response.Response(self.get_serializer(closed).data)
+
+    @extend_schema(
+        request=inline_serializer(
+            "ChangeCompletion",
+            {
+                "outcome": serializers.ChoiceField(choices=[ChangeStatus.IMPLEMENTED, ChangeStatus.FAILED]),
+                "reason": serializers.CharField(),
+            },
+        )
+    )
+    @decorators.action(detail=True, methods=["post"])
+    def complete(self, request, pk=None):
+        change = self.get_object()
+        try:
+            outcome = serializers.ChoiceField(
+                choices=[ChangeStatus.IMPLEMENTED, ChangeStatus.FAILED]
+            ).run_validation(request.data.get("outcome"))
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({"outcome": exc.detail}) from exc
+        return self._close(request, outcome, change=change)
 
     @decorators.action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
@@ -3593,14 +3662,19 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
             ContinuityPlanStatus.APPROVED,
         }:
             raise PermissionDenied(gettext("The plan is not available for change."))
-        if serializer.instance.status == "APPROVED" and serializer.validated_data:
+        changed = {
+            key: value
+            for key, value in serializer.validated_data.items()
+            if getattr(serializer.instance, key) != value
+        }
+        if serializer.instance.status == "APPROVED" and changed:
             self._check_write_scope(serializer)
             plan = serializer.save(status="REVIEW_REQUIRED")
             record_transition(
                 plan,
                 self.request.user,
                 "REVIEW_REQUIRED",
-                metadata={"fields": sorted(serializer.validated_data)},
+                metadata={"fields": sorted(changed)},
             )
             return
         super().perform_update(serializer)

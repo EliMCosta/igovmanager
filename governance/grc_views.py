@@ -16,6 +16,7 @@ from django.views.decorators.http import require_POST
 from compliance.models import AssessmentState
 from core.list_filters import PAGE_SIZE, filter_values
 from core.models import AuditEvent, CapabilityCode
+from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
 from governance.grc_forms import (
     CorrespondenceForm,
@@ -51,7 +52,7 @@ def _report(user, pk, *, read=False):
     return item
 
 
-@login_required
+@navigation_read_required("risk-program")
 def institutional_program(request):
     program = get_object_or_404(RiskManagementProgram, code="RISCOS-TI")
     rows = risks.visible_risks(request.user).filter(program=program).select_related("unit", "owner")
@@ -252,7 +253,7 @@ def referral_download(request, pk):
     )
 
 
-@login_required
+@navigation_read_required("risk-reports")
 def report_list(request):
     query, state = request.GET.get("q", "").strip(), request.GET.get("state", "")
     queryset = GRCReport.objects.select_related("unit", "program", "created_by")
@@ -270,7 +271,7 @@ def report_list(request):
         )
     else:
         state = ""
-    items = [r for r in queryset if reports.can_read_report(request.user, r)]
+    items = reports.accessible_reports(request.user, queryset).order_by("-period_end", "-created_at", "pk")
     profiles = [
         p
         for p in GRCReportProfile.objects.all()

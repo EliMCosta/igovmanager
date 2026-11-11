@@ -26,7 +26,7 @@ from core.localization import (
     render_text,
 )
 from core.models import BackgroundJob, CapabilityCode, NotificationSeverity
-from core.permissions import has_action_capability
+from core.permissions import has_action_capability, read_capability_snapshot, unit_tree_scope
 from core.review import notify, record_transition, settle_notifications
 from core.spreadsheets import safe_csv_writer
 from governance.models import (
@@ -140,6 +140,26 @@ def can_read_report(user, report):
         and not RESTRICTED_COLUMNS.intersection(report.columns)
         and _reads_validated_scope(user, report)
     )
+
+
+def accessible_reports(user, queryset=None, *, read=True):
+    """Filter permission metadata before loading/paginating frozen report bodies.
+
+    Grant and unit-tree snapshots live only for this read, never across requests or mutations.
+    """
+    queryset = GRCReport.objects.all() if queryset is None else queryset
+    allowed = []
+    with read_capability_snapshot(user), unit_tree_scope():
+        metadata = queryset.select_related(None).only("kind", "unit_id", "state", "columns").order_by()
+        for report in metadata.iterator(chunk_size=200):
+            permitted = (
+                can_read_report(user, report)
+                if read
+                else can_report(user, kind=report.kind, unit_id=report.unit_id)
+            )
+            if permitted:
+                allowed.append(report.pk)
+    return queryset.filter(pk__in=allowed)
 
 
 def ensure_report_read(user, report):

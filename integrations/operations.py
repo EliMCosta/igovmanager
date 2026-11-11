@@ -1,5 +1,6 @@
 """GLPI remains authoritative for incident, request and problem lifecycle."""
 
+import logging
 from datetime import timedelta
 from urllib.parse import urlencode
 
@@ -24,6 +25,8 @@ from integrations.operational_models import (
     OperationalRule,
     OperationalUpdate,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def source_date(value):
@@ -157,14 +160,18 @@ def evaluate_rules(record):
     if not record.service_id or not record.opened_at:
         return
     for rule in OperationalRule.objects.filter(
-        enabled=True, unit=record.unit, service=record.service, kind=record.kind
-    ):
+        enabled=True,
+        unit=record.unit,
+        service=record.service,
+        kind=record.kind,
+        minimum_priority__lte=record.priority,
+    ).select_related("owner"):
         if not rule.owner.is_active or not has_action_capability(
             rule.owner, CapabilityCode.SERVICES_MANAGE, "update", unit_id=str(rule.unit_id)
         ):
-            raise ValidationError(
-                _("The operational owner must have service management permission in the selected unit.")
-            )
+            # A stale automation grant must neither create work nor roll back a valid source fact.
+            logger.warning("Skipping operational rule %s: its owner is no longer authorized.", rule.pk)
+            continue
         if min(rule.occurrences, rule.period_days, rule.due_days) < 1:
             raise ValidationError(_("Operational rules require positive periods and occurrence counts."))
         count = OperationalRecord.objects.filter(

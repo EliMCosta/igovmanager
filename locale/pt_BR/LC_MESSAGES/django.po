@@ -76376,3 +76376,33 @@ msgstr "Inicie a campanha com controles elegíveis e executores e revisores auto
 
 msgid "All completed tests must have passed for a compliant result."
 msgstr "Todos os testes realizados devem ter sido aprovados para uma conclusão conforme."
+
+msgid "Create webhook subscription"
+msgstr "Criar assinatura de webhook"
+
+msgid "A subscription already exists for this item type."
+msgstr "Já existe uma assinatura para este tipo de item."
+
+msgid "Use default pool"
+msgstr "Usar fila padrão"
+
+msgid "Architecture"
+msgstr "Arquitetura"
+
+msgid "The publication source no longer exists."
+msgstr "A origem da publicação não existe mais."
+
+msgid "Sign the itemtype in the JSON body, or use a subscription URL bound to one item type. Query-string and header item-type overrides are rejected."
+msgstr "Assine o itemtype no corpo JSON ou use uma URL de assinatura vinculada a um tipo de item. Substituições do tipo de item por parâmetros da URL ou cabeçalhos são rejeitadas."
+
+msgid "Webhook subscription created"
+msgstr "Assinatura de webhook criada"
+
+msgid "Copy this secret now. It will not be shown again. Store it securely in the webhook sender."
+msgstr "Copie este segredo agora. Ele não será exibido novamente. Armazene-o com segurança no sistema que envia o webhook."
+
+msgid "Item type"
+msgstr "Tipo de item"
+
+msgid "Send X-GLPI-Timestamp and X-GLPI-Signature (HMAC-SHA256 of the raw JSON body followed by the timestamp). Do not add itemtype in the query string."
+msgstr "Envie X-GLPI-Timestamp e X-GLPI-Signature (HMAC-SHA256 do corpo JSON original seguido do timestamp). Não adicione itemtype aos parâmetros da URL."

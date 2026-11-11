@@ -893,14 +893,22 @@ def early_execution_warning(entry) -> str | None:
 
 def commitment_cover(entries, year: int) -> dict:
     """What covers each contract's forecast for ``year``: the year's own commitments, plus what open commitments
-    of earlier fiscal years had not recognized by 1 January, less what was cancelled of them since."""
-    contract_entries = entries.filter(contract__isnull=False)
+    of earlier fiscal years had not recognized by 1 January, less cancellations within the reporting
+    year. Reversing a prior-year recognition releases its commitment again. Later years never rewrite
+    the historical coverage."""
+    start, end = date(year, 1, 1), date(year + 1, 1, 1)
+    contract_entries = entries.filter(contract__isnull=False, occurred_on__lt=end)
     cover = defaultdict(
         lambda: ZERO, net_by(contract_entries.filter(fiscal_year=year), T.COMMITMENT, "contract_id")
     )
     earlier = contract_entries.filter(fiscal_year__lt=year)
     recognized = net_by(
-        earlier.filter(occurred_on__lt=date(year, 1, 1)), T.SETTLEMENT, "contract_id", "fiscal_year"
+        earlier.filter(
+            Q(occurred_on__lt=start) | Q(entry_type=T.REVERSAL, reversal_of__occurred_on__lt=start)
+        ),
+        T.SETTLEMENT,
+        "contract_id",
+        "fiscal_year",
     )
     for (contract_id, fiscal_year), committed in net_by(
         earlier, T.COMMITMENT, "contract_id", "fiscal_year"

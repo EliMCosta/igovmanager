@@ -966,6 +966,9 @@ def approve_release(*, actor, release):
     release.state = Release.State.APPROVED
     release.save()
     event(release, actor, "APPROVED")
+    from work.release_services import reconcile_release_task
+
+    reconcile_release_task(release)
     from work.reconciliation import reconcile_after_commit
 
     reconcile_after_commit({release.owner_id})  # settles the owner's approval task

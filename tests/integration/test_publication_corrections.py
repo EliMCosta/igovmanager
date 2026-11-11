@@ -177,6 +177,50 @@ def test_task_cannot_be_completed_outside_editorial_flow(editorial_case):
     assert source_transition_blocker(_task(item, "correct"), "DONE", owner)
 
 
+def test_reconciliation_repairs_deleted_request_tasks_and_deduplicates_notices(editorial_case):
+    item = _request(editorial_case)
+    task = _task(item, "correct")
+    count = Notification.objects.filter(about=f"{item._meta.label_lower}:{item.pk}").count()
+    domain.reconcile_corrections()
+    domain.reconcile_corrections()
+    assert Notification.objects.filter(about=f"{item._meta.label_lower}:{item.pk}").count() == count
+    item.delete()
+    domain.reconcile_corrections()
+    task.refresh_from_db()
+    assert task.status == "CANCELLED"
+
+
+def test_reconciliation_cancels_requests_for_deleted_sources(editorial_case):
+    _, _, _, source, _ = editorial_case
+    item = _request(editorial_case)
+    source.delete()
+    domain.reconcile_corrections()
+    item.refresh_from_db()
+    assert item.state == "CANCELLED" and item.closed_at
+    assert _task(item, "correct").status == "CANCELLED"
+
+
+def test_reconciliation_closes_stale_phase_tasks_even_when_current_participant_is_inactive(editorial_case):
+    editor, owner, _, _, _ = editorial_case
+    item = domain.transition_correction(_request(editorial_case), owner, action="answer", text="Updated")
+    correct_task = _task(item, "correct")
+    confirm_task = _task(item, "confirm")
+
+    # Simulate drift leaving the answered request's prior correction task open while the editor is inactive.
+    Task.objects.filter(pk=correct_task.pk).update(status="TODO", closed_at=None)
+    type(editor).objects.filter(pk=editor.pk).update(is_active=False)
+    domain.reconcile_corrections()
+    correct_task.refresh_from_db()
+    assert correct_task.status == "DONE" and correct_task.closed_at
+
+    # Likewise, an open request's stale confirmation task is closed even when the custodian is inactive.
+    PublicationCorrectionRequest.objects.filter(pk=item.pk).update(state="OPEN")
+    type(owner).objects.filter(pk=owner.pk).update(is_active=False)
+    domain.reconcile_corrections()
+    confirm_task.refresh_from_db()
+    assert confirm_task.status == "DONE" and confirm_task.closed_at
+
+
 def test_cancel_with_inactive_custodian_preserves_assignment_and_settles_notices(client, editorial_case):
     from core.management.commands.verify_audit import verify_chain
 

@@ -42,8 +42,17 @@ from tests.support.releases import release_setup as _fixture_release_setup
 release_actor = _fixture_release_actor
 
 release_reviewer = _fixture_release_reviewer
+_unplanned_release_setup = _fixture_release_setup
 
-release_setup = _fixture_release_setup
+
+@pytest.fixture
+def release_setup(_unplanned_release_setup):
+    # Transport/result scenarios start with authorized work; gate failures are tested separately.
+    from tests.support.planning_helpers import plan_source_execution
+
+    plan_source_execution(_unplanned_release_setup["release"])
+    return _unplanned_release_setup
+
 
 pytestmark = pytest.mark.django_db
 
@@ -253,6 +262,9 @@ def test_rollback_cannot_overwrite_a_later_release(release_setup, same_versions)
             stage=later, item=ReleaseItem.objects.create(release=later_release, version=version)
         )
     approve_release(actor=s["actor"], release=later_release)
+    from tests.support.planning_helpers import plan_source_execution
+
+    plan_source_execution(later_release)
     callback(dispatch(start_execution(actor=s["actor"], stage=later)))
     accept_stage(actor=s["actor"], stage=later, notes="Accepted")
 

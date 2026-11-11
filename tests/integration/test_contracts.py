@@ -1179,8 +1179,9 @@ def test_pending_obligations_of_a_closed_contract_stay_pending_but_leave_tasks_a
 
 @pytest.mark.django_db
 @pytest.mark.locale("en")
+@pytest.mark.parametrize("channel", ["service", "api", "mcp"])
 def test_closing_a_contract_settles_its_planning_request_and_leaves_the_new_monitoring_menu(
-    client, contract, unit, user_factory
+    client, contract, unit, user_factory, channel
 ):
     from core.models import AccessRole, Capability, RoleAssignment
     from core.review import request_subject
@@ -1205,7 +1206,21 @@ def test_closing_a_contract_settles_its_planning_request_and_leaves_the_new_moni
     )
     Contract.objects.filter(pk=contract.pk).update(renewal_decision=Decision.NEW_PROCUREMENT)
     contract.refresh_from_db()
-    assert request_renewal_planning(contract, manager) == [planner]
+    if channel == "service":
+        assert request_renewal_planning(contract, manager) == [planner]
+    else:
+        path = f"portfolio/contracts/{contract.pk}/request-renewal-planning/"
+        if channel == "api":
+            client.force_login(manager)
+            response = client.post("/api/v1/" + path, {}, content_type="application/json")
+            assert response.status_code == 200, response.content
+            assert client.post("/api/v1/" + path, {}, content_type="application/json").status_code == 400
+        else:
+            from tests.support.access_tokens import mcp_key, tool_request
+
+            _, raw = mcp_key(manager, allow_write=True)
+            assert tool_request(client, raw, "POST", path)[0] == 200
+            assert tool_request(client, raw, "POST", path)[0] == 400
     live = Contract.objects.create(
         number="LIVE", year=2026, object="o", supplier=contract.supplier, unit=unit
     )

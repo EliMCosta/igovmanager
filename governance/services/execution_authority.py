@@ -205,6 +205,10 @@ def require_source_execution(instance):
     from work.project_services import lock_graph
 
     lock_graph()
+    if instance._meta.label_lower == "governance.release":
+        from work.release_services import reconcile_release_task
+
+        reconcile_release_task(instance)
     ids = source_tasks(instance).values("pk")
     for task in Task.objects.select_for_update().filter(pk__in=ids):
         if source_policy(task) != "EXECUTION":

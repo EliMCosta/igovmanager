@@ -253,17 +253,18 @@ def _grc_reports(user, query):
     from governance.models import GRCReport
     from governance.services.grc_reports import can_read_report
 
-    reports = GRCReport.objects.select_related("unit", "program").filter(
+    reports = GRCReport.objects.filter(
         Q(recipients__icontains=query)
         | Q(unit__code__icontains=query)
         | Q(unit__name__icontains=query)
         | Q(program__name__icontains=query)
     )
-    # Readability is checked per report, as the list does. ponytail: only the 50 latest matches
-    # are checked; a readable report behind them needs a SQL form of can_read_report.
+    # Stream permission metadata rather than loading frozen report payloads. An arbitrary
+    # pre-authorization limit can hide every readable match behind other units' drafts.
+    reports = reports.only("kind", "unit_id", "state", "columns", "recipients", "period_end", "created_at")
     readable = (
         report
-        for report in reports.order_by("-period_end", "-created_at", "pk")[:50]
+        for report in reports.order_by("-period_end", "-created_at", "pk").iterator(chunk_size=100)
         if can_read_report(user, report)
     )
     return [
@@ -272,6 +273,68 @@ def _grc_reports(user, query):
             reverse("management:grc-report-detail", args=[report.pk]),
         )
         for report in islice(readable, RESULTS_PER_TYPE)
+    ]
+
+
+def _scoped_catalog_search(user, query, model, fields, route):
+    from core.permissions import authorized_queryset
+
+    condition = Q(pk__in=[])
+    for field in fields:
+        condition |= Q(**{f"{field}__icontains": query})
+    rows = _in_default_order(authorized_queryset(model.objects.filter(condition), user))[:RESULTS_PER_TYPE]
+    return [(str(row), reverse(route, args=[row.pk])) for row in rows]
+
+
+def _processes(user, query):
+    from governance.models import ITProcess
+
+    return _scoped_catalog_search(user, query, ITProcess, ("code", "name"), "management:process-detail")
+
+
+def _changes(user, query):
+    from governance.models import ChangeAssessment
+
+    return _scoped_catalog_search(
+        user, query, ChangeAssessment, ("external_reference", "title"), "management:change-detail"
+    )
+
+
+def _continuity(user, query):
+    from governance.models import ContinuityPlan
+
+    return _scoped_catalog_search(
+        user, query, ContinuityPlan, ("code", "title"), "management:continuity-detail"
+    )
+
+
+def _indicators(user, query):
+    from governance.models import PerformanceIndicator
+
+    return _scoped_catalog_search(
+        user, query, PerformanceIndicator, ("code", "name"), "management:indicator-detail"
+    )
+
+
+def _architecture(user, query):
+    from governance.models import ArchitectureElement
+    from governance.services.architecture import visible
+
+    rows = visible(user, ArchitectureElement).filter(Q(code__icontains=query) | Q(title__icontains=query))
+    return [
+        (f"{row.code} — {row.title}", reverse("management:architecture-detail", args=["elements", row.pk]))
+        for row in _in_default_order(rows)[:RESULTS_PER_TYPE]
+    ]
+
+
+def _releases(user, query):
+    from governance.release_api import scoped
+    from governance.release_models import Release
+
+    rows = scoped(user, Release).filter(Q(code__icontains=query) | Q(title__icontains=query))
+    return [
+        (str(row), reverse("management:release-detail", args=[row.pk]))
+        for row in _in_default_order(rows)[:RESULTS_PER_TYPE]
     ]
 
 
@@ -293,6 +356,30 @@ def _risk_policies(user, query):
 
 
 PROVIDERS = (
+    SearchProvider(
+        "processes", gettext_lazy("Processes"), "processes", ("management", "process-list"), _processes
+    ),
+    SearchProvider("changes", gettext_lazy("Changes"), "changes", ("management", "change-list"), _changes),
+    SearchProvider(
+        "continuity",
+        gettext_lazy("Continuity plans"),
+        "continuity",
+        ("management", "continuity-list"),
+        _continuity,
+    ),
+    SearchProvider(
+        "indicators", gettext_lazy("Indicators"), "indicators", ("management", "indicator-list"), _indicators
+    ),
+    SearchProvider(
+        "architecture",
+        gettext_lazy("Architecture"),
+        "architecture",
+        ("management", "architecture"),
+        _architecture,
+    ),
+    SearchProvider(
+        "releases", gettext_lazy("Releases"), "releases", ("management", "release-list"), _releases
+    ),
     SearchProvider("tasks", gettext_lazy("Tasks"), "tasks", ("management", "task-list"), _tasks),
     SearchProvider(
         "projects", gettext_lazy("Projects"), "projects", ("management", "project-list"), _projects
@@ -368,6 +455,13 @@ PROVIDERS = (
 
 
 def search_records(request, query: str) -> list[dict]:
+    from core.permissions import read_capability_snapshot, unit_tree_scope
+
+    with read_capability_snapshot(request.user), unit_tree_scope():
+        return _search_records(request, query)
+
+
+def _search_records(request, query: str) -> list[dict]:
     from core.module_access import availability_for_request, html_requirements
     from core.navigation import ITEMS, SECTION_ICONS, can_read_navigation
 

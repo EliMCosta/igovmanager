@@ -31,7 +31,7 @@
 <tr>
   <td data-label="{% translate "Fiscal year" %}">{{ row.fiscal_year }}</td>
   <td data-label="{% translate "Contract or supplier" %}">
-    {% if row.contract_id %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' row.contract_id %}{% endscope_link %}">{{ row.label }}</a>{% endmodule_link %}{% else %}{{ row.label }}{% endif %}
+    {% if row.contract_id in readable_contract_ids %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' row.contract_id %}{% endscope_link %}">{{ row.label }}</a>{% endmodule_link %}{% else %}{{ row.label }}{% endif %}
   </td>
   <td class="text-end" data-label="{% translate "Opening balance" %}">{{ row.opening|money }}</td>
   <td class="text-end" data-label="{% translate "Of which recognized" %}">{{ row.recognized|money }}</td>

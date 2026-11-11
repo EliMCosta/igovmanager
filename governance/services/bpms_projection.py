@@ -5,17 +5,19 @@ those moves, inside its own transaction. Each writes the ``ProcessExecution`` ke
 ``itprocess:<process pk>`` (never for test runs), its ``ActivityOccurrence`` stays and ``ProcessEvent``
 rows, in a savepoint: a failure is logged and never stops the engine.
 
-ponytail: an instance started before this projection, or whose write failed, stays unobserved or
-partly observed; the maintenance job does not rebuild it from the tokens yet.
+The maintenance job repairs missing/partial observations from retained runtime tokens. Rebuilt
+history is explicitly partial and backfilled, never presented as a complete live audit trail.
 """
 
 import hashlib
 import json
 import logging
+from datetime import timedelta
 from functools import wraps
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Case, F, Q, Value, When
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -53,6 +55,12 @@ EVENTS = {
 
 def key(process) -> str:
     return f"{PREFIX}{process.pk}"
+
+
+def anonymous_label(code: str, started_at) -> str:
+    if started_at is None:
+        return code[:200]
+    return f"{code} · {timezone.localtime(started_at):%Y-%m-%d %H:%M}"[:200]
 
 
 def activities(deployment) -> list[dict]:
@@ -135,6 +143,16 @@ def _safe(function):
                 function(instance, *args)
         except Exception:
             logger.exception("Monitoring of process instance %s failed.", instance.pk)
+            try:
+                with transaction.atomic():
+                    ProcessExecution.objects.filter(subject_type=SUBJECT, subject_id=str(instance.pk)).update(
+                        coverage=ExecutionCoverage.PARTIAL,
+                        updated_at=instance.started_at - timedelta(seconds=1),
+                    )
+                if getattr(instance, "_monitoring", None) is not None:
+                    instance._monitoring.coverage = ExecutionCoverage.PARTIAL
+            except Exception:
+                logger.exception("Could not mark monitoring incomplete for %s.", instance.pk)
 
     return wrapped
 
@@ -148,17 +166,29 @@ def _execution(instance):
     return instance._monitoring
 
 
-def _event(execution, code, at, **attributes):
+def _event(execution, code, at, *, ingestion=EventIngestion.LIVE, **attributes):
     ProcessEvent.objects.create(
         execution=execution,
         definition_id=execution.definition_id,
         code=code,
         occurred_at=at,
         source=audit_source.get()[:32],
-        ingestion=EventIngestion.LIVE,
+        ingestion=ingestion,
         attributes=attributes,
     )
-    ProcessExecution.objects.filter(pk=execution.pk).update(last_event_at=at, updated_at=timezone.now())
+    now = timezone.now()
+    ProcessExecution.objects.filter(pk=execution.pk).update(
+        last_event_at=Case(
+            When(Q(last_event_at__lt=at) | Q(last_event_at__isnull=True), then=Value(at)),
+            default=F("last_event_at"),
+        ),
+        updated_at=Case(
+            When(coverage=ExecutionCoverage.FULL, then=Value(now)),
+            default=F("updated_at"),
+        )
+        if ingestion == EventIngestion.LIVE
+        else Value(now),
+    )
 
 
 @_safe
@@ -169,10 +199,7 @@ def started(instance):
         process_key=key(process),
         subject_type=SUBJECT,
         subject_id=str(instance.pk),
-        subject_label=(
-            instance.business_key
-            or f"{process.code} · {timezone.localtime(instance.started_at):%Y-%m-%d %H:%M}"
-        )[:200],
+        subject_label=(instance.business_key or anonymous_label(process.code, instance.started_at))[:200],
         unit_id=instance.unit_id,
         state=ExecutionState.RUNNING,
         coverage=ExecutionCoverage.FULL,
@@ -200,7 +227,7 @@ def _responsible(token):
     )
 
 
-def _stay(execution, token):
+def _stay(execution, token, *, ingestion=EventIngestion.LIVE):
     """The token's stay: matched by element and entry time, created on first sight."""
     stays = ActivityOccurrence.objects.filter(execution=execution, activity=token.element_id)
     stay = stays.filter(entered_at=token.entered_at).first()
@@ -212,7 +239,14 @@ def _stay(execution, token):
             entered_at=token.entered_at,
             responsible_id=_responsible(token),
         )
-        _event(execution, "ENTERED", token.entered_at, activity=token.element_id, attempt=stay.attempt)
+        _event(
+            execution,
+            "ENTERED",
+            token.entered_at,
+            ingestion=ingestion,
+            activity=token.element_id,
+            attempt=stay.attempt,
+        )
     return stay
 
 
@@ -257,3 +291,113 @@ def finished(instance):
         ended_at=instance.ended_at,
     )
     _event(execution, instance.state, instance.ended_at)
+
+
+@transaction.atomic
+def reconcile_instance(instance_id):
+    from governance.bpms_models import ProcessInstance
+    from work.project_services import lock_graph
+
+    lock_graph()
+    instance = (
+        ProcessInstance.objects.select_for_update()
+        .select_related("process", "deployment")
+        .get(pk=instance_id)
+    )
+    if instance.is_test:
+        return False
+    execution = _execution(instance)
+    if execution is None:
+        execution = ProcessExecution.objects.create(
+            definition=definition(instance.deployment),
+            process_key=key(instance.process),
+            subject_type=SUBJECT,
+            subject_id=str(instance.pk),
+            subject_label=(
+                instance.business_key or anonymous_label(instance.process.code, instance.started_at)
+            )[:200],
+            unit_id=instance.unit_id,
+            state=ExecutionState.RUNNING,
+            coverage=ExecutionCoverage.PARTIAL,
+            started_at=instance.started_at,
+            first_event_at=instance.started_at,
+            last_event_at=instance.started_at,
+        )
+    # Retained tokens prove their stays, not every lost event or earlier purged token.
+    if not execution.events.filter(code="STARTED").exists():
+        _event(execution, "STARTED", instance.started_at, ingestion=EventIngestion.BACKFILL)
+    for token in instance.tokens.order_by("entered_at", "created_at", "pk"):
+        if _kind(token) not in KINDS:
+            continue
+        stay = _stay(execution, token, ingestion=EventIngestion.BACKFILL)
+        if token.left_at and not stay.exited_at:
+            stay.exited_at = token.left_at
+            stay.responsible_id = token.performed_by_id or _responsible(token) or stay.responsible_id
+            stay.save(update_fields=["exited_at", "responsible"])
+            _event(
+                execution,
+                "LEFT",
+                token.left_at,
+                ingestion=EventIngestion.BACKFILL,
+                activity=token.element_id,
+                attempt=stay.attempt,
+            )
+    ended_updates = {}
+    if instance.ended_at:
+        ended_updates = {
+            "state": ExecutionState.COMPLETED if instance.state == "COMPLETED" else ExecutionState.CANCELLED,
+            "outcome": instance.state,
+            "ended_at": instance.ended_at,
+        }
+        if not execution.events.filter(code=instance.state, occurred_at=instance.ended_at).exists():
+            _event(execution, instance.state, instance.ended_at, ingestion=EventIngestion.BACKFILL)
+    ProcessExecution.objects.filter(pk=execution.pk).update(
+        coverage=ExecutionCoverage.PARTIAL, updated_at=timezone.now(), **ended_updates
+    )
+    return True
+
+
+def reconcile_instances(limit=200):
+    from django.db.models import CharField, Exists, OuterRef, Subquery
+    from django.db.models.functions import Cast, Replace
+
+    from governance.bpms_models import ProcessInstance, ProcessToken
+
+    observations = (
+        ProcessExecution.objects.filter(subject_type=SUBJECT)
+        .annotate(
+            _instance=Replace("subject_id", Value("-"), Value("")),
+        )
+        .filter(_instance=Replace(Cast(OuterRef("pk"), CharField()), Value("-"), Value("")))
+    )
+    tokens = ProcessToken.objects.filter(instance=OuterRef("pk")).order_by("-updated_at")
+    pending = (
+        ProcessInstance.objects.filter(is_test=False)
+        .annotate(
+            _observed=Exists(observations),
+            _partial=Exists(observations.filter(coverage=ExecutionCoverage.PARTIAL)),
+            _repair_at=Subquery(observations.order_by("-updated_at").values("updated_at")[:1]),
+            _token_at=Subquery(tokens.values("updated_at")[:1]),
+            _unclosed=Exists(observations.filter(ended_at__isnull=True)),
+        )
+        .filter(
+            Q(_observed=False)
+            | (
+                Q(_partial=True)
+                & (
+                    Q(updated_at__gt=F("_repair_at"))
+                    | Q(_token_at__gt=F("_repair_at"))
+                    | Q(ended_at__isnull=False, _unclosed=True)
+                )
+            )
+        )
+        .order_by("_observed", "_repair_at", "updated_at", "pk")
+    )
+    repaired = failures = 0
+    for instance_id in list(pending.values_list("pk", flat=True)[:limit]):
+        try:
+            repaired += int(reconcile_instance(instance_id))
+        except Exception:
+            failures += 1
+            logger.exception("Could not repair process monitoring for %s.", instance_id)
+    return {"repaired": repaired, "failed": failures}

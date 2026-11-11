@@ -158,7 +158,7 @@ def _sync(item, actor):
         if not active:
             close_source_task(source_key=source_key, cancelled=item.state == State.CANCELLED, actor=actor)
             continue
-        task, _ = upsert_source_task(
+        upsert_source_task(
             SourceTaskSpec(
                 source_type=item._meta.label_lower,
                 source_object_id=str(item.pk),
@@ -176,7 +176,7 @@ def _sync(item, actor):
         )
         notify(
             recipient,
-            key=f"publication-correction:{item.pk}:{key}:{item.updated_at.isoformat()}:{task.updated_at.isoformat()}",
+            key=f"publication-correction:{item.pk}:{key}:{item.updated_at.isoformat()}:{recipient.pk}",
             title=format_lazy(title, title=item.description[:100]),
             message=gettext("Open the request to check its latest instructions and response."),
             link=url,
@@ -193,6 +193,47 @@ def sync_confirmation_task(publication, actor):
     for item in publication.correction_requests.select_for_update().filter(state=State.ANSWERED):
         item.publication = publication
         _sync(item, actor)
+
+
+@transaction.atomic
+def reconcile_corrections(user_ids=None):
+    """Repair missing/obsolete projections without changing a live editorial decision.
+
+    Deleting a source makes a request impossible to answer; cancel that request and its tasks.
+    Task rows whose request was deleted (including a publication cascade) are cancelled too.
+    """
+    from work.models import Task
+
+    lock_graph()
+    requests = PublicationCorrectionRequest.objects.filter(state__in=[State.OPEN, State.ANSWERED])
+    if user_ids is not None:
+        requests = requests.filter(Q(assignee_id__in=user_ids) | Q(publication__updated_by_id__in=user_ids))
+    for item in requests.select_related("publication", "assignee", "publication__updated_by"):
+        if publication_source(item.publication) is None:
+            item.state, item.closed_at = State.CANCELLED, timezone.now()
+            item.save()
+            _record(item, None, "CANCELLED", gettext("The publication source no longer exists."))
+        recipient = item.assignee if item.state == State.OPEN else item.publication.updated_by
+        # Identity revocation needs an explicit reassignment, not a new implicit executor.
+        if item.state == State.CANCELLED or (recipient and recipient.is_active):
+            _sync(item, None)
+    tasks = Task.objects.filter(source_type=PublicationCorrectionRequest._meta.label_lower).exclude(
+        status__in=["DONE", "CANCELLED"]
+    )
+    if user_ids is not None:
+        tasks = tasks.filter(assignee_id__in=user_ids)
+    tasks = list(tasks)
+    states = {
+        str(pk): state
+        for pk, state in PublicationCorrectionRequest.objects.filter(
+            pk__in=[task.source_object_id for task in tasks]
+        ).values_list("pk", "state")
+    }
+    for task in tasks:
+        key = task.source_key.rpartition(":")[2]
+        state = states.get(task.source_object_id)
+        if (key, state) not in {("correct", State.OPEN), ("confirm", State.ANSWERED)}:
+            close_source_task(source_key=task.source_key, cancelled=state in {None, State.CANCELLED})
 
 
 @transaction.atomic

@@ -22,7 +22,16 @@ from tests.support import releases as release_fixtures
 
 release_actor = release_fixtures.release_actor
 release_reviewer = release_fixtures.release_reviewer
-release_setup = release_fixtures.release_setup
+_unplanned_release_setup = release_fixtures.release_setup
+
+
+@pytest.fixture
+def release_setup(_unplanned_release_setup):
+    from tests.support.planning_helpers import plan_source_execution
+
+    plan_source_execution(_unplanned_release_setup["release"])
+    return _unplanned_release_setup
+
 
 pytestmark = pytest.mark.django_db
 
@@ -300,8 +309,8 @@ def blocked_by_conflict(s):
     release_services.approve_release(actor=s["actor"], release=s["release"])
     other = release_fixtures.conflicting_stage(s)
     ReleaseStage.objects.filter(pk=other.pk).update(state="DEPLOYED")
-    # The release's coordination task would stop the stage at the planning gate before the conflict.
-    with translation.override("en"), patch("work.release_services.reconcile_release_tasks"):
+    # The release is explicitly planned; exercise the conflict without bypassing task projection.
+    with translation.override("en"):
         release_services.schedule_releases()
     stage = ReleaseStage.objects.get(pk=s["stage"].pk)
     assert stage.state == "BLOCKED" and "operational conflict with another release stage" in stage.blocker

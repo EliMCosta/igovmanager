@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.db.models import (
-    Q,
-)
+from django.db import transaction
+from django.db.models import CharField, OuterRef, Prefetch, Q, Subquery, Value
+from django.db.models.fields.json import KT
+from django.db.models.functions import Cast, Replace
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -16,18 +18,20 @@ from django.views.decorators.http import require_POST
 from core.admission import AdmissionLimited, limited_response
 from core.list_filters import PAGE_SIZE, filter_values
 from core.models import (
+    AuditEvent,
     BackgroundJob,
     CapabilityCode,
 )
 from core.permissions import has_action_capability
 from governance.forms import (
     GLPIConnectionForm,
+    StyledModelForm,
 )
 from governance.management_views.common import (
     _error_message,
     global_capabilities_required,
 )
-from integrations.models import ExternalMapping, GLPIConnection, SyncState
+from integrations.models import ExternalMapping, GLPIConnection, GLPIWebhookSubscription, SyncState
 from integrations.services import request_connection_sync, request_mapping_reconciliation, test_connection
 
 
@@ -36,19 +40,27 @@ from integrations.services import request_connection_sync, request_mapping_recon
     CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
 )
 def integration_list(request: HttpRequest) -> HttpResponse:
-    connections = list(GLPIConnection.objects.all())
-    latest_by_connection = {}
-    connection_ids = {str(connection.pk) for connection in connections}
-    if connection_ids:
-        sync_jobs = BackgroundJob.objects.filter(job_type="glpi.sync_connection").order_by("-created_at")
-        for job in sync_jobs.iterator(chunk_size=200):
-            connection_id = str(job.payload.get("connection_id", "")) if isinstance(job.payload, dict) else ""
-            if connection_id in connection_ids and connection_id not in latest_by_connection:
-                latest_by_connection[connection_id] = job
-                if len(latest_by_connection) == len(connection_ids):
-                    break
+    # Select one job id per connection in SQL; never deserialize the entire job history.
+    sync_jobs = (
+        BackgroundJob.objects.filter(job_type="glpi.sync_connection")
+        .annotate(
+            _connection=Replace(KT("payload__connection_id"), Value("-"), Value(""), output_field=CharField())
+        )
+        .filter(_connection=Replace(Cast(OuterRef("pk"), CharField()), Value("-"), Value("")))
+        .order_by("-created_at", "-pk")
+    )
+    connections = list(
+        GLPIConnection.objects.prefetch_related(
+            Prefetch("webhook_subscriptions", queryset=GLPIWebhookSubscription.objects.order_by("item_type"))
+        ).annotate(
+            latest_sync_job_id=Subquery(sync_jobs.values("pk")[:1])
+        )
+    )
+    latest_jobs = BackgroundJob.objects.in_bulk(
+        {row.latest_sync_job_id for row in connections if row.latest_sync_job_id}
+    )
     for connection in connections:
-        connection.latest_job = latest_by_connection.get(str(connection.pk))
+        connection.latest_job = latest_jobs.get(connection.latest_sync_job_id)
     can_view_synced_data = has_action_capability(
         request.user, CapabilityCode.SYNCED_DATA_VIEW, "read", unit_id=""
     )
@@ -117,6 +129,65 @@ def integration_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "cancel_url": reverse("management:integration-list"),
         },
     )
+
+
+class WebhookSubscriptionForm(StyledModelForm):
+    class Meta:
+        model = GLPIWebhookSubscription
+        fields = ["item_type", "enabled"]
+        labels = {
+            "item_type": gettext_lazy("Item type"),
+            "enabled": gettext_lazy("Enabled"),
+        }
+
+    def clean_item_type(self):
+        value = self.cleaned_data["item_type"]
+        if GLPIWebhookSubscription.objects.filter(
+            connection=self.instance.connection, item_type=value
+        ).exists():
+            raise forms.ValidationError(gettext("A subscription already exists for this item type."))
+        return value
+
+
+@global_capabilities_required(CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, action="create")
+def integration_webhook_create(request: HttpRequest, pk) -> HttpResponse:
+    if not has_action_capability(
+        request.user, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, "create", unit_id=""
+    ):
+        raise PermissionDenied
+    context = {
+        "title": gettext("Create webhook subscription"),
+        "cancel_url": reverse("management:integration-list"),
+    }
+    template = "management/form.html"
+    if request.method == "POST":
+        with transaction.atomic():
+            AuditEvent.lock_trail()
+            connection = get_object_or_404(GLPIConnection.objects.select_for_update(), pk=pk)
+            form = WebhookSubscriptionForm(request.POST, instance=GLPIWebhookSubscription(connection=connection))
+            if form.is_valid():
+                item = form.save()
+                AuditEvent.append(
+                    action="GLPI_WEBHOOK_SUBSCRIPTION_CREATED",
+                    actor=request.user,
+                    object_type=item._meta.label_lower,
+                    object_id=str(item.pk),
+                    metadata={"connection": str(connection.pk), "item_type": item.item_type},
+                )
+                context.update(
+                    subscription=item,
+                    webhook_url=reverse(
+                        "integrations:glpi-subscription-webhook", args=[connection.pk, item.pk]
+                    ),
+                )
+                template = "management/integration_webhook_created.html"
+    else:
+        connection = get_object_or_404(GLPIConnection, pk=pk)
+        form = WebhookSubscriptionForm(instance=GLPIWebhookSubscription(connection=connection))
+    context["form"] = form
+    response = render(request, template, context)
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @global_capabilities_required(

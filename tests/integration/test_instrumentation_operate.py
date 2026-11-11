@@ -191,11 +191,14 @@ def test_change_is_observed_from_preparation_through_return_to_its_outcome(relea
 
 
 def test_release_is_observed_through_replanning_and_reopens_after_completion(release_setup):
+    from tests.support.planning_helpers import plan_source_execution
+
     s = release_setup
     actor, release = s["actor"], s["release"]
     confirm_baseline(actor=actor, target=s["target"], version=s["old"], notes="Inventory")
     approve_release(actor=actor, release=release)
     replan_release(actor=actor, release=release, notes="Move the window")
+    plan_source_execution(release)
     approve_release(actor=actor, release=release)
     release_fixtures.callback(release_fixtures.dispatch(start_execution(actor=actor, stage=s["stage"])))
     accept_stage(actor=actor, stage=s["stage"], notes="Accepted")

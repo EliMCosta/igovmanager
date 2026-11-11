@@ -254,6 +254,54 @@ def test_complete_observation_creates_draft_indicator_and_explicit_coverage(rele
     assert rows[0]["quality"] == "INCOMPLETE"
 
 
+@pytest.mark.parametrize("zone", ["America/Sao_Paulo", "Asia/Tokyo"])
+def test_agreement_coverage_uses_local_half_open_windows(release_setup, unit, zone):
+    from datetime import UTC, datetime, time
+    from zoneinfo import ZoneInfo
+
+    from governance.service_management_models import ServiceAgreement
+    from governance.services.service_outcomes import agreement_coverage
+
+    s = release_setup
+    agreement = make_agreement(s, unit)
+    day = timezone.localdate()
+    ServiceAgreement.objects.filter(pk=agreement.pk).update(valid_from=day, valid_until=day)
+    local_start = datetime.combine(day, time.min, tzinfo=ZoneInfo(zone))
+    start = local_start.astimezone(UTC)
+    end = start + timedelta(days=1)
+    with timezone.override(zone):
+        assert agreement_coverage(s["actor"], start - timedelta(days=1), start) == []
+        assert agreement_coverage(s["actor"], end, end + timedelta(days=1)) == []
+        assert agreement_coverage(s["actor"], start, start) == []
+        values = observation_values(s, unit, agreement, availability="100", resolution_minutes=20)
+        values.update(period_start=start, period_end=end, quality="COMPLETE")
+        services.ingest_observation(actor=s["actor"], values=values)
+        [row] = agreement_coverage(s["actor"], start, end)
+        assert row["quality"] == "COMPLETE"
+        assert row["coverage_percent"] == 100
+
+
+def test_agreement_coverage_measures_elapsed_time_across_daylight_saving(release_setup, unit):
+    from datetime import UTC, date, datetime, time
+    from zoneinfo import ZoneInfo
+
+    from governance.service_management_models import ServiceAgreement
+    from governance.services.service_outcomes import agreement_coverage
+
+    s = release_setup
+    agreement = make_agreement(s, unit)
+    day = date(2026, 3, 8)  # New York's 23-hour spring-forward day.
+    ServiceAgreement.objects.filter(pk=agreement.pk).update(valid_from=day, valid_until=day)
+    start = datetime.combine(day, time.min, tzinfo=ZoneInfo("America/New_York")).astimezone(UTC)
+    end = start + timedelta(hours=23)
+    with timezone.override("America/New_York"):
+        values = observation_values(s, unit, agreement, availability="100", resolution_minutes=20)
+        values.update(period_start=start, period_end=start + (end - start) / 2, quality="COMPLETE")
+        services.ingest_observation(actor=s["actor"], values=values)
+        [row] = agreement_coverage(s["actor"], start - timedelta(hours=1), end + timedelta(hours=1))
+        assert row["coverage_percent"] == 50
+
+
 def test_observed_configuration_drift_does_not_replace_expected_state(release_setup, unit):
     s = release_setup
     from governance.services.releases import confirm_baseline
@@ -375,6 +423,84 @@ def test_operational_analysis_referrals_are_deduplicated(release_setup, unit):
     evaluate_rules(record)
     assert OperationalReferral.objects.count() == 1
     assert ServiceImprovement.objects.count() == 1
+
+
+def test_low_priority_source_updates_do_not_trigger_high_priority_rules(release_setup, unit):
+    from integrations.operational_models import OperationalReferral, OperationalRule
+    from integrations.operations import evaluate_rules
+
+    s = release_setup
+    connection = GLPIConnection.objects.create(
+        name="Priority source",
+        base_url="https://glpi.example",
+        version="10",
+        app_token="a",
+        user_token="u",
+        operational_unit=unit,
+        operational_owner=s["actor"],
+    )
+    values = {"type": 1, "name": "Incident", "status": 2, "date": timezone.now().isoformat()}
+    high = import_record(connection, "Ticket", {**values, "id": 1, "priority": 5})
+    low = import_record(connection, "Ticket", {**values, "id": 2, "priority": 1})
+    for record in (high, low):
+        record.service = s["service"].service
+        record.save()
+    OperationalRule.objects.create(
+        title="Priority recurrence",
+        unit=unit,
+        owner=s["actor"],
+        service=high.service,
+        kind="INCIDENT",
+        minimum_priority=4,
+        occurrences=1,
+        enabled=True,
+        expected_result="Investigate",
+    )
+    evaluate_rules(low)
+    assert not OperationalReferral.objects.exists()
+    evaluate_rules(high)
+    assert OperationalReferral.objects.filter(record=high).count() == 1
+
+
+def test_revoked_rule_owner_does_not_block_operational_fact_ingestion(release_setup, unit, user_factory):
+    from integrations.operational_models import OperationalReferral, OperationalRule
+
+    s = release_setup
+    owner = user_factory(role=None)
+    connection = GLPIConnection.objects.create(
+        name="Revoked rule",
+        base_url="https://glpi.example",
+        version="10",
+        app_token="a",
+        user_token="u",
+        operational_unit=unit,
+        operational_owner=s["actor"],
+    )
+    values = {
+        "id": 7,
+        "type": 1,
+        "name": "Incident",
+        "status": 2,
+        "priority": 5,
+        "date": timezone.now().isoformat(),
+    }
+    record = import_record(connection, "Ticket", values)
+    record.service = s["service"].service
+    record.save()
+    OperationalRule.objects.create(
+        title="Stale rule",
+        unit=unit,
+        owner=owner,
+        service=record.service,
+        kind="INCIDENT",
+        occurrences=1,
+        enabled=True,
+        expected_result="Investigate",
+    )
+    record = import_record(connection, "Ticket", {**values, "status": 6})
+    record.refresh_from_db()
+    assert record.status == "6"
+    assert not OperationalReferral.objects.exists()
 
 
 def test_service_measurements_prepare_contract_draft_without_automatic_acceptance(release_setup, unit):

@@ -896,6 +896,9 @@ def _require_operator_or_manager(user, instance):
         raise PermissionDenied(_("Only the process operators or the project manager can do this."))
 
 
+require_operator_or_manager = _require_operator_or_manager
+
+
 def _locked_with_project(instance):
     """``instance`` locked as the engine locks it, its project's row first (graph → project → instance)."""
     lock_graph()
@@ -1875,12 +1878,16 @@ def _call(token, node):
         return _incident(token, Kind.CALL, blocker)
     # The holders of the responsibilities the child declares too, checked for its steps.
     declared = declared_responsibilities(deployment.graph)
+    inherited = declared_responsibilities(instance.deployment.graph)
     try:
-        held = {
-            key: _check_holder(deployment, key, holder, project)
-            for key, holder in instance.responsibilities.items()
-            if project and key in declared
-        }
+        held = _check_responsibilities(
+            {
+                key: instance.responsibilities.get(key) or inherited[key].get("default")
+                for key in declared.keys() & inherited.keys()
+            },
+            deployment,
+            project,
+        )
     except ValidationError as exc:
         return _incident(token, Kind.CALL, exc.messages[0])
     nodes = deployment.graph["nodes"]

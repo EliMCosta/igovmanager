@@ -92,7 +92,7 @@
       <tr>
         <td><a class="record-link" href="{% scope_link %}{% url 'management:process-instance-detail' instance.pk %}{% endscope_link %}">{{ instance.started_at|date:"SHORT_DATETIME_FORMAT" }}</a></td>
         <td>{% include "management/_process_instance_state.html" %}</td>
-        <td>{% if bpms.can_operate %}{{ instance.title|default:"—" }}{% else %}{{ instance.business_key|default:"—" }}{% endif %}</td>
+        <td>{% if bpms.can_operate %}{{ instance.title|default:"—" }}{% else %}—{% endif %}</td>
         <td>{{ instance.started_by|person_label|default:"—" }}</td>
         <td>{{ instance.current_elements|join:", "|default:"—" }}</td>
       </tr>

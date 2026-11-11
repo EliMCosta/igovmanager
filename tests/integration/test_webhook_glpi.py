@@ -59,6 +59,92 @@ def test_webhook_requires_signature_and_is_idempotent(client, connection):
 
 
 @pytest.mark.django_db
+def test_management_provisions_bound_webhooks_without_reexposing_secrets(client, connection, user_factory):
+    from core.models import AccessRole, Capability
+    from integrations.models import GLPIWebhookSubscription
+
+    role = AccessRole.objects.create(code="WEBHOOK_SETUP", name="Webhook setup")
+    role.capabilities.set(
+        Capability.objects.filter(code__in=["settings.integrations.read", "settings.integrations.create"])
+    )
+    manager = user_factory(role=role)
+    client.force_login(manager)
+    url = reverse("management:integration-webhook-create", args=[connection.pk])
+    response = client.post(url, {"item_type": "Computer", "enabled": "on"})
+    assert response.status_code == 200, response.content
+    subscription = GLPIWebhookSubscription.objects.get(connection=connection, item_type="Computer")
+    assert subscription.secret in response.content.decode()
+    assert "no-store" in response["Cache-Control"]
+    page = client.get(reverse("management:integration-list"))
+    assert page.status_code == 200
+    assert subscription.secret not in page.content.decode()
+    assert "?itemtype=" not in page.content.decode()
+    assert (
+        reverse("integrations:glpi-subscription-webhook", args=[connection.pk, subscription.pk])
+        in page.content.decode()
+    )
+    assert subscription.secret not in client.get(url).content.decode()
+    client.post(url, {"item_type": "Computer", "enabled": "on"})
+    assert GLPIWebhookSubscription.objects.filter(connection=connection, item_type="Computer").count() == 1
+    role.capabilities.set(Capability.objects.filter(code="settings.integrations.read"))
+    assert client.post(url, {"item_type": "Ticket", "enabled": "on"}).status_code == 403
+
+
+@pytest.mark.django_db
+def test_webhook_provisioning_preserves_scope_orders_items_and_skips_audit_lock_on_get(
+    client, connection, unit, user_factory
+):
+    from core.models import AccessRole, AuditEvent, Capability
+    from integrations.models import GLPIWebhookSubscription
+
+    role = AccessRole.objects.create(code="WEBHOOK_SCOPE_TEST", name="Webhook scope test")
+    role.capabilities.set(
+        Capability.objects.filter(
+            code__in=["settings.integrations.read", "settings.integrations.create", "portfolio.services.read"]
+        )
+    )
+    manager = user_factory(role=role)
+    client.force_login(manager)
+
+    empty_list = client.get(reverse("management:integration-list")).content.decode()
+    assert '<ul class="text-sm mt-2">' not in empty_list
+
+    create_url = (
+        f"{reverse('management:integration-webhook-create', args=[connection.pk])}?scope_unit={unit.pk}"
+    )
+    with patch.object(AuditEvent, "lock_trail", wraps=AuditEvent.lock_trail) as lock_trail:
+        assert client.get(create_url).status_code == 200
+        lock_trail.assert_not_called()
+        created = client.post(create_url, {"item_type": "Ticket", "enabled": "on"})
+        assert created.status_code == 200
+        assert lock_trail.called
+
+    assert f"scope_unit={unit.pk}" in created.content.decode()
+
+    GLPIWebhookSubscription.objects.create(connection=connection, item_type="Computer")
+    populated_list = client.get(reverse("management:integration-list")).content.decode()
+    assert '<ul class="text-sm mt-2">' in populated_list
+    assert populated_list.index("<li>Computer ·") < populated_list.index("<li>Ticket ·")
+
+
+@pytest.mark.django_db
+def test_integration_summary_selects_only_the_latest_matching_job(client, connection, user_factory):
+    from core.models import Role
+
+    BackgroundJob.enqueue(
+        "glpi.sync_connection", {"connection_id": str(connection.pk)}, unique_key="old-summary"
+    )
+    latest, _ = BackgroundJob.enqueue(
+        "glpi.sync_connection", {"connection_id": str(connection.pk)}, unique_key="new-summary"
+    )
+    BackgroundJob.enqueue("glpi.sync_connection", {"connection_id": "unrelated"}, unique_key="other-summary")
+    client.force_login(user_factory(role=Role.ADMIN))
+    page = client.get(reverse("management:integration-list"))
+    assert page.status_code == 200
+    assert page.context["connections"][0].latest_job.pk == latest.pk
+
+
+@pytest.mark.django_db
 def test_webhook_rejects_non_ascii_signature_without_creating_event(client, connection):
     response = client.post(
         reverse("integrations:glpi-webhook", args=[connection.pk]),

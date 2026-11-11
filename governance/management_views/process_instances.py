@@ -254,7 +254,9 @@ def execution_context(user, process):
 @navigation_read_required("processes")
 def instance_list(request: HttpRequest) -> HttpResponse:
     visible = _instances(request.user)
-    processes = ITProcess.objects.filter(pk__in=visible.values("process_id")).order_by("code")
+    processes = list(ITProcess.objects.filter(pk__in=visible.values("process_id")).order_by("code"))
+    with unit_tree_scope(), read_capability_snapshot(request.user):  # the user's grants are read once
+        operated = {row.pk for row in processes if engine.can_start_manually(request.user, row)}
     tests = [("real", gettext("Real runs")), ("test", gettext("Test runs"))]
     incidents = [("open", gettext("With open incidents"))]
     # A process reader lists the runs of projects they don't see: only the projects they see are offered.
@@ -288,7 +290,7 @@ def instance_list(request: HttpRequest) -> HttpResponse:
     ]
     queryset = visible
     if values["q"]:
-        queryset = queryset.filter(business_key__icontains=values["q"])
+        queryset = queryset.filter(process_id__in=operated, business_key__icontains=values["q"])
     if filter_values(request.GET, "process", allowed=[str(p.pk) for p in processes]):
         queryset = queryset.filter(
             process_id__in=filter_values(request.GET, "process", allowed=[str(p.pk) for p in processes])
@@ -310,12 +312,6 @@ def instance_list(request: HttpRequest) -> HttpResponse:
     if values["incident"] == "open":
         queryset = queryset.filter(incidents__state=ProcessIncident.State.OPEN).distinct()
     page = _page(request, listed(queryset))
-    with unit_tree_scope(), read_capability_snapshot(request.user):  # the user's grants are read once
-        operated = {
-            row.pk
-            for row in {instance.process for instance in page}
-            if engine.can_start_manually(request.user, row)
-        }
     for instance in page:
         instance.operated = instance.process_id in operated  # its title names a record: for its operators
     return render(
@@ -323,7 +319,7 @@ def instance_list(request: HttpRequest) -> HttpResponse:
         "management/process_instance_list.html",
         {
             "page": page,
-            "titles": bool(operated),  # the operators of a listed instance read its title
+            "titles": any(instance.operated for instance in page),  # operators read the instance title
             "can_read_catalog": True,
             "reference_tab": "instances",
             "can_manage_connectors": can_manage_connectors(request.user),
@@ -569,15 +565,44 @@ class StartForm(FieldlessErrorsMixin, forms.Form):
         ),
     )
     deployment = forms.UUIDField(required=False, widget=forms.HiddenInput)
+    target_date = forms.DateField(
+        label=gettext_lazy("Target date"),
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date", "class": "ui-input"}),
+    )
 
-    def __init__(self, *args, fields=(), test_only=False, **kwargs):
+    def __init__(self, *args, fields=(), test_only=False, deployment=None, actor=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["test"].required = test_only  # only a test run can start
+        if not (deployment and engine._is_list_of_steps(deployment.graph)):
+            self.fields.pop("target_date", None)
         self.form_fields = add_custom_value_fields(self, fields, None)
+        self.responsibility_keys = []
+        if deployment and engine.declared_responsibilities(deployment.graph):
+            from governance.bpm_views import execution_choices
+
+            offered = execution_choices(actor, deployment.process)
+            pool_choices = [(f"user:{pk}", label) for pk, label in offered["users"]]
+            pool_choices += [(f"role:{pk}", label) for pk, label in offered["task_roles"]]
+            pool_choices += [(f"capability:{code}", label) for code, label in offered["capabilities"]]
+            for key, item in engine.declared_responsibilities(deployment.graph).items():
+                field = f"responsibility_{key}"
+                self.responsibility_keys.append((key, field))
+                empty = ("", gettext("Use default pool")) if item.get("default") else ("", "—")
+                self.fields[field] = forms.ChoiceField(
+                    label=item["name"],
+                    choices=[empty, *pool_choices],
+                    required=not item.get("default"),
+                    widget=forms.Select(attrs={"class": "ui-select"}),
+                )
 
     def clean(self):
         cleaned = super().clean()
+        cleaned.setdefault("target_date", None)
         cleaned["variables"] = pop_custom_values(cleaned, self.form_fields)
+        cleaned["responsibilities"] = {
+            key: cleaned.pop(field) for key, field in self.responsibility_keys if cleaned.get(field)
+        }
         return cleaned
 
 
@@ -662,6 +687,8 @@ def instance_start(request: HttpRequest, pk) -> HttpResponse:
         initial={"test": is_test, "deployment": deployment.pk},
         fields=template.task_fields.filter(active=True) if template else (),
         test_only=live is None,
+        deployment=deployment,
+        actor=request.user,
     )
     if form.is_valid():
         try:
@@ -672,6 +699,8 @@ def instance_start(request: HttpRequest, pk) -> HttpResponse:
                 variables=form.cleaned_data["variables"],
                 business_key=form.cleaned_data["business_key"],
                 is_test=is_test,
+                responsibilities=form.cleaned_data["responsibilities"],
+                target_date=form.cleaned_data["target_date"],
                 expected_deployment_id=form.cleaned_data["deployment"],
             )
         except ValidationError as exc:  # such as a field named like a reserved variable, added since approval

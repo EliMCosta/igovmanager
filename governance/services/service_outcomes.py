@@ -1,7 +1,7 @@
 """Read projections of outcomes and existing improvement workflows."""
 
 from collections import defaultdict
-from datetime import datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 
 from django.db.models import Count, F, Q
 from django.urls import reverse
@@ -141,9 +141,14 @@ def improvement_queue(actor, service=None):
 
 
 def agreement_coverage(actor, period_start, period_end):
+    if period_end <= period_start:
+        return []
+    # Agreements use inclusive local dates; observations/report windows use [start, end).
+    first_day = timezone.localdate(period_start)
+    last_day = timezone.localdate(period_end - timedelta(microseconds=1))
     agreements = list(
         visible(actor, ServiceAgreement).filter(
-            approved_at__isnull=False, valid_from__lte=period_end.date(), valid_until__gte=period_start.date()
+            approved_at__isnull=False, valid_from__lte=last_day, valid_until__gte=first_day
         )
     )
     # One query for the observations of every agreement; each is clipped to its window below.
@@ -156,11 +161,15 @@ def agreement_coverage(actor, period_start, period_end):
         by_agreement[observation.agreement_id].append(observation)
     rows = []
     for agreement in agreements:
-        start = max(period_start, timezone.make_aware(datetime.combine(agreement.valid_from, time.min)))
+        start = max(
+            period_start, timezone.make_aware(datetime.combine(agreement.valid_from, time.min))
+        ).astimezone(UTC)
         end = min(
             period_end,
             timezone.make_aware(datetime.combine(agreement.valid_until + timedelta(days=1), time.min)),
-        )
+        ).astimezone(UTC)
+        if end <= start:
+            continue
         observations = [
             item for item in by_agreement[agreement.pk] if item.period_start < end and item.period_end > start
         ]

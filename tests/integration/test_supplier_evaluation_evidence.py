@@ -225,7 +225,8 @@ def test_evaluator_without_contract_access_sees_the_period_evidence_but_no_contr
     assert evidence["deductions"] == Decimal("500.00")
     assert (evidence["obligations_compliant"], evidence["obligations_total"]) == (1, 2)
     assert evidence["reviews"] == []
-    assert "Guarantee" in page.text
+    assert evidence["noncompliant_obligations"] == []
+    assert "Guarantee" not in page.text
     assert "Deductions applied" in page.text
     assert "77/2026" not in page.text
     assert str(evaluation.supplier.contracts.get().pk) not in page.text
@@ -754,10 +755,9 @@ def test_aggregates_without_contract_access_stay_in_the_evaluation_unit_subtree(
     ]
     assert evidence["aggregates_only"] is True
     assert evidence["deductions"] == 0
-    assert sorted(item.title for item in evidence["noncompliant_obligations"]) == [
-        "Guarantee of SUB",
-        f"Guarantee of {unit.code}",
-    ]
+    assert evidence["obligations_total"] == 2
+    assert evidence["obligations_compliant"] == 0
+    assert evidence["noncompliant_obligations"] == []
 
 
 def test_approval_does_not_recheck_that_the_evaluator_is_active(unit, user_factory):

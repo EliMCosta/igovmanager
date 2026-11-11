@@ -23,6 +23,7 @@ from governance.forms import (
     SupplierForm,
     TopologyEdgeForm,
 )
+from governance.management_views.integrations import WebhookSubscriptionForm
 from governance.templatetags.igovmanager import form_field_classes
 
 pytestmark = pytest.mark.locale("pt-br")
@@ -67,6 +68,10 @@ def test_management_forms_use_portuguese_labels() -> None:
         GLPIConnectionForm: {
             "base_url": "Endereço-base do GLPI",
             "direction": "Direção da sincronização",
+        },
+        WebhookSubscriptionForm: {
+            "item_type": "Tipo de item",
+            "enabled": "Ativo",
         },
         ContractPerformanceReviewForm: {"summary": "Análise do acompanhamento"},
     }

@@ -114,6 +114,44 @@ def test_search_finds_grc_records_by_code(client, catalog_factory, user_factory,
     assert client.get(url, {"q": "CAMP"}).json()["results"] == []
 
 
+def test_search_finds_processes_and_architecture_without_cross_unit_disclosure(
+    client, unit, other_unit, user_factory
+):
+    from governance.models import ITProcess, ReferenceValue
+    from tests.support.architecture import element
+
+    architect = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    category = ReferenceValue.objects.get_or_create(
+        kind="PROCESS_CATEGORY", code="SEARCH", defaults={"label": "Search"}
+    )[0]
+    mine = ITProcess.objects.create(
+        code="SEARCH-P",
+        name="Searchable process",
+        unit=unit,
+        owner=architect,
+        next_review=timezone.localdate(),
+        category=category,
+    )
+    foreign = ITProcess.objects.create(
+        code="SEARCH-X",
+        name="Searchable private process",
+        unit=other_unit,
+        owner=architect,
+        next_review=timezone.localdate(),
+        category=category,
+    )
+    item = element(architect, unit, "SEARCH-E", title="Case handling blueprint")
+    client.force_login(architect)
+    results = client.get(reverse("management:global-search"), {"q": "SEARCH"}).json()["results"]
+    by_url = {row["url"]: row["label"] for row in results}
+    urls = set(by_url)
+    assert reverse("management:process-detail", args=[mine.pk]) in urls
+    architecture_url = reverse("management:architecture-detail", args=["elements", item.pk])
+    assert by_url.get(architecture_url) == "SEARCH-E — Case handling blueprint"
+    assert reverse("management:process-detail", args=[foreign.pk]) not in urls
+    assert all(client.get(url).status_code == 200 for url in urls)
+
+
 def test_search_requires_sign_in(client):
     response = client.get(reverse("management:global-search"), {"q": "firewall"})
     assert response.status_code in {302, 401, 403}
@@ -148,7 +186,7 @@ def test_search_reaches_a_readable_grc_report_behind_unreadable_matches(client, 
             created_by=owner,
         )
 
-    drafts = [report(days, "DRAFT") for days in range(6)]
+    drafts = [report(days, "DRAFT") for days in range(60)]
     validated = report(60, "VALIDATED")
     client.force_login(user_factory(role=Role.AUDITOR))
 
@@ -246,3 +284,41 @@ def test_search_finds_current_and_draft_plans_without_leaking_other_units(
         for row in client.get(reverse("management:global-search"), {"q": "SEARCH"}).json()["results"]
         if row["section"] == "IT planning"
     ]
+
+
+def test_search_finds_change_assessments_by_external_reference(client, unit, other_unit, user_factory):
+    from governance.models import ChangeAssessment, ReferenceValue
+
+    architect = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    change_type = ReferenceValue.objects.get_or_create(
+        kind="CHANGE_TYPE", code="NORMAL", defaults={"label": "Normal"}
+    )[0]
+    now = timezone.now()
+    mine = ChangeAssessment.objects.create(
+        external_reference="CHG-2026-991",
+        title="Upgrade core router",
+        unit=unit,
+        owner=architect,
+        requester=architect,
+        change_type=change_type,
+        planned_start=now,
+        planned_end=now + timedelta(hours=1),
+        likelihood=1,
+    )
+    foreign = ChangeAssessment.objects.create(
+        external_reference="CHG-2026-992",
+        title="Upgrade foreign router",
+        unit=other_unit,
+        owner=architect,
+        requester=architect,
+        change_type=change_type,
+        planned_start=now,
+        planned_end=now + timedelta(hours=1),
+        likelihood=1,
+    )
+
+    client.force_login(architect)
+    results = client.get(reverse("management:global-search"), {"q": "CHG-2026"}).json()["results"]
+    urls = {row["url"] for row in results}
+    assert reverse("management:change-detail", args=[mine.pk]) in urls
+    assert reverse("management:change-detail", args=[foreign.pk]) not in urls

@@ -319,7 +319,8 @@ def test_instances_follow_process_visibility_and_operator_rights(
 
     client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))
     page = client.get(page_url).content.decode()
-    assert "CASE-9" in page and cancel not in page
+    assert "CASE-9" not in page and cancel not in page
+    assert "CASE-9" not in client.get(reverse("management:process-instance-list"), {"q": "CASE"}).content.decode()
     assert "Only the process owner" in client.post(cancel, {"reason": "No"}, follow=True).content.decode()
     instance.refresh_from_db()
     assert instance.state == "RUNNING"
@@ -342,14 +343,14 @@ def test_instance_data_is_shown_only_to_operators(client, actors, process, user_
 
     client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))
     page = client.get(page_url).content.decode()
-    assert "CASE-9" in page and "Running" in page  # the state and the business key
+    assert "CASE-9" not in page and "Running" in page  # the state, never the reference or data
     assert "The call answered HTTP 502." in page and "BPM.UT-0602" in page  # the incident, where it is
     assert not any(value in page for value in data) and 'id="variables-heading"' not in page
 
     for operator in (owner, manager):  # the process owner, and whoever executes processes in its unit
         client.force_login(operator)
         page = client.get(page_url).content.decode()
-        assert all(value in page for value in data) and 'id="variables-heading"' in page
+        assert "CASE-9" in page and all(value in page for value in data) and 'id="variables-heading"' in page
 
 
 def test_the_instance_list_filters_by_process_state_and_test(client, actors, process):
@@ -669,9 +670,9 @@ def test_instance_titles_and_waited_records_are_shown_to_operators_and_reference
 
     client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))
     pages = [client.get(url).content.decode() for url in urls]
-    assert not any("Purchase request" in page for page in pages)
+    assert not any("Purchase request" in page or str(task.pk) in page for page in pages)
     assert all(
-        "<th>Reference</th>" in page and re.search(rf"<td(?:\s[^>]*)?>{task.pk}</td>", page)
+        "<th>Reference</th>" in page and re.search(r"<td(?:\s[^>]*)?>—</td>", page)
         for page in pages[:2]
     )
     assert f"<h1>{process.name}</h1>" in pages[2] and "Task · Status becomes · Completed</li>" in pages[2]
@@ -1174,3 +1175,61 @@ def test_an_operator_who_cannot_open_a_current_task_reads_its_title_without_a_li
     page = client.get(reverse("management:process-instance-detail", args=[instance.pk])).content.decode()
     assert "<small>Review · CASE-7</small>" in page and task_url not in page
     assert editor_config(page)["links"] == {}
+
+
+def test_start_form_offers_target_date_only_for_steps_and_distinguishes_default_pools(
+    client, actors, process, user_factory
+):
+    from datetime import date
+
+    from governance.services import bpm
+
+    owner = actors[0]
+    adopt(actors, process, gated())  # exclusive gateway: outside the steps profile
+    client.force_login(owner)
+    non_steps_form = client.get(reverse("management:process-instance-start", args=[process.pk])).context["form"]
+    assert "target_date" not in non_steps_form.fields
+
+    steps_process = another(process, "STP")
+    role = AccessRole.objects.create(code="STEP_POOL", name="Step pool")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=["management.tasks.read", "management.tasks.execute"])
+    )
+    from work.models import TaskPoolPolicy
+
+    TaskPoolPolicy.objects.create(
+        unit=steps_process.unit, required_role=role, self_claim_enabled=True, configured_by=owner
+    )
+    revision = bpm.steps_draft(owner, steps_process)
+    revision = bpm.save_steps(
+        owner,
+        revision,
+        steps=[
+            {"code": "Step_1", "name": "Prepare", "performer": "binding:exec", "duration": 2},
+            {"code": "Step_2", "name": "Review", "performer": "binding:rev", "predecessors": ["Step_1"], "duration": 1},
+        ],
+        responsibilities=[
+            {"key": "exec", "name": "Executor", "default": ""},
+            {"key": "rev", "name": "Reviewer", "default": f"role:{role.id}"},
+        ],
+        version=revision.version,
+    )
+    bpm.publish(owner, revision, version=revision.version)
+    start_form = client.get(reverse("management:process-instance-start", args=[steps_process.pk])).context["form"]
+    assert "target_date" in start_form.fields
+    assert start_form.fields["responsibility_exec"].choices[0] == ("", "—")
+    assert start_form.fields["responsibility_rev"].choices[0] == ("", "Use default pool")
+
+    instance = engine.start(
+        owner,
+        steps_process,
+        business_key="STEP-SECRET",
+        responsibilities={"exec": f"user:{owner.pk}"},
+        target_date=date(2027, 5, 20),
+    )
+    detail_url = reverse("management:process-instance-detail", args=[instance.pk])
+    assert "Target date:" in client.get(detail_url).content.decode()
+    client.force_login(user_factory(role=Role.VIEWER, unit=steps_process.unit))
+    viewer_page = client.get(detail_url).content.decode()
+    assert "Target date:" not in viewer_page and "2027-05-20" not in viewer_page
+    assert "STEP-SECRET" not in viewer_page

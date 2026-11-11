@@ -89,7 +89,7 @@ def supplier_period_evidence(evaluation, user) -> dict:
         "deductions": deductions,
         "obligations_total": sum(obligation_counts.values()),
         "obligations_compliant": obligation_counts[ObligationStatus.COMPLIANT],
-        "noncompliant_obligations": list(
-            obligations.filter(status=ObligationStatus.NONCOMPLIANT).select_related("contract")[:10]
-        ),
+        "noncompliant_obligations": []
+        if aggregates_only
+        else list(obligations.filter(status=ObligationStatus.NONCOMPLIANT).select_related("contract")[:10]),
     }

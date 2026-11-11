@@ -129,6 +129,12 @@ def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, in
     # Load the organization profile once, and build every row in its language: the stored title,
     # source status and labels then stay the same whichever reader's request runs the sync.
     with organization_locale():
+        from governance.services.publication_corrections import reconcile_corrections
+
+        # Targeted source services perform their own synchronous correction hand-off with
+        # the real actor. A periodic full repair must not steal that audit attribution.
+        if user_ids is None:
+            reconcile_corrections()
         return _reconcile_responsibilities(user_ids)
 
 

@@ -220,3 +220,42 @@ def test_publish_refuses_a_model_saved_since_it_was_read(actors, process):
     with pytest.raises(ValidationError, match="Reload the model before this decision."):
         bpm.publish(owner, revision, version=read)
     assert m.ProcessModelRevision.objects.get(pk=revision.pk).state == "DRAFT"
+
+
+def test_owner_publication_cannot_skip_full_cycle_implementation(actors, process):
+    owner, _ = actors
+    cycle = start(owner, planned(process))
+    revision = cycle.revisions.get(purpose="TO_BE")
+    revision = bpm.save_steps(
+        owner,
+        revision,
+        steps=[step("", "Receive")],
+        responsibilities=[],
+        version=revision.version,
+        convert=True,
+    )
+    with pytest.raises(ValidationError, match="required implementation item"):
+        bpm.publish(owner, revision, version=revision.version)
+    revision.refresh_from_db()
+    assert revision.state == "DRAFT" and not m.ProcessDeployment.objects.filter(revision=revision).exists()
+
+
+def test_owner_publication_checks_task_pools_before_deploying(actors, process):
+    from core.models import AccessRole, Capability
+
+    owner, _ = actors
+    role = AccessRole.objects.create(code="PROCESS_POOL", name="Process pool")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=["management.tasks.read", "management.tasks.execute"])
+    )
+    revision = saved(owner, bpm.steps_draft(owner, process), step("", "Review", performer=f"role:{role.id}"))
+    with pytest.raises(ValidationError, match="Open the task pool"):
+        bpm.publish(owner, revision, version=revision.version)
+    revision.refresh_from_db()
+    assert revision.state == "DRAFT" and not m.ProcessDeployment.objects.filter(revision=revision).exists()
+    from work.models import TaskPoolPolicy
+
+    TaskPoolPolicy.objects.create(
+        unit=process.unit, required_role=role, self_claim_enabled=True, configured_by=owner
+    )
+    assert bpm.publish(owner, revision, version=revision.version).state == "APPROVED"

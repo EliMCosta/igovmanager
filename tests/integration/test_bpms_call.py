@@ -128,6 +128,30 @@ def test_a_call_without_parameters_or_result_shares_no_variables(actors, process
     assert (parent.state, parent.variables) == ("COMPLETED", {"amount": 5})
 
 
+def test_standalone_calls_inherit_shared_responsibility_holders(actors, process, callee):
+    binding = '<bpmn:extensionElements><govtic:responsibility key="handler" name="Handler" /></bpmn:extensionElements>'
+    adopt(
+        actors,
+        callee,
+        xml(
+            binding,
+            chain(
+                ("startEvent", "SE-0911"),
+                ("userTask", "UT-0912", {"govtic__performer": "binding:handler"}),
+                ("endEvent", "EE-0914"),
+            ),
+        ),
+    )
+    adopt(actors, process, xml(binding, chain(("startEvent", "SE-0901"), CALL, ("endEvent", "EE-0903"))))
+    parent = begin(actors[0], process, responsibilities={"handler": f"user:{actors[1].pk}"})
+    child = callee.instances.get()
+    assert child.responsibilities == parent.responsibilities
+    token = child.tokens.get(element_id="UT-0912")
+    task = Task.objects.get(source_type="governance.processtoken", source_object_id=str(token.pk))
+    assert task.assignee_id == actors[1].pk
+    assert not parent.incidents.exists() and not child.incidents.exists()
+
+
 @pytest.mark.parametrize(
     ("pairs", "kind", "message"),
     [

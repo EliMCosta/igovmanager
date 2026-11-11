@@ -1,0 +1,16 @@
+{% extends "management/base.html" %}
+{% load i18n igovmanager %}
+{% block title %}{% translate "Webhook subscription created" %}{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>{% translate "Webhook subscription created" %}</h1>
+  <p>{% translate "Copy this secret now. It will not be shown again. Store it securely in the webhook sender." %}</p>
+  <dl>
+    <dt>{% translate "Item type" %}</dt><dd>{{ subscription.item_type }}</dd>
+    <dt>{% translate "Webhook URL" %}</dt><dd><code>{{ webhook_url }}</code></dd>
+    <dt>{% translate "Secret" %}</dt><dd><code>{{ subscription.secret }}</code></dd>
+  </dl>
+  <p>{% translate "Send X-GLPI-Timestamp and X-GLPI-Signature (HMAC-SHA256 of the raw JSON body followed by the timestamp). Do not add itemtype in the query string." %}</p>
+  <a class="ui-button ui-button-primary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}">{% translate "Back to integrations" %}</a>
+</section>
+{% endblock %}

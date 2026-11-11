@@ -6,10 +6,10 @@ from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import decorators, response, serializers, viewsets
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.permissions import IsAuthenticated
 
-from core.models import CapabilityCode
-from core.permissions import has_action_capability
+from core.api import navigation_read
 from core.semver_api import SemVerSerializerMixin
 from governance import grc_views
 from governance.api import _request_reviewer_id
@@ -40,17 +40,9 @@ class RiskProgramSerializer(StrictSerializer):
 
 
 class RiskProgramViewSet(viewsets.ReadOnlyModelViewSet):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [navigation_read("risk-program")]
     serializer_class = RiskProgramSerializer
-    queryset = RiskManagementProgram.objects.all()
-
-    def get_queryset(self):
-        if not any(
-            has_action_capability(self.request.user, capability, "read", unit_id="")
-            for capability in (CapabilityCode.GOVERNANCE_MANAGE, CapabilityCode.COMPLIANCE_VIEW)
-        ):
-            return self.queryset.none()
-        return self.queryset
+    queryset = RiskManagementProgram.objects.order_by("code", "pk")
 
     @decorators.action(detail=True, methods=["get"])
     def risks(self, request, pk=None):
@@ -194,6 +186,15 @@ class GRCReportSerializer(StrictSerializer):
         return attrs
 
 
+class ReportFileNegotiation(DefaultContentNegotiation):
+    """The file action's format selects a download, not a DRF response renderer."""
+
+    def filter_renderers(self, renderers, format):
+        if format in {"PDF", "CSV"}:
+            return renderers
+        return super().filter_renderers(renderers, format)
+
+
 class GRCReportViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     serializer_class = GRCReportSerializer
@@ -202,13 +203,9 @@ class GRCReportViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return GRCReport.objects.none()
-        return GRCReport.objects.filter(
-            pk__in=[
-                r.pk
-                for r in GRCReport.objects.all()
-                if reports.can_report(self.request.user, kind=r.kind, unit_id=r.unit_id)
-            ]
-        )
+        return reports.accessible_reports(
+            self.request.user, read=self.action in {"list", "retrieve", "preview", "file"}
+        ).order_by("-period_end", "-created_at", "pk")
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
@@ -273,7 +270,7 @@ class GRCReportViewSet(viewsets.ModelViewSet):
         return response.Response(self.get_serializer(item).data, status=201)
 
     @extend_schema(parameters=[OpenApiParameter("format", str, description="PDF by default")])
-    @decorators.action(detail=True, methods=["get"])
+    @decorators.action(detail=True, methods=["get"], content_negotiation_class=ReportFileNegotiation)
     def file(self, request, pk=None):
         return grc_views.report_download(
             request._request, self.get_object().pk, request.query_params.get("format", "PDF")
@@ -339,7 +336,7 @@ class GRCReportProfileViewSet(viewsets.ModelViewSet):
                 for p in GRCReportProfile.objects.all()
                 if reports.can_report(self.request.user, kind=p.kind, unit_id=p.unit_id)
             ]
-        )
+        ).order_by("name", "pk")
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)

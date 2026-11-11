@@ -247,14 +247,27 @@ def test_failed_tests_block_conformity_on_submission_and_approval(local_baseline
         url="https://example.org/report",
         uploaded_by=manager,
     )
-    with pytest.raises(ValidationError, match="all tests"):
+    rejection = (
+        "All completed tests must have passed for a compliant result."
+        if result == "FAIL"
+        else "Select Pass or Fail for all tests before submitting."
+    )
+    previous_state = assessment.state
+    with pytest.raises(ValidationError) as refused:
         submit_assessment(assessment, manager)
+    assert rejection in refused.value.messages
+    assessment.refresh_from_db()
+    assert assessment.state == previous_state
     run.result = "PASS"
     run.save()
-    submit_assessment(assessment, manager)
+    assessment = submit_assessment(assessment, manager)
     ControlTestExecution.objects.filter(pk=run.pk).update(result=result)  # Legacy inconsistent submission.
-    with pytest.raises(ValidationError, match="all tests"):
+    previous_state = assessment.state
+    with pytest.raises(ValidationError) as refused:
         approve_assessment(assessment, reviewer)
+    assert rejection in refused.value.messages
+    assessment.refresh_from_db()
+    assert assessment.state == previous_state
     ControlTestExecution.objects.filter(pk=run.pk).update(result="PASS")
     approve_assessment(assessment, reviewer)
     assert effective_control_rows([baseline.program])[0]["result"] == "CONFORMS"

@@ -1281,7 +1281,7 @@ def readiness(cycle, viewer=None, exclude_stage=None, released=False):
     return issues
 
 
-def _closed_pools(cycle, viewer):
+def _closed_pools(cycle, viewer, *, graph=None):
     """The task pools the approved executable version gives tasks to (a role or capability performing a task,
     a call of a task template as its lane says, or a createTask) that no policy opens to self-claim in the
     task unit: nobody could take those tasks. Each links to its pool policy for whoever configures the pools
@@ -1291,8 +1291,13 @@ def _closed_pools(cycle, viewer):
     from work.models import TaskPoolPolicy
     from work.permissions import can_configure_pools
 
-    graph = m.ProcessDeployment.objects.filter(revision_id=cycle.selected_id).values_list("graph", flat=True)
-    graph, pools = graph.first() or {"nodes": {}}, set()
+    if graph is None:
+        graph = (
+            m.ProcessDeployment.objects.filter(revision_id=cycle.selected_id)
+            .values_list("graph", flat=True)
+            .first()
+        )
+    graph, pools = graph or {"nodes": {}}, set()
     for node in graph["nodes"].values():
         if node["task"]:
             performer, unit = node["task"]["performer"], node["task"]["unit"]
@@ -1304,6 +1309,11 @@ def _closed_pools(cycle, viewer):
         else:
             continue
         kind, _sep, reference = (performer or "").partition(":")
+        if kind == "binding":
+            binding = next(
+                (item for item in graph.get("responsibilities", []) if item["key"] == reference), {}
+            )
+            kind, _sep, reference = (binding.get("default") or "").partition(":")
         if kind in {"role", "capability"} and reference:
             pools.add((str(unit or cycle.process.unit_id), kind, reference))
     issues = []
@@ -1814,20 +1824,39 @@ def publish_eligibility(actor, revision) -> list[str]:
     reasons = []
     if actor.pk != process.owner_id or not _may(actor, cycle, "execute"):
         reasons.append(_("Only the process owner publishes a list of steps without review."))
-    if requires_change(process):
+    if cycle_requires_change(cycle):
         reasons.append(_("This process is critical: its versions go through review and a release."))
     if revision.purpose != "TO_BE" or revision.state != "DRAFT" or cycle.state != "DESIGN":
         reasons.append(_("Only a draft TO BE in design can be published."))
     elif not cycle.light:
         waived = waivers(cycle)
-        if any(r.required and r.pk not in waived and not delivery_ready(r) for r in cycle.deliveries.all()):
+        deliveries = list(cycle.deliveries.all())
+        if any(r.required and r.pk not in waived and not delivery_ready(r) for r in deliveries):
             reasons.append(_("Complete or waive the improvement's referrals first."))
-    problems = bpm_steps.steps_from_xml(revision.xml)[2] or [
-        problem["text"]
-        for problem in bpms_compile.problems(
+        if not any(
+            r.required
+            and r.pk not in waived
+            and r.kind in {"task", "project", "change", "stage", "transition", "handover"}
+            for r in deliveries
+        ):
+            reasons.append(
+                _(
+                    "Link at least one required implementation item: task, project, change, release or handover."
+                )
+            )
+    baseline = latest_baseline(process)
+    if (baseline.pk if baseline else None) != cycle.baseline_id:
+        reasons.append(
+            _("The operational baseline changed. Start a follow-up cycle against the current baseline.")
+        )
+    problems = bpm_steps.steps_from_xml(revision.xml)[2]
+    if not problems:
+        graph, found = bpms_compile.compiled(
             revision.xml, unit=cycle.unit, owner=process.owner, process_id=process.pk
         )
-    ]
+        problems = [problem["text"] for problem in found]
+        if not problems:
+            reasons.extend(str(issue) for issue in _closed_pools(cycle, actor, graph=graph))
     return reasons + problems
 
 

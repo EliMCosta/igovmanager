@@ -316,6 +316,7 @@ def bpms_reproject(payload):
         return {"skipped": "processes module disabled"}  # the next day's run catches up
     from governance.services.bpms_engine import reconcile_contexts
     from governance.services.bpms_plan import context_start_alerts, reproject_all
+    from governance.services.bpms_projection import reconcile_instances
 
     # Instances of closed records end first, then the rest is projected and the records' starts are warned of;
     # each part runs whatever happened to the one before, and the job fails (to be retried: every part is
@@ -325,6 +326,7 @@ def bpms_reproject(payload):
         ("reconcile", reconcile_contexts),
         ("reproject", reproject_all),
         ("start_alerts", context_start_alerts),
+        ("monitoring", reconcile_instances),
     ):
         try:
             result[name] = part()

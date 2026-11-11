@@ -789,6 +789,7 @@ def carryover(request: HttpRequest) -> HttpResponse:
             year,
             "carryover",
             rows=rows,
+            readable_contract_ids=readable_contracts(request.user),
             totals=finance.carried_over_totals(rows),
         ),
     )

@@ -123,6 +123,76 @@ ENTRIES = "/api/v1/management/finance/entries/"
 CONTRACT_ENTRIES = "/api/v1/portfolio/contracts/financial-entries/"
 
 
+@pytest.mark.parametrize("resource", ["financial-execution", "payments"])
+def test_direct_entry_operators_can_read_their_ledger_without_budget_management(
+    client, unit, other_unit, user_factory, resource
+):
+    role = AccessRole.objects.create(code="ENTRY_OPERATOR", name="Ledger operator")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in=[f"governance.{resource}.{action}" for action in ("read", "create", "update")]
+        )
+    )
+    operator = user_factory(role=role, unit=unit)
+    _, _, entry = _theirs(unit)
+    other_appropriation = m.BudgetAppropriation.objects.create(
+        fiscal_year=YEAR, unit=other_unit, code="OTHER-READ", name="IT", initial_amount=Decimal("1000")
+    )
+    other_entry = m.FinancialEntry.objects.create(
+        supplier=entry.supplier,
+        appropriation=other_appropriation,
+        description="Foreign entry",
+        entry_type="COMMITMENT",
+        amount=Decimal("100"),
+        reference="NE-OTHER-READ",
+        occurred_on=timezone.localdate(),
+        fiscal_year=YEAR,
+        budget_exception_reason="Explicit isolated test exception.",
+    )
+    client.force_login(operator)
+    response = client.get(ENTRIES)
+    assert response.status_code == 200, response.content
+    assert [row["id"] for row in response.json()["results"]] == [str(entry.pk)]
+    assert client.get(f"{ENTRIES}{entry.pk}/").status_code == 200
+    assert client.get(f"{ENTRIES}{other_entry.pk}/").status_code == 404
+    assert client.get("/api/v1/management/finance/appropriations/").status_code == 403
+
+
+def test_direct_entry_authorizes_the_appropriation_derived_from_its_budget_item(
+    client, unit, user_factory, planning_case
+):
+    from tests.support.financial_permissions import grant_financial_operator
+
+    *_, revision, _ = planning_case
+    item = revision.planningbudgetitems.get()
+    appropriation = m.BudgetAppropriation.objects.create(
+        fiscal_year=item.fiscal_year, unit=unit, code="DERIVED", name="IT", initial_amount=Decimal("10000")
+    )
+    type(item).objects.filter(pk=item.pk).update(appropriation=appropriation)
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    operator = user_factory(role=None)
+    grant_financial_operator(operator, unit)
+    supplier = m.Supplier.objects.create(legal_name="Direct supplier")
+    client.force_login(operator)
+    response = _post(
+        client,
+        ENTRIES,
+        {
+            "supplier": str(supplier.pk),
+            "budget_item": str(item.pk),
+            "description": "Direct cost",
+            "entry_type": "COMMITMENT",
+            "reference": "DERIVED-ENTRY",
+            "amount": "10",
+            "occurred_on": date(item.fiscal_year, 1, 1).isoformat(),
+            "fiscal_year": item.fiscal_year,
+        },
+    )
+    assert response.status_code == 201, response.content
+    assert response.json()["appropriation"] == str(appropriation.pk)
+
+
 def _post(client, url, payload):
     return client.post(url, payload, content_type="application/json")
 

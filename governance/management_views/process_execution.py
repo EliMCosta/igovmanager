@@ -103,6 +103,16 @@ def _activity_names(found) -> dict[str, str]:
     return {node: row["name"] for node, row in found["nodes"].items()}
 
 
+def _operates_executable(user, key: str) -> bool:
+    if not key.startswith(monitoring.EXECUTABLE):
+        return True
+    from governance.models import ITProcess
+    from governance.services import bpms_engine
+
+    process = ITProcess.objects.filter(pk=key.removeprefix(monitoring.EXECUTABLE)).first()
+    return bool(process and bpms_engine.can_start_manually(user, process))
+
+
 def _catalog_access(request):
     return {"can_read_catalog": can_read_navigation(request.user, "processes")}
 
@@ -622,8 +632,13 @@ def execution_list_data(request, key) -> dict:
         queryset, request.GET, "attention", "", filter_attention, allowed=("divergent", "rework", "overdue")
     )
     filters["attention"] = request.GET.get("attention", "")
+    operates = _operates_executable(request.user, key)
     if q := request.GET.get("q", "").strip():
-        queryset, filters["q"] = queryset.filter(subject_label__icontains=q), q
+        filters["q"] = q
+        if operates:
+            queryset = queryset.filter(subject_label__icontains=q)
+        elif q.lower() not in found["entry"]["code"].lower():
+            queryset = queryset.none()
     measure = request.GET.get("measure", "")
     drill = None
     if measure in OperationalMeasure.values:
@@ -640,10 +655,11 @@ def execution_list_data(request, key) -> dict:
         "measure": measure,
         "drill": drill,
         "names": names,
+        "mask_code": "" if operates else found["entry"]["code"],
     }
 
 
-def with_current_activity(executions, names):
+def with_current_activity(executions, names, *, mask_code: str = ""):
     """``executions`` (a page of them), each with ``current``: the name of the activity it is in now."""
     active = dict(
         ProcessExecution.objects.filter(pk__in=[execution.pk for execution in executions])
@@ -652,6 +668,8 @@ def with_current_activity(executions, names):
     )
     for execution in executions:
         execution.current = names.get(active.get(execution.pk, ""), "")
+        if mask_code:
+            execution.subject_label = bpms_projection.anonymous_label(mask_code, execution.started_at)
     return executions
 
 
@@ -666,7 +684,7 @@ def execution_list(request: HttpRequest, key: str) -> HttpResponse:
     )
     measure, entry = data["measure"], data["entry"]
     page = _page(request, data["executions"])
-    with_current_activity(page, data["names"])
+    with_current_activity(page, data["names"], mask_code=data["mask_code"])
     controls = [
         search_filter("q", gettext("Record"), filters.get("q", "")),
         choice_filter("state", gettext("Status"), filters.get("state", ""), ExecutionState.choices),
@@ -782,6 +800,13 @@ def execution_detail_data(request, pk) -> dict:
     found = monitoring.source(execution.process_key)
     if found is None:
         raise Http404
+    if not _operates_executable(request.user, execution.process_key):
+        code = found["entry"]["code"]
+        execution.subject_label = bpms_projection.anonymous_label(code, execution.started_at)
+        if execution.predecessor:
+            execution.predecessor.subject_label = bpms_projection.anonymous_label(
+                code, execution.predecessor.started_at
+            )
     # Names of the version it ran, then of the current one.
     names = {
         **{row["id"]: row["name"] for row in execution.definition.activities},

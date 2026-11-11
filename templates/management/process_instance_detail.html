@@ -10,7 +10,7 @@
     <div class="detail-header-meta">
       {% include "management/_process_instance_state.html" %}
       <span>{% translate "Version" %} {{ instance.deployment.revision.semver|record_code }}</span>
-      {% if instance.business_key %}<span>{% translate "Reference" %}: {{ instance.business_key }}</span>{% endif %}
+      {% if can_operate and instance.business_key %}<span>{% translate "Reference" %}: {{ instance.business_key }}</span>{% endif %}
       <span>{% translate "Started" %} {{ instance.started_at|date:"SHORT_DATETIME_FORMAT" }}{% if instance.started_by %} · {{ instance.started_by|person_label }}{% endif %}</span>
       {% if instance.ended_at %}<span>{% translate "Ended" %} {{ instance.ended_at|date:"SHORT_DATETIME_FORMAT" }}</span>{% endif %}
       {% if subject_url %}<a href="{% scope_link %}{{ subject_url }}{% endscope_link %}">{% translate "Open source record" %}</a>{% endif %}
@@ -115,7 +115,7 @@
 {% if schedule is not None %}
 <section class="panel mb-4" aria-labelledby="schedule-heading">
   <h2 id="schedule-heading">{% translate "Planned steps" %}</h2>
-  <p>{% translate "Projected end" %}: {{ instance.projected_end|date:"SHORT_DATE_FORMAT"|default:"—" }}{% if instance.schedule_status %} · {{ instance.get_schedule_status_display }}{% endif %}{% if instance.target_date %} · {% translate "Target date" %}: {{ instance.target_date|date:"SHORT_DATE_FORMAT" }}{% endif %}{% if instance.baseline_end %} · {% translate "Baseline end" %}: {{ instance.baseline_end|date:"SHORT_DATE_FORMAT" }}{% endif %}</p>
+  <p>{% translate "Projected end" %}: {{ instance.projected_end|date:"SHORT_DATE_FORMAT"|default:"—" }}{% if instance.schedule_status %} · {{ instance.get_schedule_status_display }}{% endif %}{% if can_read_data and instance.target_date %} · {% translate "Target date" %}: {{ instance.target_date|date:"SHORT_DATE_FORMAT" }}{% endif %}{% if instance.baseline_end %} · {% translate "Baseline end" %}: {{ instance.baseline_end|date:"SHORT_DATE_FORMAT" }}{% endif %}</p>
   <div data-scroll-region class="ui-table-scroll"><table class="ui-table" aria-labelledby="schedule-heading">
     <thead><tr><th>{% translate "Element" %}</th><th>{% translate "Planned start" %}</th><th>{% translate "Planned end" %}</th><th>{% translate "Status" %}</th></tr></thead>
     <tbody>

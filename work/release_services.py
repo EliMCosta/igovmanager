@@ -73,30 +73,40 @@ register_adapter(ReleaseTaskAdapter())
 
 
 @transaction.atomic
+def reconcile_release_task(release):
+    from work.services import close_source_task, upsert_source_task
+
+    if release.state in {"COMPLETED", "CANCELLED"}:
+        close_source_task(
+            source_key=f"release:{release.pk}:coordinate", cancelled=release.state == "CANCELLED"
+        )
+        return
+    next_stage = release.stages.exclude(state__in=["ACCEPTED", "ROLLED_BACK"]).order_by("position").first()
+    return upsert_source_task(
+        SourceTaskSpec(
+            source_type="release",
+            source_object_id=str(release.pk),
+            responsibility_key="coordinate",
+            title=format_lazy(gettext_lazy("Coordinate release: {value0}"), value0=f"{release.code}"),
+            unit_id=str(release.unit_id),
+            assignee_id=release.owner_id,
+            description=next_stage.blocker or str(next_stage) if next_stage else release.title,
+            domain="releases",
+            source_url=reverse("management:release-detail", kwargs={"pk": release.pk}),
+            due_date=timezone.localdate(next_stage.planned_start) if next_stage else None,
+            snapshot={"release": str(release.pk)},
+        )
+    )
+
+
+@transaction.atomic
 def reconcile_release_tasks():
     from work.models import Task
-    from work.services import _task_activity, upsert_source_task
+    from work.services import _task_activity
 
     open_releases = Release.objects.exclude(state__in=["COMPLETED", "CANCELLED"])
     for release in open_releases:
-        next_stage = (
-            release.stages.exclude(state__in=["ACCEPTED", "ROLLED_BACK"]).order_by("position").first()
-        )
-        upsert_source_task(
-            SourceTaskSpec(
-                source_type="release",
-                source_object_id=str(release.pk),
-                responsibility_key="coordinate",
-                title=format_lazy(gettext_lazy("Coordinate release: {value0}"), value0=f"{release.code}"),
-                unit_id=str(release.unit_id),
-                assignee_id=release.owner_id,
-                description=next_stage.blocker or str(next_stage) if next_stage else release.title,
-                domain="releases",
-                source_url=reverse("management:release-detail", kwargs={"pk": release.pk}),
-                due_date=timezone.localdate(next_stage.planned_start) if next_stage else None,
-                snapshot={"release": str(release.pk)},
-            )
-        )
+        reconcile_release_task(release)
     active_ids = {str(pk) for pk in open_releases.values_list("pk", flat=True)}
     for task in Task.objects.filter(source_type="release").exclude(status__in=["DONE", "CANCELLED"]):
         if task.source_object_id not in active_ids:
