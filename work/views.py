@@ -327,6 +327,7 @@ def project_list(request: HttpRequest) -> HttpResponse:
                         "status",
                         "due_date",
                         "estimated_hours",
+                        "percent_complete",
                     ),
                 ),
                 "memberships",

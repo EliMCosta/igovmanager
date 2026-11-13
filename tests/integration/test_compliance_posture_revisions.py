@@ -122,7 +122,6 @@ def test_newest_approval_wins_even_when_its_campaign_ran_under_the_earlier_revis
     from compliance.models import ConformityResult, ProgramControl
     from compliance.services.evidence import create_evidence
     from compliance.services.workflow import approve_assessment, submit_assessment
-    from tests.support.compliance import complete_control_test
 
     release, control, _ = catalog_factory()
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
@@ -162,7 +161,7 @@ def test_newest_approval_wins_even_when_its_campaign_ran_under_the_earlier_revis
     type(open_r1).objects.filter(pk=open_r1.pk).update(state=r1_state)
     open_r1.refresh_from_db()
 
-    complete_control_test(open_r1, manager)
+    open_r1.test_runs.update(result="PASS")
     open_r1.result = ConformityResult.CONFORMS
     open_r1.actual_maturity = 3
     open_r1.save()

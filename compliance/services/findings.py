@@ -921,6 +921,13 @@ def finding_control_ids(finding) -> set:
     return ids
 
 
+def finding_control_codes(finding) -> set[str]:
+    codes = {control.code for control in finding.related_controls.all()}
+    if finding.assessment_id:
+        codes.add(finding.assessment.program_control.control.code)
+    return codes
+
+
 def finding_verifications(findings) -> dict:
     """Whether later approved assessments confirm each finding's remediation.
 
@@ -932,7 +939,7 @@ def finding_verifications(findings) -> dict:
     findings = list(findings)
     if not findings:
         return {}
-    controls = {finding.pk: finding_control_ids(finding) for finding in findings}
+    controls = {finding.pk: finding_control_codes(finding) for finding in findings}
     wanted = set().union(*controls.values())
     earliest = min(finding.created_at for finding in findings)
     later = (
@@ -941,7 +948,7 @@ def finding_verifications(findings) -> dict:
             state=AssessmentState.APPROVED,
             approved_at__gt=earliest,
             result__in=[ConformityResult.CONFORMS, ConformityResult.PARTIAL, ConformityResult.NONCONFORMING],
-            program_control__control_id__in=wanted,
+            program_control__control__code__in=wanted,
             campaign__program_id__in={finding.program_id for finding in findings},
         )
         .select_related("program_control__control", "campaign")
@@ -949,9 +956,9 @@ def finding_verifications(findings) -> dict:
     )
     by_key = {}
     for assessment in later:
-        by_key.setdefault((assessment.campaign.program_id, assessment.program_control.control_id), []).append(
-            assessment
-        )
+        by_key.setdefault(
+            (assessment.campaign.program_id, assessment.program_control.control.code), []
+        ).append(assessment)
     result = {}
     for finding in findings:
         actions = [
@@ -960,10 +967,10 @@ def finding_verifications(findings) -> dict:
         done = sum(action.status == FindingActionStatus.COMPLETED for action in actions)
         remediated = bool(actions) and done == len(actions)
         latest = []
-        for control_id in controls[finding.pk]:
+        for control_code in controls[finding.pk]:
             candidates = [
                 assessment
-                for assessment in by_key.get((finding.program_id, control_id), [])
+                for assessment in by_key.get((finding.program_id, control_code), [])
                 if assessment.approved_at > finding.created_at and assessment.pk != finding.assessment_id
             ]
             if candidates:

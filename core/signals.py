@@ -78,9 +78,12 @@ def validate_role_capabilities(sender, instance, action, reverse, pk_set, **kwar
 def _request_metadata(request) -> dict[str, str]:
     if request is None:
         return {}
+    from .auth_throttle import client_address
+
+    address = client_address(request)
     return {
         "path": request.path[:500],
-        "remote_address": request.META.get("REMOTE_ADDR", "")[:64],
+        "remote_address": "" if address == "unknown" else address[:64],
     }
 
 

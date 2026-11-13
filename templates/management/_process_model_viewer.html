@@ -1,7 +1,7 @@
 {% load i18n static %}
 <link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">
-{{ viewer|json_script:"bpm-config" }}
 <div class="bpm-editor mt-4" data-bpm-editor data-ready="{% translate 'Model ready.' %}" data-load-error="{% translate 'Could not open the diagram. The BPMN file and text view remain available below.' %}">
+  {{ viewer|json_script:"bpm-viewer-config" }}
   <div class="flex flex-wrap gap-2 mb-2"><button class="ui-button ui-button-secondary" type="button" data-bpm-fit>{% include "_action_icon.html" with name="fullscreen" label=_("Fit diagram") %}</button></div>
   <p role="status" aria-live="polite" data-bpm-status>{% translate "Loading diagram…" %}</p>
   <div class="bpm-model-layout">

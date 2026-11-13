@@ -106,6 +106,38 @@ def ledger_appropriations_for(user, action="create"):
     )
 
 
+def suppliers_for(user, *, include=None):
+    """Suppliers selectable on direct financial entries and forecasts, plus ``include`` (the record's
+    current supplier, kept even when out of the editor's scope)."""
+    suppliers = _scoped_suppliers_for(user)
+    if include:
+        return m.Supplier.objects.filter(Q(pk__in=suppliers.values("pk")) | Q(pk=include))
+    return suppliers
+
+
+def _scoped_suppliers_for(user):
+    from core.permissions import globally_scoped, has_action_capability, permitted_unit_ids
+    from core.unit_scope import authorization_only
+    from governance.services.contracts import scoped_suppliers
+
+    if user is None or not user.is_authenticated:
+        return m.Supplier.objects.none()
+    finance_caps = (BUDGET, CapabilityCode.FINANCIAL_EXECUTE, CapabilityCode.FINANCIAL_PAY)
+    with authorization_only(user):
+        if has_action_capability(user, CapabilityCode.SUPPLIERS_MANAGE, "read") or any(
+            globally_scoped(user, capability=cap)
+            for cap in (CapabilityCode.CONTRACTS_INSPECT, *finance_caps)
+        ):
+            return scoped_suppliers(user, *finance_caps)
+        finance_units = set().union(*(permitted_unit_ids(user, capability=cap) for cap in finance_caps))
+        if not finance_units:
+            return scoped_suppliers(user)
+        contracted = scoped_suppliers(user, *finance_caps)
+        return m.Supplier.objects.filter(
+            Q(pk__in=contracted.values("pk")) | Q(contracts__isnull=True)
+        ).distinct()
+
+
 def entries_for(user, action: str = "read"):
     """The ledger: contract entries by the contract's unit, direct expenses by the appropriation's unit."""
 

@@ -30,6 +30,7 @@ from core.list_filters import (
 from core.models import CapabilityCode
 from core.navigation import navigation_read_required
 from core.permissions import (
+    authorized_queryset,
     has_action_capability,
 )
 from governance.forms import (
@@ -173,7 +174,11 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
     action = "update" if pk else "create"
     if not any(has_action_capability(request.user, role, action) for role in CHANGE_WRITE_ROLES):
         raise PermissionDenied
-    change = get_object_or_404(ChangeAssessment, pk=pk) if pk else None
+    change = (
+        get_object_or_404(authorized_queryset(ChangeAssessment.objects.all(), request.user), pk=pk)
+        if pk
+        else None
+    )
     if change:
         _check_action_unit(
             request.user,
@@ -207,7 +212,8 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
         }
     elif not change and request.GET.get("topology_node"):
         topology_node = get_object_or_404(
-            scoped_topology_nodes(request.user), pk=_query_uuid(request, "topology_node")
+            scoped_topology_nodes(request.user, roles=(CapabilityCode.CHANGES_MANAGE,)),
+            pk=_query_uuid(request, "topology_node"),
         )
         _check_action_unit(request.user, topology_node.unit_id, "create", *CHANGE_WRITE_ROLES)
         initial = {
@@ -289,7 +295,9 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
         if approved.exists()
         else gettext("No approved policy is available yet; a policy needs independent approval."),
     )
-    form.fields["target_nodes"].queryset = scoped_topology_nodes(request.user)
+    form.fields["target_nodes"].queryset = scoped_topology_nodes(
+        request.user, roles=(CapabilityCode.CHANGES_MANAGE,)
+    )
     if request.method == "POST" and form.is_valid():
         try:
             with transaction.atomic():
@@ -461,7 +469,10 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
     if request.GET.get("topology_node"):
         # A stale or unreadable node only drops the way back; the change itself stays readable.
         node = (
-            scoped_topology_nodes(request.user)
+            scoped_topology_nodes(
+                request.user,
+                roles=(CapabilityCode.TOPOLOGY_MANAGE, CapabilityCode.CHANGES_MANAGE),
+            )
             .filter(pk__in=change.target_nodes.values("pk"), pk=_query_uuid(request, "topology_node"))
             .first()
         )
@@ -510,7 +521,7 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(*CHANGE_WRITE_ROLES, action="execute")
 @require_POST
 def change_assess(request: HttpRequest, pk) -> HttpResponse:
-    change = get_object_or_404(ChangeAssessment, pk=pk)
+    change = get_object_or_404(authorized_queryset(ChangeAssessment.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         change.unit_id,
@@ -540,7 +551,7 @@ def change_assess(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(CapabilityCode.CHANGES_REVIEW, action="review")
 @require_POST
 def change_return(request: HttpRequest, pk) -> HttpResponse:
-    change = get_object_or_404(ChangeAssessment, pk=pk)
+    change = get_object_or_404(authorized_queryset(ChangeAssessment.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         change.unit_id,
@@ -560,7 +571,7 @@ def change_return(request: HttpRequest, pk) -> HttpResponse:
 def change_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
     if decision not in {"approve", "reject"}:
         raise Http404
-    change = get_object_or_404(ChangeAssessment, pk=pk)
+    change = get_object_or_404(authorized_queryset(ChangeAssessment.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         change.unit_id,
@@ -587,7 +598,7 @@ def change_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
 @login_required
 @require_POST
 def change_reassign(request: HttpRequest, pk) -> HttpResponse:
-    change = get_object_or_404(ChangeAssessment, pk=pk)
+    change = get_object_or_404(authorized_queryset(ChangeAssessment.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         change.unit_id,
@@ -620,7 +631,7 @@ def change_close(request: HttpRequest, pk, outcome: str) -> HttpResponse:
     if outcome not in states:
         raise Http404
     # Withdrawing a draft or returned change is a cancellation; close_change checks the state.
-    change = get_object_or_404(ChangeAssessment, pk=pk)
+    change = get_object_or_404(authorized_queryset(ChangeAssessment.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         change.unit_id,

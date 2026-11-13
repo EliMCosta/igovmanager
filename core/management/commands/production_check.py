@@ -3,14 +3,17 @@
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core import checks
+from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
+from core.outbound import normalized_origin
 from core.telemetry import validate_configuration
 
 
@@ -57,6 +60,22 @@ class Command(BaseCommand):
             errors.append("SMTP_HOST must point to the institutional mail relay, not the container itself")
         if not settings.EMAIL_TIMEOUT or not 1 <= settings.EMAIL_TIMEOUT <= 60:
             errors.append("SMTP timeout must be between 1 and 60 seconds")
+        for setting_name in (
+            "GLPI_ALLOWED_ORIGINS",
+            "GLPI_ALLOWED_PRIVATE_ORIGINS",
+            "RELEASE_ALLOWED_ORIGINS",
+            "RELEASE_ALLOWED_PRIVATE_ORIGINS",
+            "BPMS_ALLOWED_ORIGINS",
+            "BPMS_ALLOWED_PRIVATE_ORIGINS",
+        ):
+            for entry in getattr(settings, setting_name, ()):
+                try:
+                    normalized = normalized_origin(entry)
+                except ValidationError as exc:
+                    errors.append(f"Invalid origin in {setting_name} ({entry}): {'; '.join(exc.messages)}")
+                else:
+                    if normalized != entry and urlsplit(entry).path not in {"", "/"}:
+                        errors.append(f"{setting_name} must contain HTTPS origins without paths: {entry}")
         try:
             validate_configuration()
         except Exception as exc:

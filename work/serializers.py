@@ -505,6 +505,27 @@ class TaskSerializer(serializers.ModelSerializer):
             data["parent"] = None
         return data
 
+    def get_fields(self):
+        fields = super().get_fields()
+        if isinstance(self.parent, serializers.ListSerializer):
+            return fields
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            from django.db.models import Q
+
+            from .permissions import project_queryset_for_user, task_queryset_for_user
+
+            user = request.user
+            projects = project_queryset_for_user(user)
+            record = self.instance if isinstance(self.instance, Task) else None
+            if record and record.project_id:
+                projects = Project.objects.filter(
+                    Q(pk__in=projects.values("pk")) | Q(pk=record.project_id)
+                )
+            fields["project"].queryset = projects
+            fields["parent"].queryset = task_queryset_for_user(user)
+        return fields
+
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     priority_label = serializers.CharField(source="get_priority_display", read_only=True)
     occurrence_date = serializers.DateField(

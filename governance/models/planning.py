@@ -712,8 +712,13 @@ class PlanningReferenceDocument(PlanningFoundationContent):
             models.UniqueConstraint(fields=["foundation", "code"], name="uniq_planning_reference_code")
         ]
 
+    def clean(self) -> None:
+        self.code = self.code.strip().upper()
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
+        if not getattr(self, "_cloned", False):  # rows copied by _clone_row keep their accepted values
+            self.full_clean()
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -758,6 +763,13 @@ class PlanningGuidingDocument(PlanningFoundationContent):
             revision.effective_to and revision.effective_to < timezone.localdate()
         ):
             raise ValidationError({"document_revision": gettext("The organizational plan must be in place.")})
+        if (
+            self.foundation_id
+            and revision.document.unit_id
+            and self.foundation.cycle.scope == PlanningScope.SELECTED_UNITS
+            and not self.foundation.cycle.covered_units.filter(pk=revision.document.unit_id).exists()
+        ):
+            raise ValidationError({"document_revision": gettext("The unit must be covered by the cycle.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()
@@ -780,8 +792,13 @@ class PlanningPrinciple(PlanningFoundationContent):
             models.UniqueConstraint(fields=["foundation", "code"], name="uniq_planning_principle_code")
         ]
 
+    def clean(self) -> None:
+        self.code = self.code.strip().upper()
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
+        if not getattr(self, "_cloned", False):  # rows copied by _clone_row keep their accepted values
+            self.full_clean()
         super().save(*args, **kwargs)
 
 
@@ -828,12 +845,25 @@ class PlanningFoundationSection(PlanningFoundationContent):
             )
         ]
 
+    def clean(self) -> None:
+        if not self.foundation_id or not self.template_section_id:
+            return
+        if (
+            self.template_section.template_id != self.foundation.cycle.template_id
+            or self.template_section.phase not in {FoundationItemPhase.PREPARATION, FoundationItemPhase.DIAGNOSIS}
+        ):
+            raise ValidationError(
+                {"template_section": gettext("The section does not apply to this type of plan.")}
+            )
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.content_phase = (
             FoundationItemPhase.DIAGNOSIS
             if self.template_section.phase == "DIAGNOSIS"
             else FoundationItemPhase.PREPARATION
         )
+        if not getattr(self, "_cloned", False):  # rows copied by _clone_row keep their accepted values
+            self.full_clean()
         super().save(*args, **kwargs)
 
 
@@ -2271,13 +2301,16 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
                 }
             )
         cycle = self.plan_revision.plan.cycle
-        if (
-            self.objective_id
-            and self.objective.unit_id
-            and cycle.scope == PlanningScope.SELECTED_UNITS
-            and not cycle.covered_units.filter(pk=self.objective.unit_id).exists()
-        ):
-            raise ValidationError({"objective": gettext("The unit of the goal is not covered by the cycle.")})
+        if self.objective_id and self.objective.unit_id:
+            if (
+                self.plan_revision.plan.unit_id and self.objective.unit_id != self.plan_revision.plan.unit_id
+            ) or (
+                cycle.scope == PlanningScope.SELECTED_UNITS
+                and not cycle.covered_units.filter(pk=self.objective.unit_id).exists()
+            ):
+                raise ValidationError(
+                    {"objective": gettext("The unit of the goal is not covered by the cycle.")}
+                )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
@@ -2860,6 +2893,29 @@ class PlanningGoal(ICTPlanRevisionContent):
         return f"{self.code} — {self.title}"
 
 
+def _validate_goal_indicator_commitments(sender, instance, action, reverse, pk_set, **kwargs) -> None:
+    if action != "pre_add" or not pk_set:
+        return
+    if reverse:
+        mismatch = PlanningGoal.objects.filter(pk__in=pk_set).exclude(
+            plan_revision_id=instance.plan_revision_id
+        )
+    else:
+        mismatch = PlanningIndicatorCommitment.objects.filter(pk__in=pk_set).exclude(
+            plan_revision_id=instance.plan_revision_id
+        )
+    if mismatch.exists():
+        raise ValidationError(
+            {"indicator_commitments": gettext("The indicator must belong to the same revision.")}
+        )
+
+
+models.signals.m2m_changed.connect(
+    _validate_goal_indicator_commitments,
+    sender=PlanningGoal.indicator_commitments.through,
+)
+
+
 class PlanningActionStatus(models.TextChoices):
     PLANNED = "PLANNED", gettext_lazy("Planned")
     ACTIVE = "ACTIVE", pgettext_lazy("plan action status", "Active")
@@ -3272,6 +3328,7 @@ class PlanningPersonnelAction(ICTPlanRevisionContent):
         ]
 
     def clean(self) -> None:
+        self.code = self.code.strip().upper()
         track = self.training_track if self.training_track_id else None
         _validate_reference(track, ReferenceValueKind.TRAINING_TRACK, "training_track")
         if track and self.kind != PlanningPersonnelActionKind.TRAINING:
@@ -3294,6 +3351,8 @@ class PlanningPersonnelAction(ICTPlanRevisionContent):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
+        if not getattr(self, "_cloned", False):  # rows copied by _clone_row keep their accepted values
+            self.full_clean(exclude=["needs"])
         super().save(*args, **kwargs)
 
 
@@ -3605,7 +3664,13 @@ class PlanningPlanSection(ICTPlanRevisionContent):
         ]
 
     def clean(self) -> None:
-        if self.template_section.applies_to not in {None, "", self.plan_revision.plan.kind}:
+        if not self.plan_revision_id or not self.template_section_id:
+            return
+        if (
+            self.template_section.template_id != self.plan_revision.plan.cycle.template_id
+            or self.template_section.phase not in {"STRATEGY", "PLANNING"}
+            or self.template_section.applies_to not in {None, "", self.plan_revision.plan.kind}
+        ):
             raise ValidationError(
                 {"template_section": gettext("The section does not apply to this type of plan.")}
             )

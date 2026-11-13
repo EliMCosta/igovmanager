@@ -1342,7 +1342,7 @@ def test_draft_next_action_lists_approval_blockers(release_setup, client):
     )
     pending = client.get(url).context["next_action"]["pending"]
     expected = [
-        gettext("Executioner disabled."),
+        gettext("Executor disabled."),
         gettext("Distribute all items of the release in the stages."),
     ]
     assert all(message in pending for message in expected)

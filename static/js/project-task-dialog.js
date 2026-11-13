@@ -42,9 +42,29 @@
       form.action = new URL(form.getAttribute("action") || currentURL, currentURL).href;
     });
     window.GovActionUI?.dispose(body);
+    body.dispatchEvent(new CustomEvent("htmx:beforeCleanupElement", { bubbles: true, detail: { elt: body } }));
     body.replaceChildren(content);
+    window.htmx?.process?.(body);
     window.GovActionUI?.initialize(body);
+    body.dispatchEvent(new CustomEvent("htmx:load", { bubbles: true, detail: { elt: body } }));
     dialog.scrollTop = 0;
+  }
+  function closeOpenPopover(target) {
+    if (!body) return false;
+    const selector = "details.workflow-action[open], details.sensitive-action[open], details.action-panel[open], details.filter-options[open], details[open]:not(.form-section):not(.panel)";
+    const focused = target?.closest?.(selector);
+    const details = (focused && body.contains(focused) ? focused : null) || body.querySelector(selector);
+    if (!details) return false;
+    details.open = false;
+    if (details.classList.contains("action-panel")) {
+      details.hidden = true;
+      const trigger = details.id ? body.querySelector(`[aria-controls="${CSS.escape(details.id)}"]`) : null;
+      trigger?.setAttribute("aria-expanded", "false");
+      (trigger?.closest(".ui-menu")?.querySelector("button") || closeButton)?.focus({ preventScroll: true });
+    } else {
+      details.querySelector("summary")?.focus({ preventScroll: true });
+    }
+    return true;
   }
   async function load(url, form = null, submitter = null) {
     if (busy) return;
@@ -93,6 +113,7 @@
     closeButton.addEventListener("click", requestClose);
     dialog.addEventListener("close", () => {
       window.GovActionUI?.dispose(dialog);
+      dialog.dispatchEvent(new CustomEvent("htmx:beforeCleanupElement", { bubbles: true, detail: { elt: dialog } }));
       dialog.remove(); dialog = null; dirty = false;
       origin?.focus({ preventScroll: true });
       if (changed) {
@@ -100,9 +121,21 @@
         window.location.reload();
       }
     });
-    dialog.addEventListener("cancel", event => { event.preventDefault(); requestClose(); });
-    // Keep editor shortcuts and board form submission handlers outside the detail dialog.
-    dialog.addEventListener("keydown", event => event.stopPropagation());
+    dialog.addEventListener("cancel", event => {
+      event.preventDefault();
+      if (closeOpenPopover(document.activeElement)) return;
+      requestClose();
+    });
+    // Keep editor shortcuts and board form submission handlers outside the detail dialog while preserving Tab focus trap.
+    dialog.addEventListener("keydown", event => {
+      if (event.key === "Tab") return;
+      if (event.key === "Escape" && closeOpenPopover(event.target)) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      event.stopPropagation();
+    });
     dialog.addEventListener("input", () => { dirty = true; });
     dialog.addEventListener("change", () => { dirty = true; });
     dialog.addEventListener("click", event => {

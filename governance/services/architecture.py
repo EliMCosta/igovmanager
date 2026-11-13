@@ -539,7 +539,9 @@ def repository(actor, unit=None):
         "elements": element_rows,
         "relations": relation_rows,
         "scope_limited": True,
-        "pending": sum(not r["current"] for r in element_rows + relation_rows),
+        "pending": sum(
+            not r["current"] for r in element_rows + relation_rows if r["state"] != "RETIRED"
+        ),
     }
 
 
@@ -550,8 +552,27 @@ def capture(actor, unit, title):
         unit=unit, owner=actor, title=title, visibility="RESTRICTED", captured_by=actor
     )
     require(actor, record, "review")
+    unit_elements = with_definitions(m.ArchitectureElement.objects.filter(unit=unit))
+    unit_relations = with_definitions(m.ArchitectureRelation.objects.filter(unit=unit))
+    if (
+        unit_elements.exclude(pk__in=visible(actor, m.ArchitectureElement)).exists()
+        or unit_relations.exclude(pk__in=visible(actor, m.ArchitectureRelation)).exists()
+    ):
+        raise PermissionDenied(_("You cannot perform this architecture action in this unit."))
     content = repository(actor, unit)
-    if not content["elements"] or content["pending"]:
+    if not snapshot_accessible(actor, content):
+        raise PermissionDenied(_("You cannot perform this architecture action in this unit."))
+    active_elements = unit_elements.exclude(state="RETIRED")
+    active_relations = unit_relations.exclude(state="RETIRED")
+    if (
+        not active_elements.exists()
+        or active_elements.filter(state="DRAFT").exists()
+        or active_relations.filter(state="DRAFT").exists()
+        or any(not is_current(e) for e in active_elements)
+        or any(not is_current(r) for r in active_relations)
+        or not content["elements"]
+        or content["pending"]
+    ):
         raise ValidationError(_("Verify the scoped architecture records before capturing a baseline."))
     record.content = content
     record.digest = digest(content)

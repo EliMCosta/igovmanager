@@ -140,6 +140,7 @@ from compliance.services.findings import (
     transition_finding_action,
 )
 from compliance.services.programs import (
+    _validate_link_scope,
     activate_baseline,
     add_normative_requirement,
     archive_program,
@@ -525,27 +526,35 @@ class ProgramControlViewSet(
             .prefetch_related("responsibilities__user")
         )
 
+    def _validate_link_scope(self, item):
+        try:
+            _validate_link_scope(item)
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+
     def perform_update(self, serializer):
         item = self.get_object()
         if not can_manage_program(self.request.user, item.baseline.program):
             raise PermissionDenied
         if item.baseline.state != BaselineState.DRAFT:
             raise ValidationError(gettext("The active baseline is unchangeable."))
-        for field, value in serializer.validated_data.items():
-            if field not in {
-                "services",
-                "products",
-                "applications",
-                "configuration_items",
-                "processes",
-                "contracts",
-            }:
-                setattr(item, field, value)
-        try:
-            item.full_clean(exclude=["services", "processes", "contracts"])
-        except DjangoValidationError as exc:
-            _translate_validation(exc)
-        serializer.save()
+        with transaction.atomic():
+            for field, value in serializer.validated_data.items():
+                if field not in {
+                    "services",
+                    "products",
+                    "applications",
+                    "configuration_items",
+                    "processes",
+                    "contracts",
+                }:
+                    setattr(item, field, value)
+            try:
+                item.full_clean(exclude=["services", "processes", "contracts"])
+            except DjangoValidationError as exc:
+                _translate_validation(exc)
+            item = serializer.save()
+            self._validate_link_scope(item)
 
 
 class ControlResponsibilityViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
@@ -619,9 +628,17 @@ class TestViewSet(
 
     @transaction.atomic
     def perform_create(self, serializer):
-        program = serializer.validated_data["program_control"].baseline.program
+        baseline = serializer.validated_data["program_control"].baseline
+        program = baseline.program
         if not can_manage_program(self.request.user, program, action="create"):
             raise PermissionDenied
+        if baseline.state == BaselineState.SUPERSEDED:
+            raise ValidationError(gettext("Superseded baselines are immutable."))
+        candidate = ControlTest(**serializer.validated_data)
+        try:
+            candidate.full_clean()
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
         test = serializer.save()
         from compliance.services.procedures import draft_revision
 
@@ -635,6 +652,8 @@ class TestViewSet(
         item = self.get_object()
         if not can_manage_program(self.request.user, item.program_control.baseline.program):
             raise PermissionDenied
+        if item.program_control.baseline.state == BaselineState.SUPERSEDED:
+            raise ValidationError(gettext("Superseded baselines are immutable."))
         target = serializer.validated_data.get("program_control")
         if target and target.pk != item.program_control_id:
             raise ValidationError(
@@ -654,6 +673,10 @@ class TestViewSet(
         if metadata:
             for field, value in metadata.items():
                 setattr(item, field, value)
+            try:
+                item.full_clean()
+            except DjangoValidationError as exc:
+                _translate_validation(exc)
             item.save()
         serializer.instance = item
 

@@ -59,8 +59,9 @@ def render_action_pages():
     )
     rule = SimpleNamespace(
         pk=key,
-        role_a=SimpleNamespace(name="Requester"),
-        role_b=SimpleNamespace(name="Approver"),
+        role_a=SimpleNamespace(name="Requester", display_name="Requester"),
+        role_b=SimpleNamespace(name="Approver", display_name="Approver"),
+        reason="",
         active=True,
     )
     pages = {

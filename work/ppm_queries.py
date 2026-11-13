@@ -33,7 +33,7 @@ from .models import (
     TaskDependency,
     leaves_done_share,
 )
-from .permissions import task_queryset_for_user
+from .permissions import project_queryset_for_user, task_queryset_for_user
 from .ppm_forms import FilterForm
 from .ppm_services import graph_key, kind_of, relation_rows, visible
 from .project_services import calculate_rollup, dependency_ready
@@ -172,15 +172,8 @@ class ManagementData:
             kind = "project" if report.project_id else "program" if report.program_id else "portfolio"
             self.reports.setdefault(f"{kind}:{getattr(report, kind + '_id')}", report_data(report))
         self.detail_ids = set(
-            visible(actor, "project")
+            project_queryset_for_user(actor, detail=True)
             .filter(pk__in=self.objects["project"])
-            .filter(
-                Q(created_by=actor)
-                | Q(manager=actor)
-                | Q(memberships__user=actor)
-                | Q(products__owner=actor)
-                | Q(services__owner=actor)
-            )
             .values_list("pk", flat=True)
         )
         self.tasks = defaultdict(list)
@@ -337,8 +330,10 @@ class ManagementData:
     @cached_property
     def costs(self):
         """Estimated and actual cost per project, only where the actor sees the project in detail."""
+        visible_deliveries = task_queryset_for_user(self.actor)
         rows = (
             ProjectCost.objects.filter(project_id__in=self.detail_ids)
+            .filter(Q(delivery__isnull=True) | Q(delivery__in=visible_deliveries))
             .values("project_id")
             .annotate(estimated=Sum("estimated"), actual=Sum("actual"))
         )
@@ -607,6 +602,7 @@ class ManagementData:
 
     def detail_sections(self, ids):
         ids = set(ids) & self.detail_ids
+        visible_deliveries = task_queryset_for_user(self.actor)
         costs = [
             {
                 "project": str(row.project),
@@ -614,7 +610,9 @@ class ManagementData:
                 "estimated": str(row.estimated),
                 "actual": str(row.actual),
             }
-            for row in ProjectCost.objects.filter(project_id__in=ids).select_related("project")
+            for row in ProjectCost.objects.filter(project_id__in=ids)
+            .filter(Q(delivery__isnull=True) | Q(delivery__in=visible_deliveries))
+            .select_related("project")
         ]
         risks = sorted(
             (

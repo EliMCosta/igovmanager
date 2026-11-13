@@ -337,7 +337,11 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
     action = "update" if pk else "create"
     if not any(has_action_capability(request.user, role, action) for role in SUPPLIER_EVALUATION_ROLES):
         raise PermissionDenied(SUPPLIER_EVALUATION_DENIED)
-    evaluation = get_object_or_404(SupplierEvaluation, pk=pk) if pk else None
+    evaluation = (
+        get_object_or_404(authorized_queryset(SupplierEvaluation.objects.all(), request.user), pk=pk)
+        if pk
+        else None
+    )
     if evaluation:
         _check_action_unit(
             request.user,
@@ -476,7 +480,7 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
 @capabilities_required(*SUPPLIER_EVALUATION_ROLES, action="update")
 @require_POST
 def supplier_evaluation_submit(request: HttpRequest, pk) -> HttpResponse:
-    evaluation = get_object_or_404(SupplierEvaluation, pk=pk)
+    evaluation = get_object_or_404(authorized_queryset(SupplierEvaluation.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         evaluation.unit_id,
@@ -502,7 +506,7 @@ def supplier_evaluation_submit(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(*SUPPLIER_EVALUATION_REVIEW_ROLES, action="review")
 @require_POST
 def supplier_evaluation_return(request: HttpRequest, pk) -> HttpResponse:
-    evaluation = get_object_or_404(SupplierEvaluation, pk=pk)
+    evaluation = get_object_or_404(authorized_queryset(SupplierEvaluation.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         evaluation.unit_id,
@@ -520,7 +524,7 @@ def supplier_evaluation_return(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(*SUPPLIER_EVALUATION_REVIEW_ROLES, action="approve")
 @require_POST
 def supplier_evaluation_approve(request: HttpRequest, pk) -> HttpResponse:
-    evaluation = get_object_or_404(SupplierEvaluation, pk=pk)
+    evaluation = get_object_or_404(authorized_queryset(SupplierEvaluation.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         evaluation.unit_id,
@@ -540,7 +544,7 @@ def supplier_evaluation_approve(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def supplier_evaluation_reassign(request: HttpRequest, pk) -> HttpResponse:
-    evaluation = get_object_or_404(SupplierEvaluation, pk=pk)
+    evaluation = get_object_or_404(authorized_queryset(SupplierEvaluation.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         evaluation.unit_id,

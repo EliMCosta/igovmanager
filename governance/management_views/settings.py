@@ -61,6 +61,7 @@ from governance.forms import (
     SegregationRuleForm,
 )
 from governance.management_views.common import (
+    _is_valid_uuid,
     _page,
     global_capabilities_required,
 )
@@ -296,7 +297,7 @@ def unit_list(request: HttpRequest) -> HttpResponse:
         units = units.filter(parent_id=parent)
     else:
         parent = ""
-    page = _page(request, apply_sort(units, request, UNIT_SORT_FIELDS))
+    page = _page(request, apply_sort(units, request, UNIT_SORT_FIELDS, default=("code", "pk")))
     filters = list_filter_context(
         clear_url=reverse("management:unit-list"),
         total=page.paginator.count,
@@ -387,7 +388,7 @@ def job_position_list(request: HttpRequest) -> HttpResponse:
     items = filter_field(
         items, request.GET, "active", "active", default=active, allowed={"", "yes", "no"}, true_value="yes"
     )
-    page = _page(request, items)
+    page = _page(request, items.order_by(*(JobPosition._meta.ordering or ("code",)), "pk"))
     filters = list_filter_context(
         clear_url=reverse("management:job-position-list"),
         total=page.paginator.count,
@@ -652,18 +653,22 @@ def user_list(request: HttpRequest) -> HttpResponse:
 
     def _filter_unit(queryset, unit):
         if unit == "global":
-            queryset = queryset.filter(role_assignments__unit__isnull=True)
-        elif unit:
-            queryset = queryset.filter(role_assignments__unit_id=unit)
+            return queryset.filter(role_assignments__unit__isnull=True)
+        if unit:
+            if not _is_valid_uuid(unit):
+                return queryset.none()
+            return queryset.filter(role_assignments__unit_id=unit)
         return queryset
 
     queryset = filter_options(queryset, request.GET, "unit", unit, _filter_unit)
 
     def _filter_home_unit(queryset, home_unit):
         if home_unit == "none":
-            queryset = queryset.filter(position__isnull=True)
-        elif home_unit:
-            queryset = queryset.filter(position__unit_id=home_unit)
+            return queryset.filter(position__isnull=True)
+        if home_unit:
+            if not _is_valid_uuid(home_unit):
+                return queryset.none()
+            return queryset.filter(position__unit_id=home_unit)
         return queryset
 
     queryset = filter_options(queryset, request.GET, "home_unit", home_unit, _filter_home_unit)
@@ -671,7 +676,15 @@ def user_list(request: HttpRequest) -> HttpResponse:
         request,
         "management/user_list.html",
         {
-            "page": _page(request, apply_sort(queryset.distinct(), request, USER_SORT_FIELDS)),
+            "page": _page(
+                request,
+                apply_sort(
+                    queryset.distinct(),
+                    request,
+                    USER_SORT_FIELDS,
+                    default=("first_name", "last_name", "username", "pk"),
+                ),
+            ),
             "query": query,
             "state_filter": state,
             "source_filter": source,
@@ -1330,7 +1343,10 @@ def reference_value_list(request: HttpRequest) -> HttpResponse:
     queryset = filter_field(
         queryset, request.GET, "active", "active", default=active, allowed={"", "yes", "no"}, true_value="yes"
     )
-    page = _page(request, queryset)
+    page = _page(
+        request,
+        queryset.order_by(*(ReferenceValue._meta.ordering or ("kind", "sort_order", "label")), "pk"),
+    )
     filters = list_filter_context(
         clear_url=reverse("management:reference-value-list"),
         total=page.paginator.count,

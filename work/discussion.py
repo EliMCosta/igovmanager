@@ -55,7 +55,27 @@ def record_for(user, kind: str, pk):
     return get_object_or_404(readable(kind, user), pk=pk)
 
 
+def _ensure_record_mutable(record) -> None:
+    from compliance.lifecycle import ProgramArchived, archived, ensure_program_mutable, owning_program
+
+    program = owning_program(record)
+    if program is not None or archived(record):
+        try:
+            ensure_program_mutable(program or record)
+        except ProgramArchived as exc:
+            raise PermissionDenied(exc.messages[0]) from exc
+
+
+def can_follow(user, kind: str, record) -> bool:
+    from compliance.lifecycle import archived, owning_program
+
+    program = owning_program(record)
+    return user.is_authenticated and not archived(record) and not getattr(program, "is_archived", False)
+
+
 def can_comment(user, kind: str, record) -> bool:
+    if not can_follow(user, kind, record):
+        return False
     # Whoever takes part in tasks of the record's unit may comment; readers and auditors only read.
     unit_id = record.program.unit_id if kind == DiscussedRecord.FINDING else record.unit_id
     return has_action_capability(
@@ -67,7 +87,9 @@ def link(kind: str, record) -> str:
     return f"{reverse(route(kind, 'detail'), args=[record.pk])}#discussion"
 
 
+@transaction.atomic
 def follow_record(*, actor, kind: str, record, enabled: bool = True) -> None:
+    _ensure_record_mutable(record)
     if enabled:
         RecordFollower.objects.get_or_create(kind=kind, record_id=record.pk, user=actor)
     else:
@@ -76,6 +98,7 @@ def follow_record(*, actor, kind: str, record, enabled: bool = True) -> None:
 
 @transaction.atomic
 def add_record_comment(*, actor, kind: str, record, body: str) -> RecordComment:
+    _ensure_record_mutable(record)
     if not can_comment(actor, kind, record):
         raise PermissionDenied(gettext("You are not allowed to comment on this record."))
     comment = RecordComment(kind=kind, record_id=record.pk, author=actor, body=body)

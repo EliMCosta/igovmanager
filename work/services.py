@@ -1070,6 +1070,32 @@ def create_task(
     return task
 
 
+def _can_refine_scrum_backlog_task(actor, task: Task) -> bool:
+    from .models import BacklogItem, ProjectApproach
+    from .permissions import can_view_project_detail
+    from .scrum_services import owns_product
+
+    if (
+        task.project_id is None
+        or task.structure_type != TaskStructure.PACKAGE
+        or task.source_managed
+        or not task.project.scrum_enabled
+        or task.project.approach != ProjectApproach.SCRUM
+        or task.project.status in TERMINAL_PROJECT_STATUSES
+    ):
+        return False
+    return (
+        can_view_project_detail(actor, task.project)
+        and can_view_task(actor, task)
+        and owns_product(actor, task.project)
+        and BacklogItem.objects.filter(
+            project_id=task.project_id,
+            delivery_id=task.pk,
+            state="PENDING",
+        ).exists()
+    )
+
+
 def may_edit_task(actor, task: Task) -> bool:
     """Whether update_task lets ``actor`` make some edit to ``task``: its custom values as executor, a process
     step's dates as project manager, or its fields with edit permission. Asked before validating an edit, so
@@ -1077,6 +1103,8 @@ def may_edit_task(actor, task: Task) -> bool:
     if can_execute_task(actor, task):
         return True
     if task.source_managed and can_plan_source_dates(actor, task):
+        return True
+    if _can_refine_scrum_backlog_task(actor, task):
         return True
     self_owned = task.project_id is None and task.created_by_id == actor.pk and task.assignee_id == actor.pk
     return has_action_capability(
@@ -1106,7 +1134,15 @@ def update_task(*, actor, task: Task, **changes) -> Task:
     self_owned = bool(
         task.project_id is None and task.created_by_id == actor.pk and task.assignee_id == actor.pk
     )
-    if not (values_only and can_execute_task(actor, task)):
+    backlog_fields = {"title", "description", "acceptance_criteria"}
+    backlog_refinement = bool(
+        "custom_values" not in changes
+        and "preview_token" not in changes
+        and bool(source_fields)
+        and source_fields <= backlog_fields
+        and _can_refine_scrum_backlog_task(actor, task)
+    )
+    if not (values_only and can_execute_task(actor, task)) and not backlog_refinement:
         if not has_action_capability(
             actor,
             CapabilityCode.TASKS_MANAGE,

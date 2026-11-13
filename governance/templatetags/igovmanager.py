@@ -886,7 +886,7 @@ def audit_history_link(context, record, *related):
 @register.inclusion_tag("management/_record_discussion.html", takes_context=True)
 def record_discussion(context, kind, record):
     """Comments and the follow toggle of a risk, contract, decision or finding (work.discussion)."""
-    from work.discussion import can_comment, route
+    from work.discussion import can_comment, can_follow, route
     from work.forms import CommentForm
     from work.models import RecordComment, RecordFollower
 
@@ -898,6 +898,7 @@ def record_discussion(context, kind, record):
         "following": RecordFollower.objects.filter(
             kind=kind, record_id=record.pk, user=request.user
         ).exists(),
+        "can_follow": can_follow(request.user, kind, record),
         "can_comment": can_comment(request.user, kind, record),
         "comment_form": CommentForm(),
         "comment_url": reverse(route(kind, "comment"), args=[record.pk]),

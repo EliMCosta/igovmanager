@@ -83,7 +83,7 @@ class FlowRunViewSet(viewsets.GenericViewSet):
 
 
 class AssigneeSerializer(serializers.Serializer):
-    id = serializers.UUIDField(source="pk")
+    id = serializers.IntegerField(source="pk", read_only=True)
     username = serializers.CharField()
     name = serializers.CharField(source="get_full_name")
     label = serializers.SerializerMethodField(help_text="How the assignee picker names the person.")

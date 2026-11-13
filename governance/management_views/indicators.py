@@ -30,6 +30,7 @@ from core.models import CapabilityCode
 from core.navigation import navigation_read_required
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
+    authorized_queryset,
     globally_scoped,
     has_action_capability,
     permitted_unit_ids,
@@ -297,7 +298,11 @@ def indicator_edit(request: HttpRequest, pk=None) -> HttpResponse:
         has_action_capability(request.user, capability, action) for capability in INDICATOR_WRITE_ROLES
     ):
         raise PermissionDenied
-    indicator = get_object_or_404(PerformanceIndicator, pk=pk) if pk else None
+    indicator = (
+        get_object_or_404(authorized_queryset(PerformanceIndicator.objects.all(), request.user), pk=pk)
+        if pk
+        else None
+    )
     if indicator:
         _check_action_unit(
             request.user,
@@ -554,7 +559,7 @@ def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpRes
         has_action_capability(request.user, capability, action) for capability in INDICATOR_WRITE_ROLES
     ):
         raise PermissionDenied
-    indicator = get_object_or_404(PerformanceIndicator, pk=pk)
+    indicator = get_object_or_404(authorized_queryset(PerformanceIndicator.objects.all(), request.user), pk=pk)
     if measurement_pk is None and not indicator.active:
         raise PermissionDenied(gettext("Unable to measure an inactive indicator."))
     _check_action_unit(
@@ -564,7 +569,12 @@ def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpRes
         *INDICATOR_WRITE_ROLES,
     )
     measurement = (
-        get_object_or_404(IndicatorMeasurement, pk=measurement_pk, indicator=indicator)
+        get_object_or_404(
+            visible_indicator_measurements(
+                IndicatorMeasurement.objects.filter(indicator=indicator), request.user
+            ),
+            pk=measurement_pk,
+        )
         if measurement_pk
         else None
     )
@@ -672,10 +682,21 @@ def _measurement_context(indicator) -> str:
     return context
 
 
+def _authorized_measurement_or_404(user, pk) -> IndicatorMeasurement:
+    indicators = authorized_queryset(PerformanceIndicator.objects.all(), user)
+    return get_object_or_404(
+        visible_indicator_measurements(
+            IndicatorMeasurement.objects.select_related("indicator").filter(indicator__in=indicators),
+            user,
+        ),
+        pk=pk,
+    )
+
+
 @capabilities_required(*INDICATOR_WRITE_ROLES, action="delete")
 @require_POST
 def measurement_delete(request: HttpRequest, pk) -> HttpResponse:
-    measurement = get_object_or_404(IndicatorMeasurement.objects.select_related("indicator"), pk=pk)
+    measurement = _authorized_measurement_or_404(request.user, pk)
     _check_action_unit(request.user, measurement.indicator.unit_id, "delete", *INDICATOR_WRITE_ROLES)
     try:
         discard_measurement(measurement, request.user)
@@ -688,7 +709,7 @@ def measurement_delete(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(*INDICATOR_WRITE_ROLES, action="update")
 @require_POST
 def measurement_submit(request: HttpRequest, pk) -> HttpResponse:
-    measurement = get_object_or_404(IndicatorMeasurement.objects.select_related("indicator"), pk=pk)
+    measurement = _authorized_measurement_or_404(request.user, pk)
     _check_action_unit(
         request.user,
         measurement.indicator.unit_id,
@@ -712,7 +733,7 @@ def measurement_submit(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(*INDICATOR_REVIEW_ROLES, action="review")
 @require_POST
 def measurement_return(request: HttpRequest, pk) -> HttpResponse:
-    measurement = get_object_or_404(IndicatorMeasurement.objects.select_related("indicator"), pk=pk)
+    measurement = _authorized_measurement_or_404(request.user, pk)
     _check_action_unit(
         request.user,
         measurement.indicator.unit_id,
@@ -730,7 +751,7 @@ def measurement_return(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(*INDICATOR_REVIEW_ROLES, action="approve")
 @require_POST
 def measurement_approve(request: HttpRequest, pk) -> HttpResponse:
-    measurement = get_object_or_404(IndicatorMeasurement.objects.select_related("indicator"), pk=pk)
+    measurement = _authorized_measurement_or_404(request.user, pk)
     _check_action_unit(
         request.user,
         measurement.indicator.unit_id,
@@ -748,7 +769,7 @@ def measurement_approve(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def measurement_reassign(request: HttpRequest, pk) -> HttpResponse:
-    measurement = get_object_or_404(IndicatorMeasurement.objects.select_related("indicator"), pk=pk)
+    measurement = _authorized_measurement_or_404(request.user, pk)
     _check_action_unit(
         request.user,
         measurement.indicator.unit_id,

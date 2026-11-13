@@ -484,6 +484,10 @@ class ComplianceProgram(TimeStampedUUIDModel):
         return self.unit_id is None
 
     @property
+    def is_archived(self) -> bool:
+        return self.status == ProgramStatus.ARCHIVED
+
+    @property
     def baseline_outdated(self) -> bool:
         if not self.parent_id or not self.current_baseline_id or not self.parent.current_baseline_id:
             return False
@@ -1197,12 +1201,43 @@ class ControlTest(TimeStampedUUIDModel):
         verbose_name_plural = gettext_lazy("Control tests")
         ordering = ["sort_order", "name"]
 
+    def clean(self) -> None:
+        if self.program_control_id:
+            baseline = self.program_control.baseline
+            if baseline.state == BaselineState.SUPERSEDED:
+                raise ValidationError(gettext("Superseded baselines are immutable."))
+            # Only a new or changed executor is checked: one who lost the role later must not block
+            # unrelated edits (sort order, name) of the test.
+            if self.default_executor_id and (
+                self._state.adding
+                or type(self).objects.filter(pk=self.pk).values_list("default_executor_id", flat=True).first()
+                != self.default_executor_id
+            ):
+                from compliance.permissions import can_execute_program
+
+                if (
+                    not self.default_executor.is_active
+                    or self.default_executor.is_superuser
+                    or not can_execute_program(self.default_executor, baseline.program)
+                ):
+                    raise ValidationError(
+                        {
+                            "default_executor": gettext(
+                                "The assessor may not perform the assessment in this scope."
+                            )
+                        }
+                    )
+
     @program_write("self")
     def delete(self, *args, **kwargs):
+        if self.program_control_id and self.program_control.baseline.state == BaselineState.SUPERSEDED:
+            raise ValidationError(gettext("Superseded baselines are immutable."))
         return super().delete(*args, **kwargs)
 
     @program_write("self")
     def save(self, *args, **kwargs):
+        if self.program_control_id and self.program_control.baseline.state == BaselineState.SUPERSEDED:
+            raise ValidationError(gettext("Superseded baselines are immutable."))
         return super().save(*args, **kwargs)
 
 
@@ -1550,13 +1585,25 @@ class TestExecution(TimeStampedUUIDModel):
     @property
     def reference_label(self):
         name = self.test_snapshot.get("name")
-        # ponytail: one query per label; precompute per assessment if test lists grow large.
-        if name and not (
-            TestExecution.objects.filter(assessment_id=self.assessment_id, test_snapshot__name=name)
-            .exclude(pk=self.pk)
-            .exists()
-        ):
-            return name
+        if name:
+            assessment = self._state.fields_cache.get("assessment")
+            prefetched = getattr(assessment, "_prefetched_objects_cache", None) or {}
+            siblings = prefetched.get("test_runs")
+            if siblings is None:
+                siblings = prefetched.get("test_executions")
+            if siblings is not None:
+                duplicate = any(
+                    sibling.pk != self.pk and sibling.test_snapshot.get("name") == name
+                    for sibling in siblings
+                )
+            else:
+                duplicate = (
+                    TestExecution.objects.filter(assessment_id=self.assessment_id, test_snapshot__name=name)
+                    .exclude(pk=self.pk)
+                    .exists()
+                )
+            if not duplicate:
+                return name
         return f"{name or gettext('Test')} · {str(self.pk)[:8]}"
 
     def clean(self):
@@ -1758,8 +1805,8 @@ class EvidenceArtifact(TimeStampedUUIDModel):
         if (
             self.supersedes_id
             and self.assessment_id
-            and self.supersedes.assessment.program_control.control_id
-            != self.assessment.program_control.control_id
+            and self.supersedes.assessment.program_control.control.code
+            != self.assessment.program_control.control.code
         ):
             raise ValidationError(
                 {"supersedes": gettext("Successful evidence should be related to the same SCF control.")}

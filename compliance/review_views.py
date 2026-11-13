@@ -106,7 +106,11 @@ def test_revisions(request, pk):
             "form": form,
             "revisions": test.revisions.select_related("author", "reviewer"),
             "reviewers": reviewers,
-            "can_manage": can_manage_program(request.user, program),
+            "is_superseded": test.program_control.baseline.state == BaselineState.SUPERSEDED,
+            "can_manage": (
+                can_manage_program(request.user, program)
+                and test.program_control.baseline.state != BaselineState.SUPERSEDED
+            ),
         },
     )
 

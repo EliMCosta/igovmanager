@@ -387,16 +387,28 @@ class TechnicalRecord(TimeStampedUUIDModel):
         ordering = ["name"]
         abstract = True
 
+    def _free_slug(self) -> str:
+        base = slugify(self.name)[:180] or "component"
+        candidate = base
+        suffix = 1
+        while type(self).objects.exclude(pk=self.pk).filter(slug=candidate).exists():
+            suffix += 1
+            candidate = f"{base[: 190 - len(str(suffix))]}-{suffix}"
+        return candidate
+
     def save(self, *args: Any, **kwargs: Any) -> None:
-        if not self.slug:
-            base = slugify(self.name)[:180] or "component"
-            candidate = base
-            suffix = 1
-            while type(self).objects.exclude(pk=self.pk).filter(slug=candidate).exists():
-                suffix += 1
-                candidate = f"{base[: 190 - len(str(suffix))]}-{suffix}"
-            self.slug = candidate
-        super().save(*args, **kwargs)
+        self.clean()
+        if self.slug:
+            return super().save(*args, **kwargs)
+        self.slug = self._free_slug()
+        try:
+            with transaction.atomic():
+                super().save(*args, **kwargs)
+        except IntegrityError:
+            if not type(self).objects.exclude(pk=self.pk).filter(slug=self.slug).exists():
+                raise
+            self.slug = self._free_slug()
+            super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return self.name

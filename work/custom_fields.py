@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django.utils.translation import gettext
 
 MAX_TEXT = 500
+MAX_NUMBER = Decimal("1e15")
 
 
 def definitions(project, template=None, *, active=True):
@@ -45,7 +46,7 @@ def _value(definition, raw):
             raise ValidationError(
                 gettext("%(field)s must be a number.") % {"field": definition.label}
             ) from exc
-        if not number.is_finite():
+        if not number.is_finite() or abs(number) > MAX_NUMBER:
             raise ValidationError(gettext("%(field)s must be a number.") % {"field": definition.label})
         return int(number) if number == number.to_integral_value() else float(number)
     if kind == "DATE":

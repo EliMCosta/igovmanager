@@ -16281,7 +16281,7 @@ msgstr "No comprometido"
 msgid "Recognized obligations"
 msgstr "Reconocido"
 
-# | msgid "Executioner disabled."
+# | msgid "Executor disabled."
 msgid "Execution of the contract value"
 msgstr "Ejecución del valor del contrato"
 
@@ -19877,7 +19877,7 @@ msgstr "Documento rector sin aprobación o vigencia aplicable."
 msgid "The stage has no items."
 msgstr "La etapa no tiene elementos."
 
-msgid "Executioner disabled."
+msgid "Executor disabled."
 msgstr "Ejecutor desactivado."
 
 msgid "Record updated support instructions before delivery."
@@ -26606,7 +26606,7 @@ msgstr ""
 msgid "Available to commit"
 msgstr "Disponible para comprometer"
 
-# | msgid "Executioner disabled."
+# | msgid "Executor disabled."
 msgid "Execution of the fiscal year"
 msgstr "Ejecución del ejercicio fiscal"
 
@@ -75963,3 +75963,49 @@ msgid "%(count)s item with a pending dependency"
 msgid_plural "%(count)s items with a pending dependency"
 msgstr[0] "%(count)s elemento con dependencia pendiente"
 msgstr[1] "%(count)s elementos con dependencia pendiente"
+
+msgid "BPMN: maximum 2 MB."
+msgstr "BPMN: máximo 2 MB."
+
+msgid "A scheduled report already exists for this profile and period."
+msgstr "Ya existe un informe programado para este perfil y período."
+
+msgid "The monitoring period does not belong to this plan review."
+msgstr "El período de seguimiento no pertenece a esta revisión del plan."
+
+msgid "The indicator must belong to the same revision."
+msgstr "El indicador debe pertenecer a la misma revisión."
+
+msgid "Only active organizational pages can be published."
+msgstr "Solo se pueden publicar páginas organizacionales activas."
+
+msgid "Superseded baselines are immutable."
+msgstr "Las líneas base reemplazadas son inmutables."
+
+msgid "Invalid payload."
+msgstr "Carga útil inválida."
+
+msgid "The start date is too close to the maximum supported date."
+msgstr "La fecha de inicio está demasiado cerca de la fecha máxima admitida."
+
+msgid "Release dispatch failed after the maximum number of attempts."
+msgstr "El envío de la liberación falló tras el número máximo de intentos."
+
+msgid "The baseline was superseded before the review."
+msgstr "La línea base fue reemplazada antes de la revisión."
+
+msgctxt "process reference"
+msgid "Activate the ready baseline through the authorized program action. Activation rebuilds and checks the controls, requires planning coverage, replaces the previously active baseline and becomes the program's current one; its approved exceptions then remove their controls' open assessments from running campaigns. Open procedure reviews on replaced baselines are returned with a reason and their review tasks are cancelled."
+msgstr "Active la línea base lista mediante la acción autorizada del programa. La activación reconstruye y verifica los controles, exige cobertura de la planificación, reemplaza la línea base activa anterior y pasa a ser la actual del programa; sus excepciones aprobadas retiran entonces las evaluaciones abiertas de sus controles de las campañas en curso. Las revisiones de procedimientos abiertas en las líneas base reemplazadas se devuelven con un motivo y sus tareas de revisión se cancelan."
+
+msgctxt "process reference"
+msgid "Discard a draft that will never be activated, for example when its adopted organizational revision was replaced, so the program can start a new draft. The draft stays in history as replaced. Open procedure reviews are returned with a reason and their review tasks are cancelled."
+msgstr "Descarte un borrador que nunca se activará, por ejemplo cuando su revisión organizacional adoptada fue reemplazada, para que el programa pueda iniciar un nuevo borrador. El borrador queda en el historial como reemplazado. Las revisiones de procedimientos abiertas se devuelven con un motivo y sus tareas de revisión se cancelan."
+
+msgctxt "process reference"
+msgid "Create a test for a baseline control from the imported SCF question and maturity criteria, adapted by the team; saving opens its first draft revision. Replaced baselines are read only; the executor must be eligible for this program."
+msgstr "Cree una prueba para un control de la línea base a partir de la pregunta y los criterios de madurez importados del SCF, adaptados por el equipo; al guardar se abre su primera revisión en borrador. Las líneas base reemplazadas son de solo lectura; el ejecutor debe estar habilitado para este programa."
+
+msgctxt "process reference"
+msgid "Generate drafts for selected baseline controls without an active test. Imported control questions and evidence requirements are draft material requiring review. Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A carried-over test with changed or unverifiable context needs a new draft and independent review. An unchanged context in the same program may reuse the original approval, recorded separately from approval. Create a test for a baseline control from the imported SCF question and maturity criteria, adapted by the team; saving opens its first draft revision. Replaced baselines are read only; the executor must be eligible for this program."
+msgstr "Generar borradores para los controles seleccionados de la línea base sin prueba activa. Las preguntas de control y los requisitos de evidencia importados son material en borrador que requiere revisión. Registre nombre, objetivo, procedimiento y resultado esperado. Solo el redactor edita un borrador existente; las revisiones pendientes impiden cambios simultáneos del borrador. Una prueba copiada con contexto modificado o no verificable necesita un nuevo borrador y revisión independiente. Un contexto sin cambios dentro del mismo programa permite reutilizar la aprobación original, registrado de forma separada de la aprobación. Cree una prueba para un control de la línea base a partir de la pregunta y los criterios de madurez importados del SCF, adaptados por el equipo; al guardar se abre su primera revisión en borrador. Las líneas base reemplazadas son de solo lectura; el ejecutor debe estar habilitado para este programa."

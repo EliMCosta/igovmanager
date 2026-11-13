@@ -688,7 +688,9 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         "node",
         "tests/acceptance/frontend.browser.cjs",
     ]
-    result = subprocess.run(command, capture_output=True, text=True, timeout=300)
+    # Both matrices exercise three browser engines. Allow the same time budget
+    # when they compete with the rest of the parallel suite for CPU.
+    result = subprocess.run(command, capture_output=True, text=True, timeout=900)
     assert result.returncode == 0, result.stdout + result.stderr
     print(result.stdout)
     command[-1] = "tests/acceptance/ui-refresh.browser.cjs"

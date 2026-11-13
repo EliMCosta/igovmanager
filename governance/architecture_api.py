@@ -96,16 +96,16 @@ class RecordViewSet(
             else "architecture"
         )
         if self.model is m.PlanningSolutionAssessment:
-            return assurance.visible_assessments(self.request.user)
+            return assurance.visible_assessments(self.request.user).order_by("-created_at", "pk")
         if self.model is m.PlanningOperationalHandover:
-            return assurance.related(self.request.user, self.model)
+            return assurance.related(self.request.user, self.model).order_by("-created_at", "pk")
         if self.model is m.PlanningProcurementAllocation:
             return self.model.objects.filter(
                 procurement__in=assurance.related(self.request.user, m.PlanningProcurement),
                 assessment__in=assurance.visible_assessments(self.request.user),
                 action__in=assurance.related(self.request.user, m.PlanningAction),
-            )
-        return arch.visible(self.request.user, self.model)
+            ).order_by("-created_at", "pk")
+        return arch.visible(self.request.user, self.model).order_by("title", "pk")
 
     def get_serializer_class(self):
         return record_serializer(self.model)

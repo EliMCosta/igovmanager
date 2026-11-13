@@ -233,12 +233,14 @@ def resolve_portfolio_record(object_type, object_id):
 
 
 def preserve_hidden_portfolio_links(instance, values, querysets):
-    """Keep existing links an editor cannot see when replacing visible selections."""
+    """Keep existing links an editor cannot see when replacing visible selections.
+
+    ``querysets`` maps each many-to-many field name to the choices the editor can see."""
     if instance is None or instance._state.adding:
         return
-    for name in ("products", "applications", "configuration_items"):
-        if name in values and name in querysets:
-            hidden = getattr(instance, name).exclude(pk__in=querysets[name].values("pk"))
+    for name, queryset in querysets.items():
+        if name in values and queryset is not None:
+            hidden = getattr(instance, name).exclude(pk__in=queryset.values("pk"))
             values[name] = [*values[name], *hidden]
 
 

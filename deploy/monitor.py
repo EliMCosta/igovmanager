@@ -44,16 +44,16 @@ def main():
         parsed = urlsplit(url)
         if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.query:
             raise ValueError("GOVTIC_PUBLIC_URL must be an HTTPS origin")
+        context = ssl.create_default_context()
         started = time.monotonic()
         try:
-            with httpx.Client(timeout=10, follow_redirects=False, trust_env=False) as client:
+            with httpx.Client(timeout=10, verify=context, follow_redirects=False, trust_env=False) as client:
                 response = client.get(url.rstrip("/") + "/account/ready/")
                 available = int(response.status_code == 200 and response.json().get("status") == "ok")
         except (httpx.HTTPError, ValueError):
             available = 0
         meter.create_gauge("govtic.probe.available").set(available)
         meter.create_gauge("govtic.probe.duration", unit="s").set(time.monotonic() - started)
-        context = ssl.create_default_context()
         try:
             with (
                 socket.create_connection((parsed.hostname, parsed.port or 443), timeout=10) as raw,

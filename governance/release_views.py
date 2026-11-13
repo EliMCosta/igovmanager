@@ -710,9 +710,14 @@ def version_edit(request, pk=None):
             field.initial = content.get(name)
             form.fields[f"content_{name}"] = field
         if field_name == "guiding_document":
+            from governance.models import GuidingDocumentRevisionState
+
+            revision_filter = Q(state=GuidingDocumentRevisionState.APPROVED)
+            if version and version.guiding_revision_id:
+                revision_filter |= Q(pk=version.guiding_revision_id)
             form.fields["guiding_revision"] = forms.ModelChoiceField(
                 label=gettext("Document review"),
-                queryset=target.revisions.all(),
+                queryset=target.revisions.filter(revision_filter),
                 initial=version.guiding_revision_id if version else None,
             )
         if version:
@@ -741,7 +746,11 @@ def version_edit(request, pk=None):
                         json_value(content),
                         values["url"],
                     )
-                    version.save()
+                    update_fields = ["label", "notes", "content", "url", "updated_at"]
+                    if field_name == "guiding_document":
+                        version.guiding_revision = values["guiding_revision"]
+                        update_fields.append("guiding_revision")
+                    version.save(update_fields=update_fields)
                 else:
                     version = services.create_version(
                         actor=request.user,

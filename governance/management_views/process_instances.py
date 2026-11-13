@@ -23,7 +23,14 @@ from django.views.decorators.http import require_POST
 from core.list_filters import choice_filter, filter_values, list_filter_context, search_filter
 from core.models import CapabilityCode, OrganizationUnit
 from core.navigation import navigation_read_required
-from core.permissions import has_action_capability, read_capability_snapshot, scope_queryset, unit_tree_scope
+from core.permissions import (
+    action_capability_candidates,
+    authorized_queryset,
+    has_action_capability,
+    read_capability_snapshot,
+    scope_queryset,
+    unit_tree_scope,
+)
 from core.review import record_transition
 from core.scheduler import DATE_STARTS_AT
 from core.unit_scope import scope_url
@@ -741,12 +748,28 @@ def instance_start(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
+def readable_processes(user):
+    return authorized_queryset(
+        ITProcess.objects.all(),
+        user,
+        roles=action_capability_candidates(CapabilityCode.PROCESSES_MANAGE, "read"),
+    )
+
+
 @login_required
 @require_POST
 def project_use(request: HttpRequest, pk) -> HttpResponse:
     """The process owner makes the version in force available for projects, or stops offering it: instances
     started already go on."""
-    process = get_object_or_404(ITProcess, pk=pk)
+    bpm.architecture.require_module("processes")
+    process = get_object_or_404(readable_processes(request.user), pk=pk)
+    if not has_action_capability(
+        request.user,
+        CapabilityCode.PROCESSES_MANAGE,
+        "update",
+        unit_id=str(process.unit_id),
+    ):
+        raise PermissionDenied
     if request.user.pk != process.owner_id:
         raise PermissionDenied(gettext("Only the process owner can offer its version to projects."))
     live = engine.live_deployment(process)

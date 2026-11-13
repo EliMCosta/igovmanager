@@ -718,6 +718,7 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
     BaselineRevision.objects.filter(pk__in=[item.pk for item in superseded]).update(
         state=BaselineState.SUPERSEDED, updated_at=now
     )
+    _return_open_procedure_reviews([item.pk for item in superseded], actor)
     for item in superseded:
         AuditEvent.append(
             action="BASELINE_SUPERSEDED",
@@ -824,6 +825,20 @@ def archive_program(
     return program
 
 
+def _return_open_procedure_reviews(baseline_ids, actor) -> None:
+    """A superseded baseline is immutable: hand its in-review procedures back and close the review tasks."""
+    from compliance.review_models import ControlTestRevision
+    from governance.services.grc_work import finish_task
+
+    for revision in ControlTestRevision.objects.select_for_update().filter(
+        test__program_control__baseline_id__in=baseline_ids, state="REVIEW"
+    ):
+        revision.state = "RETURNED"
+        revision.notes = gettext("The baseline was superseded before the review.")
+        revision.save(update_fields=["state", "notes", "updated_at"])
+        finish_task(revision, cancelled=True, actor=actor)
+
+
 @program_write("baseline")
 @transaction.atomic
 def discard_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
@@ -840,6 +855,7 @@ def discard_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
         raise ValidationError(gettext("Decide all exception requests before discarding the baseline."))
     baseline.state = BaselineState.SUPERSEDED
     baseline.save(update_fields=["state", "updated_at"])
+    _return_open_procedure_reviews([baseline.pk], actor)
     AuditEvent.append(
         action="COMPLIANCE_BASELINE_DISCARDED",
         object_type="compliance.baselinerevision",
@@ -1005,16 +1021,25 @@ def create_next_baseline(
     test_source = source or parent_revision
     if test_source:
         source_tests = {
-            item.control.code: list(item.tests.all())
+            item.control.code: list(item.tests.select_related("default_executor"))
             for item in test_source.controls.select_related("control").prefetch_related("tests")
         }
+        from compliance.permissions import can_execute_program
         from compliance.services.procedures import reuse_procedure
 
         needs_review = 0
         for item in baseline.controls.select_related("control", "baseline__program"):
             for source_test in source_tests.get(item.control.code, []):
+                executor = source_test.default_executor
+                if executor is not None and (
+                    not executor.is_active
+                    or executor.is_superuser
+                    or not can_execute_program(executor, item.baseline.program)
+                ):
+                    executor = None
                 test = ControlTest.objects.create(
                     program_control=item,
+                    default_executor=executor,
                     **{
                         field: getattr(source_test, field)
                         for field in (
@@ -1022,7 +1047,6 @@ def create_next_baseline(
                             "objective",
                             "procedure",
                             "expected_result",
-                            "default_executor",
                             "active",
                             "sort_order",
                         )

@@ -61,9 +61,7 @@
     {% endif %}
   </section>
   {% empty %}<p>{% translate "No active indicators available for this process." %}</p>{% endfor %}
-  {% module_link "management:indicator-list" %}
   <p class="mt-4">
-    <a href="{% scope_link %}{% url 'management:indicator-list' %}?q={{ process.code|urlencode }}{% endscope_link %}">{% translate "View all process indicators" %}</a>
+    {% module_link "management:indicator-list" %}<a href="{% scope_link %}{% url 'management:indicator-list' %}?q={{ process.code|urlencode }}{% endscope_link %}">{% translate "View all process indicators" %}</a>{% endmodule_link %}
   </p>
-  {% endmodule_link %}
 </section>

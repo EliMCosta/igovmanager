@@ -151,6 +151,25 @@ def test_exception_on_a_draft_row_takes_effect_when_the_baseline_is_activated(
     assert assessment.state == "REMOVED"
 
 
+def test_superseding_a_baseline_returns_its_procedures_in_review(catalog_factory, user_factory, unit):
+    from compliance.services.procedures import draft_revision, submit_revision
+    from compliance.services.programs import activate_baseline, create_next_baseline
+    from tests.support.planning_helpers import plan_execution
+    from work.models import TERMINAL_TASK_STATUSES, Task
+
+    manager, campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER, unit=unit)
+    revision = draft_revision(assessment.program_control.tests.get(), manager, objective="Updated objective")
+    submit_revision(revision, manager, reviewer)
+    draft, _ = create_next_baseline(campaign.program, assessment.program_control.baseline.release, manager)
+    plan_execution(baseline=draft)
+    activate_baseline(draft, manager)
+    revision.refresh_from_db()
+    assert revision.state == "RETURNED"
+    task = Task.objects.get(source_key=f"compliance.controltestrevision:{revision.pk}:grc-pending")
+    assert task.status in TERMINAL_TASK_STATUSES
+
+
 def test_reassign_page_offers_only_eligible_people_and_reassigns_the_executor(
     client, catalog_factory, user_factory, unit
 ):

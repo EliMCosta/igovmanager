@@ -3,10 +3,12 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Iterable
+from datetime import timedelta
 from typing import Any
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext
 
@@ -359,6 +361,30 @@ def _created_id(result: Any) -> str:
     return str(value)
 
 
+class SyncLeaseLostError(GLPIError):
+    """Raised when the background worker no longer owns the active job lease."""
+
+
+def _verify_sync_lease() -> None:
+    from core.models import BackgroundJob, JobStatus
+    from core.telemetry import job_attempt
+
+    attempt = job_attempt.get()
+    if attempt is None:
+        return
+    pk, number, locked_at, worker = attempt
+    now = timezone.now()
+    if locked_at is not None and locked_at < now - timedelta(seconds=settings.JOB_LOCK_TIMEOUT_SECONDS):
+        raise SyncLeaseLostError("GLPI synchronization worker lease expired.")
+    current = (
+        BackgroundJob.objects.filter(pk=pk)
+        .values_list("status", "attempts", "locked_at", "locked_by")
+        .first()
+    )
+    if current != (JobStatus.RUNNING, number, locked_at, worker):
+        raise SyncLeaseLostError("GLPI synchronization worker lease is no longer active.")
+
+
 def _create_mapping_for_local(
     connection: GLPIConnection,
     client: BaseGLPIClient,
@@ -375,14 +401,57 @@ def _create_mapping_for_local(
     )
     local = local_payload(provisional)
     external_id = _created_id(client.create(item_type, to_glpi_payload(provisional, local)))
-    mapping = ExternalMapping.objects.create(
-        connection=connection,
-        entity_type=entity_type,
-        external_type=item_type,
-        external_id=external_id,
-        local_id=item.pk,
-        state=SyncState.PENDING,
-    )
+    try:
+        with transaction.atomic():
+            mapping, created = ExternalMapping.objects.get_or_create(
+                connection=connection,
+                external_type=item_type,
+                external_id=external_id,
+                defaults={
+                    "entity_type": entity_type,
+                    "local_id": item.pk,
+                    "state": SyncState.PENDING,
+                },
+            )
+    except IntegrityError as exc:
+        mapping = ExternalMapping.objects.filter(
+            connection=connection,
+            external_type=item_type,
+            external_id=external_id,
+        ).first()
+        if mapping is None:
+            local_owner = ExternalMapping.objects.filter(
+                entity_type=entity_type,
+                local_id=item.pk,
+            ).first()
+            if local_owner is not None and local_owner.connection_id == connection.pk:
+                return local_owner
+            raise GLPIError(
+                gettext("Local record {value0} was concurrently linked to another external mapping.").format(
+                    value0=f"{item.pk}"
+                )
+            ) from exc
+        created = False
+    if not created:
+        if not mapping.local_id:
+            try:
+                with transaction.atomic():
+                    mapping.local_id = item.pk
+                    mapping.save(update_fields=["local_id", "updated_at"])
+            except IntegrityError as exc:
+                raise GLPIError(
+                    gettext(
+                        "Local record {value0} was concurrently linked to another external mapping."
+                    ).format(value0=f"{item.pk}")
+                ) from exc
+        elif mapping.local_id != item.pk:
+            raise GLPIError(
+                gettext("External record {value0} is already linked to another local record.").format(
+                    value0=f"{external_id}"
+                )
+            )
+        if mapping.state in {SyncState.SYNCED, SyncState.CONFLICT}:
+            return mapping
     written_item = client.get(item_type, external_id)
     written_external = normalize_external(
         entity_type, item_type, written_item, external_id, tax_country=connection.supplier_tax_country
@@ -414,6 +483,7 @@ def push_unmapped(
     """
     if connection.direction != SyncDirection.BIDIRECTIONAL:
         return 0, 0, []
+    _verify_sync_lease()
     created = failed = attempted = 0
     unmapped_errors = []
     # The client has no search: skip what GLPI listed with the same tax identifier, which the
@@ -426,6 +496,7 @@ def push_unmapped(
     for supplier in Supplier.objects.exclude(pk__in=mapped_suppliers).exclude(
         notes__in=PENDING_SUPPLIER_NOTES
     ):
+        _verify_sync_lease()
         if deadline is not None and time.monotonic() >= deadline:
             raise GLPIError(gettext("The GLPI shipment exceeded the total budget for synchronization."))
         if supplier.tax_country == connection.supplier_tax_country and (
@@ -437,13 +508,20 @@ def push_unmapped(
         attempted += 1
         try:
             _create_mapping_for_local(connection, client, ExternalEntityType.SUPPLIER, "Supplier", supplier)
+        except SyncLeaseLostError:
+            raise
         except Exception as exc:
             # One refused supplier must not stop the others; a record GLPI created keeps its mapping.
             logger.warning("GLPI supplier %s failed to push", supplier.pk, exc_info=True)
-            if not ExternalMapping.objects.filter(
+            existing = ExternalMapping.objects.filter(
                 connection=connection, entity_type=ExternalEntityType.SUPPLIER, local_id=supplier.pk
-            ).update(state=SyncState.ERROR, last_error=str(exc)[:8000], updated_at=timezone.now()):
+            )
+            if not existing.exists():
                 unmapped_errors.append(f"{supplier.legal_name}: {exc}")
+            else:
+                existing.exclude(state__in=[SyncState.SYNCED, SyncState.CONFLICT]).update(
+                    state=SyncState.ERROR, last_error=str(exc)[:8000], updated_at=timezone.now()
+                )
             failed += 1
             continue
         created += 1

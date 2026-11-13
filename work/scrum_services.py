@@ -185,7 +185,7 @@ def save_scrum(*, actor, project, kind, values, pk=None):
         if pk:
             if delivery_id and delivery_id != obj.delivery_id:
                 raise ValidationError(gettext("Cannot replace backlog delivery."))
-            if content:
+            if content and any(content[field] != getattr(obj.delivery, field) for field in content):
                 obj.delivery = update_task(actor=actor, task=obj.delivery, **content)
         elif delivery_id:
             if content:

@@ -24,18 +24,16 @@ def visible(actor):
         plan_revision__plan__cycle__in=planning_access.scoped_planning_cycles(actor)
     )
     hidden_needs = m.PlanningNeed.objects.exclude(inventory_item__in=planning_access.visible_demands(actor))
-    rows = rows.exclude(needs__in=hidden_needs)
-    if not actor.is_superuser:
-        rows = rows.filter(
-            Q(visibility__in=["PUBLIC", "INTERNAL"])
-            | Q(
-                plan_revision__plan__cycle_id__in=[
-                    cycle.pk
-                    for cycle in planning_access.scoped_planning_cycles(actor)
-                    if planning_access.can_view_cycle(actor, cycle, restricted=True)
-                ]
-            )
+    rows = rows.exclude(needs__in=hidden_needs).filter(
+        Q(visibility__in=["PUBLIC", "INTERNAL"])
+        | Q(
+            plan_revision__plan__cycle_id__in=[
+                cycle.pk
+                for cycle in planning_access.scoped_planning_cycles(actor)
+                if planning_access.can_view_cycle(actor, cycle, restricted=True)
+            ]
         )
+    )
     return rows.distinct()
 
 

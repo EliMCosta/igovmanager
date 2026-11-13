@@ -675,9 +675,9 @@ def detail(request, kind, pk):
                     else str(source)
                 )
                 context["sources"].append({"label": label, "url": reverse(route, args=[*args, source.pk])})
-        plan_entries = record.plan_entries.select_related("campaign__foundation__cycle")
-        if not request.user.is_superuser:
-            plan_entries = plan_entries.filter(~Q(visibility="RESTRICTED") | Q(requester=request.user))
+        plan_entries = record.plan_entries.select_related("campaign__foundation__cycle").filter(
+            ~Q(visibility="RESTRICTED") | Q(requester=request.user)
+        )
         context["plan_entries"] = plan_entries.order_by("-created_at")
         context["restricted_triage"] = services.restricted_triage_blocked(record)
         context["next_action"] = services.demand_next_action(
@@ -1025,7 +1025,14 @@ def refer(request, kind, pk):
 def profile(request, pk):
     from governance.services.planning_workspace import planning_form_return_url
 
-    if not request.user.is_superuser:
+    if not any(
+        has_action_capability(request.user, capability, "update", unit_id="")
+        for capability in (
+            CapabilityCode.SETTINGS_FLOWS_MANAGE,
+            CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE,
+            "settings.governance.manage",
+        )
+    ):
         raise PermissionDenied
     template = get_object_or_404(m.PlanningTemplate, pk=pk)
     return_url = planning_form_return_url(request, template=template)

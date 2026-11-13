@@ -198,9 +198,9 @@ def start_campaign(
     open_assessments = (
         ControlAssessment.objects.filter(campaign__program=program, campaign__status=CampaignStatus.ACTIVE)
         .exclude(state__in=CLOSED_ASSESSMENT_STATES)
-        .values("program_control__control_id")
+        .values("program_control__control__code")
     )
-    busy = queryset.filter(control_id__in=open_assessments)
+    busy = queryset.filter(control__code__in=open_assessments)
     busy_codes = sorted(set(busy.values_list("control__code", flat=True)))
     items = list(
         queryset.exclude(pk__in=busy.values("pk")).prefetch_related("control__assessment_objectives")
@@ -300,6 +300,10 @@ def cancel_campaign(
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Give the reason for the cancellation."))
+    open_items = list(campaign.assessments.exclude(state__in=CLOSED_ASSESSMENT_STATES))
+    has_pool_submitted = any(
+        item.state == AssessmentState.SUBMITTED and item.reviewer_id is None for item in open_items
+    )
     campaign.status = CampaignStatus.CANCELLED
     campaign.cancelled_by = actor
     campaign.cancelled_at = timezone.now()
@@ -313,6 +317,9 @@ def cancel_campaign(
             "updated_at",
         ]
     )
+    for item in open_items:
+        settle_notifications(f"compliance-submitted:{item.pk}:")
+        settle_requests(request_subject(item))
     AuditEvent.append(
         action="COMPLIANCE_CAMPAIGN_CANCELLED",
         object_type="compliance.assessmentcampaign",
@@ -326,6 +333,15 @@ def cancel_campaign(
     people = set()
     for executor_id, reviewer_id in campaign.assessments.values_list("executor_id", "reviewer_id"):
         people |= {executor_id, reviewer_id}
+    if has_pool_submitted:
+        people.update(_program_reviewers(campaign.program).values_list("pk", flat=True))
+        people.update(
+            reviewer_queryset(
+                roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,),
+                unit_id=campaign.program.unit_id,
+                people_only=False,
+            ).values_list("pk", flat=True)
+        )
     reconcile_responsibilities(people - {None})
     return campaign
 
@@ -449,6 +465,9 @@ def _advance_next_due(assessment: ControlAssessment, start: date, *, only_due: b
 
 
 def _remove(assessment: ControlAssessment, actor, reason: str) -> None:
+    was_pool_submitted = (
+        assessment.state == AssessmentState.SUBMITTED and assessment.reviewer_id is None
+    )
     people = {assessment.executor_id, assessment.reviewer_id} - {None}
     assessment.state = AssessmentState.REMOVED
     assessment.removed_by = actor
@@ -456,10 +475,22 @@ def _remove(assessment: ControlAssessment, actor, reason: str) -> None:
     assessment.removal_reason = reason
     assessment.save(update_fields=["state", "removed_by", "removed_at", "removal_reason", "updated_at"])
     record_transition(assessment, actor, "REMOVE", metadata={"reason": reason})
+    settle_notifications(f"compliance-submitted:{assessment.pk}:")
+    settle_requests(request_subject(assessment))
     # Removal skips this cycle: the daily recurrence must not bring the control straight back.
     _advance_next_due(assessment, timezone.localdate(), only_due=True)
     from work.reconciliation import reconcile_responsibilities
 
+    if was_pool_submitted:
+        program = assessment.campaign.program
+        people.update(_program_reviewers(program).values_list("pk", flat=True))
+        people.update(
+            reviewer_queryset(
+                roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,),
+                unit_id=program.unit_id,
+                people_only=False,
+            ).values_list("pk", flat=True)
+        )
     # The executor and reviewer tasks derive from open assessments; this closes them.
     reconcile_responsibilities(people)
 
@@ -1028,13 +1059,26 @@ def approve_assessment(
     settle_requests(request_subject(assessment))
     _reconcile_review_pool(assessment)
     if has_finding:
+        owner = assessment.program_control.owner
+        if not (
+            owner is not None
+            and owner.is_active
+            and not owner.is_superuser
+            and has_action_capability(
+                owner,
+                CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+                "create",
+                unit_id=str(assessment.campaign.program.unit_id or ""),
+            )
+        ):
+            owner = None
         finding, created = ComplianceFinding.objects.get_or_create(
             assessment=assessment,
             defaults={
                 "program": assessment.campaign.program,
                 "title": f"{assessment.program_control.control.code} — {assessment.get_result_display()}",
                 "description": assessment.justification or assessment.program_control.control.title,
-                "owner": assessment.program_control.owner,
+                "owner": owner,
             },
         )
         assessment_risks = list(assessment.risks.all())
@@ -1056,19 +1100,20 @@ def approve_assessment(
             from compliance.services.findings import sync_owner_task
 
             sync_owner_task(finding, actor)
-            notify(
-                finding.owner,
-                key=f"compliance-finding-assigned:{finding.pk}:{finding.owner_id}",
-                title=format_lazy(
-                    gettext_lazy("Finding control {value0}"),
-                    value0=f"{assessment.program_control.control.code}",
-                ),
-                message=gettext_lazy(
-                    "As the Control Owner, be aware of the finding and provide your solution."
-                ),
-                link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
-                about=finding,
-            )
+            if finding.owner_id:
+                notify(
+                    finding.owner,
+                    key=f"compliance-finding-assigned:{finding.pk}:{finding.owner_id}",
+                    title=format_lazy(
+                        gettext_lazy("Finding control {value0}"),
+                        value0=f"{assessment.program_control.control.code}",
+                    ),
+                    message=gettext_lazy(
+                        "As the Control Owner, be aware of the finding and provide your solution."
+                    ),
+                    link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
+                    about=finding,
+                )
     _advance_next_due(assessment, timezone.localdate(assessment.approved_at))
     _complete_if_done(assessment.campaign)
     notify(
@@ -1800,7 +1845,7 @@ def schedule_compliance_work() -> dict:
         open_assessments = ControlAssessment.objects.filter(
             campaign__program=item.baseline.program,
             campaign__status=CampaignStatus.ACTIVE,
-            program_control__control=item.control,
+            program_control__control__code=item.control.code,
         ).exclude(state__in=CLOSED_ASSESSMENT_STATES)
         if open_assessments.exists():
             continue

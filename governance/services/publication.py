@@ -98,6 +98,27 @@ def publication_unit_ids(publications: Iterable[Publication]) -> dict[UUID, str]
             )
         resolved[resource_type] = {resource_id: str(unit_id or "") for resource_id, unit_id in rows}
 
+    plan_ids = {
+        publication.resource_id
+        for publication in items
+        if publication.resource_type == PublicationResource.PLAN and publication.resource_id
+    }
+    if plan_ids:
+        plan_units: dict[UUID, str] = {}
+        for plan in (
+            ICTPlan.objects.filter(pk__in=plan_ids)
+            .select_related("cycle")
+            .prefetch_related("cycle__covered_units")
+        ):
+            if plan.unit_id is not None:
+                plan_units[plan.pk] = str(plan.unit_id)
+            elif plan.cycle.scope == PlanningScope.SELECTED_UNITS:
+                covered = [str(unit.pk) for unit in plan.cycle.covered_units.all()]
+                plan_units[plan.pk] = covered[0] if len(covered) == 1 else ""
+            else:
+                plan_units[plan.pk] = ""
+        resolved[PublicationResource.PLAN] = plan_units
+
     return {
         publication.pk: resolved.get(publication.resource_type, {}).get(publication.resource_id, "")
         for publication in items
@@ -115,6 +136,8 @@ def _planning_scope(publication: Publication | None = None, resource: ICTPlan | 
         )
     if plan is None:
         return None
+    if plan.unit_id is not None:
+        return {str(plan.unit_id)}
     if plan.cycle.scope == PlanningScope.INSTITUTIONAL:
         return set()
     return {str(value) for value in plan.cycle.covered_units.values_list("pk", flat=True)}
@@ -274,10 +297,17 @@ def _publication_draft_resources(user, unit_ids, *, pages=NOT_LOADED) -> Q:
     for model in (Application, ConfigurationItem):
         sources = model.objects.filter(unit_id__in=unit_ids)
         resources |= Q(resource_type=PublicationResource.SERVICE, resource_id__in=sources.values("pk"))
-    plans = ICTPlan.objects.filter(
-        cycle__scope=PlanningScope.SELECTED_UNITS, cycle__covered_units__in=unit_ids
+    tactical_plans = ICTPlan.objects.filter(unit_id__in=unit_ids)
+    selected_plans = ICTPlan.objects.filter(
+        unit__isnull=True,
+        cycle__scope=PlanningScope.SELECTED_UNITS,
+        cycle__covered_units__in=unit_ids,
     ).exclude(cycle__covered_units__in=OrganizationUnit.objects.exclude(pk__in=unit_ids))
-    return resources | Q(resource_type=PublicationResource.PLAN, resource_id__in=plans.values("pk"))
+    return (
+        resources
+        | Q(resource_type=PublicationResource.PLAN, resource_id__in=tactical_plans.values("pk"))
+        | Q(resource_type=PublicationResource.PLAN, resource_id__in=selected_plans.values("pk"))
+    )
 
 
 def _publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
@@ -335,20 +365,34 @@ def _publication_resources(unit_ids, scope) -> Q:
         plans = ICTPlan.objects.all()
     else:
         plans = ICTPlan.objects.filter(
-            Q(cycle__scope="INSTITUTIONAL") | Q(cycle__covered_units__in=unit_ids)
+            Q(unit_id__in=unit_ids)
+            | (
+                Q(unit__isnull=True)
+                & (
+                    Q(cycle__scope=PlanningScope.INSTITUTIONAL)
+                    | Q(cycle__covered_units__in=unit_ids)
+                )
+            )
         ).distinct()
     if scope is not None:
-        institutional = Q(cycle__scope="INSTITUTIONAL")
+        institutional = Q(unit__isnull=True, cycle__scope=PlanningScope.INSTITUTIONAL)
         local = ~institutional
         if scope.unit_ids is not None:
-            local &= Q(cycle__covered_units__in=scope.unit_ids)
-        plans = plans.filter(institutional if scope.content == "institutional" else local).distinct()
+            local &= Q(unit_id__in=scope.unit_ids) | (
+                Q(unit__isnull=True) & Q(cycle__covered_units__in=scope.unit_ids)
+            )
+        if scope.content == "institutional":
+            plans = plans.filter(institutional).distinct()
+        elif scope.content == "local":
+            plans = plans.filter(local).distinct()
+        elif scope.unit_ids is not None:
+            plans = plans.filter(institutional | local).distinct()
     resources |= Q(resource_type=PublicationResource.PLAN, resource_id__in=plans.values("pk"))
     # Supplier publications and institutional pages require global access, as before.
     if unit_ids is None:
         from governance.services.contracts import suppliers_for_units
 
-        if scope is None or scope.content == "institutional":
+        if scope is None or scope.content in {"all", "institutional"}:
             suppliers = suppliers_for_units(unit_ids, None)
             resources |= Q(resource_type=PublicationResource.SUPPLIER, resource_id__in=suppliers.values("pk"))
             resources |= Q(resource_type=PublicationResource.PAGE)
@@ -487,6 +531,9 @@ def resource_payload(
             },
         )
     if isinstance(resource, InstitutionalPage):
+        resource = InstitutionalPage.objects.get(pk=resource.pk)
+        if not resource.active:
+            raise ValidationError(gettext("Only active organizational pages can be published."))
         return (
             PublicationResource.PAGE,
             resource.slug,
@@ -689,6 +736,7 @@ def submit_for_review(publication: Publication, editor, reviewer) -> Publication
     if publication.state not in {PublicationState.DRAFT, PublicationState.RETURNED}:
         raise ValidationError(gettext("Only editable publications can be sent for review."))
     _validate_portfolio_publication(publication)
+    _validate_page_publication(publication)
     _validate_publication_reviewer(reviewer, publication, excluded_id=editor.pk)
     publication.state = PublicationState.REVIEW
     publication.reviewer = reviewer
@@ -793,6 +841,13 @@ def _validate_portfolio_publication(publication):
         raise ValidationError(gettext("Product indicators and technical components are internal."))
 
 
+def _validate_page_publication(publication: Publication) -> None:
+    if publication.resource_type != PublicationResource.PAGE:
+        return
+    if not InstitutionalPage.objects.filter(pk=publication.resource_id, active=True).exists():
+        raise ValidationError(gettext("Only active organizational pages can be published."))
+
+
 def _validate_guiding_document_publication(publication: Publication) -> None:
     if publication.resource_type != PublicationResource.GUIDING_DOCUMENT:
         return
@@ -864,6 +919,7 @@ def approve(publication: Publication, publisher) -> PublishedSnapshot:
         raise PermissionDenied(gettext("You do not have permission to approve and publish in this scope."))
     _require_publication_reviewer(publication, publisher)
     _validate_portfolio_publication(publication)
+    _validate_page_publication(publication)
     _validate_guiding_document_publication(publication)
     _validate_plan_publication(publication)
     revision = (publication.snapshots.aggregate(value=Max("revision"))["value"] or 0) + 1
@@ -989,11 +1045,12 @@ def withdraw_current(publication: Publication, actor, reason: str) -> None:
 
 
 def published_snapshots(resource_type: str):
-    return (
-        PublishedSnapshot.objects.filter(
-            publication__resource_type=resource_type,
-            withdrawn_at__isnull=True,
-        )
-        .select_related("publication")
-        .order_by("title")
+    queryset = PublishedSnapshot.objects.filter(
+        publication__resource_type=resource_type,
+        withdrawn_at__isnull=True,
     )
+    if resource_type == PublicationResource.PAGE:
+        queryset = queryset.filter(
+            publication__resource_id__in=InstitutionalPage.objects.filter(active=True).values("pk")
+        )
+    return queryset.select_related("publication").order_by("title")

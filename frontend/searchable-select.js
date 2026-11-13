@@ -5,37 +5,74 @@ import checkboxOptions from 'tom-select/plugins/checkbox_options/plugin.js';
 TomSelect.define('remove_button', removeButton);
 TomSelect.define('checkbox_options', checkboxOptions);
 
+const parseOptionUnits = option =>
+  (option.dataset.units ?? option.dataset.unit ?? option.dataset.scope ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+// form-sections.js (deferred) filters plain follower selects with the same rule.
+window.govticOptionUnits = parseOptionUnits;
+const snapshotSelectOptions = select =>
+  Array.from(select.options, (option, index) => ({
+    value: option.value,
+    text: option.textContent,
+    disabled: option.disabled,
+    $order: index + 1,
+    $option: option,
+    unit: option.dataset.unit,
+    units: option.dataset.units,
+    scope: option.dataset.scope,
+    originKey: option.dataset.originKey,
+    allowedUnits: parseOptionUnits(option),
+  }));
+
+const ensureSearchableWrapper = select => {
+  let field = select.closest('[data-field-name], .gov-select-wrap');
+  if (!field) {
+    field = document.createElement('div');
+    field.className = 'gov-select-wrap';
+    field.dataset.fieldName = select.name || select.id || 'select';
+    select.before(field);
+    field.append(select);
+  }
+  let search = field.querySelector('[data-searchable-search]');
+  if (!search) {
+    search = document.createElement('div');
+    search.dataset.searchableSearch = '';
+    search.dataset.removeLabel = typeof gettext === 'function' ? gettext('Remove') : 'Remove';
+    const query = document.createElement('input');
+    query.type = 'search';
+    query.id = `${select.id || select.name || 'select'}_search`;
+    query.dataset.searchableQuery = '';
+    query.setAttribute(
+      'aria-label',
+      select.labels?.[0]?.textContent.trim() || select.getAttribute('aria-label') || select.name || select.id || '',
+    );
+    search.append(query);
+    field.append(search);
+  }
+  return { field, search };
+};
+
 const initialize = (root = document) => {
   // Filter selects are complete native controls before this optional enhancement loads.
   root.querySelectorAll('select[data-filter-multiple]').forEach(select => {
     if (select.dataset.searchable || select.disabled) return;
-    const field = document.createElement('div');
-    field.dataset.fieldName = select.name;
-    select.before(field);
-    field.append(select);
-    const search = document.createElement('div');
-    search.dataset.searchableSearch = '';
-    search.dataset.removeLabel = gettext('Remove');
-    const query = document.createElement('input');
-    query.type = 'search';
-    query.id = `${select.id}_search`;
-    query.dataset.searchableQuery = '';
-    query.setAttribute('aria-label', select.labels?.[0]?.textContent.trim() || select.name);
-    search.append(query);
-    field.append(search);
+    ensureSearchableWrapper(select);
     select.dataset.searchable = 'true';
   });
   const selects = Array.from(root.querySelectorAll('select[data-searchable]'));
   if (root.matches?.('select[data-searchable]')) selects.unshift(root);
   for (const select of selects) {
-    const field = select.closest('[data-field-name]');
-    const search = field?.querySelector('[data-searchable-search]');
+    if (select.disabled || select.tomselect) continue;
+    const { field, search } = ensureSearchableWrapper(select);
     const query = search?.querySelector('[data-searchable-query]');
-    if (!query || select.disabled || select.tomselect) continue;
+    if (!query) continue;
     const origin = search.querySelector('[data-searchable-origin]');
     const empty = search.querySelector('[data-searchable-empty]');
     const emptyText = empty?.textContent.trim() || '—';
-    const originKeys = new Map(Array.from(select.options, option => [option.value, option.dataset.originKey]));
+    let catalogOptions = snapshotSelectOptions(select);
+    const originKeys = new Map(catalogOptions.map(option => [option.value, option.originKey]));
     const initial = Array.from(select.options).filter(option => option.defaultSelected).map(option => option.value);
     const placeholder = select.dataset.placeholder || select.querySelector('option[value=""]')?.textContent.trim() || query.labels?.[0]?.textContent.trim();
     query.remove();
@@ -67,14 +104,21 @@ const initialize = (root = document) => {
         },
       },
     });
+    const applyOptionMetadata = () => {
+      for (const meta of catalogOptions) {
+        if (control.options[meta.value]) Object.assign(control.options[meta.value], meta);
+      }
+    };
+    applyOptionMetadata();
+    const baseId = select.id || select.name || 'select';
     control.control.append(query);
     control.wrapper.classList.remove('ui-select');
     select.setAttribute('aria-hidden', 'true');
     control.wrapper.classList.add('select-picker');
     control.wrapper.dataset.selectPicker = '';
-    control.wrapper.id = `${select.id}_picker`;
+    control.wrapper.id = `${baseId}_picker`;
     field.querySelector('[data-native-select-hint]')?.setAttribute('hidden', '');
-    control.dropdown.id = `${select.id}_popup`;
+    control.dropdown.id = `${baseId}_popup`;
     if (select.multiple) control.dropdown_content.setAttribute('aria-multiselectable', 'true');
     const describedBy = select.getAttribute('aria-describedby');
     if (describedBy) query.setAttribute('aria-describedby', describedBy);
@@ -120,6 +164,56 @@ const initialize = (root = document) => {
       origin.addEventListener('change', () => control.refreshOptions(false));
     }
     let syncing = false;
+    // keepSelected: server-rendered values outside the leader's unit stay selected (and visible) until
+    // the person changes the leader; the server refuses them with a field error if still invalid.
+    const syncFollows = (keepSelected = false) => {
+      const leaderName = select.dataset.follows;
+      const leader = leaderName ? select.form?.elements[leaderName] : null;
+      if (!leader) return;
+      const unitValue = leader.value || '';
+      const allowEmpty = !select.required && !select.multiple;
+      const rawValue = control.getValue();
+      const current = (Array.isArray(rawValue) ? rawValue : [rawValue]).filter(Boolean);
+      const kept = new Set(keepSelected ? current : []);
+      const allowed = catalogOptions.filter(opt =>
+        kept.has(opt.value) ||
+        (!opt.disabled && (opt.value ? (!unitValue || opt.allowedUnits.includes(unitValue)) : allowEmpty)),
+      );
+      const allowedValues = new Set(allowed.map(opt => opt.value));
+      const validCurrent = current.filter(val => allowedValues.has(val));
+      const prevSyncing = syncing;
+      syncing = true;
+      control.clearActiveOption();
+      if (validCurrent.length !== current.length) {
+        if (select.multiple) control.setValue(validCurrent, true);
+        else control.clear(true);
+      }
+      control.clearOptions();
+      for (const opt of allowed) control.addOption({ ...opt });
+      if (validCurrent.length) {
+        control.setValue(select.multiple ? validCurrent : validCurrent[0], true);
+      }
+      for (const option of select.options) {
+        const units = parseOptionUnits(option);
+        const ok = kept.has(option.value) ||
+          (!option.disabled && (!option.value || !unitValue || units.includes(unitValue)));
+        option.hidden = !ok;
+        if (!ok && option.selected) option.selected = false;
+      }
+      if (!select.multiple && !validCurrent.length) select.value = '';
+      control.refreshOptions(false);
+      syncing = prevSyncing;
+    };
+    if (select.dataset.follows) {
+      const leader = select.form?.elements[select.dataset.follows];
+      if (leader) {
+        const onLeaderChange = () => syncFollows();
+        control.syncFollows = syncFollows;
+        leader.addEventListener('change', onLeaderChange);
+        control.on('destroy', () => leader.removeEventListener('change', onLeaderChange));
+        syncFollows(true);
+      }
+    }
     const sync = () => {
       if (syncing) return;
       const selected = Array.from(select.selectedOptions, option => option.value);
@@ -129,6 +223,7 @@ const initialize = (root = document) => {
         syncing = true;
         control.clearActiveOption();
         control.sync();
+        applyOptionMetadata();
         control.refreshOptions(false);
         syncing = false;
       }
@@ -154,19 +249,25 @@ const initialize = (root = document) => {
       select.replaceChildren(...updated.childNodes);
       select.selectedIndex = -1;
       for (const option of select.options) option.selected = selected.includes(option.value);
+      catalogOptions = snapshotSelectOptions(select);
       originKeys.clear();
-      for (const option of select.options) originKeys.set(option.value, option.dataset.originKey);
+      for (const option of catalogOptions) originKeys.set(option.value, option.originKey);
       control.sync();
+      applyOptionMetadata();
+      if (select.dataset.follows) syncFollows(true);
       control.setTextboxValue('');
       status.textContent = select.hasAttribute('data-dependent-selection') && previous.length &&
         previous.some(value => !control.items.includes(value))
-        ? gettext('The previous selection is no longer eligible. Choose a person from the updated list.')
+        ? (typeof gettext === 'function'
+          ? gettext('The previous selection is no longer eligible. Choose a person from the updated list.')
+          : 'The previous selection is no longer eligible. Choose a person from the updated list.')
         : '';
       control.wrapper.classList.remove('is-searching');
       control.refreshOptions(false);
     });
     select.form?.addEventListener('reset', () => setTimeout(() => {
       control.setValue(initial, true);
+      if (select.dataset.follows) syncFollows(true);
       control.setTextboxValue('');
       status.textContent = '';
       query.setCustomValidity('');

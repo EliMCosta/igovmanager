@@ -54,7 +54,19 @@ web server and worker: `./.venv/bin/python -m tests.acceptance.fixtures --browse
 Supply `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` for a
 server on which the test role can create databases. Use `--suite` to select a scenario.
 The external SCF regression reads the unmodified CSV export of the `SCF 2026.2`
-worksheet at `artifacts/tests/fixtures/scf-2026-2.csv`.
+worksheet at `artifacts/tests/fixtures/scf-2026-2.csv` when present, otherwise
+`SCF_CSV_PATH` or the repository's `fixtures/scf.csv`. The expected structural
+totals are checked for every source.
+
+The official GLPI regressions require separate disposable GLPI 10 and GLPI 11
+instances, selected by `GLPI10_E2E_URL` and `GLPI11_E2E_URL`. Enable the legacy API
+and provision the test app/user tokens on both. GLPI 11 additionally needs its
+high-level API enabled and an OAuth client with the `password` grant and `api`
+scope; supply `GLPI11_E2E_CLIENT_ID`, `GLPI11_E2E_CLIENT_SECRET`,
+`GLPI11_E2E_USERNAME` and `GLPI11_E2E_PASSWORD`. Approve the HTTPS fixture origins
+through `GLPI_ALLOWED_PRIVATE_ORIGINS` and provide their test CA through
+`GLPI_CA_BUNDLE`. These tests create and change remote records, so use test-only
+instances. Missing configuration fails an explicitly selected external run.
 The seeded runner and host WebKit journeys start a temporary browser server from the pinned
 Playwright image when needed. `PLAYWRIGHT_WEBKIT_WS_ENDPOINT` can select an existing server.
 

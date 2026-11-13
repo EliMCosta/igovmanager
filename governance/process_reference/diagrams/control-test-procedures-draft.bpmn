@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Prepare test procedures" processRef="Process_control-test-procedures-draft" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-test-procedures-draft" isExecutable="false">
-    <bpmn:documentation>Generate drafts for selected baseline controls without an active test. Imported control questions and evidence requirements are draft material requiring review. Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A carried-over test with changed or unverifiable context needs a new draft and independent review. An unchanged context in the same program may reuse the original approval, recorded separately from approval. Create a test for a baseline control from the imported SCF question and maturity criteria, adapted by the team; saving opens its first draft revision.</bpmn:documentation>
+    <bpmn:documentation>Generate drafts for selected baseline controls without an active test. Imported control questions and evidence requirements are draft material requiring review. Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A carried-over test with changed or unverifiable context needs a new draft and independent review. An unchanged context in the same program may reuse the original approval, recorded separately from approval. Create a test for a baseline control from the imported SCF question and maturity criteria, adapted by the team; saving opens its first draft revision. Replaced baselines are read only; the executor must be eligible for this program.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Program manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -28,7 +28,7 @@
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_control_test_procedures_draft_create" name="Create a test manually">
-      <bpmn:documentation>Create a test for a baseline control from the imported SCF question and maturity criteria, adapted by the team; saving opens its first draft revision.</bpmn:documentation>
+      <bpmn:documentation>Create a test for a baseline control from the imported SCF question and maturity criteria, adapted by the team; saving opens its first draft revision. Replaced baselines are read only; the executor must be eligible for this program.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:userTask>

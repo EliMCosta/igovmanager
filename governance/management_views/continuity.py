@@ -27,6 +27,7 @@ from core.localization import localized_date
 from core.models import CapabilityCode
 from core.navigation import navigation_read_required
 from core.permissions import (
+    authorized_queryset,
     has_action_capability,
     scope_queryset,
 )
@@ -185,7 +186,11 @@ def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
     action = "update" if pk else "create"
     if not any(has_action_capability(request.user, role, action) for role in CONTINUITY_WRITE_ROLES):
         raise PermissionDenied
-    plan = get_object_or_404(ContinuityPlan, pk=pk) if pk else None
+    plan = (
+        get_object_or_404(authorized_queryset(ContinuityPlan.objects.all(), request.user), pk=pk)
+        if pk
+        else None
+    )
     if plan:
         _check_action_unit(
             request.user,
@@ -384,7 +389,7 @@ def continuity_exercise_edit(
     exercise_pk=None,
 ) -> HttpResponse:
     action = "update" if exercise_pk else "create"
-    plan = get_object_or_404(ContinuityPlan, pk=pk)
+    plan = get_object_or_404(authorized_queryset(ContinuityPlan.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         plan.unit_id,
@@ -491,7 +496,9 @@ def _exercise_result_message(user, exercise):
 @capabilities_required(*CONTINUITY_WRITE_ROLES, action="execute")
 def continuity_exercise_complete(request: HttpRequest, pk) -> HttpResponse:
     exercise = get_object_or_404(
-        ContinuityExercise.objects.select_related("plan"),
+        ContinuityExercise.objects.select_related("plan").filter(
+            plan__in=authorized_queryset(ContinuityPlan.objects.all(), request.user)
+        ),
         pk=pk,
     )
     _check_action_unit(
@@ -550,7 +557,9 @@ def continuity_exercise_complete(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def continuity_exercise_cancel(request: HttpRequest, pk) -> HttpResponse:
     exercise = get_object_or_404(
-        ContinuityExercise.objects.select_related("plan"),
+        ContinuityExercise.objects.select_related("plan").filter(
+            plan__in=authorized_queryset(ContinuityPlan.objects.all(), request.user)
+        ),
         pk=pk,
     )
     _check_action_unit(
@@ -574,7 +583,7 @@ def continuity_exercise_cancel(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(*CONTINUITY_WRITE_ROLES, action="update")
 @require_POST
 def continuity_retire(request: HttpRequest, pk) -> HttpResponse:
-    plan = get_object_or_404(ContinuityPlan, pk=pk)
+    plan = get_object_or_404(authorized_queryset(ContinuityPlan.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         plan.unit_id,
@@ -592,7 +601,7 @@ def continuity_retire(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(*CONTINUITY_WRITE_ROLES, action="update")
 @require_POST
 def continuity_submit(request: HttpRequest, pk) -> HttpResponse:
-    plan = get_object_or_404(ContinuityPlan, pk=pk)
+    plan = get_object_or_404(authorized_queryset(ContinuityPlan.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         plan.unit_id,
@@ -617,7 +626,7 @@ def continuity_submit(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(CapabilityCode.CONTINUITY_REVIEW, action="review")
 @require_POST
 def continuity_return(request: HttpRequest, pk) -> HttpResponse:
-    plan = get_object_or_404(ContinuityPlan, pk=pk)
+    plan = get_object_or_404(authorized_queryset(ContinuityPlan.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         plan.unit_id,
@@ -635,7 +644,7 @@ def continuity_return(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(CapabilityCode.CONTINUITY_REVIEW, action="approve")
 @require_POST
 def continuity_approve(request: HttpRequest, pk) -> HttpResponse:
-    plan = get_object_or_404(ContinuityPlan, pk=pk)
+    plan = get_object_or_404(authorized_queryset(ContinuityPlan.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         plan.unit_id,
@@ -653,7 +662,7 @@ def continuity_approve(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def continuity_reassign(request: HttpRequest, pk) -> HttpResponse:
-    plan = get_object_or_404(ContinuityPlan, pk=pk)
+    plan = get_object_or_404(authorized_queryset(ContinuityPlan.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         plan.unit_id,

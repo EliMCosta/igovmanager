@@ -92,8 +92,8 @@
   {% for incident in open_incidents %}{% include "management/_process_incident.html" %}{% empty %}<p>{% translate "No open incidents." %}</p>{% endfor %}
 </section>
 
-{{ editor_config|json_script:"bpm-config" }}
 <section class="panel bpm-editor mb-4" data-bpm-editor data-ready="{% translate 'Model ready.' %}" data-load-error="{% translate 'The diagram could not be displayed.' %}" data-incident="{% translate 'Incident' %}">
+  {{ editor_config|json_script:"bpm-config" }}
   <h2>{% translate "BPMN 2.0 diagram" %}</h2>
   <div class="flex flex-wrap gap-2 my-4">
     <button class="ui-button ui-button-secondary" type="button" data-bpm-fit>{% include "_action_icon.html" with name="fullscreen" label=_("Fit diagram") %}</button>

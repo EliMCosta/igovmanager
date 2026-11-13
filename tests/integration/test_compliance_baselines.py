@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -56,7 +58,7 @@ from tests.support.compliance import configured_baseline as configured_baseline
 from tests.support.compliance import synthetic_scf_csv as synthetic_scf_csv
 from tests.support.frontend import Elements
 from tests.support.legacy_scf import confirm_catalog_import, create_catalog_import, stage_catalog_import
-from tests.support.paths import ARTIFACTS
+from tests.support.paths import ARTIFACTS, REPO_ROOT
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.procedure_helpers import approve_test as approve_test
 from tests.support.procedure_helpers import prepare_procedures as prepare_procedures
@@ -161,6 +163,8 @@ def test_parser_still_requires_control_identity_columns():
 @pytest.mark.external
 def test_provided_scf_2026_2_has_expected_totals():
     source = ARTIFACTS / "fixtures/scf-2026-2.csv"
+    if not source.exists():
+        source = Path(os.environ.get("SCF_CSV_PATH") or REPO_ROOT / "fixtures/scf.csv")
     if not source.exists():
         pytest.fail("The external SCF CSV fixture is required for this selected test.")
     parsed = parse_scf_csv(source.read_bytes())
@@ -766,6 +770,31 @@ def test_unit_draft_stranded_by_a_replaced_parent_can_be_discarded(
         create_next_baseline(child, release, unit_manager, parent_revision=first)
     fresh, _ = create_next_baseline(child, release, unit_manager, parent_revision=second)
     assert fresh.state == BaselineState.DRAFT
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_discard_baseline_opens_its_own_program_write_transaction(catalog_factory, user_factory):
+    from compliance.lifecycle import ProgramArchived
+    from compliance.services.programs import discard_baseline
+
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    release, _, _ = catalog_factory()
+    program = ComplianceProgram.objects.create(code="DISCARD-BOUNDARY", name="Discard boundary")
+    baseline = BaselineRevision.objects.create(
+        program=program, release=release, revision=1, created_by=manager
+    )
+    discarded = discard_baseline(baseline, manager)
+    assert discarded.state == BaselineState.SUPERSEDED
+    baseline.refresh_from_db()
+    assert baseline.state == BaselineState.SUPERSEDED
+
+    draft = BaselineRevision.objects.create(program=program, release=release, revision=2, created_by=manager)
+    archive_program(program, manager, reason="Preserve the remaining draft")
+    with pytest.raises(ProgramArchived):
+        discard_baseline(draft, manager)
+    draft.refresh_from_db()
+    assert draft.state == BaselineState.DRAFT
 
 
 @pytest.mark.postgres

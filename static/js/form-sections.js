@@ -130,26 +130,41 @@
         setTimeout(() => { firstInvalid = null; }, 0);
       }, true);
     });
-    // A picker whose options name their units (data-units) lists those of the unit chosen in the field it
-    // follows. The selected option stays, never emptied: the server refuses a choice the unit cannot take
-    // with a field error, so the person can still pick another.
+    // A picker whose options name their units (data-units / data-unit / data-scope) lists those of the unit
+    // chosen in the field it follows and clears selections that no longer belong to that unit.
+    const optionUnits = window.govticOptionUnits; // searchable-select.js, loaded before this deferred script
     root.querySelectorAll("select[data-follows]").forEach((select) => {
       const leader = select.form?.elements[select.dataset.follows];
       if (!leader || select.dataset.followed) return;
       select.dataset.followed = "true";
-      const update = () => {
+      // keepSelected (page load): a saved value outside the leader's unit stays until the leader changes.
+      const update = (keepSelected = false) => {
+        if (select.tomselect?.syncFollows) {
+          select.tomselect.syncFollows(keepSelected);
+          return;
+        }
+        let clearedInvalid = false;
         for (const option of select.options) {
-          option.hidden = Boolean(
-            option.value
-              && leader.value
-              && !option.selected
-              && !(option.dataset.units || "").split(" ").includes(leader.value),
-          );
+          const allowed = (keepSelected && option.selected) || (!option.disabled && (
+            !option.value
+            || !leader.value
+            || optionUnits(option).includes(leader.value)
+          ));
+          option.hidden = !allowed;
+          if (!allowed && option.selected) {
+            option.selected = false;
+            clearedInvalid = true;
+          }
+        }
+        if (clearedInvalid && !select.multiple && !Array.from(select.selectedOptions).some((opt) => !opt.hidden && !opt.disabled)) {
+          select.value = "";
         }
       };
-      leader.addEventListener("change", update);
-      select.addEventListener("change", update);
-      update();
+      leader.addEventListener("change", () => update());
+      select.addEventListener("change", () => {
+        if (!select.tomselect?.syncFollows) update(true);
+      });
+      update(true);
     });
     // A picker whose options carry consequences (data-option-warnings: {value: text or {text, url, link}})
     // says them when one is chosen, before saving. On load the server already shows the warning.

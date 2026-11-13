@@ -37,7 +37,7 @@
           <button class="ui-button ui-button-primary ui-button-large w-full mt-2" type="submit">{% include "_action_icon.html" with name="check" label=_("Confirm and continue") %}</button>
         </form>
 
-        <form method="post" action="{% url 'logout' %}" class="mt-4 text-center">
+        <form method="post" action="{% url 'logout' %}" class="mt-4 text-center" data-logout-form>
           {% csrf_token %}
           <button class="ui-button ui-button-quiet" type="submit">{% include "_action_icon.html" with name="back" label=_("Quit and configure later") %}</button>
         </form>

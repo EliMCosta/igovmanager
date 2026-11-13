@@ -13,6 +13,7 @@ location ~ "^/static/(?<hashed_asset>.+\.[0-9a-f]{12}\.[^/]+)$" {
     add_header Cache-Control "public, max-age=31536000, immutable";
     # A location's add_header drops the inherited ones, and Django's headers never reach static files.
     add_header X-Content-Type-Options "nosniff" always;
+    add_header Strict-Transport-Security $govtic_hsts always;
 }
 
 location /static/ {
@@ -20,10 +21,12 @@ location /static/ {
     access_log off;
     add_header Cache-Control "public, no-cache";
     add_header X-Content-Type-Options "nosniff" always;
+    add_header Strict-Transport-Security $govtic_hsts always;
 }
 
 location ~ ^/indicators(?:/|$) {
     add_header Cache-Control "no-store" always;
+    add_header Strict-Transport-Security $govtic_hsts always;
     return 404;
 }
 
@@ -35,6 +38,7 @@ location ~ ^/(services|processes|suppliers|contracts|guiding-documents|planning|
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $govtic_forwarded_proto;
+    proxy_hide_header Strict-Transport-Security;
     proxy_cache public_portal;
     proxy_cache_key "internal-indicators-v1:$scheme$request_method$host$request_uri";
     proxy_cache_methods GET HEAD;
@@ -43,6 +47,7 @@ location ~ ^/(services|processes|suppliers|contracts|guiding-documents|planning|
     proxy_no_cache $has_authenticated_session $upstream_http_set_cookie;
     proxy_cache_lock on;
     add_header X-Cache-Status $upstream_cache_status always;
+    add_header Strict-Transport-Security $govtic_hsts always;
 }
 
 location = / {
@@ -53,12 +58,16 @@ location = / {
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $govtic_forwarded_proto;
+    proxy_hide_header Strict-Transport-Security;
     proxy_cache public_portal;
+    proxy_cache_key "internal-home-v1:$scheme$request_method$host$request_uri";
+    proxy_cache_methods GET HEAD;
     proxy_cache_valid 200 60s;
     proxy_cache_bypass $has_authenticated_session;
     proxy_no_cache $has_authenticated_session $upstream_http_set_cookie;
     proxy_cache_lock on;
     add_header X-Cache-Status $upstream_cache_status always;
+    add_header Strict-Transport-Security $govtic_hsts always;
 }
 
 location ~ ^/(account/login|admin/login)/$ {

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import ssl
+import time
 from datetime import datetime, timedelta
 from itertools import takewhile
 from typing import Any
@@ -33,6 +34,36 @@ COMPATIBILITY_ITEM_TYPES = (
 
 class GLPIError(RuntimeError):
     pass
+
+
+def validate_external_id(value: str) -> str:
+    if not isinstance(value, str):
+        raise ValidationError("Invalid external identifier.")
+    cleaned = value.strip()
+    if not (1 <= len(cleaned) <= 120) or not cleaned.isascii() or not cleaned.isdecimal():
+        raise ValidationError("Invalid external identifier.")
+    return cleaned
+
+
+def _resolve_api_url(api_root: str, path: str) -> str:
+    raw_path = str(path or "")
+    lowered = raw_path.lower()
+    if (
+        not raw_path.strip("/")
+        or "\\" in raw_path
+        or "?" in raw_path
+        or "#" in raw_path
+        or "%2e" in lowered
+        or "%2f" in lowered
+        or "%5c" in lowered
+        or ".." in raw_path.split("/")
+    ):
+        raise GLPIError("GLPI target path escapes API root.")
+    prefix = api_root.rstrip("/") + "/"
+    target = urljoin(prefix, raw_path.lstrip("/"))
+    if target != api_root.rstrip("/") and not target.startswith(prefix):
+        raise GLPIError("GLPI target URL escapes API root.")
+    return target
 
 
 def _modified_at_or_after(item: dict, since: datetime) -> bool:
@@ -150,6 +181,7 @@ class LegacyGLPIClient(BaseGLPIClient):
         super().__init__(connection)
         self._token: str | None = None
         self._item_lists: dict[tuple[str, datetime | None], list[dict]] = {}
+        self._sync_pages_fetched: int = 0
 
     @property
     def api_root(self) -> str:
@@ -200,6 +232,7 @@ class LegacyGLPIClient(BaseGLPIClient):
             self._token = None
 
     def _send(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+        target_url = _resolve_api_url(self.api_root, path)
         headers = dict(kwargs.pop("headers", {}))
         headers.update(
             {
@@ -210,7 +243,7 @@ class LegacyGLPIClient(BaseGLPIClient):
         )
         return _bounded_request(
             method,
-            urljoin(self.api_root, path.lstrip("/")),
+            target_url,
             headers=headers,
             timeout=self.timeout,
             verify=self.connection.verify_tls,
@@ -259,13 +292,28 @@ class LegacyGLPIClient(BaseGLPIClient):
         *,
         is_deleted: bool | None = None,
         modified_since: datetime | None = None,
+        deadline: float | None = None,
+        max_pages: int | None = None,
+        max_items: int | None = None,
     ) -> list[dict]:
         """List every item, or only those modified at or after ``modified_since`` (newest first)."""
         result: list[dict] = []
         start = 0
         limit = 200
         seen_pages = set()
-        for _page_number in range(settings.GLPI_SYNC_MAX_PAGES):
+        page_limit = (
+            settings.GLPI_SYNC_MAX_PAGES
+            if max_pages is None
+            else min(settings.GLPI_SYNC_MAX_PAGES, max(0, max_pages))
+        )
+        item_limit = (
+            settings.GLPI_SYNC_MAX_ITEMS
+            if max_items is None
+            else min(settings.GLPI_SYNC_MAX_ITEMS, max(0, max_items))
+        )
+        for _page_number in range(page_limit):
+            if deadline is not None and time.monotonic() >= deadline:
+                raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
             page = self._raw_list(
                 item_type,
                 start=start,
@@ -273,6 +321,9 @@ class LegacyGLPIClient(BaseGLPIClient):
                 is_deleted=is_deleted,
                 newest_first=modified_since is not None,
             )
+            self._sync_pages_fetched += 1
+            if deadline is not None and time.monotonic() >= deadline:
+                raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
             fingerprint = tuple(str(item.get("id") or "") for item in page)
             if page and fingerprint in seen_pages:
                 raise GLPIError(
@@ -284,9 +335,16 @@ class LegacyGLPIClient(BaseGLPIClient):
                 # so they are only read by full listings; any later edit dates them.
                 recent = list(takewhile(lambda item: _modified_at_or_after(item, modified_since), page))
                 if len(recent) < len(page):
-                    return result + recent
+                    combined = result + recent
+                    if len(combined) > item_limit:
+                        raise GLPIError(
+                            gettext("The {value0} listing exceeded the item limit.").format(
+                                value0=f"{item_type}"
+                            )
+                        )
+                    return combined
             result.extend(page)
-            if len(result) > settings.GLPI_SYNC_MAX_ITEMS:
+            if len(result) > item_limit:
                 raise GLPIError(
                     gettext("The {value0} listing exceeded the item limit.").format(value0=f"{item_type}")
                 )
@@ -307,19 +365,54 @@ class LegacyGLPIClient(BaseGLPIClient):
         start: int = 0,
         limit: int = 200,
         modified_since: datetime | None = None,
+        deadline: float | None = None,
+        max_pages: int | None = None,
+        max_items: int | None = None,
     ) -> list[dict]:
         if item_type in self.TRASHABLE_TYPES:
             key = (item_type, modified_since)
             if key not in self._item_lists:
-                active = self._all_raw(item_type, is_deleted=False, modified_since=modified_since)
-                deleted = self._all_raw(item_type, is_deleted=True, modified_since=modified_since)
+                pages_before = self._sync_pages_fetched
+                active = self._all_raw(
+                    item_type,
+                    is_deleted=False,
+                    modified_since=modified_since,
+                    deadline=deadline,
+                    max_pages=max_pages,
+                    max_items=max_items,
+                )
+                remaining_pages = (
+                    None
+                    if max_pages is None
+                    else max(0, max_pages - (self._sync_pages_fetched - pages_before))
+                )
+                remaining_items = None if max_items is None else max(0, max_items - len(active))
+                deleted = self._all_raw(
+                    item_type,
+                    is_deleted=True,
+                    modified_since=modified_since,
+                    deadline=deadline,
+                    max_pages=remaining_pages,
+                    max_items=remaining_items,
+                )
                 self._item_lists[key] = active + deleted
-            items = self._item_lists[key][start : start + limit]
+            cached = self._item_lists[key]
+            items = cached[start : start + limit]
+            if len(items) < limit:
+                self._item_lists.pop(key, None)
         else:
+            if deadline is not None and time.monotonic() >= deadline:
+                raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
+            if max_pages is not None and max_pages <= 0:
+                raise GLPIError(
+                    gettext("The {value0} listing exceeded the page limit.").format(value0=f"{item_type}")
+                )
             items = self._raw_list(item_type, start=start, limit=limit)
+            self._sync_pages_fetched += 1
         return items
 
     def get(self, item_type: str, external_id: str) -> dict:
+        external_id = validate_external_id(external_id)
         result = self.request("GET", f"{item_type}/{external_id}")
         if not isinstance(result, dict):
             raise GLPIError(gettext("The GLPI returned one {value0}  invalid.").format(value0=f"{item_type}"))
@@ -334,6 +427,7 @@ class LegacyGLPIClient(BaseGLPIClient):
         return translated
 
     def update(self, item_type: str, external_id: str, payload: dict) -> Any:
+        external_id = validate_external_id(external_id)
         if item_type == "Supplier":
             payload = self._supplier_payload(payload)
         result = self.request("PUT", f"{item_type}/{external_id}", json={"input": payload})
@@ -348,6 +442,7 @@ class LegacyGLPIClient(BaseGLPIClient):
         return result
 
     def delete(self, item_type: str, external_id: str) -> Any:
+        external_id = validate_external_id(external_id)
         result = self.request(
             "DELETE",
             f"{item_type}/{external_id}",
@@ -434,6 +529,7 @@ class V11GLPIClient(BaseGLPIClient):
         return urljoin(self.base_url, f"api.php/{self.connection.api_version}/")
 
     def _send(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+        target_url = _resolve_api_url(self.api_root, path)
         headers = dict(kwargs.pop("headers", {}))
         headers.update(
             {
@@ -443,7 +539,7 @@ class V11GLPIClient(BaseGLPIClient):
         )
         return _bounded_request(
             method,
-            urljoin(self.api_root, path.lstrip("/")),
+            target_url,
             headers=headers,
             timeout=self.timeout,
             verify=self.connection.verify_tls,
@@ -471,9 +567,34 @@ class V11GLPIClient(BaseGLPIClient):
                 )
             ) from exc
 
-    def list(self, item_type: str, *, start: int = 0, limit: int = 200) -> list[dict]:
+    def list(
+        self,
+        item_type: str,
+        *,
+        start: int = 0,
+        limit: int = 200,
+        modified_since: datetime | None = None,
+        deadline: float | None = None,
+        max_pages: int | None = None,
+        max_items: int | None = None,
+    ) -> list[dict]:
         if item_type in self.LEGACY_TYPES:
-            return self.legacy.list(item_type, start=start, limit=limit)
+            extra: dict[str, Any] = {}
+            if modified_since is not None:
+                extra["modified_since"] = modified_since
+            if deadline is not None:
+                extra["deadline"] = deadline
+            if max_pages is not None:
+                extra["max_pages"] = max_pages
+            if max_items is not None:
+                extra["max_items"] = max_items
+            return self.legacy.list(item_type, start=start, limit=limit, **extra)
+        if deadline is not None and time.monotonic() >= deadline:
+            raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
+        if max_pages is not None and max_pages <= 0:
+            raise GLPIError(
+                gettext("The {value0} listing exceeded the page limit.").format(value0=f"{item_type}")
+            )
         result = self.request(
             "GET",
             self._route(item_type),
@@ -486,6 +607,7 @@ class V11GLPIClient(BaseGLPIClient):
         return []
 
     def get(self, item_type: str, external_id: str) -> dict:
+        external_id = validate_external_id(external_id)
         if item_type in self.LEGACY_TYPES:
             return self.legacy.get(item_type, external_id)
         result = self.request("GET", f"{self._route(item_type)}/{external_id}")
@@ -494,6 +616,7 @@ class V11GLPIClient(BaseGLPIClient):
         return result
 
     def update(self, item_type: str, external_id: str, payload: dict) -> Any:
+        external_id = validate_external_id(external_id)
         if item_type in self.LEGACY_TYPES:
             return self.legacy.update(item_type, external_id, payload)
         return self.request("PATCH", f"{self._route(item_type)}/{external_id}", json=payload)
@@ -504,6 +627,7 @@ class V11GLPIClient(BaseGLPIClient):
         return self.request("POST", self._route(item_type), json=payload)
 
     def delete(self, item_type: str, external_id: str) -> Any:
+        external_id = validate_external_id(external_id)
         if item_type in self.LEGACY_TYPES:
             return self.legacy.delete(item_type, external_id)
         return self.request("DELETE", f"{self._route(item_type)}/{external_id}")

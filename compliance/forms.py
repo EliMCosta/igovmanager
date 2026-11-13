@@ -78,14 +78,11 @@ class ComplianceStyledForm(forms.ModelForm):
     def _save_m2m(self):
         from governance.services.portfolio import preserve_hidden_portfolio_links
 
+        names = ("products", "applications", "configuration_items", "services", "processes", "contracts")
         preserve_hidden_portfolio_links(
             self.instance,
             self.cleaned_data,
-            {
-                name: field.queryset
-                for name, field in self.fields.items()
-                if name in {"products", "applications", "configuration_items"}
-            },
+            {name: self.fields[name].queryset for name in names if name in self.fields},
         )
         super()._save_m2m()
 
@@ -494,6 +491,23 @@ class ControlTestForm(ComplianceStyledForm):
             "sort_order",
         ]
 
+    def __init__(self, *args, program_control=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        control = program_control or (
+            self.instance.program_control if getattr(self.instance, "program_control_id", None) else None
+        )
+        if control is not None:
+            program = control.baseline.program
+            candidates = _active_users_for_program(
+                program, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "execute"
+            ).filter(is_superuser=False)
+            self.fields["default_executor"].queryset = candidates.filter(
+                pk__in=[user.pk for user in candidates if can_execute_program(user, program)]
+            )
+        else:
+            self.fields["default_executor"].queryset = get_user_model().objects.none()
+        self.fields["default_executor"].label_from_instance = picker_label
+
 
 class AssessmentTestForm(forms.Form):
     test = forms.ModelChoiceField(
@@ -805,7 +819,7 @@ class EvidenceForm(forms.Form):
                 )
             )
             self.fields["supersedes"].queryset = assessment.campaign.program.evidence.filter(
-                assessment__program_control__control=assessment.program_control.control,
+                assessment__program_control__control__code=assessment.program_control.control.code,
                 assessment__state=AssessmentState.APPROVED,
             )
         self.fields["erl_code"].choices = choices

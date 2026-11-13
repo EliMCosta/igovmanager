@@ -743,7 +743,18 @@
     if (current) tabResizeObserver.observe(current);
   });
 
+  const clearPaletteRecents = () => {
+    try {
+      Object.keys(window.localStorage)
+        .filter((key) => key.startsWith("govtic-palette-recent"))
+        .forEach((key) => window.localStorage.removeItem(key));
+    } catch { /* storage unavailable */ }
+  };
+  window.govticClearPaletteRecents = clearPaletteRecents;
   document.addEventListener("submit", (event) => {
+    if (event.target?.matches?.("form[data-logout-form]")) {
+      clearPaletteRecents();
+    }
     const submitter = event.submitter;
     const confirmation = submitter?.dataset.confirm;
     if (confirmation && !window.confirm(confirmation)) {

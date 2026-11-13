@@ -167,11 +167,9 @@
       </tbody>
     </table>
   </div>
-  {% if can_edit %}{% module_link "management:finance-forecast-create" %}
-  <p class="mt-2">
-    <a href="{% scope_link %}{% url 'management:finance-forecast-create' %}?next={{ request.path|urlencode }}{% endscope_link %}">{% translate "Add expected expense" %}</a>
-  </p>
-  {% endmodule_link %}{% endif %}
+  {% if can_edit %}<p class="mt-2">
+    {% module_link "management:finance-forecast-create" %}<a href="{% scope_link %}{% url 'management:finance-forecast-create' %}?next={{ request.path|urlencode }}{% endscope_link %}">{% translate "Add expected expense" %}</a>{% endmodule_link %}
+  </p>{% endif %}
 </section>
 {% endblock %}
 {% block local_navigation %}{% endblock %}

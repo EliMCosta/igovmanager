@@ -86,7 +86,7 @@ ACQUISITION_EXECUTION = VolumeFlow(
 def _readable_procurements(actor):
     from governance.services.planning_value import visible  # reaches process_execution
 
-    return None if actor.is_superuser else visible(actor, PlanningProcurement)
+    return visible(actor, PlanningProcurement)
 
 
 # ponytail: the process run for a procurement (its built-in process) is not projected: one flow per process,

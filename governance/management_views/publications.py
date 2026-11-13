@@ -34,6 +34,7 @@ from core.models import (
 )
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
+from core.unit_scope import authorization_only
 from governance.forms import (
     InstitutionalPageForm,
     PublicationDraftForm,
@@ -66,6 +67,7 @@ from governance.models import (
     Supplier,
 )
 from governance.services.publication import (
+    _publication_scope_ids,
     approve,
     can_prepare_resource,
     can_see_publication_drafts,
@@ -184,7 +186,7 @@ def page_edit(request: HttpRequest, pk=None) -> HttpResponse:
                         reverse("management:publication-detail", args=[returned.pk]),
                     ),
                 )
-            elif any(
+            elif page.active and any(
                 can_prepare_resource(request.user, page, action=action) for action in ("create", "update")
             ):
                 # Saving the page does not publish it: say what comes next.
@@ -313,6 +315,9 @@ def _publication_source_title(resource) -> str:
 
 def _publication_source_units(resource) -> tuple[list[str], str]:
     if isinstance(resource, ICTPlan):
+        if resource.unit_id is not None:
+            unit = resource.unit
+            return [str(unit.pk)], f"{unit.code} — {unit.name}"
         if resource.cycle.scope == PlanningScope.INSTITUTIONAL:
             return ["global"], gettext("Organizational")
         units = list(resource.cycle.covered_units.all())
@@ -321,6 +326,25 @@ def _publication_source_units(resource) -> tuple[list[str], str]:
     if unit is None:
         return ["global"], gettext("Organizational")
     return [str(unit.pk)], f"{unit.code} — {unit.name}"
+
+
+def _source_queryset(resource_type: str):
+    querysets = {
+        PublicationResource.SERVICE: Service.objects.select_related("unit"),
+        PublicationResource.PROCESS: ITProcess.objects.select_related("unit", "category"),
+        PublicationResource.SUPPLIER: Supplier.objects.select_related("category"),
+        PublicationResource.CONTRACT: Contract.objects.select_related("unit", "supplier").prefetch_related(
+            "instruments"
+        ),
+        PublicationResource.PAGE: InstitutionalPage.objects.filter(active=True),
+        PublicationResource.GUIDING_DOCUMENT: GuidingDocument.objects.select_related(
+            "unit", "current_revision"
+        ),
+        PublicationResource.PLAN: ICTPlan.objects.select_related(
+            "unit", "cycle", "current_revision"
+        ).prefetch_related("cycle__covered_units", "current_revision__artifacts"),
+    }
+    return querysets[resource_type]
 
 
 @navigation_read_required("publication-sources")
@@ -332,19 +356,16 @@ def publication_source_list(request: HttpRequest) -> HttpResponse:
     selected_type = selected_types[-1] if selected_types else ""
 
     source_querysets = {
-        PublicationResource.SERVICE: Service.objects.select_related("unit"),
-        PublicationResource.PROCESS: ITProcess.objects.select_related("unit", "category"),
-        PublicationResource.SUPPLIER: Supplier.objects.select_related("category"),
-        PublicationResource.CONTRACT: Contract.objects.select_related("unit", "supplier").prefetch_related(
-            "instruments"
-        ),
-        PublicationResource.PAGE: InstitutionalPage.objects.all(),
-        PublicationResource.GUIDING_DOCUMENT: GuidingDocument.objects.select_related(
-            "unit", "current_revision"
-        ),
-        PublicationResource.PLAN: ICTPlan.objects.select_related(
-            "cycle", "current_revision"
-        ).prefetch_related("cycle__covered_units", "current_revision__artifacts"),
+        resource_type: _source_queryset(resource_type)
+        for resource_type in (
+            PublicationResource.SERVICE,
+            PublicationResource.PROCESS,
+            PublicationResource.SUPPLIER,
+            PublicationResource.CONTRACT,
+            PublicationResource.PAGE,
+            PublicationResource.GUIDING_DOCUMENT,
+            PublicationResource.PLAN,
+        )
     }
     type_labels = dict(PublicationResource.choices)
     candidates = []
@@ -376,7 +397,7 @@ def publication_source_list(request: HttpRequest) -> HttpResponse:
                             candidate
                             for candidate in (
                                 [getattr(resource, "unit", None)]
-                                if not isinstance(resource, ICTPlan)
+                                if not isinstance(resource, ICTPlan) or resource.unit_id is not None
                                 else list(resource.cycle.covered_units.all())
                             )
                             if candidate and str(candidate.pk) == unit_id
@@ -454,17 +475,49 @@ def publication_prepare(request: HttpRequest, resource_type: str, pk) -> HttpRes
 
 @login_required
 def publication_plan_preview_download(request: HttpRequest, pk) -> HttpResponse:
-    publication = get_object_or_404(
-        scoped_publications(request.user), pk=pk, resource_type=PublicationResource.PLAN
-    )
-    if not has_action_capability(
+    with authorization_only(request.user):
+        publication = get_object_or_404(
+            scoped_publications(request.user), pk=pk, resource_type=PublicationResource.PLAN
+        )
+    sees_drafts = can_see_publication_drafts(request.user, publication)
+    can_export_draft = sees_drafts and has_publication_capability(
         request.user,
         CapabilityCode.PUBLICATIONS_REVIEW,
-        "export",
-        unit_id=publication_unit_id(publication),
-    ):
+        publication,
+        action="export",
+    )
+    scope_ids = _publication_scope_ids(publication)
+    can_export_published = any(
+        has_action_capability(
+            request.user,
+            CapabilityCode.PUBLICATIONS_REVIEW,
+            "export",
+            unit_id=unit_id,
+        )
+        for unit_id in scope_ids
+    ) or (
+        scope_ids == {""}
+        and has_action_capability(
+            request.user,
+            CapabilityCode.PUBLICATIONS_REVIEW,
+            "export",
+        )
+    )
+    if can_export_draft:
+        payload = publication.draft_payload
+    elif can_export_published:
+        snapshot = (
+            publication.snapshots.filter(withdrawn_at__isnull=True)
+            .order_by("-revision")
+            .first()
+        )
+        if snapshot is None:
+            raise PermissionDenied
+        payload = snapshot.payload
+        if not payload:
+            raise Http404(gettext("The public PDF to this publication is not available."))
+    else:
         raise PermissionDenied
-    payload = publication.draft_payload
     artifact = get_object_or_404(
         PlanningArtifact,
         pk=payload.get("artifact_id"),
@@ -739,10 +792,15 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
+def _authorized_publication_or_404(user, pk) -> Publication:
+    with authorization_only(user):
+        return get_object_or_404(scoped_publications(user), pk=pk)
+
+
 @capabilities_required(CapabilityCode.PUBLICATIONS_PREPARE, action="update")
 @require_POST
 def publication_submit(request: HttpRequest, pk) -> HttpResponse:
-    publication = get_object_or_404(Publication, pk=pk)
+    publication = _authorized_publication_or_404(request.user, pk)
     try:
         if publication.resource_type == PublicationResource.PLAN:
             reviewer = ModelChoiceField(
@@ -766,7 +824,7 @@ def publication_submit(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(CapabilityCode.PUBLICATIONS_REVIEW, action="review")
 @require_POST
 def publication_return(request: HttpRequest, pk) -> HttpResponse:
-    publication = get_object_or_404(Publication, pk=pk)
+    publication = _authorized_publication_or_404(request.user, pk)
     try:
         return_for_revision(publication, request.user, reason=_posted_reason(request))
         messages.warning(request, gettext("Publication returned to the editor."))
@@ -778,7 +836,7 @@ def publication_return(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(CapabilityCode.PUBLICATIONS_REVIEW, action="approve")
 @require_POST
 def publication_approve(request: HttpRequest, pk) -> HttpResponse:
-    publication = get_object_or_404(Publication, pk=pk)
+    publication = _authorized_publication_or_404(request.user, pk)
     try:
         approve(publication, request.user)
         messages.success(request, gettext("Approved and published version."))
@@ -790,7 +848,7 @@ def publication_approve(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def publication_reassign(request: HttpRequest, pk) -> HttpResponse:
-    publication = get_object_or_404(Publication, pk=pk)
+    publication = _authorized_publication_or_404(request.user, pk)
     if not is_publication_administrator(request.user, publication):
         raise PermissionDenied
     try:
@@ -819,7 +877,7 @@ def publication_reassign(request: HttpRequest, pk) -> HttpResponse:
 def publication_withdraw(request: HttpRequest, pk) -> HttpResponse:
     try:
         withdraw(
-            get_object_or_404(Publication, pk=pk),
+            _authorized_publication_or_404(request.user, pk),
             request.user,
             reason=_posted_reason(request),
         )

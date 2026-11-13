@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Discard a draft baseline" processRef="Process_compliance-baseline-discard" />
   </bpmn:collaboration>
   <bpmn:process id="Process_compliance-baseline-discard" isExecutable="false">
-    <bpmn:documentation>Discard a draft that will never be activated, for example when its adopted organizational revision was replaced, so the program can start a new draft. The draft stays in history as replaced.</bpmn:documentation>
+    <bpmn:documentation>Discard a draft that will never be activated, for example when its adopted organizational revision was replaced, so the program can start a new draft. The draft stays in history as replaced. Open procedure reviews are returned with a reason and their review tasks are cancelled.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Program manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_compliance_baseline_discard_discard" name="Discard a draft baseline">
-      <bpmn:documentation>Discard a draft that will never be activated, for example when its adopted organizational revision was replaced, so the program can start a new draft. The draft stays in history as replaced.</bpmn:documentation>
+      <bpmn:documentation>Discard a draft that will never be activated, for example when its adopted organizational revision was replaced, so the program can start a new draft. The draft stays in history as replaced. Open procedure reviews are returned with a reason and their review tasks are cancelled.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

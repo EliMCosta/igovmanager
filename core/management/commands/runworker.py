@@ -64,6 +64,7 @@ class Command(BaseCommand):
         last_schedule = 0.0
         self.stdout.write(f"Worker {worker_id} started")
         while running:
+            close_old_connections()
             write_heartbeat()
             heartbeat.set(time.time())
             try:
@@ -106,8 +107,10 @@ class Command(BaseCommand):
                         raise CommandError(f"Unknown handler: {job.job_type}")
                     with unit_tree_scope():
                         result = handler(job.payload) or {}
+                    close_old_connections()
                     job.succeed(result)
                 except Exception as exc:  # worker boundary: persist and retry every failure
+                    close_old_connections()
                     outcome = "failure"
                     span.set_attribute("error.type", type(exc).__name__)
                     from opentelemetry.trace import StatusCode

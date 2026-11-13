@@ -31,6 +31,7 @@
       while (parent) {depth++; parent = byKey.get(parent)?.parent;}
       element.style.setProperty('--depth', depth);
       if (rows.some(child => child.parent === row.key)) {
+        element.dataset.ppmParent = row.key;
         const toggle = document.createElement('button'); toggle.type = 'button';
         toggle.textContent = collapsed.has(row.key) ? '▸' : '▾';
         toggle.setAttribute('aria-label', interpolate(gettext("Expand or collapse %(value0)s"), {value0: row.name}, true));
@@ -39,7 +40,6 @@
         element.append(toggle);
       }
       const link = document.createElement('a'); link.href = row.url; link.textContent = row.name; link.title = row.name + (row.original_start ? ' · ' + interpolate(gettext("%(start)s to %(end)s"), {start: row.original_start, end: row.original_end}, true) : ''); element.append(link);
-      if (!row.start || !row.end) {const note = document.createElement('small'); note.textContent = gettext("No dates"); element.append(note);}
       tree.append(element);
     });
     const unscheduled = document.getElementById('ppm-unscheduled');
@@ -73,11 +73,15 @@
       scrollRegion.setAttribute('aria-label', gettext("Gantt"));
       window.GanttDependencies.render(chart, edges, key => byKey.get(key)?.name || key);
       host.querySelectorAll('.gantt-dependency-target').forEach(target => target.remove());
+    } else {
+      (host.closest('.project-timeline') || host.parentElement || host)
+        .querySelectorAll('[data-gantt-dependency-list="saved"]')
+        .forEach(list => list.remove());
     }
     document.getElementById('ppm-gantt-status').textContent = interpolate(gettext("%(value0)s items with dates; %(value1)s without dates or out of period. Operational dependencies and visible relations are drawn in the schedule."), {value0: scheduled.length, value1: shown.length-scheduled.length}, true);
   }
   scale.onchange = () => {remember(); render();};
   document.getElementById('ppm-expand').onclick = () => {collapsed.clear(); remember(); render();};
-  document.getElementById('ppm-collapse').onclick = () => {rows.filter(row => rows.some(child => child.parent === row.key)).forEach(row => collapsed.add(row.key)); remember(); render();};
+  document.getElementById('ppm-collapse').onclick = () => {tree.querySelectorAll('[data-ppm-parent]').forEach(parent => collapsed.add(parent.dataset.ppmParent)); remember(); render();};
   render();
 })();

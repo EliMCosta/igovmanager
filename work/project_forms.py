@@ -33,7 +33,9 @@ class ProjectRecordForm(StyledFormMixin, forms.ModelForm):
                 pk__in=project.memberships.values("user_id"), is_active=True
             ),
             "delivery": task_queryset_for_user(actor).filter(project=project, structure_type="PACKAGE"),
-            "cost": project.costs.all(),
+            "cost": project.costs.filter(
+                Q(delivery__isnull=True) | Q(delivery__in=task_queryset_for_user(actor))
+            ),
         }
         for name, field in self.fields.items():
             if name in scopes:

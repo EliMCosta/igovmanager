@@ -79,22 +79,22 @@ def latest_approved_assessments(controls, queryset=None) -> dict:
         queryset.filter(
             state=AssessmentState.APPROVED,
             program_control__baseline__program_id__in={revision.program_id for revision in targets.values()},
-            program_control__control_id__in={item.control_id for item in controls},
+            program_control__control__code__in={item.control.code for item in controls},
         )
-        .select_related("campaign__program", "program_control__baseline")
+        .select_related("campaign__program", "program_control__baseline", "program_control__control")
         .order_by("-approved_at", "-pk")
     )
     by_program = defaultdict(list)
     for assessment in candidates:
         baseline = assessment.program_control.baseline
-        by_program[(baseline.program_id, assessment.program_control.control_id)].append(assessment)
+        by_program[(baseline.program_id, assessment.program_control.control.code)].append(assessment)
     result = {}
     for item in controls:
         revision = targets[item.pk]
         assessment = next(
             (
                 candidate
-                for candidate in by_program[(revision.program_id, item.control_id)]
+                for candidate in by_program[(revision.program_id, item.control.code)]
                 if candidate.program_control.baseline.revision <= revision.revision
             ),
             None,

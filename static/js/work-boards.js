@@ -45,11 +45,17 @@
     if (!replacement || replacement.dataset.workBoard !== root.dataset.workBoard) throw new Error(gettext("Unable to update the board. Reload the page."));
     const metrics = document.querySelector("[data-work-metrics]");
     const updatedMetrics = doc.querySelector("[data-work-metrics]");
-    if (metrics && updatedMetrics) metrics.replaceWith(updatedMetrics);
+    if (metrics && updatedMetrics) {
+      window.GovActionUI?.dispose(metrics);
+      metrics.replaceWith(updatedMetrics);
+      window.GovActionUI?.initialize(updatedMetrics);
+    }
     const scroll = GovKanban.scrollState(root.querySelector(".project-board"));
+    window.GovActionUI?.dispose(root);
     root.replaceWith(replacement);
     root = replacement;
     initialize();
+    window.GovActionUI?.initialize(root);
     GovKanban.restoreScroll(root.querySelector(".project-board"), scroll);
   }
   async function save(form, data, revert) {

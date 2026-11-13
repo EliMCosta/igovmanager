@@ -297,7 +297,7 @@ def queue_change_update(change):
 
 
 def send_governance_update(update_id):
-    from integrations.glpi import GLPIError, LegacyGLPIClient, close_client
+    from integrations.glpi import GLPIError, LegacyGLPIClient, close_client, validate_external_id
 
     with transaction.atomic():
         item = (
@@ -315,16 +315,17 @@ def send_governance_update(update_id):
             )
         ):
             raise GLPIError("Operational writeback is disabled or its owner no longer has permission.")
-        if (
-            item.record.external_type not in {"Ticket", "Problem", "Change"}
-            or not item.record.external_id.isdecimal()
-        ):
+        if item.record.external_type not in {"Ticket", "Problem", "Change"}:
             raise GLPIError("Invalid operational reference.")
+        try:
+            external_id = validate_external_id(item.record.external_id)
+        except ValidationError as exc:
+            raise GLPIError("Invalid operational reference.") from exc
         can_send = item.state == "QUEUED"
     client = LegacyGLPIClient(item.record.connection)
     marker = f"[GovTIC:{item.event_key}]"
     try:
-        path = f"{item.record.external_type}/{item.record.external_id}/ITILFollowup"
+        path = f"{item.record.external_type}/{external_id}/ITILFollowup"
 
         for page in range(settings.GLPI_SYNC_MAX_PAGES):
             entries = client.list(path, start=page * 200, limit=200)

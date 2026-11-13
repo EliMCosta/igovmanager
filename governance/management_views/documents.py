@@ -985,6 +985,7 @@ def institutional_indicator_target_edit(
         request.POST or None,
         instance=item,
         objective_version=version,
+        user=request.user,
     )
     if request.method == "POST" and form.is_valid():
         saved = form.save(commit=False)

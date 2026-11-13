@@ -111,6 +111,7 @@ from governance.models import (
     PlanningGoal,
     PlanningGuidingDocument,
     PlanningIndicatorCommitment,
+    PlanningIndicatorMeasurement,
     PlanningMaturityAssessment,
     PlanningMilestone,
     PlanningMonitoringPeriod,
@@ -130,6 +131,7 @@ from governance.models import (
     PlanningReferenceDocument,
     PlanningRisk,
     PlanningRiskUpdate,
+    PlanningScope,
     PlanningStakeholder,
     PlanningStrategicTheme,
     PlanningSWOTItem,
@@ -304,6 +306,7 @@ from governance.services.oversight import (
 )
 from governance.services.planning import (
     CYCLE_BODY_FIELDS,
+    applicable_indicator_commitments,
     apply_cycle_edit,
     clone_annual_cycle,
     close_need_campaign,
@@ -752,7 +755,7 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
     action_permission_names = {"instances": "read", "messages": "read", "steps": "read", "choices": "create"}
 
     def _check_services(self, serializer):
-        allowed = scope_queryset(
+        allowed = authorized_queryset(
             Service.objects.all(),
             self.request.user,
             roles=action_capability_candidates(CapabilityCode.SERVICES_MANAGE, "read"),
@@ -1767,12 +1770,16 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
 
 
 class PlanningNeedCampaignViewSet(viewsets.ModelViewSet):
-    queryset = PlanningNeedCampaign.objects.select_related("foundation__cycle", "created_by")
+    queryset = PlanningNeedCampaign.objects.select_related("foundation__cycle", "created_by").order_by(
+        "-created_at", "pk"
+    )
     serializer_class = PlanningNeedCampaignSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return self.queryset.filter(foundation__cycle__in=scoped_planning_cycles(self.request.user))
+        return self.queryset.filter(
+            foundation__cycle__in=scoped_planning_cycles(self.request.user)
+        ).order_by("-created_at", "pk")
 
     def perform_create(self, serializer):
         foundation = serializer.validated_data["foundation"]
@@ -1838,8 +1845,13 @@ class PlanningPrincipleViewSet(PlanningFoundationContentViewSet):
 
 
 class PlanningSWOTItemViewSet(PlanningFoundationContentViewSet):
-    queryset = PlanningSWOTItem.objects.select_related("foundation__cycle")
+    queryset = PlanningSWOTItem.objects.select_related("foundation__cycle").order_by(
+        "kind", "sort_order", "pk"
+    )
     serializer_class = PlanningSWOTItemSerializer
+
+    def get_queryset(self):
+        return super().get_queryset().order_by("kind", "sort_order", "pk")
 
 
 class PlanningStakeholderViewSet(PlanningFoundationContentViewSet):
@@ -2473,6 +2485,28 @@ class ICTStrategicObjectiveVersionViewSet(PlanningPlanContentViewSet):
     serializer_class = ICTStrategicObjectiveVersionSerializer
 
     def _check_objective_scope(self, serializer):
+        revision = serializer.validated_data.get("plan_revision") or serializer.instance.plan_revision
+        cycle = revision.plan.cycle
+        new_values = getattr(serializer, "new_objective_values", None)
+        if new_values:
+            new_unit = new_values["unit"]
+            if not has_action_capability(
+                self.request.user,
+                CapabilityCode.PLANNING_MANAGE,
+                "create",
+                unit_id=str(new_unit.pk) if new_unit else "",
+            ):
+                raise PermissionDenied(gettext("The goal is beyond your planning scope."))
+            if new_unit is not None and (
+                (revision.plan.unit_id and new_unit.pk != revision.plan.unit_id)
+                or (
+                    cycle.scope == PlanningScope.SELECTED_UNITS
+                    and not cycle.covered_units.filter(pk=new_unit.pk).exists()
+                )
+            ):
+                raise serializers.ValidationError(
+                    {"new_unit": gettext("The unit of the goal is not covered by the cycle.")}
+                )
         objective = serializer.validated_data.get("objective")
         if objective and objective.pk not in {item.pk for item in objective_catalog(self.request.user)}:
             raise PermissionDenied(gettext("The goal is beyond your planning scope."))
@@ -2489,12 +2523,14 @@ class ICTStrategicObjectiveVersionViewSet(PlanningPlanContentViewSet):
                 raise PermissionDenied(gettext("A related object is out of its scope."))
 
     def perform_create(self, serializer):
+        self._ensure_revision(serializer.validated_data["plan_revision"], action="create")
         self._check_objective_scope(serializer)
-        super().perform_create(serializer)
+        serializer.save()
 
     def perform_update(self, serializer):
+        self._ensure_revision(serializer.instance.plan_revision, action="update")
         self._check_objective_scope(serializer)
-        super().perform_update(serializer)
+        serializer.save()
 
 
 class ICTObjectiveAlignmentViewSet(viewsets.ModelViewSet):
@@ -2575,8 +2611,13 @@ class PlanningGoalViewSet(PlanningPlanContentViewSet):
 
 
 class PlanningMilestoneViewSet(PlanningPlanContentViewSet):
-    queryset = PlanningMilestone.objects.select_related("plan_revision__plan__cycle", "action")
+    queryset = PlanningMilestone.objects.select_related("plan_revision__plan__cycle", "action").order_by(
+        "due_date", "sort_order", "pk"
+    )
     serializer_class = PlanningMilestoneSerializer
+
+    def get_queryset(self):
+        return super().get_queryset().order_by("due_date", "sort_order", "pk")
 
 
 class PlanningPersonnelActionViewSet(PlanningPlanContentViewSet):
@@ -2591,8 +2632,13 @@ class PlanningBudgetItemViewSet(PlanningPlanContentViewSet):
 
 
 class PlanningCriticalSuccessFactorViewSet(PlanningPlanContentViewSet):
-    queryset = PlanningCriticalSuccessFactor.objects.select_related("plan_revision__plan__cycle")
+    queryset = PlanningCriticalSuccessFactor.objects.select_related("plan_revision__plan__cycle").order_by(
+        "sort_order", "title", "pk"
+    )
     serializer_class = PlanningCriticalSuccessFactorSerializer
+
+    def get_queryset(self):
+        return super().get_queryset().order_by("sort_order", "title", "pk")
 
 
 class PlanningRiskViewSet(PlanningPlanContentViewSet):
@@ -2687,14 +2733,42 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
     def update_indicator(self, request, pk=None):
         period = self.get_object()
         commitment = get_object_or_404(
-            PlanningIndicatorCommitment,
+            applicable_indicator_commitments(period.plan_revision).select_related("indicator"),
             pk=request.data.get("commitment"),
         )
         _ensure_restricted_visible(request.user, period, commitment)
-        measurement_id = request.data.get("measurement")
-        existing_measurement = (
-            get_object_or_404(IndicatorMeasurement, pk=measurement_id) if measurement_id else None
+        existing_link = PlanningIndicatorMeasurement.objects.filter(
+            period=period, commitment=commitment
+        ).first()
+        ensure_monitor_contributor(
+            request.user,
+            period.plan_revision.plan.cycle,
+            owner_id=commitment.indicator.owner_id,
+            action="update" if existing_link else "create",
         )
+        measurement_id = request.data.get("measurement")
+        if measurement_id:
+            readable_measurement_roles = tuple(
+                candidate
+                for role in (CapabilityCode.INDICATORS_MANAGE, CapabilityCode.INDICATORS_REVIEW)
+                for candidate in action_capability_candidates(role, "read")
+            )
+            visible_measurements = visible_indicator_measurements(
+                authorized_queryset(
+                    IndicatorMeasurement.objects.all(),
+                    request.user,
+                    "indicator__unit_id",
+                    roles=readable_measurement_roles,
+                ),
+                request.user,
+            )
+            if existing_link and existing_link.measurement_id:
+                visible_measurements = visible_measurements | IndicatorMeasurement.objects.filter(
+                    pk=existing_link.measurement_id
+                )
+            existing_measurement = get_object_or_404(visible_measurements.distinct(), pk=measurement_id)
+        else:
+            existing_measurement = None
         if existing_measurement is not None and request.data.get("actual_value") not in {
             None,
             "",
@@ -2704,6 +2778,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
             period,
             request.user,
             commitment=commitment,
+            existing_link=existing_link,
             existing_measurement=existing_measurement,
             actual_value=request.data.get("actual_value"),
             deduction_amount=request.data.get("deduction_amount", 0),

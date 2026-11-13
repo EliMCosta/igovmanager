@@ -83,10 +83,8 @@
 </tfoot>
 </table>
 </div>
-{% if basis == 'accrual' and can_adjust %}{% module_link "management:finance-forecast-create" %}
-<p class="mt-2">
-  <a href="{% scope_link %}{% url 'management:finance-forecast-create' %}?next={{ request.get_full_path|urlencode }}{% endscope_link %}">{% translate "Add expected expense without a contract" %}</a>
-</p>
-{% endmodule_link %}{% endif %}
+{% if basis == 'accrual' and can_adjust %}<p class="mt-2">
+  {% module_link "management:finance-forecast-create" %}<a href="{% scope_link %}{% url 'management:finance-forecast-create' %}?next={{ request.get_full_path|urlencode }}{% endscope_link %}">{% translate "Add expected expense without a contract" %}</a>{% endmodule_link %}
+</p>{% endif %}
 {% endblock %}
 {% block local_navigation %}{% endblock %}

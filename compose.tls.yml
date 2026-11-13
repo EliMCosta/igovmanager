@@ -1,4 +1,9 @@
 services:
+  web:
+    environment:
+      # Port 8080 hands plain-HTTP requests to Django so ALLOWED_HOSTS validates the redirect host;
+      # with Nginx owning TLS, Django must always redirect them (never serve pages over HTTP).
+      DJANGO_SECURE_SSL_REDIRECT: "true"
   proxy:
     ports:
       - "${HTTPS_PORT:-443}:8443"

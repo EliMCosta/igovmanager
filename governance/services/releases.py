@@ -22,6 +22,7 @@ from governance.models import (
     Application,
     ChangeAssessment,
     ConfigurationItem,
+    GuidingDocument,
     ITProcess,
     Product,
     Service,
@@ -199,11 +200,18 @@ def create_version(*, actor, target, label, content=None, origin=None, notes="",
     lock_releases()
     if isinstance(target, ITProcess):
         raise ValidationError(gettext("A process version comes from the approval of its TO BE model."))
-    field = (
-        "guiding_document"
-        if guiding_revision
-        else next(key for key, model in CATALOG_MODELS.items() if isinstance(target, model))
-    )
+    if isinstance(target, GuidingDocument):
+        if guiding_revision is None:
+            raise ValidationError({"guiding_revision": gettext("Guiding document requires the original revision.")})
+        if guiding_revision.document_id != target.pk:
+            raise ValidationError({"guiding_revision": gettext("The revision belongs to another document.")})
+        field = "guiding_document"
+    else:
+        if guiding_revision is not None:
+            raise ValidationError({"guiding_revision": gettext("Guiding document requires the original revision.")})
+        field = next((key for key, model in CATALOG_MODELS.items() if isinstance(target, model)), None)
+        if field is None:
+            raise ValidationError(gettext("Select exactly one item from the catalog."))
     candidate = ItemVersion(
         **{field: target},
         label=label,
@@ -767,7 +775,7 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
             Issue(percent_lazy(gettext_lazy("The stage %(stage)s has no items."), stage=stage.title))
         )
     if not stage.executor.enabled:
-        errors.append(Issue(gettext("Executioner disabled."), section="executor"))
+        errors.append(Issue(gettext("Executor disabled."), section="executor"))
     current = state_map(stage.target)
     proposed = {key: row.installed for key, row in current.items() if row.confirmed_at and row.installed}
     # Earlier stages to this same target contribute only during planning.
@@ -1491,6 +1499,18 @@ def schedule_releases():
             operation.stage.state = "VERIFYING"
             operation.stage.save()
             event(operation.stage.release, None, "VERIFYING", operation.error, operation.stage)
+    for operation in ReleaseExecution.objects.filter(state="QUEUED"):
+        dispatch_jobs = BackgroundJob.objects.filter(unique_key=f"release-dispatch:{operation.pk}")
+        if dispatch_jobs.filter(status__in=["PENDING", "RUNNING", "RETRY"]).exists():
+            continue
+        if not dispatch_jobs.filter(status="DEAD").exists():
+            continue
+        from integrations.release_transport import _cancel_queued_by_id
+
+        _cancel_queued_by_id(
+            operation.pk,
+            ValidationError(gettext("Release dispatch failed after the maximum number of attempts.")),
+        )
 
 
 def version_graph(*, actor, target=None, stage=None, version=None):

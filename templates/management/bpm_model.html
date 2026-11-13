@@ -28,8 +28,9 @@
   <p>{{ revision.evidence|linebreaksbr }}</p>
 </section>
 {% endif %}
-{{ editor_config|json_script:"bpm-config" }}{% if editor_texts %}{{ editor_texts|json_script:"bpm-translations" }}{% endif %}
+{% if editor_texts %}{{ editor_texts|json_script:"bpm-translations" }}{% endif %}
 <section class="panel bpm-editor" data-bpm-editor data-saved="{% translate 'Model saved.' %}" data-unsaved="{% translate 'Unsaved changes' %}" data-failed="{% translate 'Could not save. Your work is still in the editor; download a copy before reloading.' %}" data-ready="{% translate 'Model ready.' %}" data-load-error="{% translate 'Could not open the diagram. The BPMN file and text view remain available below.' %}">
+{{ editor_config|json_script:"bpm-config" }}
 <div class="flex flex-wrap gap-2 mb-4">
   {% if editable %}<button class="ui-button ui-button-primary"
       type="button"

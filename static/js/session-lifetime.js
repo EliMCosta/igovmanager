@@ -15,12 +15,15 @@
   const allowedSubmissions = new WeakSet();
   const open = () => { if (!dialog.open) dialog.showModal(); };
   const close = () => { if (dialog.open) dialog.close(); };
+  const clearPaletteRecents = () => window.govticClearPaletteRecents?.(); // app.js loads first
   const clearFeedback = () => {
     for (const name of ["error", "account", "signed-out", "confirmed"]) find(name).hidden = true;
   };
   const render = () => {
     const now = Date.now();
+    const wasExpired = expired;
     expired ||= Math.min(idle, absolute) <= now;
+    if (expired && !wasExpired) clearPaletteRecents();
     const absoluteWarning = absolute - now <= config.warning * 1000;
     find("warning").hidden = expired || absoluteWarning;
     find("absolute").hidden = expired || !absoluteWarning;
@@ -38,12 +41,14 @@
         headers: activity ? {"X-CSRFToken": config.csrf} : {},
       });
       if (response.status === 401 || response.status === 403) {
+        clearPaletteRecents();
         clearFeedback(); find("signed-out").hidden = false;
         expired = true; render(); return false;
       }
       if (!response.ok || response.redirected) throw new Error("Session check failed");
       const state = await response.json();
       if (state.user !== config.user) {
+        clearPaletteRecents();
         clearFeedback();
         expired = true; find("account").hidden = false; render(); return false;
       }
@@ -116,7 +121,7 @@
   // Check before navigation so an expired native POST cannot discard the open form.
   document.addEventListener("submit", async event => {
     const form = event.target;
-    if (form.method === "dialog") return;
+    if (form.method === "dialog" || form.matches?.("[data-client-only]")) return;
     if (allowedSubmissions.has(form)) { allowedSubmissions.delete(form); return; }
     event.preventDefault(); event.stopImmediatePropagation();
     if (expired) { render(); return; }
@@ -129,7 +134,7 @@
     const xhr = event.detail.xhr;
     const target = xhr.getResponseHeader("HX-Redirect");
     if (xhr.getResponseHeader("X-Session-Expired") || (target && new URL(target, location.href).pathname === new URL(find("login").href).pathname)) {
-      event.preventDefault(); expired = true; render();
+      event.preventDefault(); clearPaletteRecents(); expired = true; render();
     }
   });
   window.addEventListener("focus", () => { void status(); });

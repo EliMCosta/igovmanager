@@ -14,12 +14,12 @@ from core.semver_api import SemVerSerializerMixin
 from governance import grc_views
 from governance.api import _request_reviewer_id
 from governance.models import (
-    GovernanceRisk,
     GRCReport,
     GRCReportProfile,
     RiskManagementProgram,
     RiskTreatmentReferral,
 )
+from governance.serializers import ValidatedModelSerializer
 from governance.services import grc_reports as reports
 from governance.services import institutional_risks as risks
 
@@ -54,15 +54,22 @@ class RiskProgramViewSet(viewsets.ReadOnlyModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def include(self, request, pk=None):
         self.get_object()
+        risk_pk = serializers.UUIDField().to_internal_value(request.data.get("risk"))
+        risk = get_object_or_404(risks.visible_risks(request.user), pk=risk_pk)
         if not risks.central_manager(request.user):
             raise PermissionDenied
-        item = risks.institutionalize(
-            get_object_or_404(GovernanceRisk, pk=request.data.get("risk")), request.user
-        )
+        item = risks.institutionalize(risk, request.user)
         return response.Response({"risk": str(item.pk), "institutional_id": item.institutional_id})
 
 
 class ReferralSerializer(StrictSerializer):
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if request and request.user.is_authenticated and "risk" in fields:
+            fields["risk"].queryset = risks.visible_risks(request.user)
+        return fields
+
     class Meta:
         model = RiskTreatmentReferral
         fields = [
@@ -91,15 +98,20 @@ class RiskReferralViewSet(viewsets.ModelViewSet):
             return RiskTreatmentReferral.objects.none()
         from governance.services.risks import can_manage_risk
 
-        return RiskTreatmentReferral.objects.filter(risk__in=risks.visible_risks(self.request.user)).filter(
-            risk_id__in=[
-                r.pk for r in risks.visible_risks(self.request.user) if can_manage_risk(self.request.user, r)
-            ]
+        return (
+            RiskTreatmentReferral.objects.filter(risk__in=risks.visible_risks(self.request.user))
+            .filter(
+                risk_id__in=[
+                    r.pk for r in risks.visible_risks(self.request.user) if can_manage_risk(self.request.user, r)
+                ]
+            )
+            .order_by("-sent_on", "-created_at", "pk")
         )
 
     def perform_create(self, serializer):
         values = dict(serializer.validated_data)
-        risk = values.pop("risk")
+        risk = get_object_or_404(risks.visible_risks(self.request.user), pk=values.pop("risk").pk)
+        risks._ensure_risk_manager(self.request.user, risk)
         try:
             serializer.instance = risks.send_treatment(risk, self.request.user, **values)
         except DjangoValidationError as exc:
@@ -123,7 +135,7 @@ class RiskReferralViewSet(viewsets.ModelViewSet):
         return grc_views.referral_download(request._request, self.get_object().pk)
 
 
-class GRCReportSerializer(StrictSerializer):
+class GRCReportSerializer(StrictSerializer, ValidatedModelSerializer):
     class Meta:
         model = GRCReport
         fields = [
@@ -168,10 +180,11 @@ class GRCReportSerializer(StrictSerializer):
         ]
 
     def validate(self, attrs):
-        obj = GRCReport() if not self.instance else GRCReport.objects.get(pk=self.instance.pk)
+        user = self.context["request"].user
+        obj = GRCReport(created_by=user) if not self.instance else GRCReport.objects.get(pk=self.instance.pk)
         for k, v in attrs.items():
             setattr(obj, k, v)
-        if not reports.can_report(self.context["request"].user, kind=obj.kind, unit_id=obj.unit_id):
+        if not reports.can_report(user, kind=obj.kind, unit_id=obj.unit_id):
             raise PermissionDenied
         try:
             reports.validate_parameters(obj)
@@ -183,6 +196,26 @@ class GRCReportSerializer(StrictSerializer):
             or obj.profile.unit_id != obj.unit_id
         ):
             raise ValidationError(gettext("Model out of scope."))
+        if (
+            obj.profile_id is not None
+            and obj.period_start is not None
+            and GRCReport.objects.filter(
+                profile_id=obj.profile_id,
+                period_start=obj.period_start,
+                version=obj.version,
+            )
+            .exclude(pk=obj.pk)
+            .exists()
+        ):
+            raise ValidationError(
+                gettext("A scheduled report already exists for this profile and period.")
+            )
+        try:
+            obj.full_clean(validate_unique=False)
+        except DjangoValidationError as exc:
+            raise ValidationError(
+                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            ) from exc
         return attrs
 
 

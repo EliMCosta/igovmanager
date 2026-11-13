@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import json
 import os
+import warnings
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import django
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext_lazy
 
@@ -170,7 +172,13 @@ LANGUAGES = discover_languages(LOCALE_PATHS[0])
 TIME_ZONE = os.getenv("TZ", "UTC")
 USE_I18N = True
 USE_TZ = True
-FORMS_URLFIELD_ASSUME_HTTPS = True
+if django.VERSION < (6, 0):
+    FORMS_URLFIELD_ASSUME_HTTPS = True
+    warnings.filterwarnings(
+        "ignore",
+        message=r"The FORMS_URLFIELD_ASSUME_HTTPS transitional setting is deprecated\.",
+        category=Warning,
+    )
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
@@ -371,14 +379,27 @@ LOGGING = {
 }
 
 # Destinations for release automation are explicitly provisioned by operations.
-RELEASE_ALLOWED_ORIGINS = set(filter(None, os.getenv("RELEASE_ALLOWED_ORIGINS", "").split(",")))
-RELEASE_ALLOWED_PRIVATE_ORIGINS = set(
-    filter(None, os.getenv("RELEASE_ALLOWED_PRIVATE_ORIGINS", "").split(","))
-)
+RELEASE_ALLOWED_ORIGINS = {
+    item.strip().rstrip("/") for item in os.getenv("RELEASE_ALLOWED_ORIGINS", "").split(",") if item.strip()
+}
+RELEASE_ALLOWED_PRIVATE_ORIGINS = {
+    item.strip().rstrip("/")
+    for item in os.getenv("RELEASE_ALLOWED_PRIVATE_ORIGINS", "").split(",")
+    if item.strip()
+}
+RELEASE_CA_BUNDLE = os.getenv("RELEASE_CA_BUNDLE", "").strip()
+if RELEASE_CA_BUNDLE and not Path(RELEASE_CA_BUNDLE).is_file():
+    raise ImproperlyConfigured("RELEASE_CA_BUNDLE must name a readable CA bundle")
 RELEASE_CALLBACK_BASE_URL = os.getenv("RELEASE_CALLBACK_BASE_URL", "")
 # Destinations of process connectors (service tasks and sends calling out over HTTPS).
-BPMS_ALLOWED_ORIGINS = set(filter(None, os.getenv("BPMS_ALLOWED_ORIGINS", "").split(",")))
-BPMS_ALLOWED_PRIVATE_ORIGINS = set(filter(None, os.getenv("BPMS_ALLOWED_PRIVATE_ORIGINS", "").split(",")))
+BPMS_ALLOWED_ORIGINS = {
+    item.strip().rstrip("/") for item in os.getenv("BPMS_ALLOWED_ORIGINS", "").split(",") if item.strip()
+}
+BPMS_ALLOWED_PRIVATE_ORIGINS = {
+    item.strip().rstrip("/")
+    for item in os.getenv("BPMS_ALLOWED_PRIVATE_ORIGINS", "").split(",")
+    if item.strip()
+}
 # Days a finished process instance keeps its variables, incident details, message keys, jobs and notices.
 BPMS_RETENTION_DAYS = int(os.getenv("BPMS_RETENTION_DAYS", "365"))
 # The daily scan asks for a record's date event on the event day and the six after it, and only the finished
@@ -411,7 +432,9 @@ try:
 except (ValueError, UnicodeError) as exc:
     raise ImproperlyConfigured("Invalid credential encryption key ring") from exc
 
-AUTH_TRUSTED_PROXY_CIDRS = list(filter(None, os.getenv("AUTH_TRUSTED_PROXY_CIDRS", "").split(",")))
+AUTH_TRUSTED_PROXY_CIDRS = [
+    cidr.strip() for cidr in os.getenv("AUTH_TRUSTED_PROXY_CIDRS", "").split(",") if cidr.strip()
+]
 import ipaddress  # noqa: E402
 
 try:
@@ -420,7 +443,7 @@ try:
 except ValueError as exc:
     raise ImproperlyConfigured("Invalid AUTH_TRUSTED_PROXY_CIDRS") from exc
 
-GLPI_CA_BUNDLE = os.getenv("GLPI_CA_BUNDLE", "")
+GLPI_CA_BUNDLE = os.getenv("GLPI_CA_BUNDLE", "").strip()
 if GLPI_CA_BUNDLE and not Path(GLPI_CA_BUNDLE).is_file():
     raise ImproperlyConfigured("GLPI_CA_BUNDLE must name a readable CA bundle")
 if LDAP_URI:

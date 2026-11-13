@@ -1,5 +1,5 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Case, IntegerField, OuterRef, Prefetch, Subquery, Value, When
+from django.db.models import Case, IntegerField, OuterRef, Prefetch, Q, Subquery, Value, When
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import extend_schema
@@ -242,6 +242,7 @@ class ProjectWorkspaceMixin:
     )
     def dependency_edit(self, request, pk=None, dependency_pk=None):
         project = self.get_object()
+        require_detail(request.user, project)
         instance = get_object_or_404(TaskDependency, pk=dependency_pk, successor__project=project)
         remove = request.method == "DELETE"
         # Removal only carries its justification; the endpoints are always the stored ones.
@@ -279,11 +280,19 @@ class ProjectWorkspaceMixin:
         url_path=r"changes/(?P<change_pk>[0-9a-f-]+)/decide",
     )
     def decide(self, request, pk=None, change_pk=None):
-        change = get_object_or_404(ProjectChange, pk=change_pk, project=self.get_object())
+        project = self.get_object()
+        changes = ProjectChange.objects.filter(project=project).filter(
+            Q(cost__isnull=True)
+            | Q(cost__delivery__isnull=True)
+            | Q(cost__delivery__in=task_queryset_for_user(request.user))
+        )
+        change = get_object_or_404(changes, pk=change_pk)
         payload = DecisionSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         obj = run(decide_change, actor=request.user, change=change, **payload.validated_data)
-        return Response(RECORD_SERIALIZERS["changes"](obj).data)
+        return Response(
+            RECORD_SERIALIZERS["changes"](obj, context={"request": request, "project": project}).data
+        )
 
     # Processes in projects ----------------------------------------------------------------------
 
@@ -422,11 +431,17 @@ def record_endpoint(kind, *, detail=False):
         queryset = resource_queryset(kind, project)
         if kind == "costs":
             # Same visibility as the HTML record list: costs of restricted deliveries stay hidden.
-            queryset = queryset.filter(delivery__in=task_queryset_for_user(request.user)).select_related(
-                "delivery"
-            )
+            queryset = queryset.filter(
+                Q(delivery__isnull=True) | Q(delivery__in=task_queryset_for_user(request.user))
+            ).select_related("delivery")
         elif kind == "risks":
             queryset = queryset.select_related("project__manager", "institutional_risk")
+        elif kind == "changes":
+            queryset = queryset.filter(
+                Q(cost__isnull=True)
+                | Q(cost__delivery__isnull=True)
+                | Q(cost__delivery__in=task_queryset_for_user(request.user))
+            ).select_related("cost")
         instance = get_object_or_404(queryset, pk=record_pk) if detail else None
         if request.method == "DELETE":
             payload = JustificationSerializer(data=request.data)
@@ -440,8 +455,9 @@ def record_endpoint(kind, *, detail=False):
                 **payload.validated_data,
             )
             return Response(status=204)
+        context = {"request": request, "project": project}
         if request.method != "GET":
-            payload = serializer_class(instance, data=request.data, partial=detail)
+            payload = serializer_class(instance, data=request.data, partial=detail, context=context)
             payload.is_valid(raise_exception=True)
             values = dict(payload.validated_data)
             reason = values.get("justification", "")
@@ -457,9 +473,9 @@ def record_endpoint(kind, *, detail=False):
                 preview_token=request.data.get("preview_token"),
             )
             return Response(
-                serializer_class(instance, context={"request": request}).data, status=200 if detail else 201
+                serializer_class(instance, context=context).data, status=200 if detail else 201
             )
-        return Response(serializer_class(list(queryset), many=True, context={"request": request}).data)
+        return Response(serializer_class(list(queryset), many=True, context=context).data)
 
     name = kind.replace("-", "_") + ("_edit" if detail else "_records")
     endpoint.__name__ = name

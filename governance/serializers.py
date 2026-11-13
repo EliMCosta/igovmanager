@@ -641,18 +641,64 @@ class PlanningContentSerializer(ImmutableParentSerializerMixin, serializers.Mode
         read_only_fields = ["id", "phase", "created_at", "updated_at"]
 
 
-class PlanningReferenceDocumentSerializer(PlanningContentSerializer):
+class _ValidatedPlanningContentSerializer(ImmutableParentSerializerMixin, ValidatedModelSerializer):
+    immutable_parent_fields = ("foundation", "plan_revision")
+
+    def validate(self, attrs):
+        if "code" in attrs and isinstance(attrs["code"], str):
+            attrs["code"] = attrs["code"].strip().upper()
+        attrs = super().validate(attrs)
+        instance = copy(self.instance) if self.instance is not None else self.Meta.model()
+        for key, value in attrs.items():
+            field = instance._meta.get_field(key)
+            if not field.many_to_many:
+                setattr(instance, key, value)
+        exclude = [
+            field.name
+            for field in instance._meta.fields
+            if field.name in getattr(self.Meta, "read_only_fields", ())
+            and getattr(instance, field.attname, None) is None
+        ]
+        try:
+            instance.validate_unique(exclude=exclude)
+            instance.validate_constraints(exclude=exclude)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            ) from exc
+        return attrs
+
     class Meta(PlanningContentSerializer.Meta):
+        pass
+
+
+def _scoped_guiding_revision_queryset(request):
+    from governance.api import _scoped_guiding_document_queryset
+
+    if not request or not request.user.is_authenticated:
+        return GuidingDocumentRevision.objects.none()
+    documents = _scoped_guiding_document_queryset(GuidingDocument.objects.all(), request.user)
+    return GuidingDocumentRevision.objects.filter(document__in=documents)
+
+
+class PlanningReferenceDocumentSerializer(_ValidatedPlanningContentSerializer):
+    class Meta(_ValidatedPlanningContentSerializer.Meta):
         model = PlanningReferenceDocument
 
 
-class PlanningGuidingDocumentSerializer(PlanningContentSerializer):
-    class Meta(PlanningContentSerializer.Meta):
+class PlanningGuidingDocumentSerializer(_ValidatedPlanningContentSerializer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        if request is not None and "document_revision" in self.fields:
+            self.fields["document_revision"].queryset = _scoped_guiding_revision_queryset(request)
+
+    class Meta(_ValidatedPlanningContentSerializer.Meta):
         model = PlanningGuidingDocument
 
 
-class PlanningPrincipleSerializer(PlanningContentSerializer):
-    class Meta(PlanningContentSerializer.Meta):
+class PlanningPrincipleSerializer(_ValidatedPlanningContentSerializer):
+    class Meta(_ValidatedPlanningContentSerializer.Meta):
         model = PlanningPrinciple
 
 
@@ -713,8 +759,8 @@ class PlanningCapabilityAssessmentSerializer(PlanningContentSerializer):
         model = PlanningCapabilityAssessment
 
 
-class PlanningFoundationSectionSerializer(PlanningContentSerializer):
-    class Meta(PlanningContentSerializer.Meta):
+class PlanningFoundationSectionSerializer(_ValidatedPlanningContentSerializer):
+    class Meta(_ValidatedPlanningContentSerializer.Meta):
         model = PlanningFoundationSection
 
 
@@ -829,6 +875,16 @@ class PlanningNeedAlignmentSerializer(ImmutableParentSerializerMixin, serializer
 class PlanningIndicatorCommitmentSerializer(PlanningStrategicThemeSerializer):
     definition_stale = serializers.BooleanField(read_only=True)
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        if request is not None and "indicator" in self.fields:
+            self.fields["indicator"].queryset = (
+                authorized_queryset(PerformanceIndicator.objects.all(), request.user)
+                if request.user.is_authenticated
+                else PerformanceIndicator.objects.none()
+            )
+
     class Meta(PlanningStrategicThemeSerializer.Meta):
         model = PlanningIndicatorCommitment
         read_only_fields = [
@@ -865,7 +921,41 @@ class PlanningOperationalObjectiveSerializer(_ProgramScopedSerializer):
         model = PlanningOperationalObjective
 
 
-class PlanningGoalSerializer(PlanningStrategicThemeSerializer):
+class PlanningGoalSerializer(_ValidatedPlanningContentSerializer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if isinstance(self.instance, list):
+            return
+        from governance.services.planning_access import visible_indicator_commitments
+
+        request = self.context.get("request")
+        if request is not None and "indicator_commitments" in self.fields:
+            field = self.fields["indicator_commitments"].child_relation
+            if request.user.is_authenticated:
+                queryset = visible_indicator_commitments(
+                    PlanningIndicatorCommitment.objects.all(),
+                    request.user,
+                )
+                if isinstance(self.instance, PlanningGoal):
+                    queryset = queryset.filter(plan_revision=self.instance.plan_revision)
+                field.queryset = queryset
+            else:
+                field.queryset = PlanningIndicatorCommitment.objects.none()
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        target_revision = attrs.get("plan_revision") or getattr(self.instance, "plan_revision", None)
+        commitments = attrs.get("indicator_commitments")
+        if (
+            commitments
+            and target_revision is not None
+            and any(item.plan_revision_id != target_revision.pk for item in commitments)
+        ):
+            raise serializers.ValidationError(
+                {"indicator_commitments": gettext("The indicator must belong to the same revision.")}
+            )
+        return attrs
+
     class Meta(PlanningStrategicThemeSerializer.Meta):
         model = PlanningGoal
 
@@ -875,7 +965,7 @@ class PlanningMilestoneSerializer(PlanningStrategicThemeSerializer):
         model = PlanningMilestone
 
 
-class PlanningPersonnelActionSerializer(PlanningStrategicThemeSerializer):
+class PlanningPersonnelActionSerializer(_ValidatedPlanningContentSerializer):
     def get_fields(self):
         fields = super().get_fields()
         request = self.context.get("request")
@@ -903,12 +993,6 @@ class PlanningPersonnelActionSerializer(PlanningStrategicThemeSerializer):
         for key, value in attrs.items():
             if key != "needs":
                 setattr(instance, key, value)
-        try:
-            instance.clean()  # scope and diagnosis checks; save() skips them so clones keep their rows
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(
-                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
-            ) from exc
         foundation_id = instance.plan_revision.foundation_id
         if any(
             need.campaign.foundation_id != foundation_id
@@ -961,9 +1045,28 @@ class PlanningRiskSerializer(PlanRevisionStateMixin, PlanningStrategicThemeSeria
         model = PlanningRisk
 
 
-class PlanningPlanSectionSerializer(PlanningStrategicThemeSerializer):
+class PlanningPlanSectionSerializer(_ValidatedPlanningContentSerializer):
     class Meta(PlanningStrategicThemeSerializer.Meta):
         model = PlanningPlanSection
+
+
+class PlanningStrategicReferenceSerializer(_ValidatedPlanningContentSerializer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        if request is not None and "document_revision" in self.fields:
+            scoped = _scoped_guiding_revision_queryset(request)
+            current_id = getattr(self.instance, "document_revision_id", None)
+            self.fields["document_revision"].queryset = (
+                scoped.filter(Q(state="APPROVED") | Q(pk=current_id))
+                if current_id
+                else scoped.filter(state="APPROVED")
+            )
+
+    class Meta(PlanningStrategicThemeSerializer.Meta):
+        from governance.planning_value_models import PlanningStrategicReference
+
+        model = PlanningStrategicReference
 
 
 class ScopedProcessesRepresentationMixin:
@@ -1204,18 +1307,7 @@ class FinancialEntrySerializer(WriteScopedRelationsMixin, ValidatedModelSerializ
         # Like the form: without budget and finance, the entry charges the plan budget item only.
         if not current_availability().enabled("finance"):
             attrs.pop("appropriation", None)
-        # Like the form: a contract entry chooses among the appropriations of the contract's unit.
-        appropriation = attrs.get("appropriation")
         contract = attrs.get("contract") or getattr(self.instance, "contract", None)
-        if (
-            appropriation is not None
-            and contract is not None
-            and appropriation.unit_id != contract.unit_id
-            and appropriation.pk != getattr(self.instance, "appropriation_id", None)
-        ):
-            raise serializers.ValidationError(
-                {"appropriation": gettext("Select an appropriation of the contract's unit.")}
-            )
         # Like the form: a blank fiscal year follows the entry date or the commitment it executes.
         occurred_on = attrs.get("occurred_on") or getattr(self.instance, "occurred_on", None)
         if not attrs.get("fiscal_year") and not getattr(self.instance, "fiscal_year", None) and occurred_on:
@@ -1397,6 +1489,7 @@ class PublicationSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
     )
 
     def to_representation(self, instance):
+        from governance.models import InstitutionalPage, PublicationResource
         from governance.services.publication import can_see_publication_drafts, publication_draft_unit_ids
 
         data = super().to_representation(instance)
@@ -1423,16 +1516,28 @@ class PublicationSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
                 data.pop(name, None)
             current = next((snapshot for snapshot in data["snapshots"] if not snapshot["withdrawn_at"]), None)
             # Prefetched content is immutable, but its withdrawal status can change before serialization.
-            if (
+            live = bool(
                 current
+                and instance.state != PublicationState.WITHDRAWN
                 and PublishedSnapshot.objects.filter(pk=current["id"], withdrawn_at__isnull=True).exists()
-            ):
+                and (
+                    instance.resource_type != PublicationResource.PAGE
+                    or InstitutionalPage.objects.filter(pk=instance.resource_id, active=True).exists()
+                )
+            )
+            if live:
                 data.update(
                     title=current["title"],
                     slug=current["slug"],
                     state=PublicationState.PUBLISHED,
                     updated_at=current["published_at"],
                 )
+            for snapshot in data.get("snapshots", ()):
+                if not live or snapshot["id"] != current["id"]:
+                    snapshot["payload"] = {}
+                    snapshot["search_text"] = ""
+            if not live and "snapshot_payload" in data:
+                data["snapshot_payload"] = {}
         return data
 
     class Meta:
@@ -2043,6 +2148,16 @@ class InstitutionalThemeSerializer(ValidatedModelSerializer):
 
 
 class InstitutionalIndicatorTargetSerializer(ValidatedModelSerializer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        if request is not None and "indicator" in self.fields:
+            self.fields["indicator"].queryset = (
+                authorized_queryset(PerformanceIndicator.objects.all(), request.user)
+                if request.user.is_authenticated
+                else PerformanceIndicator.objects.none()
+            )
+
     class Meta:
         model = InstitutionalIndicatorTarget
         fields = [

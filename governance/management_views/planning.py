@@ -40,6 +40,7 @@ from core.models import (
 from core.navigation import navigation_read_required
 from core.permissions import (
     action_capability_candidates,
+    authorized_queryset,
     has_action_capability,
     scope_queryset,
 )
@@ -796,19 +797,25 @@ _PLANNING_CONTENT_TABS = {
 def _limit_planning_content_form(form, parent, parent_field: str, request) -> None:
     if parent_field == "foundation":
         if "document_revision" in form.fields:
+            from governance.management_views.documents import _scoped_guiding_document_records
+
             today = timezone.localdate()
-            current_ids = (
+            documents = _scoped_guiding_document_records(
                 GuidingDocument.objects.filter(
                     kind=GuidingDocumentKind.INSTITUTIONAL_PLAN,
                     current_revision__state=GuidingDocumentRevisionState.APPROVED,
                     current_revision__effective_from__isnull=False,
-                )
-                .filter(
+                ).filter(
                     Q(current_revision__effective_to__isnull=True)
                     | Q(current_revision__effective_to__gte=today)
-                )
-                .values("current_revision_id")
+                ),
+                request.user,
             )
+            if parent.cycle.scope == PlanningScope.SELECTED_UNITS:
+                documents = documents.filter(
+                    Q(unit__isnull=True) | Q(unit__in=parent.cycle.covered_units.all())
+                )
+            current_ids = documents.values("current_revision_id")
             form.fields["document_revision"].queryset = (
                 GuidingDocumentRevision.objects.filter(pk__in=current_ids)
                 .select_related("document")
@@ -867,12 +874,25 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
             units = units.filter(pk__in=parent.plan.cycle.covered_units.values("pk"))
         form.fields["unit"].queryset = units
     if isinstance(form.instance, PlanningStrategicReference):
-        form.fields["document_revision"].queryset = scope_queryset(
-            GuidingDocumentRevision.objects.filter(state="APPROVED"),
-            request.user,
-            field="document__unit_id",
-            capability=CapabilityCode.PLANNING_MANAGE,
+        from governance.management_views.documents import _scoped_guiding_document_records
+
+        documents = _scoped_guiding_document_records(GuidingDocument.objects.all(), request.user)
+        if parent.plan.kind == ICTPlanKind.TACTICAL and parent.plan.unit_id:
+            documents = documents.filter(Q(unit__isnull=True) | Q(unit_id=parent.plan.unit_id))
+        elif parent.plan.cycle.scope == PlanningScope.SELECTED_UNITS:
+            documents = documents.filter(
+                Q(unit__isnull=True) | Q(unit__in=parent.plan.cycle.covered_units.all())
+            )
+        revisions = GuidingDocumentRevision.objects.filter(
+            state="APPROVED",
+            document__in=documents,
         )
+        if form.instance.document_revision_id:
+            revisions = revisions | GuidingDocumentRevision.objects.filter(
+                pk=form.instance.document_revision_id,
+                document__in=documents,
+            )
+        form.fields["document_revision"].queryset = revisions.distinct()
     if "execution_unit" in form.fields:
         units = OrganizationUnit.objects.filter(active=True)
         if parent.plan.cycle.scope != PlanningScope.INSTITUTIONAL:
@@ -949,11 +969,14 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
         # An indicator measured at the plan's cadence or a multiple of it (an annual index in a
         # quarterly plan) is due only in some periods; the model enforces the same rule.
         cadence = cadence_months(parent.plan.cycle.monitoring_cadence)
-        indicators = PerformanceIndicator.objects.filter(
-            periodicity__in=[
-                value for value in MonitoringCadence.values if cadence_months(value) % cadence == 0
-            ],
-        ).filter(Q(active=True) | Q(pk=current_indicator_id))
+        indicators = authorized_queryset(
+            PerformanceIndicator.objects.filter(
+                periodicity__in=[
+                    value for value in MonitoringCadence.values if cadence_months(value) % cadence == 0
+                ],
+            ).filter(Q(active=True) | Q(pk=current_indicator_id)),
+            request.user,
+        )
         if parent.plan.kind == ICTPlanKind.STRATEGIC:
             indicators = indicators.filter(management_level=IndicatorManagementLevel.STRATEGIC)
         elif parent.plan.kind == ICTPlanKind.TACTICAL:
@@ -1489,13 +1512,18 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
                 if objective.unit_id is None or objective.unit_id in covered_ids
             ]
             if "new_unit" in form.fields:
-                form.fields["new_unit"].queryset = parent.plan.cycle.covered_units.filter(active=True)
+                form.fields["new_unit"].queryset = scope_queryset(
+                    parent.plan.cycle.covered_units.filter(active=True),
+                    request.user,
+                    field="pk",
+                    roles=action_capability_candidates(CapabilityCode.PLANNING_MANAGE, "create"),
+                )
         elif "new_unit" in form.fields:
             form.fields["new_unit"].queryset = scope_queryset(
                 OrganizationUnit.objects.filter(active=True),
                 request.user,
                 field="pk",
-                roles=action_capability_candidates(CapabilityCode.PLANNING_MANAGE, "update"),
+                roles=action_capability_candidates(CapabilityCode.PLANNING_MANAGE, "create"),
             )
         linked_ids = ICTStrategicObjectiveVersion.objects.filter(plan_revision=parent).values_list(
             "objective_id", flat=True
@@ -1572,9 +1600,17 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
                 if model is ICTStrategicObjectiveVersion and item is None:
                     objective = form.cleaned_data.get("existing_objective")
                     if objective is None:
+                        new_unit = form.cleaned_data.get("new_unit")
+                        if not has_action_capability(
+                            request.user,
+                            CapabilityCode.PLANNING_MANAGE,
+                            "create",
+                            unit_id=str(new_unit.pk) if new_unit else "",
+                        ):
+                            raise PermissionDenied(gettext("The goal is beyond your planning scope."))
                         objective = ICTStrategicObjective.objects.create(
                             code=form.cleaned_data["new_code"],
-                            unit=form.cleaned_data.get("new_unit"),
+                            unit=new_unit,
                         )
                     saved.objective = objective
                 if model is PlanningAction:
@@ -1892,18 +1928,24 @@ def planning_need_edit(request: HttpRequest, campaign_pk, pk=None) -> HttpRespon
         if selected_unit or len(candidates) == 1:
             form.initial["unit"] = (selected_unit or candidates[0]).pk
             form.fields["unit"].help_text = gettext("Unit filled from your context. Review before saving.")
-    form.fields["services"].queryset = Service.objects.filter(unit__in=allowed_units)
+    form.fields["services"].queryset = authorized_queryset(
+        Service.objects.filter(unit__in=allowed_units), request.user
+    )
     for field, model in (
         ("products", Product),
         ("applications", Application),
         ("configuration_items", ConfigurationItem),
     ):
         form.fields[field].queryset = _scoped(model.objects.filter(unit__in=allowed_units), request)
-    form.fields["processes"].queryset = ITProcess.objects.filter(unit__in=allowed_units)
+    form.fields["processes"].queryset = authorized_queryset(
+        ITProcess.objects.filter(unit__in=allowed_units), request.user
+    )
     from governance.services.portfolio import hide_retired_choices
 
     hide_retired_choices(form)
-    form.fields["contracts"].queryset = Contract.objects.filter(unit__in=allowed_units)
+    form.fields["contracts"].queryset = authorized_queryset(
+        Contract.objects.filter(unit__in=allowed_units), request.user
+    )
     if request.method == "POST" and form.is_valid():
         item = form.save(commit=False)
         item.campaign = campaign

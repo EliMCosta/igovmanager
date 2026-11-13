@@ -15,6 +15,9 @@ PORTFOLIO_FIELDS = (
 class PortfolioReferencesMixin:
     portfolio_fields = PORTFOLIO_FIELDS
 
+    def _scope_portfolio_field(self, name, queryset, user):
+        return authorized_queryset(queryset, user)
+
     def get_fields(self):
         fields = super().get_fields()
         request = self.context.get("request")
@@ -23,7 +26,7 @@ class PortfolioReferencesMixin:
             relation = getattr(field, "child_relation", field)
             if relation is not None and getattr(relation, "queryset", None) is not None:
                 relation.queryset = (
-                    authorized_queryset(relation.queryset, request.user)
+                    self._scope_portfolio_field(name, relation.queryset, request.user)
                     if request and request.user.is_authenticated
                     else relation.queryset.none()
                 )
@@ -34,8 +37,8 @@ class PortfolioReferencesMixin:
 
         querysets = {
             name: field.child_relation.queryset
-            for name, field in self.fields.items()
-            if name in {"products", "applications", "configuration_items"}
+            for name in self.portfolio_fields
+            if (field := self.fields.get(name)) is not None and hasattr(field, "child_relation")
         }
         preserve_hidden_portfolio_links(instance, validated_data, querysets)
         return super().update(instance, validated_data)
@@ -52,8 +55,8 @@ class PortfolioReferencesMixin:
                 data[name] = self._visible_ids(instance, name, request) if request else []
             elif related is not None and (
                 request is None
-                or not authorized_queryset(
-                    field.related_model.objects.filter(pk=related.pk), request.user
+                or not self._scope_portfolio_field(
+                    name, field.related_model.objects.filter(pk=related.pk), request.user
                 ).exists()
             ):
                 data[name] = None
@@ -64,7 +67,9 @@ class PortfolioReferencesMixin:
         if name not in getattr(instance, "_prefetched_objects_cache", {}):
             return [
                 str(pk)
-                for pk in authorized_queryset(related.all(), request.user).values_list("pk", flat=True)
+                for pk in self._scope_portfolio_field(name, related.all(), request.user).values_list(
+                    "pk", flat=True
+                )
             ]
         # Prefetched rows of a list page are scoped together in one query.
         from rest_framework.serializers import ListSerializer
@@ -75,9 +80,9 @@ class PortfolioReferencesMixin:
             rows = self.parent.instance if isinstance(self.parent, ListSerializer) else [instance]
             ids = {item.pk for row in rows for item in getattr(row, name).all()}
             cache[key] = set(
-                authorized_queryset(related.model.objects.filter(pk__in=ids), request.user).values_list(
-                    "pk", flat=True
-                )
+                self._scope_portfolio_field(
+                    name, related.model.objects.filter(pk__in=ids), request.user
+                ).values_list("pk", flat=True)
             )
         return [str(item.pk) for item in related.all() if item.pk in cache[key]]
 

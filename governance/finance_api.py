@@ -93,17 +93,24 @@ class BudgetMovementSerializer(_ModelErrors, WriteScopedRelationsMixin, Validate
 
 class FinancialForecastSerializer(_ModelErrors, WriteScopedRelationsMixin, ValidatedModelSerializer):
     def scoped_relations(self, user, action):
+        suppliers = finance.suppliers_for(
+            user, include=self.instance.supplier_id if isinstance(self.instance, FinancialForecast) else None
+        )
         return {
             "appropriation": finance.appropriations_for(user, action),
             "contract": authorized_queryset(
                 Contract.objects.all(), user, "unit_id", roles=finance.roles(action, BUDGET)
             ),
+            "supplier": suppliers,
         }
 
     class Meta:
         model = FinancialForecast
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at"]
+
+
+ForecastSerializer = FinancialForecastSerializer
 
 
 class DirectEntrySerializer(_ModelErrors, WriteScopedRelationsMixin, ValidatedModelSerializer):
@@ -115,10 +122,14 @@ class DirectEntrySerializer(_ModelErrors, WriteScopedRelationsMixin, ValidatedMo
 
     def scoped_relations(self, user, action):
         appropriations = finance.ledger_appropriations_for(user, action)
+        suppliers = finance.suppliers_for(
+            user, include=self.instance.supplier_id if isinstance(self.instance, FinancialEntry) else None
+        )
         return {
             "appropriation": appropriations,
             "reversal_of": finance.entries_for(user, action),
             "budget_item": finance.items_within(PlanningBudgetItem.objects.all(), appropriations),
+            "supplier": suppliers,
         }
 
     class Meta:

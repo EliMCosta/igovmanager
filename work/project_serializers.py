@@ -19,6 +19,43 @@ def visible_tasks(serializer, **filters):
 class ProjectRecordSerializer(serializers.ModelSerializer):
     preview_token = serializers.CharField(required=False, write_only=True)
 
+    def get_fields(self):
+        fields = super().get_fields()
+        if isinstance(self.parent, serializers.ListSerializer):
+            return fields
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            from django.db.models import Q
+
+            from core.permissions import authorized_queryset
+            from governance.models import GovernanceRisk
+
+            from .models import ProjectCost
+            from .permissions import task_queryset_for_user
+
+            user = request.user
+            project = self.context.get("project")
+            visible_deliveries = task_queryset_for_user(user)
+            if "delivery" in fields:
+                filters = {"structure_type": "PACKAGE"}
+                if project is not None:
+                    filters["project"] = project
+                fields["delivery"].queryset = visible_tasks(self, **filters)
+            if "cost" in fields:
+                costs = (
+                    ProjectCost.objects.filter(project=project)
+                    if project is not None
+                    else ProjectCost.objects.all()
+                )
+                fields["cost"].queryset = costs.filter(
+                    Q(delivery__isnull=True) | Q(delivery__in=visible_deliveries)
+                )
+            if "institutional_risk" in fields:
+                fields["institutional_risk"].queryset = authorized_queryset(
+                    GovernanceRisk.objects.all(), user
+                )
+        return fields
+
     def to_representation(self, instance):
         data = super().to_representation(instance)
         request = self.context.get("request")

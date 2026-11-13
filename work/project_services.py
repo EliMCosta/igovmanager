@@ -1392,6 +1392,14 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
         instance = model.objects.select_for_update().get(pk=instance.pk)
         if instance.project_id != project.pk:
             raise PermissionDenied(gettext("This record belongs to a different project."))
+        if getattr(instance, "delivery_id", None) and not can_view_task(actor, instance.delivery):
+            raise PermissionDenied(gettext("Restricted assignment."))
+        if (
+            getattr(instance, "cost_id", None)
+            and instance.cost.delivery_id
+            and not can_view_task(actor, instance.cost.delivery)
+        ):
+            raise PermissionDenied(gettext("Restricted assignment."))
         if model == ProjectChange:
             raise ValidationError(gettext("Requests are immutable; register another request."))
     obj = instance or model()
@@ -1418,6 +1426,9 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
         obj.created_by = actor
     delivery = getattr(obj, "delivery", None)
     if delivery and not can_view_task(actor, delivery):
+        raise PermissionDenied(gettext("Restricted assignment."))
+    cost = getattr(obj, "cost", None)
+    if cost and cost.delivery_id and not can_view_task(actor, cost.delivery):
         raise PermissionDenied(gettext("Restricted assignment."))
     institutional_risk = getattr(obj, "institutional_risk", None)
     if institutional_risk and not can_reference(actor, institutional_risk):
@@ -1505,7 +1516,12 @@ def change_deciders(change):
         .objects.filter(Q(pk__in=people) | Q(pk__in=approvers.values("pk")))
         .exclude(pk=change.created_by_id)
     )
-    return [user for user in candidates.distinct() if can_decide_change(user, change)]
+    delivery = change.cost.delivery if change.cost_id and change.cost.delivery_id else None
+    return [
+        user
+        for user in candidates.distinct()
+        if can_decide_change(user, change) and (delivery is None or can_view_task(user, delivery))
+    ]
 
 
 @transaction.atomic
@@ -1518,6 +1534,8 @@ def decide_change(*, actor, change, approve, justification, preview_token=None):
         raise PermissionDenied(
             gettext("Another project manager or a portfolio approver must decide this request.")
         )
+    if change.cost_id and change.cost.delivery_id and not can_view_task(actor, change.cost.delivery):
+        raise PermissionDenied(gettext("Restricted assignment."))
     if change.state != "PENDING" or not justification.strip():
         raise ValidationError(gettext("The decision requires pending request and justification."))
     calculation = None

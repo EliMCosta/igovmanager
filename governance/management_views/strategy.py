@@ -34,6 +34,7 @@ from core.models import (
 from core.navigation import navigation_read_required
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
+    authorized_queryset,
     globally_scoped,
     has_action_capability,
     permitted_unit_ids,
@@ -512,7 +513,11 @@ def decision_edit(request: HttpRequest, pk=None) -> HttpResponse:
         has_action_capability(request.user, capability, action) for capability in GOVERNANCE_WRITE_ROLES
     ):
         raise PermissionDenied
-    decision = get_object_or_404(GovernanceDecision, pk=pk) if pk else None
+    decision = (
+        get_object_or_404(authorized_queryset(GovernanceDecision.objects.all(), request.user), pk=pk)
+        if pk
+        else None
+    )
     if decision:
         _check_action_unit(
             request.user,
@@ -557,7 +562,7 @@ def decision_edit(request: HttpRequest, pk=None) -> HttpResponse:
 @capabilities_required(*GOVERNANCE_WRITE_ROLES, action="update")
 @require_POST
 def decision_implement(request: HttpRequest, pk) -> HttpResponse:
-    decision = get_object_or_404(GovernanceDecision, pk=pk)
+    decision = get_object_or_404(authorized_queryset(GovernanceDecision.objects.all(), request.user), pk=pk)
     _check_action_unit(request.user, decision.unit_id, "update", *GOVERNANCE_WRITE_ROLES)
     try:
         implement_decision(decision, request.user, evidence_url=request.POST.get("evidence_url", ""))
@@ -570,7 +575,7 @@ def decision_implement(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(*GOVERNANCE_WRITE_ROLES, action="update")
 @require_POST
 def decision_cancel(request: HttpRequest, pk) -> HttpResponse:
-    decision = get_object_or_404(GovernanceDecision, pk=pk)
+    decision = get_object_or_404(authorized_queryset(GovernanceDecision.objects.all(), request.user), pk=pk)
     _check_action_unit(request.user, decision.unit_id, "update", *GOVERNANCE_WRITE_ROLES)
     try:
         cancel_decision(decision, request.user, reason=_posted_reason(request))

@@ -2173,7 +2173,14 @@ class DirectFinancialEntryForm(FinancialEntryForm):
             }
             self._describe_entry_types()
             field.help_text = f"{permissions_hint} {field.help_text}"
-        self.fields["supplier"].queryset = Supplier.objects.order_by("legal_name")
+        from core.unit_scope import _current_request
+        from governance.services.finance import suppliers_for
+
+        suppliers = suppliers_for(
+            self.user or getattr(_current_request.get(), "user", None),
+            include=None if self.instance._state.adding else self.instance.supplier_id,
+        )
+        self.fields["supplier"].queryset = suppliers.order_by("legal_name")
         self.fields["description"].required = True
         self._limit_appropriations(appropriations)
         self.fields["reversal_of"].queryset = FinancialEntry.objects.filter(
@@ -2869,13 +2876,28 @@ class InstitutionalIndicatorTargetForm(StyledModelForm):
             "target_value": gettext_lazy("Target"),
         }
 
-    def __init__(self, *args, objective_version=None, **kwargs):
+    def __init__(self, *args, objective_version=None, user=None, **kwargs):
+        from core.unit_scope import _current_request
+
         super().__init__(*args, **kwargs)
+        effective_user = user or getattr(_current_request.get(), "user", None)
+        indicators = PerformanceIndicator.objects.all()
         if objective_version is not None:
-            self.fields["indicator"].queryset = PerformanceIndicator.objects.filter(
+            indicators = indicators.filter(
                 institutional_objective_id=objective_version.objective_id,
                 active=True,
-            ).order_by("code")
+            )
+        if effective_user is not None and effective_user.is_authenticated:
+            indicators = authorized_queryset(indicators, effective_user)
+            if self.instance.indicator_id:
+                indicators = indicators | authorized_queryset(
+                    PerformanceIndicator.objects.filter(pk=self.instance.indicator_id),
+                    effective_user,
+                )
+        elif self.instance.indicator_id:
+            indicators = indicators | PerformanceIndicator.objects.filter(pk=self.instance.indicator_id)
+        if objective_version is not None or (effective_user is not None and effective_user.is_authenticated):
+            self.fields["indicator"].queryset = indicators.distinct().order_by("code")
 
 
 class PlanningGuidingDocumentForm(StyledModelForm):
@@ -4860,7 +4882,7 @@ class FinancialForecastForm(StyledModelForm):
         model = FinancialForecast
         fields = ["period", "amount", "appropriation", "supplier", "description"]
 
-    def __init__(self, *args, appropriations=None, **kwargs):
+    def __init__(self, *args, appropriations=None, user=None, **kwargs):
         super().__init__(*args, **kwargs)
 
         if self.instance.contract_id:
@@ -4873,7 +4895,14 @@ class FinancialForecastForm(StyledModelForm):
         self.fields["appropriation"].required = True
         self.fields["appropriation"].queryset = appropriations
         self.fields["supplier"].required = True
-        self.fields["supplier"].queryset = Supplier.objects.order_by("legal_name")
+        from core.unit_scope import _current_request
+        from governance.services.finance import suppliers_for
+
+        suppliers = suppliers_for(
+            user or getattr(_current_request.get(), "user", None),
+            include=None if self.instance._state.adding else self.instance.supplier_id,
+        )
+        self.fields["supplier"].queryset = suppliers.order_by("legal_name")
         self.fields["description"].required = True
 
 

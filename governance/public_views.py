@@ -20,6 +20,7 @@ from governance.models import (
     GuidingDocumentRevisionState,
     GuidingDocumentVisibility,
     ICTPlanRevision,
+    InstitutionalPage,
     PlanningArtifact,
     PlanningArtifactKind,
     PlanningArtifactState,
@@ -106,6 +107,13 @@ def _decimal(value) -> Decimal:
         return Decimal("0")
 
 
+def _public_page_snapshots():
+    active_ids = InstitutionalPage.objects.filter(active=True).values("id")
+    return published_snapshots(PublicationResource.PAGE).filter(
+        publication__resource_id__in=active_ids
+    )
+
+
 def home(request: HttpRequest) -> HttpResponse:
     service_snapshots = published_snapshots(PublicationResource.SERVICE)
     service_count = service_snapshots.count()
@@ -115,7 +123,7 @@ def home(request: HttpRequest) -> HttpResponse:
     contract_count = contract_snapshots.count()
     contracts = list(contract_snapshots[:PUBLIC_AGGREGATE_MAX_ITEMS])
     suppliers_count = published_snapshots(PublicationResource.SUPPLIER).count()
-    institutional = published_snapshots(PublicationResource.PAGE).filter(slug="inicio").first()
+    institutional = _public_page_snapshots().filter(slug="inicio").first()
     context = {
         "services": services,
         "counts": {
@@ -134,7 +142,11 @@ def home(request: HttpRequest) -> HttpResponse:
 
 
 def resource_list(request: HttpRequest, resource_type: str, title: str, description: str) -> HttpResponse:
-    snapshots = published_snapshots(resource_type)
+    snapshots = (
+        _public_page_snapshots()
+        if resource_type == PublicationResource.PAGE
+        else published_snapshots(resource_type)
+    )
     query = _public_query(request)
     if query is None:
         return _invalid_search_response(
@@ -554,7 +566,7 @@ def planning_download(request: HttpRequest, slug: str) -> HttpResponse:
 
 
 def page_detail(request: HttpRequest, slug: str) -> HttpResponse:
-    snapshot = published_snapshots(PublicationResource.PAGE).filter(slug=slug).order_by("-revision").first()
+    snapshot = _public_page_snapshots().filter(slug=slug).order_by("-revision").first()
     if not snapshot:
         raise Http404
     return _cache_response(

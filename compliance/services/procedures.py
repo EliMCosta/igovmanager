@@ -97,6 +97,8 @@ def reuse_procedure(test, source, actor):
         .select_related("program_control__baseline__program")
         .get(pk=test.pk)
     )
+    if test.program_control.baseline.state == BaselineState.SUPERSEDED:
+        raise ValidationError(gettext("Superseded baselines are immutable."))
     if not can_manage_program(actor, test.program_control.baseline.program, action="create"):
         raise PermissionDenied
     revision = approved_procedure(source)
@@ -128,6 +130,8 @@ def draft_revision(test, actor, *, semver=None, **changes):
         .select_related("program_control__baseline__program")
         .get(pk=test.pk)
     )
+    if test.program_control.baseline.state == BaselineState.SUPERSEDED:
+        raise ValidationError(gettext("Superseded baselines are immutable."))
     if set(changes) - set(CONTENT):
         raise ValidationError(gettext("Fields of procedure unknown."))
     draft = test.revisions.filter(state__in=["DRAFT", "RETURNED"]).first()
@@ -166,6 +170,8 @@ def submit_revision(revision, actor, reviewer):
         .select_related("test__program_control__baseline__program")
         .get(pk=revision.pk)
     )
+    if revision.test.program_control.baseline.state == BaselineState.SUPERSEDED:
+        raise ValidationError(gettext("Superseded baselines are immutable."))
     program = revision.test.program_control.baseline.program
     if (
         revision.state not in {"DRAFT", "RETURNED"}
@@ -214,6 +220,8 @@ def review_revision(revision, actor, *, approve, notes=""):
         .select_related("test__program_control__baseline__program")
         .get(pk=revision.pk)
     )
+    if revision.test.program_control.baseline.state == BaselineState.SUPERSEDED:
+        raise ValidationError(gettext("Superseded baselines are immutable."))
     if (
         revision.state != "REVIEW"
         or revision.reviewer_id != actor.pk

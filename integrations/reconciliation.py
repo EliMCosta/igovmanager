@@ -185,35 +185,41 @@ def _check_attempt():
 
 
 @contextmanager
-def dispatch_guard(pk):
+def advisory_guard(name: str, pk, message: str, *, outside_transaction: bool = False):
+    """Run one ``name:pk`` at a time: a PostgreSQL session advisory lock across processes, plus an
+    in-process lock (also refusing re-entry from the same session, which the advisory lock allows)."""
     connection = transaction.get_connection()
-    if connection.in_atomic_block or not connection.get_autocommit():
-        raise RuntimeError("GLPI local reconciliation must run outside an enclosing transaction")
-    if connection.vendor != "postgresql":
-        # SQLite is a development backend. Production cross-process ownership is
-        # provided by PostgreSQL, not by this process-local portability guard.
-        key = (connection.settings_dict["NAME"], str(pk))
-        with _portable_guard:
-            guard = _portable_locks.setdefault(key, Lock())
-        if not guard.acquire(blocking=False):
-            raise GLPIError(gettext("This mapping is already being reconciled."))
+    if outside_transaction and (connection.in_atomic_block or not connection.get_autocommit()):
+        raise RuntimeError(f"GLPI {name} must run outside an enclosing transaction")
+    with _portable_guard:
+        guard = _portable_locks.setdefault((connection.settings_dict["NAME"], name, str(pk)), Lock())
+    if not guard.acquire(blocking=False):
+        raise GLPIError(message)
+    try:
+        if connection.vendor != "postgresql":
+            yield
+            return
+        key = int.from_bytes(sha256(f"govtic:glpi:{name}:{pk}".encode()).digest()[:8], signed=True)
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_try_advisory_lock(%s)", [key])
+            if not cursor.fetchone()[0]:
+                raise GLPIError(message)
+        session = connection.connection
         try:
             yield
         finally:
-            guard.release()
-        return
-    key = int.from_bytes(sha256(f"govtic:glpi:resolution:{pk}".encode()).digest()[:8], signed=True)
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT pg_try_advisory_lock(%s)", [key])
-        if not cursor.fetchone()[0]:
-            raise GLPIError(gettext("This mapping is already being reconciled."))
-    session = connection.connection
-    try:
-        yield
+            # A broken transaction cannot run the unlock; the lock then ends with the session.
+            if connection.connection is session and not session.closed and not connection.needs_rollback:
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT pg_advisory_unlock(%s)", [key])
     finally:
-        if connection.connection is session and not session.closed:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT pg_advisory_unlock(%s)", [key])
+        guard.release()
+
+
+def dispatch_guard(pk):
+    return advisory_guard(
+        "resolution", pk, gettext("This mapping is already being reconciled."), outside_transaction=True
+    )
 
 
 def _review(mapping, intent, reason, *, external=None):

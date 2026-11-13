@@ -224,7 +224,7 @@ def model_serializer(name, model, fields, readonly=()):
     return type(name, (ScopedSerializer,), {"Meta": meta, "__module__": __name__})
 
 
-VersionSerializer = model_serializer(
+_BaseVersionSerializer = model_serializer(
     "VersionSerializer",
     ItemVersion,
     [
@@ -261,6 +261,61 @@ VersionSerializer = model_serializer(
         "created_by",
     ],
 )
+
+
+class VersionCreateSerializer(_BaseVersionSerializer):
+    def validate(self, attrs):
+        from governance.models import GuidingDocumentRevisionState
+
+        attrs = super().validate(attrs)
+        targets = [
+            field
+            for field in TARGET_FIELDS
+            if (attrs.get(field) if field in attrs else getattr(self.instance, field, None)) is not None
+        ]
+        if len(targets) != 1:
+            raise ValidationError(gettext("Select exactly one item from the catalog."))
+        if self.instance is not None:
+            for field in TARGET_FIELDS:
+                if field in attrs and attrs[field] != getattr(self.instance, field, None):
+                    raise ValidationError({field: gettext("Version item and identifier are immutable.")})
+        if self.instance is None and attrs.get("process") is not None:
+            raise ValidationError(
+                {"process": gettext("A process version comes from the approval of its TO BE model.")}
+            )
+        doc = (
+            attrs.get("guiding_document")
+            if "guiding_document" in attrs
+            else getattr(self.instance, "guiding_document", None)
+        )
+        rev = (
+            attrs.get("guiding_revision")
+            if "guiding_revision" in attrs
+            else getattr(self.instance, "guiding_revision", None)
+        )
+        if bool(doc) != bool(rev):
+            raise ValidationError(
+                {"guiding_revision": gettext("Guiding document requires the original revision.")}
+            )
+        if doc is not None and rev is not None:
+            if rev.document_id != doc.pk:
+                raise ValidationError(
+                    {"guiding_revision": gettext("The revision belongs to another document.")}
+                )
+            if (
+                self.instance is None or "guiding_revision" in attrs
+            ) and rev.state != GuidingDocumentRevisionState.APPROVED:
+                raise ValidationError(
+                    {
+                        "guiding_revision": gettext(
+                            "The guiding review must be approved and correspond to the content."
+                        )
+                    }
+                )
+        return attrs
+
+
+VersionSerializer = VersionCreateSerializer
 DependencySerializer = model_serializer(
     "VersionDependencySerializer", VersionDependency, ["id", "source", "accepted_version", "relation"]
 )
@@ -479,6 +534,21 @@ class ReleaseResourceViewSet(
         old_unit = unit_of(instance)
         for key, value in values.items():
             setattr(instance, key, value)
+        if (
+            model is ItemVersion
+            and not creating
+            and "guiding_revision" in values
+            and "content" not in values
+            and instance.guiding_revision is not None
+        ):
+            from core.audit import json_value
+
+            instance.content = json_value(
+                {
+                    "title": instance.guiding_revision.title,
+                    "summary": instance.guiding_revision.summary,
+                }
+            )
         capability = MODEL_CAPABILITIES[model]
         for unit_id in {old_unit, unit_of(instance)}:
             services.require(self.request.user, capability, "create" if creating else "update", unit_id)

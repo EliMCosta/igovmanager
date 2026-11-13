@@ -169,8 +169,18 @@ class FilterForm(forms.Form):
                 field.widget.attrs.update(
                     {"class": "ui-select", "data-filter-multiple": "", "data-placeholder": gettext("All")}
                 )
+        from core.permissions import authorized_queryset
+
+        from .ppm_services import CAPABILITIES
+
         self.fields["portfolio"].queryset = visible(actor, "portfolio")
         self.fields["program"].queryset = visible(actor, "program")
+        self.fields["unit"].queryset = authorized_queryset(
+            OrganizationUnit.objects.all(),
+            actor,
+            field="pk",
+            roles=tuple(CAPABILITIES.values()),
+        )
         self.fields["manager"].queryset = get_user_model().objects.filter(
             pk__in=visible(actor, "project").values("manager_id")
         )

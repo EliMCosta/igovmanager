@@ -293,8 +293,8 @@
 
 {% if editor_config.xml %}
 <link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">
-{{ editor_config|json_script:"bpm-config" }}
 <section class="panel bpm-editor mb-4" aria-labelledby="diagram-heading" data-bpm-editor data-ready="{% translate 'Diagram ready. Badges show executions waiting in each activity.' %}" data-load-error="{% translate 'Could not open the diagram. The queue table above has the same figures.' %}">
+  {{ editor_config|json_script:"bpm-config" }}
   <h2 id="diagram-heading">{% translate "Where executions are waiting" %}</h2>
   {% if entry.url %}<p class="text-sm text-muted">{% translate "The version in force, as the platform executes it. Badges show the instances waiting in each activity." %}</p>{% else %}<p class="text-sm text-muted">{% blocktranslate with version=definition.catalog_version %}Catalog {{ version }}. Only activities whose events are validated against this diagram carry badges; the diagram documents the process and does not control it.{% endblocktranslate %}</p>{% endif %}
   <div class="flex flex-wrap gap-2 my-4">

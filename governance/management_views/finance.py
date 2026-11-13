@@ -842,6 +842,7 @@ def forecast_edit(request: HttpRequest, pk=None) -> HttpResponse:
         instance=forecast,
         initial=initial,
         appropriations=finance.appropriations_for(request.user, action),
+        user=request.user,
     )
     fallback = reverse("management:finance-accrual")
     if request.method == "POST" and form.is_valid():

@@ -1,5 +1,6 @@
 """Recurring operational work and independent planning execution links."""
 
+from datetime import date, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
@@ -198,6 +199,13 @@ class RoutineSchedule(TimeStampedUUIDModel):
         for name, limit in (("interval", 1000), ("due_after_days", 3650)):
             if isinstance(value := getattr(self, name), int) and value > limit:
                 raise ValidationError({name: MaxValueValidator.message % {"limit_value": limit}})
+        if (
+            self.start_date
+            and isinstance(self.due_after_days, int)
+            and self.due_after_days >= 0
+            and self.start_date > date.max - timedelta(days=self.due_after_days)
+        ):
+            raise ValidationError({"start_date": _("The start date is too close to the maximum supported date.")})
         if self.end_date and self.end_date < self.start_date:
             raise ValidationError({"end_date": _("The end cannot precede the beginning.")})
         if not isinstance(self.weekdays, list) or any(

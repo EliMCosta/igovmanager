@@ -83,7 +83,7 @@ BUDGET_APPROPRIATIONS = VolumeFlow(
 def _readable_demands(actor):
     from governance.services.planning_access import visible_demands  # reaches process_execution
 
-    return None if actor.is_superuser else visible_demands(actor)
+    return visible_demands(actor)
 
 
 # ponytail: an open demand waits in triage for its whole open phase; its triage disposition (propose, hand

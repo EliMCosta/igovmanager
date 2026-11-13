@@ -50,9 +50,28 @@ class CommitmentSerializer(PlanningContentSerializer):
         return attrs
 
 
+def _visible_actions_for_user(user):
+    cycles = scoped_planning_cycles(user)
+    actions = m.PlanningAction.objects.filter(plan_revision__plan__cycle__in=cycles)
+    restricted_ids = [cycle.pk for cycle in cycles if can_view_cycle(user, cycle, restricted=True)]
+    return actions.filter(
+        Q(plan_revision__plan__cycle_id__in=restricted_ids)
+        | (
+            ~Q(visibility="RESTRICTED")
+            & ~Q(annex__visibility="RESTRICTED")
+            & ~Q(management_commitments__visibility="RESTRICTED")
+        )
+    )
+
+
 class PlanningAnnexViewSet(PlanningPlanContentViewSet):
-    queryset = m.PlanningAnnex.objects.select_related("plan_revision__plan__cycle")
+    queryset = m.PlanningAnnex.objects.select_related("plan_revision__plan__cycle").order_by(
+        "sort_order", "created_at", "pk"
+    )
     serializer_class = AnnexSerializer
+
+    def get_queryset(self):
+        return super().get_queryset().order_by("sort_order", "created_at", "pk")
 
 
 class ProposalSerializer(PlanningContentSerializer):
@@ -62,9 +81,14 @@ class ProposalSerializer(PlanningContentSerializer):
 
 
 class PlanningProposalViewSet(PlanningPlanContentViewSet):
-    queryset = m.PlanningImprovementProposal.objects.select_related("plan_revision__plan__cycle")
+    queryset = m.PlanningImprovementProposal.objects.select_related("plan_revision__plan__cycle").order_by(
+        "sort_order", "created_at", "pk"
+    )
     serializer_class = ProposalSerializer
     http_method_names = ["get", "patch", "head", "options"]
+
+    def get_queryset(self):
+        return super().get_queryset().order_by("sort_order", "created_at", "pk")
 
 
 class CopySerializer(serializers.Serializer):
@@ -80,7 +104,7 @@ class CopyResultSerializer(serializers.Serializer):
 class PlanningCommitmentViewSet(PlanningPlanContentViewSet):
     queryset = m.PlanningManagementCommitment.objects.select_related(
         "plan_revision__plan__cycle", "action", "baseline"
-    )
+    ).order_by("sort_order", "created_at", "pk")
     serializer_class = CommitmentSerializer
 
     def get_queryset(self):
@@ -93,7 +117,7 @@ class PlanningCommitmentViewSet(PlanningPlanContentViewSet):
         return queryset.filter(
             Q(plan_revision__plan__cycle_id__in=restricted_ids)
             | (~Q(action__visibility="RESTRICTED") & ~Q(action__annex__visibility="RESTRICTED"))
-        )
+        ).order_by("sort_order", "created_at", "pk")
 
     @extend_schema(request=CopySerializer, responses=CopyResultSerializer)
     @action(detail=True, methods=["post"], url_path="copy-controls")
@@ -117,6 +141,13 @@ class PlanningCommitmentViewSet(PlanningPlanContentViewSet):
 
 
 class AuthorizationSerializer(serializers.ModelSerializer):
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if request and request.user.is_authenticated and "action" in fields:
+            fields["action"].queryset = _visible_actions_for_user(request.user)
+        return fields
+
     class Meta:
         model = m.PlanningExecutionAuthorization
         fields = "__all__"
@@ -146,20 +177,8 @@ class PlanningActionAccessMixin:
     action_path = "action"
 
     def get_queryset(self):
-        user = self.request.user
-        cycles = scoped_planning_cycles(user)
-        actions = m.PlanningAction.objects.filter(plan_revision__plan__cycle__in=cycles)
-        restricted_ids = [cycle.pk for cycle in cycles if can_view_cycle(user, cycle, restricted=True)]
-
-        actions = actions.filter(
-            Q(plan_revision__plan__cycle_id__in=restricted_ids)
-            | (
-                ~Q(visibility="RESTRICTED")
-                & ~Q(annex__visibility="RESTRICTED")
-                & ~Q(management_commitments__visibility="RESTRICTED")
-            )
-        )
-        return self.queryset.filter(**{f"{self.action_path}__in": actions})
+        actions = _visible_actions_for_user(self.request.user)
+        return self.queryset.filter(**{f"{self.action_path}__in": actions}).order_by("-created_at", "pk")
 
     def check_action(self, action_item):
         revision = action_item.plan_revision
@@ -171,7 +190,9 @@ class PlanningActionAccessMixin:
 
 
 class PlanningAuthorizationViewSet(PlanningActionAccessMixin, viewsets.ModelViewSet):
-    queryset = m.PlanningExecutionAuthorization.objects.select_related("action__plan_revision__plan__cycle")
+    queryset = m.PlanningExecutionAuthorization.objects.select_related(
+        "action__plan_revision__plan__cycle"
+    ).order_by("-created_at", "pk")
     serializer_class = AuthorizationSerializer
     http_method_names = ["get", "post", "head", "options"]
 
@@ -187,11 +208,12 @@ class PlanningAuthorizationViewSet(PlanningActionAccessMixin, viewsets.ModelView
     @extend_schema(request=AuthorizationDecisionSerializer, responses=AuthorizationSerializer)
     @action(detail=True, methods=["post"], url_path="decide")
     def decide(self, request, pk=None):
+        authorization = self.get_object()
         values = AuthorizationDecisionSerializer(data=request.data)
         values.is_valid(raise_exception=True)
         try:
             item = pdca.decide_authorization(
-                actor=request.user, authorization=self.get_object(), **values.validated_data
+                actor=request.user, authorization=authorization, **values.validated_data
             )
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
@@ -199,6 +221,18 @@ class PlanningAuthorizationViewSet(PlanningActionAccessMixin, viewsets.ModelView
 
 
 class ReviewSerializer(serializers.ModelSerializer):
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            if "action" in fields:
+                fields["action"].queryset = _visible_actions_for_user(request.user)
+            if "period" in fields:
+                fields["period"].queryset = m.PlanningMonitoringPeriod.objects.filter(
+                    plan_revision__plan__cycle__in=scoped_planning_cycles(request.user)
+                )
+        return fields
+
     class Meta:
         model = m.PlanningManagementReview
         fields = "__all__"
@@ -208,13 +242,17 @@ class ReviewSerializer(serializers.ModelSerializer):
 class PlanningReviewViewSet(PlanningActionAccessMixin, viewsets.ModelViewSet):
     queryset = m.PlanningManagementReview.objects.select_related(
         "period__plan_revision__plan__cycle", "action"
-    )
+    ).order_by("-created_at", "pk")
     serializer_class = ReviewSerializer
 
     def _save(self, serializer):
         action_item = serializer.validated_data.get("action") or serializer.instance.action
         period = serializer.validated_data.get("period") or serializer.instance.period
         self.check_action(action_item)
+        if period.plan_revision_id != action_item.plan_revision_id:
+            raise serializers.ValidationError(
+                {"period": gettext("The monitoring period does not belong to this plan review.")}
+            )
         ensure_cycle_monitor(self.request.user, action_item.plan_revision.plan.cycle)
         if serializer.instance and (
             serializer.instance.action_id != action_item.pk or serializer.instance.period_id != period.pk
@@ -240,6 +278,20 @@ class PlanningReviewViewSet(PlanningActionAccessMixin, viewsets.ModelViewSet):
 
 
 class ImprovementSerializer(serializers.ModelSerializer):
+    def get_fields(self):
+        from work.permissions import task_queryset_for_user
+
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            if "review" in fields:
+                fields["review"].queryset = m.PlanningManagementReview.objects.filter(
+                    action__in=_visible_actions_for_user(request.user)
+                )
+            if "task" in fields:
+                fields["task"].queryset = task_queryset_for_user(request.user)
+        return fields
+
     class Meta:
         model = m.PlanningImprovement
         fields = "__all__"
@@ -251,7 +303,9 @@ class VerificationSerializer(serializers.Serializer):
 
 
 class PlanningImprovementViewSet(PlanningActionAccessMixin, viewsets.ModelViewSet):
-    queryset = m.PlanningImprovement.objects.select_related("review__action__plan_revision__plan__cycle")
+    queryset = m.PlanningImprovement.objects.select_related(
+        "review__action__plan_revision__plan__cycle"
+    ).order_by("-created_at", "pk")
     action_path = "review__action"
     serializer_class = ImprovementSerializer
     http_method_names = ["get", "post", "patch", "head", "options"]
@@ -312,11 +366,12 @@ class PlanningImprovementViewSet(PlanningActionAccessMixin, viewsets.ModelViewSe
     @extend_schema(request=VerificationSerializer, responses=ImprovementSerializer)
     @action(detail=True, methods=["post"], url_path="verify")
     def verify(self, request, pk=None):
+        improvement = self.get_object()
         values = VerificationSerializer(data=request.data)
         values.is_valid(raise_exception=True)
         try:
             item = pdca.verify_improvement(
-                actor=request.user, improvement=self.get_object(), **values.validated_data
+                actor=request.user, improvement=improvement, **values.validated_data
             )
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
@@ -330,13 +385,15 @@ class PDCASerializer(serializers.Serializer):
 
 
 class PlanningPDCAViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = m.ICTPlanRevision.objects.select_related("plan__cycle")
+    queryset = m.ICTPlanRevision.objects.select_related("plan__cycle").order_by("-created_at", "pk")
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = PDCASerializer
     http_method_names = ["get", "head", "options"]
 
     def get_queryset(self):
-        return self.queryset.filter(plan__cycle__in=scoped_planning_cycles(self.request.user))
+        return self.queryset.filter(plan__cycle__in=scoped_planning_cycles(self.request.user)).order_by(
+            "-created_at", "pk"
+        )
 
     def get_serializer(self, instance=None, *args, **kwargs):
         if instance is not None:

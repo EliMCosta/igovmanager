@@ -36,7 +36,19 @@ def normalized_origin(value):
     except ValueError as exc:
         raise ValidationError("Invalid HTTPS port.") from exc
     host = parsed.hostname.lower().rstrip(".")
-    host = f"[{host}]" if ":" in host else host.encode("idna").decode()
+    if not host:
+        raise ValidationError("Invalid HTTPS hostname.")
+    if ":" in host:
+        try:
+            ipaddress.IPv6Address(host)
+        except ValueError as exc:
+            raise ValidationError("Invalid HTTPS hostname.") from exc
+        host = f"[{host}]"
+    else:
+        try:
+            host = host.encode("idna").decode("ascii")
+        except UnicodeError as exc:
+            raise ValidationError("Invalid HTTPS hostname.") from exc
     return f"https://{host}" + (f":{port}" if port != 443 else "")
 
 
@@ -57,9 +69,13 @@ def resolve_destination(url, *, allowed, private):
         effective = getattr(address, "ipv4_mapped", None) or address
         forbidden = (
             address.is_multicast
+            or effective.is_multicast
             or address.is_unspecified
+            or effective.is_unspecified
             or address.is_link_local
+            or effective.is_link_local
             or (address.is_reserved and not address.is_loopback)
+            or (effective.is_reserved and not effective.is_loopback)
             or getattr(address, "scope_id", None)
             or any(address in network for network in TRANSITION_NETWORKS)
         )

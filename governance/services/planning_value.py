@@ -518,9 +518,9 @@ def proposed_need(demand):
 
 def proposed_need_message(actor, need):
     """Why the demand cannot be proposed again, naming its need only to who may see it (R17-PLAN-01)."""
-    rows = related(actor, m.PlanningNeed).filter(pk=need.pk)
-    if not actor.is_superuser:
-        rows = rows.filter(~Q(visibility="RESTRICTED") | Q(requester=actor))
+    rows = related(actor, m.PlanningNeed).filter(pk=need.pk).filter(
+        ~Q(visibility="RESTRICTED") | Q(requester=actor)
+    )
     if rows.exists():
         return _("This demand is already proposed as need %(code)s of cycle %(cycle)s.") % {
             "code": need.code,

@@ -17,14 +17,14 @@ from compliance.models import (
 def with_followup(queryset):
     latest = ControlAssessment.objects.filter(
         campaign__program_id=OuterRef(OuterRef("program_id")),
-        program_control__control_id=OuterRef("pk"),
+        program_control__control__code=OuterRef("code"),
         approved_at__gt=OuterRef(OuterRef("created_at")),
         state="APPROVED",
         result__in=["CONFORMS", "PARTIAL", "NONCONFORMING"],
     ).order_by("-approved_at", "-pk")
     running = ControlAssessment.objects.filter(
         campaign__program_id=OuterRef(OuterRef("program_id")),
-        program_control__control_id=OuterRef("pk"),
+        program_control__control__code=OuterRef("code"),
         created_at__gt=OuterRef(OuterRef("created_at")),
         campaign__status="ACTIVE",
         state__in=["DRAFT", "IN_PROGRESS", "RETURNED", "SUBMITTED"],

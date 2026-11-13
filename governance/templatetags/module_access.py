@@ -1,10 +1,14 @@
 """Availability-aware links preserve reference labels when their target is disabled."""
 
+import re
+
 from django import template
 from django.template import TemplateSyntaxError
 from django.utils.translation import gettext
 
 register = template.Library()
+
+_ANCHOR_RE = re.compile(r"<a\b[^>]*>(.*?)</a>", flags=re.IGNORECASE | re.DOTALL)
 
 
 class ModuleLinkNode(template.Node):
@@ -34,8 +38,10 @@ class ModuleLinkNode(template.Node):
         if self.hide:
             return ""
         rendered = self.nodelist.render(context).strip()
-        # This tag wraps one anchor; keep its text/markup as a non-clickable reference.
-        return rendered.split(">", 1)[1].rsplit("</a>", 1)[0]
+        if not rendered:
+            return ""
+        # Unwrap the first anchor cleanly even when surrounded by wrapper elements.
+        return _ANCHOR_RE.sub(r"\1", rendered, count=1)
 
 
 @register.tag

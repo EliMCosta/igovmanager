@@ -29,6 +29,7 @@ from governance.forms import (
 )
 from governance.management_views.common import (
     _error_message,
+    _is_valid_uuid,
     global_capabilities_required,
 )
 from integrations.models import ExternalMapping, GLPIConnection, GLPIWebhookSubscription, SyncState
@@ -77,7 +78,15 @@ def integration_list(request: HttpRequest) -> HttpResponse:
             | Q(connection__name__icontains=query)
         )
     if connection_filter:
-        conflicts = conflicts.filter(connection_id__in=filter_values(request.GET, "connection"))
+        valid_connections = [
+            value for value in filter_values(request.GET, "connection") if _is_valid_uuid(value)
+        ]
+        conflicts = (
+            conflicts.filter(connection_id__in=valid_connections)
+            if valid_connections
+            else conflicts.none()
+        )
+    conflicts = conflicts.order_by("-updated_at", "pk")
     return render(
         request,
         "management/integration_list.html",

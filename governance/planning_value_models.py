@@ -629,6 +629,15 @@ class PlanningStrategicReference(ICTPlanRevisionContent):
             raise ValidationError(_("A public reference requires a publishable source document."))
         if self.goal_id and self.goal.plan_revision_id != self.plan_revision_id:
             raise ValidationError(_("Select a goal in this plan revision."))
+        doc_unit_id = self.document_revision.document.unit_id
+        if self.plan_revision_id and doc_unit_id:
+            plan = self.plan_revision.plan
+            if plan.kind == "TACTICAL" and plan.unit_id and doc_unit_id != plan.unit_id:
+                raise ValidationError({"document_revision": _("The unit must be covered by the cycle.")})
+            if plan.cycle.scope == "SELECTED_UNITS" and not plan.cycle.covered_units.filter(
+                pk=doc_unit_id
+            ).exists():
+                raise ValidationError({"document_revision": _("The unit must be covered by the cycle.")})
 
     def save(self, *args, **kwargs):
         self.full_clean()

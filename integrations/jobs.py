@@ -12,7 +12,7 @@ from django.utils.translation import gettext
 
 from core.jobs import job_handler
 from integrations import release_transport  # noqa: F401  registers release transport handlers
-from integrations.glpi import GLPIError, client_for, close_client
+from integrations.glpi import BaseGLPIClient, GLPIError, client_for, close_client, validate_external_id
 from integrations.models import (
     ExternalMapping,
     GLPIConnection,
@@ -20,8 +20,11 @@ from integrations.models import (
     WebhookEvent,
     WebhookState,
 )
+from integrations.reconciliation import advisory_guard
 from integrations.sync import (
     SYNC_RESOURCES,
+    SyncLeaseLostError,
+    _verify_sync_lease,
     push_unmapped,
     reconcile_mapping,
     sync_external_item,
@@ -29,6 +32,10 @@ from integrations.sync import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _connection_sync_guard(pk):
+    return advisory_guard("sync", pk, "GLPI synchronization is already running for this connection.")
 
 
 # Re-read operational records modified shortly before the last complete read, so updates committed
@@ -46,6 +53,8 @@ def _sync_item(
         with transaction.atomic():
             sync_external_item(connection, client, entity_type, item_type, item)
         return True
+    except SyncLeaseLostError:
+        raise
     except Exception as exc:
         # One bad record must not block the rest; it stays in ERROR until it syncs.
         logger.warning("GLPI %s %s failed to sync", item_type, external_id, exc_info=True)
@@ -65,137 +74,170 @@ def _sync_item(
 @job_handler("glpi.sync_connection")
 def sync_connection(payload: dict) -> dict:
     connection = GLPIConnection.objects.get(pk=payload["connection_id"], enabled=True)
-    client = None
-    processed = 0
-    pushed = 0
-    failed = 0
-    attempted = 0
-    pages = 0
-    deadline = time.monotonic() + settings.GLPI_SYNC_MAX_SECONDS
-    seen_pages = set()
-    resource_errors = []
-    glpi_suppliers = []
-    retry_failed = 0
-    started_at = timezone.now()
-    watermark = connection.operational_synced_at
-    modified_since = watermark - INCREMENTAL_OVERLAP if watermark else None
-    operational_complete = True
-    try:
-        client = client_for(connection)
-        resources = list(SYNC_RESOURCES)
-        if connection.operational_unit_id:
-            resources += [("TICKET", "Ticket"), ("PROBLEM", "Problem"), ("CHANGE", "Change")]
-        for entity_type, item_type in resources:
-            operational = item_type in {"Ticket", "Problem", "Change"} and connection.operational_unit_id
-            read_client = getattr(client, "legacy", client) if operational else client
-            # Operational history only grows: read what changed since the last complete read.
-            list_options = {"modified_since": modified_since} if operational else {}
-            seen_ids = set()
-            start = 0
-            try:
-                while True:
-                    if time.monotonic() >= deadline:
-                        raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
-                    if pages >= settings.GLPI_SYNC_MAX_PAGES:
-                        raise GLPIError(gettext("GLPI synchronization exceeded the page limit."))
-                    items = read_client.list(item_type, start=start, limit=200, **list_options)
-                    pages += 1
-                    fingerprint = (
-                        item_type,
-                        tuple(str(item.get("id") or "") for item in items),
-                    )
-                    if items and fingerprint in seen_pages:
-                        raise GLPIError(
-                            gettext("The GLPI pagination of {value0} did not advance.").format(
-                                value0=f"{item_type}"
-                            )
-                        )
-                    seen_pages.add(fingerprint)
-                    if attempted + len(items) > settings.GLPI_SYNC_MAX_ITEMS:
-                        raise GLPIError(gettext("GLPI synchronization exceeded the total limit of items."))
-                    if item_type == "Supplier":
-                        glpi_suppliers.extend(items)
-                    for item in items:
-                        external_id = str(item.get("id") or "")
-                        seen_ids.add(external_id)
-                        attempted += 1
-                        if _sync_item(
-                            connection, client, entity_type, item_type, external_id, item, read_client
-                        ):
-                            processed += 1
-                        else:
-                            failed += 1
-                    if len(items) < 200:
-                        break
-                    start += len(items)
-                if operational:
-                    # Failed records older than the watermark are not listed again: retry them directly.
-                    for external_id in ExternalMapping.objects.filter(
-                        connection=connection, external_type=item_type, state=SyncState.ERROR
-                    ).values_list("external_id", flat=True):
-                        if external_id in seen_ids:
-                            continue
+    with _connection_sync_guard(connection.pk):
+        connection.refresh_from_db()
+        if not connection.enabled:
+            raise ValidationError(gettext("The connection is disabled."))
+        client = None
+        processed = 0
+        pushed = 0
+        failed = 0
+        attempted = 0
+        pages = 0
+        deadline = time.monotonic() + settings.GLPI_SYNC_MAX_SECONDS
+        seen_pages = set()
+        resource_errors = []
+        glpi_suppliers = []
+        retry_failed = 0
+        started_at = timezone.now()
+        watermark = connection.operational_synced_at
+        modified_since = watermark - INCREMENTAL_OVERLAP if watermark else None
+        operational_complete = True
+        try:
+            client = client_for(connection)
+            resources = list(SYNC_RESOURCES)
+            if connection.operational_unit_id:
+                resources += [("TICKET", "Ticket"), ("PROBLEM", "Problem"), ("CHANGE", "Change")]
+            for entity_type, item_type in resources:
+                operational = item_type in {"Ticket", "Problem", "Change"} and connection.operational_unit_id
+                read_client = getattr(client, "legacy", client) if operational else client
+                # Operational history only grows: read what changed since the last complete read.
+                list_options = {"modified_since": modified_since} if operational else {}
+                seen_ids = set()
+                start = 0
+                legacy_counter = getattr(read_client, "legacy", read_client)
+                try:
+                    while True:
+                        _verify_sync_lease()
                         if time.monotonic() >= deadline:
                             raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
-                        if attempted >= settings.GLPI_SYNC_MAX_ITEMS:
+                        if pages >= settings.GLPI_SYNC_MAX_PAGES:
+                            raise GLPIError(gettext("GLPI synchronization exceeded the page limit."))
+                        call_options = dict(list_options)
+                        if isinstance(read_client, BaseGLPIClient):
+                            call_options.update(
+                                deadline=deadline,
+                                max_pages=settings.GLPI_SYNC_MAX_PAGES - pages,
+                                max_items=settings.GLPI_SYNC_MAX_ITEMS - attempted,
+                            )
+                        fetched_before = getattr(legacy_counter, "_sync_pages_fetched", None)
+                        try:
+                            items = read_client.list(item_type, start=start, limit=200, **call_options)
+                        finally:
+                            fetched_after = getattr(legacy_counter, "_sync_pages_fetched", None)
+                            if isinstance(fetched_before, int) and isinstance(fetched_after, int):
+                                # A V11 high-level listing does not touch the legacy counter: still one page.
+                                pages += max(1, fetched_after - fetched_before)
+                            else:
+                                pages += 1
+                        fingerprint = (
+                            item_type,
+                            tuple(str(item.get("id") or "") for item in items),
+                        )
+                        if items and fingerprint in seen_pages:
+                            raise GLPIError(
+                                gettext("The GLPI pagination of {value0} did not advance.").format(
+                                    value0=f"{item_type}"
+                                )
+                            )
+                        seen_pages.add(fingerprint)
+                        if attempted + len(items) > settings.GLPI_SYNC_MAX_ITEMS:
                             raise GLPIError(
                                 gettext("GLPI synchronization exceeded the total limit of items.")
                             )
-                        attempted += 1
-                        if _sync_item(
-                            connection,
-                            client,
-                            entity_type,
-                            item_type,
-                            external_id,
-                            None,
-                            read_client,
-                        ):
-                            processed += 1
-                        else:
-                            # A record purged in GLPI keeps failing here; it must not fail the whole run.
-                            retry_failed += 1
-            except GLPIError as exc:
-                if time.monotonic() >= deadline:
-                    raise
-                # A failing item type must not block the others nor the supplier push.
-                logger.warning("GLPI %s synchronization failed", item_type, exc_info=True)
-                resource_errors.append(f"{item_type}: {exc}")
-                operational_complete = operational_complete and not operational
-        if connection.operational_unit_id and operational_complete:
-            connection.operational_synced_at = started_at
-            connection.save(update_fields=["operational_synced_at", "updated_at"])
-        if failed and not processed:
-            raise GLPIError(gettext("No GLPI record could be synchronized."))
-        failed += retry_failed
-        if time.monotonic() >= deadline:
-            raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
-        pushed, push_failed, push_errors = push_unmapped(
-            connection,
-            client,
-            deadline=deadline,
-            max_items=settings.GLPI_SYNC_MAX_ITEMS - attempted,
-            glpi_suppliers=glpi_suppliers,
-        )
-        failed += push_failed
-        if resource_errors:
-            raise GLPIError("; ".join(resource_errors))
-        connection.last_sync_at = timezone.now()
-        connection.last_error = "; ".join(
-            [gettext("{value0} GLPI records failed; see the mappings in error.").format(value0=failed)]
-            + push_errors
-            if failed
-            else []
-        )[:8000]
-        connection.save(update_fields=["last_sync_at", "last_error", "updated_at"])
-    except Exception as exc:
-        connection.last_error = str(exc)[:8000]
-        connection.save(update_fields=["last_error", "updated_at"])
-        raise
-    finally:
-        if client is not None:
-            close_client(client)
-    return {"processed": processed, "pushed": pushed, "failed": failed}
+                        if item_type == "Supplier":
+                            glpi_suppliers.extend(items)
+                        for item in items:
+                            external_id = str(item.get("id") or "")
+                            seen_ids.add(external_id)
+                            attempted += 1
+                            if _sync_item(
+                                connection, client, entity_type, item_type, external_id, item, read_client
+                            ):
+                                processed += 1
+                            else:
+                                failed += 1
+                        if len(items) < 200:
+                            break
+                        start += len(items)
+                    if operational:
+                        # Failed records older than the watermark are not listed again: retry them directly.
+                        for external_id in ExternalMapping.objects.filter(
+                            connection=connection, external_type=item_type, state=SyncState.ERROR
+                        ).values_list("external_id", flat=True):
+                            if external_id in seen_ids:
+                                continue
+                            _verify_sync_lease()
+                            if time.monotonic() >= deadline:
+                                raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
+                            if attempted >= settings.GLPI_SYNC_MAX_ITEMS:
+                                raise GLPIError(
+                                    gettext("GLPI synchronization exceeded the total limit of items.")
+                                )
+                            attempted += 1
+                            if _sync_item(
+                                connection,
+                                client,
+                                entity_type,
+                                item_type,
+                                external_id,
+                                None,
+                                read_client,
+                            ):
+                                processed += 1
+                            else:
+                                # A record purged in GLPI keeps failing here; it must not fail the whole run.
+                                retry_failed += 1
+                except GLPIError as exc:
+                    if isinstance(exc, SyncLeaseLostError) or time.monotonic() >= deadline:
+                        raise
+                    # A failing item type must not block the others nor the supplier push.
+                    logger.warning("GLPI %s synchronization failed", item_type, exc_info=True)
+                    resource_errors.append(f"{item_type}: {exc}")
+                    operational_complete = operational_complete and not operational
+                finally:
+                    invalidate = getattr(legacy_counter, "_invalidate_item_list", None)
+                    if callable(invalidate):
+                        invalidate(item_type)
+            if connection.operational_unit_id and operational_complete:
+                _verify_sync_lease()
+                connection.operational_synced_at = started_at
+                connection.save(update_fields=["operational_synced_at", "updated_at"])
+            if failed and not processed:
+                raise GLPIError(gettext("No GLPI record could be synchronized."))
+            failed += retry_failed
+            if time.monotonic() >= deadline:
+                raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
+            _verify_sync_lease()
+            pushed, push_failed, push_errors = push_unmapped(
+                connection,
+                client,
+                deadline=deadline,
+                max_items=settings.GLPI_SYNC_MAX_ITEMS - attempted,
+                glpi_suppliers=glpi_suppliers,
+            )
+            failed += push_failed
+            if resource_errors:
+                raise GLPIError("; ".join(resource_errors))
+            _verify_sync_lease()
+            connection.last_sync_at = timezone.now()
+            connection.last_error = "; ".join(
+                [gettext("{value0} GLPI records failed; see the mappings in error.").format(value0=failed)]
+                + push_errors
+                if failed
+                else []
+            )[:8000]
+            connection.save(update_fields=["last_sync_at", "last_error", "updated_at"])
+        except SyncLeaseLostError:
+            raise
+        except Exception as exc:
+            connection.last_error = str(exc)[:8000]
+            connection.save(update_fields=["last_error", "updated_at"])
+            raise
+        finally:
+            if client is not None:
+                close_client(client)
+        return {"processed": processed, "pushed": pushed, "failed": failed}
 
 
 @job_handler("glpi.governance_update")
@@ -220,8 +262,17 @@ def process_webhook(payload: dict) -> dict:
         or ""
     )
     resolved = webhook_entity(item_name)
-    external_id = str(data.get("id") or data.get("item_id") or embedded.get("id") or "")
-    if not resolved or not external_id:
+    raw_id = next(
+        (
+            candidate
+            for candidate in (data.get("id"), data.get("item_id"), embedded.get("id"))
+            if candidate not in (None, "")
+        ),
+        "",
+    )
+    if type(raw_id) is int:
+        raw_id = str(raw_id)
+    if not resolved or raw_id in (None, ""):
         event.state = WebhookState.FAILED
         event.error = gettext("Payload without recognized external type or identifier.")
         event.processed_at = timezone.now()
@@ -230,6 +281,7 @@ def process_webhook(payload: dict) -> dict:
     entity_type, item_type = resolved
     client = None
     try:
+        external_id = validate_external_id(raw_id)
         if not event.connection.enabled:
             raise ValidationError(gettext("The connection is disabled."))
         client = client_for(event.connection)

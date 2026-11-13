@@ -72,9 +72,7 @@ def visible_demands(actor):
         capability=CapabilityCode.PLANNING_CONTRIBUTE,
     )
     rows = PlanningDemand.objects.filter(Q(pk__in=rows) | Q(pk__in=contributed))
-    if not actor.is_superuser:
-        rows = rows.filter(~Q(visibility="RESTRICTED") | Q(owner=actor) | Q(requester=actor))
-    return rows
+    return rows.filter(~Q(visibility="RESTRICTED") | Q(owner=actor) | Q(requester=actor))
 
 
 def awaiting_triage(demands):

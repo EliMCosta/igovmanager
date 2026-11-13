@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
+from django.db.models import Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -473,15 +474,19 @@ def resource_list(request, pk, kind):
     delivery = cost_delivery(request, project) if kind == "costs" else None
     queryset = resource_queryset(kind, project)
     if kind == "costs":
-        queryset = queryset.filter(delivery__in=task_queryset_for_user(request.user)).select_related(
-            "delivery"
-        )
+        queryset = queryset.filter(
+            Q(delivery__isnull=True) | Q(delivery__in=task_queryset_for_user(request.user))
+        ).select_related("delivery")
         if delivery:
             queryset = queryset.filter(delivery=delivery)
     elif kind == "risks":
         queryset = queryset.select_related("project__manager", "institutional_risk")
     elif kind == "changes":
-        queryset = queryset.select_related("cost")
+        queryset = queryset.filter(
+            Q(cost__isnull=True)
+            | Q(cost__delivery__isnull=True)
+            | Q(cost__delivery__in=task_queryset_for_user(request.user))
+        ).select_related("cost")
     records = list(queryset)
     from .project_services import RESOURCE_FIELDS
 
@@ -548,7 +553,9 @@ def resource_edit(request, pk, kind, record_pk=None):
         raise PermissionDenied
     queryset = resource_queryset(kind, project)
     if kind == "costs":
-        queryset = queryset.filter(delivery__in=task_queryset_for_user(request.user))
+        queryset = queryset.filter(
+            Q(delivery__isnull=True) | Q(delivery__in=task_queryset_for_user(request.user))
+        )
     instance = get_object_or_404(queryset, pk=record_pk) if record_pk else None
     form = record_form(
         kind,

@@ -2,7 +2,7 @@
 <section class="panel" id="discussion" aria-labelledby="discussion-title">
   <div class="panel-heading">
     <h2 id="discussion-title">{% translate "Comments" %}</h2>
-    <form method="post" action="{{ follow_url }}">{% csrf_token %}<input type="hidden" name="enabled" value="{% if following %}0{% else %}1{% endif %}"><button class="ui-button ui-button-secondary ui-button-small ui-button-icon" type="submit" aria-pressed="{{ following|yesno:'true,false' }}" data-action-touch-label>{% if following %}{% include "_action_icon.html" with name="unfollow" label=_("Stop following") %}{% else %}{% include "_action_icon.html" with name="follow" label=_("Follow") %}{% endif %}</button></form>
+    {% if can_follow %}<form method="post" action="{{ follow_url }}">{% csrf_token %}<input type="hidden" name="enabled" value="{% if following %}0{% else %}1{% endif %}"><button class="ui-button ui-button-secondary ui-button-small ui-button-icon" type="submit" aria-pressed="{{ following|yesno:'true,false' }}" data-action-touch-label>{% if following %}{% include "_action_icon.html" with name="unfollow" label=_("Stop following") %}{% else %}{% include "_action_icon.html" with name="follow" label=_("Follow") %}{% endif %}</button></form>{% endif %}
   </div>
   <div class="detail-stream mb-4">
     {% for comment in comments %}

@@ -5,6 +5,7 @@ import hmac
 import json
 from datetime import UTC, datetime
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.utils.translation import gettext
@@ -13,6 +14,7 @@ from django.views.decorators.http import require_POST
 
 from core.models import BackgroundJob
 from core.security_events import security_event
+from integrations.glpi import validate_external_id
 from integrations.models import GLPIConnection, GLPIWebhookSubscription, WebhookEvent
 
 
@@ -70,6 +72,21 @@ def glpi_webhook(request: HttpRequest, connection_id, subscription_id=None) -> H
         payload["itemtype"] = subscription.item_type
     if payload.get("itemtype") not in dict(GLPIWebhookSubscription._meta.get_field("item_type").choices):
         return rejected("A supported signed itemtype is required.", "invalid_item_type", 400)
+    embedded = payload.get("item") if isinstance(payload.get("item"), dict) else {}
+    raw_id = next(
+        (
+            candidate
+            for candidate in (payload.get("id"), payload.get("item_id"), embedded.get("id"))
+            if candidate not in (None, "")
+        ),
+        "",
+    )
+    if type(raw_id) is int:
+        raw_id = str(raw_id)
+    try:
+        validate_external_id(raw_id)
+    except ValidationError:
+        return rejected("A valid numeric external identifier is required.", "invalid_external_id", 400)
     if len(request.headers.get("X-GLPI-Delivery", "")) > 255:
         return rejected("Delivery identifier is too long.", "invalid_delivery_id", 400)
     digest = hashlib.sha256(signed_content).hexdigest()

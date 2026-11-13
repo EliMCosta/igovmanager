@@ -127,6 +127,11 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect.poll(() => enlargedRow.evaluate(row => row.getBoundingClientRect().height)).toBe(48);
       await expect.poll(rowFits).toBe(true);
       await page.goto(url);
+      // Wait for the chart's layout before clicking the toolbar: Firefox may
+      // finish navigation before the schedule adjusts its viewport position.
+      await expect(page.locator('#project-gantt svg.gantt')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await expect.poll(() => page.locator('[data-project-viewport]').getAttribute('style')).toContain('--project-viewport-top');
       await page.locator('[data-gantt-more] .action-menu > button').click();
       for (const label of ['Simulate rescheduling', 'Add dependency', 'Register baseline', 'Import from MS Project', 'Export to MS Project']) {
         await expect(page.locator('[data-gantt-more]').getByRole('link', { name: label, exact: true })).toBeVisible();

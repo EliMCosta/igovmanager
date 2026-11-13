@@ -43,6 +43,14 @@ from governance.services.objectives import objective_catalog
 from governance.services.scoped_records import scoped_governance_records
 
 
+def _is_valid_uuid(value: str) -> bool:
+    try:
+        UUID(str(value))
+    except (ValueError, TypeError, AttributeError):
+        return False
+    return True
+
+
 def _error_message(exc: ValidationError) -> str:
     if hasattr(exc, "message_dict"):
         return "; ".join(message for messages_list in exc.message_dict.values() for message in messages_list)

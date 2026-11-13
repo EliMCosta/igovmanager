@@ -78,8 +78,8 @@ def test_assignee_options_read_like_their_page(client, user_factory, unit, actor
     assert status == 200
     client.force_login(creator)
     html = client.get(reverse("management:task-assignee-options"), {"unit": str(unit.pk)}).content.decode()
-    assert {row["id"] for row in page["results"]} == {str(actor.pk) for actor in actors}
-    assert all(row["id"] in html and row["label"] in html for row in page["results"])
+    assert {row["id"] for row in page["results"]} == {actor.pk for actor in actors}
+    assert all(str(row["id"]) in html and row["label"] in html for row in page["results"])
     assert {row["username"] for row in page["results"]} == {actor.username for actor in actors}
     # Who may not create tasks is refused both.
     reader = user_factory(role=Role.VIEWER, unit=unit)

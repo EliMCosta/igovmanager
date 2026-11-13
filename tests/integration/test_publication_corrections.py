@@ -554,12 +554,13 @@ def test_editorial_migration_preserves_existing_records_and_identity_guards(edit
             list(AuditEvent.objects.order_by("id").values_list("id", "entry_hash")),
         )
 
+    latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
     before = fingerprint()
     try:
         MigrationExecutor(connection).migrate([("governance", "0009_generic_risk_display_names")])
         assert fingerprint() == before
     finally:
-        MigrationExecutor(connection).migrate([("governance", "0010_publication_correction_request")])
+        MigrationExecutor(connection).migrate(latest)
     assert fingerprint() == before
     item = _request(editorial_case)
     from uuid import uuid4

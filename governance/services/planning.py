@@ -29,6 +29,7 @@ from core.localization import localized_choice_label, localized_date, organizati
 from core.models import BackgroundJob, CapabilityCode, NotificationSeverity, OrganizationUnit
 from core.permissions import (
     action_capability_candidates,
+    authorized_queryset,
     has_action_capability,
     permitted_unit_ids,
 )
@@ -4961,10 +4962,20 @@ def set_planning_indicator_measurement(
         action="update" if existing_link else "create",
     )
     if existing_measurement is not None:
+        readable_measurement_roles = tuple(
+            candidate
+            for role in (CapabilityCode.INDICATORS_MANAGE, CapabilityCode.INDICATORS_REVIEW)
+            for candidate in action_capability_candidates(role, "read")
+        )
         measurement_is_visible = (
             bool(existing_link and existing_link.measurement_id == existing_measurement.pk)
             or visible_indicator_measurements(
-                IndicatorMeasurement.objects.all(),
+                authorized_queryset(
+                    IndicatorMeasurement.objects.all(),
+                    actor,
+                    "indicator__unit_id",
+                    roles=readable_measurement_roles,
+                ),
                 actor,
             )
             .filter(pk=existing_measurement.pk)
@@ -5558,6 +5569,8 @@ def _clone_row(instance, **overrides):
         values[field.attname] = getattr(instance, field.attname)
     values.update(overrides)
     clone = type(instance)(**values)
+    # A copy keeps rows already accepted, even if the cycle scope or references changed since.
+    clone._cloned = True
     clone.save()
     return clone
 

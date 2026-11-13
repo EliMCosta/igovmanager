@@ -16315,7 +16315,7 @@ msgstr "Não empenhado"
 msgid "Recognized obligations"
 msgstr "Liquidado"
 
-# | msgid "Executioner disabled."
+# | msgid "Executor disabled."
 msgid "Execution of the contract value"
 msgstr "Execução do valor contratado"
 
@@ -19934,7 +19934,7 @@ msgstr "Documento direcionador sem aprovação ou vigência aplicável."
 msgid "The stage has no items."
 msgstr "A etapa não possui itens."
 
-msgid "Executioner disabled."
+msgid "Executor disabled."
 msgstr "Executor desativado."
 
 msgid "Record updated support instructions before delivery."
@@ -26766,7 +26766,7 @@ msgstr ""
 msgid "Available to commit"
 msgstr "Disponível para empenhar"
 
-# | msgid "Executioner disabled."
+# | msgid "Executor disabled."
 msgid "Execution of the fiscal year"
 msgstr "Execução do exercício"
 
@@ -76441,3 +76441,49 @@ msgid "%(count)s item with a pending dependency"
 msgid_plural "%(count)s items with a pending dependency"
 msgstr[0] "%(count)s item com dependência pendente"
 msgstr[1] "%(count)s itens com dependência pendente"
+
+msgid "BPMN: maximum 2 MB."
+msgstr "BPMN: no máximo 2 MB."
+
+msgid "A scheduled report already exists for this profile and period."
+msgstr "Já existe um relatório agendado para este perfil e período."
+
+msgid "The monitoring period does not belong to this plan review."
+msgstr "O período de monitoramento não pertence a esta revisão do plano."
+
+msgid "The indicator must belong to the same revision."
+msgstr "O indicador deve pertencer à mesma revisão."
+
+msgid "Only active organizational pages can be published."
+msgstr "Somente páginas organizacionais ativas podem ser publicadas."
+
+msgid "Superseded baselines are immutable."
+msgstr "Linhas de base superadas são imutáveis."
+
+msgid "Invalid payload."
+msgstr "Carga de dados inválida."
+
+msgid "The start date is too close to the maximum supported date."
+msgstr "A data de início está muito próxima da data máxima suportada."
+
+msgid "Release dispatch failed after the maximum number of attempts."
+msgstr "O envio da liberação falhou após o número máximo de tentativas."
+
+msgid "The baseline was superseded before the review."
+msgstr "A linha de base foi superada antes da revisão."
+
+msgctxt "process reference"
+msgid "Activate the ready baseline through the authorized program action. Activation rebuilds and checks the controls, requires planning coverage, replaces the previously active baseline and becomes the program's current one; its approved exceptions then remove their controls' open assessments from running campaigns. Open procedure reviews on replaced baselines are returned with a reason and their review tasks are cancelled."
+msgstr "Ative a linha de base pronta por meio da ação autorizada do programa. A ativação reconstrói e verifica os controles, exige cobertura do planejamento, substitui a linha de base ativa anterior e passa a ser a atual do programa; suas exceções aprovadas então retiram as avaliações abertas de seus controles das campanhas em andamento. As revisões de procedimentos em aberto nas linhas de base substituídas são devolvidas com motivo e suas tarefas de revisão são canceladas."
+
+msgctxt "process reference"
+msgid "Discard a draft that will never be activated, for example when its adopted organizational revision was replaced, so the program can start a new draft. The draft stays in history as replaced. Open procedure reviews are returned with a reason and their review tasks are cancelled."
+msgstr "Descarte um rascunho que nunca será ativado, por exemplo quando a revisão organizacional adotada foi substituída, para que o programa possa iniciar um novo rascunho. O rascunho fica no histórico como substituído. As revisões de procedimentos em aberto são devolvidas com motivo e suas tarefas de revisão são canceladas."
+
+msgctxt "process reference"
+msgid "Create a test for a baseline control from the imported SCF question and maturity criteria, adapted by the team; saving opens its first draft revision. Replaced baselines are read only; the executor must be eligible for this program."
+msgstr "Crie um teste para um controle da linha de base a partir da pergunta e dos critérios de maturidade importados do SCF, adaptados pela equipe; salvar abre sua primeira revisão em rascunho. As linhas de base substituídas são somente leitura; o executor deve estar habilitado para este programa."
+
+msgctxt "process reference"
+msgid "Generate drafts for selected baseline controls without an active test. Imported control questions and evidence requirements are draft material requiring review. Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A carried-over test with changed or unverifiable context needs a new draft and independent review. An unchanged context in the same program may reuse the original approval, recorded separately from approval. Create a test for a baseline control from the imported SCF question and maturity criteria, adapted by the team; saving opens its first draft revision. Replaced baselines are read only; the executor must be eligible for this program."
+msgstr "Gerar rascunhos para os controles selecionados da linha de base sem teste ativo. As perguntas de controle e os requisitos de evidência importados são material de rascunho que exige revisão. Registrar nome, objetivo, procedimento e resultado esperado. Somente o redator edita um rascunho existente; revisões pendentes impedem alterações simultâneas do rascunho. Um teste copiado com contexto alterado ou não verificável exige novo rascunho e revisão independente. Contexto inalterado no mesmo programa permite reaproveitar a aprovação original, registrado separadamente da aprovação. Crie um teste para um controle da linha de base a partir da pergunta e dos critérios de maturidade importados do SCF, adaptados pela equipe; salvar abre sua primeira revisão em rascunho. As linhas de base substituídas são somente leitura; o executor deve estar habilitado para este programa."

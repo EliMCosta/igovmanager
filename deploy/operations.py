@@ -25,6 +25,25 @@ DIGEST = re.compile(r"^.+@sha256:[0-9a-f]{64}$")
 DEFAULT_SUBNET = "10.89.240.0/24"  # compose.yml default
 
 
+class MaintenanceLockedError(RuntimeError):
+    pass
+
+
+def _caller_cwd() -> Path:
+    caller = os.environ.get("GOVTIC_CALLER_CWD", "").strip()
+    return Path(caller) if caller else Path.cwd()
+
+
+def _resolve_caller_path(value) -> Path:
+    path = Path(value)
+    return path.resolve() if path.is_absolute() else (_caller_cwd() / path).resolve()
+
+
+def _resolve_root_path(value) -> Path:
+    path = Path(value)
+    return path.resolve() if path.is_absolute() else (ROOT / path).resolve()
+
+
 def atomic_json(path, value):
     temporary = path.with_suffix(".tmp")
     with temporary.open("w") as stream:
@@ -68,7 +87,7 @@ def validate_bundle(directory):
 
 class Operations:
     def __init__(self, env_file):
-        self.env_file = Path(env_file).resolve()
+        self.env_file = _resolve_caller_path(env_file)
         if not self.env_file.is_file() or self.env_file.stat().st_mode & 0o077:
             raise ValueError("The environment file must exist and have mode 0600")
         self.env = {
@@ -81,8 +100,15 @@ class Operations:
         self.media_storage = "s3" if self.env.get("MEDIA_S3_BUCKET", "").strip() else "filesystem"
         if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", self.project):
             raise ValueError("Invalid Compose project name")
-        self.files = [Path(name).resolve() for name in self.env.get("COMPOSE_FILE", "compose.yml").split(":")]
-        self.directory = Path(self.env.get("BACKUP_DIR", str(ROOT / "backups"))).resolve()
+        self.files = [
+            _resolve_root_path(name)
+            for name in self.env.get("COMPOSE_FILE", "compose.yml").split(":")
+            if name
+        ]
+        configured_backups = self.env.get("BACKUP_DIR", "").strip()
+        self.directory = (
+            _resolve_root_path(configured_backups) if configured_backups else (ROOT / "backups").resolve()
+        )
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         os.chmod(self.directory, 0o700)
         self.state = self.directory / f"{self.project}-operations.json"
@@ -227,15 +253,23 @@ class Operations:
         self.app("manage.py", "production_check", *(["--offline"] if offline else []))
 
     @contextlib.contextmanager
-    def lock(self):
+    def lock(self, *, timeout: float = 0.0):
         # One lock per host/account, shared by projects and all operation entrypoints.
         lock_dir = Path.home() / ".local/state/govtic"
         lock_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        deadline = time.monotonic() + max(0.0, float(timeout))
         with (lock_dir / "maintenance.lock").open("a") as lock:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError as exc:
-                raise RuntimeError("Another iGovManager maintenance operation is active") from exc
+            while True:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError as exc:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise MaintenanceLockedError(
+                            "Another iGovManager maintenance operation is active"
+                        ) from exc
+                    time.sleep(min(0.25, remaining))
             yield
 
     def configuration(self, destination):
@@ -356,14 +390,12 @@ class Operations:
         return str(published)
 
     def load(self, reference):
-        bundle = Path(reference).resolve()
-        if not reference or not bundle.is_dir():
+        if not reference:
+            raise ValueError("Supply the path of a recovery set directory")
+        bundle = _resolve_caller_path(reference)
+        if not bundle.is_dir():
             raise ValueError("Supply the path of a recovery set directory")
         manifest = validate_bundle(bundle)
-        # The bind-mounted set must be readable by the non-root application container UID.
-        bundle.chmod(0o755)
-        for member in bundle.iterdir():
-            member.chmod(0o644)
         return bundle, manifest
 
     def restore(self, reference, *, allow_major_upgrade=False):
@@ -390,13 +422,14 @@ class Operations:
         with (bundle / "database.dump").open("rb") as stream:
             self.compose("exec", "-T", "postgres", "pg_restore", "--list", stdin=stream)
         if filesystem_media:
-            self.app(
-                "deploy/restore_media.py",
-                "--validate",
-                "/restore/private-media.tar",
-                "/app/private-media",
-                mounts=[f"{bundle}:/restore:ro,Z"],
-            )
+            with (bundle / "private-media.tar").open("rb") as stream:
+                self.app(
+                    "deploy/restore_media.py",
+                    "--validate",
+                    "-",
+                    "/app/private-media",
+                    stdin=stream,
+                )
         # Check DB free space before destructive operations (dump compression is not a reliable size estimate).
         required = int(manifest.get("database_bytes", (bundle / "database.dump").stat().st_size * 5))
         free = int(
@@ -421,19 +454,21 @@ class Operations:
             self.state, {**kept, "status": "restore_in_progress", "set": str(bundle), "image": self.image}
         )
         # No restart handler from this point: database and media must agree.
-        staging = (
-            self.app(
-                "deploy/restore_media.py",
-                "--stage",
-                "/restore/private-media.tar",
-                "/app/private-media",
-                mounts=[f"{bundle}:/restore:ro,Z"],
-            )
-            .decode()
-            .strip()
-            if filesystem_media
-            else None
-        )
+        if filesystem_media:
+            with (bundle / "private-media.tar").open("rb") as stream:
+                staging = (
+                    self.app(
+                        "deploy/restore_media.py",
+                        "--stage",
+                        "-",
+                        "/app/private-media",
+                        stdin=stream,
+                    )
+                    .decode()
+                    .strip()
+                )
+        else:
+            staging = None
         database = self.env.get("POSTGRES_DB", "govtic")
         owner = self.env.get("POSTGRES_USER", "govtic")
         self.compose("exec", "-T", "postgres", "dropdb", "--if-exists", "--force", "-U", owner, database)
@@ -572,7 +607,19 @@ class Operations:
             raise ValueError(
                 "GOVTIC_DRILL_ENV_FILE must identify a separately provisioned recovery environment"
             )
-        target = Operations(target_file)
+        target_path = Path(target_file)
+        if not target_path.is_absolute():
+            env_relative = (self.env_file.parent / target_path).resolve()
+            root_relative = (ROOT / target_path).resolve()
+            caller_relative = _resolve_caller_path(target_path)
+            target_path = (
+                env_relative
+                if env_relative.is_file()
+                else root_relative
+                if root_relative.is_file()
+                else caller_relative
+            )
+        target = Operations(target_path)
         if target.project == self.project or not target.project.endswith("-drill"):
             raise ValueError("Recovery project must be distinct and end in -drill")
         if target.env.get("GOVTIC_SUBNET", DEFAULT_SUBNET) == self.env.get("GOVTIC_SUBNET", DEFAULT_SUBNET):
@@ -607,6 +654,8 @@ class Operations:
             if not sets:
                 raise ValueError("No local recovery set")
             reference = sets[-1]
+        else:
+            reference = _resolve_caller_path(reference)
         manifest = validate_bundle(Path(reference))
         if time.time() - datetime.fromisoformat(manifest["created_at"]).timestamp() > 86400:
             raise ValueError("Latest recovery point exceeds the 24-hour RPO")
@@ -633,12 +682,14 @@ class Operations:
                 },
             )
         finally:
-            target.stop()
+            target.maintenance = True
+            target.compose("stop", "proxy", "worker", "web", "postgres")
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--env-file", default=os.getenv("GOVTIC_ENV_FILE", str(ROOT / ".env")))
+    parser.add_argument("--lock-timeout", type=float, default=None)
     parser.add_argument(
         "action",
         choices=[
@@ -659,8 +710,14 @@ def main():
     ops = Operations(args.env_file)
     if args.action in {"backup", "drill"} and not ops.backups:
         raise ValueError("Backups are disabled; set BACKUP_ENABLED=true to enable recovery sets and drills")
-    try:
-        with ops.lock():
+    raw_lock_timeout = ops.env.get("GOVTIC_MAINTENANCE_LOCK_TIMEOUT", "").strip()
+    lock_timeout = (
+        args.lock_timeout
+        if args.lock_timeout is not None
+        else float(raw_lock_timeout or "0")
+    )
+    with ops.lock(timeout=lock_timeout):
+        try:
             if args.action == "backup":
                 print(json.dumps({"set": ops.backup()}))
             elif args.action == "preflight":
@@ -687,15 +744,15 @@ def main():
                 )
             elif args.action == "drill":
                 ops.drill(args.reference)
-    except BaseException:
-        status_name = {"verify-audit": "audit"}.get(args.action, args.action)
-        atomic_json(
-            ops.directory / f"{ops.project}-{status_name}-status.json",
-            {"status": "failed", "timestamp": time.time()},
-        )
-        if ops.maintenance and args.action in {"restore", "upgrade", "rollback", "bootstrap"}:
-            ops.stop()
-        raise
+        except BaseException:
+            status_name = {"verify-audit": "audit"}.get(args.action, args.action)
+            atomic_json(
+                ops.directory / f"{ops.project}-{status_name}-status.json",
+                {"status": "failed", "timestamp": time.time()},
+            )
+            if ops.maintenance and args.action in {"restore", "upgrade", "rollback", "bootstrap"}:
+                ops.stop()
+            raise
 
 
 if __name__ == "__main__":

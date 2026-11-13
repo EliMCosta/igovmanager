@@ -16,7 +16,7 @@ def workspace(actor, process):
     today = timezone.localdate()
     measurements = (
         bpm.related(actor, m.IndicatorMeasurement)
-        .filter(period_end__lte=today)
+        .filter(state=m.MeasurementState.APPROVED, period_end__lte=today)
         .order_by("-period_end", "-pk")[:6]
     )
     indicators = (

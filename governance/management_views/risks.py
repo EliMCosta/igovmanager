@@ -344,6 +344,7 @@ def risk_policy_approve(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(*GOVERNANCE_WRITE_ROLES)
 def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
     from governance.services.grc_journey import start_journey
+    from governance.services.institutional_risks import visible_risks
     from governance.services.risk_planning import coverage
 
     action = "update" if pk else "create"
@@ -351,10 +352,10 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         has_action_capability(request.user, capability, action) for capability in GOVERNANCE_WRITE_ROLES
     ):
         raise PermissionDenied
-    risk = get_object_or_404(GovernanceRisk, pk=pk) if pk else None
+    risk = get_object_or_404(visible_risks(request.user), pk=pk) if pk else None
     # ModelForm validation mutates its instance, including on rejected submissions.
     # Guidance must describe the persisted record, never unsaved unit/owner changes.
-    planning_risk = GovernanceRisk.objects.get(pk=pk) if pk else None
+    planning_risk = GovernanceRisk.objects.get(pk=risk.pk) if risk else None
     was_closed = planning_risk and planning_risk.status == RiskStatus.CLOSED
     finding = None
     if risk is None and request.GET.get("finding"):

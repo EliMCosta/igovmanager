@@ -35,6 +35,7 @@ from core.models import (
 )
 from core.navigation import can_read_navigation, navigation_read_required
 from core.permissions import (
+    authorized_queryset,
     has_action_capability,
     scope_queryset,
 )
@@ -62,7 +63,6 @@ from governance.models import (
     PerformanceIndicator,
     Product,
     Service,
-    Supplier,
     SupplierStatus,
     contract_expired_q,
     net_financial_amount,
@@ -729,7 +729,7 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
 
 @capabilities_required(CapabilityCode.PROCESSES_MANAGE, action="update")
 def process_edit(request: HttpRequest, pk) -> HttpResponse:
-    process = get_object_or_404(ITProcess, pk=pk)
+    process = get_object_or_404(authorized_queryset(ITProcess.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         process.unit_id,
@@ -904,7 +904,10 @@ def _supplier_ledger(request, supplier) -> dict | None:
 
 @global_capabilities_required(CapabilityCode.SUPPLIERS_MANAGE, action="update")
 def supplier_edit(request: HttpRequest, pk) -> HttpResponse:
-    supplier = get_object_or_404(Supplier, pk=pk)
+    from core.unit_scope import authorization_only
+
+    with authorization_only(request.user):
+        supplier = get_object_or_404(scoped_suppliers(request.user), pk=pk)
     form = SupplierForm(request.POST or None, instance=supplier)
     if request.method == "POST" and form.is_valid():
         form.save()

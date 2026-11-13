@@ -455,6 +455,7 @@ EDITOR_TEXTS = (
     gettext_noop("Sub process is missing end event"),
     gettext_noop("flow elements must be children of pools/participants"),
     gettext_noop("Data object must be placed within a pool/participant."),
+    gettext_noop("BPMN: maximum 2 MB."),
 )
 
 
@@ -799,7 +800,11 @@ def start(request, pk):
         origin = get_object_or_404(
             bpm.related(request.user, m.IndicatorMeasurement)
             .select_related("indicator")
-            .filter(indicator__process=process, period_end__lte=timezone.localdate()),
+            .filter(
+                indicator__process=process,
+                state=m.MeasurementState.APPROVED,
+                period_end__lte=timezone.localdate(),
+            ),
             pk=query_uuid(request, "measurement"),
         )
         initial.update(

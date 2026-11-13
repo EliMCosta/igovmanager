@@ -451,15 +451,21 @@
     const nextBoard = doc?.querySelector("[data-project-board]");
     if (!nextBoard) { window.location.assign(url); return; }
     const scroll = GovKanban.scrollState(board);
+    window.GovActionUI?.dispose(board);
     board.replaceChildren(...nextBoard.childNodes);
     board.dataset.version = nextBoard.dataset.version;
     GovKanban.restoreScroll(board, scroll);
     board.querySelectorAll("[data-task]").forEach(initializeCard);
     board.querySelectorAll(".project-card-form").forEach(initializeForm);
+    window.GovActionUI?.initialize(board);
     for (const selector of [".project-summary", ".project-schedule-summary"]) {
       const current = document.querySelector(selector);
       const updated = doc.querySelector(selector);
-      if (current && updated) current.replaceWith(updated);
+      if (current && updated) {
+        window.GovActionUI?.dispose(current);
+        current.replaceWith(updated);
+        window.GovActionUI?.initialize(updated);
+      }
     }
     doc.querySelectorAll("#flash-messages .ui-alert").forEach(alert => {
       const tone = [...alert.classList].find(name => name.startsWith("ui-alert-") && name !== "ui-alert-dismissible")?.slice(9);
@@ -597,6 +603,7 @@
         column.querySelector(".project-column-cards").append(card);
         initializeCard(card);
         card.querySelectorAll(".project-card-form").forEach(initializeForm);
+        window.GovActionUI?.initialize(card);
       }
       column.dataset.nextTask = nextColumn.dataset.nextTask;
       const more = nextColumn.querySelector("[data-board-more]");

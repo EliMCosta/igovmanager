@@ -81,6 +81,14 @@ def archived(instance):
     return bool(program and program.status == "ARCHIVED")
 
 
+def ensure_program_mutable(*instances):
+    for item in instances:
+        if item is not None and (archived(item) or getattr(item, "is_archived", False)):
+            raise ProgramArchived()
+    with writable_programs(*instances):
+        return
+
+
 def _program_ids(instance):
     """Check both stored ownership and the proposed ownership, including stale objects."""
     path = program_path(type(instance))

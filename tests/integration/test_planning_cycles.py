@@ -489,6 +489,7 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(client, un
         name="Planning contributor",
     )
     _grant_legacy_capability(contributor_role, CapabilityCode.PLANNING_CONTRIBUTE)
+    contributor_role.capabilities.add(Capability.objects.get(code="portfolio.services.read"))
     contributor = user_factory(role=None, username="scope.contributor")
     outsider = user_factory(role=None, username="scope.outsider")
     reader = user_factory(role=Role.VIEWER, unit=unit, username="scope.reader")

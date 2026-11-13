@@ -37,12 +37,16 @@
 {{ form.non_field_errors }}{{ form.controls.errors }}
 <p>{% translate "Select the controls for this baseline. The copy preserves the SCF source and the settings of the controls already added." %}</p>
 {% for control in page %}
-<details class="version-row">
-  <summary>
-    <label><input type="checkbox" name="controls" value="{{ control.pk }}"> <strong>{{ control.code|record_code }}</strong> — {{ control.title }}</label>
-  </summary>
-  <p class="mt-2 preline">{{ control.description }}</p>
-</details>
+<div class="version-row flex items-start gap-3">
+  <label class="mt-1 flex items-center" for="copy-control-{{ control.pk }}">
+    <input class="ui-choice" type="checkbox" id="copy-control-{{ control.pk }}" name="controls" value="{{ control.pk }}">
+    <span class="sr-only">{{ control.code }} — {{ control.title }}</span>
+  </label>
+  <details class="flex-1">
+    <summary><strong>{{ control.code|record_code }}</strong> — {{ control.title }}</summary>
+    <p class="mt-2 preline">{{ control.description }}</p>
+  </details>
+</div>
 {% empty %}
 <p>{% translate "No controls found." %}</p>
 {% endfor %}

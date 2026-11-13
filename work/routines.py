@@ -107,6 +107,12 @@ def expected_dates(routine, start, end):
                 yield day, schedule
 
 
+def _safe_due_date(day: date, due_after_days: int) -> date:
+    if day > date.max - timedelta(days=due_after_days):
+        return date.max
+    return day + timedelta(days=due_after_days)
+
+
 def preview(routine):
     today = today_for(routine)
     first = routine.schedules.order_by("effective_from").first()
@@ -124,7 +130,7 @@ def preview(routine):
     if routine.state in {"PAUSED", "CLOSED"}:
         return {"pending": pending, "pending_dates": pending_dates, "next_dates": future}
     for day, schedule in expected_dates(routine, max(start, today), date.max):
-        future.append({"date": day, "due_date": day + timedelta(days=schedule.due_after_days)})
+        future.append({"date": day, "due_date": _safe_due_date(day, schedule.due_after_days)})
         if len(future) == 10:
             break
     return {"pending": pending, "pending_dates": pending_dates, "next_dates": future}
@@ -256,7 +262,7 @@ def generate(routine_id, *, limit=100):
                 priority=routine.priority,
                 estimated_hours=routine.estimated_hours,
                 start_date=day,
-                due_date=day + timedelta(days=schedule.due_after_days),
+                due_date=_safe_due_date(day, schedule.due_after_days),
                 origin="RECURRING",
                 template=routine.template,
                 custom_values=routine.custom_values,

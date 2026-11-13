@@ -53,15 +53,12 @@
   const RECENTS_PREFIX = "govtic-palette-recent";
   const RECENTS_KEY = `${RECENTS_PREFIX}-v2:${dialog.dataset.userKey || "anonymous"}`;
   const RECORD_RECENT_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
-  const clearRecents = () => {
-    try {
-      Object.keys(window.localStorage)
-        .filter((key) => key.startsWith(RECENTS_PREFIX))
-        .forEach((key) => window.localStorage.removeItem(key));
-    } catch (error) { /* storage unavailable */ }
-  };
-  try { window.localStorage.removeItem(RECENTS_PREFIX); } catch (error) { /* storage unavailable */ }
-  document.querySelectorAll("form[data-logout-form]").forEach((form) => form.addEventListener("submit", clearRecents));
+  try {
+    Object.keys(window.localStorage)
+      .filter((key) => key.startsWith(RECENTS_PREFIX) && key !== RECENTS_KEY)
+      .forEach((key) => window.localStorage.removeItem(key));
+  } catch (error) { /* storage unavailable */ }
+  // app.js clears every user's recents on sign-out (govticClearPaletteRecents).
   const normalize = (value) => String(value || "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

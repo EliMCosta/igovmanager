@@ -347,7 +347,7 @@
     if (!task && !base.can_create) { say(gettext("You are not allowed to create tasks in this project.")); return; }
     if (task) { selected = id; if (!selectedIds.has(id)) selectedIds = new Set([id]); }
     const content = panel(task ? gettext("Edit task") : gettext("New task"));
-    const form = node("form", null); content.append(form);
+    const form = node("form", null, { "data-client-only": "true" }); content.append(form);
     if (!task) {
       const unplanned = tasks.filter(item => !item.start || !item.end);
       if (unplanned.length) {
@@ -472,7 +472,7 @@
     if (busy) return;
     const dep = dependencies.find(item => item.id === depId);
     const content = panel(dep ? gettext("Edit dependency") : gettext("Dependencies"));
-    const form = node("form", null); content.append(form);
+    const form = node("form", null, { "data-client-only": "true" }); content.append(form);
     const choices = tasks.filter(task => !isGroup(task) && task.start && task.end).map(task => ({ id: task.id, label: task.title }));
     const external = dep && !current(dep.predecessor);
     const predecessorChoices = external ? [{ id: dep.predecessor, label: dep.predecessor_title || base.dependencies.find(item => item.id === dep.id)?.predecessor_title || gettext("External predecessor") }, ...choices] : choices;

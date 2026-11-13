@@ -242,7 +242,12 @@ from core.list_filters import (
 from core.localization import localized_date
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.module_access import require_modules
-from core.permissions import CapabilityGrants, apply_active_unit_scope, has_action_capability, scope_queryset
+from core.permissions import (
+    CapabilityGrants,
+    apply_active_unit_scope,
+    authorized_queryset,
+    has_action_capability,
+)
 from governance.services import export_registry
 from governance.services.institutional_risks import visible_risks
 
@@ -1618,7 +1623,22 @@ def program_control_edit(request: HttpRequest, pk) -> HttpResponse:
     form = ProgramControlForm(request.POST or None, instance=item)
 
     for field in ("products", "applications", "configuration_items"):
-        form.fields[field].queryset = scope_queryset(form.fields[field].queryset, request.user)
+        form.fields[field].queryset = authorized_queryset(form.fields[field].queryset, request.user)
+    for field, roles in (
+        ("services", (CapabilityCode.SERVICES_MANAGE, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE)),
+        ("processes", (CapabilityCode.PROCESSES_MANAGE, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE)),
+        (
+            "contracts",
+            (
+                CapabilityCode.CONTRACTS_MANAGE,
+                CapabilityCode.CONTRACTS_INSPECT,
+                CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+            ),
+        ),
+    ):
+        form.fields[field].queryset = authorized_queryset(
+            form.fields[field].queryset, request.user, roles=roles
+        )
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, gettext("Local settings of the saved control."))
@@ -1682,6 +1702,8 @@ def control_responsibility_remove(request: HttpRequest, pk) -> HttpResponse:
 def control_test_create(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(ProgramControl.objects.select_related("baseline__program", "control"), pk=pk)
     ensure_program_access(request.user, item.baseline.program, manage=True, action="create")
+    if item.baseline.state == BaselineState.SUPERSEDED:
+        raise PermissionDenied(gettext("Superseded baselines are immutable."))
     assessment = None
     if request.GET.get("assessment"):
         try:
@@ -1700,17 +1722,27 @@ def control_test_create(request: HttpRequest, pk) -> HttpResponse:
     from compliance.services.procedures import scf_procedure_defaults
 
     # The form starts from the imported SCF question and maturity criteria, for the team to adapt.
-    form = ControlTestForm(request.POST or None, initial=scf_procedure_defaults(item))
+    form = ControlTestForm(
+        request.POST or None,
+        program_control=item,
+        initial=scf_procedure_defaults(item),
+    )
     if request.method == "POST" and form.is_valid():
         test = form.save(commit=False)
         test.program_control = item
-        test.save()
-        from compliance.services.procedures import draft_revision
+        try:
+            test.full_clean()
+        except ValidationError as exc:
+            form.add_error(None, exc.messages)
+        else:
+            test.save()
+            from compliance.services.procedures import draft_revision
 
-        draft_revision(test, request.user)
-        messages.success(request, gettext("Procedure created in draft. Submit it to revision before use."))
-        return redirect("compliance:test-revisions", pk=test.pk)
-        return redirect(cancel_url)
+            draft_revision(test, request.user)
+            messages.success(
+                request, gettext("Procedure created in draft. Submit it to revision before use.")
+            )
+            return redirect("compliance:test-revisions", pk=test.pk)
     return render(
         request,
         "compliance/form.html",
@@ -2128,17 +2160,17 @@ def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
         ControlAssessment.objects.filter(
             campaign__program=program,
             campaign__status=CampaignStatus.ACTIVE,
-            program_control__control_id__in=[item.control_id for item in page.object_list],
+            program_control__control__code__in=[item.control.code for item in page.object_list],
         )
         .exclude(state__in=CLOSED_ASSESSMENT_STATES)
-        .values_list("program_control__control_id", "campaign__name")
+        .values_list("program_control__control__code", "campaign__name")
     )
     for item in page.object_list:
         item.selected = str(item.pk) in selected
         item.code = item.control.code
         item.title = item.control.title
         item.domain = str(item.control.domain)
-        item.in_campaign = busy.get(item.control_id, "")
+        item.in_campaign = busy.get(item.control.code, "")
         from compliance.services.procedures import approved_tests
 
         item.approved_test_count = len(approved_tests(item))
@@ -2368,10 +2400,10 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
             if focus == "overdue":
                 queryset = queryset.filter(due_date__lt=timezone.localdate())
         elif focus == "latest-approved":
-            # Keyed by program and SCF control, so a new baseline revision doesn't hide earlier results.
+            # Keyed by program and SCF control code, so catalog upgrades and baseline revisions keep continuity.
             latest_approved = ControlAssessment.objects.filter(
                 program_control__baseline__program_id=OuterRef("program_control__baseline__program_id"),
-                program_control__control_id=OuterRef("program_control__control_id"),
+                program_control__control__code=OuterRef("program_control__control__code"),
                 state=AssessmentState.APPROVED,
             ).order_by("-approved_at", "-pk")
             queryset = queryset.filter(

@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import json
+import ssl
 import time
 from datetime import timedelta
 from uuid import uuid4
@@ -102,6 +103,92 @@ def signature(secret, body, timestamp):
     return "sha256=" + hmac.new(secret.encode(), timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
 
 
+MAX_RELEASE_RESPONSE_BYTES = 1024 * 1024
+
+
+def _cancel_queued_execution(operation, exc):
+    stage = operation.stage
+    recipe = refusal_recipe(exc)
+    operation.state = "CANCELLED"
+    operation.error = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
+    operation.save()
+    stage.state = operation.bindings["previous_stage_state"] if operation.action != "DEPLOY" else "BLOCKED"
+    stage.blocker, stage.blocker_i18n = operation.error, recipe
+    stage.save()
+    event(stage.release, None, "BLOCKED", thaw_text(recipe, operation.error), stage)
+    return {"state": operation.state}
+
+
+def _validate_queued_execution(operation, *, resolve_dns=False):
+    stage = operation.stage
+    require(
+        operation.requested_by,
+        EXECUTE_CAP if operation.action in {"DEPLOY", "ACTIVATE"} else ROLLBACK_CAP,
+        "execute",
+        stage.unit_id,
+    )
+    validate_endpoint(operation.executor.endpoint, resolve=resolve_dns)
+
+    for item in operation.payload.get("items", []):
+        if item.get("version_id"):
+            check_artifact(
+                ItemVersion.objects.get(pk=item["version_id"]),
+                actor=operation.requested_by,
+                automatic=True,
+            )
+    if not operation.executor.enabled:
+        raise ValidationError(gettext("Executor disabled."))
+    if operation.action == "DEPLOY":
+        report = readiness(stage, execution=True, actor=operation.requested_by)
+        if report["blockers"]:
+            raise ValidationError(report["blockers"])
+        if report["bindings"] != operation.bindings:
+            raise ValidationError(gettext("The facilities have changed since the operation was cleared."))
+    elif operation.action in {"ACTIVATE", "DEACTIVATE"}:
+        from governance.services.release_activation import validate_activation
+
+        validate_activation(stage, operation.requested_by, operation.action)
+    else:
+        if operation.bindings.get("automatic_policy"):
+            from governance.services.service_management import authorization_blockers
+
+            policy = stage.change.policy if stage.change_id else None
+            if (
+                not policy
+                or str(policy.pk) != operation.bindings["automatic_policy"]
+                or not policy.automatic_rollback
+            ):
+                raise ValidationError(gettext("Automatic rollback has not been authorized."))
+            errors = authorization_blockers(stage.change, operation.requested_by)
+            if errors:
+                raise ValidationError(errors)
+        validate_rollback(stage, operation.requested_by)
+
+
+def _dispatch_attempts_exhausted() -> bool:
+    from core.models import BackgroundJob
+    from core.telemetry import job_id
+
+    current_id = job_id.get()
+    if not current_id:
+        return False
+    job = BackgroundJob.objects.filter(pk=current_id).only("attempts", "max_attempts").first()
+    return bool(job and job.attempts >= job.max_attempts)
+
+
+def _cancel_queued_by_id(execution_id, exc):
+    with transaction.atomic():
+        lock_releases()
+        operation = (
+            ReleaseExecution.objects.select_for_update(of=("self", "stage", "stage__release"))
+            .select_related("stage__release", "executor", "requested_by")
+            .get(pk=execution_id)
+        )
+        if operation.state != "QUEUED":
+            return {"state": operation.state}
+        return _cancel_queued_execution(operation, exc)
+
+
 @job_handler("release.dispatch")
 def dispatch_release(payload):
     with transaction.atomic():
@@ -114,95 +201,108 @@ def dispatch_release(payload):
         if operation.state != "QUEUED":
             # A recovered worker never assumes that a sent operation did not run.
             return {"state": operation.state}
+        try:
+            _validate_queued_execution(operation, resolve_dns=False)
+        except (PermissionDenied, ValidationError) as exc:
+            return _cancel_queued_execution(operation, exc)
+        endpoint = operation.executor.endpoint
+
+    try:
+        address = validate_endpoint(endpoint)
+    except OSError:
+        if _dispatch_attempts_exhausted():
+            _cancel_queued_by_id(
+                payload["execution_id"],
+                ValidationError(
+                    gettext("Executor address could not be resolved after the maximum number of attempts.")
+                ),
+            )
+        raise
+    except ValidationError as exc:
+        if isinstance(exc.__cause__, OSError):
+            if _dispatch_attempts_exhausted():
+                _cancel_queued_by_id(
+                    payload["execution_id"],
+                    ValidationError(
+                        gettext(
+                            "Executor address could not be resolved after the maximum number of attempts."
+                        )
+                    ),
+                )
+            raise exc.__cause__ from exc
+        return _cancel_queued_by_id(payload["execution_id"], exc)
+
+    try:
+        ssl_context = ssl.create_default_context(cafile=settings.RELEASE_CA_BUNDLE or None)
+    except (ssl.SSLError, OSError):
+        return _cancel_queued_by_id(
+            payload["execution_id"],
+            ValidationError(gettext("Invalid TLS CA bundle configuration for release dispatch.")),
+        )
+
+    with transaction.atomic():
+        lock_releases()
+        operation = (
+            ReleaseExecution.objects.select_for_update(of=("self", "stage", "stage__release"))
+            .select_related("stage__release", "executor", "requested_by")
+            .get(pk=payload["execution_id"])
+        )
+        if operation.state != "QUEUED":
+            return {"state": operation.state}
         stage = operation.stage
         try:
-            require(
-                operation.requested_by,
-                EXECUTE_CAP if operation.action in {"DEPLOY", "ACTIVATE"} else ROLLBACK_CAP,
-                "execute",
-                stage.unit_id,
-            )
-            address = validate_endpoint(operation.executor.endpoint)
-
-            for item in operation.payload.get("items", []):
-                if item.get("version_id"):
-                    check_artifact(
-                        ItemVersion.objects.get(pk=item["version_id"]),
-                        actor=operation.requested_by,
-                        automatic=True,
-                    )
-            if not operation.executor.enabled:
-                raise ValidationError(gettext("Executioner disabled."))
-            if operation.action == "DEPLOY":
-                report = readiness(stage, execution=True, actor=operation.requested_by)
-                if report["blockers"]:
-                    raise ValidationError(report["blockers"])
-                if report["bindings"] != operation.bindings:
-                    raise ValidationError(
-                        gettext("The facilities have changed since the operation was cleared.")
-                    )
-            elif operation.action in {"ACTIVATE", "DEACTIVATE"}:
-                from governance.services.release_activation import validate_activation
-
-                validate_activation(stage, operation.requested_by, operation.action)
-            else:
-                if operation.bindings.get("automatic_policy"):
-                    from governance.services.service_management import authorization_blockers
-
-                    policy = stage.change.policy if stage.change_id else None
-                    if (
-                        not policy
-                        or str(policy.pk) != operation.bindings["automatic_policy"]
-                        or not policy.automatic_rollback
-                    ):
-                        raise ValidationError(gettext("Automatic rollback has not been authorized."))
-                    errors = authorization_blockers(stage.change, operation.requested_by)
-                    if errors:
-                        raise ValidationError(errors)
-                validate_rollback(stage, operation.requested_by)
+            _validate_queued_execution(operation, resolve_dns=False)
+            if operation.executor.endpoint != endpoint:
+                raise ValidationError(gettext("The facilities have changed since the operation was cleared."))
         except (PermissionDenied, ValidationError) as exc:
-            recipe = refusal_recipe(exc)
-            operation.state = "CANCELLED"
-            operation.error = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
-            operation.save()
-            stage.state = (
-                operation.bindings["previous_stage_state"] if operation.action != "DEPLOY" else "BLOCKED"
-            )
-            stage.blocker, stage.blocker_i18n = operation.error, recipe
-            stage.save()
-            event(stage.release, None, "BLOCKED", thaw_text(recipe, operation.error), stage)
-            return {"state": operation.state}
+            return _cancel_queued_execution(operation, exc)
         operation.state, operation.dispatched_at = "RUNNING", timezone.now()
         operation.deadline = timezone.now() + timedelta(minutes=operation.executor.timeout_minutes)
         operation.save()
         stage.actual_start = stage.actual_start or timezone.now()
         stage.save()
         body = json.dumps(operation.payload, sort_keys=True, separators=(",", ":")).encode()
-        endpoint, secret = operation.executor.endpoint, operation.executor.secret
+        secret = operation.executor.secret
+
     timestamp = str(int(time.time()))
     pinned_url, host_headers, extensions = pinned_request(endpoint, address)
     try:
-        with httpx.Client(timeout=30, follow_redirects=False, trust_env=False) as client:
-            response = client.post(
+        with httpx.Client(timeout=30, verify=ssl_context, follow_redirects=False, trust_env=False) as client:
+            with client.stream(
+                "POST",
                 pinned_url,
                 extensions=extensions,
                 content=body,
                 headers={
                     **host_headers,
+                    "Accept-Encoding": "identity",
                     "Content-Type": "application/json",
                     "Idempotency-Key": str(operation.pk),
                     "X-GovTIC-Timestamp": timestamp,
                     "X-GovTIC-Signature": signature(secret, body, timestamp),
                 },
-            )
-        if response.status_code not in {200, 202}:
+            ) as streamed:
+                declared_length = streamed.headers.get("Content-Length")
+                if declared_length:
+                    try:
+                        if int(declared_length) > MAX_RELEASE_RESPONSE_BYTES:
+                            raise httpx.RemoteProtocolError("Executor response exceeds the 1 MiB size limit.")
+                    except ValueError as exc:
+                        raise httpx.RemoteProtocolError("Executor returned invalid Content-Length.") from exc
+                received = 0
+                for chunk in streamed.iter_bytes():
+                    received += len(chunk)
+                    if received > MAX_RELEASE_RESPONSE_BYTES:
+                        raise httpx.RemoteProtocolError("Executor response exceeds the 1 MiB size limit.")
+                status_code = streamed.status_code
+        if status_code not in {200, 202}:
             raise ValidationError(
                 format_lazy(
                     gettext_lazy("Executor replied HTTP {value0}; confirm the result before proceeding."),
-                    value0=f"{response.status_code}",
+                    value0=f"{status_code}",
                 )
             )
-    except (httpx.HTTPError, ValidationError) as exc:
+    except (httpx.HTTPError, ValidationError, ssl.SSLError, OSError) as exc:
         with transaction.atomic():
             lock_releases()
             operation.refresh_from_db()

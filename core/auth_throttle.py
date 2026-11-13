@@ -63,7 +63,8 @@ def record_authentication_failure(request, username: str) -> None:
             key=key,
             defaults={"window_started_at": now},
         )
-        if now - record.window_started_at >= WINDOW:
+        last_reference = max(record.window_started_at, record.blocked_until or record.window_started_at)
+        if now - last_reference >= WINDOW:
             record.failures = 0
             record.window_started_at = now
             record.blocked_until = None

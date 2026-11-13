@@ -280,9 +280,34 @@ class ControlResponsibilitySerializer(ProgramArchiveSerializerMixin, serializers
 class ProgramControlSerializer(
     PortfolioReferencesMixin, ProgramArchiveSerializerMixin, serializers.ModelSerializer
 ):
+    portfolio_fields = (
+        "products",
+        "applications",
+        "configuration_items",
+        "services",
+        "processes",
+        "contracts",
+    )
     control_code = serializers.CharField(source="control.code", read_only=True)
     control_title = serializers.CharField(source="control.title", read_only=True)
     rasci = ControlResponsibilitySerializer(source="responsibilities", many=True, read_only=True)
+
+    def _scope_portfolio_field(self, name, queryset, user):
+        if name in {"services", "processes", "contracts"}:
+            from core.models import CapabilityCode
+            from core.permissions import DEFAULT_SCOPE_CAPABILITIES, authorized_queryset
+
+            default_roles = DEFAULT_SCOPE_CAPABILITIES.get(queryset.model._meta.label_lower, ())
+            return authorized_queryset(
+                queryset,
+                user,
+                roles=(
+                    *default_roles,
+                    CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+                    CapabilityCode.COMPLIANCE_VIEW,
+                ),
+            )
+        return super()._scope_portfolio_field(name, queryset, user)
 
     class Meta:
         model = ProgramControl
@@ -323,6 +348,69 @@ class ProcedureReuseSerializer(serializers.Serializer):
 class ControlTestSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     reuses = ProcedureReuseSerializer(many=True, read_only=True)
     procedure_compatible = serializers.SerializerMethodField()
+
+    def get_fields(self):
+        fields = super().get_fields()
+        if isinstance(self.parent, serializers.ListSerializer):
+            return fields
+        request = self.context.get("request")
+        if request is not None:
+            if not request.user.is_authenticated:
+                fields["program_control"].queryset = ProgramControl.objects.none()
+                fields["default_executor"].queryset = get_user_model().objects.none()
+                return fields
+            from collections.abc import Mapping
+
+            from compliance.permissions import can_execute_program, scoped_programs
+            from core.models import CapabilityCode
+            from work.permissions import eligible_users
+
+            programs = scoped_programs(request.user)
+            visible_controls = ProgramControl.objects.filter(baseline__program__in=programs).select_related(
+                "baseline__program"
+            )
+            fields["program_control"].queryset = visible_controls
+
+            target_program = None
+            record = self.instance if isinstance(self.instance, ControlTest) else None
+            if record is not None and record.program_control_id:
+                target_program = record.program_control.baseline.program
+            elif isinstance(getattr(self, "initial_data", None), Mapping) and self.initial_data.get(
+                "program_control"
+            ):
+                try:
+                    control = visible_controls.filter(pk=self.initial_data["program_control"]).first()
+                except (DjangoValidationError, TypeError, ValueError):
+                    control = None
+                if control is not None:
+                    target_program = control.baseline.program
+
+            if request.method in ("GET", "HEAD", "OPTIONS"):
+                # Reads never validate the executor: skip the per-user permission checks.
+                fields["default_executor"].queryset = get_user_model().objects.none()
+                return fields
+            if target_program is not None:
+                candidates = eligible_users(
+                    {target_program.unit_id},
+                    capability=CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+                    action="execute",
+                ).filter(is_superuser=False)
+                fields["default_executor"].queryset = candidates.filter(
+                    pk__in=[user.pk for user in candidates if can_execute_program(user, target_program)]
+                )
+            else:
+                program_list = list(programs)
+                if not program_list:
+                    fields["default_executor"].queryset = get_user_model().objects.none()
+                else:
+                    candidates = eligible_users(
+                        {program.unit_id for program in program_list},
+                        capability=CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+                        action="execute",
+                    ).filter(is_superuser=False)
+                    # No program yet: ControlTest.clean() checks the chosen executor against it.
+                    fields["default_executor"].queryset = candidates
+        return fields
 
     @extend_schema_field(serializers.BooleanField())
     def get_procedure_compatible(self, instance):

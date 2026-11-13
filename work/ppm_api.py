@@ -5,12 +5,16 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
+from core.permissions import has_action_capability
+
 from .models import ExecutiveReport, ManagementMembership, ManagementPortfolio, Program
+from .permissions import can_view_ppm
 from .ppm_queries import ManagementData, dashboard_data
 from .ppm_services import (
+    CAPABILITIES,
     add_relation,
     associate,
     dissociate,
@@ -31,7 +35,55 @@ def run(function, **kwargs):
         raise ValidationError(exc.message_dict if hasattr(exc, "message_dict") else exc.messages) from exc
 
 
+class PPMAccessPermission(BasePermission):
+    def has_permission(self, request, view) -> bool:
+        user = request.user
+        if not user or not user.is_authenticated or not can_view_ppm(user):
+            return False
+        kind = getattr(view, "kind", None)
+        if kind in CAPABILITIES:
+            action_name = "create" if getattr(view, "action", None) == "create" else "read"
+            return has_action_capability(user, CAPABILITIES[kind], action_name)
+        return True
+
+
 class ManagementProgramSerializer(serializers.ModelSerializer):
+    def get_fields(self):
+        fields = super().get_fields()
+        if isinstance(self.parent, serializers.ListSerializer):
+            return fields
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            from django.db.models import Q
+
+            from core.models import OrganizationUnit
+            from core.permissions import authorized_queryset
+
+            from .permissions import eligible_users
+            from .ppm_services import group_creation_units
+
+            user = request.user
+            kind = "portfolio" if self.Meta.model is ManagementPortfolio else "program"
+            capability = CAPABILITIES[kind]
+            record = self.instance if isinstance(self.instance, self.Meta.model) else None
+            if record is None:
+                units, _ = group_creation_units(user, kind)
+            else:
+                units = authorized_queryset(
+                    OrganizationUnit.objects.all(), user, field="pk", capability=capability
+                )
+                if record.unit_id:
+                    units = OrganizationUnit.objects.filter(
+                        Q(pk__in=units.values("pk")) | Q(pk=record.unit_id)
+                    )
+            fields["unit"].queryset = units
+            fields["manager"].queryset = eligible_users(
+                {record.unit_id} if record is not None else units.values("pk"),
+                capability=capability,
+                include=[record.manager_id] if record is not None else (),
+            )
+        return fields
+
     class Meta:
         model = Program
         fields = [
@@ -206,7 +258,7 @@ class GroupViewSet(
     mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [PPMAccessPermission]
     kind = "program"
     serializer_class = ManagementProgramSerializer
 
@@ -275,7 +327,7 @@ class PortfolioViewSet(GroupViewSet):
 
 
 class ConsolidatedViewSet(viewsets.GenericViewSet):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [PPMAccessPermission]
     serializer_class = ConsolidatedSerializer
 
     @extend_schema(parameters=[ManagementFilterSerializer], responses=ConsolidatedSerializer)

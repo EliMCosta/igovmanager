@@ -313,7 +313,7 @@ def reusable_evidence(assessment, *, limit: int = 20):
         .annotate(
             same_control=Case(
                 When(
-                    assessment__program_control__control_id=assessment.program_control.control_id,
+                    assessment__program_control__control__code=assessment.program_control.control.code,
                     then=Value(0),
                 ),
                 default=Value(1),

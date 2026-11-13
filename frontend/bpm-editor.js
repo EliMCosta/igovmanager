@@ -16,9 +16,19 @@ import { graphToBpmn } from './process-diagram-builder';
 import ExecutionProperties from './bpm-properties';
 import govtic from './igovmanager-moddle.json';
 
-const root = document.querySelector('[data-bpm-editor]');
-if (root) {
-  const config = JSON.parse(document.getElementById('bpm-config').textContent);
+const resolveConfigElement = root =>
+  root.querySelector('script[type="application/json"], [data-bpm-config]')
+  || (root.dataset.configId && document.getElementById(root.dataset.configId))
+  || document.getElementById('bpm-config')
+  || document.getElementById('bpm-editor-config');
+
+const initBpmEditor = root => {
+  if (!root || root.dataset.bpmInitialized === 'true') return;
+  const configElement = resolveConfigElement(root);
+  if (!configElement) return;
+  root.dataset.bpmInitialized = 'true';
+  const config = JSON.parse(configElement.textContent);
+  const scope = root.closest('main') || document;
   const status = root.querySelector('[data-bpm-status]');
   const saveButton = root.querySelector('[data-bpm-save]');
   const source = root.querySelector('[data-bpm-source]');
@@ -38,7 +48,8 @@ if (root) {
   const linting = { bpmnlint: { config: { rules: Object.fromEntries(Object.keys(rules).map(key => [key, key === 'platform' ? 'error' : 'warn'])) },
     resolver: { resolveRule(pkg, name) { if (pkg !== 'bpmnlint' || !rules[name]) throw new Error('Unknown modeling rule'); return rules[name]; } } }, active: true };
   // The properties panel and linter read their texts through `translate`; the page supplies them translated.
-  const texts = JSON.parse(document.getElementById('bpm-translations')?.textContent || '{}');
+  const textsElement = root.querySelector('[data-bpm-translations]') || document.getElementById('bpm-translations');
+  const texts = JSON.parse(textsElement?.textContent || '{}');
   const translate = (template, replacements = {}) =>
     (texts[template] || template).replace(/{([^}]+)}/g, (match, key) => replacements[key] ?? match);
   // New elements get the readable code of their type (UT-0003) from the process sequence; the server
@@ -47,7 +58,7 @@ if (root) {
   let nextCode = config.next_seq || 1;
   const codePrefix = type => {
     const name = type.startsWith('bpmn:') ? type.slice(5) : '';
-    return name && (config.prefixes[name[0].toLowerCase() + name.slice(1)]
+    return name && (config.prefixes?.[name[0].toLowerCase() + name.slice(1)]
       || (/(Task|Activity|SubProcess|Transaction)$/.test(name) ? 'A' : /Event$/.test(name) ? 'EV' : /Gateway$/.test(name) ? 'G' : ''));
   };
   function CodedBpmnFactory(moddle) { BpmnFactory.call(this, moddle); }
@@ -117,14 +128,18 @@ if (root) {
     const registry = modeler.get('elementRegistry');
     fit(modeler, READABLE_ZOOM, Object.keys(config.overlays || {}).map(id => registry.get(id)).find(Boolean));
   };
-  const announce = (text, error = false) => { status.textContent = text; status.classList.toggle('bpm-error', error); };
+  const announce = (text, error = false) => {
+    if (!status) return;
+    status.textContent = text;
+    status.classList.toggle('bpm-error', error);
+  };
   const download = (content, type, name) => {
     const url = URL.createObjectURL(new Blob([content], { type }));
     const a = document.createElement('a'); a.href = url; a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   // "What this process will do" tells the model as saved when the page opened: a change leaves it behind.
-  const summary = document.querySelector('[data-bpm-summary]');
+  const summary = config.editable ? scope.querySelector('[data-bpm-summary]') : null;
   const markDirty = () => {
     dirty = true; sequence += 1; announce(root.dataset.unsaved); if (saveButton) saveButton.disabled = busy;
     if (summary) summary.hidden = true;
@@ -132,18 +147,18 @@ if (root) {
   const load = async xml => { await modeler.importXML(xml); fit(); if (source) source.value = xml; };
   const save = async () => {
     if (busy || !loaded) return false;
-    busy = true; saveButton.disabled = true;
+    busy = true; if (saveButton) saveButton.disabled = true;
     const atSave = sequence;
     try {
       if (sourceDirty) { await load(source.value); sourceDirty = false; }
       const { xml } = await modeler.saveXML({ format: true });
-      const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+      const csrf = (scope.querySelector('[name=csrfmiddlewaretoken]') || document.querySelector('[name=csrfmiddlewaretoken]'))?.value || '';
       const result = await fetch(config.url, { method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf }, body: JSON.stringify({ xml, version: config.version }) });
-      const data = await result.json();
-      if (!result.ok) throw new Error(data.error || root.dataset.failed);
+      const data = await result.json().catch(() => ({}));
+      if (!result.ok || data.version === undefined) throw new Error(data.error || root.dataset.failed);
       config.version = data.version;
-      document.querySelectorAll('[data-bpm-decision] [name=version], [data-bpm-version]').forEach(input => { input.value = data.version; });
+      scope.querySelectorAll('[data-bpm-decision] [name=version], [data-bpm-version]').forEach(input => { input.value = data.version; });
       showProblems(data.problems);
       dirty = sequence !== atSave;
       if (data.xml && !dirty) {
@@ -158,8 +173,11 @@ if (root) {
       // A notice of the server's, such as a model no longer edited as steps, follows the saved message.
       announce(dirty ? root.dataset.unsaved : [root.dataset.saved, data.notice].filter(Boolean).join(' '));
       return !dirty;
-    } catch (error) { announce(`${root.dataset.failed} ${error.message}`, true); return false; }
-    finally { busy = false; saveButton.disabled = !dirty; }
+    } catch (error) {
+      const message = error.message && error.message !== root.dataset.failed ? `${root.dataset.failed} ${error.message}` : root.dataset.failed;
+      announce(message, true);
+      return false;
+    } finally { busy = false; if (saveButton) saveButton.disabled = !dirty; }
   };
   // The problem list under the diagram: each item selects its element and scrolls it into view.
   const problemList = root.querySelector('[data-bpm-problems]');
@@ -190,8 +208,8 @@ if (root) {
     for (const id of Object.keys(elementsById)) nextCode = Math.max(nextCode, (Number(/^[A-Z]{1,3}-(\d{4,})$/.exec(id)?.[1]) || 0) + 1);
   });
   modeler.on('commandStack.changed', () => { if (loaded) markDirty(); });
-  const contextLink = document.querySelector('[data-bpm-context]');
-  const elementCode = document.querySelector('[data-bpm-element-code]');
+  const contextLink = config.editable ? scope.querySelector('[data-bpm-context]') : null;
+  const elementCode = config.editable ? scope.querySelector('[data-bpm-element-code]') : null;
   if (contextLink) {
     const contextUrl = contextLink.href;
     modeler.on('selection.changed', event => {
@@ -233,18 +251,21 @@ if (root) {
     announce(root.dataset.ready);
   }).catch(error => announce(`${root.dataset.loadError} ${error.message}`, true));
   let resizeTimer;
-  new ResizeObserver(() => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-      if (!loaded) return;
-      modeler.get('canvas').resized();
-      if (config.editable && root.clientWidth < 600) modeler.get('palette').close();
-      initialView();
-    }, 100);
-  }).observe(root.querySelector('[data-bpm-canvas]'));
+  const canvasElement = root.querySelector('[data-bpm-canvas]');
+  if (canvasElement && typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (!loaded) return;
+        modeler.get('canvas').resized();
+        if (config.editable && root.clientWidth < 600) modeler.get('palette').close();
+        initialView();
+      }, 100);
+    }).observe(canvasElement);
+  }
   saveButton?.addEventListener('click', save);
   root.querySelector('[data-bpm-tools]')?.addEventListener('click', () => modeler.get('palette').toggle());
-  root.querySelector('[data-bpm-fit]').addEventListener('click', () => fit());
+  root.querySelector('[data-bpm-fit]')?.addEventListener('click', () => fit());
   root.querySelectorAll('[data-bpm-zoom]').forEach(button => button.addEventListener('click', () => {
     if (!loaded) return;
     const canvas = modeler.get('canvas');
@@ -270,7 +291,7 @@ if (root) {
   root.querySelector('[data-bpm-import]')?.addEventListener('change', async event => {
     const file = event.target.files[0];
     if (!file) return;
-    if (file.size > 2000000) { announce('BPMN: maximum 2 MB.', true); return; }
+    if (file.size > 2000000) { announce(translate('BPMN: maximum 2 MB.'), true); return; }
     try { await load(await file.text()); markDirty(); }
     catch (error) { announce(error.message, true); }
   });
@@ -278,12 +299,14 @@ if (root) {
     try { await load(source.value); sourceDirty = false; markDirty(); } catch (error) { announce(error.message, true); }
   });
   source?.addEventListener('input', () => { sourceDirty = true; markDirty(); });
-  document.querySelector('[data-bpm-decision]')?.addEventListener('submit', async event => {
-    if (!dirty) return;
-    event.preventDefault();
-    if (await save()) event.target.requestSubmit(event.submitter);
-  });
-  window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
+  if (config.editable) {
+    scope.querySelector('[data-bpm-decision]')?.addEventListener('submit', async event => {
+      if (!dirty) return;
+      event.preventDefault();
+      if (await save()) event.target.requestSubmit(event.submitter);
+    });
+    window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
+  }
   let baselineViewer;
   root.querySelector('[data-bpm-comparison]')?.addEventListener('toggle', async event => {
     if (!event.target.open) return;
@@ -292,4 +315,12 @@ if (root) {
       fit(baselineViewer);
     } catch (error) { announce(error.message, true); }
   });
-}
+};
+
+const initAllBpmEditors = (scope = document) => {
+  if (scope.matches?.('[data-bpm-editor]')) initBpmEditor(scope);
+  scope.querySelectorAll?.('[data-bpm-editor]').forEach(initBpmEditor);
+};
+
+initAllBpmEditors();
+document.addEventListener('htmx:load', event => initAllBpmEditors(event.detail?.elt || document));
