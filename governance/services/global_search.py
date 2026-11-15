@@ -102,6 +102,23 @@ def _plans(user, query):
     return results
 
 
+def _planning_demands(user, query):
+    from governance.services.planning_access import visible_demands
+
+    demands = (
+        visible_demands(user)
+        .filter(Q(title__icontains=query) | Q(description__icontains=query))
+        .order_by("title", "pk")[:RESULTS_PER_TYPE]
+    )
+    return [
+        (
+            f"{demand.title} · {demand.get_state_display()}",
+            reverse("management:planning-value-detail", args=["needs", demand.pk]),
+        )
+        for demand in demands
+    ]
+
+
 def _contracts(user, query):
     from core.permissions import authorized_queryset
     from governance.models import Contract
@@ -277,12 +294,12 @@ def _grc_reports(user, query):
 
 
 def _scoped_catalog_search(user, query, model, fields, route):
-    from core.permissions import authorized_queryset
+    from core.permissions import scope_queryset
 
     condition = Q(pk__in=[])
     for field in fields:
         condition |= Q(**{f"{field}__icontains": query})
-    rows = _in_default_order(authorized_queryset(model.objects.filter(condition), user))[:RESULTS_PER_TYPE]
+    rows = _in_default_order(scope_queryset(model.objects.filter(condition), user))[:RESULTS_PER_TYPE]
     return [(str(row), reverse(route, args=[row.pk])) for row in rows]
 
 
@@ -338,6 +355,59 @@ def _releases(user, query):
     ]
 
 
+def _decisions(user, query):
+    from core.permissions import scope_queryset
+    from governance.models import GovernanceDecision
+
+    rows = scope_queryset(
+        GovernanceDecision.objects.filter(Q(reference__icontains=query) | Q(title__icontains=query)),
+        user,
+    )
+    return [
+        (
+            f"{row.reference} — {row.title}" if row.reference else row.title,
+            reverse("management:decision-detail", args=[row.pk]),
+        )
+        for row in _in_default_order(rows)[:RESULTS_PER_TYPE]
+    ]
+
+
+def _guiding_documents(user, query):
+    from governance.models import GuidingDocument
+    from governance.services.scoped_records import scoped_governance_records
+
+    rows = scoped_governance_records(
+        GuidingDocument.objects.select_related("current_revision").filter(
+            Q(code__icontains=query) | Q(current_revision__title__icontains=query)
+        ),
+        user,
+    )
+    return [
+        (str(row), reverse("management:guiding-document-detail", args=[row.pk]))
+        for row in _in_default_order(rows)[:RESULTS_PER_TYPE]
+    ]
+
+
+def _products(user, query):
+    from governance.models import Product
+
+    return _scoped_catalog_search(user, query, Product, ("name",), "management:product-detail")
+
+
+def _applications(user, query):
+    from governance.models import Application
+
+    return _scoped_catalog_search(user, query, Application, ("name",), "management:application-detail")
+
+
+def _configuration_items(user, query):
+    from governance.models import ConfigurationItem
+
+    return _scoped_catalog_search(
+        user, query, ConfigurationItem, ("name",), "management:configuration-item-detail"
+    )
+
+
 def _risk_policies(user, query):
     from governance.models import RiskPolicy
 
@@ -380,11 +450,32 @@ PROVIDERS = (
     SearchProvider(
         "releases", gettext_lazy("Releases"), "releases", ("management", "release-list"), _releases
     ),
+    SearchProvider(
+        "decisions",
+        gettext_lazy("Decisions and supervision"),
+        "decisions",
+        ("management", "decision-list"),
+        _decisions,
+    ),
+    SearchProvider(
+        "guiding-documents",
+        gettext_lazy("Guiding documents"),
+        "guiding_documents",
+        ("management", "guiding-document-list"),
+        _guiding_documents,
+    ),
     SearchProvider("tasks", gettext_lazy("Tasks"), "tasks", ("management", "task-list"), _tasks),
     SearchProvider(
         "projects", gettext_lazy("Projects"), "projects", ("management", "project-list"), _projects
     ),
     SearchProvider("plans", gettext_lazy("IT planning"), "planning", ("management", "planning-list"), _plans),
+    SearchProvider(
+        "planning-demands",
+        gettext_lazy("Demands and value"),
+        "planning-value",
+        ("management", "planning-value-list"),
+        _planning_demands,
+    ),
     SearchProvider(
         "contracts", gettext_lazy("Contracts"), "contracts", ("management", "contract-list"), _contracts
     ),
@@ -401,6 +492,23 @@ PROVIDERS = (
     SearchProvider("risks", gettext_lazy("Risks"), "risks", ("management", "risk-list"), _risks),
     SearchProvider(
         "services", gettext_lazy("Services"), "services", ("management", "service-list"), _services
+    ),
+    SearchProvider(
+        "products", gettext_lazy("Products"), "products", ("management", "product-list"), _products
+    ),
+    SearchProvider(
+        "applications",
+        gettext_lazy("Applications"),
+        "applications",
+        ("management", "application-list"),
+        _applications,
+    ),
+    SearchProvider(
+        "configuration-items",
+        gettext_lazy("Configuration items"),
+        "configuration-items",
+        ("management", "configuration-item-list"),
+        _configuration_items,
     ),
     SearchProvider(
         "findings",
@@ -476,7 +584,17 @@ def _search_records(request, query: str) -> list[dict]:
         if not availability.allows(html_requirements(*provider.list_route)):
             continue
         # Each record shows the icon of the menu entry that lists it.
-        item = ITEMS.get(provider.read_key)
+        icon_key = {
+            "planning-value": "planning",
+            "planning-objectives": "planning",
+            "risk-catalogs": "risks",
+            "risk-program": "risks",
+            "risk-reports": "risks",
+            "risk-policies": "risks",
+            "contract-reviews": "contracts",
+            "publication-sources": "publications",
+        }.get(provider.read_key, provider.read_key)
+        item = ITEMS.get(icon_key)
         icon = (item.icon or SECTION_ICONS.get(item.section, "")) if item else ""
         for label, url, *mirror in provider.search(request.user, query):
             # Mirror tasks rank after the records they track, so the source comes first.

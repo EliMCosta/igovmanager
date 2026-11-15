@@ -262,7 +262,7 @@ class GovernanceRisk(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="risks",
-        verbose_name=gettext_lazy("Program"),
+        verbose_name=gettext_lazy("Sectoral IT risk matrix"),
     )
     institutional_id = models.CharField(
         max_length=40,
@@ -270,10 +270,29 @@ class GovernanceRisk(TimeStampedUUIDModel):
         null=True,
         blank=True,
         editable=False,
-        verbose_name=gettext_lazy("Organizational ID"),
+        verbose_name=gettext_lazy("Sectoral matrix ID"),
     )
     institutionalized_at = models.DateTimeField(
-        null=True, blank=True, editable=False, verbose_name=gettext_lazy("Institutionalized at")
+        null=True, blank=True, editable=False, verbose_name=gettext_lazy("Entered sectoral matrix at")
+    )
+    enterprise_matrix = models.BooleanField(
+        default=False,
+        verbose_name=gettext_lazy("Enterprise risk matrix (COSO ERM)"),
+    )
+    enterprise_marked_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name=gettext_lazy("Marked for enterprise matrix at"),
+    )
+    enterprise_marked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="marked_enterprise_risks",
+        verbose_name=gettext_lazy("Marked for enterprise matrix by"),
     )
     risk_factors = models.TextField(gettext_lazy("Risk factors"), blank=True)
     observations = models.TextField(gettext_lazy("Observation"), blank=True)

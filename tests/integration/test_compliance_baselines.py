@@ -36,6 +36,7 @@ from compliance.services.catalog import (
 )
 from compliance.services.evidence import create_evidence
 from compliance.services.programs import (
+    _snapshot_hash,
     activate_baseline,
     apply_baseline_defaults,
     archive_program,
@@ -56,7 +57,7 @@ from tests.support.client import refused_post
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 from tests.support.compliance import configured_baseline as configured_baseline
 from tests.support.compliance import synthetic_scf_csv as synthetic_scf_csv
-from tests.support.frontend import Elements
+from tests.support.frontend import Elements, has_control
 from tests.support.legacy_scf import confirm_catalog_import, create_catalog_import, stage_catalog_import
 from tests.support.paths import ARTIFACTS, REPO_ROOT
 from tests.support.planning_helpers import plan_execution as plan_execution
@@ -302,6 +303,131 @@ def test_baseline_activation_validates_configuration_and_becomes_immutable(catal
         item.delete()
     with pytest.raises(ValidationError, match="immutable"):
         obligation.controls.clear()
+
+
+@pytest.mark.django_db
+def test_preparation_guides_the_first_blocker_until_activation(client, catalog_factory, user_factory):
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="GUIDED", name="Guided preparation")
+    baseline, _ = create_next_baseline(program, release, manager)
+    detail = reverse("compliance:baseline-detail", args=[baseline.pk])
+    program_url = reverse("compliance:program-detail", args=[program.pk])
+    client.force_login(manager)
+    step = client.get(detail).context["preparation_step"]
+    assert step["url"] == detail + "#baseline-direct"
+    assert "planning" in step["after"].lower()
+
+    BaselineDirectControl.objects.create(
+        baseline=baseline, control=control, rationale="Selected for this cycle"
+    )
+    rebuild_baseline_controls(baseline)
+    assert client.get(detail).context["preparation_step"]["label"] == "Responsible parties"
+    apply_baseline_defaults(
+        baseline, manager, owner=manager, target_maturity=3, execution_mode="LOCAL", cadence="ANNUAL"
+    )
+
+    page = client.get(detail)
+    assert page.context["preparation_step"]["responsible"] == "Planning manager"
+    assert page.context["preparation_step"]["url"]
+    assert (
+        page.context["preparation_step"]["after"]
+        == "Resolving this item makes the revision ready to activate."
+    )
+    assert not page.context["baseline_ready"]
+    plan_execution(baseline=baseline)
+    page = client.get(detail)
+    assert page.context["preparation_step"]["label"] == "Ready to activate"
+    assert page.context["baseline_ready"]
+    activate_baseline(baseline, manager)
+    page = client.get(program_url)
+    assert [action["code"] for action in page.context["journey"]["actions"]].count("assess") == 1
+    assert has_control(page.text, "New campaign", tag="a")
+    assert not has_control(page.text, "Assess now", tag="a")
+
+
+@pytest.mark.django_db
+def test_control_configuration_reopens_with_saved_default_reviewer(
+    client, catalog_factory, user_factory, unit, other_unit
+):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER, unit=unit)
+    replacement = user_factory(role=Role.COMPLIANCE_MANAGER, unit=unit)
+    outsider = user_factory(role=Role.COMPLIANCE_MANAGER, unit=other_unit)
+    release, control, _ = catalog_factory()
+    program = ComplianceProgram.objects.create(code="REVIEWER", name="Reviewer assignment", unit=unit)
+    _, item = configured_baseline(program, release, control, manager)
+    url = reverse("compliance:program-control-edit", args=[item.pk])
+    client.force_login(manager)
+    data = {
+        "owner": manager.pk,
+        "target_maturity": item.target_maturity,
+        "cadence": item.cadence,
+        "execution_mode": item.execution_mode,
+        "default_reviewer": reviewer.pk,
+    }
+
+    assert client.post(url, data).status_code == 302
+    item.refresh_from_db()
+    assert item.default_reviewer_id == reviewer.pk
+
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response.context["form"]["default_reviewer"].value() == reviewer.pk
+    assert set(response.context["form"].fields["default_reviewer"].queryset) == {reviewer, replacement}
+    assert client.post(url, data).status_code == 302
+
+    reviewer.is_active = False
+    reviewer.save(update_fields=["is_active"])
+    response = client.get(url)
+    assert response.status_code == 200
+    field = response.context["form"]["default_reviewer"]
+    assert field.value() == reviewer.pk
+    assert set(field.field.queryset) == {reviewer, replacement}
+
+    for invalid in (reviewer, outsider):
+        response = client.post(url, {**data, "default_reviewer": invalid.pk})
+        assert response.status_code == 200
+        assert "default_reviewer" in response.context["form"].errors
+        item.refresh_from_db()
+        assert item.default_reviewer_id == reviewer.pk
+
+    assert client.post(url, {**data, "default_reviewer": replacement.pk}).status_code == 302
+    item.refresh_from_db()
+    assert item.default_reviewer_id == replacement.pk
+    assert client.get(url).context["form"]["default_reviewer"].value() == replacement.pk
+
+    assert client.post(url, {**data, "default_reviewer": ""}).status_code == 302
+    item.refresh_from_db()
+    assert item.default_reviewer_id is None
+
+
+@pytest.mark.django_db
+def test_next_baseline_clears_ineligible_owner_and_reviewer(catalog_factory, user_factory):
+    release, control, _ = catalog_factory()
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="ASSIGNEES", name="Assignee turnover")
+    baseline, item = configured_baseline(program, release, control, owner)
+    original_hash = _snapshot_hash([item])
+    item.default_reviewer = reviewer
+    item.save()
+    plan_execution(baseline=baseline)
+    activated = activate_baseline(baseline, manager)
+    assert activated.snapshot_hash != original_hash
+    item.default_reviewer = None
+    assert _snapshot_hash([item]) == original_hash
+
+    for person in (owner, reviewer):
+        person.is_active = False
+        person.save(update_fields=["is_active"])
+    draft, warnings = create_next_baseline(program, release, manager)
+    copied = draft.controls.get()
+    assert copied.owner_id is None
+    assert copied.default_reviewer_id is None
+    assert any("Responsible for" in warning for warning in warnings)
+    assert any("Default assurance reviewer for" in warning for warning in warnings)
 
 
 @pytest.mark.django_db
@@ -853,7 +979,7 @@ def test_program_form_and_page_offer_only_what_the_revision_rules_accept(
     client.force_login(manager)
     page = client.get(reverse("compliance:program-detail", args=[active.pk])).text
     assert reverse("compliance:baseline-create", args=[active.pk]) not in page
-    assert "Open the draft revision" in page
+    assert "Continue preparation" in page
 
 
 @pytest.mark.postgres

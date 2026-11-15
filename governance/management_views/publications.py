@@ -447,7 +447,7 @@ def publication_source_list(request: HttpRequest) -> HttpResponse:
             "query": query,
             "selected_type": selected_type,
             "selected_unit": selected_unit,
-            "type_choices": PublicationResource.choices,
+            "type_choices": [c for c in PublicationResource.choices if c[0] != PublicationResource.INDICATOR],
             "unit_options": ordered_units,
         },
     )
@@ -506,11 +506,7 @@ def publication_plan_preview_download(request: HttpRequest, pk) -> HttpResponse:
     if can_export_draft:
         payload = publication.draft_payload
     elif can_export_published:
-        snapshot = (
-            publication.snapshots.filter(withdrawn_at__isnull=True)
-            .order_by("-revision")
-            .first()
-        )
+        snapshot = publication.snapshots.filter(withdrawn_at__isnull=True).order_by("-revision").first()
         if snapshot is None:
             raise PermissionDenied
         payload = snapshot.payload

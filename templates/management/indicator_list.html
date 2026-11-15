@@ -39,7 +39,7 @@
           <th class="text-start">{{ row.label }}</th>
           {% for cell in row.cells %}
           <td>
-            {% module_link cell.url hide %}<a class="ui-button ui-button-small {% if cell.count %}ui-button-secondary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ cell.url }}{% endscope_link %}" aria-label="{% blocktranslate with value0=row.label value1=cell.label count value2=cell.count %}{{ value0 }}, {{ value1 }}: {{ value2 }} indicator{% plural %}{{ value0 }}, {{ value1 }}: {{ value2 }} indicators{% endblocktranslate %}">{{ cell.count }}</a>{% endmodule_link %}
+            {% module_link cell.url hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ cell.url }}{% endscope_link %}" aria-label="{% blocktranslate with value0=row.label value1=cell.label count value2=cell.count %}{{ value0 }}, {{ value1 }}: {{ value2 }} indicator{% plural %}{{ value0 }}, {{ value1 }}: {{ value2 }} indicators{% endblocktranslate %}">{{ cell.count }}</a>{% endmodule_link %}
           </td>
           {% endfor %}
         </tr>
@@ -67,14 +67,14 @@
       {% for item in page %}
       <tr>
         <td data-label="{% translate "Code" %}">{{ item.code|record_code }}</td>
-        <td>
+        <td data-label="{% translate "Indicator" %}">
           {% module_link "management:indicator-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.name }}</a>{% endmodule_link %}{% if not item.active %}<span class="ui-badge ui-tone-secondary ms-1">{% translate "Inactive" %}</span>{% endif %}
         </td>
         <td data-label="{% translate "Classification" %}">
           <span><span class="ui-badge ui-tone-primary">{{ item.get_management_level_display }}</span> <span class="ui-badge ui-tone-light">{{ item.get_nature_display }}</span></span>
         </td>
         <td data-label="{% translate "Scope" %}">
-          <span>{% if item.service %}{{ item.service.name }}{% elif item.process %}{{ item.process.code|record_code }}{% elif item.contract %}{{ item.contract.display_number|record_code }}{% elif item.institutional_objective %}{{ item.institutional_objective.code|record_code }}{% else %}{{ item.objective.code|record_code }}{% endif %}<small class="block">{% record_coverage item %}</small></span>
+          <span>{% if item.service %}{{ item.service.name }}{% elif item.product %}{{ item.product.name }}{% elif item.application %}{{ item.application.name }}{% elif item.configuration_item %}{{ item.configuration_item.name }}{% elif item.process %}{{ item.process.code|record_code }}{% elif item.contract %}{{ item.contract.display_number|record_code }}{% elif item.institutional_objective %}{{ item.institutional_objective.code|record_code }}{% elif item.objective %}{{ item.objective.code|record_code }}{% endif %}<small class="block">{% record_coverage item %}</small></span>
         </td>
         <td data-label="{% translate "Operational target" %}"><span>{{ item.target_value|localized_number }} {{ item.unit_of_measure.display_label }}<small class="block">{{ item.get_direction_display }}</small></span>
         </td>

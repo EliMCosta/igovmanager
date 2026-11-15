@@ -35,6 +35,7 @@ from core.permissions import (
 )
 from core.review import notify, record_transition
 from core.unit_scope import active_unit_scope, partition_query, remember_collection
+from governance.acquisition_models import AcquisitionConsumption
 from governance.models import (
     CONTRACT_EXPIRED_STATUS,
     Contract,
@@ -68,6 +69,7 @@ from governance.models import (
     net_financial_amount,
     successor_action_ids,
 )
+from governance.models.contracts import InstrumentType, instruments_in_value_order
 from governance.services import planning_tactical
 from governance.services.attention import RECENT_EXPIRY_DAYS, _with_contract_renewal_state
 from work.project_services import lock_graph
@@ -138,12 +140,80 @@ def financial_warnings(committed, settled, paid, balance) -> list[str]:
     return warnings
 
 
+def addendum_variation_warning(contract: Contract) -> str | None:
+    """Warn when cumulative contractual addenda exceed 25% of the initial contract value (Law 14.133/2021, art. 125)."""
+    ordered = list(instruments_in_value_order(contract.instruments.all()))
+    original = next(
+        (
+            item
+            for item in ordered
+            if item.instrument_type == InstrumentType.ORIGINAL and item.value is not None
+        ),
+        None,
+    )
+    if original is None or not original.value or original.value <= 0:
+        return None
+    baseline = original.value
+    contract_start = original.start_date
+    current_end = original.end_date
+    increase_ratio = Decimal("0")
+    reduction_ratio = Decimal("0")
+    previous = None
+    for item in ordered:
+        if item.value is not None and previous is not None and previous > 0:
+            if item.instrument_type == InstrumentType.APOSTILLE:
+                baseline = baseline * item.value / previous
+            elif item.instrument_type == InstrumentType.ADDENDUM:
+                delta = item.value - previous
+                if (
+                    delta > 0
+                    and contract_start
+                    and current_end
+                    and item.end_date
+                    and item.end_date > current_end
+                    and (current_end - contract_start).days > 0
+                ):
+                    prev_days = Decimal((current_end - contract_start).days)
+                    ext_days = Decimal((item.end_date - current_end).days)
+                    years_prev = current_end.year - contract_start.year
+                    years_ext = item.end_date.year - current_end.year
+                    if (
+                        years_prev > 0
+                        and years_ext > 0
+                        and (contract_start.month, contract_start.day) == (current_end.month, current_end.day)
+                        and (current_end.month, current_end.day) == (item.end_date.month, item.end_date.day)
+                    ):
+                        renewal_allowance = previous * Decimal(years_ext) / Decimal(years_prev)
+                    else:
+                        renewal_allowance = previous * ext_days / prev_days
+                    applied_renewal = min(delta, renewal_allowance)
+                    baseline += baseline * applied_renewal / previous
+                    delta -= applied_renewal
+                if baseline > 0:
+                    if delta > 0:
+                        increase_ratio += delta / baseline
+                    elif delta < 0:
+                        reduction_ratio += -delta / baseline
+        if item.instrument_type != InstrumentType.APOSTILLE and item.end_date:
+            current_end = max(current_end, item.end_date) if current_end else item.end_date
+        if item.value is not None:
+            previous = item.value
+    if increase_ratio > Decimal("0.25") or reduction_ratio > Decimal("0.25"):
+        return gettext(
+            "Cumulative contract addenda exceed 25% of the initial contract value "
+            "(Law 14.133/2021, art. 125; verify legal exception such as 50% for reform)."
+        )
+    return None
+
+
 # Every designated role hears about the renewal: whoever has the renewal task also gets the term alerts and
 # the renewal flow's notices (docs/workflows/governance.md).
 RENEWAL_RECIPIENT_ROLES = (
     ContractAssignmentRole.MANAGER,
     ContractAssignmentRole.INSPECTOR,
     ContractAssignmentRole.ADMINISTRATIVE_INSPECTOR,
+    ContractAssignmentRole.REQUESTER_INSPECTOR,
+    ContractAssignmentRole.SECTORAL_INSPECTOR,
     ContractAssignmentRole.SUBSTITUTE_INSPECTOR,
 )
 
@@ -671,6 +741,23 @@ def close_contract_warnings(contract: Contract) -> list[Issue]:
                     value0=format_money(unpaid)
                 ),
                 url=f"{detail}#contract-financial",
+            )
+        )
+    pending_receipts = AcquisitionConsumption.objects.filter(
+        item__contract=contract,
+        reversal_of__isnull=True,
+        reversal__isnull=True,
+        acceptance__isnull=True,
+    ).count()
+    if pending_receipts:
+        warnings.append(
+            Issue(
+                ngettext(
+                    "There is {value0} provisional receipt awaiting definitive acceptance.",
+                    "There are {value0} provisional receipts awaiting definitive acceptance.",
+                    pending_receipts,
+                ).format(value0=pending_receipts),
+                url=f"{reverse('management:acquisition-items')}?contract={contract.pk}",
             )
         )
     return warnings

@@ -34,7 +34,7 @@
 </div>
 <hr>
   <div data-assessment-edit-group="tests"><h2 class="text-base" id="assessment-tests" data-assessment-section tabindex="-1">{% translate "Test results" %}</h2>
-  <p>{% translate "Compare the observed and expected results for each test you run. Record a reason for each planned test you skip. Link a risk if any test fails." %}</p>
+  <p>{% translate "Compare the observed and expected results for each test you run. Record a reason for each planned test you skip." %}</p>
 {{ formset.management_form }}{% if formset.non_form_errors %}
 <div data-error-message class="ui-alert ui-alert-danger" role="alert">{{ formset.non_form_errors }}</div>
 {% endif %}
@@ -94,11 +94,30 @@
 {% if "governance.strategy.create" in capabilities %}
 <p>
   {% module_link "management:risk-create" %}<a href="{% scope_link %}{% url 'management:risk-create' %}?assessment={{ assessment.pk }}{% endscope_link %}">{% translate "Create linked risk" %}</a>{% endmodule_link %} {% translate "· Opens the risk form pre-filled from this control. Saving links the risk here and brings you back automatically." %}</p>
-{% else %}
-<p>{% translate "For new risks, request registration from the risk manager and select them here." %}</p>
 {% endif %}
+<details class="mt-3" id="assessment-risk-triage"{% if form.risk_triage_due_date.value or form.risk_triage_reason.value or form.risk_triage_due_date.errors %} open{% endif %}>
+  <summary>{% translate "Request risk triage" %}</summary>
+  <p>{% translate "Use this when you cannot identify or link a risk before review. If the assessment is approved, findings coordination receives the triage task with the deadline below." %}</p>
+  <div class="form-fields-grid">
+    {% include "management/_form_field.html" with field=form.risk_triage_reason %}
+    {% include "management/_form_field.html" with field=form.risk_triage_due_date %}
+  </div>
+</details>
 </div>
 <hr>
+{% if retest_form %}
+<section data-assessment-edit-group="retest" aria-labelledby="assessment-retest">
+  <h2 class="text-base" id="assessment-retest" data-assessment-section tabindex="-1">{% translate "Finding retest" %}</h2>
+  {% with finding=retest_form.instance.finding %}
+  <p>{% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{{ finding.display_title }}</a>{% endmodule_link %}</p>
+  <div class="detail-prose">{{ finding.description|linebreaksbr }}</div>
+  {% if finding.recommendation %}<p><strong>{% translate "Audit recommendation" %}</strong> · {{ finding.recommendation }}</p>{% endif %}
+  {% endwith %}
+  <p>{% translate "Test the deficiency described here after the correction and the completion of its actions. A new attachment below is used for the retest if you leave the evidence selection empty." %}</p>
+  {% include "management/_form_fields.html" with form=retest_form %}
+</section>
+<hr>
+{% endif %}
 <div data-assessment-edit-group="evidence"><h2 class="text-base" id="assessment-evidence" data-assessment-section data-focus-on-arrival tabindex="-1">{% translate "Evidence" %}</h2>
 {% for item in assessment.evidence.all %}
 <p>

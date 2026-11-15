@@ -25,7 +25,7 @@ from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 
-from core.api import QueryFilter
+from core.api import ProtectedDeletionConflict, QueryFilter
 from core.models import (
     AccessRole,
     AssignmentSource,
@@ -298,6 +298,7 @@ from governance.services.oversight import (
     return_contract_review,
     return_measurement,
     return_supplier_evaluation,
+    start_decision,
     submit_continuity_plan,
     submit_contract_review,
     submit_measurement,
@@ -416,6 +417,7 @@ ACTION_PERMISSION_NAMES = {
     "return_item": "review",
     "prepare": "create",
     "add_mitigation": "create",
+    "enterprise_matrix": "update",
     "submit": "update",
     "retire": "update",
     "lifecycle": "update",
@@ -545,6 +547,18 @@ class SupplierActionCompletionInputSerializer(serializers.Serializer):
     responsible = serializers.IntegerField(min_value=1)
     notes = serializers.CharField(trim_whitespace=True)
     evidence_url = serializers.URLField()
+
+
+class GovernanceDecisionStartInputSerializer(serializers.Serializer):
+    status_note = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, default="", trim_whitespace=False
+    )
+
+
+class GovernanceDecisionImplementInputSerializer(serializers.Serializer):
+    evidence_url = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, default="", trim_whitespace=False
+    )
 
 
 class PlanningRecorderInputSerializer(serializers.Serializer):
@@ -997,23 +1011,21 @@ def _readable_processes(queryset, user, field):
 class ProcessInstanceViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = ProcessInstance.objects.all()  # narrowed in get_queryset
     serializer_class = ProcessInstanceSerializer
-    permission_classes = [RolePermission]
-    write_roles = (CapabilityCode.PROCESSES_MANAGE,)
+    permission_classes = [permissions.IsAuthenticated]
     # Whoever reads the instance reaches the action; the engine decides who may operate it.
-    action_permission_names = {
-        "cancel": "read",
-        "correct": "read",
-        "suspend": "read",
-        "resume": "read",
-        "responsibility": "read",
-    }
 
     def get_serializer_class(self):
         return ProcessInstanceDetailSerializer if self.action == "retrieve" else ProcessInstanceSerializer
 
     def get_queryset(self):
+        from work.permissions import project_queryset_for_user
+
+        readable = _readable_processes(ProcessInstance.objects.all(), self.request.user, "process__unit_id")
         queryset = listed(
-            _readable_processes(ProcessInstance.objects.all(), self.request.user, "process__unit_id")
+            ProcessInstance.objects.filter(
+                Q(pk__in=readable.values("pk"))
+                | Q(project__in=project_queryset_for_user(self.request.user, detail=True))
+            )
         )
         params = self.request.query_params
         if params.get("process"):
@@ -1142,7 +1154,12 @@ class SupplierViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         self._check_global_write()
-        instance.delete()
+        try:
+            instance.delete()
+        except ProtectedError as exc:
+            raise ProtectedDeletionConflict(
+                gettext("This supplier has linked records and cannot be deleted.")
+            ) from exc
 
 
 class ContractViewSet(ScopedModelViewSet):
@@ -1523,7 +1540,12 @@ class GovernanceDecisionViewSet(ScopedModelViewSet):
     queryset = GovernanceDecision.objects.select_related("unit", "owner", "decision_body", "objective")
     serializer_class = GovernanceDecisionSerializer
     write_roles = (CapabilityCode.GOVERNANCE_MANAGE,)
-    action_permission_names = {"implement": "update", "cancel": "update"}
+    action_permission_names = {"start": "update", "implement": "update", "cancel": "update"}
+
+    def update(self, request, *args, **kwargs):
+        if self.get_object().status in {DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED}:
+            raise PermissionDenied(gettext("Implemented or cancelled decisions are closed records."))
+        return super().update(request, *args, **kwargs)
 
     def perform_update(self, serializer):
         if serializer.instance.status in {DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED}:
@@ -1535,10 +1557,23 @@ class GovernanceDecisionViewSet(ScopedModelViewSet):
             raise PermissionDenied(gettext("Only pending decisions can be deleted."))
         instance.delete()
 
+    @extend_schema(request=GovernanceDecisionStartInputSerializer, responses=GovernanceDecisionSerializer)
+    @decorators.action(detail=True, methods=["post"])
+    def start(self, request, pk=None):
+        payload = GovernanceDecisionStartInputSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        decision = start_decision(
+            self.get_object(), request.user, status_note=payload.validated_data.get("status_note") or ""
+        )
+        return response.Response(self.get_serializer(decision).data)
+
+    @extend_schema(request=GovernanceDecisionImplementInputSerializer, responses=GovernanceDecisionSerializer)
     @decorators.action(detail=True, methods=["post"])
     def implement(self, request, pk=None):
+        payload = GovernanceDecisionImplementInputSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
         decision = implement_decision(
-            self.get_object(), request.user, evidence_url=request.data.get("evidence_url", "")
+            self.get_object(), request.user, evidence_url=payload.validated_data.get("evidence_url") or ""
         )
         return response.Response(self.get_serializer(decision).data)
 
@@ -1566,6 +1601,7 @@ def _scoped_guiding_document_queryset(queryset, user):
 class GovernanceBodyViewSet(ScopedModelViewSet):
     queryset = GovernanceBody.objects.select_related("unit", "chair").prefetch_related("members")
     serializer_class = GovernanceBodySerializer
+    read_roles = GOVERNANCE_READ_CAPABILITIES
     write_roles = (CapabilityCode.GOVERNANCE_MANAGE,)
 
     def get_queryset(self):
@@ -1777,9 +1813,9 @@ class PlanningNeedCampaignViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return self.queryset.filter(
-            foundation__cycle__in=scoped_planning_cycles(self.request.user)
-        ).order_by("-created_at", "pk")
+        return self.queryset.filter(foundation__cycle__in=scoped_planning_cycles(self.request.user)).order_by(
+            "-created_at", "pk"
+        )
 
     def perform_create(self, serializer):
         foundation = serializer.validated_data["foundation"]
@@ -2840,6 +2876,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
 class GuidingDocumentViewSet(ScopedModelViewSet):
     queryset = GuidingDocument.objects.select_related("unit", "owner", "current_revision")
     serializer_class = GuidingDocumentSerializer
+    read_roles = GOVERNANCE_READ_CAPABILITIES
     write_roles = (CapabilityCode.GUIDING_DOCUMENTS_MANAGE,)
 
     def get_queryset(self):
@@ -2870,10 +2907,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
     serializer_class = GuidingDocumentRevisionSerializer
     permission_classes = [RolePermission]
     write_roles = (CapabilityCode.GUIDING_DOCUMENTS_MANAGE,)
-    read_roles = (
-        CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
-        CapabilityCode.GUIDING_DOCUMENTS_REVIEW,
-    )
+    read_roles = GOVERNANCE_READ_CAPABILITIES
     action_write_roles = {
         "approve": (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
         "return_item": (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
@@ -3213,6 +3247,11 @@ class RiskPolicyViewSet(viewsets.ModelViewSet):
         return response.Response(self.get_serializer(policy).data)
 
 
+class EnterpriseRiskMatrixInputSerializer(serializers.Serializer):
+    include = serializers.BooleanField()
+    reason = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+
+
 class GovernanceRiskViewSet(ScopedModelViewSet):
     queryset = GovernanceRisk.objects.select_related("unit", "owner", "category").prefetch_related(
         "services",
@@ -3237,15 +3276,42 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
 
     @decorators.action(detail=True, methods=["post"], url_path="add-mitigation")
     def add_mitigation(self, request, pk=None):
-        from governance.grc_forms import TreatmentTaskForm
-        from governance.services.institutional_risks import add_treatment_task
+        from governance.grc_forms import SharedTreatmentActionForm, TreatmentTaskForm
+        from governance.services.institutional_risks import add_treatment_task, link_finding_treatment
 
         risk = self.get_object()
+        if "finding_action" in request.data:
+            form = SharedTreatmentActionForm(request.data, risk=risk, actor=request.user)
+            if not form.is_valid():
+                raise serializers.ValidationError(form.errors)
+            link = link_finding_treatment(risk, request.user, **form.cleaned_data)
+            return response.Response(
+                {"id": str(link.pk), "finding_action": str(link.finding_action_id)}, status=201
+            )
         form = TreatmentTaskForm(request.data, risk=risk)
         if not form.is_valid():
             raise serializers.ValidationError(form.errors)
         task = add_treatment_task(risk, request.user, **form.cleaned_data)
         return response.Response({"task": str(task.pk)}, status=201)
+
+    @extend_schema(request=EnterpriseRiskMatrixInputSerializer)
+    @decorators.action(detail=True, methods=["post"], url_path="enterprise-matrix")
+    def enterprise_matrix(self, request, pk=None):
+        from governance.services.institutional_risks import set_enterprise_matrix
+
+        risk = self.get_object()
+        decision = EnterpriseRiskMatrixInputSerializer(data=request.data)
+        decision.is_valid(raise_exception=True)
+        item = set_enterprise_matrix(risk, request.user, **decision.validated_data)
+        return response.Response(
+            {
+                "risk": str(item.pk),
+                "program": str(item.program_id) if item.program_id else None,
+                "institutional_id": item.institutional_id,
+                "enterprise_matrix": item.enterprise_matrix,
+                "enterprise_marked_at": item.enterprise_marked_at,
+            }
+        )
 
     def _check_relations(self, serializer):
         role_scope = self.write_roles
@@ -3368,9 +3434,20 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
 class PerformanceIndicatorViewSet(ScopedModelViewSet):
     http_method_names = ["get", "post", "put", "patch", "head", "options"]  # retire instead of delete
     queryset = PerformanceIndicator.objects.select_related(
-        "unit", "owner", "service", "process", "contract", "objective", "unit_of_measure"
+        "unit",
+        "owner",
+        "service",
+        "product",
+        "application",
+        "configuration_item",
+        "process",
+        "contract",
+        "objective",
+        "institutional_objective",
+        "unit_of_measure",
     )
     serializer_class = PerformanceIndicatorSerializer
+    read_roles = (CapabilityCode.INDICATORS_MANAGE, CapabilityCode.INDICATORS_REVIEW)
     write_roles = (CapabilityCode.INDICATORS_MANAGE,)
 
     def perform_update(self, serializer):
@@ -3383,6 +3460,7 @@ class PerformanceIndicatorViewSet(ScopedModelViewSet):
             "process",
             "contract",
             "objective",
+            "institutional_objective",
             "direction",
             "target_value",
             "warning_value",
@@ -3413,6 +3491,7 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
     )
     serializer_class = IndicatorMeasurementSerializer
     permission_classes = [RolePermission]
+    read_roles = PerformanceIndicatorViewSet.read_roles
     write_roles = PerformanceIndicatorViewSet.write_roles
     action_write_roles = {
         "return_item": (CapabilityCode.INDICATORS_REVIEW,),
@@ -3423,7 +3502,7 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
         if self.request.method in permissions.SAFE_METHODS:
             roles = tuple(
                 candidate
-                for role in self.write_roles
+                for role in self.read_roles
                 for candidate in action_capability_candidates(role, "read")
             )
         else:
@@ -3581,6 +3660,7 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
         "decision_by",
     ).prefetch_related("target_nodes")
     serializer_class = ChangeAssessmentSerializer
+    read_roles = (CapabilityCode.CHANGES_MANAGE, CapabilityCode.CHANGES_REVIEW)
     write_roles = (CapabilityCode.CHANGES_MANAGE,)
     action_write_roles = {
         "return_item": (CapabilityCode.CHANGES_REVIEW,),
@@ -3721,9 +3801,19 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
 class ContinuityPlanViewSet(ScopedModelViewSet):
     admin_actions = {"reassign"}
     queryset = ContinuityPlan.objects.select_related(
-        "unit", "service", "process", "owner", "strategy", "reviewer", "approved_by"
+        "unit",
+        "service",
+        "product",
+        "application",
+        "configuration_item",
+        "process",
+        "owner",
+        "strategy",
+        "reviewer",
+        "approved_by",
     )
     serializer_class = ContinuityPlanSerializer
+    read_roles = (CapabilityCode.CONTINUITY_MANAGE, CapabilityCode.CONTINUITY_REVIEW)
     write_roles = (CapabilityCode.CONTINUITY_MANAGE,)
     action_write_roles = {
         "return_item": (CapabilityCode.CONTINUITY_REVIEW,),
@@ -3828,17 +3918,25 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
 class ContinuityExerciseViewSet(viewsets.ModelViewSet):
     action_permission_names = {"cancel": "update"}
     queryset = ContinuityExercise.objects.select_related(
-        "plan", "plan__service", "plan__process", "exercise_type", "led_by"
+        "plan",
+        "plan__service",
+        "plan__product",
+        "plan__application",
+        "plan__configuration_item",
+        "plan__process",
+        "exercise_type",
+        "led_by",
     )
     serializer_class = ContinuityExerciseSerializer
     permission_classes = [RolePermission]
+    read_roles = ContinuityPlanViewSet.read_roles
     write_roles = ContinuityPlanViewSet.write_roles
 
     def get_queryset(self):
         if self.request.method in permissions.SAFE_METHODS:
             roles = tuple(
                 candidate
-                for role in self.write_roles
+                for role in self.read_roles
                 for candidate in action_capability_candidates(role, "read")
             )
         else:
@@ -3913,6 +4011,10 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
         "unit", "supplier", "evaluator", "reviewer", "approved_by"
     )
     serializer_class = SupplierEvaluationSerializer
+    read_roles = (
+        CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
+        CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,
+    )
     write_roles = (CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,)
     action_write_roles = {
         "return_item": (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,),

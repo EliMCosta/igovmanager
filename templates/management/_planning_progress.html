@@ -9,7 +9,7 @@
     <h3 class="text-sm">{% if pending.owner.pk == request.user.pk %}{% translate "Start here" %}{% else %}{% translate "Next pending item" %}{% endif %}</h3>
     <p>{{ pending.message }}</p>
     <p class="text-sm">{% translate "Responsible:" %} {{ pending.owner.get_full_name|default:pending.owner }}</p>
-    {% module_link pending.url %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ pending.url }}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open pending item") %}</a>{% endmodule_link %}
+    {% module_link pending.url %}<a class="ui-button {% if compact %}ui-button-secondary{% else %}ui-button-primary{% endif %}" href="{% scope_link %}{{ pending.url }}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open pending item") %}</a>{% endmodule_link %}
   </div>
   {% endwith %}
   {% if overview_pending|length > 1 %}<details class="mt-4" id="planning-other-pending"><summary>{% translate "More pending items" %} ({{ overview_pending|length|add:'-1' }})</summary><ol start="2">{% for pending in overview_pending|slice:'1:' %}<li class="mb-2">{% module_link pending.url %}<a href="{% scope_link %}{{ pending.url }}{% endscope_link %}">{{ pending.message }}</a>{% endmodule_link %}<span class="block text-sm">{% translate "Responsible:" %} {{ pending.owner.get_full_name|default:pending.owner }}</span></li>{% endfor %}</ol></details>{% endif %}

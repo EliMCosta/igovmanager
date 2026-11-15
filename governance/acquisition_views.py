@@ -621,6 +621,58 @@ def _item_pending(request, item, who_acts, commands, allowed):
     return pending
 
 
+def _item_next_action(item, summary, actions, who_acts, pending):
+    if not item.contract_id:
+        return {
+            "action": _("Use planning bounds as reference until contracted or formalized"),
+            "responsible": "",
+            "step": 1,
+        }
+    managers = who_acts[0][1] if len(who_acts) == 3 else ()
+    receivers = who_acts[1][1] if len(who_acts) == 3 else ()
+    acceptors = who_acts[2][1] if len(who_acts) == 3 else ()
+
+    def _names(users):
+        return ", ".join(person_label(user) for user in users)
+
+    if any(issue.section == "receipt" for issue in pending):
+        can_formalize = any(path == "supply-terms" and not blocked for path, _label, blocked in actions)
+        return {
+            "action": _("Formalize supply conditions before recording receipts"),
+            "action_url": reverse("management:acquisition-execution-command", args=[item.pk, "supply-terms"])
+            if can_formalize
+            else None,
+            "action_label": _("Formalize / revise supply conditions") if can_formalize else "",
+            "responsible": _names(managers),
+            "can_act": can_formalize,
+            "step": 2,
+        }
+    pending_acceptance = Decimal(str(summary.get("pending_acceptance") or "0"))
+    if pending_acceptance > 0:
+        accept_issue = next((issue for issue in pending if issue.section != "receipt" and issue.url), None)
+        return {
+            "action": _("Record definitive acceptance of pending provisional receipts"),
+            "action_url": accept_issue.url if accept_issue else None,
+            "action_label": _("Record acceptance") if accept_issue else "",
+            "responsible": _names(acceptors),
+            "can_act": bool(accept_issue),
+            "step": 3,
+        }
+    receipt_action = next(
+        ((path, label) for path, label, blocked in actions if path == "consumptions" and not blocked), None
+    )
+    return {
+        "action": _("Record provisional receipts or operational events as deliveries occur"),
+        "action_url": reverse("management:acquisition-execution-command", args=[item.pk, "consumptions"])
+        if receipt_action
+        else None,
+        "action_label": receipt_action[1] if receipt_action else "",
+        "responsible": _names(receivers),
+        "can_act": bool(receipt_action),
+        "step": 3,
+    }
+
+
 @catalog_view
 def item_detail(request, pk):
     item = get_object_or_404(service.scoped_items(request.user), pk=pk)
@@ -685,6 +737,7 @@ def item_detail(request, pk):
         for name in QUALIFICATION_FIELDS
         if qualified and getattr(qualified, name) not in (None, "")
     ]
+    summary_data = execution.summary(item)
     return render(
         request,
         "management/acquisition_item_detail.html",
@@ -693,7 +746,7 @@ def item_detail(request, pk):
             "list_url": reverse("management:acquisition-items")
             + f"?{_kind(item)}={getattr(item, _kind(item) + '_id')}",
             "qualification": qualification,
-            "summary": execution.summary(item),
+            "summary": summary_data,
             "coverage": execution.coverage(request.user, item),
             "provenance": service.scoped_items(request.user).filter(
                 pk__in=[item.source_item_id, item.planned_item_id, item.predecessor_id]
@@ -713,6 +766,8 @@ def item_detail(request, pk):
             else None,
             "commands": actions,
             "pending": pending,
+            "next_action": _item_next_action(item, summary_data, actions, who_acts, pending),
+            "workflow_steps": (_("Plan"), _("Formalize supply"), _("Receive and accept")),
             "who_acts": who_acts,
             "can_reverse": "reverse" in allowed,
             "can_accept": "accept" in allowed,

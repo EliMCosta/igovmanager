@@ -161,5 +161,12 @@ def test_baseline_controls_table_turns_into_labelled_cards(grc_case, client):
     html = _page(client, grc_case[1], reverse("compliance:baseline-detail", args=[grc_case[2].pk]))
     assert 'operational-table operational-table--wide" id="baseline-controls"' in html
     assert _labelled(
-        html, "Control", "Class/origin", "Implementation/result", "RASCI", "Maturity", "Cadence", "Actions"
+        html,
+        "Control",
+        "Obligation",
+        "Implementation/result",
+        "Responsibilities",
+        "Maturity",
+        "Cadence",
+        "Actions",
     )

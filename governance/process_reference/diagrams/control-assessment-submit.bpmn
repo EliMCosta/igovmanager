@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Validate and submit assessment" processRef="Process_control-assessment-submit" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-assessment-submit" isExecutable="false">
-    <bpmn:documentation>Only the assigned executor submits. An applicable assessment needs documented examination, interview or completed tests, an overall result and maturity. Planned tests need a result or a reason to skip. Each captured SCF objective needs a justified result and supporting work when applicable. A justified not-applicable conclusion can cover the whole control. Conforming and partial results need current evidence. A failed test requires a linked risk and rules out a conforming conclusion. The reviewers are notified.</bpmn:documentation>
+    <bpmn:documentation>Only the assigned executor submits. An applicable assessment needs documented examination, interview or completed tests, an overall result and maturity. Planned tests need a result or a reason to skip. Each captured SCF objective needs a justified result and supporting work when applicable. A justified not-applicable conclusion can cover the whole control. Conforming and partial results need current evidence. For a failed test or partial/nonconforming result, link at least one risk or submit a risk triage request with a reason and deadline. A finding retest also requires the correction and test times, test notes, outcome and new evidence. The reviewers are notified.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="First-line executor">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_control_assessment_submit_1" name="Validate and submit assessment">
-      <bpmn:documentation>Only the assigned executor submits. An applicable assessment needs documented examination, interview or completed tests, an overall result and maturity. Planned tests need a result or a reason to skip. Each captured SCF objective needs a justified result and supporting work when applicable. A justified not-applicable conclusion can cover the whole control. Conforming and partial results need current evidence. A failed test requires a linked risk and rules out a conforming conclusion. The reviewers are notified.</bpmn:documentation>
+      <bpmn:documentation>Only the assigned executor submits. An applicable assessment needs documented examination, interview or completed tests, an overall result and maturity. Planned tests need a result or a reason to skip. Each captured SCF objective needs a justified result and supporting work when applicable. A justified not-applicable conclusion can cover the whole control. Conforming and partial results need current evidence. For a failed test or partial/nonconforming result, link at least one risk or submit a risk triage request with a reason and deadline. A finding retest also requires the correction and test times, test notes, outcome and new evidence. The reviewers are notified.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

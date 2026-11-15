@@ -825,8 +825,11 @@ def test_publication_source_picker_lists_only_eligible_scoped_sources_and_protec
     )
     assert prepare_url in body
     assert 'name="csrfmiddlewaretoken"' in body
-    for _value, label in PublicationResource.choices:
-        assert str(label) in body
+    for value, label in PublicationResource.choices:
+        if value == PublicationResource.INDICATOR:
+            assert str(label) not in body
+        else:
+            assert str(label) in body
 
     filtered = client.get(
         picker_url,

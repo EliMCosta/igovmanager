@@ -6,10 +6,10 @@
   <div data-scroll-region class="ui-table-scroll">
   <table class="ui-table">
     <tbody>
-      <tr><th scope="row">{% translate "Budget at completion (BAC)" %}</th><td>{{ ev.budget|money }}</td></tr>
-      <tr><th scope="row">{% translate "Planned value (PV)" %}</th><td>{{ ev.planned_value|money }}</td></tr>
-      <tr><th scope="row">{% translate "Earned value (EV)" %}</th><td>{{ ev.earned_value|money }}</td></tr>
-      <tr><th scope="row">{% translate "Actual cost (AC)" %}</th><td>{{ ev.actual_cost|money }}</td></tr>
+      <tr><th scope="row">{% term "bac" _("Budget at completion (BAC)") %}</th><td>{{ ev.budget|money }}</td></tr>
+      <tr><th scope="row">{% term "planned_value" _("Planned value (PV)") %}</th><td>{{ ev.planned_value|money }}</td></tr>
+      <tr><th scope="row">{% term "earned_value" _("Earned value (EV)") %}</th><td>{{ ev.earned_value|money }}</td></tr>
+      <tr><th scope="row">{% term "actual_cost" _("Actual cost (AC)") %}</th><td>{{ ev.actual_cost|money }}</td></tr>
       <tr>
         <th scope="row">{% translate "Schedule variance (EV − PV)" %}</th>
         <td{% if ev.schedule_variance < 0 %} class="project-text-overdue"{% endif %}>{{ ev.schedule_variance|money }}</td>
@@ -19,25 +19,25 @@
         <td{% if ev.cost_variance < 0 %} class="project-text-overdue"{% endif %}>{{ ev.cost_variance|money }}</td>
       </tr>
       <tr>
-        <th scope="row">{% translate "Schedule performance index (SPI)" %}</th>
+        <th scope="row">{% term "spi" _("Schedule performance index (SPI)") %}</th>
         <td>
           {% if ev.spi != None %}{{ ev.spi }}{% else %}—{% endif %}
         </td>
       </tr>
       <tr>
-        <th scope="row">{% translate "Cost performance index (CPI)" %}</th>
+        <th scope="row">{% term "cpi" _("Cost performance index (CPI)") %}</th>
         <td>
           {% if ev.cpi != None %}{{ ev.cpi }}{% else %}—{% endif %}
         </td>
       </tr>
       <tr>
-        <th scope="row">{% translate "Estimate at completion (EAC = BAC ÷ CPI)" %}</th>
+        <th scope="row">{% term "eac" _("Estimate at completion (EAC = BAC ÷ CPI)") %}</th>
         <td>
           {% if ev.estimate_at_completion != None %}{{ ev.estimate_at_completion|money }}{% else %}—{% endif %}
         </td>
       </tr>
       <tr>
-        <th scope="row">{% translate "Variance at completion (BAC − EAC)" %}</th>
+        <th scope="row">{% term "vac" _("Variance at completion (BAC − EAC)") %}</th>
         <td>
           {% if ev.variance_at_completion != None %}{{ ev.variance_at_completion|money }}{% else %}—{% endif %}
         </td>

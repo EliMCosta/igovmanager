@@ -85,7 +85,7 @@ def test_failed_submission_keeps_draft_and_evidence_for_correction(client, execu
     )
     response = client.post(url, data, follow=True)
     assert "Draft saved." in without_analysis_html(response.content.decode())
-    assert "Link one or more existing or new risks" in without_analysis_html(response.content.decode())
+    assert "Link at least one risk or request risk triage" in without_analysis_html(response.content.decode())
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.IN_PROGRESS
     assert assessment.evidence.count() == 1
@@ -209,6 +209,28 @@ def test_review_assigns_correction_without_changing_control_owner(client, execut
     assert without_analysis(response.url) == reverse("compliance:finding-detail", args=[finding.pk])
     assert client.post(url, data).status_code == 200
     assert finding.actions.count() == 1
+
+    detail = reverse("compliance:finding-detail", args=[finding.pk])
+    action = finding.actions.get()
+    client.force_login(owner)
+    page = client.get(detail)
+    assert page.context["next_action"]["action_url"] == detail + "#finding-disposition"
+    form = page.context["disposition_form"]
+    assert form["action"].value() == action.pk
+    assert not form["decision"].value()
+    assert not form["rationale"].value()
+    disposition_url = reverse("compliance:finding-disposition", args=[finding.pk])
+    response = client.post(disposition_url, {"action": action.pk, "decision": "CORRECT"})
+    assert response.status_code == 200 and "rationale" in response.context["form"].errors
+    response = client.post(
+        disposition_url, {"action": action.pk, "decision": "CORRECT", "rationale": "Use the existing action"}
+    )
+    assert response.status_code == 302 and finding.disposition.action_id == action.pk
+    assert finding.actions.count() == 1
+    client.force_login(executor)
+    assert client.get(detail).context["next_action"]["action_url"] == detail + f"#finding-action-{action.pk}"
+    client.force_login(user_factory(role=Role.AUDITOR))
+    assert not client.get(detail).context["next_action"]["action_url"]
 
 
 def test_invalid_correction_rolls_back_approval_and_preserves_fields(client, execution, unit):

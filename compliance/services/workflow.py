@@ -35,6 +35,7 @@ from compliance.models import (
     ExternalAuditEngagementStatus,
     FindingAction,
     FindingResponseStatus,
+    FindingRetest,
     ProgramControl,
     ProgramStatus,
     RequirementClass,
@@ -49,6 +50,7 @@ from compliance.permissions import (
     can_review_program,
 )
 from compliance.services.assessment_objectives import objective_snapshot, objective_submission_issues
+from compliance.services.finding_retests import retest_submission_issues
 from compliance.services.procedures import test_snapshot
 from core.audit import digest
 from core.issues import Issue
@@ -160,6 +162,9 @@ def start_campaign(
     actor,
     controls=None,
     reviewer=None,
+    control_executors=None,
+    control_reviewers=None,
+    finding=None,
 ) -> AssessmentCampaign:
     from work.project_services import lock_graph
 
@@ -182,7 +187,9 @@ def start_campaign(
     from governance.services.pdca import require_baseline
 
     require_baseline(baseline, on_date=starts_on)
-    queryset = baseline.controls.select_related("control", "owner").filter(owner__isnull=False)
+    queryset = baseline.controls.select_related(
+        "control", "owner", "default_reviewer", "baseline__program"
+    ).filter(owner__isnull=False)
     queryset = _without_effective_exceptions(queryset, starts_on)
     if program.unit_id:
         queryset = queryset.filter(execution_mode=ExecutionMode.LOCAL)
@@ -194,6 +201,17 @@ def start_campaign(
                 gettext("All selected controls must be available for execution in this campaign.")
             )
         queryset = queryset.filter(pk__in=selected_ids)
+    if finding is not None:
+        from compliance.services.journey import reassessment_controls
+
+        if finding.program_id != program.pk:
+            raise ValidationError(gettext("The finding must belong to the same program."))
+        # Use the locked program and validate the selected controls again server-side.
+        finding.program = program
+        allowed = reassessment_controls(finding).values("pk")
+        if controls is not None and queryset.exclude(pk__in=allowed).exists():
+            raise ValidationError(gettext("Select only controls linked to this finding for its retest."))
+        queryset = queryset.filter(pk__in=allowed)
     # A control already open in another active campaign isn't assessed twice at once.
     open_assessments = (
         ControlAssessment.objects.filter(campaign__program=program, campaign__status=CampaignStatus.ACTIVE)
@@ -213,24 +231,46 @@ def start_campaign(
         )
     if not items:
         raise ValidationError(gettext("No local control was selected for the campaign."))
+    if reviewer and (not reviewer.is_active or not can_review_program(reviewer, program)):
+        raise ValidationError(
+            gettext("The reviewer shall have the role of Conformity Manager within the scope of the program.")
+        )
+    executors_map = {str(k): v for k, v in (control_executors or {}).items() if v is not None}
+    reviewers_map = {str(k): v for k, v in (control_reviewers or {}).items() if v is not None}
     plan = {}
     from compliance.services.journey import control_readiness
 
     for item in items:
         readiness = control_readiness(item, on_date=starts_on)
-        if readiness["reason"] in {"owner", "executor"}:
+        executor_override = executors_map.get(str(item.pk))
+        if executor_override is not None:
+            if not (executor_override.is_active and can_execute_program(executor_override, program)):
+                raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
+            executor = executor_override
+        else:
+            if readiness["reason"] in {"owner", "executor"}:
+                raise ValidationError(
+                    gettext("Assign an active, eligible executor for {control}.").format(
+                        control=item.control.code
+                    )
+                )
+            executor = readiness["executor"]
+        item_reviewer = reviewers_map.get(str(item.pk))
+        if item_reviewer is None:
+            default_rev = readiness.get("reviewer")
+            if default_rev and default_rev.pk != executor.pk:
+                item_reviewer = default_rev
+        if item_reviewer is None:
+            item_reviewer = reviewer
+        if item_reviewer and (not item_reviewer.is_active or not can_review_program(item_reviewer, program)):
             raise ValidationError(
-                gettext("Assign an active, eligible executor for {control}.").format(
-                    control=item.control.code
+                gettext(
+                    "The reviewer shall have the role of Conformity Manager within the scope of the program."
                 )
             )
-        plan[item.pk] = (readiness["tests"], readiness["executor"])
-    if reviewer and (not reviewer.is_active or not can_review_program(reviewer, program)):
-        raise ValidationError(
-            gettext("The reviewer shall have the role of Conformity Manager within the scope of the program.")
-        )
-    if reviewer and any(executor.pk == reviewer.pk for _tests, executor in plan.values()):
-        raise ValidationError(gettext("The reviewer cannot run a campaign control."))
+        if item_reviewer and executor.pk == item_reviewer.pk:
+            raise ValidationError(gettext("The reviewer cannot run a campaign control."))
+        plan[item.pk] = (readiness["tests"], executor, item_reviewer)
     campaign = AssessmentCampaign.objects.create(
         program=program,
         baseline=baseline,
@@ -243,21 +283,23 @@ def start_campaign(
     # Callers tell the user which selected controls were left out because they're already open.
     campaign.skipped_control_codes = busy_codes
     for item in items:
-        active_tests, executor = plan[item.pk]
+        active_tests, executor, item_reviewer = plan[item.pk]
         assessment = ControlAssessment.objects.create(
             campaign=campaign,
             program_control=item,
             executor=executor,
-            reviewer=reviewer,
+            reviewer=item_reviewer,
             due_date=due_date,
             snapshot=assessment_snapshot(
                 item,
                 executor=executor,
-                reviewer=reviewer,
+                reviewer=item_reviewer,
                 starts_on=starts_on,
                 due_date=due_date,
             ),
         )
+        if finding is not None:
+            FindingRetest.objects.create(assessment=assessment, finding=finding)
         for test in active_tests:
             TestExecution.objects.create(
                 assessment=assessment,
@@ -369,7 +411,7 @@ def _reassign_assessment(assessment: ControlAssessment, actor, user, *, field: s
     if field == "executor":
         if not (user.is_active and can_execute_program(user, program)):
             raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
-        conflict = assessment.campaign.assessments.filter(reviewer=user)
+        conflict = assessment.reviewer_id == user.pk
     else:
         if not (user.is_active and can_review_program(user, program)):
             raise ValidationError(
@@ -377,9 +419,9 @@ def _reassign_assessment(assessment: ControlAssessment, actor, user, *, field: s
                     "The reviewer shall have the role of Conformity Manager within the scope of the program."
                 )
             )
-        conflict = assessment.campaign.assessments.filter(Q(executor=user) | Q(submitted_by=user))
-    # start_campaign keeps reviewers and executors apart across the whole campaign.
-    if conflict.exists():
+        conflict = user.pk in {assessment.executor_id, assessment.submitted_by_id}
+    # Separation of duties applies per control assessment: the reviewer cannot run the same control.
+    if conflict:
         raise ValidationError(gettext("The reviewer cannot run a campaign control."))
     previous_id = getattr(assessment, f"{field}_id")
     setattr(assessment, field, user)
@@ -465,9 +507,7 @@ def _advance_next_due(assessment: ControlAssessment, start: date, *, only_due: b
 
 
 def _remove(assessment: ControlAssessment, actor, reason: str) -> None:
-    was_pool_submitted = (
-        assessment.state == AssessmentState.SUBMITTED and assessment.reviewer_id is None
-    )
+    was_pool_submitted = assessment.state == AssessmentState.SUBMITTED and assessment.reviewer_id is None
     people = {assessment.executor_id, assessment.reviewer_id} - {None}
     assessment.state = AssessmentState.REMOVED
     assessment.removed_by = actor
@@ -603,7 +643,9 @@ def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestEx
     )
 
 
-def assessment_submission_issues(assessment: ControlAssessment) -> list[str]:
+def assessment_submission_issues(
+    assessment: ControlAssessment, *, require_risk_for_deficiency: bool = True
+) -> list[str]:
     issues = []
     runs = list(assessment.test_runs.all())
     not_applicable = assessment.result == ConformityResult.NOT_APPLICABLE
@@ -671,20 +713,29 @@ def assessment_submission_issues(assessment: ControlAssessment) -> list[str]:
         issues.append(
             Issue(gettext("Select Pass or Fail for all tests before submitting."), anchor="assessment-tests")
         )
-    if failed and not assessment.risks.exists():
-        issues.append(
-            Issue(
-                gettext(
-                    "There is test with failure. Link one or more existing or new risks before submitting."
-                ),
-                anchor="assessment-conclusion",
+    deficient = assessment.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
+    if (failed or (require_risk_for_deficiency and deficient)) and not assessment.risks.exists():
+        if not (assessment.risk_triage_reason.strip() and assessment.risk_triage_due_date):
+            issues.append(
+                Issue(
+                    gettext("Link at least one risk or request risk triage with a reason and deadline."),
+                    anchor="assessment-conclusion",
+                )
             )
-        )
-    return issues + objective_submission_issues(assessment, runs)
+        elif require_risk_for_deficiency and assessment.risk_triage_due_date < timezone.localdate():
+            issues.append(
+                Issue(
+                    gettext("The risk triage deadline must be today or later."),
+                    anchor="assessment-risk-triage",
+                )
+            )
+    return issues + objective_submission_issues(assessment, runs) + retest_submission_issues(assessment)
 
 
-def validate_assessment_result(assessment: ControlAssessment) -> None:
-    issues = assessment_submission_issues(assessment)
+def validate_assessment_result(
+    assessment: ControlAssessment, *, require_risk_for_deficiency: bool = True
+) -> None:
+    issues = assessment_submission_issues(assessment, require_risk_for_deficiency=require_risk_for_deficiency)
     if issues:
         raise ValidationError(issues)
 
@@ -795,11 +846,27 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
     if assessment.state not in {AssessmentState.DRAFT, AssessmentState.IN_PROGRESS, AssessmentState.RETURNED}:
         raise ValidationError(gettext("The assessment cannot be submitted."))
     validate_assessment_result(assessment)
+    keep_triage = assessment.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING} or (
+        assessment.test_runs.filter(result=TestResult.FAIL).exists()
+    )
+    if not keep_triage or assessment.risks.exists():
+        assessment.risk_triage_reason = ""
+        assessment.risk_triage_due_date = None
     assessment.state = AssessmentState.SUBMITTED
     assessment.submitted_by = actor
     assessment.submitted_at = timezone.now()
     assessment.review_notes = ""
-    assessment.save(update_fields=["state", "submitted_by", "submitted_at", "review_notes", "updated_at"])
+    assessment.save(
+        update_fields=[
+            "state",
+            "submitted_by",
+            "submitted_at",
+            "review_notes",
+            "risk_triage_reason",
+            "risk_triage_due_date",
+            "updated_at",
+        ]
+    )
     record_transition(assessment, actor, "SUBMIT")
     # The assessment and any return of it are answered; the reviewers' turn starts.
     settle_requests(request_subject(assessment))
@@ -830,11 +897,13 @@ ASSESSMENT_RETURN_SECTIONS = {
     "methods": gettext_lazy("Examination and interview"),
     "tests": gettext_lazy("Test results"),
     "objectives": gettext_lazy("SCF assessment objectives"),
+    "retest": gettext_lazy("Finding retest"),
     "evidence": gettext_lazy("Evidence"),
 }
 
 
 def _assessment_section_digests(assessment):
+    retest = getattr(assessment, "finding_retest", None)
     return {
         "conclusion": digest(
             [
@@ -843,6 +912,11 @@ def _assessment_section_digests(assessment):
                 assessment.justification,
                 list(assessment.risks.order_by("pk").values_list("pk", flat=True)),
             ]
+            + (
+                [assessment.risk_triage_reason, assessment.risk_triage_due_date]
+                if assessment.risk_triage_reason or assessment.risk_triage_due_date
+                else []
+            )
         ),
         "methods": digest([assessment.examination_notes, assessment.interview_notes]),
         "tests": digest(
@@ -854,6 +928,11 @@ def _assessment_section_digests(assessment):
             ]
         ),
         "objectives": digest(assessment.objective_results),
+        "retest": digest(
+            [retest.corrected_at, retest.tested_at, retest.result, retest.notes, retest.evidence_id]
+            if retest
+            else []
+        ),
         "evidence": digest(
             list(assessment.evidence.order_by("pk").values_list("pk", "sha256", "valid_until"))
         ),
@@ -878,13 +957,14 @@ def assessment_return_context(assessment):
     current = _assessment_section_digests(assessment) if before else {}
     if before:
         # Returns recorded before methods and objectives used the same digest for the original sections.
-        before = {"methods": digest(["", ""]), "objectives": digest([]), **before}
+        before = {"methods": digest(["", ""]), "objectives": digest([]), "retest": digest([]), **before}
     return {
         "section": returned.get("section"),
         "has_comparison": bool(before),
         "sections": [
             {"key": key, "label": label, "changed": before and before.get(key) != current[key]}
             for key, label in ASSESSMENT_RETURN_SECTIONS.items()
+            if key != "retest" or hasattr(assessment, "finding_retest")
         ],
     }
 
@@ -1047,8 +1127,9 @@ def approve_assessment(
             )
         if finding_details and set(finding_details) - {"severity", "remediation_due_date"}:
             raise ValidationError(gettext("Invalid fields to forward the finding."))
+    # Pending reviews from before the risk requirement retain their original validation.
+    validate_assessment_result(assessment, require_risk_for_deficiency=False)
     now = timezone.now()
-    validate_assessment_result(assessment)
     assessment.state = AssessmentState.APPROVED
     assessment.approved_by = actor
     assessment.approved_at = now
@@ -1097,9 +1178,10 @@ def approve_assessment(
         if action_details:
             create_finding_action(finding=finding, actor=actor, **action_details)
         if created:
-            from compliance.services.findings import sync_owner_task
+            from compliance.services.findings import sync_owner_task, sync_risk_triage_task
 
             sync_owner_task(finding, actor)
+            sync_risk_triage_task(finding, actor)
             if finding.owner_id:
                 notify(
                     finding.owner,
@@ -1825,7 +1907,7 @@ def schedule_compliance_work() -> dict:
     AuditEvent.lock_trail()
     due_items = (
         due_items.select_for_update(of=("self",))
-        .select_related("baseline__program", "control", "owner")
+        .select_related("baseline__program", "control", "owner", "default_reviewer")
         .prefetch_related("control__assessment_objectives")
     )
     recurrence_name = gettext("Recurrence {value0}").format(value0=localized_date(today))
@@ -1882,15 +1964,20 @@ def schedule_compliance_work() -> dict:
             status=CampaignStatus.ACTIVE,
             defaults={"created_by": item.owner},
         )
+        default_reviewer = readiness.get("reviewer")
+        if default_reviewer and default_reviewer.pk == readiness["executor"].pk:
+            default_reviewer = None
         assessment, was_created = ControlAssessment.objects.get_or_create(
             campaign=campaign,
             program_control=item,
             defaults={
                 "executor": readiness["executor"],
+                "reviewer": default_reviewer,
                 "due_date": recurrence_due_date,
                 "snapshot": assessment_snapshot(
                     item,
                     executor=readiness["executor"],
+                    reviewer=default_reviewer,
                     starts_on=today,
                     due_date=recurrence_due_date,
                 ),

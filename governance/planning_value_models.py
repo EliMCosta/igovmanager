@@ -271,6 +271,14 @@ class PlanningSolutionOption(ValidatedRecord):
                     _("A selected solution is immutable. Create another option and record a new decision.")
                 )
 
+    @property
+    def transition_cost(self):
+        return self.migration_cost + self.retirement_cost
+
+    def total_cost_for_comparison(self, years: int = 1):
+        """Total cost of ownership across the assessment comparison horizon."""
+        return self.initial_cost + self.transition_cost + self.annual_running_cost * max(1, years)
+
 
 class PlanningResultReview(TimeStampedUUIDModel):
     demand = models.ForeignKey(
@@ -602,11 +610,11 @@ class PlanningStrategicReference(ICTPlanRevisionContent):
     instrument = models.CharField(
         max_length=16,
         choices=[
-            ("EFGD", "EFGD"),
-            ("ENGD", "ENGD"),
-            ("PPA", "PPA"),
-            ("PTD", "PTD"),
-            ("PDA", "PDA"),
+            ("EFGD", gettext_lazy("Federal Digital Government Strategy (EFGD)")),
+            ("ENGD", gettext_lazy("National Digital Government Strategy (ENGD)")),
+            ("PPA", gettext_lazy("Multi-year plan (PPA)")),
+            ("PTD", gettext_lazy("Digital Transformation Plan (PTD)")),
+            ("PDA", gettext_lazy("Open data plan (PDA)")),
             ("OTHER", gettext_lazy("Other applicable instrument")),
         ],
     )
@@ -634,9 +642,10 @@ class PlanningStrategicReference(ICTPlanRevisionContent):
             plan = self.plan_revision.plan
             if plan.kind == "TACTICAL" and plan.unit_id and doc_unit_id != plan.unit_id:
                 raise ValidationError({"document_revision": _("The unit must be covered by the cycle.")})
-            if plan.cycle.scope == "SELECTED_UNITS" and not plan.cycle.covered_units.filter(
-                pk=doc_unit_id
-            ).exists():
+            if (
+                plan.cycle.scope == "SELECTED_UNITS"
+                and not plan.cycle.covered_units.filter(pk=doc_unit_id).exists()
+            ):
                 raise ValidationError({"document_revision": _("The unit must be covered by the cycle.")})
 
     def save(self, *args, **kwargs):

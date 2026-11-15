@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext, gettext_lazy
 
+from compliance.models import FindingAction
 from core.forms import picker_label
 from core.models import CapabilityCode, OrganizationUnit
 from governance.forms import StyledModelForm
@@ -284,6 +285,23 @@ class TreatmentTaskForm(forms.Form):
             {risk.unit_id}, capability=CapabilityCode.TASKS_MANAGE, action="execute"
         )
         self.fields["assignee"].label_from_instance = picker_label
+
+
+class SharedTreatmentActionForm(forms.Form):
+    finding_action = forms.ModelChoiceField(
+        label=gettext_lazy("Corrective action"),
+        queryset=FindingAction.objects.none(),
+        widget=forms.Select(attrs={"class": "ui-select"}),
+    )
+
+    def __init__(self, *args, risk, actor, **kwargs):
+        from governance.services.institutional_risks import shareable_finding_actions
+
+        super().__init__(*args, **kwargs)
+        self.fields["finding_action"].queryset = shareable_finding_actions(risk, actor)
+        self.fields["finding_action"].label_from_instance = (
+            lambda item: f"{item.finding.display_title} · {item.title}"
+        )
 
 
 class GRCReportProfileForm(GRCReportForm):

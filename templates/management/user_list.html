@@ -62,7 +62,7 @@
       <tbody>
         {% for item in page %}
         <tr>
-          <td>
+          <td data-label="{% translate 'User' %}">
             <a class="record-link" href="{% scope_link %}{% url 'management:user-detail' item.pk %}{% endscope_link %}"><strong>{{ item.get_full_name|default:item.username }}</strong></a><br><span class="text-muted">{{ item.username }} · {{ item.email|default:_("no email") }}</span>
           </td>
           <td class="ui-cell-labelled" data-label="{% translate 'Home unit' %}">

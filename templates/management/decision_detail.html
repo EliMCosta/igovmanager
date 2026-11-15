@@ -1,6 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
-{% load i18n %}{% load igovmanager %}{% block title %}{{ decision.reference }}{% endblock %}{% block content %}
+{% load i18n igovmanager %}{% block title %}{{ decision.reference }}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ decision.reference|record_code }}</span>

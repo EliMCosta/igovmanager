@@ -581,3 +581,65 @@ def test_template_icon_references_exist_in_the_sprite():
         for name in re.findall(r'icon_sprite }}#([a-z0-9_-]+)"', template.read_text())
     }
     assert sorted(used - sprite) == []
+
+
+@pytest.mark.django_db
+def test_command_palette_planning_tabs_and_cycle_create_capability_gating(client, unit, user_factory):
+    from urllib.parse import urlsplit
+
+    from core.navigation import PALETTE_TABS
+
+    assert PALETTE_TABS["planning"] == ("planning-objectives", "planning-value")
+
+    create_url = reverse("management:planning-cycle-create")
+    needs_url = reverse("management:planning-value-list", args=["needs"])
+    planning_url = reverse("management:planning-list")
+
+    creator_role = AccessRole.objects.create(code="PALETTE_PLANNING_CREATOR", name="Planning creator")
+    creator_role.capabilities.set(
+        Capability.objects.filter(
+            code__in=[
+                "governance.planning.read",
+                "governance.planning.create",
+            ]
+        )
+    )
+    contributor = user_factory(role=Role.VIEWER, unit=unit)
+    RoleAssignment.objects.create(user=contributor, role=creator_role, unit=unit)
+
+    client.force_login(contributor)
+    contributor_resp = client.get(planning_url)
+    assert contributor_resp.status_code == 200
+    contributor_paths = {
+        urlsplit(entry["url"]).path for entry in contributor_resp.context["command_palette_entries"]
+    }
+    contributor_actions = {
+        urlsplit(entry["url"]).path
+        for entry in contributor_resp.context["command_palette_actions"]
+        if "url" in entry
+    }
+    assert needs_url in contributor_paths
+    assert create_url not in contributor_actions
+
+    manager_role = AccessRole.objects.create(code="PALETTE_PLANNING_MANAGER", name="Planning manager")
+    manager_role.capabilities.set(
+        Capability.objects.filter(
+            code__in=[
+                "governance.planning.read",
+                "governance.planning.create",
+                "governance.planning.update",
+            ]
+        )
+    )
+    manager = user_factory(role=Role.VIEWER, unit=unit)
+    RoleAssignment.objects.create(user=manager, role=manager_role, unit=unit)
+
+    client.force_login(manager)
+    manager_resp = client.get(planning_url)
+    assert manager_resp.status_code == 200
+    manager_actions = {
+        urlsplit(entry["url"]).path
+        for entry in manager_resp.context["command_palette_actions"]
+        if "url" in entry
+    }
+    assert create_url in manager_actions

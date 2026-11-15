@@ -56,7 +56,7 @@
           <div><dt>{% translate "Internal support" %}</dt><dd>{{ service.support_contact|default:"—" }}</dd></div>
           <div>
             <dt>{% translate "RTO / RPO" %}</dt>
-            <dd>{{ service.rto_hours|default:"—" }} {% translate "h/" %} {{ service.rpo_hours|default:"—" }} h</dd>
+            <dd>{{ service.rto_hours|default_if_none:"—" }} {% translate "h/" %} {{ service.rpo_hours|default_if_none:"—" }} h</dd>
           </div>
         </dl>
       </section>
@@ -71,7 +71,7 @@
       <h2 id="service-links-title">{% translate "Service relationships" %}</h2>
     <details class="panel">
       <summary>{% translate "Indicators" %} ({{ indicators|length }})</summary>
-      {% if indicators %}<div data-scroll-region class="ui-table-scroll mt-3">
+      {% if indicators %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
@@ -94,7 +94,7 @@
     </details>
     <details class="panel">
       <summary>{% translate "Continuity" %} ({{ plans|length }})</summary>
-      {% if plans %}<div data-scroll-region class="ui-table-scroll mt-3">
+      {% if plans %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
@@ -117,7 +117,7 @@
     </details>
     <details class="panel">
       <summary>{% translate "Supported cases" %} ({{ processes|length }})</summary>
-      {% if processes %}<div data-scroll-region class="ui-table-scroll mt-3">
+      {% if processes %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
@@ -139,7 +139,7 @@
     </details>
     <details class="panel">
       <summary>{% translate "Managing processes" %} ({{ managing_processes|length }})</summary>
-      {% if managing_processes %}<div data-scroll-region class="ui-table-scroll mt-3">
+      {% if managing_processes %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
@@ -162,7 +162,7 @@
     {% with risks=service.risks.all %}
     <details class="panel">
       <summary>{% translate "Risks" %} ({{ risks|length }})</summary>
-      {% if risks %}<div data-scroll-region class="ui-table-scroll mt-3">
+      {% if risks %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>

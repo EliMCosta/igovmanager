@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django.contrib.auth import get_user_model
+from django.db.models import Sum
 from django.urls import reverse
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field
@@ -25,6 +28,7 @@ from .models import (
     TaskFollower,
     TaskPoolPolicy,
     TaskTemplate,
+    TaskTimeEntry,
 )
 from .permissions import can_view_project_detail, can_view_task, project_objective_queryset
 
@@ -45,7 +49,7 @@ class ProjectMemberSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ProjectMember
-        fields = ["id", "user", "user_detail", "unit", "added_by", "created_at"]
+        fields = ["id", "user", "user_detail", "unit", "allocation_percent", "added_by", "created_at"]
         read_only_fields = ["id", "added_by", "created_at"]
 
 
@@ -282,6 +286,7 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
             "default_scheduling_mode",
             "gantt_enabled",
             "kanban_enabled",
+            "kanban_wip_limits",
             "preview_token",
             "schedule_needs_recalculation",
             "forecast_finish",
@@ -424,6 +429,12 @@ class TaskBatch:
         parents = Task.objects.filter(pk__in={task.parent_id for task in tasks if task.parent_id})
         self.visible_parents = set(task_queryset_for_user(user, parents).values_list("pk", flat=True))
         self.facts = WorkspaceFacts(projects.values(), task_ids=ids) if projects else None
+        self.logged_hours = dict(
+            TaskTimeEntry.objects.filter(task_id__in=ids)
+            .values("task_id")
+            .annotate(total=Sum("hours"))
+            .values_list("task_id", "total")
+        )
         for task in tasks:
             if task.project_id:
                 # One project instance (with its calendar) and the loaded dependencies per row.
@@ -519,9 +530,7 @@ class TaskSerializer(serializers.ModelSerializer):
             projects = project_queryset_for_user(user)
             record = self.instance if isinstance(self.instance, Task) else None
             if record and record.project_id:
-                projects = Project.objects.filter(
-                    Q(pk__in=projects.values("pk")) | Q(pk=record.project_id)
-                )
+                projects = Project.objects.filter(Q(pk__in=projects.values("pk")) | Q(pk=record.project_id))
             fields["project"].queryset = projects
             fields["parent"].queryset = task_queryset_for_user(user)
         return fields
@@ -536,6 +545,7 @@ class TaskSerializer(serializers.ModelSerializer):
     kind_label = serializers.CharField(source="get_kind_display", read_only=True)
     requirement = serializers.SerializerMethodField()
     overdue = serializers.BooleanField(source="is_overdue", read_only=True)
+    logged_hours = serializers.SerializerMethodField()
     checklist = TaskChecklistItemSerializer(many=True, read_only=True)
     followers = TaskFollowerSerializer(many=True, read_only=True)
     comments = TaskCommentSerializer(many=True, read_only=True)
@@ -592,6 +602,7 @@ class TaskSerializer(serializers.ModelSerializer):
             "source_object_id",
             "source_url",
             "source_managed",
+            "logged_hours",
             "checklist",
             "followers",
             "comments",
@@ -619,6 +630,17 @@ class TaskSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    @extend_schema_field(serializers.DecimalField(max_digits=16, decimal_places=2))
+    def get_logged_hours(self, obj) -> str:
+        batch = self.context.get("task_batch")
+        if batch is not None:
+            total = batch.logged_hours.get(obj.pk) or Decimal("0.00")
+        elif hasattr(obj, "_logged_hours"):
+            total = obj._logged_hours or Decimal("0.00")
+        else:
+            total = obj.time_entries.aggregate(total=Sum("hours"))["total"] or Decimal("0.00")
+        return serializers.DecimalField(max_digits=16, decimal_places=2).to_representation(total)
 
     @extend_schema_field(TaskRequirementSerializer(allow_null=True))
     def get_requirement(self, obj) -> dict | None:
@@ -885,3 +907,27 @@ class ChecklistNotApplicableInputSerializer(serializers.Serializer):
 
 class FollowInputSerializer(serializers.Serializer):
     enabled = serializers.BooleanField(default=True)
+
+
+class CancelProjectInputSerializer(ReasonInputSerializer):
+    cancel_open_tasks = serializers.BooleanField(required=False, default=False)
+
+
+class TaskTimeEntrySerializer(serializers.ModelSerializer):
+    user_detail = UserSummarySerializer(source="user", read_only=True)
+
+    class Meta:
+        model = TaskTimeEntry
+        fields = ["id", "task", "user", "user_detail", "spent_on", "hours", "note", "created_at"]
+        read_only_fields = fields
+
+
+class TaskTimeEntryInputSerializer(serializers.Serializer):
+    spent_on = serializers.DateField()
+    hours = serializers.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        min_value=Decimal("0.25"),
+        max_value=Decimal("24"),
+    )
+    note = serializers.CharField(max_length=240, required=False, allow_blank=True, default="")

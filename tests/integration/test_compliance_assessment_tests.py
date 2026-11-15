@@ -12,10 +12,12 @@ from compliance.models import (
     ComplianceProgram,
     ConformityResult,
     ControlTest,
+    RiskDisposition,
 )
 from compliance.services.programs import activate_baseline
 from compliance.services.workflow import (
     add_assessment_test,
+    approve_assessment,
     start_campaign,
     submit_assessment,
     withdraw_assessment,
@@ -30,6 +32,7 @@ from tests.support.frontend import has_control
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.procedure_helpers import approve_test as approve_test
 from tests.support.procedure_helpers import prepare_procedures as prepare_procedures
+from tests.support.risk_governance import create_risk as create_risk
 
 assessment_setup = _fixture_assessment_setup
 
@@ -38,8 +41,10 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.mark.parametrize("api", [False, True])
-def test_complete_flow_and_submission_guard(client, assessment_setup, api):
+def test_complete_flow_and_submission_guard(client, assessment_setup, unit, api):
     assessment, manager, reviewer = assessment_setup
+    risk = create_risk(unit, manager, code="FLOW-RISK")
+    assessment.risks.add(risk)
     client.force_login(manager)
     detail = reverse("compliance:assessment-detail", args=[assessment.pk])
     base = f"/api/v1/management/compliance/assessments/{assessment.pk}/"
@@ -95,6 +100,7 @@ def test_complete_flow_and_submission_guard(client, assessment_setup, api):
                 "result": assessment.result,
                 "actual_maturity": 0,
                 "justification": assessment.justification,
+                "risks": [str(risk.pk)],
                 "tests-TOTAL_FORMS": 1,
                 "tests-INITIAL_FORMS": 1,
                 "tests-MAX_NUM_FORMS": 1000,
@@ -447,7 +453,7 @@ def test_legacy_failure_without_risks_cannot_be_approved(assessment_setup):
     run.save()
     assessment.state = AssessmentState.SUBMITTED
     assessment.save()
-    with pytest.raises(ValidationError, match="risks"):
+    with pytest.raises(ValidationError, match="Link at least one risk"):
         approve_assessment(assessment, reviewer)
     assert not assessment.findings.exists()
 
@@ -590,10 +596,11 @@ def test_campaign_ui_can_start_without_tests_and_freezes_approved_procedures(cli
     assert run.result == ""
 
 
-def test_withdraw_assessment_returns_it_to_the_executor_and_notifies_the_reviewer(assessment_setup):
+def test_withdraw_assessment_returns_it_to_the_executor_and_notifies_the_reviewer(assessment_setup, unit):
     from django.utils.translation import gettext
 
     assessment, manager, reviewer = assessment_setup
+    assessment.risks.add(create_risk(unit, manager, code="WDR-RISK"))
     run = add_assessment_test(assessment, manager, create_test(assessment).pk)
     run.result = "PASS"
     run.save()
@@ -687,8 +694,9 @@ def test_start_campaign_falls_back_to_the_owner_when_the_default_executor_is_ina
     assert assessment.executor == owner
 
 
-def test_assessment_withdraw_view_requires_reason_and_only_the_executor(client, assessment_setup):
+def test_assessment_withdraw_view_requires_reason_and_only_the_executor(client, assessment_setup, unit):
     assessment, manager, reviewer = assessment_setup
+    assessment.risks.add(create_risk(unit, manager, code="WDRV-RISK"))
     run = add_assessment_test(assessment, manager, create_test(assessment).pk)
     run.result = "PASS"
     run.save()
@@ -761,3 +769,60 @@ def test_malformed_reviewer_id_on_procedure_submission_is_a_client_error(
         assert "Select the reviewer." in [str(message) for message in response.context["messages"]]
     revision.refresh_from_db()
     assert revision.state == "DRAFT"
+
+
+@pytest.mark.parametrize("result", [ConformityResult.PARTIAL, ConformityResult.NONCONFORMING])
+def test_deficient_assessment_without_failed_tests_requires_linked_risk(assessment_setup, unit, result):
+    from compliance.services.evidence import create_evidence
+    from compliance.services.workflow import assessment_submission_issues
+
+    assessment, manager, _reviewer = assessment_setup
+    run = add_assessment_test(assessment, manager, create_test(assessment).pk)
+    run.result = "PASS"
+    run.save()
+    create_evidence(
+        actor=manager,
+        program=assessment.campaign.program,
+        assessment=assessment,
+        title="Evidence",
+        url="https://example.org/ev",
+    )
+    assessment.result = result
+    assessment.actual_maturity = 2 if result == ConformityResult.PARTIAL else 0
+    assessment.justification = "Deficiency without failed test"
+    assessment.save()
+
+    issues = assessment_submission_issues(assessment)
+    assert any("request risk triage" in str(issue) for issue in issues)
+    with pytest.raises(ValidationError, match="request risk triage"):
+        submit_assessment(assessment, manager)
+
+    assessment.risks.add(create_risk(unit, manager, code=f"DEF-{result}"))
+    submit_assessment(assessment, manager)
+    assessment.refresh_from_db()
+    assert assessment.state == AssessmentState.SUBMITTED
+
+
+@pytest.mark.parametrize("test_result", ["PASS", "FAIL"])
+def test_pending_reviews_keep_the_prior_risk_requirement(assessment_setup, test_result):
+    assessment, manager, reviewer = assessment_setup
+    run = add_assessment_test(assessment, manager, create_test(assessment).pk)
+    run.result = test_result
+    run.save()
+    assessment.result = ConformityResult.NONCONFORMING
+    assessment.actual_maturity = 0
+    assessment.justification = "Deficiency submitted before the risk requirement changed"
+    assessment.state = AssessmentState.SUBMITTED
+    assessment.submitted_by = manager
+    assessment.submitted_at = timezone.now()
+    assessment.save()
+
+    if test_result == "FAIL":
+        with pytest.raises(ValidationError, match="Link at least one risk"):
+            approve_assessment(assessment, reviewer)
+    else:
+        assessment = approve_assessment(assessment, reviewer)
+        assert assessment.state == AssessmentState.APPROVED
+        finding = assessment.findings.get()
+        assert finding.risk_disposition == RiskDisposition.PENDING
+        assert not finding.risks.exists()

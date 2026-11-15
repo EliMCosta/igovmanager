@@ -353,6 +353,8 @@ def group_edit(request, kind, pk=None):
 
 @login_required
 def planning_portfolio(request, pk):
+    from governance.services.planning_workspace import cycle_url
+
     from .planning import link_plan_portfolio, portfolio_plan_for_user, portfolio_unit_id
     from .ppm_services import visible
 
@@ -405,8 +407,9 @@ def planning_portfolio(request, pk):
                 )
                 for action in ("create", "read", "update")
             ),
-            "cancel_url": reverse("management:planning-cycle-detail", args=[plan.cycle_id]),
+            "cancel_url": cycle_url(plan.cycle, plan=plan),
             "navigation_cycle": plan.cycle,
+            "navigation_plan": plan,
         },
     )
 

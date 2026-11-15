@@ -42,7 +42,7 @@ from compliance.services.workflow import (
     start_campaign,
     submit_assessment,
 )
-from core.models import AccessRole, Capability, Notification, Role, RoleAssignment
+from core.models import AccessRole, Capability, Notification, OrganizationUnit, Role, RoleAssignment
 from governance.services.responsibilities import collect_open_responsibilities
 from tests.support.compliance import _passive_pdf_bytes as _passive_pdf_bytes
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
@@ -53,6 +53,16 @@ from tests.support.compliance_streamlined import execution as _fixture_execution
 from tests.support.compliance_streamlined import submit_deficiency as submit_deficiency
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.procedure_helpers import prepare_procedures as prepare_procedures
+from tests.support.risk_governance import create_risk
+
+
+def _attach_risk(assessment, owner, code="COMP-RISK"):
+    unit = (
+        assessment.campaign.program.unit
+        or OrganizationUnit.objects.get_or_create(code="COMP-U", defaults={"name": "Compliance Unit"})[0]
+    )
+    assessment.risks.add(create_risk(unit, owner, code=code))
+
 
 catalog_factory = _fixture_catalog_factory
 assessment_setup = _fixture_assessment_setup
@@ -465,6 +475,7 @@ def test_overdue_finding_action_alert_fires_once_per_milestone_on_repeated_runs(
     assessment.actual_maturity = 0
     assessment.justification = "Missing control"
     assessment.save()
+    _attach_risk(assessment, executor, code="ALRT-RISK")
     submit_assessment(assessment, executor)
     approve_assessment(assessment, second_line)
     finding = ComplianceFinding.objects.get(assessment=assessment)
@@ -530,6 +541,7 @@ def test_archived_program_excludes_overdue_actions_from_alerts_and_responsibilit
     assessment.actual_maturity = 0
     assessment.justification = "Missing control"
     assessment.save()
+    _attach_risk(assessment, executor, code="ALRT-RISK")
     submit_assessment(assessment, executor)
     approve_assessment(assessment, second_line)
     finding = ComplianceFinding.objects.get(assessment=assessment)
@@ -581,6 +593,7 @@ def test_assessment_requires_evidence_blocks_self_approval_and_opens_finding(cat
     assessment.actual_maturity = 2
     assessment.justification = "Incomplete evidence"
     assessment.save()
+    _attach_risk(assessment, executor, code="EVID-RISK")
     with pytest.raises(ValidationError, match="at least one piece of evidence"):
         submit_assessment(assessment, executor)
     create_evidence(
@@ -629,6 +642,7 @@ def test_approved_finding_pending_task_reflects_applied_remediation_due_date(cat
     assessment.actual_maturity = 2
     assessment.justification = "Incomplete evidence"
     assessment.save()
+    _attach_risk(assessment, executor, code="REM-RISK")
     create_evidence(
         actor=executor,
         program=program,
@@ -677,6 +691,7 @@ def _submitted_assessment(catalog_factory, user_factory, code):
     assessment.actual_maturity = 0
     assessment.justification = "Missing control"
     assessment.save()
+    _attach_risk(assessment, executor, code="ALRT-RISK")
     submit_assessment(assessment, executor)
     return assessment, executor, reviewer
 
@@ -730,6 +745,7 @@ def test_assessment_executor_task_and_late_alert_stop_on_submission(
     assessment.actual_maturity = 0
     assessment.justification = "Missing control"
     assessment.save()
+    _attach_risk(assessment, executor, code="ALRT-RISK")
     submit_assessment(assessment, executor)
 
     assert not has_task(executor)
@@ -796,6 +812,7 @@ def test_review_pool_task_opens_on_submission_and_closes_with_the_decision(
         )
 
     # Neither waits for the daily reconciliation.
+    _attach_risk(assessment, executor, code="POOL-RISK")
     submit_assessment(assessment, executor)
     assert pool_task_open()
     if decision == "approve":
@@ -941,6 +958,7 @@ def test_assessment_submission_and_project_creation_use_consistent_locks(catalog
     assessment.actual_maturity = 2
     assessment.justification = "Verified evidence"
     assessment.save()
+    _attach_risk(assessment, executor, code="CONCURRENT-RISK")
     create_evidence(
         actor=executor,
         program=program,

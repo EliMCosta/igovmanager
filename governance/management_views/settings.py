@@ -412,7 +412,21 @@ def job_position_list(request: HttpRequest) -> HttpResponse:
             {"yes": gettext("Active"), "no": gettext("Inactive")}.get(active),
         ],
     )
-    return render(request, "management/job_position_list.html", {"items": page, "page": page, **filters})
+    return render(
+        request,
+        "management/job_position_list.html",
+        {
+            "items": page,
+            "page": page,
+            "can_create": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_UNITS_MANAGE, "create", unit_id=""
+            ),
+            "can_update": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_UNITS_MANAGE, "update", unit_id=""
+            ),
+            **filters,
+        },
+    )
 
 
 @global_capabilities_required(CapabilityCode.SETTINGS_UNITS_MANAGE)
@@ -780,7 +794,7 @@ def responsible_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 form.save()
                 AuditEvent.append(
                     action="settings.user.saved",
-                    object_type=gettext("User"),
+                    object_type="auth.user",
                     object_id=str(form.instance.pk),
                     actor=request.user,
                     after={
@@ -1026,6 +1040,15 @@ def segregation_rule_list(request: HttpRequest) -> HttpResponse:
             "matrix": matrix,
             "query": query,
             "active": active,
+            "can_create": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_SOD_MANAGE, "create", unit_id=""
+            ),
+            "can_update": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_SOD_MANAGE, "update", unit_id=""
+            ),
+            "can_delete": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_SOD_MANAGE, "delete", unit_id=""
+            ),
             **filters,
         },
     )

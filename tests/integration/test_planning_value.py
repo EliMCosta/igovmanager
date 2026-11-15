@@ -1219,3 +1219,65 @@ def test_procurement_and_lot_lists_cost_the_same_queries_for_more_rows(planning_
     html = client.get(urls[1]).content.decode()
     cells = re.findall(r'data-label="Responsibility">\s*(.*?)\s*</td>', html, re.S)
     assert cells and all(cell.startswith(f"{demand.unit} · ") for cell in cells)
+
+
+def test_existing_triage_demand_can_review_measurements_and_preselects_single_candidate(
+    planning_case, client
+):
+    from core.models import AccessRole, Capability
+    from work.models import ProjectStatus
+    from work.planning import create_linked_project
+
+    actor, approver, _, _, need, revision, action = planning_case
+    AccessRole.objects.get(code="PLANNING_WORK_MANAGER_TEST").capabilities.add(
+        Capability.objects.get(code="portfolio.products.read")
+    )
+    today = timezone.localdate()
+    product = m.Product.objects.create(
+        name="Existing platform",
+        unit=action.execution_unit,
+        owner=actor,
+        description="Platform",
+        purpose="Purpose",
+        expected_results="Results",
+    )
+    action.products.add(product)
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    revision.refresh_from_db()
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    project = create_linked_project(
+        actor=actor,
+        action=action,
+        code="EXIST-01",
+        title="Existing platform upgrade",
+        description="Upgrade existing initiative",
+        manager=actor,
+        planned_start=today,
+        planned_end=today + timedelta(days=30),
+        products=[product],
+    )
+    type(project).objects.filter(pk=project.pk).update(status=ProjectStatus.COMPLETED)
+
+    item = demand(actor, need.unit)
+    m.PlanningDemand.objects.filter(pk=item.pk).update(
+        triage="EXISTING",
+        triage_project=project,
+        state="VERIFY",
+    )
+    item.refresh_from_db()
+    commitment = action.goal.indicator_commitments.get()
+    measurement = m.IndicatorMeasurement.objects.create(
+        indicator=commitment.indicator,
+        period_start=revision.start_date,
+        period_end=revision.start_date + timedelta(days=10),
+        actual_value=commitment.target_value,
+        measured_by=actor,
+        notes="Post-implementation measurement",
+        evidence_url="https://example.test/existing-evidence",
+    )
+    m.IndicatorMeasurement.objects.filter(pk=measurement.pk).update(state="APPROVED")
+
+    assert list(value.eligible_review_measurements(actor, item)) == [measurement]
+    client.force_login(actor)
+    form = client.get(reverse("management:planning-value-command", args=[item.pk, "review"])).context["form"]
+    assert form.initial["measurement"] == measurement.pk

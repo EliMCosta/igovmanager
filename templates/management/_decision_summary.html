@@ -14,10 +14,10 @@
   {% if decision_summary.changes_title %}
   <h3>{{ decision_summary.changes_title }}</h3>
   {% if decision_summary.changes %}
-  <div class="ui-table-scroll" data-scroll-region tabindex="0" role="region" aria-label="{{ decision_summary.changes_title }}">
+  <div class="ui-table-scroll operational-table" data-scroll-region tabindex="0" role="region" aria-label="{{ decision_summary.changes_title }}">
     <table class="ui-table">
       <thead><tr><th scope="col">{% translate "Change" %}</th><th scope="col">{% translate "Type" %}</th><th scope="col">{% translate "Item" %}</th><th scope="col">{% translate "Details" %}</th></tr></thead>
-      <tbody>{% for change, kind, item, details in decision_summary.changes %}<tr><td>{{ change }}</td><td>{{ kind }}</td><td>{{ item }}</td><td>{% for detail in details %}{{ detail }}{% if not forloop.last %}<br>{% endif %}{% empty %}—{% endfor %}</td></tr>{% endfor %}</tbody>
+      <tbody>{% for change, kind, item, details in decision_summary.changes %}<tr><td data-label="{% translate 'Change' %}">{{ change }}</td><td data-label="{% translate 'Type' %}">{{ kind }}</td><td data-label="{% translate 'Item' %}">{{ item }}</td><td data-label="{% translate 'Details' %}">{% for detail in details %}{{ detail }}{% if not forloop.last %}<br>{% endif %}{% empty %}—{% endfor %}</td></tr>{% endfor %}</tbody>
     </table>
   </div>
   {% else %}

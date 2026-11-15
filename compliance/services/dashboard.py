@@ -638,7 +638,7 @@ def second_line_reviewers(program, cache: dict | None = None) -> str:
 
 
 def diligence_next_action(
-    diligence, *, decides: frozenset = frozenset(), reviewers: dict | None = None
+    diligence, *, decides: frozenset = frozenset(), reviewers: dict | None = None, viewer=None
 ) -> dict:
     """What happens next to the diligence, for the workflow block on its page.
 
@@ -710,7 +710,9 @@ def diligence_next_action(
                 ),
                 url=page + "#diligence-extensions",
             )
-            issue.linked = "extension" in decides
+            issue.linked = "extension" in decides and (
+                viewer is None or extension.requested_by_id != viewer.pk
+            )
             pending.append(issue)
             if decision == "dispatch":
                 # Sending is refused until the extension is decided; its item leads there.

@@ -6,42 +6,44 @@ from django.db.models import Exists, OuterRef, Q, Subquery
 from compliance.models import (
     CLOSED_ACTION_STATUSES,
     ComplianceFinding,
-    ControlAssessment,
     FindingAction,
     FindingDisposition,
     FindingResponse,
+    FindingRetest,
     SCFControl,
 )
+from compliance.services.finding_retests import approved_finding_retests
 
 
 def with_followup(queryset):
-    latest = ControlAssessment.objects.filter(
-        campaign__program_id=OuterRef(OuterRef("program_id")),
-        program_control__control__code=OuterRef("code"),
-        approved_at__gt=OuterRef(OuterRef("created_at")),
-        state="APPROVED",
-        result__in=["CONFORMS", "PARTIAL", "NONCONFORMING"],
-    ).order_by("-approved_at", "-pk")
-    running = ControlAssessment.objects.filter(
-        campaign__program_id=OuterRef(OuterRef("program_id")),
-        program_control__control__code=OuterRef("code"),
-        created_at__gt=OuterRef(OuterRef("created_at")),
-        campaign__status="ACTIVE",
-        state__in=["DRAFT", "IN_PROGRESS", "RETURNED", "SUBMITTED"],
+    target = {
+        "finding_id": OuterRef(OuterRef("pk")),
+        "assessment__program_control__control__code": OuterRef("code"),
+    }
+    latest = approved_finding_retests().filter(**target).order_by("-assessment__approved_at", "-pk")
+    running = FindingRetest.objects.filter(
+        **target,
+        assessment__campaign__status="ACTIVE",
+        assessment__state__in=["DRAFT", "IN_PROGRESS", "RETURNED", "SUBMITTED"],
     )
     controls = SCFControl.objects.filter(
         Q(pk=OuterRef("assessment__program_control__control_id")) | Q(linked_findings__pk=OuterRef("pk"))
-    ).annotate(latest_result=Subquery(latest.values("result")[:1]), running=Exists(running))
+    ).annotate(
+        latest_result=Subquery(latest.values("assessment__result")[:1]),
+        latest_retest=Subquery(latest.values("result")[:1]),
+        running=Exists(running),
+    )
+    unverified = controls.filter(
+        Q(latest_result__isnull=True) | ~Q(latest_result="CONFORMS") | ~Q(latest_retest="PASS")
+    )
     return queryset.annotate(
         followup_has_controls=Exists(controls),
-        followup_needs_reassessment=Exists(
-            controls.filter(Q(latest_result__isnull=True) | ~Q(latest_result="CONFORMS"), running=False)
-        ),
+        followup_needs_reassessment=Exists(unverified.filter(running=False)),
         followup_reassessment_running=Exists(controls.filter(running=True)),
-        followup_unverified=Exists(
-            controls.filter(Q(latest_result__isnull=True) | ~Q(latest_result="CONFORMS"))
+        followup_unverified=Exists(unverified),
+        followup_failed=Exists(
+            controls.filter(Q(latest_retest="FAIL") | Q(latest_result__in=["PARTIAL", "NONCONFORMING"]))
         ),
-        followup_failed=Exists(controls.filter(latest_result__in=["PARTIAL", "NONCONFORMING"])),
         followup_has_risks=Exists(
             ComplianceFinding.risks.through.objects.filter(compliancefinding_id=OuterRef("pk"))
         ),

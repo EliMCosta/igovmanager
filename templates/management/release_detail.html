@@ -211,12 +211,38 @@
         </div>
       </div>
       {% endif %}
-      <button class="ui-button {% if operation == 'confirm-result' or operation == 'approve-release' %}ui-button-primary{% else %}ui-button-secondary{% endif %}"{% if operation == "execute" and not readiness.ready %} disabled aria-describedby="stage-readiness"{% elif operation == "approve-release" and next_action.pending %} disabled aria-describedby="release-readiness"{% endif %}>{% include "_action_icon.html" with name="next" label=label %}</button>
+      <button class="ui-button {% if operation == 'confirm-result' or operation == 'approve-release' and not next_action.pending %}ui-button-primary{% else %}ui-button-secondary{% endif %}"{% if operation == "execute" and not readiness.ready %} disabled aria-describedby="stage-readiness"{% elif operation == "approve-release" and next_action.pending %} disabled aria-describedby="release-readiness"{% endif %}>{% include "_action_icon.html" with name="next" label=label %}</button>
     </form>
     {% if operation == "cancel" or operation == "replan" %}</details>{% endif %}
     {% endfor %}
   </div>
 </section>
+{% endif %}
+{% if can_reassign_owner %}
+<details class="panel mt-4">
+  <summary>{% include "_action_icon.html" with name="assign" label=_("Reassign owner") %}</summary>
+  {% if owner_choices %}
+  <form method="post" action="{% scope_link %}{% url 'management:release-action' kind object.pk 'reassign-owner' %}{% endscope_link %}" class="grid grid-cols-12 gap-4 items-end mt-3">
+    {% csrf_token %}
+    <div class="col-span-12 lg:col-span-4">
+      <label class="ui-label" for="reassign-owner-select">{% translate "New owner" %}</label>
+      <select id="reassign-owner-select" class="ui-select" name="assignee" required>
+        <option value="">{% translate "Select" %}</option>
+        {% for candidate in owner_choices %}<option value="{{ candidate.pk }}">{{ candidate|person_label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-span-12 lg:col-span-6">
+      <label class="ui-label" for="reassign-owner-reason">{% translate "Reason" %}</label>
+      <textarea id="reassign-owner-reason" class="ui-input" name="reason" rows="2" minlength="3" required></textarea>
+    </div>
+    <div class="col-span-12 lg:col-span-2">
+      <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="assign" label=_("Reassign") %}</button>
+    </div>
+  </form>
+  {% else %}
+  <p class="mt-3 mb-0 text-muted">{% translate "No other active eligible user in this unit." %}</p>
+  {% endif %}
+</details>
 {% endif %}
 {% if events %}
 <details class="panel mt-4"{% if events|length <= 5 %} open{% endif %}>

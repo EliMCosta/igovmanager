@@ -5,7 +5,7 @@
     <h2>{% translate "Coordinated releases" %}</h2>
     {% if add_url %}<a href="{% scope_link %}{{ add_url }}{% endscope_link %}">{% translate "Add stage" %}</a>{% endif %}
   </div>
-  {% if release_rows %}<div data-scroll-region class="ui-table-scroll">
+  {% if release_rows %}<div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table">
       <thead>
         <tr>
@@ -17,11 +17,11 @@
       <tbody>
         {% for release in release_rows %}
         <tr>
-          <td>
-            <a href="{% scope_link %}{{ release.url }}{% endscope_link %}">{{ release.title }}</a>
+          <td data-label="{% translate "Release stage" %}">
+            <a class="record-link" href="{% scope_link %}{{ release.url }}{% endscope_link %}">{{ release.title }}</a>
           </td>
-          <td>{{ release.start_label }}</td>
-          <td>{{ release.state_label }}{% for blocker in release.blockers %}
+          <td data-label="{% translate "Planned start" %}">{{ release.start_label }}</td>
+          <td data-label="{% translate "Status" %}">{{ release.state_label }}{% for blocker in release.blockers %}
             <p class="text-danger">{{ blocker }}</p>
             {% endfor %}
           </td>

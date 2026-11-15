@@ -76487,3 +76487,1204 @@ msgstr "Crie um teste para um controle da linha de base a partir da pergunta e d
 msgctxt "process reference"
 msgid "Generate drafts for selected baseline controls without an active test. Imported control questions and evidence requirements are draft material requiring review. Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A carried-over test with changed or unverifiable context needs a new draft and independent review. An unchanged context in the same program may reuse the original approval, recorded separately from approval. Create a test for a baseline control from the imported SCF question and maturity criteria, adapted by the team; saving opens its first draft revision. Replaced baselines are read only; the executor must be eligible for this program."
 msgstr "Gerar rascunhos para os controles selecionados da linha de base sem teste ativo. As perguntas de controle e os requisitos de evidência importados são material de rascunho que exige revisão. Registrar nome, objetivo, procedimento e resultado esperado. Somente o redator edita um rascunho existente; revisões pendentes impedem alterações simultâneas do rascunho. Um teste copiado com contexto alterado ou não verificável exige novo rascunho e revisão independente. Contexto inalterado no mesmo programa permite reaproveitar a aprovação original, registrado separadamente da aprovação. Crie um teste para um controle da linha de base a partir da pergunta e dos critérios de maturidade importados do SCF, adaptados pela equipe; salvar abre sua primeira revisão em rascunho. As linhas de base substituídas são somente leitura; o executor deve estar habilitado para este programa."
+
+msgid "Sectoral IT risk matrix (RISCOS-TI)"
+msgstr "Matriz de riscos setorial de TI (RISCOS-TI)"
+
+msgid "Risk included in the sectoral IT risk matrix (RISCOS-TI)."
+msgstr "Risco incluído na matriz de riscos setorial de TI (RISCOS-TI)."
+
+msgid "Risk marked for the enterprise risk matrix (COSO ERM)."
+msgstr "Risco marcado para a matriz de riscos institucional (COSO ERM)."
+
+msgid "Risk removed from the enterprise risk matrix (COSO ERM)."
+msgstr "Risco removido da matriz de riscos institucional (COSO ERM)."
+
+msgid "Sectoral IT risk matrix"
+msgstr "Matriz de riscos setorial de TI"
+
+msgid "Include in sectoral IT risk matrix"
+msgstr "Incluir na matriz de riscos setorial de TI"
+
+msgid "Enterprise risk matrix (COSO ERM)"
+msgstr "Matriz de riscos institucional (COSO ERM)"
+
+msgid "Risk matrix tier"
+msgstr "Camada da matriz de riscos"
+
+msgid "All matrix tiers"
+msgstr "Todas as camadas de matriz"
+
+msgid "Sectoral matrix ID"
+msgstr "ID na matriz setorial"
+
+msgid "Entered sectoral matrix at"
+msgstr "Ingresso na matriz setorial em"
+
+msgid "Marked for enterprise matrix at"
+msgstr "Marcado para a matriz institucional em"
+
+msgid "Marked for enterprise matrix by"
+msgstr "Marcado para a matriz institucional por"
+
+msgid "Only governance management can include risks manually."
+msgstr "Somente a gestão de governança pode incluir riscos manualmente."
+
+msgid "Risk in the sectoral IT risk matrix (RISCOS-TI): {value0}"
+msgstr "Risco na matriz de riscos setorial de TI (RISCOS-TI): {value0}"
+
+msgid "Only governance management can mark risks for the enterprise risk matrix."
+msgstr "Somente a gestão de governança pode marcar riscos para a matriz de riscos institucional."
+
+msgid "Risk marked for enterprise risk matrix (COSO ERM): {value0}"
+msgstr "Risco marcado para a matriz de riscos institucional (COSO ERM): {value0}"
+
+msgid "Follow governance treatment and executive reporting."
+msgstr "Acompanhe o tratamento de governança e os relatórios executivos."
+
+msgid "Risks included in the sectoral IT risk matrix (RISCOS-TI): {value0}"
+msgstr "Riscos incluídos na matriz de riscos setorial de TI (RISCOS-TI): {value0}"
+
+msgid "Default second-line reviewer"
+msgstr "Revisor de segunda linha padrão"
+
+msgid "Applied when a control has neither a per-control override nor a baseline default assurance reviewer."
+msgstr "Aplicado quando um controle não possui definição por controle nem revisor de garantia padrão na linha de base."
+
+msgid "If the control is partial, nonconforming, or any test fails, link one or more risks before submitting."
+msgstr "Se o controle for parcial, não conforme ou houver teste reprovado, vincule um ou mais riscos antes de submeter."
+
+msgid "Control assignments must reference controls selected for the campaign."
+msgstr "As atribuições por controle devem referenciar controles selecionados para a campanha."
+
+msgid "Default assurance reviewer"
+msgstr "Revisor de garantia padrão"
+
+msgid "The default assurance reviewer must be active."
+msgstr "O revisor de garantia padrão deve estar ativo."
+
+msgid "Campaign default / review pool"
+msgstr "Padrão da campanha / fila de revisão"
+
+msgid "Default assurance reviewer for {value0} was not copied; select an active reviewer in the scope."
+msgstr "O revisor de garantia padrão de {value0} não foi copiado; selecione um revisor ativo no escopo."
+
+msgid "There is a failed test or control deficiency. Link one or more existing or new risks before submitting."
+msgstr "Há teste reprovado ou deficiência de controle. Vincule um ou mais riscos existentes ou novos antes de submeter."
+
+msgid "Sectoral IT risk matrix (RISCOS-TI):"
+msgstr "Matriz de riscos setorial de TI (RISCOS-TI):"
+
+msgid "Campaign eligibility and control assignments"
+msgstr "Elegibilidade da campanha e atribuições por controle"
+
+msgid "Preview eligibility and optionally override the first-line assessor or second-line reviewer per control. Controls left on default follow the baseline control configuration or the campaign default reviewer."
+msgstr "Pré-visualize a elegibilidade e, se desejar, defina o avaliador de primeira linha ou o revisor de segunda linha por controle. Controles mantidos no padrão seguem a configuração da linha de base ou o revisor padrão da campanha."
+
+msgid "Default:"
+msgstr "Padrão:"
+
+msgid "Sectoral IT risk matrix (RISCOS-TI) · mitigation accompanied by the responsible units, with optional escalation to the enterprise risk matrix (COSO ERM)."
+msgstr "Matriz de riscos setorial de TI (RISCOS-TI) · mitigação acompanhada pelas unidades responsáveis, com escalonamento opcional para a matriz de riscos institucional (COSO ERM)."
+
+msgid "COSO ERM"
+msgstr "COSO ERM"
+
+msgid "No risk registered in this matrix within your scope."
+msgstr "Nenhum risco registrado nesta matriz no seu escopo."
+
+msgid "These risks have approved assessments whose origin rating has not been registered. Check the documentation before including it in the sectoral IT risk matrix."
+msgstr "Estes riscos têm avaliações aprovadas cuja classificação na origem não foi registrada. Verifique a documentação antes de incluí-los na matriz de riscos setorial de TI."
+
+msgid "Treatment in the sectoral IT risk matrix (RISCOS-TI) ·"
+msgstr "Tratamento na matriz de riscos setorial de TI (RISCOS-TI) ·"
+
+msgid "Remove from enterprise risk matrix (COSO ERM)"
+msgstr "Remover da matriz de riscos institucional (COSO ERM)"
+
+msgid "Mark for enterprise risk matrix (COSO ERM)"
+msgstr "Marcar para a matriz de riscos institucional (COSO ERM)"
+
+msgid "Escalate this sectoral IT risk so it also appears in the institutional enterprise risk matrix (COSO ERM)."
+msgstr "Escalone este risco setorial de TI para que também apareça na matriz de riscos institucional (COSO ERM)."
+
+msgid "Include in sectoral IT risk matrix (RISCOS-TI)"
+msgstr "Incluir na matriz de riscos setorial de TI (RISCOS-TI)"
+
+msgid "Risks included in the sectoral IT risk matrix enter RISCOS-TI and its periodic reports."
+msgstr "Riscos incluídos na matriz de riscos setorial de TI entram na RISCOS-TI e nos seus relatórios periódicos."
+
+msgctxt "process reference"
+msgid "An organizational governance manager includes a departmental risk, alone or from the suggestions of risks linked to external audit findings. The risk gets an institutional identifier; its owner and the governance managers are notified. Linking risks to a finding includes each one whose assessment is an approved MCR or DSR deficiency (and new risks created from a finding or assessment enter the sectoral IT risk matrix immediately), and records the finding as origin of risks in the matrix."
+msgstr "Um gestor de governança institucional inclui um risco departamental, individualmente ou a partir das sugestões de riscos vinculados a achados de auditoria externa. O risco recebe um identificador institucional. O responsável pelo risco e os gestores de governança são notificados. Ao vincular riscos a um achado, o sistema inclui na matriz os riscos cuja avaliação confirmou uma deficiência MCR ou DSR. Riscos criados a partir de um achado ou de uma avaliação entram imediatamente na matriz de riscos setorial de TI. O sistema registra o achado como origem dos riscos na matriz."
+
+msgctxt "process reference"
+msgid "Linking risks to a finding includes each one whose assessment is an approved MCR or DSR deficiency (and new risks created from a finding or assessment enter the sectoral IT risk matrix immediately), and records the finding as origin of risks in the matrix."
+msgstr "Ao vincular riscos a um achado, o sistema inclui na matriz os riscos cuja avaliação confirmou uma deficiência MCR ou DSR. Riscos criados a partir de um achado ou de uma avaliação entram imediatamente na matriz de riscos setorial de TI. O sistema registra o achado como origem dos riscos na matriz."
+
+msgctxt "process reference"
+msgid "Only the assigned executor submits. An applicable assessment needs documented examination, interview or completed tests, an overall result and maturity. Planned tests need a result or a reason to skip. Each captured SCF objective needs a justified result and supporting work when applicable. A justified not-applicable conclusion can cover the whole control. Conforming and partial results need current evidence. A failed test rules out a conforming conclusion, and any failed test or partial/nonconforming deficiency requires at least one linked risk. The reviewers are notified."
+msgstr "Somente o avaliador designado pode submeter a avaliação. Uma avaliação aplicável exige exame documental, entrevista ou testes concluídos, além do resultado geral e da maturidade. Registre o resultado ou a justificativa para pular cada teste planejado. Cada objetivo SCF registrado exige resultado justificado e trabalho de apoio quando aplicável. Uma conclusão justificada de não aplicabilidade pode abranger todo o controle. Resultados conformes e parcialmente conformes exigem evidências vigentes. Um teste reprovado impede a conclusão de conformidade. Qualquer teste reprovado ou resultado parcialmente conforme ou não conforme exige pelo menos um risco vinculado. Os revisores são notificados."
+
+msgctxt "process reference"
+msgid "Start the campaign with eligible controls and scoped executors and reviewers. Link current approved test procedures when available. Controls under a valid exception are not eligible and those already open in another active campaign are left out. Controls resolve first-line assessors and second-line reviewers with per-control override, baseline default assurance reviewer, and campaign default reviewer; separation of duties applies per control assessment so the same person cannot execute and review the same control."
+msgstr "Inicie a campanha com controles elegíveis, avaliadores e revisores autorizados no escopo. Vincule os procedimentos de teste aprovados e vigentes quando disponíveis. Controles com exceção vigente são inelegíveis e controles já abertos em outra campanha ativa ficam de fora. A escolha do avaliador de primeira linha e do revisor de segunda linha considera a atribuição específica do controle, o revisor padrão da linha de base e o revisor padrão da campanha. A segregação de funções vale por avaliação de controle. A mesma pessoa não pode executar e revisar o mesmo controle."
+
+msgctxt "process reference"
+msgid "Reassign the executor or the reviewer of an unapproved assessment in a running campaign with a reason; separation of duties applies per control assessment so the new reviewer cannot execute or have submitted that same control assessment. The new person is notified and the tasks move."
+msgstr "Reatribua o avaliador ou o revisor de uma avaliação ainda não aprovada em uma campanha ativa e informe o motivo. A segregação de funções vale por avaliação de controle. O novo revisor não pode executar nem ter submetido a avaliação do mesmo controle. A pessoa designada é notificada e as tarefas são transferidas."
+
+msgctxt "process reference"
+msgid "Start the campaign with eligible controls and scoped executors and reviewers. Link current approved test procedures when available. Controls under a valid exception are not eligible and those already open in another active campaign are left out. Controls resolve first-line assessors and second-line reviewers with per-control override, baseline default assurance reviewer, and campaign default reviewer; separation of duties applies per control assessment so the same person cannot execute and review the same control. Reassign the executor or the reviewer of an unapproved assessment in a running campaign with a reason; separation of duties applies per control assessment so the new reviewer cannot execute or have submitted that same control assessment. The new person is notified and the tasks move. Cancel an open campaign with a reason; its executor and reviewer tasks close and the assessment and cancellation history is kept. Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders. Set the first due date of the active baseline's recurring controls, optionally spread over a number of days and filtered by domain; activation leaves them unscheduled. Approval of each assessment then moves the next due date by the control cadence. Take an open assessment out of a running campaign with a reason; the record is kept for history, the control skips this cycle and the campaign completes or, without any approval, is cancelled once nothing is open. Complete a running campaign that has at least one approved assessment by removing its remaining open assessments with the reason; without any approval, cancel it instead."
+msgstr "Inicie a campanha com controles elegíveis, avaliadores e revisores autorizados no escopo. Vincule os procedimentos de teste aprovados e vigentes quando disponíveis. Controles com exceção vigente são inelegíveis e controles já abertos em outra campanha ativa ficam de fora. A escolha do avaliador de primeira linha e do revisor de segunda linha considera a atribuição específica do controle, o revisor padrão da linha de base e o revisor padrão da campanha. A segregação de funções vale por avaliação de controle. A mesma pessoa não pode executar e revisar o mesmo controle. Reatribua o avaliador ou o revisor de uma avaliação ainda não aprovada em uma campanha ativa e informe o motivo. A segregação de funções vale por avaliação de controle. O novo revisor não pode executar nem ter submetido a avaliação do mesmo controle. A pessoa designada é notificada e as tarefas são transferidas. Cancele uma campanha aberta e informe o motivo. As tarefas dos avaliadores e revisores são encerradas e o histórico das avaliações e do cancelamento é preservado. Diariamente, abra uma campanha recorrente para os controles com avaliação prevista em linhas de base ativas, sem exceção vigente e sem avaliação aberta, e notifique os responsáveis. Controles cuja linha de base não tem cobertura no planejamento ficam de fora e seus responsáveis são informados do motivo. A rotina também expira exceções e envia lembretes de prazos. Defina o primeiro vencimento dos controles recorrentes da linha de base ativa, com a opção de distribuir as datas por um número de dias e filtrar por domínio. A ativação deixa os controles sem agendamento. A aprovação de cada avaliação ajusta o próximo vencimento conforme a periodicidade do controle. Retire uma avaliação aberta de uma campanha ativa e informe o motivo. O registro é preservado no histórico, o controle pula o ciclo e a campanha é concluída quando não houver mais avaliações abertas, ou cancelada quando não houver também nenhuma aprovação. Conclua uma campanha ativa com pelo menos uma avaliação aprovada removendo as demais avaliações abertas e informando o motivo. Se nenhuma avaliação tiver sido aprovada, cancele a campanha."
+
+msgid "Select whether to include or remove the risk."
+msgstr "Selecione se deseja incluir ou remover o risco."
+
+msgid "Activate this revision to make its controls available for assessment."
+msgstr "Ative esta revisão para disponibilizar seus controles para avaliação."
+
+msgid "The existing action is selected. Clear the selection to create a new action."
+msgstr "A providência existente está selecionada. Limpe a seleção para cadastrar uma nova."
+
+msgid "Planning manager"
+msgstr "Gestor de planejamento"
+
+msgid "Next check after this one: %(check)s."
+msgstr "Depois, confira: %(check)s."
+
+msgid "Resolving this item makes the revision ready to activate."
+msgstr "Ao resolver esta pendência, a revisão ficará pronta para ativação."
+
+msgid "Control list"
+msgstr "Lista de controles"
+
+msgid "Baseline: the controls the program commits to assess. Each revision is frozen when activated."
+msgstr "Linha de base (baseline): os controles que o programa se compromete a avaliar. Cada revisão fica congelada ao ser ativada."
+
+msgid "Draft list"
+msgstr "Lista em rascunho"
+
+msgid "Revision in preparation: the next version of the control list. The list in effect keeps applying until this one is activated."
+msgstr "Revisão em preparação: a próxima versão da lista de controles. A lista em vigor continua valendo até esta ser ativada."
+
+msgid "List in effect"
+msgstr "Lista em vigor"
+
+msgid "Active revision: the version of the control list used by current assessments."
+msgstr "Revisão ativa: a versão da lista de controles usada nas avaliações atuais."
+
+msgid "MCR (minimum compliance requirement): required by a law, regulation or contract. DSR (discretionary security requirement): adopted by organizational decision."
+msgstr "MCR (requisito mínimo de conformidade): exigido por lei, norma ou contrato. DSR (requisito discricionário de segurança): adotado por decisão da organização."
+
+msgid "MCR — minimum compliance requirement: required by a law, regulation or contract."
+msgstr "MCR — requisito mínimo de conformidade: exigido por lei, norma ou contrato."
+
+msgid "DSR — discretionary security requirement: adopted by organizational decision."
+msgstr "DSR — requisito discricionário de segurança: adotado por decisão da organização."
+
+msgid "RASCI matrix: R executes; A answers for the result; S supports; C is consulted; I is informed."
+msgstr "Matriz RASCI: R executa; A responde pelo resultado; S apoia; C é consultado; I é informado."
+
+msgid "Level from 0 to 5 showing how established the control is; the current level is compared with the target."
+msgstr "Nível de 0 a 5 que indica quão consolidado está o controle; o nível atual é comparado com o alvo."
+
+msgid "First line: the person who runs the tests, gathers the evidence and concludes the assessment."
+msgstr "1ª linha: quem executa os testes, reúne as evidências e conclui a avaliação."
+
+msgid "Second-line review: someone other than the assessor checks tests, evidence and conclusion before validating."
+msgstr "Revisão de 2ª linha: outra pessoa, diferente do avaliador, confere testes, evidências e conclusão antes de validar."
+
+msgid "Assessment objectives"
+msgstr "Objetivos de avaliação"
+
+msgid "SCF (Secure Controls Framework) assessment objectives: specific criteria that demonstrate the control. Each one is met, not met or not applicable."
+msgstr "Objetivos de avaliação do SCF (Secure Controls Framework): critérios específicos que comprovam o controle. Cada um é atendido, não atendido ou não aplicável."
+
+msgid "Referral to risk management (triage): link the finding to at least one risk in the central register. Assessing and treating the risk happens in risk management."
+msgstr "Encaminhamento à gestão de riscos (triagem): ligue o achado a pelo menos um risco do registro central. Avaliar e tratar o risco é feito na gestão de riscos."
+
+msgid "What will be done"
+msgstr "O que será feito"
+
+msgid "Corrective measures decision (disposition): correct, replan or keep the current planning. Keeping it neither accepts the risk nor makes the control compliant."
+msgstr "Decisão sobre providências (destinação): corrigir, replanejar ou manter o planejamento atual. Manter não aceita o risco nem torna o controle conforme."
+
+msgid "Corrective actions: each one has an owner, a deadline and proof of completion."
+msgstr "Ações corretivas: cada uma tem responsável, prazo e comprovação da conclusão."
+
+msgid "Correction check"
+msgstr "Confirmação da correção"
+
+msgid "Correction verification: only a later approved assessment of the related controls concluding Compliant confirms it. Completing the actions is not enough."
+msgstr "Verificação da correção: só uma avaliação posterior aprovada dos controles relacionados, com resultado Conforme, a confirma. Concluir as ações não basta."
+
+msgid "Reply to the auditor"
+msgstr "Resposta ao auditor"
+
+msgid "External response: the formal reply to the audit body. It has its own deadline and does not settle the correction."
+msgstr "Resposta externa: a manifestação formal ao órgão de auditoria. Tem prazo próprio e não conclui a correção."
+
+msgid "First-line owner: the person who answers for the finding and its corrective actions."
+msgstr "Responsável de 1ª linha: quem responde pelo achado e por suas ações corretivas."
+
+msgid "Pending:"
+msgstr "Pendente:"
+
+msgid "How it works"
+msgstr "Como funciona"
+
+msgid "Origin of the finding:"
+msgstr "Origem do achado:"
+
+msgid "Save related risks"
+msgstr "Salvar riscos relacionados"
+
+msgid "2. Corrective actions and evidence"
+msgstr "2. Ações corretivas e evidências"
+
+msgid "Results by obligation"
+msgstr "Resultados por obrigatoriedade"
+
+msgid "Add adopted control"
+msgstr "Adicionar controle adotado"
+
+msgid "Default responsibilities and configuration"
+msgstr "Responsabilidades e configuração padrão"
+
+msgid "Directly adopted controls"
+msgstr "Controles adotados diretamente"
+
+msgctxt "control classification"
+msgid "Obligation"
+msgstr "Obrigatoriedade"
+
+msgctxt "control classification"
+msgid "Mandatory"
+msgstr "Obrigatório"
+
+msgctxt "control classification"
+msgid "Adopted"
+msgstr "Adotado"
+
+msgid "Control list "
+msgstr "Lista de controles "
+
+msgid "All required updates are in: close the period and submit for approval."
+msgstr ""
+"Todas as atualizações obrigatórias foram registradas: feche o período e "
+"submeta para aprovação."
+
+msgid "Analyze monitoring results and record management review"
+msgstr ""
+"Analisar resultados do monitoramento e registrar análise crítica pela "
+"direção"
+
+msgid "Annual Budget Law (LOA)"
+msgstr "Lei Orçamentária Anual (LOA)"
+
+msgid ""
+"Annual Budget Law (LOA): statutory budget authorization defining "
+"appropriations and expenditure ceilings."
+msgstr ""
+"Lei Orçamentária Anual (LOA): autorização orçamentária legal que define "
+"dotações e limites de despesa."
+
+msgid ""
+"Annual Procurement Plan (PCA — Law 14.133/2021): consolidated annual "
+"schedule of planned acquisitions and contracts."
+msgstr ""
+"Plano de Contratações Anual (PCA — Lei nº 14.133/2021): cronograma anual "
+"consolidado das contratações planejadas."
+
+msgid "Annual Procurement Plan (PCA)"
+msgstr "Plano de Contratações Anual (PCA)"
+
+msgid "Approve the plan revision before recording operational handover"
+msgstr "Aprove a revisão do plano antes de registrar a passagem para operação"
+
+msgid "Approving authority"
+msgstr "Autoridade aprovadora"
+
+#, python-format
+msgid "Approving authority other than %(name)s"
+msgstr "Autoridade aprovadora diferente de %(name)s"
+
+msgid "Assess and consolidate"
+msgstr "Avaliar e consolidar"
+
+msgid "Assess the registered solution alternatives"
+msgstr "Avaliar as alternativas de solução registradas"
+
+msgid "Assessment dimensions"
+msgstr "Dimensões da avaliação"
+
+msgid "Available after work plan approval."
+msgstr "Disponível após aprovação do plano de trabalho."
+
+msgid "Awaiting decision by an approver other than the requester."
+msgstr "Aguardando decisão de um aprovador diferente do solicitante."
+
+msgid "Awaiting decision by an authorized approver."
+msgstr "Aguardando decisão de um aprovador autorizado."
+
+msgid "Awaiting deliberation on the monitoring report."
+msgstr "Aguardando deliberação sobre o relatório de monitoramento."
+
+#, python-format
+msgid "Awaiting deliberation on urgent start of %(code)s"
+msgstr "Aguardando deliberação sobre início urgente de %(code)s"
+
+msgid "Awaiting monitoring submission by the coordination."
+msgstr "Aguardando envio do monitoramento pela coordenação."
+
+msgid "Break down the chosen solution into planned actions"
+msgstr "Desdobrar a solução escolhida em ações planejadas"
+
+msgid "Check results"
+msgstr "Verificar resultados"
+
+msgid "Choose solution"
+msgstr "Escolher solução"
+
+msgid "Choose the solution option from the consolidated assessment"
+msgstr "Escolher a alternativa de solução a partir da avaliação consolidada"
+
+msgid ""
+"Close collection for new submissions? Triage will continue and unsent "
+"drafts will stay outside the inventory."
+msgstr ""
+"Encerrar coleta para novos envios? A triagem continuará e os rascunhos "
+"não enviados permanecerão fora do inventário."
+
+msgid "Commit key results"
+msgstr "Comprometer resultados-chave"
+
+msgid "Commit measurable indicator targets (key results) in planning"
+msgstr ""
+"Comprometer metas mensuráveis de indicadores (resultados-chave) no "
+"planejamento"
+
+msgid "Complete and consolidate the technical assessment"
+msgstr "Concluir e consolidar a avaliação técnica"
+
+msgid "Copy baseline controls"
+msgstr "Copiar controles da linha de base"
+
+msgid ""
+"Define compliance baselines, continuity commitments, or urgent start "
+"requests."
+msgstr ""
+"Defina linhas de base de conformidade, compromissos de continuidade ou "
+"pedidos de início urgente."
+
+msgid "Define strategic objective"
+msgstr "Definir objetivo estratégico"
+
+#, python-format
+msgid "Deliberate urgent start of %(code)s"
+msgstr "Deliberar início urgente de %(code)s"
+
+msgid "Demand Formalization Document (DFD)"
+msgstr "Documento de Formalização da Demanda (DFD)"
+
+msgid "Detail the chosen strategic solution in a tactical plan"
+msgstr "Detalhar a solução estratégica escolhida em um plano tático"
+
+msgid "Digital Transformation Plan (PTD)"
+msgstr "Plano de Transformação Digital (PTD)"
+
+msgid ""
+"Document formalizing the organizational need, justification, expected "
+"volume, and strategic alignment before procurement planning."
+msgstr ""
+"Documento que formaliza a necessidade organizacional, justificativa, "
+"volume esperado e alinhamento estratégico antes do planejamento da "
+"contratação."
+
+msgid ""
+"Document specifying object definition, acceptance criteria, service "
+"levels, and supplier obligations for hiring goods or services."
+msgstr ""
+"Documento que especifica definição do objeto, critérios de aceite, níveis"
+" de serviço e obrigações do fornecedor para contratação de bens ou "
+"serviços."
+
+msgid "Draft not started yet."
+msgstr "Minuta ainda não iniciada."
+
+msgid ""
+"End-to-end sequence of activities, processes, and services (COBIT 2019 / "
+"ITIL 4) that turns demand into stakeholder value."
+msgstr ""
+"Sequência ponta a ponta de atividades, processos e serviços (COBIT 2019 /"
+" ITIL 4) que transforma demandas em valor para as partes interessadas."
+
+msgid ""
+"Executor address could not be resolved after the maximum number of "
+"attempts."
+msgstr ""
+"Não foi possível resolver o endereço do executor após o número máximo de "
+"tentativas."
+
+#, python-brace-format
+msgid "External record {value0} is already linked to another local record."
+msgstr "O registro externo {value0} já está vinculado a outro registro local."
+
+msgid ""
+"Feasibility study comparing needs, market alternatives, lifecycle costs, "
+"and technical requirements before contracting."
+msgstr ""
+"Estudo de viabilidade que compara necessidades, alternativas de mercado, "
+"custos no ciclo de vida e requisitos técnicos antes da contratação."
+
+msgid "Federal Digital Government Strategy (EFGD)"
+msgstr "Estratégia Federal de Governo Digital (EFGD)"
+
+msgid "Follow execution, monitoring periods, and improvement actions."
+msgstr "Acompanhe execução, períodos de monitoramento e ações de melhoria."
+
+msgid "Follow indicator progress and tactical delivery in monitoring"
+msgstr "Acompanhar progresso dos indicadores e entregas táticas no monitoramento"
+
+msgid "Follow-up opens after approval of the plan."
+msgstr "O acompanhamento abre após a aprovação do plano."
+
+msgid ""
+"Formal transition gate (COBIT BAI07) verifying runbooks, monitoring, "
+"service ownership, and support readiness before accepting delivery into "
+"operations."
+msgstr ""
+"Marco formal de transição (COBIT BAI07) que verifica manuais de operação,"
+" monitoramento, titularidade do serviço e prontidão de suporte antes de "
+"aceitar a entrega em produção."
+
+msgid ""
+"GUT matrix (Gravity, Urgency, Tendency — weighted 34/33/33): structured "
+"scoring criteria for prioritizing accepted planning needs."
+msgstr ""
+"Matriz GUT (Gravidade, Urgência, Tendência — pesos 34/33/33): critério "
+"estruturado de pontuação para priorizar necessidades aceitas no "
+"planejamento."
+
+msgid "Handover stages"
+msgstr "Etapas da passagem para operação"
+
+msgid "IT Tactical Plan (PDTIC)"
+msgstr "Plano Diretor de TIC (PDTIC)"
+
+#, python-format
+msgid "In preparation by %(person)s."
+msgstr "Em elaboração por %(person)s."
+
+msgid ""
+"Information and Communication Technology Master Plan (PDTIC / SISP): "
+"tactical instrument that translates strategic IT objectives into "
+"prioritized actions, budget, and delivery targets."
+msgstr ""
+"Plano Diretor de Tecnologia da Informação e Comunicação (PDTIC / SISP): "
+"instrumento tático que traduz os objetivos estratégicos de TI em ações "
+"priorizadas, orçamento e metas de entrega."
+
+msgid ""
+"Institutional Strategic Plan (PEI): multi-year guiding instrument "
+"establishing organizational mission, vision, and strategic objectives."
+msgstr ""
+"Plano Estratégico Institucional (PEI): instrumento direcionador "
+"plurianual que estabelece missão, visão e objetivos estratégicos da "
+"organização."
+
+msgid "Invalid TLS CA bundle configuration for release dispatch."
+msgstr "Configuração inválida do pacote de CAs TLS para envio da implantação."
+
+#, python-format
+msgid "Inventory in preparation by %(person)s."
+msgstr "Inventário em elaboração por %(person)s."
+
+msgid "Justify the proposal disposition."
+msgstr "Justifique a destinação da proposta."
+
+msgid "Key results (committed targets)"
+msgstr "Resultados-chave (metas comprometidas)"
+
+#, python-brace-format
+msgid "Local record {value0} was concurrently linked to another external mapping."
+msgstr ""
+"O registro local {value0} foi vinculado simultaneamente a outro "
+"mapeamento externo."
+
+msgid ""
+"Management commitments belong to the IT Tactical Plan (PDTIC) or "
+"consolidated plan."
+msgstr ""
+"Compromissos de gestão pertencem ao Plano Tático de TI (PDTIC) ou plano "
+"consolidado."
+
+msgid "Management review"
+msgstr "Análise crítica pela direção"
+
+msgid ""
+"Measurable indicator commitment (OKR / COBIT MEA01) tracking progress "
+"toward an IT objective against target value and deadline."
+msgstr ""
+"Compromisso mensurável de indicador (OKR / COBIT MEA01) que acompanha o "
+"progresso rumo a um objetivo de TI contra meta e prazo."
+
+msgid "Migration / retirement"
+msgstr "Migração / desativação"
+
+msgid "Monitor and deliver"
+msgstr "Monitorar e entregar"
+
+msgid "Monitor committed key results across planning periods"
+msgstr ""
+"Monitore os resultados-chave comprometidos ao longo dos períodos de "
+"planejamento"
+
+msgid "Monitoring and management review in progress for this period."
+msgstr ""
+"Monitoramento e análise crítica pela direção em andamento para este "
+"período."
+
+msgid "Monitoring team"
+msgstr "Equipe de monitoramento"
+
+msgid "Multi-year plan (PPA)"
+msgstr "Plano Plurianual (PPA)"
+
+msgid "National Digital Government Strategy (ENGD)"
+msgstr "Estratégia Nacional de Governo Digital (ENGD)"
+
+msgid "No approved tactical breakdown recorded yet."
+msgstr "Nenhum desdobramento tático aprovado registrado ainda."
+
+msgid "No key results committed in the approved plan yet."
+msgstr "Nenhum resultado-chave comprometido no plano aprovado ainda."
+
+msgid "No organizational alignment recorded."
+msgstr "Nenhum alinhamento organizacional registrado."
+
+msgid "No specific operational handover requirements recorded on the action."
+msgstr "Nenhum requisito específico de passagem para operação registrado na ação."
+
+msgid "Nonexistent plan in this cycle."
+msgstr "Plano inexistente neste ciclo."
+
+msgid "Objective closed"
+msgstr "Objetivo encerrado"
+
+msgid "Objective stages"
+msgstr "Etapas do objetivo"
+
+msgid ""
+"Only cycle managers can prepare the operational handover once the plan "
+"revision is approved."
+msgstr ""
+"Somente gestores do ciclo podem preparar a passagem para operação após a "
+"aprovação da revisão do plano."
+
+msgid "Only the assigned operational owner can accept this handover."
+msgstr ""
+"Somente o responsável operacional designado pode aceitar esta passagem "
+"para operação."
+
+msgid "Open data plan (PDA)"
+msgstr "Plano de Dados Abertos (PDA)"
+
+msgid "Open last monitoring period"
+msgstr "Abrir último período de monitoramento"
+
+msgid "Open plan strategy"
+msgstr "Abrir estratégia do plano"
+
+msgid "Operational responsibility accepted"
+msgstr "Responsabilidade operacional aceita"
+
+msgid "PDCA cycle"
+msgstr "Ciclo PDCA"
+
+msgid "Period results approved"
+msgstr "Resultados do período aprovados"
+
+msgid "Plan commitments"
+msgstr "Planejar compromissos"
+
+msgid "Plan governance and assurance tools"
+msgstr "Ferramentas de governança e garantia do plano"
+
+msgid ""
+"Plan–Do–Check–Act continuous improvement cycle (ISO/IEC 20000-1 & COBIT "
+"MEA01): establish commitments, run with controls, check results, and act "
+"on deviations."
+msgstr ""
+"Ciclo de melhoria contínua Planejar–Executar–Verificar–Agir (ISO/IEC "
+"20000-1 e COBIT MEA01): estabelecer compromissos, executar com controles,"
+" verificar resultados e atuar sobre desvios."
+
+msgid "Preliminary Technical Study (ETP)"
+msgstr "Estudo Técnico Preliminar (ETP)"
+
+#, python-format
+msgid "Preparation not started yet; waiting for %(person)s."
+msgstr "Elaboração ainda não iniciada; aguardando %(person)s."
+
+msgid "Prepare handover"
+msgstr "Preparar passagem para operação"
+
+msgid "Price Registration System (SRP)"
+msgstr "Sistema de Registro de Preços (SRP)"
+
+msgid "Prioritization matrix (GUT)"
+msgstr "Matriz de priorização (GUT)"
+
+msgid "Re-evaluate pending improvement proposals from previous revisions."
+msgstr "Reavalie as propostas de melhoria pendentes de revisões anteriores."
+
+msgid "Record support, monitoring, recovery and acceptance evidence"
+msgstr "Registrar evidências de suporte, monitoramento, recuperação e aceite"
+
+msgid "Record the pending monitoring updates before closing the period."
+msgstr ""
+"Registre as atualizações de monitoramento pendentes antes de fechar o "
+"período."
+
+msgid "Record the required PDCA management reviews before closing the period."
+msgstr "Registre as análises críticas PDCA obrigatórias antes de fechar o período."
+
+msgid "Register alternatives"
+msgstr "Registrar alternativas"
+
+msgid "Register at least one solution alternative"
+msgstr "Registrar pelo menos uma alternativa de solução"
+
+msgid "Regularize by"
+msgstr "Regularizar até"
+
+msgid "Resolve delivery prerequisites before accepting handover"
+msgstr "Resolva os pré-requisitos da entrega antes de aceitar a passagem"
+
+msgid "Solution assessment"
+msgstr "Avaliação de solução"
+
+msgid "Solution selected and broken down into planned actions"
+msgstr "Solução selecionada e desdobrada em ações planejadas"
+
+msgid "Solution stages"
+msgstr "Etapas da solução"
+
+msgid ""
+"Special procurement procedure (Law 14.133/2021) that registers binding "
+"supplier prices for future demand-based contracting."
+msgstr ""
+"Procedimento auxiliar da Lei nº 14.133/2021 que registra preços "
+"vinculativos de fornecedores para contratações futuras sob demanda."
+
+msgid "Strategic Plan (PEI)"
+msgstr "Plano Estratégico Institucional (PEI)"
+
+msgid "Tactical breakdown"
+msgstr "Desdobramento tático"
+
+msgid "Terms of Reference (TR)"
+msgstr "Termo de Referência (TR)"
+
+msgid "The action must belong to the same plan revision."
+msgstr "A ação deve pertencer à mesma revisão do plano."
+
+msgid "The authorization has already been decided."
+msgstr "A autorização já foi deliberada."
+
+#, python-format
+msgid ""
+"The period remains open until %(end)s; record updates and PDCA reviews "
+"before closing."
+msgstr ""
+"O período permanece aberto até %(end)s; registre as atualizações e "
+"análises críticas PDCA antes de fechar."
+
+msgid "The regularization deadline cannot be earlier than the action start date."
+msgstr "O prazo de regularização não pode ser anterior à data de início da ação."
+
+msgid ""
+"Time-bound governance exception requiring a regularization deadline and "
+"separation of duties so urgent work can begin before plan approval."
+msgstr ""
+"Exceção de governança por prazo determinado que exige data limite de "
+"regularização e segregação de funções para que o trabalho urgente possa "
+"iniciar antes da aprovação do plano."
+
+msgid "Total Cost of Ownership (TCO)"
+msgstr "Custo Total de Propriedade (TCO)"
+
+#, python-format
+msgid "Total cost (%(years)s yr)"
+msgstr "Custo total (%(years)s ano(s))"
+
+msgid ""
+"Total lifecycle cost of an alternative across the comparison horizon, "
+"combining initial acquisition, annual operation, and migration or "
+"retirement costs."
+msgstr ""
+"Custo total do ciclo de vida de uma alternativa no horizonte de "
+"comparação, somando implantação inicial, operação anual e custos de "
+"migração ou desativação."
+
+msgid ""
+"Urgent authorization requires a tactical action with a selected solution,"
+" goal, and execution scope."
+msgstr ""
+"A autorização urgente exige uma ação tática com solução selecionada, meta"
+" e escopo de execução."
+
+msgid "Urgent authorizations"
+msgstr "Autorizações urgentes"
+
+msgid "Urgent start authorization"
+msgstr "Autorização de início urgente"
+
+msgid "Verify delivery prerequisites"
+msgstr "Verificar pré-requisitos da entrega"
+
+msgid "Verify improvement"
+msgstr "Verificar melhoria"
+
+msgid "View decision evidence"
+msgstr "Ver evidência da decisão"
+
+#, python-format
+msgid "Waiting for %(person)s to create the tactical plans."
+msgstr "Aguardando %(person)s criar os planos táticos."
+
+#, python-format
+msgid "Waiting for %(person)s to start drafting the plan."
+msgstr "Aguardando %(person)s iniciar a minuta do plano."
+
+msgid "Approve the planning revision with this target scenario before realization"
+msgstr "Aprove a revisão de planejamento com este cenário-alvo antes da realização."
+
+msgid "Approve the policy revision"
+msgstr "Aprove a revisão da política"
+
+msgid "Architecture record retired"
+msgstr "Registro de arquitetura descontinuado"
+
+msgid "Authorized baseline budget assigned to scheduled work up to the status date (PMBOK 7)."
+msgstr "Orçamento autorizado da linha de base atribuído ao trabalho programado até a data de referência (PMBOK 7)."
+
+msgid "Baseline content"
+msgstr "Conteúdo da linha de base"
+
+msgid "Candidate correlation"
+msgstr "Correlação candidata"
+
+msgid "Change / Release execution"
+msgstr "Execução de mudança / implantação"
+
+msgid "Change execution"
+msgstr "Execução da mudança"
+
+msgid "Change requests; CAB; impact assessment; post-implementation review"
+msgstr "Requisições de mudança; CCM; avaliação de impacto; revisão pós-implantação"
+
+msgid "Complete and submit the supplier evaluation"
+msgstr "Conclua e submeta a avaliação do fornecedor"
+
+msgid "Complete the change before its post-change review"
+msgstr "Conclua a mudança antes da revisão pós-mudança"
+
+msgid "Confirm transition acceptance after an accepted release stage or implemented change"
+msgstr "Confirme o aceite da transição após uma etapa de implantação aceita ou mudança implementada"
+
+msgid "Confirm transition acceptance with execution evidence"
+msgstr "Confirme o aceite da transição com evidência de execução"
+
+msgid "Confirmed"
+msgstr "Confirmado"
+
+msgid "Continuity plans; RTO; RPO; BIA; recovery exercises"
+msgstr "Planos de continuidade; RTO; RPO; BIA; exercícios de recuperação"
+
+msgid "Continuity targets"
+msgstr "Metas de continuidade"
+
+msgid "Cumulative contract addenda exceed 25% of the initial contract value (Law 14.133/2021, art. 125; verify legal exception such as 50% for reform)."
+msgstr "Os aditivos contratuais acumulados excedem 25% do valor inicial do contrato (Lei nº 14.133/2021, art. 125; verifique exceção legal, como 50% para reforma)."
+
+msgid "Describe the application purpose, main integrations, and operational scope."
+msgstr "Descreva a finalidade da aplicação, as principais integrações e o escopo operacional."
+
+msgid "Describe the technical role, hosted components, and operational dependencies of this item."
+msgstr "Descreva o papel técnico, os componentes hospedados e as dependências operacionais deste item."
+
+msgid "Draft / Unverified"
+msgstr "Rascunho / Não verificado"
+
+msgid "Draft and submit"
+msgstr "Elaborar e submeter"
+
+msgid "Estimate at completion (EAC)"
+msgstr "Estimativa no término (ENT/EAC)"
+
+msgid "Evaluation approved and completed"
+msgstr "Avaliação aprovada e concluída"
+
+msgid "Execute and conclude the corrective action plan"
+msgstr "Execute e conclua o plano de ação corretivo"
+
+msgid "Financial and legal warnings:"
+msgstr "Alertas financeiros e jurídicos:"
+
+msgid "Formalize supply"
+msgstr "Formalizar fornecimento"
+
+msgid "Formalize supply conditions before recording receipts"
+msgstr "Formalize as condições de fornecimento antes de registrar recebimentos"
+
+msgid "Governance decisions; deliberations; oversight follow-up"
+msgstr "Decisões de governança; deliberações; acompanhamento de supervisão"
+
+msgid "Guiding documents; policies; PDTI; PEI; revisions"
+msgstr "Documentos direcionadores; políticas; PDTI; PEI; revisões"
+
+msgid "Historical pause records cannot be deleted."
+msgstr "Registros históricos de pausa não podem ser excluídos."
+
+msgid "Maximum acceptable age of recovered data measured backward from a disruption event (ISO 22301)."
+msgstr "Defasagem máxima aceitável dos dados recuperados, medida retroativamente a partir do incidente de interrupção (ISO 22301)."
+
+msgid "Maximum acceptable downtime to restore a service, process, or product after disruption (ISO 22301)."
+msgstr "Tempo máximo aceitável de indisponibilidade para restaurar um serviço, processo ou produto após interrupção (ISO 22301)."
+
+msgid "New owner"
+msgstr "Novo responsável"
+
+msgid "No impacted business services."
+msgstr "Nenhum serviço de negócio impactado."
+
+msgid "No impacted contracts."
+msgstr "Nenhum contrato impactado."
+
+msgid "No impacted processes."
+msgstr "Nenhum processo impactado."
+
+msgid "No other active eligible user in this unit."
+msgstr "Nenhum outro usuário ativo elegível nesta unidade."
+
+msgid "Node type"
+msgstr "Tipo de nó"
+
+msgid "Only pending decisions can start implementation."
+msgstr "Apenas decisões pendentes podem iniciar implementação."
+
+msgid "Post-change review"
+msgstr "Revisão pós-mudança"
+
+msgid "Post-implementation review (PIR)"
+msgstr "Revisão pós-implantação (PIR)"
+
+msgid "Process or service"
+msgstr "Processo ou serviço"
+
+msgid "Projected budget surplus or deficit at project finish, calculated as BAC − EAC (PMBOK 7)."
+msgstr "Saldo ou déficit orçamentário projetado ao término do projeto, calculado como BAC − EAC (PMBOK 7)."
+
+msgid "Projected total cost when work finishes, calculated as BAC ÷ CPI at current efficiency (PMBOK 7)."
+msgstr "Custo total projetado ao término do trabalho, calculado como BAC ÷ CPI na eficiência vigente (PMBOK 7)."
+
+msgid "Publications; public portal; transparency; editorial review"
+msgstr "Publicações; portal público; transparência; revisão editorial"
+
+msgid "RTO/RPO"
+msgstr "RTO/RPO"
+
+msgid "Ratio EV ÷ AC measuring cost efficiency; values below 1.0 indicate cost overrun (PMBOK 7)."
+msgstr "Razão VA ÷ CR que mede eficiência de custo; valores abaixo de 1,0 indicam estouro de custo (PMBOK 7)."
+
+msgid "Ratio EV ÷ PV measuring schedule efficiency; values below 1.0 indicate delay (PMBOK 7)."
+msgstr "Razão VA ÷ VP que mede eficiência de prazo; valores abaixo de 1,0 indicam atraso (PMBOK 7)."
+
+msgid "Realized cost incurred for work performed up to the status date (PMBOK 7)."
+msgstr "Custo realizado incorrido pelo trabalho executado até a data de referência (PMBOK 7)."
+
+msgid "Receive and accept"
+msgstr "Receber e aceitar"
+
+msgid "Record action"
+msgstr "Registrar ação"
+
+msgid "Record definitive acceptance of pending provisional receipts"
+msgstr "Registre o recebimento definitivo dos recebimentos provisórios pendentes"
+
+msgid "Record provisional receipts or operational events as deliveries occur"
+msgstr "Registre recebimentos provisórios ou eventos operacionais conforme as entregas ocorrerem"
+
+msgid "Recovery Point Objective (RPO)"
+msgstr "Objetivo de Ponto de Recuperação (RPO)"
+
+msgid "Recovery Time Objective (RTO)"
+msgstr "Objetivo de Tempo de Recuperação (RTO)"
+
+msgid "Release owner reassigned."
+msgstr "Responsável pela implantação reatribuído."
+
+msgid "Releases; deployments; stage approval; rollback; versions"
+msgstr "Versões e implantações; aprovações de etapa; rollback; versões"
+
+msgid "Requester inspector"
+msgstr "Fiscal demandante"
+
+msgid "Review and approve"
+msgstr "Revisar e aprovar"
+
+msgid "Review, approve or return the supplier evaluation"
+msgstr "Revise, aprove ou devolva a avaliação do fornecedor"
+
+msgid "Scenario approval"
+msgstr "Aprovação do cenário"
+
+msgid "Sectoral inspector"
+msgstr "Fiscal setorial"
+
+msgid "Show control matrix"
+msgstr "Exibir matriz de controles"
+
+msgid "Show matrix"
+msgstr "Exibir matriz"
+
+msgid "Strategies, plans, revisions and process and service exercises against the defined RTO/RPO."
+msgstr "Estratégias, planos, revisões e exercícios de processos e serviços frente ao RTO/RPO definido."
+
+msgid "Structured evaluation after deploying a change or release to confirm outcomes, incidents, and lessons learned (ITIL 4)."
+msgstr "Avaliação estruturada após a implantação de mudança ou versão para confirmar resultados, incidentes e lições aprendidas (ITIL 4)."
+
+#, python-brace-format
+msgid "There is {value0} provisional receipt awaiting definitive acceptance."
+msgid_plural "There are {value0} provisional receipts awaiting definitive acceptance."
+msgstr[0] "Há {value0} recebimento provisório aguardando recebimento definitivo."
+msgstr[1] "Há {value0} recebimentos provisórios aguardando recebimento definitivo."
+
+msgid "This supplier has linked records and cannot be deleted."
+msgstr "Este fornecedor possui registros vinculados e não pode ser excluído."
+
+msgid "Total planned budget authorized for executing the project baseline (PMBOK 7)."
+msgstr "Orçamento total planejado autorizado para executar a linha de base do projeto (PMBOK 7)."
+
+msgid "Transition confirmed in the current architecture"
+msgstr "Transição confirmada na arquitetura corrente"
+
+msgid "Transition realized"
+msgstr "Transição realizada"
+
+msgid "Use planning bounds as reference until contracted or formalized"
+msgstr "Use os limites do planejamento como referência até a contratação ou formalização"
+
+msgid "Value of work actually completed expressed in terms of its approved budget (PMBOK 7)."
+msgstr "Valor do trabalho efetivamente concluído expresso em termos de seu orçamento aprovado (PMBOK 7)."
+
+msgid "Variance at completion (VAC)"
+msgstr "Variação no término (VNT/VAC)"
+
+msgid "Verified and current"
+msgstr "Verificado e vigente"
+
+msgid "Verified in current architecture; review periodically by the next review date"
+msgstr "Verificado na arquitetura corrente; revisar periodicamente até a próxima data de revisão"
+
+msgid "Verify this record so the confirmed baseline reflects the latest update"
+msgstr "Verifique este registro para que a linha de base confirmada reflita a atualização mais recente"
+
+msgid "· active"
+msgstr "· ativo"
+
+msgctxt "audit action"
+msgid "MCP access toggled"
+msgstr "Acesso MCP alternado"
+
+msgid "Finding retest"
+msgstr "Reteste do achado"
+
+msgid "Correction applied at"
+msgstr "Data e hora da correção"
+
+msgid "Retest performed at"
+msgstr "Data e hora do reteste"
+
+msgid "Retest result"
+msgstr "Resultado do reteste"
+
+msgid "Work performed and result observed"
+msgstr "Procedimento executado e resultado observado"
+
+msgid "Retest evidence"
+msgstr "Evidência do reteste"
+
+msgid "Describe how you tested the deficiency above, including the sample, expected result and what you observed."
+msgstr "Descreva como testou a deficiência acima. Informe a amostra, o resultado esperado e o que observou."
+
+msgid "Select evidence already recorded here or add the new evidence of the retest below."
+msgstr "Selecione uma evidência já registrada nesta avaliação ou anexe a nova evidência do reteste abaixo."
+
+msgid "Controls that must be retested to verify this finding."
+msgstr "Controles que precisam ser retestados para verificar este achado."
+
+msgid "A submitted retest is read only."
+msgstr "Um reteste submetido está disponível somente para consulta."
+
+msgid "The finding must belong to the same program."
+msgstr "O achado deve pertencer ao mesmo programa."
+
+msgid "The finding and assessment of a retest cannot change."
+msgstr "O achado e a avaliação de um reteste são fixos."
+
+msgid "Choose evidence from this reassessment."
+msgstr "Selecione uma evidência desta reavaliação."
+
+msgid "Start this reassessment from a finding before recording its retest."
+msgstr "Inicie a reavaliação pelo achado para registrar o reteste."
+
+msgid "Select only controls linked to this finding for its retest."
+msgstr "Selecione somente controles vinculados a este achado para o reteste."
+
+msgid "This control no longer belongs to the finding. Remove this assessment and reopen the retest for the current controls."
+msgstr "Este controle saiu do escopo do achado. Remova a avaliação e abra o reteste para os controles vinculados."
+
+msgid "Complete the finding's corrective actions before recording the retest."
+msgstr "Conclua as providências do achado antes de registrar o reteste."
+
+msgid "Record when the correction was applied."
+msgstr "Informe quando a correção foi aplicada."
+
+msgid "The retest must take place after the correction and the recorded completion of its actions."
+msgstr "O reteste deve ocorrer após a correção e o registro da conclusão de suas providências."
+
+msgid "Record the procedure, sample, observed result and outcome of the test for this finding."
+msgstr "Registre o procedimento, a amostra, o resultado observado e a conclusão do teste deste achado."
+
+msgid "The overall conclusion must be applicable and consistent with the finding retest."
+msgstr "A conclusão geral deve ser aplicável e coerente com o reteste do achado."
+
+msgid "Link current evidence of this retest, recorded in this assessment after the test was performed."
+msgstr "Vincule evidência vigente do reteste, registrada nesta avaliação após a execução do teste."
+
+msgid "Check that the evidence shows this deficiency was tested after the correction. Return the assessment if the evidence does not support the recorded outcome."
+msgstr "Confira se a evidência demonstra que esta deficiência foi testada após a correção. Devolva a avaliação se a evidência não sustentar a conclusão registrada."
+
+msgid "Test the deficiency described here after the correction and the completion of its actions. A new attachment below is used for the retest if you leave the evidence selection empty."
+msgstr "Teste a deficiência descrita acima após a correção e a conclusão das providências. Se deixar a seleção de evidência vazia, o novo anexo abaixo será vinculado ao reteste."
+
+msgid "Start a reassessment from this finding. Verification requires a successful, approved retest with evidence for each related control."
+msgstr "Abra a reavaliação a partir deste achado. A verificação exige um reteste bem-sucedido e aprovado, com evidência para cada controle relacionado."
+
+msgid "Confirm the related controls, reviewer and deadline. The assessor records a retest of this finding and its evidence for independent review."
+msgstr "Confira os controles relacionados, a pessoa revisora e o prazo. O avaliador registra o reteste deste achado e a evidência para revisão independente."
+
+msgid "Request risk triage"
+msgstr "Solicitar triagem de risco"
+
+msgid "Risk triage requested"
+msgstr "Triagem de risco solicitada"
+
+msgid "Reason to request risk triage"
+msgstr "Motivo da solicitação de triagem"
+
+msgid "Risk triage deadline"
+msgstr "Prazo da triagem de risco"
+
+msgid "Findings coordination"
+msgstr "Coordenação de achados"
+
+msgid "Resolve risk triage"
+msgstr "Resolver a triagem de risco"
+
+msgid "For a partial or nonconforming control or a failed test, link a risk or request risk triage."
+msgstr "Para controle parcial, não conforme ou teste reprovado, vincule um risco ou solicite triagem."
+
+msgid "Use this when you cannot identify or link a risk before review. If the assessment is approved, findings coordination receives the triage task with the deadline below."
+msgstr "Use esta opção quando não conseguir identificar ou vincular um risco antes da revisão. Após a aprovação, a coordenação de achados recebe a tarefa de triagem com o prazo abaixo."
+
+msgid "Link at least one risk or request risk triage with a reason and deadline."
+msgstr "Vincule pelo menos um risco ou solicite triagem com motivo e prazo."
+
+msgid "The risk triage deadline must be today or later."
+msgstr "O prazo da triagem de risco deve ser hoje ou uma data futura."
+
+msgid "No linked risk."
+msgstr "Nenhum risco vinculado."
+
+msgid "Compare the observed and expected results for each test you run. Record a reason for each planned test you skip."
+msgstr "Compare os resultados observados e esperados em cada teste executado. Informe o motivo para cada teste planejado que deixar de executar."
+
+msgid "Use an existing corrective action"
+msgstr "Usar uma providência existente"
+
+msgid "Corrective action"
+msgstr "Providência corretiva"
+
+msgid "Link corrective action"
+msgstr "Vincular providência"
+
+msgid "Linked corrective action"
+msgstr "Providência vinculada"
+
+msgid "Shared with the finding"
+msgstr "Compartilhada com o achado"
+
+msgid "Corrective action linked to risk treatment."
+msgstr "Providência vinculada ao tratamento do risco."
+
+msgid "The finding keeps the responsible person, deadline and completion evidence. The same action counts towards this risk treatment."
+msgstr "O achado mantém o responsável, o prazo e a evidência de conclusão. A mesma providência também integra o tratamento deste risco."
+
+msgid "Select an open corrective action from a finding linked to this risk."
+msgstr "Selecione uma providência em aberto de um achado vinculado a este risco."
+
+msgid "A risk linked to this action is awaiting its treatment decision."
+msgstr "Um risco vinculado a esta providência aguarda a decisão sobre o tratamento."
+
+msgid "Open the risk treatment to see the status of the shared corrective action."
+msgstr "Abra o tratamento do risco para consultar a situação da providência compartilhada."
+
+msgid "This finding still has an action linked to one of the risks being removed."
+msgstr "Este achado tem uma providência vinculada ao tratamento de um dos riscos selecionados para remoção."
+
+msgid "Remove from treatment"
+msgstr "Remover do tratamento"
+
+msgid "Reason for removing the link"
+msgstr "Motivo da remoção do vínculo"
+
+msgid "Corrective action removed from treatment."
+msgstr "Providência removida do tratamento."
+
+msgid "A closed risk does not accept changes to its mitigation actions."
+msgstr "As ações de mitigação de um risco encerrado estão disponíveis somente para consulta."
+
+msgid "Linked findings with correction verified"
+msgstr "Achados vinculados com correção verificada"
+
+msgid "The verification wait ends when the required targeted retest is independently approved with its evidence"
+msgstr "A espera pela verificação termina com a aprovação independente do reteste direcionado e de sua evidência"
+
+msgctxt "process reference"
+msgid "Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for findings coordination with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage."
+msgstr "Vincule pelo menos um risco acessível do registro central dentro do escopo. A aprovação de uma avaliação com pedido de triagem abre uma tarefa para a coordenação de achados com o motivo e o prazo registrados. Vincule um risco existente ou crie o registro correspondente para concluir a tarefa de triagem. O vínculo com o risco continua obrigatório após a verificação da correção."
+
+msgctxt "process reference"
+msgid "Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for findings coordination with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task."
+msgstr "Vincule pelo menos um risco acessível do registro central dentro do escopo. A aprovação de uma avaliação com pedido de triagem abre uma tarefa para a coordenação de achados com o motivo e o prazo registrados. Vincule um risco existente ou crie o registro correspondente para concluir a tarefa de triagem. O vínculo com o risco continua obrigatório após a verificação da correção. Quando a segunda linha aprovar uma avaliação com deficiência, registre o achado com o responsável pelo controle, vincule os riscos da avaliação, abra o encaminhamento pendente e, quando informada, registre a primeira providência. Um achado sem responsável gera uma tarefa de atribuição para a coordenação. Registre o relatório de auditoria com o arquivo original e o prazo de resposta. A auditoria passa para Relatório recebido. Registre cada achado com a gravidade, o responsável, os prazos de resposta e correção e os controles pertinentes da linha de base. O responsável recebe uma notificação. Atribua um responsável aos achados sem atribuição ou registre o motivo da troca. O novo responsável recebe uma notificação e a tarefa de encaminhamento em aberto."
+
+msgctxt "process reference"
+msgid "Only the assigned executor submits. An applicable assessment needs documented examination, interview or completed tests, an overall result and maturity. Planned tests need a result or a reason to skip. Each captured SCF objective needs a justified result and supporting work when applicable. A justified not-applicable conclusion can cover the whole control. Conforming and partial results need current evidence. For a failed test or partial/nonconforming result, link at least one risk or submit a risk triage request with a reason and deadline. A finding retest also requires the correction and test times, test notes, outcome and new evidence. The reviewers are notified."
+msgstr "Somente o avaliador designado pode enviar a avaliação. Uma avaliação aplicável exige exame, entrevista ou testes concluídos e documentados, além de resultado geral e maturidade. Informe o resultado ou o motivo para pular cada teste planejado. Cada objetivo do SCF registrado exige resultado justificado e trabalho de suporte quando aplicável. Uma conclusão justificada de não aplicabilidade pode abranger todo o controle. Resultados conformes e parciais exigem evidência vigente. Em caso de falha em teste ou resultado parcial ou não conforme, vincule pelo menos um risco ou solicite triagem de risco com motivo e prazo. O reteste de um achado também exige datas e horários da correção e do teste, anotações, resultado e nova evidência. Os revisores recebem uma notificação."
+
+msgctxt "process reference"
+msgid "Program management arranges reassessment and links missing controls in the source screens. The verification wait ends when the required targeted retest is independently approved with its evidence; absence of that assessment does not require a new corrective action."
+msgstr "A gestão do programa organiza a reavaliação e vincula os controles pendentes nas telas de origem. A verificação é concluída com a aprovação independente do reteste direcionado e de sua evidência. Enquanto a reavaliação estiver pendente, acompanhe a verificação."
+
+msgctxt "process reference"
+msgid "Start reassessment from the finding. Retest the specific deficiency for every linked control after the correction and its completed actions, with recorded dates, procedure, sample, result and new evidence. The second line verifies the evidence and approves or returns the assessment. The latest targeted retest for each control must pass with a conforming assessment. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable."
+msgstr "Inicie a reavaliação pelo achado. Teste novamente a deficiência específica de cada controle vinculado após a correção e a conclusão das providências. Registre as datas, o procedimento, a amostra, o resultado e a nova evidência. A segunda linha confere a evidência e aprova ou devolve a avaliação. O reteste direcionado mais recente de cada controle precisa ter êxito e a avaliação precisa ser conforme. O acompanhamento se conclui com responsável, riscos vinculados no registro central, decisão sobre providências registrada, providências finalizadas e resposta externa enviada, quando aplicável."
+
+msgctxt "process reference"
+msgid "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions."
+msgstr "O responsável pelo risco registra o plano de tratamento e cria uma tarefa de mitigação ou vincula uma providência em aberto de um achado relacionado. A providência compartilhada mantém o responsável, o prazo, a situação e a evidência no achado. O responsável pelo risco pode remover o vínculo com uma justificativa ou cancelar uma tarefa de mitigação em aberto. Um risco encerrado fica disponível para consulta."

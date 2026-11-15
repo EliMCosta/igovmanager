@@ -287,15 +287,22 @@ def planning_enforced():
     return current_availability().enabled("planning")
 
 
-def action_executable(action, on_date):
-    """The action's own conditions to run on ``on_date``, before any approval or urgent authorization."""
-    return action.planned_start <= on_date <= action.planned_end and not (
+def action_executable_prerequisites_met(action):
+    """Structural prerequisites required before an action can run (approved or urgent)."""
+    return not (
         action.plan_revision.plan.kind == ICTPlanKind.STRATEGIC
         or not action.solution_id
         or action.solution.state != "SELECTED"
         or not action.solution.selected_option_id
         or not action.execution_scope.strip()
         or not (action.goal_id or action.contributing_goals.exists())
+    )
+
+
+def action_executable(action, on_date):
+    """The action's own conditions to run on ``on_date``, before any approval or urgent authorization."""
+    return action.planned_start <= on_date <= action.planned_end and action_executable_prerequisites_met(
+        action
     )
 
 
@@ -773,6 +780,19 @@ def request_authorization(*, actor, action, justification, scope, regularize_by)
     ensure_cycle_manager(actor, action.plan_revision.plan.cycle)
     if state not in {"DRAFT", "RETURNED"}:
         raise ValidationError(gettext("Urgent authorization requires commitment in draft."))
+    if not action_executable_prerequisites_met(action):
+        raise ValidationError(
+            gettext(
+                "Urgent authorization requires a tactical action with a selected solution, goal, and execution scope."
+            )
+        )
+    minimum_regularize_by = max(timezone.localdate(), action.planned_start)
+    if regularize_by < minimum_regularize_by:
+        raise ValidationError(
+            gettext("The regularization deadline cannot be earlier than the action start date.")
+            if action.planned_start > timezone.localdate()
+            else gettext("The regularization deadline has already expired.")
+        )
     item = m.PlanningExecutionAuthorization.objects.create(
         action=action,
         justification=justification,
@@ -835,7 +855,7 @@ def decide_authorization(
     cycle = item.action.plan_revision.plan.cycle
     _validate_decision_recorder(actor, item.requested_by, cycle, cycle.final_body)
     if item.decision != "PENDING":
-        raise ValidationError(gettext("The authorization has already been deliberate."))
+        raise ValidationError(gettext("The authorization has already been decided."))
     changed = not same_action_definition(item.snapshot, action_definition(item.action))
     # A changed commitment can still be rejected; only approving it is refused.
     if item.regularize_by < timezone.localdate() or (approve and changed):
@@ -844,6 +864,10 @@ def decide_authorization(
         )
     if not reference.strip():
         raise ValidationError(gettext("Enter the decision reference."))
+    if decided_on and decided_on > timezone.localdate():
+        raise ValidationError({"decided_on": gettext("The decision date cannot be in the future.")})
+    if cycle.external_decisions and (not evidence or evidence_url):
+        raise ValidationError(gettext("External deliberation requires attached PDF document."))
     item.decision = "APPROVED" if approve else "REJECTED"
     item.recorded_by = actor
     item.reference = reference
@@ -935,7 +959,11 @@ def monitoring_evidence(period, *, restricted=True):
                     "met_rpo": exercise.met_rpo,
                 }
                 for exercise in item.continuity_plan.exercises.select_related(
-                    "plan__service", "plan__process"
+                    "plan__service",
+                    "plan__process",
+                    "plan__product",
+                    "plan__application",
+                    "plan__configuration_item",
                 ).filter(scheduled_for__range=(period.period_start, period.period_end))
             ]
         rows.append(

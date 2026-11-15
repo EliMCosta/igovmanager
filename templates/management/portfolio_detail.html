@@ -60,6 +60,15 @@
         </div>
       </dl>
       {% endif %}
+      {% if is_product and record.rto_hours is not None or is_product and record.rpo_hours is not None %}
+      <h2>{% translate "Continuity targets" %}</h2>
+      <dl class="detail-grid">
+        <div>
+          <dt>RTO / RPO</dt>
+          <dd>{{ record.rto_hours|default_if_none:"—" }} {% translate "h/" %} {{ record.rpo_hours|default_if_none:"—" }} h</dd>
+        </div>
+      </dl>
+      {% endif %}
     </section>
   </aside>
   <div class="detail-layout-main">
@@ -86,7 +95,7 @@
     </details>
     <details class="panel"{% if components|length <= 5 %} open{% endif %}>
       <summary>{% translate "Technical composition" %} ({{ components|length }})</summary>
-      {% if components %}<div data-scroll-region class="ui-table-scroll mt-3">
+      {% if components %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
@@ -108,7 +117,7 @@
     </details>
     <details class="panel"{% if projects|length <= 5 %} open{% endif %}>
       <summary>{% translate "Associated projects" %} ({{ projects|length }})</summary>
-      {% if projects %}<div data-scroll-region class="ui-table-scroll mt-3">
+      {% if projects %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
@@ -131,7 +140,7 @@
     {% endif %}
     <details class="panel"{% if edges|length <= 5 %} open{% endif %}>
       <summary>{% translate "Relationships" %} ({{ edges|length }})</summary>
-      {% if edges %}<div data-scroll-region class="ui-table-scroll mt-3">
+      {% if edges %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
@@ -156,7 +165,7 @@
     </details>
     <details class="panel"{% if indicators|length <= 5 %} open{% endif %}>
       <summary>{% translate "Indicators" %} ({{ indicators|length }})</summary>
-      {% if indicators %}<div data-scroll-region class="ui-table-scroll mt-3">
+      {% if indicators %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
@@ -178,7 +187,7 @@
     </details>
     <details class="panel"{% if plans|length <= 5 %} open{% endif %}>
       <summary>{% translate "Continuity" %} ({{ plans|length }})</summary>
-      {% if plans %}<div data-scroll-region class="ui-table-scroll mt-3">
+      {% if plans %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
@@ -200,7 +209,7 @@
     </details>
     <details class="panel"{% if risks|length <= 5 %} open{% endif %}>
       <summary>{% translate "Risks" %} ({{ risks|length }})</summary>
-      {% if risks %}<div data-scroll-region class="ui-table-scroll mt-3">
+      {% if risks %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>

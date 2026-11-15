@@ -94,10 +94,10 @@ class PlanningManagementCommitment(ICTPlanRevisionContent):
         if not self.plan_revision_id or not self.action_id:
             return
         if self.action.plan_revision_id != self.plan_revision_id:
-            raise ValidationError({"action": gettext("The action must belong to the same review.")})
+            raise ValidationError({"action": gettext("The action must belong to the same plan revision.")})
         if self.plan_revision.plan.kind == ICTPlanKind.STRATEGIC:
             raise ValidationError(
-                gettext("Implementing commitments are part of the IT Tactical Plan or consolidated plan.")
+                gettext("Management commitments belong to the IT Tactical Plan (PDTIC) or consolidated plan.")
             )
         unit_id = self.baseline.program.unit_id if self.baseline_id else self.continuity_plan.unit_id
         cycle = self.plan_revision.plan.cycle
@@ -127,7 +127,7 @@ class PlanningExecutionAuthorization(TimeStampedUUIDModel):
     )
     justification = models.TextField(gettext_lazy("Justification of urgency"))
     scope = models.TextField(gettext_lazy("Authorized scope"))
-    regularize_by = models.DateField(gettext_lazy("Regularize up to"))
+    regularize_by = models.DateField(gettext_lazy("Regularize by"))
     requested_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -176,6 +176,8 @@ class PlanningExecutionAuthorization(TimeStampedUUIDModel):
     def clean(self):
         if self.recorded_by_id and self.recorded_by_id == self.requested_by_id:
             raise ValidationError(gettext("The register must be different from the requester."))
+        if self.decided_on and self.decided_on > timezone.localdate():
+            raise ValidationError({"decided_on": gettext("The decision date cannot be in the future.")})
         if self._state.adding and self.regularize_by and self.regularize_by < timezone.localdate():
             raise ValidationError(
                 {"regularize_by": gettext("The regularization deadline has already expired.")}
@@ -371,7 +373,7 @@ class PlanningImprovementProposal(ICTPlanRevisionContent):
 
     def clean(self):
         if self.action_id and self.action.plan_revision_id != self.plan_revision_id:
-            raise ValidationError(gettext("The action must belong to the same review."))
+            raise ValidationError(gettext("The action must belong to the same plan revision."))
         if (
             self.improvement_id
             and self.plan_revision_id
@@ -381,7 +383,7 @@ class PlanningImprovementProposal(ICTPlanRevisionContent):
         if self.disposition == "INCLUDE" and not self.action_id:
             raise ValidationError({"action": gettext("Enter the action that will meet the improvement.")})
         if self.disposition != "PENDING" and not self.rationale.strip():
-            raise ValidationError({"rationale": gettext("Justify the destination of the tender.")})
+            raise ValidationError({"rationale": gettext("Justify the proposal disposition.")})
 
     def save(self, *args, **kwargs):
         self.full_clean()
@@ -435,6 +437,14 @@ class PlanningCoverageRequest(TimeStampedUUIDModel):
         related_name="planning_coverage_requests",
         verbose_name=gettext_lazy("Project"),
     )
+    continuity_plan = models.ForeignKey(
+        "governance.ContinuityPlan",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="planning_coverage_requests",
+        verbose_name=gettext_lazy("Continuity plan"),
+    )
     reason = models.TextField(blank=True, verbose_name=gettext_lazy("Requested adjustment"))
     requested_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -446,13 +456,13 @@ class PlanningCoverageRequest(TimeStampedUUIDModel):
 
     @property
     def subject(self):
-        return self.risk or self.baseline or self.indicator or self.project
+        return self.risk or self.baseline or self.indicator or self.project or self.continuity_plan
 
     @property
     def subject_url(self):
         from governance.services.risk_planning import subject_link
 
-        return subject_link(self.risk, self.baseline, self.indicator, self.project)
+        return subject_link(self.risk, self.baseline, self.indicator, self.project, self.continuity_plan)
 
     class Meta:
         verbose_name = gettext_lazy("Planning coverage request")
@@ -460,16 +470,39 @@ class PlanningCoverageRequest(TimeStampedUUIDModel):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(
-                    risk__isnull=False, baseline__isnull=True, indicator__isnull=True, project__isnull=True
+                    risk__isnull=False,
+                    baseline__isnull=True,
+                    indicator__isnull=True,
+                    project__isnull=True,
+                    continuity_plan__isnull=True,
                 )
                 | models.Q(
-                    risk__isnull=True, baseline__isnull=False, indicator__isnull=True, project__isnull=True
+                    risk__isnull=True,
+                    baseline__isnull=False,
+                    indicator__isnull=True,
+                    project__isnull=True,
+                    continuity_plan__isnull=True,
                 )
                 | models.Q(
-                    risk__isnull=True, baseline__isnull=True, indicator__isnull=False, project__isnull=True
+                    risk__isnull=True,
+                    baseline__isnull=True,
+                    indicator__isnull=False,
+                    project__isnull=True,
+                    continuity_plan__isnull=True,
                 )
                 | models.Q(
-                    risk__isnull=True, baseline__isnull=True, indicator__isnull=True, project__isnull=False
+                    risk__isnull=True,
+                    baseline__isnull=True,
+                    indicator__isnull=True,
+                    project__isnull=False,
+                    continuity_plan__isnull=True,
+                )
+                | models.Q(
+                    risk__isnull=True,
+                    baseline__isnull=True,
+                    indicator__isnull=True,
+                    project__isnull=True,
+                    continuity_plan__isnull=False,
                 ),
                 name="planning_coverage_request_one_subject",
             ),
@@ -492,5 +525,10 @@ class PlanningCoverageRequest(TimeStampedUUIDModel):
                 fields=["project", "requested_by"],
                 condition=models.Q(fulfilled_at__isnull=True, project__isnull=False),
                 name="uniq_open_project_coverage_request",
+            ),
+            models.UniqueConstraint(
+                fields=["continuity_plan", "requested_by"],
+                condition=models.Q(fulfilled_at__isnull=True, continuity_plan__isnull=False),
+                name="uniq_open_continuity_coverage_request",
             ),
         ]

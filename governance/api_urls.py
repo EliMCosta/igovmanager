@@ -81,6 +81,11 @@ from governance.api import (
     TopologyEdgeViewSet,
     TopologyNodeViewSet,
 )
+from governance.bpm_api import (
+    ProcessCycleViewSet,
+    ProcessDeliveryViewSet,
+    ProcessModelRevisionViewSet,
+)
 from governance.finance_api import (
     BudgetAppropriationViewSet,
     BudgetMovementViewSet,
@@ -220,6 +225,9 @@ router.register("portfolio/processes/reference", ProcessReferenceViewSet, basena
 router.register("portfolio/processes/executions", ProcessExecutionViewSet, basename="process-execution")
 router.register("portfolio/processes/instances", ProcessInstanceViewSet, basename="process-instance")
 router.register("portfolio/processes/incidents", ProcessIncidentViewSet, basename="process-incident")
+router.register("portfolio/process-cycles", ProcessCycleViewSet, basename="process-cycle")
+router.register("portfolio/process-models", ProcessModelRevisionViewSet, basename="process-model")
+router.register("portfolio/process-referrals", ProcessDeliveryViewSet, basename="process-referral")
 router.register("portfolio/processes", ITProcessViewSet)
 router.register("portfolio/suppliers", SupplierViewSet)
 router.register("portfolio/contracts/instruments", InstrumentViewSet)

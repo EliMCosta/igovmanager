@@ -35,6 +35,7 @@ from core.list_filters import (
 )
 from core.localization import display_value, format_date, stored_text
 from core.navigation import navigation_read_required
+from core.permissions import has_action_capability
 from core.semver import automatic, suggest
 from core.semver_forms import SemVerField
 from core.unit_scope import scope_url
@@ -84,8 +85,6 @@ RELEASE_SORT_FIELDS = {"code": "code", "status": "state"}
 
 
 def _readable(user, kind):
-    from core.permissions import has_action_capability
-
     model = RESOURCES[kind][0]
     return has_action_capability(user, api.MODEL_CAPABILITIES[model], "read") or (
         model is ReleaseExecutor and services.can_configure_executors(user)
@@ -94,8 +93,6 @@ def _readable(user, kind):
 
 def _can_write(user, model, action, unit_id=None):
     """``has_action_capability`` for a release record; executors also accept integration configuration."""
-    from core.permissions import has_action_capability
-
     if model is ReleaseExecutor:
         return services.can_configure_executors(user, unit_id, action)
     return has_action_capability(user, api.MODEL_CAPABILITIES[model], action, unit_id=unit_id)
@@ -998,6 +995,20 @@ def record_detail(request, kind="releases", pk=None):
             row.notes = stored_text(row.notes)
         if obj.state in {"DRAFT", "APPROVED"} and not obj.stages.filter(actual_start__isnull=False).exists():
             actions.append(("cancel", gettext("Cancel release"), True))
+        if obj.state not in {"COMPLETED", "CANCELLED"} and has_action_capability(
+            request.user, services.RELEASE_CAP, "reassign", unit_id=str(obj.unit_id or "")
+        ):
+            from core.people import people
+            from work.permissions import eligible_users
+
+            context["owner_choices"] = people(
+                eligible_users(
+                    {obj.unit_id} if obj.unit_id else set(),
+                    capability=services.RELEASE_CAP,
+                    action="read",
+                ).exclude(pk=obj.owner_id)
+            )
+            context["can_reassign_owner"] = True
         if obj.state in {"DRAFT", "APPROVED", "RUNNING"}:
             context["next_action"] = release_next_action(request.user, obj)
         if obj.state == "DRAFT":
@@ -1201,8 +1212,6 @@ def record_detail(request, kind="releases", pk=None):
             else ""
         )
         context["new_project_url"] = reverse("management:release-project-create", args=[obj.pk])
-        from core.permissions import has_action_capability
-
         can_download = has_action_capability(
             request.user, services.VERSION_CAP, "export", unit_id=str(obj.unit_id or "")
         )
@@ -1228,8 +1237,6 @@ def record_detail(request, kind="releases", pk=None):
             state__in=["LEGACY", "READY"]
         )
 
-    from core.permissions import has_action_capability
-
     permissions = {
         "close": (services.RELEASE_CAP, "approve"),
         "cancel": (services.RELEASE_CAP, "delete"),
@@ -1244,6 +1251,7 @@ def record_detail(request, kind="releases", pk=None):
         "accept-stage": (services.RELEASE_CAP, "approve"),
         "confirm-result": (verifying_cap, "execute"),
         "accept-delivery": ("portfolio.projects.manage", "update"),
+        "reassign-owner": (services.RELEASE_CAP, "reassign"),
     }
     context["actions"] = [
         row
@@ -1346,6 +1354,7 @@ OPERATION_DONE = {
     ("releases", "cancel"): gettext_lazy("Release cancelled."),
     ("releases", "approve-release"): gettext_lazy("Release approved."),
     ("releases", "replan"): gettext_lazy("Release replanned."),
+    ("releases", "reassign-owner"): gettext_lazy("Release owner reassigned."),
     ("versions", "retire"): gettext_lazy("Version removed."),
     ("versions", "approve-version"): gettext_lazy("Version approved."),
     ("stages", "execute"): gettext_lazy("Deployment requested."),
@@ -1387,6 +1396,16 @@ def record_action(request, kind, pk, operation):
             version = get_object_or_404(api.scoped(request.user, ItemVersion), pk=request.POST.get("version"))
             services.confirm_baseline(
                 actor=request.user, target=obj, version=version, notes=request.POST.get("notes", "")
+            )
+        elif kind == "releases" and operation == "reassign-owner":
+            try:
+                assignee = get_object_or_404(
+                    get_user_model().objects.filter(is_active=True), pk=request.POST.get("assignee")
+                )
+            except (TypeError, ValueError) as exc:
+                raise ValidationError(gettext_lazy("Select an active owner.")) from exc
+            services.reassign_release_owner(
+                obj, request.user, assignee, reason=request.POST.get("reason", "")
             )
         else:
             if (kind, operation) not in allowed:

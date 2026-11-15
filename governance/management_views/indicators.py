@@ -93,7 +93,17 @@ INDICATOR_SORT_FIELDS = {"code": "code", "level": "management_level", "target": 
 def indicator_list(request: HttpRequest) -> HttpResponse:
     base_queryset = _scoped(
         PerformanceIndicator.objects.select_related(
-            "unit", "owner", "unit_of_measure", "institutional_objective"
+            "unit",
+            "owner",
+            "service",
+            "product",
+            "application",
+            "configuration_item",
+            "process",
+            "contract",
+            "objective",
+            "unit_of_measure",
+            "institutional_objective",
         ),
         request,
     )
@@ -152,6 +162,9 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
             | Q(unit__code__icontains=query)
             | Q(unit__name__icontains=query)
             | Q(service__name__icontains=query)
+            | Q(product__name__icontains=query)
+            | Q(application__name__icontains=query)
+            | Q(configuration_item__name__icontains=query)
             | Q(process__code__icontains=query)
             | Q(process__name__icontains=query)
             | Q(contract__number__icontains=query)
@@ -559,7 +572,9 @@ def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpRes
         has_action_capability(request.user, capability, action) for capability in INDICATOR_WRITE_ROLES
     ):
         raise PermissionDenied
-    indicator = get_object_or_404(authorized_queryset(PerformanceIndicator.objects.all(), request.user), pk=pk)
+    indicator = get_object_or_404(
+        authorized_queryset(PerformanceIndicator.objects.all(), request.user), pk=pk
+    )
     if measurement_pk is None and not indicator.active:
         raise PermissionDenied(gettext("Unable to measure an inactive indicator."))
     _check_action_unit(

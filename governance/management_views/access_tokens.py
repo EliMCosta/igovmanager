@@ -118,10 +118,21 @@ def api_access(request: HttpRequest) -> HttpResponse:
 def mcp_access_toggle(request: HttpRequest) -> HttpResponse:
     _require(request, "update")
     enabled = request.POST.get("enabled") == "1"
-    profile = GovernanceSettings.load()
-    profile.mcp_enabled = enabled
-    # Only this column: a concurrent save of the organization profile must not be undone by the switch.
-    profile.save(update_fields=["mcp_enabled", "updated_at"])
+    with transaction.atomic():
+        singleton = GovernanceSettings.load()
+        profile = GovernanceSettings.objects.select_for_update().get(pk=singleton.pk)
+        previous = profile.mcp_enabled
+        profile.mcp_enabled = enabled
+        # Only this column: a concurrent save of the organization profile must not be undone by the switch.
+        profile.save(update_fields=["mcp_enabled", "updated_at"])
+        AuditEvent.append(
+            action="settings.mcp_access.toggled",
+            object_type=profile._meta.label_lower,
+            object_id=str(profile.pk),
+            actor=request.user,
+            before={"mcp_enabled": previous},
+            after={"mcp_enabled": enabled},
+        )
     if enabled:
         messages.success(request, gettext("MCP access is on. People can now create personal keys."))
     else:

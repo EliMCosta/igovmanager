@@ -62,7 +62,7 @@
         {% for policy in page %}
         {% firstof policy.required_role.display_name policy.required_capability.display_name as requirement_label %}
         <tr>
-          <td>
+          <td data-label="{% translate 'Scope' %}">
             {% record_coverage policy %}
           </td>
           <td class="ui-cell-labelled" data-label="{% translate 'Request' %}">

@@ -77,7 +77,7 @@
       <strong>{{ objective.code|record_code }} — {{ objective.title }}</strong>{% if objective.theme %}<span class="ui-badge ui-tone-light ms-1">{{ objective.theme }}</span>{% endif %}
       <p class="detail-prose">{{ objective.description }}</p>
       <small>{% translate "Expected result:" %} {{ objective.expected_outcome }}</small>{% if objective.indicator_targets %}
-      <div data-scroll-region class="ui-table-scroll mt-2">
+      <div data-scroll-region class="ui-table-scroll operational-table mt-2">
         <table class="ui-table ui-table-compact align-middle mb-0">
           <thead>
             <tr>
@@ -89,9 +89,9 @@
           <tbody>
             {% for target in objective.indicator_targets %}
             <tr>
-              <td>{{ target.indicator }} — {{ target.indicator_name }}</td>
-              <td>{{ target.fiscal_year }}</td>
-              <td>{{ target.target_value|localized_number }} {{ target.unit }}</td>
+              <td data-label="{% translate 'Indicator' %}">{{ target.indicator }} — {{ target.indicator_name }}</td>
+              <td data-label="{% translate 'Fiscal year' %}">{{ target.fiscal_year }}</td>
+              <td data-label="{% translate 'Target' %}">{{ target.target_value|localized_number }} {{ target.unit }}</td>
             </tr>
             {% endfor %}
           </tbody>

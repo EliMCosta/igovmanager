@@ -25,7 +25,7 @@
     <tbody>
       {% for item in page %}
       <tr>
-        <td>
+        <td data-label="{% translate 'Title' %}">
           {% module_link "management:publication-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:publication-detail' item.pk %}{% endscope_link %}">{{ item.display_title }}</a>{% endmodule_link %}
         </td>
         <td class="ui-cell-labelled" data-label="{% translate 'Type' %}">{{ item.get_resource_type_display }}</td>

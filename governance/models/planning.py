@@ -850,7 +850,8 @@ class PlanningFoundationSection(PlanningFoundationContent):
             return
         if (
             self.template_section.template_id != self.foundation.cycle.template_id
-            or self.template_section.phase not in {FoundationItemPhase.PREPARATION, FoundationItemPhase.DIAGNOSIS}
+            or self.template_section.phase
+            not in {FoundationItemPhase.PREPARATION, FoundationItemPhase.DIAGNOSIS}
         ):
             raise ValidationError(
                 {"template_section": gettext("The section does not apply to this type of plan.")}
@@ -1617,6 +1618,10 @@ class ICTPlan(TimeStampedUUIDModel):
                 name="ict_plan_unit_only_tactical",
             ),
         ]
+
+    @property
+    def tactical_query_plan_id(self):
+        return self.pk if self.kind == ICTPlanKind.TACTICAL else None
 
     def clean(self) -> None:
         self.code = self.code.strip().upper()
@@ -3227,7 +3232,7 @@ class PlanningMilestone(ICTPlanRevisionContent):
 
     def clean(self) -> None:
         if self.action_id and self.action.plan_revision_id != self.plan_revision_id:
-            raise ValidationError({"action": gettext("The action must belong to the same review.")})
+            raise ValidationError({"action": gettext("The action must belong to the same plan revision.")})
         if (
             self.due_date
             and self.action_id
@@ -3336,7 +3341,7 @@ class PlanningPersonnelAction(ICTPlanRevisionContent):
         if not self.plan_revision_id:
             return
         if self.action_id and self.action.plan_revision_id != self.plan_revision_id:
-            raise ValidationError({"action": gettext("The action must belong to the same review.")})
+            raise ValidationError({"action": gettext("The action must belong to the same plan revision.")})
         cycle = self.plan_revision.plan.cycle
         if (
             self.unit_id
@@ -3422,7 +3427,7 @@ class PlanningBudgetItem(ICTPlanRevisionContent):
 
         self.expense_nature = normalize_expense_nature(self.expense_nature)
         if self.action_id and self.action.plan_revision_id != self.plan_revision_id:
-            raise ValidationError({"action": gettext("The action must belong to the same review.")})
+            raise ValidationError({"action": gettext("The action must belong to the same plan revision.")})
         if self.plan_revision_id and not (
             self.plan_revision.start_date.year <= self.fiscal_year <= self.plan_revision.end_date.year
         ):
@@ -3601,7 +3606,7 @@ class PlanningRisk(ICTPlanRevisionContent):
 
     def clean(self) -> None:
         if self.action_id and self.action.plan_revision_id != self.plan_revision_id:
-            raise ValidationError({"action": gettext("The action must belong to the same review.")})
+            raise ValidationError({"action": gettext("The action must belong to the same plan revision.")})
         if self.linked_risk_id and self.plan_revision_id:
             cycle = self.plan_revision.plan.cycle
             if (

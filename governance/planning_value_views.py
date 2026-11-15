@@ -680,9 +680,37 @@ def detail(request, kind, pk):
         )
         context["plan_entries"] = plan_entries.order_by("-created_at")
         context["restricted_triage"] = services.restricted_triage_blocked(record)
-        context["next_action"] = services.demand_next_action(
+        next_action = services.demand_next_action(
             record, context["plan_entries"], context["restricted_triage"], actor=request.user
         )
+        if record.state == "VERIFY":
+            if context["can_review"]:
+                next_action = {
+                    **next_action,
+                    "action_url": reverse("management:planning-value-command", args=[record.pk, "review"]),
+                }
+            else:
+                next_action = {**next_action, "can_act": False}
+        elif record.triage == "EXISTING" and record.state == "OPEN":
+            if services.existing_initiative_completed(record):
+                if editable:
+                    next_action = {
+                        **next_action,
+                        "action_url": reverse(
+                            "management:planning-value-command", args=[record.pk, "transition"]
+                        ),
+                    }
+                else:
+                    next_action = {**next_action, "can_act": False}
+            elif not editable and (
+                not record.triage_project_id or record.triage_project.manager_id != request.user.pk
+            ):
+                next_action = {**next_action, "can_act": False}
+        elif record.triage == "PENDING" and record.state == "OPEN" and not context["can_triage"]:
+            next_action = {**next_action, "can_act": False}
+        elif record.state in {"SATISFIED", "WITHDRAWN"}:
+            next_action = {**next_action, "responsible": ""}
+        context["next_action"] = next_action
         context["workflow_steps"] = services.DEMAND_STEPS
         context["benefits"] = (
             service_visible(request.user, m.ServiceBenefit)
@@ -820,8 +848,13 @@ def command(request, pk, operation):
             "reason": forms.CharField(label=_("Reason"), widget=forms.Textarea),
         }
     else:
-        fields = review_fields(request.user)
-    form = type("DemandCommandForm", (CommandForm,), fields)(request.POST or None)
+        fields = review_fields(request.user, demand)
+    initial = None
+    if operation == "review" and request.method != "POST":
+        choices = list(fields["measurement"].queryset[:2])
+        if len(choices) == 1:
+            initial = {"measurement": choices[0].pk}
+    form = type("DemandCommandForm", (CommandForm,), fields)(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         try:
             functions = {
@@ -967,10 +1000,11 @@ def lot_command(request, pk, operation):
     )
 
 
-def review_fields(actor):
+def review_fields(actor, subject=None):
     return {
         "measurement": forms.ModelChoiceField(
-            queryset=services.related(actor, m.IndicatorMeasurement), label=_("Approved measurement")
+            queryset=services.eligible_review_measurements(actor, subject),
+            label=_("Approved measurement"),
         ),
         "outcome": forms.ChoiceField(
             choices=m.PlanningResultReview._meta.get_field("outcome").choices, label=_("Verified outcome")
@@ -989,7 +1023,13 @@ def benefit_review(request, pk):
     from governance.services.service_management import visible as service_visible
 
     benefit = get_object_or_404(service_visible(request.user, m.ServiceBenefit), pk=pk)
-    form = type("BenefitReviewForm", (CommandForm,), review_fields(request.user))(request.POST or None)
+    fields = review_fields(request.user, benefit)
+    initial = None
+    if request.method != "POST":
+        choices = list(fields["measurement"].queryset[:2])
+        if len(choices) == 1:
+            initial = {"measurement": choices[0].pk}
+    form = type("BenefitReviewForm", (CommandForm,), fields)(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         try:
             services.review_result(request.user, benefit, **form.cleaned_data)

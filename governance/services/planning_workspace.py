@@ -991,6 +991,13 @@ def workspace(request, cycle):
     focused_plan = getattr(request, "planning_plan", None)
     if revision and focused_plan and revision.plan_id != focused_plan.pk:
         raise Http404(gettext("The revision does not belong to this plan."))
+    if focused_plan is None and request.GET.get("plan"):
+        plan_param = request.GET.get("plan")
+        focused_plan = next((p for p in plans if str(p.pk) == plan_param), None)
+        if focused_plan is None:
+            raise Http404(gettext("Nonexistent plan in this cycle."))
+        if revision and revision.plan_id != focused_plan.pk:
+            raise Http404(gettext("The revision does not belong to this plan."))
     if focused_plan is None:
         focused_plan = (
             revision.plan
@@ -1919,6 +1926,112 @@ def monitoring_workspace(period, user, *, mine=False):
             m.PlanningTacticalObjective.objects.filter(plan_revision=revision), user, cycle
         )
     ]
+    can_approve = planning_access._has_cycle_capability(
+        user,
+        cycle,
+        CapabilityCode.PLANNING_MANAGE if cycle.external_decisions else CapabilityCode.PLANNING_APPROVE,
+    )
+    from core.forms import person_label
+    from core.localization import format_date
+    from core.permissions import has_action_capability
+    from governance.services.financial_access import WRITE_ROLES
+
+    missing_analyses = (
+        [
+            (
+                action,
+                reverse("management:planning-review-create", args=[revision.pk, period.pk])
+                + f"?action={action.pk}"
+                if can_review
+                else "",
+            )
+            for action in visible(pdca.missing_analyses(period), user, cycle)
+        ]
+        if period.state in {"OPEN", "RETURNED"}
+        else []
+    )
+    monitoring_url = reverse("management:planning-monitoring-detail", args=[period.pk])
+    any_row_editable = any(row["editable"] for group in groups for row in group["rows"])
+    coordinator = person_label(cycle.owner)
+    workflow_steps = (
+        gettext_lazy("Returned") if period.state == "RETURNED" else gettext_lazy("Open"),
+        gettext_lazy("In review"),
+        gettext_lazy("Approved"),
+    )
+    if period.state == "APPROVED":
+        next_action = {"action": gettext("Period results approved"), "responsible": "", "step": 3}
+    elif period.state == "REVIEW":
+        recorder_label = (
+            person_label(period.decision_recorder)
+            if period.decision_recorder_id
+            else gettext("Approving authority")
+        )
+        if can_approve and period.decision_recorder_id == user.pk:
+            next_action = {
+                "action": gettext("Monitoring report"),
+                "responsible": recorder_label,
+                "viewer_decides": True,
+                "decide_url": reverse("management:planning-monitoring-decide", args=[period.pk]),
+                "step": 2,
+            }
+        else:
+            next_action = {
+                "action": gettext("Awaiting deliberation on the monitoring report."),
+                "responsible": recorder_label,
+                "can_act": False,
+                "step": 2,
+            }
+    elif pending_count:
+        next_action = {
+            "action": gettext("Record the pending monitoring updates before closing the period."),
+            "responsible": coordinator,
+            "step": 1,
+            **(
+                {
+                    "action_label": gettext("See pending updates"),
+                    "action_url": f"{monitoring_url}#monitoring-missing",
+                }
+                if can_monitor or any_row_editable
+                else {"can_act": False}
+            ),
+        }
+    elif missing_analyses:
+        next_action = {
+            "action": gettext("Record the required PDCA management reviews before closing the period."),
+            "responsible": person_label(user) if can_review else coordinator,
+            "step": 1,
+            **(
+                {
+                    "action_url": reverse("management:planning-pdca", args=[revision.pk])
+                    + f"?period={period.pk}"
+                }
+                if can_review
+                else {"can_act": False}
+            ),
+        }
+    elif period.state == "OPEN" and not period.has_ended:
+        next_action = {
+            "action": gettext(
+                "The period remains open until %(end)s; record updates and PDCA reviews before closing."
+            )
+            % {"end": format_date(period.period_end)},
+            "responsible": coordinator,
+            "step": 1,
+            **({} if can_monitor else {"can_act": False}),
+        }
+    elif can_monitor:
+        next_action = {
+            "action": gettext("All required updates are in: close the period and submit for approval."),
+            "responsible": person_label(user),
+            "step": 1,
+        }
+    else:
+        next_action = {
+            "action": gettext("Awaiting monitoring submission by the coordination."),
+            "responsible": coordinator,
+            "can_act": False,
+            "step": 1,
+        }
     return {
         "period": period,
         "objective_progress": objective_progress,
@@ -1930,13 +2043,11 @@ def monitoring_workspace(period, user, *, mine=False):
         "mine": mine,
         "can_monitor": can_monitor,
         "can_view_restricted": planning_access.can_view_cycle(user, cycle, restricted=True),
-        "can_approve": planning_access._has_cycle_capability(
-            user,
-            cycle,
-            CapabilityCode.PLANNING_MANAGE if cycle.external_decisions else CapabilityCode.PLANNING_APPROVE,
-        ),
+        "can_approve": can_approve,
+        "can_record_finance_entry": any(has_action_capability(user, role, "create") for role in WRITE_ROLES),
         "recorders": recorders(user, cycle, cycle.final_body) if can_monitor else [],
         "can_manage": managers(user, cycle),
+        "navigation_plan": revision.plan,
         "navigation_period_label": f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}",
         "back_url": cycle_url(cycle, "execution", revision=period.plan_revision),
         "monitoring_context": context,
@@ -1945,19 +2056,10 @@ def monitoring_workspace(period, user, *, mine=False):
         "monitoring_pending_count": pending_count,
         "monitoring_recorded_count": recorded_count,
         "previous_period": previous_period,
+        "next_action": next_action,
+        "workflow_steps": workflow_steps,
         # Linked only for whom the review form admits (pdca_views.review_edit).
-        "missing_analyses": [
-            (
-                action,
-                reverse("management:planning-review-create", args=[revision.pk, period.pk])
-                + f"?action={action.pk}"
-                if can_review
-                else "",
-            )
-            for action in visible(pdca.missing_analyses(period), user, cycle)
-        ]
-        if period.state in {"OPEN", "RETURNED"}
-        else [],
+        "missing_analyses": missing_analyses,
     }
 
 

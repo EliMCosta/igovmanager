@@ -89,6 +89,16 @@ from governance.services.risks import (
     set_risk_controls,
     start_monitoring,
 )
+from governance.templatetags.igovmanager import same_page
+
+
+def next_action_is_primary(request: HttpRequest, next_action: dict) -> bool:
+    """Whether _workflow_next_action.html draws its button as primary (shown, reachable, off-page)."""
+    url = next_action.get("action_url")
+    if not (url and next_action.get("action_label")) or same_page(url, request.path):
+        return False
+    availability = getattr(request, "module_availability", None)
+    return availability is None or availability.url_enabled(url)
 
 
 def _limit_risk_controls(form, request: HttpRequest, risk=None) -> None:
@@ -152,13 +162,14 @@ def risk_list(request: HttpRequest) -> HttpResponse:
         controls=[
             choice_filter(
                 "management_scope",
-                gettext("Risk management"),
+                gettext("Risk matrix tier"),
                 management_scope,
                 [
                     ("departmental", gettext("Departmental only")),
-                    ("institutional", gettext("Organizational program")),
+                    ("institutional", gettext("Sectoral IT risk matrix (RISCOS-TI)")),
+                    ("enterprise", gettext("Enterprise risk matrix (COSO ERM)")),
                 ],
-                empty_label=gettext("All responsibilities"),
+                empty_label=gettext("All matrix tiers"),
             ),
             search_filter(
                 "q",
@@ -479,6 +490,15 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
                     # Keep risk creation and the evaluation link atomic.
                     locked_assessment = ControlAssessment.objects.select_for_update().get(pk=assessment.pk)
                     locked_assessment.risks.add(item)
+                if risk is None and (finding or assessment):
+                    from governance.services.institutional_risks import institutionalize
+
+                    institutionalize(
+                        item,
+                        request.user,
+                        finding=locked_finding if finding else None,
+                        force_it_matrix=True,
+                    )
         except ValidationError as exc:
             # A rule naming a field of this form (the closure justification) sits under that field.
             if any(error.code == "planning_coverage" for error in getattr(exc, "error_list", [])):
@@ -566,6 +586,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
                 "assessments__policy",
                 "assessments__assessed_by",
                 "treatment_actions__task__assignee",
+                "treatment_actions__finding_action__owner",
                 "scf_risks__edition",
                 "scf_threats__edition",
             )
@@ -576,11 +597,11 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
     from governance.services.institutional_risks import (
         central_manager,
         requires_external_decision,
+        treatment_action_rows,
         treatment_issues,
     )
     from governance.services.planning_access import visible_demands
     from governance.services.planning_value import can_refer
-    from work.permissions import can_view_task
 
     planning = coverage(risk, request.user)
     start_journey(request, planning)
@@ -610,6 +631,14 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
         )
         finding.actions_done = verification["actions_done"]
         finding.actions_total = verification["actions_total"]
+    next_action = risk_next_action(
+        risk,
+        planning,
+        can_act=can_manage and request.user.pk == risk.owner_id,
+        show_reference=can_manage,
+        can_decide=can_decide,
+        viewer=request.user,
+    )
     return render(
         request,
         "management/risk_detail.html",
@@ -619,11 +648,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
             "external_decision_required": risk.status == RiskStatus.OPEN and requires_external_decision(risk),
             "external_decision_pending": bool(treatment_pending),
             # Readers of the risk see its mitigation tasks; only those they may open are links.
-            "viewable_task_ids": {
-                item.task_id
-                for item in risk.treatment_actions.all()
-                if item.task_id and can_view_task(request.user, item.task)
-            },
+            "treatment_actions": treatment_action_rows(risk.treatment_actions.all(), request.user),
             "risk_policy": RiskPolicy.current(),
             "can_manage_risk": can_manage,
             "central_manager": central_manager(request.user),
@@ -632,7 +657,10 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
             # plan monitoring updates that cover it.
             "history_related": [
                 *risk.treatment_actions.all(),
-                *(item.task for item in risk.treatment_actions.all()),
+                *(
+                    item.finding_action if item.finding_action_id else item.task
+                    for item in risk.treatment_actions.all()
+                ),
                 *PlanningRiskUpdate.objects.filter(linked_risk=risk).only("pk"),
             ],
             # What the deciders are approving, and how the risk was closed: only where the page shows them.
@@ -642,19 +670,15 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
             else None,
             "risk_posture": risk_control_posture(risk, request.user),
             "source_findings": findings,
+            "verified_finding_count": sum(finding.verification_state == "verified" for finding in findings),
             # One note explains the dash of every finding whose later approved assessments the reader cannot see.
             "findings_lack_assessment": any(not finding.visible_assessments for finding in findings),
             "can_propose_need": can_refer(request.user, risk, "source_risk"),
             "planning_demand": visible_demands(request.user).filter(source_risk=risk).first(),
             # Managers read the protocol; only the owner moves the treatment on (ensure_risk_treatment_owner).
-            "next_action": risk_next_action(
-                risk,
-                planning,
-                can_act=can_manage and request.user.pk == risk.owner_id,
-                show_reference=can_manage,
-                can_decide=can_decide,
-                viewer=request.user,
-            ),
+            "next_action": next_action,
+            # Only one primary button: "Follow treatment" yields when the workflow block shows its own.
+            "next_action_is_primary": next_action_is_primary(request, next_action),
             "can_decide_acceptance": can_decide,
             # The owner moves an approved acceptance on to monitoring in one step.
             "can_start_monitoring": can_manage

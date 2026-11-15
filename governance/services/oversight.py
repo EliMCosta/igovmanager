@@ -2198,6 +2198,31 @@ def decision_next_action(decision: GovernanceDecision, *, can_act: bool) -> dict
 
 
 @transaction.atomic
+def start_decision(decision: GovernanceDecision, actor, *, status_note: str = "") -> GovernanceDecision:
+    lock_graph()
+    decision = GovernanceDecision.objects.select_for_update().get(pk=decision.pk)
+    if not _can_action(actor, DECISION_WRITE_ROLES, "update", decision.unit_id):
+        raise ValidationError(gettext("The user cannot manage decisions in this scope."))
+    if decision.status != DecisionStatus.OPEN:
+        raise ValidationError(gettext("Only pending decisions can start implementation."))
+    if status_note is not None and not isinstance(status_note, str):
+        raise ValidationError({"status_note": gettext("Invalid")})
+    note = (status_note or "").strip()
+    decision.status = DecisionStatus.IN_PROGRESS
+    if note:
+        decision.status_note = note
+    decision.full_clean()
+    decision.save()
+    record_transition(
+        decision,
+        actor,
+        "START",
+        metadata={"status_note": decision.status_note} if decision.status_note else None,
+    )
+    return decision
+
+
+@transaction.atomic
 def implement_decision(decision: GovernanceDecision, actor, *, evidence_url: str) -> GovernanceDecision:
     lock_graph()
     decision = GovernanceDecision.objects.select_for_update().get(pk=decision.pk)
@@ -2205,7 +2230,9 @@ def implement_decision(decision: GovernanceDecision, actor, *, evidence_url: str
         raise ValidationError(gettext("The user cannot manage decisions in this scope."))
     if decision.status not in DECISION_OPEN_STATUSES:
         raise ValidationError(gettext("Only open decisions can be marked as implemented."))
-    evidence_url = evidence_url.strip()
+    if evidence_url is not None and not isinstance(evidence_url, str):
+        raise ValidationError({"evidence_url": gettext("Enter the evidence address.")})
+    evidence_url = (evidence_url or "").strip()
     if not evidence_url:
         raise ValidationError(gettext("Enter the evidence address."))
     decision.status = DecisionStatus.IMPLEMENTED

@@ -128,6 +128,8 @@ English source strings were machine-translated and are full of false friends (fo
 | Review | Revisão | Revisión | Spanish never "examen". "Post-change review" is "Revisión posterior al cambio". |
 | Draft | Rascunho | Borrador | Spanish never "proyecto". |
 | Baseline | Linha de base | Línea base | Never "base de referencia". |
+| Plain GRC labels | — | — | Compliance and risk screens show a plain label and keep the technical term in its tooltip (`{% term %}`, `GLOSSARY` in `governance/templatetags/igovmanager.py`): Control list (Linha de base), Draft list / List in effect (revisão em preparação / ativa), Obligation · Mandatory / Adopted (MCR / DSR), Responsibilities (RASCI), Assessor / Independent review (1ª / 2ª linha), Related risks (triagem), What will be done (destinação), Correction check (verificação da correção), Reply to the auditor (resposta externa). Add new jargon to `GLOSSARY` instead of a bare label. |
+| Plain planning labels | — | — | Planning and procurement screens keep technical acronyms and governance terms in `GLOSSARY` (`{% term %}`): PDTIC, PEI, PCA, DFD, ETP, TR, SRP, LOA, PDCA, TCO (total lifecycle cost across the configurable comparison horizon, including migration/retirement), GUT, Key result, Value stream, Operational handover, and Urgent authorization. |
 | Mapping | Mapeamento | Mapeo | SCF, external-system and directory group mappings; Spanish never "cartografía". |
 | Monitoring | Acompanhamento | Seguimiento | Plan, contract and execution monitoring; "monitoreo" only for technical service monitoring. |
 | Portfolio | Portfólio | Portafolio | Spanish never "cartera". |

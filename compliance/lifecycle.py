@@ -37,6 +37,7 @@ PROGRAM_PATHS = {
     "externalauditreport": "program",
     "compliancefinding": "program",
     "findingaction": "finding__program",
+    "findingretest": "assessment__campaign__program",
     "findingresponse": "finding__program",
     "findingdeadlineextension": "finding__program",
     "findingdisposition": "finding__program",

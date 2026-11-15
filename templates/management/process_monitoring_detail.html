@@ -84,7 +84,7 @@
     <h2 id="measures-heading">{% translate "Operational measures" %}</h2>
     <p class="text-muted">{% blocktranslate with start=start|date:"SHORT_DATE_FORMAT" end=end|date:"SHORT_DATE_FORMAT" %}Calculated automatically from observed events, {{ start }} to {{ end }}. Not approved results.{% endblocktranslate %}</p>
   </div>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table align-top" aria-labelledby="measures-heading">
       <thead>
         <tr>
@@ -98,15 +98,15 @@
       <tbody>
       {% for code, measure in measures.items %}
       <tr>
-        <td>{{ measure.label }}</td>
-        <td class="ui-cell-numeric">
+        <td data-label="{% translate 'Measure' %}">{{ measure.label }}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Value' %}">
           {% if measure.value is None %}<span title="{% translate 'No data in the period; this is not zero.' %}">—</span>{% elif code == "REWORK_RATE" or code == "DEADLINE_COMPLIANCE" %}{{ measure.value|floatformat:0 }}%{% elif code == "CYCLE_MEDIAN" or code == "CYCLE_P90" %}{{ measure.value|floatformat:1 }}{% else %}{{ measure.value }}{% endif %}
         </td>
-        <td class="ui-cell-numeric">
+        <td class="ui-cell-numeric" data-label="{% translate 'Denominator' %}">
           {% if measure.denominator %}<a href="{% scope_link %}{% url 'management:process-execution-list' key %}?measure={{ code }}&amp;start={{ start|date:'Y-m-d' }}&amp;end={{ end|date:'Y-m-d' }}{{ engine_scope.query }}{% endscope_link %}" aria-label="{% blocktranslate with name=measure.label %}Executions behind {{ name }}{% endblocktranslate %}">{{ measure.denominator }}</a>{% else %}0{% endif %}
         </td>
-        <td class="ui-cell-numeric">{{ measure.excluded }}</td>
-        <td class="text-sm">{{ measure.formula }}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Excluded' %}">{{ measure.excluded }}</td>
+        <td class="ui-cell-labelled text-sm" data-label="{% translate 'Formula and population' %}">{{ measure.formula }}</td>
       </tr>
       {% endfor %}
       </tbody>
@@ -138,7 +138,7 @@
 <section class="panel mb-4" aria-labelledby="queues-heading">
   <div class="panel-heading"><h2 id="queues-heading">{% translate "Queues and time in each activity" %}</h2></div>
   {% if stays %}
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table" aria-labelledby="queues-heading">
       <thead>
         <tr>
@@ -157,24 +157,24 @@
       <tbody>
         {% for row in stays %}
         <tr>
-          <td>{{ row.name }}</td>
-          <td class="ui-cell-numeric">
+          <td data-label="{% translate 'Activity' %}">{{ row.name }}</td>
+          <td class="ui-cell-numeric" data-label="{% translate 'Waiting now' %}">
             {% if row.queue %}<a href="{% scope_link %}{% url 'management:process-execution-list' key %}?activity={{ row.activity }}{{ engine_scope.query }}{% endscope_link %}">{{ row.queue }}</a>{% else %}0{% endif %}
           </td>
-          <td class="ui-cell-numeric">
+          <td class="ui-cell-numeric" data-label="{% translate 'Oldest waiting (days)' %}">
             {% if row.oldest is None %}—{% else %}{{ row.oldest|floatformat:1 }}{% endif %}
           </td>
-          <td class="ui-cell-numeric">{{ row.finished }}</td>
-          <td class="ui-cell-numeric">
+          <td class="ui-cell-numeric" data-label="{% translate 'Stays finished in the period' %}">{{ row.finished }}</td>
+          <td class="ui-cell-numeric" data-label="{% translate 'Median stay (days)' %}">
             {% if row.median is None %}—{% else %}{{ row.median|floatformat:1 }}{% endif %}
           </td>
-          {% if engine_scope %}<td class="ui-cell-numeric">{% if row.p80 is None %}—{% else %}{{ row.p80|floatformat:1 }}{% endif %}</td>{% endif %}
-          <td class="ui-cell-numeric">
+          {% if engine_scope %}<td class="ui-cell-numeric" data-label="{% translate '80th percentile (days)' %}">{% if row.p80 is None %}—{% else %}{{ row.p80|floatformat:1 }}{% endif %}</td>{% endif %}
+          <td class="ui-cell-numeric" data-label="{% translate '90th percentile (days)' %}">
             {% if row.p90 is None %}—{% else %}{{ row.p90|floatformat:1 }}{% endif %}
           </td>
-          <td class="ui-cell-numeric">{{ row.target|default:"—" }}</td>
-          <td class="ui-cell-numeric">{% if row.overdue is None %}—{% else %}{{ row.overdue }}{% endif %}</td>
-          <td class="ui-cell-numeric">{% if row.within is None %}—{% else %}{{ row.within|floatformat:0 }}%{% endif %}</td>
+          <td class="ui-cell-numeric" data-label="{% translate 'Target (days)' %}">{{ row.target|default:"—" }}</td>
+          <td class="ui-cell-numeric" data-label="{% translate 'Past the target now' %}">{% if row.overdue is None %}—{% else %}{{ row.overdue }}{% endif %}</td>
+          <td class="ui-cell-numeric" data-label="{% translate 'Finished within the target' %}">{% if row.within is None %}—{% else %}{{ row.within|floatformat:0 }}%{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -282,7 +282,7 @@
       <div>
         <label class="block text-sm" for="prepare-end-{{ indicator.pk }}">{% translate "To" %}</label><input class="ui-input" type="date" id="prepare-end-{{ indicator.pk }}" name="end" value="{{ default_period.1|date:'Y-m-d' }}" required>
       </div>
-      <button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="open" label=_("Prepare draft measurement") %}</button></form>{% endif %}
+      <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="open" label=_("Prepare draft measurement") %}</button></form>{% endif %}
     </div>
   </article>{% endwith %}
   {% endfor %}

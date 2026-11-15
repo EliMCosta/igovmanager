@@ -72,7 +72,7 @@
     </details>
     {% endwith %}
     {% with extensions=diligence.deadline_extensions.all %}
-    <details class="panel" id="diligence-extensions"{% if extensions|length <= 5 %} open{% endif %}>
+    <details class="panel" id="diligence-extensions" tabindex="-1"{% if extensions|length <= 5 %} open{% endif %}>
       <summary>{% translate "Extensions" %} ({{ extensions|length }})</summary>
       <div class="detail-section mt-3">
     {% for extension in extensions %}
@@ -84,11 +84,11 @@
       <small class="block">{% blocktranslate with person=extension.decided_by|person_label date=extension.decided_at|date:"SHORT_DATETIME_FORMAT" %}Decided by {{ person }} on {{ date }}{% endblocktranslate %}</small>{% endif %}{% if extension.decision_notes %}
       <p class="mt-2 mb-0">
         <strong>{% translate "Decision:" %}</strong> {{ extension.decision_notes }}</p>
-      {% endif %}{% if can_review and extension.status == 'REQUESTED' and extension.requested_by_id != request.user.pk %}
+      {% endif %}{% if can_review or can_approve %}{% if extension.status == 'REQUESTED' and extension.requested_by_id != request.user.pk %}
       <div class="mt-2">
-        {% module_link "compliance:external-audit-diligence-extension-decide" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:external-audit-diligence-extension-decide' extension.pk 'reject' %}{% endscope_link %}">{% csrf_token %}<textarea class="ui-input mb-2" name="notes" required placeholder="{% translate "Decision notes" %}" aria-label="{% translate "Decision notes" %}"></textarea><button class="ui-button ui-button-small ui-button-success" formaction="{% scope_link %}{% url 'compliance:external-audit-diligence-extension-decide' extension.pk 'approve' %}{% endscope_link %}" formnovalidate data-action-keep>{% include "_action_icon.html" with name="check" label=_("Approve extension") %}</button> <button class="ui-button ui-button-small ui-button-destructive">{% include "_action_icon.html" with name="reject" label=_("Reject extension") %}</button></form>{% endmodule_link %}
+        {% module_link "compliance:external-audit-diligence-extension-decide" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:external-audit-diligence-extension-decide' extension.pk 'reject' %}{% endscope_link %}">{% csrf_token %}<textarea class="ui-input mb-2" name="notes" required placeholder="{% translate "Decision notes" %}" aria-label="{% translate "Decision notes" %}"></textarea>{% if can_approve %}<button class="ui-button ui-button-small ui-button-success" formaction="{% scope_link %}{% url 'compliance:external-audit-diligence-extension-decide' extension.pk 'approve' %}{% endscope_link %}" formnovalidate data-action-keep>{% include "_action_icon.html" with name="check" label=_("Approve extension") %}</button>{% endif %} {% if can_review %}<button class="ui-button ui-button-small ui-button-destructive">{% include "_action_icon.html" with name="reject" label=_("Reject extension") %}</button>{% endif %}</form>{% endmodule_link %}
       </div>
-      {% endif %}
+      {% endif %}{% endif %}
     </article>
     {% empty %}
     <p>{% translate "No extension requested." %}</p>
@@ -99,7 +99,7 @@
     {# The step the next action points to stays open, with the review and sending forms of its latest version. #}
     {% with responses=diligence.responses.all|semver_order %}
     <section class="panel">
-      <h2 class="text-base" id="diligence-response">{% translate "3. Response, review and sending" %} ({{ responses|length }})</h2>
+      <h2 class="text-base" id="diligence-response" tabindex="-1">{% translate "3. Response, review and sending" %} ({{ responses|length }})</h2>
   {% for response in responses %}
   <article class="detail-section">
     <strong>{% translate "Revision" %} {{ response.revision }} · {{ response|archive_status:response.get_status_display }}</strong>
@@ -111,18 +111,18 @@
     <p class="mb-0">
       <strong>{% translate "Upload:" %}</strong> {{ response.delivery_reference }} · {{ response.sent_at|date:"SHORT_DATETIME_FORMAT" }} {% translate "by" %} {{ response.sent_by|person_label }}</p>
     {% endif %}
-    {% if can_review and response.status == 'SUBMITTED' and response.prepared_by_id != request.user.pk %}
+    {% if can_review or can_approve %}{% if response.status == 'SUBMITTED' and response.prepared_by_id != request.user.pk %}
     <div class="mt-4">
       {# One form: the review remarks typed before approving are kept with the approval. #}
-      {% module_link "compliance:external-audit-diligence-response-review" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:external-audit-diligence-response-review' response.pk 'return' %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=response_review_form %}<button class="ui-button ui-button-small ui-button-success" formaction="{% scope_link %}{% url 'compliance:external-audit-diligence-response-review' response.pk 'approve' %}{% endscope_link %}" formnovalidate data-action-keep>{% include "_action_icon.html" with name="check" label=_("Approve reply") %}</button> <button class="ui-button ui-button-small ui-button-destructive">{% include "_action_icon.html" with name="back" label=_("Return reply") %}</button></form>{% endmodule_link %}
+      {% module_link "compliance:external-audit-diligence-response-review" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:external-audit-diligence-response-review' response.pk 'return' %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=response_review_form %}{% if can_approve %}<button class="ui-button ui-button-small ui-button-success" formaction="{% scope_link %}{% url 'compliance:external-audit-diligence-response-review' response.pk 'approve' %}{% endscope_link %}" formnovalidate data-action-keep>{% include "_action_icon.html" with name="check" label=_("Approve reply") %}</button>{% endif %} {% if can_review %}<button class="ui-button ui-button-small ui-button-destructive">{% include "_action_icon.html" with name="back" label=_("Return reply") %}</button>{% endif %}</form>{% endmodule_link %}
     </div>
-    {% endif %}
-    {% if can_review and response.status == 'APPROVED' %}{% module_link "compliance:external-audit-diligence-response-send" hide %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'compliance:external-audit-diligence-response-send' response.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=response_send_form %}<button class="ui-button ui-button-small ui-button-primary">{% include "_action_icon.html" with name="upload" label=_("Register external upload") %}</button></form>{% endmodule_link %}{% endif %}
+    {% endif %}{% endif %}
+    {% if can_dispatch and response.status == 'APPROVED' %}{% module_link "compliance:external-audit-diligence-response-send" hide %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'compliance:external-audit-diligence-response-send' response.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=response_send_form %}<button class="ui-button ui-button-small ui-button-primary">{% include "_action_icon.html" with name="upload" label=_("Register external upload") %}</button></form>{% endmodule_link %}{% endif %}
   </article>{% empty %}<p>{% translate "No response prepared." %}</p>{% endfor %}
   {% if can_respond and diligence.status != 'UNDER_REVIEW' and diligence.status != 'RESPONDED' and diligence.status != 'CLOSED' %}
   <hr>
     {% module_link "compliance:external-audit-diligence-response-submit" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:external-audit-diligence-response-submit' diligence.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=response_form %}<button class="ui-button ui-button-primary" data-action-keep>{% include "_action_icon.html" with name="send" label=_("Submit for second-line review") %}</button></form>{% endmodule_link %}{% endif %}
-  {% if can_review and diligence.status == 'RESPONDED' %}
+  {% if can_close and diligence.status == 'RESPONDED' %}
   <hr>
     {% module_link "compliance:external-audit-diligence-close" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:external-audit-diligence-close' diligence.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="closure-notes">{% translate "Confirmation or reason for closure" %}</label><textarea class="ui-input mb-2" id="closure-notes" name="notes" required></textarea><button class="ui-button ui-button-secondary" data-confirm="{% translate "Close this audit request?" %}">{% include "_action_icon.html" with name="archive" label=_("Close audit request") %}</button></form>{% endmodule_link %}{% endif %}
     </section>

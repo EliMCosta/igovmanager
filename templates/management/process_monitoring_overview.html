@@ -34,7 +34,7 @@
 </form>
   {% for group in groups %}
   <h3 class="mt-4" id="category-{{ group.category.key }}">{{ group.category.name }}</h3>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table ui-table-hover align-middle" aria-labelledby="category-{{ group.category.key }}">
       <thead>
         <tr>
@@ -53,28 +53,28 @@
       <tbody>
       {% for row in group.rows %}{% with data=row.figures %}
       <tr>
-        <td>
+        <td data-label="{% translate 'Workflow' %}">
           {% if data %}<a href="{% scope_link %}{% url 'management:process-monitoring-detail' row.entry.key %}{% endscope_link %}">{{ row.entry.code|record_code }} · {{ row.entry.name }}</a>{% else %}<a href="{% scope_link %}{% url 'management:process-reference-detail' row.entry.key %}{% endscope_link %}">{{ row.entry.code|record_code }} · {{ row.entry.name }}</a>{% endif %}
         </td>
-        <td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Observed as' %}">
           {% if row.status == "INSTRUMENTED" %}<span class="ui-badge ui-tone-success">{% translate "Executions" %}</span>{% elif row.status == "VOLUME" %}<span class="ui-badge ui-tone-success">{% translate "Counted by volume" %}</span>{% elif row.status == "PARTIAL" %}<span class="ui-badge ui-tone-warning" title="{{ row.note }}">{% translate "Partially covered" %}</span>{% else %}<span class="ui-badge ui-tone-light">{% translate "Pending" %}</span>{% endif %}
         </td>
-        <td>{% if row.owners %}{{ row.owners|join:", " }}{% else %}<span class="text-muted" title="{% translate 'No organizational process you can read is supported by this workflow.' %}">{% translate "No owner" %}</span>{% endif %}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Owner' %}">{% if row.owners %}{{ row.owners|join:", " }}{% else %}<span class="text-muted" title="{% translate 'No organizational process you can read is supported by this workflow.' %}">{% translate "No owner" %}</span>{% endif %}</td>
         {% if not data %}
-        <td class="ui-cell-numeric">—</td><td class="ui-cell-numeric">—</td><td class="ui-cell-numeric">—</td><td class="ui-cell-numeric">—</td><td class="ui-cell-numeric">—</td><td class="ui-cell-numeric">—</td><td></td>
+        <td class="ui-cell-numeric" data-label="{% translate 'In progress now' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'In the period' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Past a target now' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Oldest pending (days)' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Within the target' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Share with returns' %}">—</td><td class="ui-cell-labelled" data-label="{% translate 'Health' %}"></td>
         {% elif data.volume %}
-        <td class="ui-cell-numeric">—</td>
-        <td class="ui-cell-numeric">{% blocktranslate count counter=data.operations %}{{ counter }} operation{% plural %}{{ counter }} operations{% endblocktranslate %}</td>
-        <td class="ui-cell-numeric">—</td><td class="ui-cell-numeric">—</td><td class="ui-cell-numeric">—</td><td class="ui-cell-numeric">—</td>
-        <td>{% if row.health == "quiet" %}<span class="text-muted">{% translate "Nothing observed yet" %}</span>{% endif %}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'In progress now' %}">—</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'In the period' %}">{% blocktranslate count counter=data.operations %}{{ counter }} operation{% plural %}{{ counter }} operations{% endblocktranslate %}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Past a target now' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Oldest pending (days)' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Within the target' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Share with returns' %}">—</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Health' %}">{% if row.health == "quiet" %}<span class="text-muted">{% translate "Nothing observed yet" %}</span>{% endif %}</td>
         {% else %}
-        <td class="ui-cell-numeric"><a href="{% scope_link %}{% url 'management:process-execution-list' row.entry.key %}?state=RUNNING{% endscope_link %}">{{ data.running }}</a></td>
-        <td class="ui-cell-numeric">{% blocktranslate count counter=data.completed %}{{ counter }} completed{% plural %}{{ counter }} completed{% endblocktranslate %}</td>
-        <td class="ui-cell-numeric">{% if data.overdue is None %}<span title="{% translate 'No target is set.' %}">—</span>{% elif data.overdue %}<a class="ui-badge ui-tone-danger" href="{% scope_link %}{% url 'management:process-execution-list' row.entry.key %}?attention=overdue{% endscope_link %}">{{ data.overdue }}</a>{% else %}0{% endif %}</td>
-        <td class="ui-cell-numeric">{% if data.oldest_days is None %}—{% else %}{{ data.oldest_days|floatformat:1 }}{% endif %}</td>
-        <td class="ui-cell-numeric">{% if data.compliance is None %}—{% else %}{{ data.compliance|floatformat:0 }}%{% endif %}</td>
-        <td class="ui-cell-numeric">{% if data.rework_rate is None %}—{% else %}{{ data.rework_rate|floatformat:0 }}%{% endif %}</td>
-        <td>
+        <td class="ui-cell-numeric" data-label="{% translate 'In progress now' %}"><a href="{% scope_link %}{% url 'management:process-execution-list' row.entry.key %}?state=RUNNING{% endscope_link %}">{{ data.running }}</a></td>
+        <td class="ui-cell-numeric" data-label="{% translate 'In the period' %}">{% blocktranslate count counter=data.completed %}{{ counter }} completed{% plural %}{{ counter }} completed{% endblocktranslate %}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Past a target now' %}">{% if data.overdue is None %}<span title="{% translate 'No target is set.' %}">—</span>{% elif data.overdue %}<a class="ui-badge ui-tone-danger" href="{% scope_link %}{% url 'management:process-execution-list' row.entry.key %}?attention=overdue{% endscope_link %}">{{ data.overdue }}</a>{% else %}0{% endif %}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Oldest pending (days)' %}">{% if data.oldest_days is None %}—{% else %}{{ data.oldest_days|floatformat:1 }}{% endif %}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Within the target' %}">{% if data.compliance is None %}—{% else %}{{ data.compliance|floatformat:0 }}%{% endif %}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Share with returns' %}">{% if data.rework_rate is None %}—{% else %}{{ data.rework_rate|floatformat:0 }}%{% endif %}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Health' %}">
           {% if row.health == "attention" %}<span class="ui-badge ui-tone-danger">{% translate "Needs attention" %}</span>{% elif row.health == "quiet" %}<span class="text-muted">{% translate "Nothing observed yet" %}</span>{% else %}<span class="ui-badge ui-tone-success">{% translate "No deviation" %}</span>{% endif %}
           {% if data.divergent %} <a class="ui-badge ui-tone-danger" href="{% scope_link %}{% url 'management:process-execution-list' row.entry.key %}?attention=divergent{% endscope_link %}">{% blocktranslate count counter=data.divergent %}{{ counter }} divergent{% plural %}{{ counter }} divergent{% endblocktranslate %}</a>{% endif %}
           {% if data.open_incidents %} <a class="ui-badge ui-tone-danger" href="{% scope_link %}{% url 'management:process-instance-list' %}?process={{ row.process_id }}&incident=open&test=real{% endscope_link %}">{% blocktranslate count counter=data.open_incidents %}{{ counter }} open incident{% plural %}{{ counter }} open incidents{% endblocktranslate %}</a>{% endif %}

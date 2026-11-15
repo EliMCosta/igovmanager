@@ -16,7 +16,7 @@
 
 <form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}{% if matrix_list_view %}<input type="hidden" name="view" value="list">{% endif %}
   <div class="filter-search">
-    <label class="sr-only" for="consumer-filter">{% translate "Consumer" %}</label><input class="ui-input" id="consumer-filter" name="consumer" value="{{ consumer_query }}" placeholder="{% translate "Procedure or service" %}">
+    <label class="sr-only" for="consumer-filter">{% translate "Consumer" %}</label><input class="ui-input" id="consumer-filter" name="consumer" value="{{ consumer_query }}" placeholder="{% translate "Process or service" %}">
   </div>
   {% include "management/_filter_apply.html" %}
   <details class="filter-options">

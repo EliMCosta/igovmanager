@@ -18,7 +18,7 @@
     {% if can_edit and contract.status != 'CLOSED' %}{% module_link "management:contract-edit" hide %}{% if renewal_decision_due %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:contract-edit' contract.pk %}#id_renewal_decision_section{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Record renewal decision") %}</a>{% endif %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:contract-edit' contract.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
       {% module_link "management:contract-close" hide %}{% include "management/_lifecycle_action.html" with targets=close_targets url=close_url summary_label=_("Close contract") confirm_label=_("Confirm contract closure") hint=_("Closing marks the contract as finished; reopening it afterwards also needs a reason.") reason_required=True final_report=True dialog="contract-close-dialog" warnings=close_warnings %}{% endmodule_link %}
     {% endif %}
-    {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'CONTRACT' contract.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}
+    {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'CONTRACT' contract.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -113,6 +113,14 @@
   <strong>{% translate "Before closing:" %}</strong>
   <ul>
     {% for issue in close_warnings %}<li>{% if issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{{ issue }}</a>{% else %}{{ issue }}{% endif %}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% if financial_warnings %}
+<div class="ui-alert ui-alert-warning" role="status">
+  <strong>{% translate "Financial and legal warnings:" %}</strong>
+  <ul>
+    {% for warning in financial_warnings %}<li>{{ warning }}</li>{% endfor %}
   </ul>
 </div>
 {% endif %}
@@ -250,7 +258,7 @@
       {% with weight_total=contract.active_indicator_weight_total %}{% if weight_total is not None and weight_total != 100 %}
       <div class="ui-alert ui-alert-warning mt-3">{% blocktranslate with value0=weight_total %}Active indicator weights add up to {{ value0 }}%, not 100%.{% endblocktranslate %}</div>
       {% endif %}{% endwith %}
-      {% if indicators %}<div data-scroll-region class="ui-table-scroll mt-3">
+      {% if indicators %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
@@ -276,7 +284,7 @@
     {# The view lists the latest ten; a plus sign says there are more behind "See all". #}
     <details class="panel" id="contract-supplier-evaluations"{% if supplier_evaluations|length <= 5 %} open{% endif %}>
       <summary>{% translate "Supplier evaluations on this contract" %} ({{ supplier_evaluations|length }}{% if more_supplier_evaluations %}+{% endif %})</summary>
-      <div data-scroll-region class="ui-table-scroll mt-3">
+      <div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
@@ -303,7 +311,7 @@
     <details class="panel"{% if procurement_lots|length <= 5 %} open{% endif %}>
       <summary>{% translate "Procurement lots" %} ({{ procurement_lots|length }})</summary>
       <p class="mt-3">{% translate "This contract comprises the lots awarded to it." %}</p>
-      <div data-scroll-region class="ui-table-scroll mt-3">
+      <div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
@@ -332,7 +340,7 @@
     {% with risks=contract.risks.all %}
     <details class="panel"{% if risks|length <= 5 %} open{% endif %}>
       <summary>{% translate "Risks" %} ({{ risks|length }})</summary>
-      {% if risks %}<div data-scroll-region class="ui-table-scroll mt-3">
+      {% if risks %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
@@ -403,7 +411,7 @@
       <p class="mb-0 text-muted">{% translate "Expected accrual per month: recognized obligations replace the contract's monthly rate or an adjusted month." %}</p>
     </div>
   </div>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table operational-table--wide">
     <table class="ui-table finance-projection">
       <thead>
         <tr>
@@ -416,11 +424,11 @@
       <tbody>
         <tr>
           {% for cell in schedule.cells %}
-          <td class="text-end{% if cell.kind %} finance-cell-{{ cell.kind }}{% endif %}{% if cell.pending %} finance-cell-pending{% endif %}">
+          <td data-label="{{ cell.month|date:'M' }}" class="text-end{% if cell.kind %} finance-cell-{{ cell.kind }}{% endif %}{% if cell.pending %} finance-cell-pending{% endif %}">
             {% if schedule.can_adjust and cell.kind != 'actual' %}{% module_link "management:finance-forecast-create" %}<a href="{% scope_link %}{% url 'management:finance-forecast-create' %}?contract={{ contract.pk }}&amp;period={{ cell.month|date:'Y-m-d' }}&amp;next={{ request.get_full_path|urlencode }}{% endscope_link %}" title="{% translate 'Adjust month' %}">{% if cell.value %}{{ cell.value|money }}{% else %}—{% endif %}</a>{% endmodule_link %}{% elif cell.value %}{{ cell.value|money }}{% else %}—{% endif %}
           </td>
           {% endfor %}
-          <td class="text-end">
+          <td data-label="{% translate 'Total' %}" class="text-end">
             <strong>{{ schedule.total|money }}</strong>
           </td>
         </tr>

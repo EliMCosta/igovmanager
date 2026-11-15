@@ -11,7 +11,7 @@ from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from core.form_presentation import field_describedby, field_presentation, form_layout
 from core.forms import person_label as _person_label
@@ -129,6 +129,294 @@ ACTION_ICON_PATHS = {
     "lock": "M5 10h14v11H5zM8 10V6a4 4 0 0 1 8 0v4M12 14v3",
     "history": "M3 3v6h6M3 9a9 9 0 1 1 0 6M12 7v5l3 2",
 }
+
+
+_SECOND_LINE_CONCEPT = gettext_lazy(
+    "Second-line review: someone other than the assessor checks tests, evidence and conclusion before validating."
+)
+
+# Plain labels for GRC jargon. The technical term and its meaning stay one hover, focus or tap away.
+GLOSSARY = {
+    "baseline": (
+        gettext_lazy("Control list"),
+        gettext_lazy(
+            "Baseline: the controls the program commits to assess. Each revision is frozen when activated."
+        ),
+    ),
+    "draft_revision": (
+        gettext_lazy("Draft list"),
+        gettext_lazy(
+            "Revision in preparation: the next version of the control list. "
+            "The list in effect keeps applying until this one is activated."
+        ),
+    ),
+    "active_revision": (
+        gettext_lazy("List in effect"),
+        gettext_lazy("Active revision: the version of the control list used by current assessments."),
+    ),
+    "obligation": (
+        pgettext_lazy("control classification", "Obligation"),
+        gettext_lazy(
+            "MCR (minimum compliance requirement): required by a law, regulation or contract. "
+            "DSR (discretionary security requirement): adopted by organizational decision."
+        ),
+    ),
+    "MCR": (
+        pgettext_lazy("control classification", "Mandatory"),
+        gettext_lazy("MCR — minimum compliance requirement: required by a law, regulation or contract."),
+    ),
+    "DSR": (
+        pgettext_lazy("control classification", "Adopted"),
+        gettext_lazy("DSR — discretionary security requirement: adopted by organizational decision."),
+    ),
+    "rasci": (
+        gettext_lazy("Responsibilities"),
+        gettext_lazy(
+            "RASCI matrix: R executes; A answers for the result; S supports; C is consulted; I is informed."
+        ),
+    ),
+    "maturity": (
+        gettext_lazy("Maturity"),
+        gettext_lazy(
+            "Level from 0 to 5 showing how established the control is; the current level is compared with the target."
+        ),
+    ),
+    "first_line": (
+        gettext_lazy("Assessor"),
+        gettext_lazy(
+            "First line: the person who runs the tests, gathers the evidence and concludes the assessment."
+        ),
+    ),
+    "second_line": (
+        gettext_lazy("Independent review"),
+        _SECOND_LINE_CONCEPT,
+    ),
+    "second_line_reviewer": (
+        gettext_lazy("Reviewer"),
+        _SECOND_LINE_CONCEPT,
+    ),
+    "scf_objectives": (
+        gettext_lazy("Assessment objectives"),
+        gettext_lazy(
+            "SCF (Secure Controls Framework) assessment objectives: specific criteria that demonstrate "
+            "the control. Each one is met, not met or not applicable."
+        ),
+    ),
+    "risk_triage": (
+        gettext_lazy("Related risks"),
+        gettext_lazy(
+            "Referral to risk management (triage): link the finding to at least one risk in the central "
+            "register. Assessing and treating the risk happens in risk management."
+        ),
+    ),
+    "disposition": (
+        gettext_lazy("What will be done"),
+        gettext_lazy(
+            "Corrective measures decision (disposition): correct, replan or keep the current planning. "
+            "Keeping it neither accepts the risk nor makes the control compliant."
+        ),
+    ),
+    "actions": (
+        gettext_lazy("Actions"),
+        gettext_lazy("Corrective actions: each one has an owner, a deadline and proof of completion."),
+    ),
+    "verification": (
+        gettext_lazy("Correction check"),
+        gettext_lazy(
+            "Correction verification: only a later approved assessment of the related controls concluding "
+            "Compliant confirms it. Completing the actions is not enough."
+        ),
+    ),
+    "external_response": (
+        gettext_lazy("Reply to the auditor"),
+        gettext_lazy(
+            "External response: the formal reply to the audit body. It has its own deadline and does not "
+            "settle the correction."
+        ),
+    ),
+    "finding_owner": (
+        gettext_lazy("Owner"),
+        gettext_lazy("First-line owner: the person who answers for the finding and its corrective actions."),
+    ),
+    "pdtic": (
+        gettext_lazy("IT Tactical Plan (PDTIC)"),
+        gettext_lazy(
+            "Information and Communication Technology Master Plan (PDTIC / SISP): tactical instrument that translates strategic IT objectives into prioritized actions, budget, and delivery targets."
+        ),
+    ),
+    "pei": (
+        gettext_lazy("Strategic Plan (PEI)"),
+        gettext_lazy(
+            "Institutional Strategic Plan (PEI): multi-year guiding instrument establishing organizational mission, vision, and strategic objectives."
+        ),
+    ),
+    "pca": (
+        gettext_lazy("Annual Procurement Plan (PCA)"),
+        gettext_lazy(
+            "Annual Procurement Plan (PCA — Law 14.133/2021): consolidated annual schedule of planned acquisitions and contracts."
+        ),
+    ),
+    "dfd": (
+        gettext_lazy("Demand Formalization Document (DFD)"),
+        gettext_lazy(
+            "Document formalizing the organizational need, justification, expected volume, and strategic alignment before procurement planning."
+        ),
+    ),
+    "etp": (
+        gettext_lazy("Preliminary Technical Study (ETP)"),
+        gettext_lazy(
+            "Feasibility study comparing needs, market alternatives, lifecycle costs, and technical requirements before contracting."
+        ),
+    ),
+    "tr": (
+        gettext_lazy("Terms of Reference (TR)"),
+        gettext_lazy(
+            "Document specifying object definition, acceptance criteria, service levels, and supplier obligations for hiring goods or services."
+        ),
+    ),
+    "srp": (
+        gettext_lazy("Price Registration System (SRP)"),
+        gettext_lazy(
+            "Special procurement procedure (Law 14.133/2021) that registers binding supplier prices for future demand-based contracting."
+        ),
+    ),
+    "loa": (
+        gettext_lazy("Annual Budget Law (LOA)"),
+        gettext_lazy(
+            "Annual Budget Law (LOA): statutory budget authorization defining appropriations and expenditure ceilings."
+        ),
+    ),
+    "pdca": (
+        gettext_lazy("PDCA cycle"),
+        gettext_lazy(
+            "Plan–Do–Check–Act continuous improvement cycle (ISO/IEC 20000-1 & COBIT MEA01): establish commitments, run with controls, check results, and act on deviations."
+        ),
+    ),
+    "tco": (
+        gettext_lazy("Total Cost of Ownership (TCO)"),
+        gettext_lazy(
+            "Total lifecycle cost of an alternative across the comparison horizon, combining initial acquisition, annual operation, and migration or retirement costs."
+        ),
+    ),
+    "gut": (
+        gettext_lazy("Prioritization matrix (GUT)"),
+        gettext_lazy(
+            "GUT matrix (Gravity, Urgency, Tendency — weighted 34/33/33): structured scoring criteria for prioritizing accepted planning needs."
+        ),
+    ),
+    "key_result": (
+        gettext_lazy("Key result"),
+        gettext_lazy(
+            "Measurable indicator commitment (OKR / COBIT MEA01) tracking progress toward an IT objective against target value and deadline."
+        ),
+    ),
+    "value_stream": (
+        gettext_lazy("Value stream"),
+        gettext_lazy(
+            "End-to-end sequence of activities, processes, and services (COBIT 2019 / ITIL 4) that turns demand into stakeholder value."
+        ),
+    ),
+    "operational_handover": (
+        gettext_lazy("Operational handover"),
+        gettext_lazy(
+            "Formal transition gate (COBIT BAI07) verifying runbooks, monitoring, service ownership, and support readiness before accepting delivery into operations."
+        ),
+    ),
+    "urgent_authorization": (
+        gettext_lazy("Urgent start authorization"),
+        gettext_lazy(
+            "Time-bound governance exception requiring a regularization deadline and separation of duties so urgent work can begin before plan approval."
+        ),
+    ),
+    "bac": (
+        gettext_lazy("Budget at completion (BAC)"),
+        gettext_lazy("Total planned budget authorized for executing the project baseline (PMBOK 7)."),
+    ),
+    "planned_value": (
+        gettext_lazy("Planned value (PV)"),
+        gettext_lazy(
+            "Authorized baseline budget assigned to scheduled work up to the status date (PMBOK 7)."
+        ),
+    ),
+    "earned_value": (
+        gettext_lazy("Earned value (EV)"),
+        gettext_lazy("Value of work actually completed expressed in terms of its approved budget (PMBOK 7)."),
+    ),
+    "actual_cost": (
+        gettext_lazy("Actual cost (AC)"),
+        gettext_lazy("Realized cost incurred for work performed up to the status date (PMBOK 7)."),
+    ),
+    "spi": (
+        gettext_lazy("Schedule performance index (SPI)"),
+        gettext_lazy(
+            "Ratio EV ÷ PV measuring schedule efficiency; values below 1.0 indicate delay (PMBOK 7)."
+        ),
+    ),
+    "cpi": (
+        gettext_lazy("Cost performance index (CPI)"),
+        gettext_lazy(
+            "Ratio EV ÷ AC measuring cost efficiency; values below 1.0 indicate cost overrun (PMBOK 7)."
+        ),
+    ),
+    "eac": (
+        gettext_lazy("Estimate at completion (EAC)"),
+        gettext_lazy(
+            "Projected total cost when work finishes, calculated as BAC ÷ CPI at current efficiency (PMBOK 7)."
+        ),
+    ),
+    "vac": (
+        gettext_lazy("Variance at completion (VAC)"),
+        gettext_lazy(
+            "Projected budget surplus or deficit at project finish, calculated as BAC − EAC (PMBOK 7)."
+        ),
+    ),
+    "rto": (
+        gettext_lazy("Recovery Time Objective (RTO)"),
+        gettext_lazy(
+            "Maximum acceptable downtime to restore a service, process, or product after disruption (ISO 22301)."
+        ),
+    ),
+    "rpo": (
+        gettext_lazy("Recovery Point Objective (RPO)"),
+        gettext_lazy(
+            "Maximum acceptable age of recovered data measured backward from a disruption event (ISO 22301)."
+        ),
+    ),
+    "pir": (
+        gettext_lazy("Post-implementation review (PIR)"),
+        gettext_lazy(
+            "Structured evaluation after deploying a change or release to confirm outcomes, incidents, and lessons learned (ITIL 4)."
+        ),
+    ),
+}
+
+
+@register.simple_tag
+def term(key, label=None, plain_text=False):
+    """A plain label whose technical concept appears on hover, focus or tap.
+
+    ``plain_text`` gives the label alone, for badges, links and summaries that cannot hold a button."""
+    plain, concept = GLOSSARY.get(key, (key, ""))
+    if not concept or plain_text:
+        return label or plain
+    return format_html(
+        '<button type="button" class="ui-term" data-ui-tooltip="help" title="{}">{}</button>',
+        concept,
+        label or plain,
+    )
+
+
+@register.simple_tag
+def term_concept(key):
+    """The concept alone, for elements that cannot hold a button (links, summaries)."""
+    return GLOSSARY.get(key, ("", ""))[1]
+
+
+@register.filter
+def same_page(url, path):
+    """True for a link that only jumps within the current page (``#section`` or ``path#section``)."""
+    url = str(url or "")
+    return "#" in url and url.split("#", 1)[0] in ("", path)
 
 
 @register.simple_tag
@@ -381,14 +669,24 @@ def management_breadcrumbs(context):
         url_name = item.pop("url_name", "")
         url_arg_sources = item.pop("url_arg_sources", ())
         url_query = item.pop("url_query", "")
+        url_query_sources = item.pop("url_query_sources", ())
         if url_name:
             args = [_context_value(context, path) for path in url_arg_sources]
             if any(value in (None, "") for value in args):
                 if skip_if_missing:
                     continue
             else:
+                query = url_query
+                extra_params = []
+                for param, path in url_query_sources:
+                    value = _context_value(context, path)
+                    if value not in (None, ""):
+                        extra_params.append((param, str(value)))
+                if extra_params:
+                    sep = "&" if "?" in query else "?"
+                    query = f"{query}{sep}{urlencode(extra_params)}"
                 try:
-                    item["url"] = f"{reverse(url_name, args=args)}{url_query}"
+                    item["url"] = f"{reverse(url_name, args=args)}{query}"
                 except NoReverseMatch:
                     if skip_if_missing:
                         continue

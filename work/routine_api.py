@@ -3,6 +3,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, serializers, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from core.models import CapabilityCode
@@ -11,7 +12,7 @@ from core.permissions import scope_queryset
 from . import routines
 from .execution_serializers import RoutinePreviewSerializer
 from .models import Routine, RoutineSchedule
-from .serializers import TaskSerializer
+from .serializers import TaskBatch, TaskSerializer
 
 
 class ScheduleSerializer(serializers.ModelSerializer):
@@ -152,6 +153,12 @@ class RoutineCommandSerializer(serializers.Serializer):
     reason = serializers.CharField(required=False, allow_blank=True, default="")
 
 
+class RoutineGenerateResponseSerializer(serializers.Serializer):
+    generated = serializers.IntegerField()
+    pending = serializers.IntegerField()
+    last_error = serializers.CharField(allow_blank=True)
+
+
 class RoutineViewSet(viewsets.ModelViewSet):
     queryset = Routine.objects.all()
     serializer_class = RoutineSerializer
@@ -181,8 +188,11 @@ class RoutineViewSet(viewsets.ModelViewSet):
             .order_by("routine_occurrence__nominal_date")
         )
         page = self.paginate_queryset(tasks)
+        items = list(page) if page is not None else list(tasks)
         data = TaskSerializer(
-            page if page is not None else tasks, many=True, context={"request": request}
+            items,
+            many=True,
+            context={"request": request, "task_batch": TaskBatch(request.user, items)},
         ).data
         return self.get_paginated_response(data) if page is not None else Response(data)
 
@@ -216,3 +226,21 @@ class RoutineViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def close(self, request, pk=None):
         return self.command(request, "close")
+
+    @extend_schema(request=None, responses=RoutineGenerateResponseSerializer)
+    @action(detail=True, methods=["post"])
+    def generate(self, request, pk=None):
+        routine = self.get_object()
+        if routine.owner_id != request.user.pk:
+            raise PermissionDenied
+        if routine.state != "ACTIVE":
+            raise serializers.ValidationError(_("Invalid routine transition."))
+        result = routines.generate_all(routine.pk)
+        routine.refresh_from_db()
+        return Response(
+            {
+                "generated": result["generated"],
+                "pending": result["pending"],
+                "last_error": routine.display_last_error,
+            }
+        )

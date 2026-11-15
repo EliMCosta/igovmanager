@@ -64,10 +64,12 @@ def test_submitter_cannot_review_after_the_executor_is_reassigned(catalog_factor
         return_assessment,
         submit_assessment,
     )
+    from tests.support.risk_governance import create_risk
 
     manager, campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
     assessment.result, assessment.actual_maturity, assessment.justification = "NONCONFORMING", 0, "Gap"
     assessment.save()
+    assessment.risks.add(create_risk(unit, manager, code="SOD-REASSIGN"))
     assessment.test_runs.update(result="PASS")
     submit_assessment(assessment, manager)
     reassign_assessment_executor(

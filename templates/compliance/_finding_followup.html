@@ -1,17 +1,22 @@
 {% load i18n igovmanager %}
 <section class="panel mb-4" aria-labelledby="finding-followup-title">
   <h2 class="text-base" id="finding-followup-title">{% translate "Correction and outstanding obligations" %}</h2>
-  <dl class="detail-grid">
-    <div><dt>{% translate "Linked risks" %}</dt><dd>{% if followup.risks == 'linked' %}{% translate "Linked" %}{% else %}{% translate "Pending" %}{% endif %}</dd></div>
-    <div><dt>{% translate "Corrective measures decision" %}</dt><dd>{% if followup.disposition == 'decided' %}{% translate "Recorded" %}{% else %}{% translate "Pending" %}{% endif %}</dd></div>
-    <div><dt>{% translate "Actions" %}</dt><dd>{% if followup.actions == 'pending' %}{% translate "Open actions" %}{% else %}{% translate "No open actions" %}{% endif %}</dd></div>
-    <div><dt>{% translate "Correction verification" %}</dt><dd>{% if followup.verification == 'verified' %}{% translate "Correction verified" %}{% elif followup.verification == 'not_verified' %}{% translate "Not verified" %}{% elif followup.verification == 'controls_missing' %}{% translate "Link the related controls" %}{% elif followup.verification_work == 'in_progress' %}{% translate "Reassessment in progress" %}{% else %}{% translate "Awaiting verification" %}{% endif %}</dd></div>
-    <div><dt>{% translate "External response" %}</dt><dd>{% if followup.response == 'sent' %}{% translate "Sent" %}{% elif followup.response == 'pending' %}{% translate "Pending" %}{% else %}{% translate "Not required" %}{% endif %}</dd></div>
-  </dl>
-  <p class="text-sm text-muted">{% translate "Completing actions does not verify correction. Verification does not waive risk linkage or an external response." %}</p>
+  <div class="readiness-grid">
+    {% for item in followup_summary.items %}
+    <article class="readiness-item {% if item.ready %}is-ready{% else %}has-issues{% endif %}">
+      <span class="readiness-icon" aria-hidden="true">{% if item.ready %}✓{% else %}!{% endif %}</span>
+      <div><strong>{% term item.key %}</strong><small>{{ item.state }}</small></div>
+    </article>
+    {% endfor %}
+  </div>
+  <details class="text-sm mt-3"><summary>{% translate "How it works" %}</summary>
+    <p class="mt-2{% if not finding.assessment %} mb-0{% endif %}">{% translate "Completing actions does not verify correction. Verification does not waive risk linkage or an external response." %}</p>
+    {% if finding.assessment %}<p>{% translate "The finding records what an assessment found and stays linked to its source. It has no completion, closing or reopening stages." %}</p>
+    <p class="mb-0">{% translate "A new assessment of the control, in another cycle or campaign, shows the later situation and keeps the previous result." %}</p>{% endif %}
+  </details>
 </section>
 {% if can_analyze_adjustment %}
-<details class="panel mb-4" id="finding-disposition"{% if followup.risks == 'linked' %} open{% endif %}>
+<details class="panel mb-4" id="finding-disposition" tabindex="-1"{% if followup.risks == 'linked' %} open{% endif %}>
   <summary id="finding-disposition-title">{% translate "Decide the corrective measures and planning adjustment" %}</summary>
   <div class="mt-4">
   <p>{% translate "Use an existing action or define its owner and deadline. Keeping the plan does not accept risk or prove conformity." %}</p>

@@ -518,8 +518,10 @@ def proposed_need(demand):
 
 def proposed_need_message(actor, need):
     """Why the demand cannot be proposed again, naming its need only to who may see it (R17-PLAN-01)."""
-    rows = related(actor, m.PlanningNeed).filter(pk=need.pk).filter(
-        ~Q(visibility="RESTRICTED") | Q(requester=actor)
+    rows = (
+        related(actor, m.PlanningNeed)
+        .filter(pk=need.pk)
+        .filter(~Q(visibility="RESTRICTED") | Q(requester=actor))
     )
     if rows.exists():
         return _("This demand is already proposed as need %(code)s of cycle %(cycle)s.") % {
@@ -1284,13 +1286,10 @@ def review_result(actor, subject, measurement, outcome, analysis, next_review=No
             raise ValidationError(_("The measurement must use the benefit indicator."))
         target = subject.target_value
     else:
-        commitments = m.PlanningIndicatorCommitment.objects.filter(
-            Q(goals__actions__needs__inventory_item=subject)
-            | Q(goals__contributing_actions__needs__inventory_item=subject),
-            plan_revision__state="APPROVED",
+        commitments = demand_indicator_commitments(subject).filter(
             indicator=measurement.indicator,
             plan_revision__start_date__lte=measurement.period_end,
-        ).distinct()
+        )
         commitments = planning_access.visible_indicator_commitments(commitments, actor)
         targets = {(item.target_value, item.definition_snapshot["direction"]["code"]) for item in commitments}
         if not targets and subject.operational_benefit_id:
@@ -1342,12 +1341,71 @@ def review_result(actor, subject, measurement, outcome, analysis, next_review=No
     return review
 
 
+def demand_indicator_commitments(demand):
+    """Approved indicator commitments tied to a demand, including via an existing initiative."""
+    filter_q = Q(goals__actions__needs__inventory_item=demand) | Q(
+        goals__contributing_actions__needs__inventory_item=demand
+    )
+    if demand.triage == "EXISTING" and demand.triage_project_id:
+        action_ids = m.successor_action_ids(
+            m.PlanningAction.objects.filter(project_links__project_id=demand.triage_project_id).values_list(
+                "pk", flat=True
+            )
+        )
+        filter_q |= Q(goals__actions__pk__in=action_ids) | Q(goals__contributing_actions__pk__in=action_ids)
+    return m.PlanningIndicatorCommitment.objects.filter(filter_q, plan_revision__state="APPROVED").distinct()
+
+
+def _operational_benefit_eligible(actor, subject, indicator_id):
+    if not subject.operational_benefit_id:
+        return False
+    benefit = subject.operational_benefit
+    return bool(
+        benefit.indicator_id == indicator_id
+        and benefit.target_value is not None
+        and benefit.handover_evidence.strip()
+        and benefit.service_id == subject.triage_service_id
+        and related(actor, m.ServiceBenefit).filter(pk=benefit.pk).exists()
+    )
+
+
+def eligible_review_measurements(actor, subject=None):
+    """Approved measurements eligible for a result review of ``subject``."""
+    base = related(actor, m.IndicatorMeasurement).select_related("indicator")
+    if subject is None:
+        return base
+    if isinstance(subject, m.ServiceBenefit):
+        return base.filter(indicator_id=subject.indicator_id)
+    commitments = list(
+        planning_access.visible_indicator_commitments(
+            demand_indicator_commitments(subject), actor
+        ).select_related("plan_revision")
+    )
+    indicator_ids = {item.indicator_id for item in commitments}
+    if subject.operational_benefit_id:
+        indicator_ids.add(subject.operational_benefit.indicator_id)
+    if not indicator_ids:
+        return base.none()
+    candidates = list(base.filter(indicator_id__in=indicator_ids))
+    eligible_ids = []
+    for measurement in candidates:
+        targets = {
+            (item.target_value, item.definition_snapshot["direction"]["code"])
+            for item in commitments
+            if item.indicator_id == measurement.indicator_id
+            and item.plan_revision.start_date <= measurement.period_end
+        }
+        if not targets and _operational_benefit_eligible(actor, subject, measurement.indicator_id):
+            eligible_ids.append(measurement.pk)
+        elif len(targets) == 1:
+            eligible_ids.append(measurement.pk)
+    if not eligible_ids:
+        return base.none()
+    return base.filter(pk__in=eligible_ids)
+
+
 def outcome_complete(subject):
-    required = m.PlanningIndicatorCommitment.objects.filter(
-        Q(goals__actions__needs__inventory_item=subject)
-        | Q(goals__contributing_actions__needs__inventory_item=subject),
-        plan_revision__state="APPROVED",
-    ).distinct()
+    required = demand_indicator_commitments(subject)
     latest = {}
     for evidence in subject.result_reviews.select_related("measurement").order_by("-created_at", "-pk"):
         latest.setdefault(evidence.measurement.indicator_id, evidence)

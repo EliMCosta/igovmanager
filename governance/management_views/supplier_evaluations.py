@@ -81,6 +81,55 @@ SUPPLIER_EVALUATION_DENIED = gettext_lazy(
 
 SUPPLIER_EVALUATION_REVIEW_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,)
 
+SUPPLIER_EVALUATION_STEPS = (
+    gettext_lazy("Draft and submit"),
+    gettext_lazy("Review and approve"),
+    gettext_lazy("Action plan"),
+)
+
+
+def _supplier_evaluation_next_action(
+    evaluation: SupplierEvaluation, workflow: dict, can_complete_action: bool
+) -> dict:
+    def _name(person):
+        return (person.get_full_name() or person.username) if person else ""
+
+    if evaluation.state in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
+        return {
+            "action": gettext("Complete and submit the supplier evaluation"),
+            "action_url": reverse("management:supplier-evaluation-edit", args=[evaluation.pk])
+            if workflow.get("can_edit")
+            else None,
+            "action_label": gettext("Edit evaluation") if workflow.get("can_edit") else "",
+            "responsible": _name(evaluation.evaluator),
+            "can_act": bool(workflow.get("can_edit")),
+            "step": 1,
+        }
+    if evaluation.state == EvaluationState.REVIEW:
+        can_decide = bool(workflow.get("can_decide"))
+        return {
+            "action": gettext("Review, approve or return the supplier evaluation"),
+            "responsible": _name(evaluation.reviewer),
+            "can_act": can_decide,
+            "step": 2,
+        }
+    if evaluation.action_pending:
+        detail_url = reverse("management:supplier-evaluation-detail", args=[evaluation.pk])
+        return {
+            "action": gettext("Execute and conclude the corrective action plan"),
+            "action_url": f"{detail_url}#action-completion" if can_complete_action else None,
+            "action_label": gettext("Conclude plan") if can_complete_action else "",
+            "responsible": _name(evaluation.action_responsible or evaluation.evaluator),
+            "deadline": evaluation.action_due,
+            "can_act": can_complete_action,
+            "step": 3,
+        }
+    return {
+        "action": gettext("Evaluation approved and completed"),
+        "responsible": "",
+        "step": 4,
+    }
+
 
 SUPPLIER_EVALUATION_SORT_FIELDS = {
     "supplier": "supplier__legal_name",
@@ -280,6 +329,8 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
             and scope_queryset(Contract.objects.filter(pk=evaluation.contract_id), request.user).exists(),
             "evidence": supplier_period_evidence(evaluation, request.user),
             "workflow": workflow,
+            "next_action": _supplier_evaluation_next_action(evaluation, workflow, can_complete_action),
+            "workflow_steps": SUPPLIER_EVALUATION_STEPS,
             "can_complete_action": can_complete_action,
             "action_form": SupplierActionCompletionForm(
                 responsible_queryset=reviewer_queryset(

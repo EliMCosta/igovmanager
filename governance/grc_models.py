@@ -35,7 +35,7 @@ class RiskManagementProgram(TimeStampedUUIDModel):
     )
     name = models.CharField(
         max_length=220,
-        default=gettext_lazy("Organizational IT risk management program"),
+        default=gettext_lazy("Sectoral IT risk matrix (RISCOS-TI)"),
         verbose_name=gettext_lazy("Name"),
     )
 
@@ -169,7 +169,17 @@ class RiskTreatmentAction(TimeStampedUUIDModel):
         "work.Task",
         on_delete=models.PROTECT,
         related_name="risk_treatment_action",
+        null=True,
+        blank=True,
         verbose_name=gettext_lazy("Task"),
+    )
+    finding_action = models.ForeignKey(
+        "compliance.FindingAction",
+        on_delete=models.PROTECT,
+        related_name="risk_treatment_links",
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Finding action"),
     )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Created by")
@@ -178,10 +188,51 @@ class RiskTreatmentAction(TimeStampedUUIDModel):
     class Meta:
         verbose_name = gettext_lazy("Risk treatment action")
         verbose_name_plural = gettext_lazy("Risk treatment actions")
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(task__isnull=False, finding_action__isnull=True)
+                    | models.Q(task__isnull=True, finding_action__isnull=False)
+                ),
+                name="risk_treatment_one_execution_source",
+            ),
+            models.UniqueConstraint(
+                fields=["risk", "finding_action"],
+                condition=models.Q(finding_action__isnull=False),
+                name="uniq_risk_treatment_finding_action",
+            ),
+        ]
 
     def __str__(self) -> str:
-        # The task's title already reads "Risk mitigation <risk code>: <action>", in the reader's language.
-        return str(self.task.display_title)
+        return str(self.display_title)
+
+    @property
+    def display_title(self):
+        return self.finding_action.title if self.finding_action_id else self.task.display_title
+
+    @property
+    def assignee(self):
+        return self.finding_action.owner if self.finding_action_id else self.task.assignee
+
+    @property
+    def due_date(self):
+        return self.finding_action.due_date if self.finding_action_id else self.task.due_date
+
+    @property
+    def status(self):
+        if not self.finding_action_id:
+            return self.task.status
+        return {"OPEN": "TODO", "COMPLETED": "DONE"}.get(
+            self.finding_action.status, self.finding_action.status
+        )
+
+    @property
+    def is_terminal(self):
+        return self.status in {"DONE", "CANCELLED"}
+
+    def get_status_display(self):
+        source = self.finding_action if self.finding_action_id else self.task
+        return source.get_status_display()
 
 
 class GRCReportProfile(TimeStampedUUIDModel):

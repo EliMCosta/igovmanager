@@ -51,15 +51,22 @@
     {% if treatment_decision_required %}<p class="ui-alert ui-alert-warning" id="treatment-change-warning">{% translate "Changes to the treatment or its actions require an external decision on the updated treatment before execution. If it has already been sent, submit it again. Planning approval does not renew that decision." %}</p>{% endif %}
     <form method="post"{% if treatment_decision_required %} aria-describedby="treatment-change-warning"{% endif %}>{% csrf_token %}<input type="hidden" name="action" value="task">{% include "management/_form_fields.html" with form=task_form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="add" label=_("Create action") %}</button></form>
   </details>
+  {% if shared_form %}
+  <details class="my-3" id="treatment-share-action"{% if shared_form.is_bound %} open{% endif %}>
+    <summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="link" label=_("Use an existing corrective action") %}</summary>
+    <p>{% translate "The finding keeps the responsible person, deadline and completion evidence. The same action counts towards this risk treatment." %}</p>
+    {% if treatment_decision_required %}<p class="ui-alert ui-alert-warning">{% translate "Changes to the treatment or its actions require an external decision on the updated treatment before execution. If it has already been sent, submit it again. Planning approval does not renew that decision." %}</p>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="share">{% include "management/_form_fields.html" with form=shared_form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="link" label=_("Link corrective action") %}</button></form>
+  </details>
+  {% endif %}
   {% endif %}
   {% for item in actions %}
-  <p>
-    {% if item.task_id in viewable_task_ids %}{% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' item.task_id %}{% endscope_link %}">{{ item.task.display_title }}</a>{% endmodule_link %}{% else %}{{ item.task.display_title }}{% endif %} · {{ item.task.assignee|person_label }} · {{ item.task.due_date|date:"SHORT_DATE_FORMAT" }} · {{ item.task.get_status_display }}</p>
-  {% if can_edit and not item.task.is_terminal %}
+  {% include "grc/_treatment_action.html" %}
+  {% if can_edit and risk.status != 'CLOSED' and not item.is_terminal %}
   <details>
-    <summary>{% translate "Cancel action" %}</summary>
+    <summary>{% if item.finding_action_id %}{% translate "Remove from treatment" %}{% else %}{% translate "Cancel action" %}{% endif %}</summary>
     {% if treatment_decision_required %}<p class="ui-hint">{% translate "When an external decision is required, cancelling this action requires a new decision on the updated treatment before execution." %}</p>{% endif %}
-    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="cancel-task"><input type="hidden" name="item" value="{{ item.pk }}"><label class="ui-label" for="cancel-reason-{{ item.pk }}">{% translate "Reason for cancellation" %}</label><input class="ui-input" id="cancel-reason-{{ item.pk }}" name="reason" required><button class="ui-button">{% include "_action_icon.html" with name="delete" label=_("Cancel action") %}</button></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="cancel-task"><input type="hidden" name="item" value="{{ item.pk }}"><label class="ui-label" for="cancel-reason-{{ item.pk }}">{% if item.finding_action_id %}{% translate "Reason for removing the link" %}{% else %}{% translate "Reason for cancellation" %}{% endif %}</label><input class="ui-input" id="cancel-reason-{{ item.pk }}" name="reason" required><button class="ui-button">{% if item.finding_action_id %}{% include "_action_icon.html" with name="clear" label=_("Remove from treatment") %}{% else %}{% include "_action_icon.html" with name="delete" label=_("Cancel action") %}{% endif %}</button></form>
   </details>
   {% endif %}
   {% empty %}{% include "management/_empty_state.html" with icon="queue" title=_("No registered action.") variant="compact" %}{% endfor %}</section>

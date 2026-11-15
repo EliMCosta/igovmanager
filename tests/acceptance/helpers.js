@@ -173,6 +173,15 @@ function localDate(days = 0) {
   );
 }
 
+function dateTimeInForm(ms, timeZone = "America/Sao_Paulo") {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone,
+    dateStyle: "short",
+    timeStyle: "medium",
+    hourCycle: "h23",
+  }).format(ms).replace(" ", "T");
+}
+
 module.exports = {
   submitAndWait,
   apiList,
@@ -180,6 +189,7 @@ module.exports = {
   loadActionUI,
   PASSWORD,
   csrfToken,
+  dateTimeInForm,
   DEFAULT_SCOPE,
   endsWith,
   expectManagementHome,

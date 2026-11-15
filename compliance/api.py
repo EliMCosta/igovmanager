@@ -697,6 +697,13 @@ class CampaignViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
         if not can_manage_program(request.user, program, action="create"):
             raise PermissionDenied
         try:
+            assignments = serializer.validated_data.get("control_assignments") or []
+            control_executors = {
+                row["control"].pk: row["executor"] for row in assignments if row.get("executor") is not None
+            }
+            control_reviewers = {
+                row["control"].pk: row["reviewer"] for row in assignments if row.get("reviewer") is not None
+            }
             campaign = start_campaign(
                 program=program,
                 name=serializer.validated_data["name"],
@@ -705,6 +712,9 @@ class CampaignViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
                 actor=request.user,
                 controls=serializer.validated_data.get("controls"),
                 reviewer=serializer.validated_data.get("reviewer"),
+                control_executors=control_executors or None,
+                control_reviewers=control_reviewers or None,
+                finding=serializer.validated_data.get("finding"),
             )
         except DjangoValidationError as exc:
             _translate_validation(exc)
@@ -747,10 +757,17 @@ class AssessmentViewSet(
         return Response({"report": str(report.pk)}, status=201)
 
     def get_queryset(self):
-        return scoped_assessments(self.request.user).prefetch_related("test_runs")
+        return (
+            scoped_assessments(self.request.user)
+            .select_related("finding_retest")
+            .prefetch_related("test_runs")
+        )
 
     @transaction.atomic
     def perform_update(self, serializer):
+        from work.project_services import lock_graph
+
+        lock_graph()
         assessment = (
             ControlAssessment.objects.select_for_update(of=("self", "campaign"))
             .select_related("campaign")
@@ -766,7 +783,10 @@ class AssessmentViewSet(
         }:
             raise PermissionDenied
         serializer.instance = assessment
-        serializer.save(state=AssessmentState.IN_PROGRESS)
+        try:
+            serializer.save(state=AssessmentState.IN_PROGRESS)
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
 
     @extend_schema(request=AssessmentTestSerializer, responses={201: TestExecutionSerializer})
     @action(detail=True, methods=["post"], url_path="add-test")

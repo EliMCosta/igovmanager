@@ -13,6 +13,7 @@ const { chromium, expect } = require('@playwright/test');
     const session = async value => context.addCookies([{ name: 'sessionid', value, url: setup.baseURL }]);
     await session(setup.ownerSession);
     await page.goto(setup.programURL);
+    await page.getByText('Close program', { exact: true }).click();
     await page.getByText('Archive program', { exact: true }).click();
     await expect(page.getByRole('button', { name: 'Confirm archive', exact: true })).toBeVisible();
     await expect(page.locator('body')).toContainText('Campaigns: 1');

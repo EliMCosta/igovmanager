@@ -169,7 +169,10 @@ class AuthorizationSerializer(serializers.ModelSerializer):
 class AuthorizationDecisionSerializer(serializers.Serializer):
     approve = serializers.BooleanField()
     reference = serializers.CharField()
-    evidence_url = serializers.URLField()
+    evidence_url = serializers.URLField(required=False, allow_blank=True, default="")
+    decided_on = serializers.DateField(required=False, allow_null=True, default=None)
+    opinion = serializers.CharField(required=False, allow_blank=True, default="")
+    evidence = serializers.FileField(required=False, allow_null=True, default=None)
 
 
 class PlanningActionAccessMixin:

@@ -21,7 +21,7 @@
 </section>
 <section class="panel mb-4">
   <h2>{% translate "Capability and process hierarchy" %}</h2>
-  <div class="ui-table-scroll" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Hierarchy' %}">
+  <div class="ui-table-scroll operational-table" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Hierarchy' %}">
     <table class="ui-table">
       <thead>
         <tr>
@@ -33,11 +33,11 @@
       <tbody>
         {% for element in elements %}
         <tr>
-          <td>
+          <td data-label="{% translate 'Element' %}">
             <a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' element.pk %}{% endscope_link %}">{{ element }}</a>
           </td>
-          <td>{{ element.get_kind_display }}</td>
-          <td>{{ element.visible_parent|default:'—' }}</td>
+          <td data-label="{% translate 'Domain' %}">{{ element.get_kind_display }}</td>
+          <td data-label="{% translate 'Parent' %}">{{ element.visible_parent|default:'—' }}</td>
         </tr>
         {% empty %}
         <tr>
@@ -50,7 +50,9 @@
 </section>
 <section class="panel mb-4">
   <h2>{% translate "Capability–process–application coverage" %}</h2>
-  <div class="ui-table-scroll" tabindex="0" role="region" aria-label="{% translate 'Coverage matrix' %}">
+  <details class="mt-2"{% if coverage %} open{% endif %}>
+    <summary>{% translate "Show matrix" %} ({{ coverage|length }})</summary>
+  <div class="ui-table-scroll operational-table mt-2" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Coverage matrix' %}">
     <table class="ui-table">
       <thead>
         <tr>
@@ -62,9 +64,9 @@
       <tbody>
         {% for row in coverage %}
         <tr>
-          <td>{{ row.capability }}</td>
-          <td>{{ row.process }}</td>
-          <td>
+          <td data-label="{% translate 'Capability' %}">{{ row.capability }}</td>
+          <td data-label="{% translate 'Process' %}">{{ row.process }}</td>
+          <td data-label="{% translate 'Supporting resources' %}">
             {% for resource in row.resources %}
             <p>{{ resource }}</p>
             {% empty %}{% translate "No verified coverage in the visible scope." %}{% endfor %}
@@ -78,10 +80,13 @@
       </tbody>
     </table>
   </div>
+  </details>
 </section>
 <section class="panel mb-4">
   <h2>{% translate "Public service–process–application coverage" %}</h2>
-  <div class="ui-table-scroll" tabindex="0" role="region" aria-label="{% translate 'Public service coverage matrix' %}">
+  <details class="mt-2">
+    <summary>{% translate "Show matrix" %} ({{ public_services|length }})</summary>
+  <div class="ui-table-scroll operational-table mt-2" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Public service coverage matrix' %}">
     <table class="ui-table">
       <thead>
         <tr>
@@ -93,11 +98,11 @@
       <tbody>
         {% for row in public_services %}
         <tr>
-          <td>
+          <td data-label="{% translate 'Public service' %}">
             {% if row.capability.authoritative_source %}<a href="{% scope_link %}{{ row.capability.authoritative_source }}{% endscope_link %}" rel="noopener">{{ row.capability }}</a>{% else %}{{ row.capability }}{% endif %}
           </td>
-          <td>{{ row.process }}</td>
-          <td>
+          <td data-label="{% translate 'Process' %}">{{ row.process }}</td>
+          <td data-label="{% translate 'Supporting resources' %}">
             {% for resource in row.resources %}
             <p>{{ resource }}</p>
             {% empty %}{% translate "No verified coverage in the visible scope." %}{% endfor %}
@@ -111,10 +116,13 @@
       </tbody>
     </table>
   </div>
+  </details>
 </section>
 <section class="panel mb-4">
   <h2>{% translate "Applications and data" %}</h2>
-  <div class="ui-table-scroll" tabindex="0" role="region" aria-label="{% translate 'Data matrix' %}">
+  <details class="mt-2">
+    <summary>{% translate "Show matrix" %} ({{ data_flows|length }})</summary>
+  <div class="ui-table-scroll operational-table mt-2" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Data matrix' %}">
     <table class="ui-table">
       <thead>
         <tr>
@@ -126,9 +134,9 @@
       <tbody>
         {% for relation in data_flows %}
         <tr>
-          <td>{{ relation.source }}</td>
-          <td>{{ relation.get_kind_display }}</td>
-          <td>{{ relation.target }}</td>
+          <td data-label="{% translate 'Source' %}">{{ relation.source }}</td>
+          <td data-label="{% translate 'Relationship' %}">{{ relation.get_kind_display }}</td>
+          <td data-label="{% translate 'Data' %}">{{ relation.target }}</td>
         </tr>
         {% empty %}
         <tr>
@@ -138,6 +146,7 @@
       </tbody>
     </table>
   </div>
+  </details>
 </section>
 <section class="panel mb-4">
   <h2>{% translate "Potential overlapping solutions" %}</h2>
@@ -152,7 +161,9 @@
 </section>
 <section class="panel">
   <h2>{% translate "Capabilities, processes, applications and data" %}</h2>
-  <div class="ui-table-scroll" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Relationships' %}">
+  <details class="mt-2">
+    <summary>{% translate "Show matrix" %} ({{ relations|length }})</summary>
+  <div class="ui-table-scroll operational-table mt-2" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Relationships' %}">
     <table class="ui-table">
       <thead>
         <tr>
@@ -166,13 +177,13 @@
       <tbody>
         {% for relation in relations %}
         <tr>
-          <td>{{ relation.source }}</td>
-          <td>
+          <td data-label="{% translate 'Source' %}">{{ relation.source }}</td>
+          <td data-label="{% translate 'Relationship' %}">
             <a href="{% scope_link %}{% url 'management:architecture-detail' 'relations' relation.pk %}{% endscope_link %}">{{ relation.get_kind_display }}</a>
           </td>
-          <td>{{ relation.target }}</td>
-          <td class="detail-prose">{{ relation.rationale }}</td>
-          <td>{{ relation.get_state_display }}</td>
+          <td data-label="{% translate 'Destination' %}">{{ relation.target }}</td>
+          <td class="detail-prose" data-label="{% translate 'Evidence' %}">{{ relation.rationale }}</td>
+          <td data-label="{% translate 'Status' %}">{{ relation.get_state_display }}</td>
         </tr>
         {% empty %}
         <tr>
@@ -182,6 +193,7 @@
       </tbody>
     </table>
   </div>
+  </details>
 </section>
 {% endblock %}
 {% block scripts %}<script src="{% static 'vendor/cytoscape.min.js' %}"></script><script src="{% static 'js/topology.js' %}"></script>{% endblock %}

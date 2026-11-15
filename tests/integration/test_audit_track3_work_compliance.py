@@ -434,8 +434,10 @@ def test_w03_cross_release_scf_continuity_by_control_code(catalog_factory, user_
         due_date=timezone.localdate() + timedelta(days=5),
         actor=manager,
         reviewer=reviewer,
+        finding=finding,
     )
     assessment_v2 = campaign_v2.assessments.get()
+    tested_at = timezone.now()
 
     reusable = list(reusable_evidence(assessment_v2))
     assert artifact_v1 in reusable
@@ -456,6 +458,13 @@ def test_w03_cross_release_scf_continuity_by_control_code(catalog_factory, user_
     )
     artifact_v2.full_clean()
     artifact_v2.save()
+    retest = assessment_v2.finding_retest
+    retest.corrected_at = finding.created_at
+    retest.tested_at = tested_at
+    retest.result = "PASS"
+    retest.notes = "Retested the reported deficiency using the new baseline."
+    retest.evidence = artifact_v2
+    retest.save()
 
     run_v2 = assessment_v2.test_runs.get()
     run_v2.result = "PASS"
@@ -958,9 +967,7 @@ def test_w08_approve_assessment_clears_ineligible_finding_owner(catalog_factory,
     finding.full_clean()
 
 
-def test_w09_archived_compliance_program_blocks_discussion_and_followers(
-    catalog_factory, user_factory, unit
-):
+def test_w09_archived_compliance_program_blocks_discussion_and_followers(catalog_factory, user_factory, unit):
     release, control, _ = catalog_factory()
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
@@ -977,9 +984,7 @@ def test_w09_archived_compliance_program_blocks_discussion_and_followers(
     assert program.is_archived is True
     assert can_comment(manager, DiscussedRecord.FINDING, finding) is False
     with pytest.raises(PermissionDenied):
-        add_record_comment(
-            actor=manager, kind=DiscussedRecord.FINDING, record=finding, body="Late comment"
-        )
+        add_record_comment(actor=manager, kind=DiscussedRecord.FINDING, record=finding, body="Late comment")
     with pytest.raises(PermissionDenied):
         follow_record(actor=manager, kind=DiscussedRecord.FINDING, record=finding, enabled=False)
     with pytest.raises(PermissionDenied):
@@ -1200,9 +1205,8 @@ def test_w13_program_manager_detail_ids_and_query_optimizations(
         due_date=today + timedelta(days=5),
         actor=comp_manager,
     )
-    loaded = (
-        ControlAssessment.objects.prefetch_related(Prefetch("test_runs"))
-        .get(pk=campaign.assessments.get().pk)
+    loaded = ControlAssessment.objects.prefetch_related(Prefetch("test_runs")).get(
+        pk=campaign.assessments.get().pk
     )
     runs = list(loaded.test_runs.all())
     assert len(runs) == 3

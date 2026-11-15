@@ -322,3 +322,29 @@ def test_search_finds_change_assessments_by_external_reference(client, unit, oth
     urls = {row["url"] for row in results}
     assert reverse("management:change-detail", args=[mine.pk]) in urls
     assert reverse("management:change-detail", args=[foreign.pk]) not in urls
+
+
+def test_search_returns_visible_planning_demands_only(client, unit, other_unit, user_factory):
+    from core.access_control import granular_codes_for_capability
+    from core.models import AccessRole, Capability, CapabilityCode, RoleAssignment
+    from tests.support.planning_value import demand
+
+    role, _ = AccessRole.objects.get_or_create(
+        code="PLANNING_DEMAND_SEARCH_TEST", name="Planning demand reader"
+    )
+    role.capabilities.set(
+        Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.PLANNING_MANAGE))
+    )
+    planner = user_factory(role=Role.VIEWER, unit=unit)
+    RoleAssignment.objects.create(user=planner, role=role, unit=unit)
+    other_planner = user_factory(role=Role.VIEWER, unit=other_unit)
+    RoleAssignment.objects.create(user=other_planner, role=role, unit=other_unit)
+
+    visible = demand(planner, unit, title="DemandAlpha Portal")
+    hidden = demand(other_planner, other_unit, title="DemandAlpha Restricted", visibility="RESTRICTED")
+
+    client.force_login(planner)
+    results = client.get(reverse("management:global-search"), {"q": "DemandAlpha"}).json()["results"]
+    urls = {row["url"] for row in results}
+    assert reverse("management:planning-value-detail", args=["needs", visible.pk]) in urls
+    assert reverse("management:planning-value-detail", args=["needs", hidden.pk]) not in urls

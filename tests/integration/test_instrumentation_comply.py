@@ -15,6 +15,7 @@ from tests.support import compliance as compliance_cases
 from tests.support import institutional_grc
 from tests.support.compliance import _passive_pdf_bytes
 from tests.support.compliance_campaigns import running_campaign
+from tests.support.risk_governance import create_risk
 
 catalog_factory = compliance_cases.catalog_factory
 grc_case = institutional_grc.grc_case
@@ -59,6 +60,7 @@ def test_baseline_procedure_assessment_and_disposition_are_observed(catalog_fact
     assessment.result, assessment.actual_maturity, assessment.justification = "NONCONFORMING", 0, "Gap"
     assessment.save()
     assessment.test_runs.update(result="PASS")
+    assessment.risks.add(create_risk(unit, manager))
     submit_assessment(assessment, manager)
     return_assessment(assessment, reviewer, "Explain the gap")
     submit_assessment(assessment, manager)
@@ -80,8 +82,10 @@ def test_baseline_procedure_assessment_and_disposition_are_observed(catalog_fact
     assert (disposition.state, disposition.outcome, disposition.path) == ("COMPLETED", "KEEP", "apply")
     assert _visits(disposition) == [("decide", None)]
     assert list(
-        OperationalEvent.objects.filter(process_key="finding-response").values_list("task_key", "unit_id")
-    ) == [("finding-response-record-raise", unit.pk)]
+        OperationalEvent.objects.filter(process_key="finding-response")
+        .order_by("task_key")
+        .values_list("task_key", "unit_id")
+    ) == [("finding-response-record-1", unit.pk), ("finding-response-record-raise", unit.pk)]
 
     assert _reconciled()
 

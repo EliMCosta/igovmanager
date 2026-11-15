@@ -36,6 +36,7 @@ from .permissions import (
 from .project_serializers import SchedulePreviewResponseSerializer, TaskTransitionSerializer
 from .serializers import (
     AssignmentInputSerializer,
+    CancelProjectInputSerializer,
     ChecklistInputSerializer,
     ChecklistMoveInputSerializer,
     ChecklistNotApplicableInputSerializer,
@@ -50,6 +51,8 @@ from .serializers import (
     TaskPoolPolicySerializer,
     TaskSerializer,
     TaskTemplateSerializer,
+    TaskTimeEntryInputSerializer,
+    TaskTimeEntrySerializer,
 )
 from .services import (
     TaskClaimConflict,
@@ -64,6 +67,7 @@ from .services import (
     create_task,
     edit_checklist_item,
     follow_task,
+    log_time,
     may_edit_task,
     move_checklist_item,
     remove_attachment,
@@ -176,6 +180,7 @@ class ProjectViewSet(
             project=project,
             user=serializer.validated_data["user"],
             unit=serializer.validated_data.get("unit"),
+            allocation_percent=serializer.validated_data.get("allocation_percent", 100),
         )
         return Response(ProjectMemberSerializer(member).data, status=status.HTTP_201_CREATED)
 
@@ -192,15 +197,21 @@ class ProjectViewSet(
         _run(remove_project_member, actor=request.user, member=member)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-    def _transition(self, request, target):
-        payload = ReasonInputSerializer(data=request.data)
+    def _transition(self, request, target, serializer_class=ReasonInputSerializer):
+        payload = serializer_class(data=request.data)
         payload.is_valid(raise_exception=True)
+        extra = (
+            {"cancel_open_tasks": payload.validated_data["cancel_open_tasks"]}
+            if "cancel_open_tasks" in payload.validated_data
+            else {}
+        )
         project = _run(
             transition_project,
             actor=request.user,
             project=self.get_object(),
             target_status=target,
             justification=payload.validated_data.get("justification", ""),
+            **extra,
         )
         return Response(self.get_serializer(project).data)
 
@@ -216,9 +227,10 @@ class ProjectViewSet(
     def complete(self, request, pk=None):
         return self._transition(request, "COMPLETED")
 
+    @extend_schema(request=CancelProjectInputSerializer)
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
-        return self._transition(request, "CANCELLED")
+        return self._transition(request, "CANCELLED", serializer_class=CancelProjectInputSerializer)
 
 
 class TaskViewSet(viewsets.ModelViewSet):
@@ -551,6 +563,35 @@ class TaskViewSet(viewsets.ModelViewSet):
             return Response(status=status.HTTP_404_NOT_FOUND)
         _run(remove_attachment, actor=request.user, attachment=attachment)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(
+        methods=["GET"],
+        responses={200: TaskTimeEntrySerializer(many=True)},
+    )
+    @extend_schema(
+        methods=["POST"],
+        request=TaskTimeEntryInputSerializer,
+        responses={201: TaskTimeEntrySerializer},
+    )
+    @action(detail=True, methods=["get", "post"], url_path="time-entries")
+    def time_entries(self, request, pk=None):
+        task = self.get_object()
+        if request.method == "GET":
+            entries = task.time_entries.select_related("user").order_by("-spent_on", "-created_at")
+            page = self.paginate_queryset(entries)
+            data = TaskTimeEntrySerializer(page if page is not None else entries, many=True).data
+            return self.get_paginated_response(data) if page is not None else Response(data)
+        payload = TaskTimeEntryInputSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        entry = _run(
+            log_time,
+            actor=request.user,
+            task=task,
+            spent_on=payload.validated_data["spent_on"],
+            hours=payload.validated_data["hours"],
+            note=payload.validated_data.get("note", ""),
+        )
+        return Response(TaskTimeEntrySerializer(entry).data, status=status.HTTP_201_CREATED)
 
 
 class TaskPoolPolicyViewSet(viewsets.ModelViewSet):

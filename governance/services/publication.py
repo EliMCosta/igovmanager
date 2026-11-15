@@ -212,7 +212,10 @@ def publication_unit_id(publication: Publication) -> str:
     return publication_unit_ids([publication]).get(publication.pk, "")
 
 
-def scoped_publications(user):
+NOT_LOADED = object()
+
+
+def scoped_publications(user, *, scope=NOT_LOADED):
     if not any(
         has_action_capability(user, capability, "read") for capability in PUBLICATION_READ_CAPABILITIES
     ):
@@ -223,7 +226,8 @@ def scoped_publications(user):
         unit_ids = set()
         for capability in PUBLICATION_READ_CAPABILITIES:
             unit_ids.update(permitted_unit_ids(user, capability=capability))
-    return publications_for_units(user, unit_ids, active_unit_scope(user))
+    resolved_scope = active_unit_scope(user) if scope is NOT_LOADED else scope
+    return publications_for_units(user, unit_ids, resolved_scope)
 
 
 def publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
@@ -238,8 +242,6 @@ def publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
         remember_collection(authorized, parts, "publication")
     return _publications_for_units(user, unit_ids, scope, planning_cycles=planning_cycles)
 
-
-NOT_LOADED = object()
 
 # Editorial and audit grants cover domain drafts; page management covers page drafts only.
 PUBLICATION_DRAFT_ACTIONS = (
@@ -368,10 +370,7 @@ def _publication_resources(unit_ids, scope) -> Q:
             Q(unit_id__in=unit_ids)
             | (
                 Q(unit__isnull=True)
-                & (
-                    Q(cycle__scope=PlanningScope.INSTITUTIONAL)
-                    | Q(cycle__covered_units__in=unit_ids)
-                )
+                & (Q(cycle__scope=PlanningScope.INSTITUTIONAL) | Q(cycle__covered_units__in=unit_ids))
             )
         ).distinct()
     if scope is not None:
@@ -397,6 +396,15 @@ def _publication_resources(unit_ids, scope) -> Q:
             resources |= Q(resource_type=PublicationResource.SUPPLIER, resource_id__in=suppliers.values("pk"))
             resources |= Q(resource_type=PublicationResource.PAGE)
     return resources
+
+
+def _public_tax_id(tax_id: str, tax_country: str) -> str:
+    raw = tax_id or ""
+    if (tax_country or "BR").strip().upper() == "BR" and not any(ch.isalpha() for ch in raw):
+        digits = "".join(ch for ch in raw if ch.isdigit())
+        if len(digits) == 11:
+            return f"***.{digits[3:6]}.{digits[6:9]}-**"
+    return tax_id
 
 
 def resource_payload(
@@ -592,7 +600,7 @@ def resource_payload(
             {
                 "legal_name": resource.legal_name,
                 "trade_name": resource.trade_name,
-                "cnpj": resource.tax_id,
+                "cnpj": _public_tax_id(resource.tax_id, resource.tax_country),
                 "tax_country": resource.tax_country,
                 "status": resource.status,
             },
@@ -608,7 +616,7 @@ def resource_payload(
                 "number": resource.display_number,
                 "object": resource.object,
                 "supplier": resource.supplier.legal_name,
-                "supplier_cnpj": resource.supplier.tax_id,
+                "supplier_cnpj": _public_tax_id(resource.supplier.tax_id, resource.supplier.tax_country),
                 "supplier_tax_country": resource.supplier.tax_country,
                 "start_date": _json_value(
                     resource.instruments.filter(start_date__isnull=False)

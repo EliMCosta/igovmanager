@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
@@ -24,6 +25,7 @@ from .ppm_services import (
     remove_relation,
     resolve,
     save_group,
+    transition_group,
     visible,
 )
 
@@ -131,6 +133,11 @@ class RelationSerializer(serializers.Serializer):
 
 class RecordIDSerializer(serializers.Serializer):
     id = serializers.UUIDField()
+
+
+class GroupTransitionSerializer(serializers.Serializer):
+    target_status = serializers.ChoiceField(choices=["ACTIVE", "PAUSED", "COMPLETED", "CANCELLED"])
+    justification = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 class ManagementFilterSerializer(serializers.Serializer):
@@ -315,6 +322,24 @@ class GroupViewSet(
             raise ValidationError(gettext("Association doesn't belong to the record."))
         run(dissociate, actor=request.user, membership=link)
         return Response(status=204)
+
+    @extend_schema(request=GroupTransitionSerializer)
+    @action(detail=True, methods=["post"])
+    def transition(self, request, pk=None):
+        from .project_services import lock_graph
+
+        serializer = GroupTransitionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        group_obj = self.get_object()
+        with transaction.atomic():
+            lock_graph()
+            group = run(
+                transition_group,
+                actor=request.user,
+                group=group_obj,
+                **serializer.validated_data,
+            )
+        return Response(self.get_serializer(group).data)
 
 
 class ProgramViewSet(ManagementRelationsMixin, GroupViewSet):

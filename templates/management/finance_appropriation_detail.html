@@ -51,11 +51,11 @@
       <tbody>
         {% for movement, effect, evidence in movements %}
         <tr id="movement-{{ movement.pk }}" tabindex="-1">
-          <td>{{ movement.occurred_on|date:"SHORT_DATE_FORMAT" }}</td>
-          <td>{{ movement.get_kind_display }}{% if movement.target_id == appropriation.pk %} ← {{ movement.appropriation.code|record_code }}{% elif movement.target %} → {{ movement.target.code|record_code }}{% endif %}
+          <td data-label="{% translate "Date" %}">{{ movement.occurred_on|date:"SHORT_DATE_FORMAT" }}</td>
+          <td data-label="{% translate "Type" %}">{{ movement.get_kind_display }}{% if movement.target_id == appropriation.pk %} ← {{ movement.appropriation.code|record_code }}{% elif movement.target %} → {{ movement.target.code|record_code }}{% endif %}
           </td>
           <td data-label="{% translate "Reference" %}">{% if evidence %}<a href="{{ evidence }}" rel="noopener">{% translate "Supporting document" %}</a>{% else %}{{ movement.reference|record_code }}{% endif %}</td>
-          <td>{{ movement.reason|truncatewords:20 }}</td>
+          <td data-label="{% translate "Reason" %}">{{ movement.reason|truncatewords:20 }}</td>
           <td class="text-end" data-label="{% translate 'Effect' %}">{{ effect|money }}</td>
         </tr>
         {% empty %}
@@ -69,7 +69,7 @@
 </section>
 <section class="panel mb-4">
   <h2>{% translate "Plan budget items funded" %}</h2>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table">
       <thead>
         <tr>
@@ -84,16 +84,16 @@
       <tbody>
         {% for item in budget_items %}
         <tr>
-          <td>{% if item.plan_url %}<a href="{% scope_link %}{{ item.plan_url }}{% endscope_link %}">{{ item.plan_revision.plan }}</a>{% else %}{{ item.plan_revision.plan }}{% endif %}</td>
-          <td>
+          <td data-label="{% translate "Plan" %}">{% if item.plan_url %}<a href="{% scope_link %}{{ item.plan_url }}{% endscope_link %}">{{ item.plan_revision.plan }}</a>{% else %}{{ item.plan_revision.plan }}{% endif %}</td>
+          <td data-label="{% translate "Action" %}">
             {% if item.action_visible %}{{ item.action.code|record_code }} · {{ item.action.title }}{% elif item.action_id %}{% translate "Restricted" %}{% else %}—{% endif %}
           </td>
-          <td>
+          <td data-label="{% translate "Category" %}">
             <a href="{% scope_link %}{% url 'management:finance-entry-list' %}?item={{ item.pk }}{% endscope_link %}">{{ item.category }}</a>
           </td>
-          <td class="text-end">{{ item.planned_amount|money }}</td>
-          <td class="text-end">{{ item.totals.committed|money }}</td>
-          <td class="text-end">{{ item.totals.paid|money }}</td>
+          <td data-label="{% translate "Planned" context "planned value" %}" class="text-end">{{ item.planned_amount|money }}</td>
+          <td data-label="{% translate "Committed" %}" class="text-end">{{ item.totals.committed|money }}</td>
+          <td data-label="{% translate "Paid" %}" class="text-end">{{ item.totals.paid|money }}</td>
         </tr>
         {% empty %}
         <tr>
@@ -106,7 +106,7 @@
 </section>
 <section class="panel mb-4">
   <h2>{% translate "Financial entries" %}</h2>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table">
       <thead>
         <tr>
@@ -120,13 +120,13 @@
       <tbody>
         {% for entry in entries %}
         <tr>
-          <td>{{ entry.occurred_on|date:"SHORT_DATE_FORMAT" }}</td>
-          <td>{{ entry.get_entry_type_display }}</td>
-          <td>{{ entry.reference|record_code }}{% include "management/_entry_reversal.html" %}</td>
-          <td>
+          <td data-label="{% translate "Date" %}">{{ entry.occurred_on|date:"SHORT_DATE_FORMAT" }}</td>
+          <td data-label="{% translate "Type" %}">{{ entry.get_entry_type_display }}</td>
+          <td data-label="{% translate "Reference" %}">{{ entry.reference|record_code }}{% include "management/_entry_reversal.html" %}</td>
+          <td data-label="{% translate "Contract or supplier" %}">
             {% if entry.contract %}{{ entry.contract.display_number|record_code }} · {{ entry.contract.supplier.legal_name }}{% else %}{{ entry.supplier.legal_name }} · {{ entry.description }}{% endif %}
           </td>
-          <td class="text-end">{{ entry|entry_amount }}</td>
+          <td data-label="{% translate "Amount" %}" class="text-end">{{ entry|entry_amount }}</td>
         </tr>
         {% empty %}
         <tr>
@@ -139,7 +139,7 @@
 </section>
 <section class="panel">
   <h2>{% translate "Expected expenses without a contract" %}</h2>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table">
       <thead>
         <tr>
@@ -152,12 +152,12 @@
       <tbody>
         {% for forecast in forecasts %}
         <tr>
-          <td>{{ forecast.period|date:"m/Y" }}</td>
-          <td>{{ forecast.supplier.legal_name }}</td>
-          <td>
+          <td data-label="{% translate "Month" %}">{{ forecast.period|date:"m/Y" }}</td>
+          <td data-label="{% translate "Supplier" %}">{{ forecast.supplier.legal_name }}</td>
+          <td data-label="{% translate "Description" %}">
             {% if can_edit %}{% module_link "management:finance-forecast-edit" %}<a href="{% scope_link %}{% url 'management:finance-forecast-edit' forecast.pk %}?next={{ request.path|urlencode }}{% endscope_link %}">{{ forecast.description }}</a>{% endmodule_link %}{% else %}{{ forecast.description }}{% endif %}
           </td>
-          <td class="text-end">{{ forecast.amount|money }}</td>
+          <td data-label="{% translate "Expected amount" %}" class="text-end">{{ forecast.amount|money }}</td>
         </tr>
         {% empty %}
         <tr>

@@ -1,6 +1,6 @@
 {% load i18n %}
 <p class="text-sm text-muted">{% translate "Automatic participation from the portfolio. Consultation follows existing access permissions." %}</p>
-<div data-scroll-region class="ui-table-scroll">
+<div data-scroll-region class="ui-table-scroll operational-table">
   <table class="ui-table align-middle">
     <thead>
       <tr>
@@ -15,16 +15,16 @@
     <tbody>
 {% for row in team_members %}
 <tr>
-  <td>{{ row.user.get_full_name|default:row.user.username }}{% if row.user.pk == project.manager_id %} <span class="ui-badge ui-tone-primary">{{ project.get_manager_role_display }}</span>{% endif %}{% if row.portfolio_owner %} <span class="ui-badge ui-tone-secondary">{% translate "Portfolio owner" %}</span>{% endif %}
+  <td data-label="{% translate 'Person' %}">{{ row.user.get_full_name|default:row.user.username }}{% if row.user.pk == project.manager_id %} <span class="ui-badge ui-tone-primary">{{ project.get_manager_role_display }}</span>{% endif %}{% if row.portfolio_owner %} <span class="ui-badge ui-tone-secondary">{% translate "Portfolio owner" %}</span>{% endif %}
   </td>
-  <td>
+  <td data-label="{% translate 'Unit represented' %}">
     {% if row.membership %}{% record_coverage row.membership %}{% else %}—{% endif %}
   </td>
-  <td>
+  <td data-label="{% translate 'Allocation (%)' %}">
     {% if row.membership %}{{ row.membership.allocation_percent }}%{% else %}100%{% endif %}
   </td>
   {% if can_assign_members %}
-  <td>
+  <td class="ui-cell-actions" data-label="{% translate 'Actions' %}">
     {% if row.membership and row.user.pk != project.manager_id %}{% module_link "management:project-member-remove" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-member-remove' project.pk row.membership.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" type="submit" data-confirm="{% translate "Remove this person from the project team?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endmodule_link %}{% endif %}
   </td>
   {% endif %}

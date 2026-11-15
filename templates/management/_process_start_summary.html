@@ -13,7 +13,7 @@
     {% for option in bpms.start_options %}
     <div>
       {% if option.required_fields %}<p>{% translate "Required at start" %} · {{ option.required_fields|join:", " }}</p>{% endif %}
-      {% module_link "management:process-instance-start" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:process-instance-start' process.pk %}?element={{ option.id|urlencode }}{% if bpms.test_only %}&amp;test=1{% endif %}{% endscope_link %}">{% action_icon "play" %}<span data-action-label>{% if bpms.test_only %}{% translate "Start test instance" %}{% else %}{% translate "Start instance" %}{% endif %}{% if bpms.start_options|length > 1 %} · {{ option.label }}{% endif %}</span></a>{% endmodule_link %}
+      {% module_link "management:process-instance-start" hide %}<a class="ui-button {% if forloop.first %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{% url 'management:process-instance-start' process.pk %}?element={{ option.id|urlencode }}{% if bpms.test_only %}&amp;test=1{% endif %}{% endscope_link %}">{% action_icon "play" %}<span data-action-label>{% if bpms.test_only %}{% translate "Start test instance" %}{% else %}{% translate "Start instance" %}{% endif %}{% if bpms.start_options|length > 1 %} · {{ option.label }}{% endif %}</span></a>{% endmodule_link %}
     </div>
     {% endfor %}
   </div>

@@ -29,7 +29,7 @@
           </td>
           <td data-label="{% translate "Actions" %}">{% blocktranslate with value0=item.actions_done value1=item.actions_total %}{{ value0 }} of {{ value1 }} done{% endblocktranslate %}{% include "compliance/_finding_verification.html" with state=item.verification %}
           </td>
-          <td data-label="{% translate "Risk recording" %}">{{ item.risk_link_label }}{% if item.followup.pending %}<small class="block">{% translate "Follow-up pending" %}</small>{% else %}<small class="block">{% translate "Follow-up complete" %}</small>{% endif %}</td>
+          <td data-label="{% translate "Risk recording" %}">{{ item.risk_link_label }}{% with summary=item.followup|followup_summary %}{% if summary.next %}<small class="block">{% translate "Pending:" %} {% term summary.next plain_text=True %}</small>{% elif item.followup %}<small class="block">{% translate "Follow-up complete" %}</small>{% endif %}{% endwith %}</td>
         </tr>
       {% empty %}
         <tr>

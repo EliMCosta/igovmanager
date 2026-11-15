@@ -59,11 +59,12 @@ def test_mcr_admission_is_atomic_and_idempotent(grc_case):
     ).exists()
 
 
-def test_dsr_does_not_enter_institutional_program(grc_case):
+def test_dsr_enters_sectoral_it_matrix_without_automatic_enterprise_escalation(grc_case):
     failed_assessment(grc_case, "DSR")
     risk = grc_case[-1]
     risk.refresh_from_db()
-    assert risk.program_id is None
+    assert risk.program is not None and risk.program.code == "RISCOS-TI"
+    assert risk.enterprise_matrix is False
 
 
 def test_procedure_review_preserves_execution_and_segregation(grc_case):
@@ -187,6 +188,62 @@ def test_finding_owner_can_decide_disposition(grc_case, user_factory, client, de
     assert item.task.status == "DONE"
     if decision == "CORRECT":
         assert item.action.owner == owner
+
+
+def test_shared_mitigation_uses_the_finding_action_and_its_evidence(grc_case, second_manager, client):
+    from compliance.services.evidence import create_action_evidence
+    from compliance.services.findings import create_finding_action, transition_finding_action
+    from work.models import Task
+
+    owner, _, _, _, risk = grc_case
+    finding = failed_assessment(grc_case).findings.get()
+    corrective = create_finding_action(
+        finding=finding,
+        actor=owner,
+        title="Correct the reported gap",
+        description="Review the source",
+        owner=owner,
+        due_date=timezone.localdate(),
+    )
+    risk.refresh_from_db()
+    risk.external_decision_required = True
+    risk.save()
+    client.force_login(owner)
+    treatment = reverse("management:risk-treatment", args=[risk.pk])
+    assert client.post(treatment, {"action": "share", "finding_action": corrective.pk}).status_code == 302
+    link = risk.treatment_actions.get()
+    assert link.finding_action == corrective and link.task_id is None
+    assert not Task.objects.filter(source_type="governance.risktreatmentaction").exists()
+    assert f"#finding-action-{corrective.pk}" in client.get(treatment).text
+    create_action_evidence(
+        actor=owner,
+        action=corrective,
+        title="Correction evidence",
+        url="https://example.org/correction",
+    )
+    with pytest.raises(ValidationError, match="awaiting the external decision"):
+        transition_finding_action(corrective, owner, "COMPLETED", completion_notes="Corrected")
+    referral = risks.send_treatment(
+        risk,
+        owner,
+        authority="Board",
+        reference="DEMO-DEC",
+        expected_on=timezone.localdate(),
+    )
+    risks.return_treatment(
+        referral,
+        second_manager,
+        outcome="APPROVED",
+        decided_on=timezone.localdate(),
+        document=pdf_upload(),
+        notes="Approved",
+    )
+    transition_finding_action(corrective, owner, "COMPLETED", completion_notes="Corrected")
+    link.refresh_from_db()
+    assert link.status == "DONE"
+    assert link.finding_action.evidence.count() == 1
+    assert not risks.treatment_issues(risk)
+    assert "Completed" in client.get(treatment).text
 
 
 def test_external_decision_is_required_for_current_treatment(grc_case, second_manager):
@@ -2416,3 +2473,143 @@ def test_performance_report_rows_name_people_not_logins(grc_case, unit):
     )
     people = {str(row["type"]): row["owner"] for row in reports.performance_rows(report)}
     assert people["Finding"] == people["Organizational risk"] == "Carla Compliance"
+
+
+def test_new_risk_from_finding_or_assessment_enters_sectoral_it_matrix_immediately(grc_case, client, unit):
+    from governance.models import GovernanceRisk, ReferenceValue, ReferenceValueKind
+
+    owner, reviewer, baseline, _test, _risk = grc_case
+    finding = _external_finding(baseline.program, owner)
+    open_campaign = start_campaign(
+        program=baseline.program,
+        name="Inline Risk Campaign",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=7),
+        actor=owner,
+        reviewer=reviewer,
+    )
+    open_assessment = open_campaign.assessments.get()
+    category = ReferenceValue.objects.filter(kind=ReferenceValueKind.RISK_CATEGORY).first()
+
+    client.force_login(owner)
+    for idx, query in enumerate((f"?finding={finding.pk}", f"?assessment={open_assessment.pk}"), start=1):
+        code = f"MAT-{idx}"
+        resp = client.post(
+            reverse("management:risk-create") + query,
+            {
+                "code": code,
+                "title": f"Matrix Risk {idx}",
+                "description": "Created from finding/assessment",
+                "category": str(category.pk),
+                "unit": str(unit.pk),
+                "owner": str(owner.pk),
+                "probability": 4,
+                "impact": 4,
+                "residual_probability": 4,
+                "residual_impact": 4,
+                "response": "MITIGATE",
+                "treatment_plan": "Plan",
+                "status": "OPEN",
+                "next_review": (timezone.localdate() + timedelta(days=30)).isoformat(),
+                "rationale": "Initial evaluation",
+            },
+        )
+        assert resp.status_code == 302, getattr(resp.context.get("form"), "errors", None)
+        created = GovernanceRisk.objects.get(code=code)
+        assert created.program is not None and created.program.code == "RISCOS-TI"
+        assert created.institutional_id == f"RTI-{created.pk.hex}"
+        assert created.enterprise_matrix is False
+
+
+def test_enterprise_matrix_escalation_and_filtering_via_web_and_api(grc_case, client, user_factory, unit):
+    from core.models import AuditEvent, Notification
+
+    owner, _reviewer, _baseline, _test, risk = grc_case
+    unit_manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    failed_assessment(grc_case)
+    risk.refresh_from_db()
+    assert risk.program.code == "RISCOS-TI"
+    assert risk.enterprise_matrix is False
+
+    # Unit-scoped manager cannot escalate to enterprise matrix.
+    with pytest.raises(PermissionDenied):
+        risks.set_enterprise_matrix(risk, unit_manager, include=True)
+    client.force_login(unit_manager)
+    assert (
+        client.post(
+            f"/api/v1/management/risks/{risk.pk}/enterprise-matrix/",
+            {"include": True},
+            content_type="application/json",
+        ).status_code
+        == 403
+    )
+
+    # Central governance manager marks for Enterprise Risk Matrix (COSO ERM) via API & web.
+    client.force_login(owner)
+    api_resp = client.post(
+        f"/api/v1/management/risks/{risk.pk}/enterprise-matrix/",
+        {"include": True, "reason": "Strategic impact"},
+        content_type="application/json",
+    )
+    assert api_resp.status_code == 200
+    assert api_resp.json()["enterprise_matrix"] is True
+    risk.refresh_from_db()
+    assert risk.enterprise_matrix is True
+    assert risk.enterprise_marked_by == owner
+    assert risk.enterprise_marked_at is not None
+    assert AuditEvent.objects.filter(
+        object_id=str(risk.pk), action="WORKFLOW_RISK_ENTERPRISE_MATRIX_INCLUDED"
+    ).exists()
+    assert Notification.objects.filter(dedup_key__startswith=f"risk-enterprise:{risk.pk}:").exists()
+
+    # Enterprise filter works across list & program matrix page.
+    filtered = risks.filter_risks(risks.visible_risks(owner), {"management_scope": "enterprise"}, owner)[0]
+    assert list(filtered) == [risk]
+    program_resp = client.get(reverse("management:risk-program") + "?tier=enterprise")
+    assert program_resp.status_code == 200
+    assert risk.code in program_resp.content.decode()
+
+    # Central governance manager unmarks via web view.
+    web_resp = client.post(
+        reverse("management:risk-enterprise-matrix", args=[risk.pk]),
+        {"action": "remove", "reason": "Contained locally"},
+        follow=True,
+    )
+    assert web_resp.status_code == 200
+    risk.refresh_from_db()
+    assert risk.enterprise_matrix is False
+    assert risk.enterprise_marked_at is None
+    assert AuditEvent.objects.filter(
+        object_id=str(risk.pk), action="WORKFLOW_RISK_ENTERPRISE_MATRIX_REMOVED"
+    ).exists()
+
+
+@pytest.mark.parametrize("payload", [{}, {"include": "flase"}, {"include": None}, {"include": []}])
+def test_enterprise_matrix_api_rejects_invalid_decisions(grc_case, client, payload):
+    owner, _reviewer, _baseline, _test, risk = grc_case
+    client.force_login(owner)
+    response = client.post(
+        f"/api/v1/management/risks/{risk.pk}/enterprise-matrix/",
+        payload,
+        content_type="application/json",
+    )
+    assert response.status_code == 400
+    risk.refresh_from_db()
+    assert risk.program_id is None
+    assert not risk.enterprise_matrix
+
+
+def test_enterprise_matrix_web_rejects_invalid_action(grc_case, client):
+    owner, _reviewer, _baseline, _test, risk = grc_case
+    client.force_login(owner)
+    response = client.post(
+        reverse("management:risk-enterprise-matrix", args=[risk.pk]),
+        {"action": "include-typo"},
+        follow=True,
+    )
+    assert "Select whether to include or remove the risk." in [
+        str(message) for message in response.context["messages"]
+    ]
+    risk.refresh_from_db()
+    assert risk.program_id is None
+    assert not risk.enterprise_matrix

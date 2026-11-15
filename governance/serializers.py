@@ -1451,7 +1451,18 @@ class TopologyNodeSerializer(ValidatedModelSerializer):
     class Meta:
         model = TopologyNode
         fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = [
+            "id",
+            "service",
+            "product",
+            "application",
+            "configuration_item",
+            "process",
+            "contract",
+            "supplier",
+            "created_at",
+            "updated_at",
+        ]
 
 
 class TopologyEdgeSerializer(ValidatedModelSerializer):
@@ -2360,6 +2371,9 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
             "program",
             "institutional_id",
             "institutionalized_at",
+            "enterprise_matrix",
+            "enterprise_marked_at",
+            "enterprise_marked_by",
             "risk_factors",
             "observations",
             "external_decision_required",
@@ -2401,6 +2415,9 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
             "program",
             "institutional_id",
             "institutionalized_at",
+            "enterprise_matrix",
+            "enterprise_marked_at",
+            "enterprise_marked_by",
             "id",
             "created_at",
             "updated_at",
@@ -2688,7 +2705,11 @@ class ProcessInstanceDetailSerializer(ProcessInstanceSerializer):
         return allowed
 
     def get_variables(self, instance) -> dict | None:
-        return instance.variables if self._can_read(instance) else None
+        if not self._can_read(instance):
+            return None
+        from core.audit import redact
+
+        return redact(instance.variables)
 
     def get_responsibilities(self, instance) -> dict | None:
         return instance.responsibilities if self._can_read(instance) else None

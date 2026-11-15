@@ -1671,6 +1671,7 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
             "submission_issues": submission_issues,
             "cancel_url": parent_url,
             "navigation_cycle": cycle,
+            "navigation_plan": None if parent_field == "foundation" else parent.plan,
         },
     )
 
@@ -3558,14 +3559,28 @@ def planning_need_scores(request: HttpRequest, campaign_pk) -> HttpResponse:
 
 @login_required
 def planning_coverage_request(request, kind, pk):
-    from governance.models import PerformanceIndicator
+    from core.module_access import require_modules
+    from core.permissions import authorized_queryset
+    from governance.models import ContinuityPlan, PerformanceIndicator
     from governance.services.risk_planning import _coverage_subject, request_planning_coverage, subject_link
-    from work.models import Project
+    from work.permissions import project_queryset_for_user
 
-    model = {"indicator": PerformanceIndicator, "project": Project}.get(kind)
-    if model is None:
+    target_spec = {
+        "indicator": (
+            "indicators",
+            lambda: authorized_queryset(PerformanceIndicator.objects.all(), request.user),
+        ),
+        "project": ("projects", lambda: project_queryset_for_user(request.user, detail=True)),
+        "continuity_plan": (
+            "continuity",
+            lambda: authorized_queryset(ContinuityPlan.objects.all(), request.user),
+        ),
+    }.get(kind)
+    if target_spec is None:
         raise Http404
-    subject = get_object_or_404(model, pk=pk)
+    module_key, queryset_factory = target_spec
+    require_modules(request, module_key)
+    subject = get_object_or_404(queryset_factory(), pk=pk)
     kwargs = {kind: subject}
     if not _coverage_subject(request.user, None, None, **kwargs)[1]:
         raise PermissionDenied

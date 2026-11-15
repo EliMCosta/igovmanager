@@ -20,6 +20,7 @@ from django.utils import formats
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
+from core.audit import redact
 from core.list_filters import choice_filter, filter_values, list_filter_context, search_filter
 from core.models import CapabilityCode, OrganizationUnit
 from core.navigation import navigation_read_required
@@ -349,10 +350,11 @@ def instance_list(request: HttpRequest) -> HttpResponse:
 
 
 def _variables(values):
-    """(name, value, summary) of each variable, whole: a text as written, Yes or No, — for null, a number as
-    the reader writes it, and a record or a list as itself, which the page shows as JSON under ``summary``."""
+    """(name, value, summary) of each variable, whole (with sensitive keys redacted): a text as written, Yes or
+    No, — for null, a number as the reader writes it, and a record or a list as itself, which the page shows as
+    JSON under ``summary``."""
     rows = []
-    for key, value in sorted(values.items()):
+    for key, value in sorted(redact(values).items()):
         if isinstance(value, (dict, list)):
             rows.append((key, value, gettext("Record") if isinstance(value, dict) else gettext("List")))
         elif isinstance(value, bool):

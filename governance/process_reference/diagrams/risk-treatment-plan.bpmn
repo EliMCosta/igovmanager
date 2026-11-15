@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Define treatment and actions" processRef="Process_risk-treatment-plan" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-treatment-plan" isExecutable="false">
-    <bpmn:documentation>The risk owner records the treatment plan and adds mitigation actions as owned, dated tasks; they open from the risk with no plan action link, notify the assignee and tell the owner when done or cancelled. The owner may cancel an open action with a reason; a closed risk takes no new actions.</bpmn:documentation>
+    <bpmn:documentation>The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Risk owner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_risk_treatment_plan_1" name="Define treatment and actions">
-      <bpmn:documentation>The risk owner records the treatment plan and adds mitigation actions as owned, dated tasks; they open from the risk with no plan action link, notify the assignee and tell the owner when done or cancelled. The owner may cancel an open action with a reason; a closed risk takes no new actions.</bpmn:documentation>
+      <bpmn:documentation>The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

@@ -180,6 +180,8 @@ COMMITMENT_ROLE_ORDER = [
     ContractAssignmentRole.MANAGER,
     ContractAssignmentRole.INSPECTOR,
     ContractAssignmentRole.ADMINISTRATIVE_INSPECTOR,
+    ContractAssignmentRole.REQUESTER_INSPECTOR,
+    ContractAssignmentRole.SECTORAL_INSPECTOR,
     ContractAssignmentRole.SUBSTITUTE_INSPECTOR,
 ]
 
@@ -509,7 +511,7 @@ def _personal_task_candidates(
         )
     for item in records.get("evaluations", []):
         if (
-            item.evaluator_id != user.pk
+            (item.action_responsible_id or item.evaluator_id) != user.pk
             or not item.action_plan
             or not item.action_due
             or item.action_due > horizon
@@ -518,7 +520,7 @@ def _personal_task_candidates(
         candidates.append(
             _responsibility_item(
                 source=item,
-                assignment_field="evaluator",
+                assignment_field="action_responsible" if item.action_responsible_id else "evaluator",
                 identity=item.pk,
                 domain="fornecedores",
                 title=format_lazy(gettext_lazy("Action plan · {value0}"), value0=item.task_label),
@@ -1794,6 +1796,8 @@ def collect_open_responsibilities(
             role__in=[
                 ContractAssignmentRole.INSPECTOR,
                 ContractAssignmentRole.ADMINISTRATIVE_INSPECTOR,
+                ContractAssignmentRole.REQUESTER_INSPECTOR,
+                ContractAssignmentRole.SECTORAL_INSPECTOR,
                 ContractAssignmentRole.SUBSTITUTE_INSPECTOR,
             ],
         ),
@@ -1912,7 +1916,7 @@ def collect_open_responsibilities(
             unit_ids,
         )
         .filter(
-            evaluator=user,
+            Q(action_responsible=user) | Q(action_responsible__isnull=True, evaluator=user),
             action_due__lte=horizon,
         )
         .exclude(action_plan="")

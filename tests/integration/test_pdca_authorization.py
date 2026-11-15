@@ -1181,3 +1181,70 @@ def test_project_linked_after_an_urgent_authorization_can_start(planning_case):
     transition_project(actor=manager, project=project, target_status=ProjectStatus.ACTIVE)
     project.refresh_from_db()
     assert project.status == ProjectStatus.ACTIVE
+
+
+def test_urgent_authorization_requires_structural_prerequisites_and_future_start_deadline(planning_case):
+    manager, *_, action = planning_case
+    today = timezone.localdate()
+
+    m.PlanningAction.objects.filter(pk=action.pk).update(execution_scope="")
+    action.refresh_from_db()
+    with pytest.raises(ValidationError, match="selected solution, goal, and execution scope"):
+        pdca.request_authorization(
+            actor=manager,
+            action=action,
+            justification="Missing scope check",
+            scope="Execution window",
+            regularize_by=today + timedelta(days=10),
+        )
+
+    m.PlanningAction.objects.filter(pk=action.pk).update(
+        execution_scope="Execute defined deliverable",
+        planned_start=today + timedelta(days=5),
+        planned_end=today + timedelta(days=20),
+    )
+    action.refresh_from_db()
+    with pytest.raises(ValidationError, match="earlier than the action start date"):
+        pdca.request_authorization(
+            actor=manager,
+            action=action,
+            justification="Deadline too early",
+            scope="Execution window",
+            regularize_by=today + timedelta(days=2),
+        )
+
+
+def test_urgent_authorization_api_decide_accepts_evidence_pdf_and_metadata(planning_case):
+    from rest_framework.test import APIClient
+
+    manager, approver, *_, action = planning_case
+    today = timezone.localdate()
+    authorization = pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Operational continuity",
+        scope="Start urgent procurement preparation",
+        regularize_by=today + timedelta(days=7),
+    )
+
+    api = APIClient()
+    api.force_authenticate(approver)
+    pdf = _blank_pdf("urgency-minutes.pdf")
+    response = api.post(
+        f"/api/v1/management/planning/authorizations/{authorization.pk}/decide/",
+        {
+            "approve": True,
+            "reference": "ATA-API-2026",
+            "decided_on": today.isoformat(),
+            "opinion": "Approved pending plan regularization.",
+            "evidence": pdf,
+        },
+        format="multipart",
+    )
+    assert response.status_code == 200, response.content
+    authorization.refresh_from_db()
+    assert authorization.decision == "APPROVED"
+    assert authorization.decided_on == today
+    assert authorization.opinion == "Approved pending plan regularization."
+    assert authorization.evidence_name == "urgency-minutes.pdf"
+    assert authorization.evidence_sha256

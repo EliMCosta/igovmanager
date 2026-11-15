@@ -16,6 +16,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import BaselineRevision, ComplianceProgram, SCFCatalogRelease, SCFControl, SCFDomain
 from compliance.permissions import scoped_programs
+from core.forms import person_label
 from core.list_filters import PAGE_SIZE, filter_values
 from core.models import CapabilityCode
 from core.permissions import CapabilityGrants, authorized_queryset
@@ -104,7 +105,7 @@ class AuthorizationForm(FieldlessErrorsMixin, forms.Form):
     justification = forms.CharField(label=gettext_lazy("Justification of urgency"), widget=forms.Textarea)
     scope = forms.CharField(label=gettext_lazy("Authorized scope"), widget=forms.Textarea)
     regularize_by = forms.DateField(
-        label=gettext_lazy("Regularize up to"), widget=forms.DateInput(attrs={"type": "date"})
+        label=gettext_lazy("Regularize by"), widget=forms.DateInput(attrs={"type": "date"})
     )
 
 
@@ -163,7 +164,9 @@ def form_response(request, form, title, revision, period_id=None):
             "form": form,
             "title": title,
             "cancel_url": f"{cancel_url}?period={period_id}" if period_id else cancel_url,
+            "revision": revision,
             "navigation_cycle": revision.plan.cycle,
+            "navigation_plan": revision.plan,
         },
     )
 
@@ -219,6 +222,106 @@ def workspace(request, pk):
         can_monitor = True
     except PermissionDenied:
         pass
+    from governance.services.planning_workspace import recorders
+
+    cycle = revision.plan.cycle
+    authorizations = m.PlanningExecutionAuthorization.objects.filter(action__in=actions).select_related(
+        "action", "requested_by", "recorded_by"
+    )
+    today = timezone.localdate()
+    decidable_auth_ids = set()
+    first_decidable_auth = None
+    eligible_by_requester = {}
+    if revision.state in {"DRAFT", "RETURNED"}:
+        for auth in authorizations:
+            if auth.decision != "PENDING" or auth.regularize_by < today:
+                continue
+            if auth.requested_by_id == request.user.pk:
+                continue
+            req_id = auth.requested_by_id
+            if req_id not in eligible_by_requester:
+                eligible_by_requester[req_id] = {
+                    u.pk for u in recorders(auth.requested_by, cycle, cycle.final_body)
+                }
+            if request.user.pk in eligible_by_requester[req_id]:
+                decidable_auth_ids.add(auth.pk)
+                if first_decidable_auth is None:
+                    first_decidable_auth = auth
+    editable = can_manage and revision.state in {"DRAFT", "RETURNED"}
+    previous_improvements = [
+        {**item, "improvement__due_date": parse_date(item["improvement__due_date"] or "")}
+        for item in pdca.management_payload(revision, restricted=restricted)["previous_improvements"]
+        # Decided ones, here or in an earlier revision, are not left to re-evaluate (R8-PLAN-04).
+        if item["disposition"] == "PENDING"
+    ]
+    has_open_review_cta = bool(period and can_monitor and period.state in {"OPEN", "RETURNED"})
+    pdca_steps = (
+        gettext_lazy("Plan commitments"),
+        gettext_lazy("Urgent authorizations"),
+        gettext_lazy("Check results"),
+        gettext_lazy("Act and improve"),
+    )
+    pending_auth = (
+        next(
+            (auth for auth in authorizations if auth.decision == "PENDING" and auth.regularize_by >= today),
+            None,
+        )
+        if revision.state in {"DRAFT", "RETURNED"}
+        else None
+    )
+    if first_decidable_auth is not None:
+        next_action = {
+            "action": gettext("Deliberate urgent start of %(code)s")
+            % {"code": first_decidable_auth.action.code},
+            "action_label": gettext("Deliberate urgent start"),
+            "action_url": reverse(
+                "management:planning-authorization-decide", args=[revision.pk, first_decidable_auth.pk]
+            ),
+            "responsible": person_label(request.user),
+            "step": 2,
+        }
+    elif pending_auth is not None:
+        next_action = {
+            "action": gettext("Awaiting deliberation on urgent start of %(code)s")
+            % {"code": pending_auth.action.code},
+            "responsible": gettext("Approving authority other than %(name)s")
+            % {"name": person_label(pending_auth.requested_by)},
+            "can_act": False,
+            "step": 2,
+        }
+    elif period and period.state in {"OPEN", "RETURNED"}:
+        if can_monitor:
+            next_action = {
+                "action": gettext("Analyze monitoring results and record management review"),
+                "responsible": person_label(request.user),
+                "step": 3,
+            }
+        else:
+            next_action = {
+                "action": gettext("Monitoring and management review in progress for this period."),
+                "responsible": gettext("Monitoring team"),
+                "can_act": False,
+                "step": 3,
+            }
+    elif previous_improvements and editable:
+        next_action = {
+            "action": gettext("Re-evaluate pending improvement proposals from previous revisions."),
+            "responsible": person_label(cycle.owner),
+            "step": 4,
+        }
+    elif editable:
+        next_action = {
+            "action": gettext(
+                "Define compliance baselines, continuity commitments, or urgent start requests."
+            ),
+            "responsible": person_label(cycle.owner),
+            "step": 1,
+        }
+    else:
+        next_action = {
+            "action": gettext("Follow execution, monitoring periods, and improvement actions."),
+            "step": 4 if period and period.state == "APPROVED" else 1,
+        }
     return render(
         request,
         "management/planning_pdca.html",
@@ -228,7 +331,7 @@ def workspace(request, pk):
             "commitments": commitments,
             "periods": periods,
             "period": period,
-            "back_url": cycle_url(revision.plan.cycle, "execution", revision=revision),
+            "back_url": cycle_url(cycle, "execution", revision=revision),
             "monitoring_query": urlencode(monitoring_context(period, mine=request.GET.get("mine") == "1"))
             if period
             else "",
@@ -242,20 +345,18 @@ def workspace(request, pk):
                 if period
                 else []
             ),
-            "authorizations": m.PlanningExecutionAuthorization.objects.filter(
-                action__in=actions
-            ).select_related("action", "requested_by", "recorded_by"),
+            "authorizations": authorizations,
+            "decidable_auth_ids": decidable_auth_ids,
+            "has_open_review_cta": has_open_review_cta,
+            "next_action": next_action,
+            "workflow_steps": pdca_steps,
             # The payload is JSON-ready: its due dates are ISO strings the date filter cannot format.
-            "previous_improvements": [
-                {**item, "improvement__due_date": parse_date(item["improvement__due_date"] or "")}
-                for item in pdca.management_payload(revision, restricted=restricted)["previous_improvements"]
-                # Decided ones, here or in an earlier revision, are not left to re-evaluate (R8-PLAN-04).
-                if item["disposition"] == "PENDING"
-            ],
+            "previous_improvements": previous_improvements,
             "can_manage": can_manage,
             "can_monitor": can_monitor,
-            "editable": can_manage and revision.state in {"DRAFT", "RETURNED"},
-            "navigation_cycle": revision.plan.cycle,
+            "editable": editable,
+            "navigation_cycle": cycle,
+            "navigation_plan": revision.plan,
         },
     )
 
@@ -397,6 +498,7 @@ def copy_controls(request, pk, baseline_pk):
             "form": form,
             "domains": SCFDomain.objects.filter(release=baseline.release),
             "navigation_cycle": revision.plan.cycle,
+            "navigation_plan": revision.plan,
         },
     )
 
@@ -404,8 +506,22 @@ def copy_controls(request, pk, baseline_pk):
 @login_required
 def authorization_request(request, pk):
     revision = revision_for_user(request.user, pk, edit=True)
-    form = AuthorizationForm(request.POST or None)
-    form.fields["action"].queryset = visible_actions(revision, request.user)
+    eligible_ids = [
+        item.pk
+        for item in visible_actions(revision, request.user)
+        .select_related("plan_revision__plan", "solution__selected_option")
+        .prefetch_related("contributing_goals")
+        if pdca.action_executable_prerequisites_met(item)
+    ]
+    requested_action = request.GET.get("action")
+    initial = None
+    if request.method != "POST":
+        if requested_action and requested_action in {str(item) for item in eligible_ids}:
+            initial = {"action": requested_action}
+        elif len(eligible_ids) == 1:
+            initial = {"action": eligible_ids[0]}
+    form = AuthorizationForm(request.POST or None, initial=initial)
+    form.fields["action"].queryset = visible_actions(revision, request.user).filter(pk__in=eligible_ids)
     if request.method == "POST" and form.is_valid():
         try:
             pdca.request_authorization(actor=request.user, **form.cleaned_data)
@@ -425,7 +541,11 @@ def authorization_decide(request, pk, authorization_pk):
         pk=authorization_pk,
         action__in=visible_actions(revision, request.user),
     )
-    form = AuthorizationDecisionForm(request.POST or None, request.FILES or None)
+    form = AuthorizationDecisionForm(
+        request.POST or None,
+        request.FILES or None,
+        external=revision.plan.cycle.external_decisions,
+    )
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data.copy()
         try:

@@ -117,6 +117,9 @@
   .ui-menu-item .ui-button { width: 100%; }
   .ui-menu-divider { margin: .375rem 0; }
   .ui-tooltip { position: fixed; inset: auto; margin: 0; max-width: min(22rem, calc(100vw - 1rem)); padding: .5rem .75rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius-sm); color: var(--gov-ink); background: var(--gov-surface-raised); box-shadow: var(--gov-shadow); font-size: var(--gov-text-sm); }
+  /* A plain-language label that reveals its technical concept on hover, focus or tap. */
+  .ui-term { display: inline-block; min-height: 1.5rem; padding: 0; border: 0; font: inherit; color: inherit; text-align: inherit; background: none; cursor: help; text-decoration: underline dotted; text-decoration-color: var(--gov-muted); text-underline-offset: .2em; }
+  .ui-term:focus-visible { outline: none; box-shadow: var(--gov-focus-ring); border-radius: 2px; }
   .ui-progress { height: .5rem; overflow: hidden; border-radius: 999px; background: var(--gov-bg-strong); }
   .ui-progress-bar { height: 100%; border-radius: inherit; background: var(--gov-primary-solid); transition: width var(--gov-dur) var(--gov-ease); }
   @media (max-width: 1023.98px), (pointer: coarse) {

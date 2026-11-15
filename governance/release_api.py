@@ -475,6 +475,18 @@ class NotesSerializer(serializers.Serializer):
     notes = serializers.CharField()
 
 
+class ReassignOwnerSerializer(serializers.Serializer):
+    assignee = serializers.PrimaryKeyRelatedField(queryset=get_user_model().objects.filter(is_active=True))
+    reason = serializers.CharField(allow_blank=True, default="")
+
+
+class ConfirmResultSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=["SUCCEEDED", "FAILED"])
+    notes = serializers.CharField(required=False, allow_blank=True, default="")
+    performed_by = serializers.CharField(required=False, allow_blank=True, default="", max_length=200)
+    performed_at = serializers.DateTimeField(required=False, allow_null=True)
+
+
 class ObjectNotesSerializer(NotesSerializer):
     version = serializers.UUIDField()
 
@@ -760,6 +772,21 @@ class ReleaseViewSet(ReleaseResourceViewSet):
         )
         return Response(self.get_serializer(record).data)
 
+    @extend_schema(request=ReassignOwnerSerializer, responses=ReleaseSerializer)
+    @action(detail=True, methods=["post"], url_path="reassign-owner")
+    def reassign_owner(self, request, pk=None):
+        release = self.get_object()
+        data = ReassignOwnerSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        record = run(
+            services.reassign_release_owner,
+            release=release,
+            actor=request.user,
+            assignee=data.validated_data["assignee"],
+            reason=data.validated_data.get("reason", ""),
+        )
+        return Response(self.get_serializer(record).data)
+
 
 class ReleaseItemViewSet(ReleaseResourceViewSet):
     serializer_class = ReleaseItemSerializer
@@ -830,6 +857,25 @@ class ReleaseStageViewSet(ReleaseResourceViewSet):
             services.accept_stage, actor=request.user, stage=self.get_object(), **data.validated_data
         )
         return Response(self.get_serializer(result).data)
+
+    @extend_schema(request=ConfirmResultSerializer, responses=StageSerializer)
+    @action(detail=True, methods=["post"], url_path="confirm-result")
+    def confirm_result(self, request, pk=None):
+        from core.permissions import has_action_capability
+        from integrations.release_transport import resolve_execution
+
+        stage = self.get_object()
+        unit_id = str(stage.release.unit_id)
+        if not (
+            has_action_capability(request.user, services.EXECUTE_CAP, "execute", unit_id=unit_id)
+            or has_action_capability(request.user, services.ROLLBACK_CAP, "execute", unit_id=unit_id)
+        ):
+            raise PermissionDenied
+        data = ConfirmResultSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        run(resolve_execution, actor=request.user, stage=stage, **data.validated_data)
+        stage.refresh_from_db()
+        return Response(self.get_serializer(stage).data)
 
 
 class StageItemViewSet(ReleaseResourceViewSet):

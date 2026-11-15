@@ -50,13 +50,14 @@ from compliance.forms import (
     FindingResponseForm,
     FindingResponseReviewForm,
     FindingResponseSendForm,
+    FindingRetestForm,
     ProgramControlForm,
     ProgramForm,
     ReportRequestForm,
     RiskLinkForm,
     TestExecutionFormSet,
 )
-from compliance.lifecycle import archive_filter, archive_filter_control, archive_impact, operational
+from compliance.lifecycle import archive_filter, archive_filter_control, archive_impact, archived, operational
 from compliance.models import (
     ASSESSMENT_EXECUTOR_STATES,
     CLOSED_ASSESSMENT_STATES,
@@ -78,7 +79,6 @@ from compliance.models import (
     ControlException,
     ControlResponsibility,
     ControlTest,
-    DiligenceExtensionStatus,
     DiligenceResponseStatus,
     EvidenceArtifact,
     EvidenceKind,
@@ -228,6 +228,7 @@ from compliance.services.workflow import (
     submit_assessment,
     withdraw_assessment,
 )
+from compliance.templatetags.compliance_lifecycle import followup_summary
 from core.forms import person_label
 from core.list_filters import (
     PAGE_SIZE,
@@ -315,9 +316,9 @@ def _program_for_user(
 
 def _assessment_for_user(request, pk):
     return get_object_or_404(
-        scoped_assessments(request.user).prefetch_related(
-            "evidence__collectedexecutionevidence_set__execution"
-        ),
+        scoped_assessments(request.user)
+        .select_related("finding_retest__finding", "finding_retest__evidence")
+        .prefetch_related("evidence__collectedexecutionevidence_set__execution"),
         pk=pk,
     )
 
@@ -1278,7 +1279,9 @@ def baseline_detail(
         BaselineRevision.objects.select_related("program__unit", "release", "parent_revision"), pk=pk
     )
     ensure_program_access(request.user, baseline.program)
-    controls = baseline.controls.select_related("control", "owner", "baseline__program").prefetch_related(
+    controls = baseline.controls.select_related(
+        "control", "owner", "default_reviewer", "baseline__program"
+    ).prefetch_related(
         Prefetch("tests", queryset=ControlTest.objects.select_related("approved_revision")),
         "responsibilities__user",
         Prefetch(
@@ -1327,6 +1330,7 @@ def baseline_detail(
         item.shared_evidence = (
             item.central_result.evidence.filter(shared_with_descendants=True) if item.central_result else []
         )
+    from compliance.services.journey import baseline_preparation_step
     from governance.services.risk_planning import (
         baseline_planning,
         can_request_coverage,
@@ -1390,6 +1394,11 @@ def baseline_detail(
             "schedule_counts": schedule_counts,
             "unscheduled_count": sum(count[1] for count in schedule_counts.values()),
             "readiness": readiness,
+            "preparation_step": baseline_preparation_step(
+                baseline, readiness, request.user, planning_url=(planning_item or {}).get("url") or ""
+            )
+            if readiness and not archived(baseline)
+            else None,
             "baseline_ready": bool(readiness) and all(item["ready"] for item in readiness),
         },
     )
@@ -1964,23 +1973,14 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-def _reassessment_controls(finding):
-    from compliance.services.findings import finding_control_ids
-
-    # Catalog upgrades keep control codes, not SCFControl primary keys.
-    codes = SCFControl.objects.filter(pk__in=finding_control_ids(finding)).values("code")
-    return ProgramControl.objects.filter(
-        baseline_id=finding.program.current_baseline_id,
-        control__code__in=codes,
-    ).filter(Q(baseline__program__unit__isnull=True) | Q(execution_mode="LOCAL"))
-
-
 @login_required
 def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpResponse:
     program = _program_for_user(request, program_pk, manage=True, action="create")
     initial = {"starts_on": timezone.localdate()}
     if finding:
-        selected_controls = list(_reassessment_controls(finding).select_related("control"))
+        from compliance.services.journey import reassessment_controls
+
+        selected_controls = list(reassessment_controls(finding).select_related("control"))
         if not selected_controls:
             raise Http404
         control = selected_controls[0]
@@ -2020,6 +2020,9 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
                 actor=request.user,
                 controls=form.selected_controls(),
                 reviewer=form.cleaned_data["reviewer"],
+                control_executors=form.cleaned_data.get("control_executors"),
+                control_reviewers=form.cleaned_data.get("control_reviewers"),
+                finding=finding,
             )
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
@@ -2053,10 +2056,39 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
     if form.is_bound and all(field in form.cleaned_data for field in ("controls", "domains", "sources")):
         selected = {str(item.pk) for item in form.selected_controls()}
     preview = []
+    campaign_executor_choices = []
+    campaign_reviewer_choices = []
     if journey["operation"]:
+        from compliance.permissions import can_execute_program
+        from compliance.services.journey import control_readiness
+        from core.forms import person_label
+
+        campaign_executor_choices = [
+            (str(u.pk), person_label(u)) for u in form.executor_queryset if can_execute_program(u, program)
+        ]
+        campaign_reviewer_choices = [(str(u.pk), person_label(u)) for u in form.fields["reviewer"].queryset]
+        on_date = getattr(form, "cleaned_data", {}).get("starts_on")
+        baseline_controls = {
+            str(item.pk): item
+            for item in program.current_baseline.controls.select_related(
+                "control", "owner", "default_reviewer"
+            ).prefetch_related("exceptions", "tests")
+        }
         preview = journey["operation"]["controls"]
         for row in preview:
             row["selected"] = row["id"] in selected
+            item = baseline_controls.get(row["id"])
+            check = control_readiness(item, on_date=on_date, busy=False) if item else {}
+            row["default_executor_label"] = (
+                person_label(check["executor"]) if check.get("executor") else gettext("Not allocated")
+            )
+            row["default_reviewer_label"] = (
+                person_label(check["reviewer"])
+                if check.get("reviewer")
+                else gettext("Campaign default / review pool")
+            )
+            row["selected_executor_id"] = form.raw_control_executors.get(row["id"], "")
+            row["selected_reviewer_id"] = form.raw_control_reviewers.get(row["id"], "")
     return render(
         request,
         "compliance/form.html",
@@ -2067,6 +2099,8 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
             "campaign_preparation": True,
             "journey": journey,
             "campaign_preview": preview,
+            "campaign_executor_choices": campaign_executor_choices,
+            "campaign_reviewer_choices": campaign_reviewer_choices,
             "planning_url": planning_url,
             "cancel_url": reverse("compliance:program-detail", args=[program.pk]),
             "program": program,
@@ -2817,7 +2851,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
         lock_graph()
         assessment = (
             ControlAssessment.objects.select_for_update(of=("self", "campaign"))
-            .select_related("campaign", "program_control__control")
+            .select_related("campaign", "program_control__control", "finding_retest__finding")
             .prefetch_related("evidence__collectedexecutionevidence_set__execution")
             .get(pk=assessment.pk)
         )
@@ -2825,6 +2859,8 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
         raise PermissionDenied
     data = request.POST if request.method == "POST" else None
     form = AssessmentForm(data, instance=assessment, user=request.user)
+    retest = getattr(assessment, "finding_retest", None)
+    retest_form = FindingRetestForm(data, instance=retest, prefix="retest") if retest else None
     tests = assessment.test_runs.all()
     formset = TestExecutionFormSet(
         data,
@@ -2860,6 +2896,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
                 form.is_valid(),
                 formset.is_valid(),
                 evidence_form.is_valid(),
+                retest_form is None or retest_form.is_valid(),
                 *[row.is_valid() for row in objective_forms],
             ]
         )
@@ -2876,9 +2913,10 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
                     item.save()
                     form.save_m2m()
                     formset.save()
+                    added_evidence = None
                     if evidence_form.has_changed():
                         data = evidence_form.cleaned_data
-                        create_evidence(
+                        added_evidence = create_evidence(
                             actor=request.user,
                             program=assessment.campaign.program,
                             assessment=assessment,
@@ -2891,6 +2929,10 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
                             supersedes=data["supersedes"],
                             valid_until=data["valid_until"],
                         )
+                    if retest_form is not None:
+                        retest = retest_form.save(commit=False)
+                        retest.evidence = retest.evidence or added_evidence
+                        retest.save()
                     # Ticked earlier evidence is attached in the same save, so typed fields survive.
                     for source in EvidenceArtifact.objects.filter(
                         program_id=assessment.campaign.program_id, pk__in=reuse_ids
@@ -2942,6 +2984,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
             "form": form,
             "formset": formset,
             "objective_forms": objective_forms,
+            "retest_form": retest_form,
             "evidence_form": evidence_form,
             "downloadable_evidence": downloadable_evidence(request.user, assessment.evidence.all()),
             "reusable_evidence": reusable_evidence(assessment),
@@ -3394,44 +3437,60 @@ def external_audit_diligence_create(request: HttpRequest, engagement_pk) -> Http
 @compliance_access
 def external_audit_diligence_detail(request: HttpRequest, pk, *, response_form=None) -> HttpResponse:
     diligence = _external_audit_diligence_for_user(request, pk)
-    can_manage = can_manage_external_audit(request.user, diligence.engagement.program)
+    program = diligence.engagement.program
+    can_manage = can_manage_external_audit(request.user, program)
+    can_respond = can_prepare_diligence_response(request.user, diligence)
+    can_review = can_review_program(request.user, program)
+    can_approve = can_review_program(request.user, program, action="approve")
+    can_close = can_review_program(request.user, program, action="execute")
     # The decisions the reader takes, as the review forms below offer them: never on their own request.
+    extensions = [item for item in diligence.deadline_extensions.all() if item.status == "REQUESTED"]
+    can_dispatch = not extensions and can_review_program(request.user, program, action="publish")
     decides = set()
-    if can_review_program(request.user, diligence.engagement.program):
+    if can_review or can_approve:
         if any(
             item.status == DiligenceResponseStatus.SUBMITTED and item.prepared_by_id != request.user.pk
             for item in diligence.responses.all()
         ):
             decides.add("review")
-        if any(
-            item.status == DiligenceExtensionStatus.REQUESTED and item.requested_by_id != request.user.pk
-            for item in diligence.deadline_extensions.all()
-        ):
+        if any(item.requested_by_id != request.user.pk for item in extensions):
             decides.add("extension")
-    if can_review_program(request.user, diligence.engagement.program, action="publish"):
+    if can_dispatch:
         decides.add("dispatch")
+    next_action = diligence_next_action(diligence, decides=decides, viewer=request.user)
+    response_url = reverse("compliance:external-audit-diligence-detail", args=[diligence.pk])
+    if next_action.get("viewer_decides"):
+        pass
+    elif diligence.status in {"RECEIVED", "IN_PROGRESS"} and can_respond:
+        next_action["action_url"] = response_url + "#diligence-response"
+        next_action["action_label"] = gettext("Prepare response")
+    elif diligence.status == "RESPONDED" and can_close:
+        next_action["action_url"] = response_url + "#closure-notes"
+        next_action["action_label"] = gettext("Close audit request")
+    elif "extension" in decides:
+        next_action["action_url"] = response_url + "#diligence-extensions"
+        next_action["action_label"] = gettext("Decide the pending extension")
+    next_action["can_act"] = bool(next_action.get("action_url") or next_action.get("viewer_decides"))
+    if next_action.get("responsible"):
+        next_action["deadline"] = diligence.response_due_date
     return render(
         request,
         "compliance/external_audit_diligence_detail.html",
         {
             "diligence": diligence,
             "can_handle": can_handle_diligence(request.user, diligence),
-            "can_respond": can_prepare_diligence_response(request.user, diligence),
+            "can_respond": can_respond,
             "can_manage": can_manage,
             "can_download": can_export_program(request.user, diligence.engagement.program),
-            "can_review": can_review_program(request.user, diligence.engagement.program),
+            "can_review": can_review,
+            "can_approve": can_approve,
+            "can_dispatch": can_dispatch,
+            "can_close": can_close,
             "artifact_form": ExternalAuditDiligenceArtifactForm(diligence=diligence, can_manage=can_manage),
             "response_form": response_form if response_form is not None else FindingResponseForm(),
             "response_review_form": FindingResponseReviewForm(),
             "response_send_form": FindingResponseSendForm(),
-            "next_action": {
-                **diligence_next_action(diligence, decides=decides),
-                # Readers are told whom the diligence waits for, not what to do.
-                "can_act": can_manage
-                or can_handle_diligence(request.user, diligence)
-                or can_prepare_diligence_response(request.user, diligence)
-                or can_review_program(request.user, diligence.engagement.program),
-            },
+            "next_action": next_action,
             "workflow_steps": [
                 gettext("Receive"),
                 gettext("Prepare response"),
@@ -4041,11 +4100,14 @@ def finding_list(request: HttpRequest) -> HttpResponse:
 @compliance_access
 def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_forms=None) -> HttpResponse:
     from compliance.review_views import DispositionForm
-    from compliance.services.journey import finding_guidance
+    from compliance.services.journey import can_start_reassessment, finding_guidance
 
     finding = _finding_for_user(request, pk)
     for action in finding.actions.all():
         action.user_can_handle = can_handle_finding_action(request.user, action)
+        action.user_can_complete = can_handle_finding_action(
+            request.user, action, permission_action="execute"
+        )
         # A refused completion keeps what was typed; the evidence file cannot be restored.
         action.completion_form = (completion_forms or {}).get(action.pk)
         action.evidence_form = FindingActionEvidenceForm(auto_id=f"action-{action.pk}-%s")
@@ -4071,14 +4133,8 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_f
     can_triage = can_edit
     evidence = [item for action in finding.actions.all() for item in action.evidence.all()]
     can_add_action = can_create_finding_action(request.user, finding)
-    # The waiting items the reader decides stay linked while the owner's main action is not theirs.
-    decides = set()
-    if can_review_program(request.user, finding.program):
-        decides |= {"review", "extension"}
-    if can_review_program(request.user, finding.program, action="publish"):
-        decides.add("dispatch")
-    if can_edit:
-        decides.add("assign")
+    can_reassess = can_start_reassessment(finding, request.user)
+    followup = finding_followup(finding)
     return render(
         request,
         "compliance/finding_detail.html",
@@ -4087,9 +4143,7 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_f
             "disposition_form": DispositionForm(actor=request.user, finding=finding),
             "can_coordinate": can_coordinate_findings(request.user, finding.program),
             "can_edit": can_edit,
-            "can_reassess": can_manage_program(request.user, finding.program, action="create")
-            and finding.program.status == ProgramStatus.ACTIVE
-            and _reassessment_controls(finding).exists(),
+            "can_reassess": can_reassess,
             "can_add_action": can_add_action,
             "can_analyze_adjustment": can_add_action
             and not FindingDisposition.objects.filter(finding=finding).exclude(decision="PENDING").exists(),
@@ -4102,6 +4156,12 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_f
             "settled": settled,
             "can_triage": can_triage,
             "can_review": can_review_program(request.user, finding.program),
+            "can_approve": can_review_program(request.user, finding.program, action="approve"),
+            "can_dispatch": can_review_program(request.user, finding.program, action="publish")
+            and not any(
+                extension.kind == "RESPONSE" and extension.status == "REQUESTED"
+                for extension in finding.deadline_extensions.all()
+            ),
             "has_sent_response": FindingResponseStatus.SENT in response_statuses,
             "risk_form": RiskLinkForm(program=finding.program, finding=finding, user=request.user),
             "downloadable_evidence": downloadable_evidence(request.user, evidence),
@@ -4114,11 +4174,12 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_f
             "response_send_form": FindingResponseSendForm(),
             "deadline_extension_form": deadline_extension_form,
             "next_action": finding_guidance(
-                finding, request.user, verification=verification, decides=decides
+                finding, request.user, verification=verification, can_reassess=can_reassess
             ),
             "workflow_steps": FINDING_STEPS,
             "verification": verification,
-            "followup": finding_followup(finding),
+            "followup": followup,
+            "followup_summary": followup_summary(followup),
             "control_choices": finding_control_choices(finding)
             if can_coordinate_findings(request.user, finding.program, action="update")
             else None,
@@ -4270,24 +4331,19 @@ def finding_action_move(request: HttpRequest, pk, target: str) -> HttpResponse:
             return finding_detail(request, action.finding_id, completion_forms={action.pk: form})
     else:
         try:
-            with transaction.atomic():
-                action = FindingAction.objects.select_for_update().get(pk=action.pk)
-                if evidence_form is not None:
-                    data = evidence_form.cleaned_data
-                    create_action_evidence(
-                        actor=request.user,
-                        action=action,
-                        title=data["title"],
-                        description=data["description"],
-                        upload=data["file"],
-                        url=data["url"],
-                    )
-                transition_finding_action(
-                    action,
-                    request.user,
-                    target,
-                    completion_notes=form.cleaned_data["completion_notes"] if form else "",
+            proof = None
+            if evidence_form is not None:
+                data = evidence_form.cleaned_data
+                proof = dict(
+                    title=data["title"], description=data["description"], upload=data["file"], url=data["url"]
                 )
+            transition_finding_action(
+                action,
+                request.user,
+                target,
+                completion_notes=form.cleaned_data["completion_notes"] if form else "",
+                evidence=proof,
+            )
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
             if form is not None and not action.is_closed:

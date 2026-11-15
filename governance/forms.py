@@ -966,6 +966,7 @@ class ProductForm(ServiceForm):
             "title": gettext_lazy("Scope and responsibility"),
             "fields": ("unit", "owner", "criticality", "lifecycle"),
         },
+        {"title": gettext_lazy("Continuity"), "fields": ("rto_hours", "rpo_hours")},
     )
 
     field_descriptions = {
@@ -986,15 +987,37 @@ class ProductForm(ServiceForm):
             "criticality",
             "lifecycle",
             "expected_results",
+            "rto_hours",
+            "rpo_hours",
         ]
 
 
 class ApplicationForm(ServiceForm):
+    layout_sections = (
+        {"title": gettext_lazy("Identification"), "fields": ("name", "description")},
+        *ServiceForm.layout_sections[1:],
+    )
+    field_descriptions = {
+        "description": gettext_lazy(
+            "Describe the application purpose, main integrations, and operational scope."
+        ),
+    }
+
     class Meta(ServiceForm.Meta):
         model = Application
 
 
 class ConfigurationItemForm(ServiceForm):
+    layout_sections = (
+        {"title": gettext_lazy("Identification"), "fields": ("name", "description")},
+        *ServiceForm.layout_sections[1:],
+    )
+    field_descriptions = {
+        "description": gettext_lazy(
+            "Describe the technical role, hosted components, and operational dependencies of this item."
+        ),
+    }
+
     class Meta(ServiceForm.Meta):
         model = ConfigurationItem
 
@@ -3805,11 +3828,8 @@ class ContinuityExerciseCompletionForm(StyledModelForm):
             ),
         ]
         self.initial["outcome"] = ""
-        if self.instance.plan_id and self.instance.plan.product_id:
-            del self.fields["achieved_rto_hours"]
-            del self.fields["achieved_rpo_hours"]
-        elif self.instance.plan_id:
-            # The plan's targets beside the achieved values.
+        if self.instance.plan_id:
+            # The plan's targets beside the achieved values; hide unconfigured objectives.
             target = self.instance.plan.target
             for name, hours in (
                 ("achieved_rto_hours", target.rto_hours),
@@ -3819,6 +3839,8 @@ class ContinuityExerciseCompletionForm(StyledModelForm):
                     self.fields[name].description = gettext("Target: %(hours)s h") % {
                         "hours": format_number(hours)
                     }
+                else:
+                    del self.fields[name]
 
 
 class SupplierEvaluationForm(StyledModelForm):

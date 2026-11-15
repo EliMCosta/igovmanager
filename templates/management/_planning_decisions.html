@@ -5,7 +5,7 @@
   <p>{{ decision.reference|record_code }} · {{ decision.decided_on|date:"SHORT_DATE_FORMAT" }} · {{ decision.body }}</p>
   <p class="preline">{{ decision.opinion }}</p>
   <p class="text-sm">{% translate "Submitted by" %} {{ decision.submitted_by|person_label }} {% translate "· registered by" %} {{ decision.recorded_by|person_label }}</p>
-  {% if decision.evidence_url %}{% module_link decision.evidence_url %}<a href="{% scope_link %}{{ decision.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "Consult evidence of the decision" %}</a>{% endmodule_link %}{% elif decision.evidence and can_view_restricted %}{% module_link "management:planning-decision-evidence" %}<a href="{% scope_link %}{% url 'management:planning-decision-evidence' decision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Download" %} {{ decision.evidence_name|default:_("evidence of the decision") }}</a>{% endmodule_link %}{% endif %}
+  {% if decision.evidence_url %}{% module_link decision.evidence_url %}<a href="{% scope_link %}{{ decision.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "View decision evidence" %}</a>{% endmodule_link %}{% elif decision.evidence and can_view_restricted %}{% module_link "management:planning-decision-evidence" %}<a href="{% scope_link %}{% url 'management:planning-decision-evidence' decision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Download" %} {{ decision.evidence_name|default:_("evidence of the decision") }}</a>{% endmodule_link %}{% endif %}
   <details class="mt-2">
     <summary>{% translate "Audit information" %}</summary>
     <p>{% translate "Hash of approved content:" %} <code>{{ decision.snapshot_hash }}</code>

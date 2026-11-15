@@ -611,3 +611,50 @@ def test_admin_cannot_create_bare_objective_identities(rf, user_factory):
     request.user = user_factory(superuser=True, username="objective.admin.check")
     admin_instance = ICTStrategicObjectiveAdmin(ICTStrategicObjective, django_admin.site)
     assert admin_instance.has_add_permission(request) is False
+
+
+@pytest.mark.django_db
+def test_objective_detail_renders_key_results_alignments_tactical_objectives_and_next_action(
+    client, unit, user_factory
+):
+    from django.utils import timezone
+
+    from core.mfa import MFA_VERIFIED_USER_SESSION_KEY
+    from core.models import TotpCredential
+    from governance.models import PlanningTacticalObjective
+
+    manager = user_factory(superuser=True, username="objective.detail.manager")
+    approver = user_factory(superuser=True, username="objective.detail.approver")
+    cycle = _cycle(
+        mode=PlanningMode.CONSOLIDATED,
+        manager=manager,
+        approver=approver,
+        suffix="OBJ-DETAIL",
+    )
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    revision = _revision(cycle.plans.get(), foundation, manager)
+    objective, _ = _strategic_content(revision, manager)
+    _tactical_content(revision, objective, need, manager)
+    tactical = PlanningTacticalObjective.objects.get(plan_revision=revision, strategic_objective=objective)
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-OBJ"))
+
+    TotpCredential.objects.create(user=manager, secret="JBSWY3DPEHPK3PXP", confirmed_at=timezone.now())
+    client.force_login(manager)
+    session = client.session
+    session[MFA_VERIFIED_USER_SESSION_KEY] = str(manager.pk)
+    session.save()
+
+    response = client.get(reverse("management:objective-detail", args=[objective.objective_id]))
+    assert response.status_code == 200
+    assert response.context["next_action"] is not None
+    assert len(response.context["key_results"]) == 1
+    assert len(response.context["alignments"]) == 1
+    assert [item.pk for item in response.context["tactical_objectives"]] == [tactical.pk]
+
+    html = response.content.decode()
+    assert "Objective stages" in html
+    assert "Key results (committed targets)" in html
+    assert "Organizational alignment" in html
+    assert "Tactical breakdown" in html
+    assert tactical.code in html

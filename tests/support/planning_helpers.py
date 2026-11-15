@@ -183,7 +183,7 @@ def link_project_product(project, owner=None):
     return product
 
 
-def plan_execution(*, baseline=None, indicator=None, continuity=None, project=None, task=None):
+def plan_execution(*, baseline=None, indicator=None, continuity=None, project=None, task=None, risk=None):
     """Seed an approved commitment for tests of downstream domain behavior.
 
     Approval itself is exercised through the real workflow in test_pdca_authorization.py.
@@ -306,6 +306,8 @@ def plan_execution(*, baseline=None, indicator=None, continuity=None, project=No
         )
     if indicator:
         action.linked_indicators.add(indicator)
+    if risk:
+        action.governance_risks.add(risk)
     if project:
         from governance.services.planning_solutions import execution_scope_snapshot
 

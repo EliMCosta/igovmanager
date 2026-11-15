@@ -166,7 +166,10 @@ class ResponsibilitySourceAdapter:
         if getattr(source, f"{field}_id") == assignee.pk:
             raise ValidationError(gettext("The selected person is already responsible for this item."))
         service = import_string(REASSIGNMENT_SERVICES[(model_label, field)])
-        service(source, actor, assignee, reason=reason or gettext("Task assigned"))
+        try:
+            service(source, actor, assignee, reason=reason or gettext("Task assigned"))
+        except PermissionDenied as exc:
+            raise ValidationError(str(exc)) from exc
 
 
 class OperationSourceAdapter:

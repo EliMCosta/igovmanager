@@ -196,7 +196,7 @@ class ItemVersion(VersionTarget, ValidatedRecord):
         verbose_name=gettext_lazy("Process model"),
     )
     file = models.FileField(
-        upload_to=artifact_path, max_length=500, blank=True, verbose_name=gettext_lazy("CSV file")
+        upload_to=artifact_path, max_length=500, blank=True, verbose_name=gettext_lazy("Artifact file")
     )
     url = models.URLField(gettext_lazy("Artefact link"), blank=True)
     original_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Original name"))

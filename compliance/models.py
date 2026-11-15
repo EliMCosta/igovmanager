@@ -830,6 +830,14 @@ class ProgramControl(TimeStampedUUIDModel):
         related_name="owned_compliance_controls",
         verbose_name=gettext_lazy("Owner"),
     )
+    default_reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="default_reviewed_compliance_controls",
+        verbose_name=gettext_lazy("Default assurance reviewer"),
+    )
     target_maturity = models.PositiveSmallIntegerField(
         null=True,
         blank=True,
@@ -870,27 +878,46 @@ class ProgramControl(TimeStampedUUIDModel):
         ]
 
     def clean(self) -> None:
+        errors = {}
         if self.baseline_id and self.control_id and self.baseline.release_id != self.control.release_id:
-            raise ValidationError(
-                {"control": gettext("The control must belong to the SCF version of the baseline.")}
-            )
+            errors["control"] = gettext("The control must belong to the SCF version of the baseline.")
         if self.owner_id:
             if not self.owner.is_active:
-                raise ValidationError({"owner": gettext("The operational manager shall be active.")})
-            unit_id = self.baseline.program.unit_id
-            if not has_action_capability(
+                errors["owner"] = gettext("The operational manager shall be active.")
+            elif self.baseline_id and not has_action_capability(
                 self.owner,
                 CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
                 "create" if self._state.adding else "update",
-                unit_id=str(unit_id or ""),
+                unit_id=str(self.baseline.program.unit_id or ""),
             ):
-                raise ValidationError(
-                    {
-                        "owner": gettext(
-                            "The operational manager does not act within the scope of the program."
-                        )
-                    }
+                errors["owner"] = gettext(
+                    "The operational manager does not act within the scope of the program."
                 )
+        if self.default_reviewer_id:
+            from compliance.permissions import can_review_program
+            from core.models import UserIdentity
+
+            cached_identity = self.default_reviewer._state.fields_cache.get("identity_metadata")
+            is_technical = (
+                bool(cached_identity and cached_identity.technical_account)
+                or UserIdentity.objects.filter(
+                    user_id=self.default_reviewer_id, technical_account=True
+                ).exists()
+            )
+            if not self.default_reviewer.is_active:
+                errors["default_reviewer"] = gettext("The default assurance reviewer must be active.")
+            elif is_technical:
+                errors["default_reviewer"] = gettext(
+                    "The reviewer shall have the role of Conformity Manager within the scope of the program."
+                )
+            elif self.owner_id and self.owner_id == self.default_reviewer_id:
+                errors["default_reviewer"] = gettext("The reviewer cannot run a campaign control.")
+            elif self.baseline_id and not can_review_program(self.default_reviewer, self.baseline.program):
+                errors["default_reviewer"] = gettext(
+                    "The reviewer shall have the role of Conformity Manager within the scope of the program."
+                )
+        if errors:
+            raise ValidationError(errors)
 
     def __str__(self) -> str:
         return f"{self.baseline.program.code}: {self.control.code}"
@@ -919,6 +946,7 @@ class ProgramControl(TimeStampedUUIDModel):
                 "inherited",
                 "execution_mode",
                 "owner_id",
+                "default_reviewer_id",
                 "target_maturity",
                 "cadence",
                 "local_title",
@@ -951,6 +979,14 @@ class ProgramControl(TimeStampedUUIDModel):
         if state != BaselineState.DRAFT:
             raise ValidationError(gettext("Controls of an active baseline cannot be deleted."))
         return super().delete(*args, **kwargs)
+
+    @property
+    def rasci_cells(self) -> list[tuple[str, list]]:
+        by_kind: dict[str, list] = {kind: [] for kind in "RASCI"}
+        for assignment in self.responsibilities.all():
+            if assignment.responsibility in by_kind:
+                by_kind[assignment.responsibility].append(assignment.user)
+        return [(kind, by_kind[kind]) for kind in "RASCI"]
 
 
 class ResponsibilityKind(models.TextChoices):
@@ -1425,6 +1461,12 @@ class ControlAssessment(TimeStampedUUIDModel):
     )
     risks = models.ManyToManyField(
         GovernanceRisk, blank=True, related_name="control_assessments", verbose_name=gettext_lazy("Risks")
+    )
+    risk_triage_reason = models.TextField(
+        blank=True, verbose_name=gettext_lazy("Reason to request risk triage")
+    )
+    risk_triage_due_date = models.DateField(
+        null=True, blank=True, verbose_name=gettext_lazy("Risk triage deadline")
     )
     justification = models.TextField(blank=True, verbose_name=gettext_lazy("Reason"))
     examination_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Examination record"))
@@ -2505,7 +2547,7 @@ class ComplianceFinding(TimeStampedUUIDModel):
         blank=True,
         related_name="linked_findings",
         verbose_name=gettext_lazy("Related controls"),
-        help_text=gettext_lazy("Controls whose later assessments verify that the finding was remediated."),
+        help_text=gettext_lazy("Controls that must be retested to verify this finding."),
     )
     risks = models.ManyToManyField(
         GovernanceRisk, blank=True, related_name="compliance_findings", verbose_name=gettext_lazy("Risks")
@@ -2651,12 +2693,11 @@ class ComplianceFinding(TimeStampedUUIDModel):
         from core.localization import localized_choice_label
 
         assessment = self.assessment
-        return format_lazy(
-            "{} — {} · {}",
-            assessment.program_control.control.code,
-            localized_choice_label(assessment, "result"),
-            assessment.campaign.name,
-        )
+        code = assessment.program_control.control.code
+        result = localized_choice_label(assessment, "result")
+        if not assessment.result:  # no conclusion recorded: never render a dangling "— ·"
+            return format_lazy("{} · {}", code, assessment.campaign.name)
+        return format_lazy("{} — {} · {}", code, result, assessment.campaign.name)
 
     @property
     def display_title(self) -> str:
@@ -2791,6 +2832,51 @@ class FindingAction(TimeStampedUUIDModel):
         if self.status in CLOSED_ACTION_STATUSES:
             raise ValidationError(gettext("Actions completed cannot be deleted."))
         return super().delete(*args, **kwargs)
+
+
+class FindingRetest(TimeStampedUUIDModel):
+    assessment = models.OneToOneField(
+        ControlAssessment, on_delete=models.CASCADE, related_name="finding_retest"
+    )
+    finding = models.ForeignKey(ComplianceFinding, on_delete=models.PROTECT, related_name="retests")
+    corrected_at = models.DateTimeField(
+        null=True, blank=True, verbose_name=gettext_lazy("Correction applied at")
+    )
+    tested_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Retest performed at"))
+    result = models.CharField(
+        max_length=16, choices=TestResult.choices, blank=True, verbose_name=gettext_lazy("Retest result")
+    )
+    notes = models.TextField(blank=True, verbose_name=gettext_lazy("Work performed and result observed"))
+    evidence = models.ForeignKey(
+        EvidenceArtifact,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="finding_retests",
+        verbose_name=gettext_lazy("Retest evidence"),
+    )
+
+    @program_write("self")
+    def save(self, *args, **kwargs):
+        assessment = self.assessment
+        state, campaign_status = ControlAssessment.objects.values_list("state", "campaign__status").get(
+            pk=self.assessment_id
+        )
+        if state not in ASSESSMENT_EXECUTOR_STATES or campaign_status != CampaignStatus.ACTIVE:
+            raise ValidationError(gettext("A submitted retest is read only."))
+        if self.finding.program_id != assessment.campaign.program_id:
+            raise ValidationError(gettext("The finding must belong to the same program."))
+        if (
+            not self._state.adding
+            and type(self)
+            .objects.filter(pk=self.pk)
+            .exclude(assessment_id=self.assessment_id, finding_id=self.finding_id)
+            .exists()
+        ):
+            raise ValidationError(gettext("The finding and assessment of a retest cannot change."))
+        if self.evidence_id and self.evidence.assessment_id != self.assessment_id:
+            raise ValidationError(gettext("Choose evidence from this reassessment."))
+        return super().save(*args, **kwargs)
 
 
 class FindingResponseStatus(models.TextChoices):

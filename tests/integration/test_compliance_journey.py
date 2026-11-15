@@ -76,7 +76,7 @@ def test_followup_requires_risk_decision_and_verification(client, catalog_factor
     query = ComplianceFinding.objects.filter(pk=finding.pk)
     assert pending_finding_followups(query).exists()
     assert with_finding_status(query).get().finding_status == "OPEN"
-    _later_assessment(manager, first, "CONFORMS")
+    _later_assessment(manager, first, "CONFORMS", finding=finding)
     assert finding_followup(finding)["verification"] == "verified"
     assert pending_finding_followups(query).exists()
     report = ComplianceReport(program=campaign.program, format="CSV", requested_by=manager)
@@ -143,6 +143,8 @@ def test_legacy_approval_remains_usable_but_cannot_be_reused(catalog_factory, us
 
 
 def test_verification_work_is_idempotent_and_closes_only_after_retest(catalog_factory, user_factory, unit):
+    from django.utils import timezone
+
     from compliance.models import ComplianceFinding, FindingDisposition
     from compliance.services.followup import reconcile_verification_tasks
     from tests.support.compliance_campaigns import later_assessment as _later_assessment
@@ -168,7 +170,7 @@ def test_verification_work_is_idempotent_and_closes_only_after_retest(catalog_fa
     )
     assert notices.filter(recipient=manager).count() == 1
     assert notices.count() == notices.values("recipient_id").distinct().count()
-    second = _later_assessment(manager, first, "CONFORMS")
+    second = _later_assessment(manager, first, "CONFORMS", finding=finding)
     from compliance.models import ControlAssessment
     from compliance.services.followup import finding_followup
 
@@ -194,7 +196,7 @@ def test_verification_work_is_idempotent_and_closes_only_after_retest(catalog_fa
     assert finding_followup(finding)["verification_work"] == "idle"
     assert finding_guidance(finding, manager)["can_act"]
     finding.related_controls.remove(other)
-    ControlAssessment.objects.filter(pk=second.pk).update(state="APPROVED", approved_at=second.created_at)
+    ControlAssessment.objects.filter(pk=second.pk).update(state="APPROVED", approved_at=timezone.now())
 
     reconcile_verification_tasks()
     assert tasks.get().status == "DONE"

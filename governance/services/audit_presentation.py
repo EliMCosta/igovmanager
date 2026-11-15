@@ -79,6 +79,7 @@ ACTION_LABELS = {
     "WORKFLOW_BPMS_EFFECT": pgettext_lazy("audit action", "Module action run"),
     "WORKFLOW_BPMS_PROJECT_USE_CHANGED": pgettext_lazy("audit action", "Availability for projects changed"),
     "WORKFLOW_BPMS_CONNECTOR_SECRET_CHANGED": pgettext_lazy("audit action", "Connector secret changed"),
+    "settings.mcp_access.toggled": pgettext_lazy("audit action", "MCP access toggled"),
 }
 
 # The last word of a code (PLANNING_NEEDS_CLOSE, settings.user.created...) names what happened;

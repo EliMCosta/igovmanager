@@ -10,6 +10,7 @@
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ list_url }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to items") %}</a>
   </div>
 </header>
+{% include "management/_workflow_next_action.html" with steps=workflow_steps %}
 {% if item.contract_id %}
 <section class="panel mb-4" aria-labelledby="item-delivery-title">
   <div class="panel-heading">

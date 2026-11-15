@@ -1188,13 +1188,13 @@ class ContinuityExercise(TimeStampedUUIDModel):
 
     @property
     def met_rto(self) -> bool | None:
-        if self.plan.product_id or self.achieved_rto_hours is None or self.plan.target.rto_hours is None:
+        if self.achieved_rto_hours is None or self.plan.target.rto_hours is None:
             return None
         return self.achieved_rto_hours <= self.plan.target.rto_hours
 
     @property
     def met_rpo(self) -> bool | None:
-        if self.plan.product_id or self.achieved_rpo_hours is None or self.plan.target.rpo_hours is None:
+        if self.achieved_rpo_hours is None or self.plan.target.rpo_hours is None:
             return None
         return self.achieved_rpo_hours <= self.plan.target.rpo_hours
 

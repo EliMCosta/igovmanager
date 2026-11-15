@@ -6,7 +6,6 @@
   {% if risk_planning.accepted %}
   <p>{% translate "An accepted risk is monitored without treatment, so it needs no planning link." %}</p>
   {% else %}
-  {% if not risk_planning.closed %}<p class="ui-hint">{% translate "Before execution: tactical detail, required planning deliberations, a current execution window and the external decision when required. These requirements are independent." %}</p>{% endif %}
   {% if risk_planning.new %}
   <p>{% translate "Save the new risk as Open before linking it to planning. This form does not create a planning link automatically." %}</p>
   {% elif risk_planning.state != 'AUTHORIZED' and not risk_planning.closed %}
@@ -37,7 +36,12 @@
   {% if risk_planning.can_refer and risk_planning_form %}
     {% module_link 'management:risk-detail' %}<a href="{% scope_link %}{% url 'management:risk-detail' risk_planning.risk.pk %}{% endscope_link %}">{% translate "Open the risk to register or consult its planning demand" %}</a>{% endmodule_link %}
   {% endif %}
-  <p>{% translate "Change these links in an editable plan revision. Planning authorization does not replace the treatment's external decision." %}</p>
+  {% endif %}
+  {% if not risk_planning.closed %}
+  <details class="text-sm"><summary>{% translate "How it works" %}</summary>
+    <p class="mt-2{% if risk_planning.new %} mb-0{% endif %}">{% translate "Before execution: tactical detail, required planning deliberations, a current execution window and the external decision when required. These requirements are independent." %}</p>
+    {% if not risk_planning.new %}<p class="mb-0">{% translate "Change these links in an editable plan revision. Planning authorization does not replace the treatment's external decision." %}</p>{% endif %}
+  </details>
   {% endif %}
   {% endif %}
   {% include "management/_grc_dependencies.html" %}

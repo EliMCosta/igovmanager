@@ -490,6 +490,8 @@ def start(
     )
     require(actor, cycle, "create")
     if previous:
+        if previous.process_id != process.pk:
+            raise ValidationError(_("The source model belongs to another process."))
         existing = ProcessCycle.objects.filter(previous_cycle=previous).first()
         if existing:
             require(actor, existing, "read")
@@ -1078,12 +1080,15 @@ def create_destination(actor, cycle, kind, values, *, manager=None, contribution
         from work.services import create_task
 
         architecture.require_module("tasks")
+        target_project = values.get("project", project)
+        if target_project is not None:
+            validate_target(actor, cycle, target_project)
         task = create_task(
             actor=actor,
             title=common["title"],
             assignee=cycle.owner,
             unit=cycle.unit,
-            project=values.get("project", project),
+            project=target_project,
             description=f"{cycle.title}\n\n{cycle.problem}\n\n{cycle.expected_outcome}",
             due_date=cycle.due_date,
         )
@@ -1111,6 +1116,7 @@ def create_destination(actor, cycle, kind, values, *, manager=None, contribution
         from work.ppm_services import save_group
 
         architecture.require_module("projects")
+        architecture.require_module("ppm")
         return save_group(
             actor=actor,
             kind="program",
@@ -1355,7 +1361,7 @@ def adopt_release(revision, actor, evidence):
     cycle = ProcessCycle.objects.select_for_update().get(pk=revision.cycle_id)
     if cycle.state != "IMPLEMENT" or cycle.selected_id != revision.pk:
         raise ValidationError(_("The improvement cycle is not implementing this process version."))
-    adopt_selected(cycle, actor, evidence)
+    adopt_selected(cycle, actor, evidence, measure=not cycle.light or bool(cycle.indicator_id))
     changed(cycle, actor, "BPM_ADOPT", evidence=evidence)
 
 

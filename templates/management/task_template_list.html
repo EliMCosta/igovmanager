@@ -24,7 +24,7 @@
       </div>
 </form>
 <section class="panel">
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table ui-table-sticky align-middle mb-0" aria-labelledby="management-task-template-list-heading">
       <thead>
         <tr>
@@ -38,11 +38,11 @@
       <tbody>
         {% for template in page %}
         <tr>
-          <td>{{ template.name }}{% if template.description %}<div class="text-sm text-muted">{{ template.description|truncatechars:120 }}</div>{% endif %}</td>
-          <td>{{ template.field_count }}</td>
-          <td>{{ template.task_count }}</td>
-          <td>{% if template.active %}<span class="ui-badge ui-tone-success">{% translate "Active" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}</td>
-          <td class="ui-cell-actions">
+          <td data-label="{% translate 'Name' %}">{{ template.name }}{% if template.description %}<div class="text-sm text-muted">{{ template.description|truncatechars:120 }}</div>{% endif %}</td>
+          <td data-label="{% translate 'Custom fields' %}">{{ template.field_count }}</td>
+          <td data-label="{% translate 'Tasks' %}">{{ template.task_count }}</td>
+          <td data-label="{% translate 'Status' %}">{% if template.active %}<span class="ui-badge ui-tone-success">{% translate "Active" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}</td>
+          <td class="ui-cell-actions" data-label="{% translate 'Actions' %}">
             {% module_link "management:task-template-edit" hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{% url 'management:task-template-edit' template.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}: {{ template.name }}" data-action-touch-label>{% include "_action_icon.html" with name="edit" label=_("Edit") action_context=template.name %}</a>{% endmodule_link %}
           </td>
         </tr>

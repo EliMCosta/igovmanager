@@ -41,7 +41,7 @@ class GuidingDocumentSourceKind(models.TextChoices):
 class GuidingDocument(TimeStampedUUIDModel):
     code = models.CharField(max_length=80, verbose_name=gettext_lazy("Code"))
     kind = models.CharField(
-        max_length=24, choices=GuidingDocumentKind.choices, verbose_name=gettext_lazy("List")
+        max_length=24, choices=GuidingDocumentKind.choices, verbose_name=gettext_lazy("Kind")
     )
     unit = models.ForeignKey(
         OrganizationUnit,
@@ -250,7 +250,7 @@ class GuidingDocumentRevision(BusinessVersionMixin, TimeStampedUUIDModel):
         upload_to=guiding_document_upload_path,
         max_length=500,
         blank=True,
-        verbose_name=gettext_lazy("CSV file"),
+        verbose_name=gettext_lazy("PDF file"),
     )
     original_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Original name"))
     mime_type = models.CharField(max_length=120, blank=True, verbose_name=gettext_lazy("Mime type"))

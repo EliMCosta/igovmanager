@@ -205,6 +205,7 @@ def budget_by_class(rows, classes=None):
             {
                 "year": year,
                 "amounts": [table[year].get(label, Decimal(0)) for label in labels],
+                "pairs": [(label, table[year].get(label, Decimal(0))) for label in labels],
                 "total": sum(table[year].values(), Decimal(0)),
             }
             for year in sorted(table)

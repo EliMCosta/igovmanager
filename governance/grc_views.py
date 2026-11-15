@@ -24,6 +24,7 @@ from governance.grc_forms import (
     GRCReportProfileForm,
     ReferralForm,
     ReturnForm,
+    SharedTreatmentActionForm,
     TreatmentTaskForm,
 )
 from governance.models import (
@@ -61,6 +62,10 @@ def institutional_program(request):
         rows = rows.filter(
             Q(title__icontains=query) | Q(institutional_id__icontains=query) | Q(code__icontains=query)
         )
+    tier = request.GET.get("tier", "").strip()
+    enterprise_count = rows.filter(enterprise_matrix=True).count()
+    if tier == "enterprise":
+        rows = rows.filter(enterprise_matrix=True)
 
     triage = (
         risks.visible_risks(request.user)
@@ -82,6 +87,8 @@ def institutional_program(request):
                 request.GET.get("page")
             ),
             "query": query,
+            "tier": tier,
+            "enterprise_count": enterprise_count,
             "central": risks.central_manager(request.user),
             "triage": triage,
         },
@@ -93,7 +100,26 @@ def institutional_program(request):
 def risk_admit(request, pk):
     risk = _risk(request.user, pk)
     risks.institutionalize(risk, request.user)
-    messages.success(request, gettext("Risk included in the organizational program."))
+    messages.success(request, gettext("Risk included in the sectoral IT risk matrix (RISCOS-TI)."))
+    return redirect("management:risk-detail", pk=pk)
+
+
+@login_required
+@require_POST
+def risk_enterprise_matrix(request, pk):
+    risk = _risk(request.user, pk)
+    action = request.POST.get("action", "").strip().lower()
+    if action not in {"include", "remove"}:
+        raise ValidationError(gettext("Select whether to include or remove the risk."))
+    include = action == "include"
+    reason = request.POST.get("reason", "").strip()
+    risks.set_enterprise_matrix(risk, request.user, include=include, reason=reason)
+    messages.success(
+        request,
+        gettext("Risk marked for the enterprise risk matrix (COSO ERM).")
+        if include
+        else gettext("Risk removed from the enterprise risk matrix (COSO ERM)."),
+    )
     return redirect("management:risk-detail", pk=pk)
 
 
@@ -104,7 +130,11 @@ def risk_treatment(request, pk):
     assignee_view = risk is None
     if assignee_view:
         risk = get_object_or_404(
-            GovernanceRisk.objects.filter(treatment_actions__task__assignee=request.user).distinct(), pk=pk
+            GovernanceRisk.objects.filter(
+                Q(treatment_actions__task__assignee=request.user)
+                | Q(treatment_actions__finding_action__owner=request.user)
+            ).distinct(),
+            pk=pk,
         )
         if request.method == "POST":
             raise PermissionDenied
@@ -113,6 +143,9 @@ def risk_treatment(request, pk):
         request.POST if action == "send" else None, request.FILES if action == "send" else None
     )
     task_form = TreatmentTaskForm(request.POST if action == "task" else None, risk=risk)
+    shared_form = SharedTreatmentActionForm(
+        request.POST if action == "share" else None, risk=risk, actor=request.user
+    )
     return_form = ReturnForm(
         request.POST if action == "return" else None, request.FILES if action == "return" else None
     )
@@ -127,6 +160,9 @@ def risk_treatment(request, pk):
             elif action == "task" and task_form.is_valid():
                 risks.add_treatment_task(risk, request.user, **task_form.cleaned_data)
                 done = gettext("Mitigation action added.")
+            elif action == "share" and shared_form.is_valid():
+                risks.link_finding_treatment(risk, request.user, **shared_form.cleaned_data)
+                done = gettext("Corrective action linked to risk treatment.")
             elif action == "return" and return_form.is_valid():
                 referral = get_object_or_404(risk.referrals, pk=request.POST.get("referral"))
                 risks.return_treatment(referral, request.user, **return_form.cleaned_data)
@@ -139,7 +175,11 @@ def risk_treatment(request, pk):
                 risks.cancel_treatment_task(
                     risk, request.user, action=item, reason=request.POST.get("reason", "")
                 )
-                done = gettext("Mitigation action cancelled.")
+                done = (
+                    gettext("Corrective action removed from treatment.")
+                    if item.finding_action_id
+                    else gettext("Mitigation action cancelled.")
+                )
             else:
                 raise ValidationError(gettext("Check the required fields of the selected action."))
         except ValidationError as exc:
@@ -148,11 +188,13 @@ def risk_treatment(request, pk):
             messages.success(request, done)
             return redirect("management:risk-treatment", pk=pk)
     from governance.services.risks import can_manage_risk
-    from work.permissions import can_view_task
 
     can_read_documents = not assignee_view and can_manage_risk(request.user, risk)
     can_edit = can_read_documents and request.user.pk == risk.owner_id
-    actions = list(risk.treatment_actions.select_related("task__assignee"))
+    actions = risks.treatment_action_rows(
+        risk.treatment_actions.select_related("task__assignee", "finding_action__owner"),
+        request.user,
+    )
     referrals = list(risk.referrals.all())
     latest = referrals[0] if referrals else None
     # Who records a pending return, named once for the gate and for the sender's hint.
@@ -208,12 +250,12 @@ def risk_treatment(request, pk):
             # A refused return reopens the form of the referral it was for.
             "return_open": request.POST.get("referral", "") if action == "return" else "",
             "actions": actions,
-            "viewable_task_ids": {
-                item.task_id for item in actions if item.task_id and can_view_task(request.user, item.task)
-            },
             "referral_form": referral_form,
             "return_form": return_form,
             "task_form": task_form,
+            "shared_form": shared_form
+            if can_edit and (shared_form.is_bound or shared_form.fields["finding_action"].queryset.exists())
+            else None,
             "can_edit": can_edit,
             "can_record": can_read_documents,
             # The sender of the pending referral reads who records its return instead of the form.

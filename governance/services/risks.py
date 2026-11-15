@@ -907,7 +907,11 @@ def risk_next_action(
     from core.forms import person_label
     from core.issues import Issue
     from core.localization import format_date
-    from governance.services.institutional_risks import awaiting_decision, treatment_issues
+    from governance.services.institutional_risks import (
+        awaiting_decision,
+        treatment_action_rows,
+        treatment_issues,
+    )
 
     if risk.status == RiskStatus.CLOSED:
         return {"action": gettext("Risk closed"), "responsible": "", "step": 4}
@@ -1081,9 +1085,9 @@ def risk_next_action(
                 "step": 2,
                 "pending": pending,
             }
-        tasks = [item.task for item in risk.treatment_actions.all() if item.task.status != "CANCELLED"]
-        open_tasks = [task for task in tasks if task.status != "DONE"]
-        if tasks and not open_tasks:
+        actions = [item for item in risk.treatment_actions.all() if item.status != "CANCELLED"]
+        open_actions = [item for item in actions if not item.is_terminal]
+        if actions and not open_actions:
             return {
                 **result,
                 "action": gettext("Reassess the residual risk and move it to monitoring"),
@@ -1104,7 +1108,7 @@ def risk_next_action(
             if risk.due_date
             else gettext("Carry out the treatment")
         )
-        assignees = {task.assignee_id: task.assignee for task in open_tasks if task.assignee_id}
+        assignees = {item.assignee.pk: item.assignee for item in open_actions if item.assignee is not None}
         if assignees:
             # Whoever carries out the open tasks acts now, not the owner.
             result = {
@@ -1118,13 +1122,13 @@ def risk_next_action(
             "pending": [
                 Issue(
                     gettext("{value0} — {value1}, due {value2}").format(
-                        value0=task.display_title,
-                        value1=person_label(task.assignee) if task.assignee_id else "—",
-                        value2=format_date(task.due_date),
+                        value0=item.label,
+                        value1=person_label(item.assignee) if item.assignee else "—",
+                        value2=format_date(item.due_date),
                     ),
                     url=treatment,
                 )
-                for task in open_tasks
+                for item in treatment_action_rows(open_actions, viewer)
             ],
         }
     return {

@@ -17,7 +17,7 @@
 {% include "management/_topology_views.html" with topology_view="graph" %}
 
 
-<form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}" data-filter-manual>{% scope_fields %}
+<form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="topology-query">{% translate "Search node" %}</label>
     <input class="ui-input" id="topology-query" name="q" value="{{ query }}" placeholder="{% translate "External name, origin or identifier" %}">
@@ -41,7 +41,7 @@
       </div>
     </div>
   </details>
-  <button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="open" label=_("Explore") %}</button>{% if query %}{% module_link "management:topology" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology' %}{% endscope_link %}" title="{% translate "Clear search" %}" aria-label="{% translate "Clear search" %}">{% include "_action_icon.html" with name="clear" label=_("Clear search") %}</a>{% endmodule_link %}{% endif %}{% if can_scope_node and can_edit_edges %}{% module_link "management:topology-node-scope" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-node-scope' root.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="assign" label=_("Set unit") %}</a>{% endmodule_link %}{% endif %}</form>
+  <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="open" label=_("Explore") %}</button>{% if query %}{% module_link "management:topology" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology' %}{% endscope_link %}" title="{% translate "Clear search" %}" aria-label="{% translate "Clear search" %}">{% include "_action_icon.html" with name="clear" label=_("Clear search") %}</a>{% endmodule_link %}{% endif %}{% if can_scope_node and can_edit_edges %}{% module_link "management:topology-node-scope" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-node-scope' root.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="assign" label=_("Set unit") %}</a>{% endmodule_link %}{% endif %}</form>
 
 {% if root %}
 <div class="grid grid-cols-12 gap-4">

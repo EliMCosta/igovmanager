@@ -14,17 +14,33 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% if next_action %}{% include "management/_workflow_next_action.html" with steps=workflow_steps steps_label=_("Handover stages") %}{% endif %}
 <section class="panel mb-4">
   <h2>{% translate "Approved operational requirements" %}</h2>
-  <p class="detail-prose">{{ action.handover_requirements }}</p>
+  <p class="text-sm text-muted mb-2">{% term "operational_handover" %}</p>
+  <p class="detail-prose">{{ action.handover_requirements|default:_("No specific operational handover requirements recorded on the action.") }}</p>
   {% if record.accepted_at %}
   <p>{% translate "Accepted" %}: {{ record.accepted_at|localized_date }} · {{ record.accepted_by|person_label }}</p>
   {% endif %}
 </section>
 <form method="post" class="panel">{% csrf_token %}{% include "management/_form_fields.html" %}{% if not record.accepted_at %}
-<div class="flex flex-wrap gap-3">
-  <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="save" label=_("Save handover") %}</button>{% if saved %}<button class="ui-button ui-button-success" name="accept" value="1">{% include "_action_icon.html" with name="check" label=_("Accept operational responsibility") %}</button>{% endif %}
-</div>
+  {% if can_save or can_accept %}
+  <div class="flex flex-wrap items-center gap-3">
+    {% if can_save %}
+    <button class="ui-button {% if can_accept and not handover_blockers %}ui-button-secondary{% else %}ui-button-primary{% endif %}">{% include "_action_icon.html" with name="save" label=_("Save handover") %}</button>
+    {% endif %}
+    {% if can_accept %}
+      {% if handover_blockers %}
+      <button type="button" class="ui-button ui-button-secondary" disabled aria-describedby="handover-accept-blockers">{% include "_action_icon.html" with name="check" label=_("Accept operational responsibility") %}</button>
+      <span class="ui-hint" id="handover-accept-blockers">{{ handover_blockers|join:" " }}</span>
+      {% else %}
+      <button class="ui-button ui-button-primary" name="accept" value="1">{% include "_action_icon.html" with name="check" label=_("Accept operational responsibility") %}</button>
+      {% endif %}
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="ui-hint mb-0">{% if saved %}{% translate "Only the assigned operational owner can accept this handover." %}{% else %}{% translate "Only cycle managers can prepare the operational handover once the plan revision is approved." %}{% endif %}</p>
+  {% endif %}
 {% endif %}</form>
 {% endblock %}
 

@@ -6,10 +6,10 @@
 <header class="page-header content-heading">
   <div class="page-header-main">
     <h1>{{ record.title }}</h1>
-    <div class="detail-header-meta"><span class="ui-chip">{{ title }}</span><span class="ui-chip">{{ record.unit }}</span></div>
+    <div class="detail-header-meta"><span class="ui-chip">{{ title }}</span><span class="ui-chip">{{ record.unit|default:_("Organizational") }}</span></div>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
-    {% if can_edit %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:service-management-edit' kind record.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endif %}{% if can_list %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:service-management-list' kind %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back") %}</a>{% endif %}
+    {% if can_edit %}<a class="ui-button {% if actions or can_create_change %}ui-button-secondary{% elif next_action.action_label and next_action.action_url %}{% if next_action.action_url|same_page:request.path %}ui-button-primary{% else %}ui-button-secondary{% endif %}{% else %}ui-button-primary{% endif %}" href="{% scope_link %}{% url 'management:service-management-edit' kind record.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endif %}{% if can_list %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:service-management-list' kind %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back") %}</a>{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -44,17 +44,17 @@
     {% endif %}{% include 'management/_planning_result_reviews.html' with reviews=result_reviews %}{% endif %}
     {% if actions %}
     <section class="panel" aria-labelledby="next-action-title">
-      <h2 id="next-action-title">{% translate "Next action" %}</h2>
+      <h2 id="next-action-title">{% translate "Record action" %}</h2>
       <form method="post">{% csrf_token %}{% include "management/_form_fields.html" %}
       <div class="flex flex-wrap gap-2">
-        {% for operation,label in actions %}<button name="operation" value="{{ operation }}" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="next" label=label %}</button>{% endfor %}
+        {% for operation,label in actions %}<button name="operation" value="{{ operation }}" class="ui-button {% if forloop.first %}ui-button-primary{% else %}ui-button-secondary{% endif %}">{% include "_action_icon.html" with name="next" label=label %}</button>{% endfor %}
       </div>
       </form>
     </section>
     {% endif %}
     {% if can_create_change %}
     <p>
-      <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:change-create' %}?source={{ record.pk }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Create change") %}</a>
+      <a class="ui-button {% if actions %}ui-button-secondary{% else %}ui-button-primary{% endif %}" href="{% scope_link %}{% url 'management:change-create' %}?source={{ record.pk }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Create change") %}</a>
     </p>
     {% endif %}
     {% if operational_context %}
@@ -68,12 +68,12 @@
     </section>
     {% endif %}
     {% if history %}
-    <section class="panel">
-      <h2>{% translate "History" %}</h2>
-      <ul>
+    <details class="panel"{% if history|length <= 5 %} open{% endif %}>
+      <summary>{% translate "History" %} ({{ history|length }})</summary>
+      <ul class="mt-3">
         {% for event in history %}<li class="py-2">{{ event.occurred_at|localized_date }} · {% if event.actor %}{{ event.actor|person_label }}{% else %}—{% endif %} · {{ event|audit_action }}</li>{% endfor %}
       </ul>
-    </section>
+    </details>
     {% endif %}
   </div>
 </div>

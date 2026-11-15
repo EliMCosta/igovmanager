@@ -16,7 +16,7 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.mark.parametrize("result,state", [("CONFORMS", "verified"), ("PARTIAL", "not_verified")])
-def test_later_assessment_verifies_a_finding(client, catalog_factory, user_factory, unit, result, state):
+def test_targeted_retest_verifies_a_finding(client, catalog_factory, user_factory, unit, result, state):
     manager, _campaign_obj, first = running_campaign(catalog_factory, user_factory, unit)
     finding = ComplianceFinding.objects.create(
         program=first.campaign.program,
@@ -25,7 +25,7 @@ def test_later_assessment_verifies_a_finding(client, catalog_factory, user_facto
         description="D",
     )
     assert finding_verifications([finding])[finding.pk]["state"] is None
-    second = _later_assessment(manager, first, result)
+    second = _later_assessment(manager, first, result, finding=finding)
     verification = finding_verifications([finding])[finding.pk]
     assert verification["state"] == state
     assert verification["assessments"] == [second]
@@ -62,6 +62,142 @@ def test_not_applicable_does_not_verify(catalog_factory, user_factory, unit):
     assert finding_verifications([finding])[finding.pk]["state"] is None
 
 
+def test_new_generic_approval_does_not_verify_a_finding(catalog_factory, user_factory, unit):
+    from compliance.services.followup import finding_followup
+
+    manager, campaign, first = running_campaign(catalog_factory, user_factory, unit)
+    finding = ComplianceFinding.objects.create(
+        program=campaign.program, assessment=first, title="Missing review of privileged accounts"
+    )
+    _later_assessment(manager, first, "CONFORMS")
+    assert finding_followup(finding)["verification"] == "awaiting"
+    assert finding_verifications([finding])[finding.pk]["assessments"] == []
+
+
+def test_finding_retest_requires_later_specific_evidence_and_independent_review(
+    client, catalog_factory, user_factory, unit
+):
+    from compliance.models import ControlAssessment, FindingAction
+    from compliance.services.evidence import create_evidence
+    from compliance.services.findings import create_finding_action, transition_finding_action
+    from compliance.services.followup import finding_followup
+    from core.models import Role
+
+    manager, campaign, first = running_campaign(catalog_factory, user_factory, unit)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    finding = ComplianceFinding.objects.create(
+        program=campaign.program, assessment=first, title="Privileged access review missing"
+    )
+    completion = timezone.now() - timedelta(seconds=1)
+    FindingAction.objects.create(
+        finding=finding,
+        title="Record the first access review",
+        owner=manager,
+        due_date=timezone.localdate(),
+        status="COMPLETED",
+        completed_at=completion,
+    )
+    ControlAssessment.objects.filter(pk=first.pk).update(state="APPROVED")
+    type(campaign).objects.filter(pk=campaign.pk).update(status="COMPLETED")
+    client.force_login(manager)
+    endpoint = "/api/v1/management/compliance/"
+    response = client.post(
+        endpoint + "campaigns/",
+        {
+            "program": str(campaign.program_id),
+            "name": "Targeted retest",
+            "starts_on": str(timezone.localdate()),
+            "due_date": str(timezone.localdate()),
+            "controls": [str(first.program_control_id)],
+            "finding": str(finding.pk),
+            "reviewer": reviewer.pk,
+        },
+        content_type="application/json",
+    )
+    assert response.status_code == 201, response.text
+    assessment = ControlAssessment.objects.get(campaign_id=response.json()["id"])
+    tested_at = timezone.now()
+    evidence = create_evidence(
+        actor=manager,
+        program=campaign.program,
+        assessment=assessment,
+        title="Dated record of the review",
+        url="https://example.org/review-log",
+    )
+    evidence_from_origin = create_evidence(
+        actor=manager,
+        program=campaign.program,
+        assessment=assessment,
+        title="Ordinary historical evidence",
+        url="https://example.org/old-review-log",
+    )
+    type(evidence).objects.filter(pk=evidence_from_origin.pk).update(
+        created_at=completion,
+        reused_from=evidence,
+    )
+    url = endpoint + f"assessments/{assessment.pk}/"
+    assert (
+        client.patch(
+            url,
+            {"finding_retest": {"evidence": str(evidence_from_origin.pk)}},
+            content_type="application/json",
+        ).status_code
+        == 400
+    )
+    assessment.test_runs.update(result="PASS")
+
+    def save_retest(**data):
+        return client.patch(url, {"finding_retest": data}, content_type="application/json")
+
+    response = client.patch(
+        url, {"result": "CONFORMS", "actual_maturity": 3}, content_type="application/json"
+    )
+    assert response.status_code == 200
+    assert client.post(url + "submit/").status_code == 400  # Ordinary assessment evidence is insufficient.
+    response = save_retest(
+        corrected_at=finding.created_at.isoformat(),
+        tested_at=completion.isoformat(),
+        result="PASS",
+        notes="Repeat the privileged access review and inspect its signed log.",
+        evidence=str(evidence.pk),
+    )
+    assert response.status_code == 200, response.text
+    assert client.post(url + "submit/").status_code == 400
+    assert save_retest(tested_at=(timezone.now() + timedelta(days=1)).isoformat()).status_code == 200
+    assert client.post(url + "submit/").status_code == 400
+    assert save_retest(tested_at=tested_at.isoformat()).status_code == 200
+    assert client.post(url + "submit/").status_code == 200
+    assert finding_followup(finding)["verification"] == "awaiting"
+    assert save_retest(notes="Changed in review").status_code == 403
+    client.force_login(reviewer)
+    response = client.post(url + "approve/", {"notes": "The dated review log supports the specific retest."})
+    assert response.status_code == 200, response.text
+    assert finding_followup(finding)["verification"] == "verified"
+    proof = finding_verifications([finding])[finding.pk]["retests"][0]
+    assert proof.evidence == evidence
+    assert proof.assessment.approved_by == reviewer
+
+    action = create_finding_action(
+        finding=finding,
+        actor=reviewer,
+        title="Correct a second batch of privileged accounts",
+        description="Apply the same correction to the newly identified accounts.",
+        owner=manager,
+        due_date=timezone.localdate(),
+    )
+    transition_finding_action(
+        action,
+        manager,
+        "COMPLETED",
+        completion_notes="Corrected the second batch.",
+        evidence={"title": "Second batch correction log", "url": "https://example.org/correction-log"},
+    )
+    assert finding_followup(finding)["verification"] == "awaiting"
+    assert finding_verifications([finding])[finding.pk]["assessments"] == []
+    proof.assessment.refresh_from_db()
+    assert proof.assessment.approved_by == reviewer
+
+
 def test_verified_finding_offers_no_extension_triage_or_deadline_change(
     client, catalog_factory, user_factory, unit
 ):
@@ -80,7 +216,7 @@ def test_verified_finding_offers_no_extension_triage_or_deadline_change(
         owner=manager,
         remediation_due_date=due,
     )
-    _later_assessment(manager, first, "CONFORMS")
+    _later_assessment(manager, first, "CONFORMS", finding=finding)
     client.force_login(manager)
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk])).text
     assert reverse("compliance:finding-deadline-extension-request", args=[finding.pk]) not in page
@@ -149,7 +285,7 @@ def test_verified_external_finding_keeps_its_unsent_reply_open(client, catalog_f
         remediation_due_date=today + timedelta(days=30),
     )
     finding.related_controls.add(first.program_control.control)
-    _later_assessment(manager, first, "CONFORMS")
+    _later_assessment(manager, first, "CONFORMS", finding=finding)
     client.force_login(manager)
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
     assert page.context["can_reassess"]
@@ -188,7 +324,7 @@ def test_verified_unowned_finding_still_takes_its_owner(client, catalog_factory,
     finding = ComplianceFinding.objects.create(
         program=first.campaign.program, assessment=first, title="Weak passwords", description="D"
     )
-    _later_assessment(manager, first, "CONFORMS")
+    _later_assessment(manager, first, "CONFORMS", finding=finding)
     client.force_login(user_factory(role=Role.COMPLIANCE_MANAGER))
     detail = reverse("compliance:finding-detail", args=[finding.pk])
     edit = reverse("compliance:finding-edit", args=[finding.pk])
@@ -268,7 +404,7 @@ def test_verified_finding_still_lists_the_dispatch_and_hides_the_frozen_triage_t
     FindingResponse.objects.create(
         finding=finding, revision=1, response_text="R", status="APPROVED", prepared_by=manager
     )
-    _later_assessment(manager, first, "CONFORMS")
+    _later_assessment(manager, first, "CONFORMS", finding=finding)
     verification = finding_verifications([finding])[finding.pk]
     action = finding_next_action(finding, verification)
     assert [str(item) for item in action["pending"]] == [
@@ -276,8 +412,12 @@ def test_verified_finding_still_lists_the_dispatch_and_hides_the_frozen_triage_t
     ]
     client.force_login(manager)
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
-    assert page.context["next_action"]["can_act"] and "#finding-response" in page.text
+    assert page.context["next_action"]["action_url"].endswith("#finding-risks")
     assert "Link with pending risk" in page.text
+    client.force_login(user_factory(role="COMPLIANCE_MANAGER"))
+    page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
+    assert "#finding-response" in page.text
+    assert any(item.linked for item in page.context["next_action"]["pending"])
 
 
 @pytest.mark.locale("en")
@@ -317,9 +457,17 @@ def test_external_finding_without_controls_asks_to_link_them_and_hides_assessmen
     page = client.get(url)
     assert "Analyze control adjustment" not in page.text
     assert page.context["next_action"]["action"] == "Verify the remediation in a new control assessment"
+    assert page.context["next_action"]["action_url"] == reverse(
+        "compliance:finding-reassess", args=[finding.pk]
+    )
+    reassessment = client.get(page.context["next_action"]["action_url"])
+    assert reassessment.status_code == 200
+    client.force_login(user_factory(role="AUDITOR"))
+    assert not client.get(url).context["next_action"]["action_url"]
 
     create_pending(finding, manager)
     FindingDisposition.objects.filter(finding=finding).update(decision="KEEP")
+    client.force_login(manager)
     assert "Analyze control adjustment" not in client.get(url).text
 
 
@@ -327,7 +475,7 @@ def test_external_finding_without_controls_asks_to_link_them_and_hides_assessmen
 def test_tracking_list_names_the_verified_finding(client, catalog_factory, user_factory, unit):
     manager, _campaign_obj, first = running_campaign(catalog_factory, user_factory, unit)
     finding = _external_finding(manager, first)
-    _later_assessment(manager, first, "CONFORMS")
+    _later_assessment(manager, first, "CONFORMS", finding=finding)
     client.force_login(manager)
     rows = client.get(reverse("compliance:tracking-list")).context["page"]
     assert [row["status"] for row in rows if row["url"].endswith(str(finding.pk) + "/")] == ["Verified"]

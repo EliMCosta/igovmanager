@@ -160,7 +160,7 @@ def planning_managers(user, unit_id):
     ).exclude(pk=user.pk)
 
 
-def _coverage_subject(actor, risk, baseline, indicator=None, project=None):
+def _coverage_subject(actor, risk, baseline, indicator=None, project=None, continuity_plan=None):
     """The record's unit, and whether ``actor`` may ask for coverage of it."""
     if indicator:
         from core.models import CapabilityCode
@@ -173,6 +173,16 @@ def _coverage_subject(actor, risk, baseline, indicator=None, project=None):
         from work.permissions import can_manage_project
 
         return project.unit_id, can_manage_project(actor, project)
+    if continuity_plan:
+        from core.models import CapabilityCode
+        from core.permissions import has_action_capability
+
+        return continuity_plan.unit_id, (
+            actor.pk == continuity_plan.owner_id
+            or has_action_capability(
+                actor, CapabilityCode.CONTINUITY_MANAGE, "update", unit_id=str(continuity_plan.unit_id or "")
+            )
+        )
     if risk:
         from governance.services.risks import can_manage_risk
 
@@ -215,12 +225,12 @@ def _request_offered(actor, risk, baseline):
     return can_request_coverage(actor, baseline_planning(actor, baseline)[3], baseline=baseline)
 
 
-def _subject_code(risk, baseline, indicator=None, project=None):
+def _subject_code(risk, baseline, indicator=None, project=None, continuity_plan=None):
     from django.utils.text import format_lazy
     from django.utils.translation import gettext_lazy
 
-    if indicator or project:
-        return (indicator or project).code
+    if indicator or project or continuity_plan:
+        return (indicator or project or continuity_plan).code
     if risk:
         return risk.code
     return format_lazy(
@@ -231,11 +241,13 @@ def _subject_code(risk, baseline, indicator=None, project=None):
     )
 
 
-def subject_link(risk=None, baseline=None, indicator=None, project=None):
+def subject_link(risk=None, baseline=None, indicator=None, project=None, continuity_plan=None):
     if indicator:
         return reverse("management:indicator-detail", args=[indicator.pk])
     if project:
         return reverse("management:project-detail", args=[project.pk])
+    if continuity_plan:
+        return reverse("management:continuity-detail", args=[continuity_plan.pk])
     if risk:
         return reverse("management:risk-detail", args=[risk.pk]) + "#risk-planning"
     return reverse("compliance:baseline-detail", args=[baseline.pk])
@@ -248,13 +260,20 @@ def _names(users):
     return ", ".join(names[:3]) + ("…" if len(names) > 3 else "")
 
 
-def _open_requests(risk, baseline, indicator=None, project=None):
+def _open_requests(risk, baseline, indicator=None, project=None, continuity_plan=None):
     return m.PlanningCoverageRequest.objects.filter(
-        risk=risk, baseline=baseline, indicator=indicator, project=project, fulfilled_at__isnull=True
+        risk=risk,
+        baseline=baseline,
+        indicator=indicator,
+        project=project,
+        continuity_plan=continuity_plan,
+        fulfilled_at__isnull=True,
     )
 
 
-def request_planning_coverage(actor, *, risk=None, baseline=None, indicator=None, project=None, reason=""):
+def request_planning_coverage(
+    actor, *, risk=None, baseline=None, indicator=None, project=None, continuity_plan=None, reason=""
+):
     from django.db import transaction
 
     from work.project_services import lock_graph
@@ -262,11 +281,19 @@ def request_planning_coverage(actor, *, risk=None, baseline=None, indicator=None
     with transaction.atomic():
         lock_graph()
         return _request_planning_coverage(
-            actor, risk=risk, baseline=baseline, indicator=indicator, project=project, reason=reason
+            actor,
+            risk=risk,
+            baseline=baseline,
+            indicator=indicator,
+            project=project,
+            continuity_plan=continuity_plan,
+            reason=reason,
         )
 
 
-def _request_planning_coverage(actor, *, risk=None, baseline=None, indicator=None, project=None, reason=""):
+def _request_planning_coverage(
+    actor, *, risk=None, baseline=None, indicator=None, project=None, continuity_plan=None, reason=""
+):
     """The record's owner or manager asks the unit's planning managers to provide planning coverage.
 
     The request stays open until the plan covers the record; asking again while it is open notifies
@@ -279,15 +306,30 @@ def _request_planning_coverage(actor, *, risk=None, baseline=None, indicator=Non
     from core.forms import person_label
     from core.review import notify
 
-    unit_id, allowed = _coverage_subject(actor, risk, baseline, indicator, project)
+    unit_id, allowed = _coverage_subject(actor, risk, baseline, indicator, project, continuity_plan)
     if not allowed:
         raise PermissionDenied
-    mine = _open_requests(risk, baseline, indicator, project).filter(requested_by=actor).exists()
-    if indicator or project:
-        subject = indicator or project
-        offered = subject.active if indicator else subject.status in {"PLANNED", "COMPLETED"}
+    mine = (
+        _open_requests(risk, baseline, indicator, project, continuity_plan)
+        .filter(requested_by=actor)
+        .exists()
+    )
+    if indicator or project or continuity_plan:
+        subject = indicator or project or continuity_plan
+        offered = (
+            subject.active
+            if indicator
+            else subject.status in {"PLANNED", "COMPLETED"}
+            if project
+            else subject.status != m.ContinuityPlanStatus.RETIRED
+        )
         try:
-            pdca.require_indicator(indicator) if indicator else pdca.require_project(project)
+            if indicator:
+                pdca.require_indicator(indicator)
+            elif project:
+                pdca.require_project(project)
+            else:
+                pdca.require_continuity(continuity_plan)
         except ValidationError:
             pass
         else:
@@ -304,37 +346,41 @@ def _request_planning_coverage(actor, *, risk=None, baseline=None, indicator=Non
         baseline=baseline,
         indicator=indicator,
         project=project,
+        continuity_plan=continuity_plan,
         requested_by=actor,
         fulfilled_at=None,
         defaults={"reason": reason.strip()},
     )
     if created:
-        code = _subject_code(risk, baseline, indicator, project)
+        code = _subject_code(risk, baseline, indicator, project, continuity_plan)
+        subject_pk = (risk or baseline or indicator or project or continuity_plan).pk
         for manager in managers:
             notify(
                 manager,
-                key=f"planning-coverage-request:{(risk or baseline or indicator or project).pk}:{manager.pk}:{item.pk}",
+                key=f"planning-coverage-request:{subject_pk}:{manager.pk}:{item.pk}",
                 title=format_lazy(gettext_lazy("Planning coverage requested: {value0}"), value0=code),
                 message=format_lazy(
                     gettext_lazy("{value0} asks for planning coverage of {value1}."),
                     value0=person_label(actor),
                     value1=code,
                 ),
-                link=subject_link(risk, baseline, indicator, project),
+                link=subject_link(risk, baseline, indicator, project, continuity_plan),
                 actor=actor,
                 about=item,
             )
     return item, managers, created
 
 
-def coverage_requests(actor, *, risk=None, baseline=None, indicator=None, project=None):
+def coverage_requests(actor, *, risk=None, baseline=None, indicator=None, project=None, continuity_plan=None):
     """The record's open coverage requests as panel lines, and whether ``actor`` made one of them."""
     from core.forms import person_label
 
-    unit_id = baseline.program.unit_id if baseline else (risk or indicator or project).unit_id
+    unit_id = (
+        baseline.program.unit_id if baseline else (risk or indicator or project or continuity_plan).unit_id
+    )
     lines, mine = [], False
     for item in (
-        _open_requests(risk, baseline, indicator, project)
+        _open_requests(risk, baseline, indicator, project, continuity_plan)
         .select_related("requested_by")
         .order_by("created_at")
     ):
@@ -375,6 +421,10 @@ def coverage_requests_to_answer(user):
                 Q(project__isnull=False)
                 & grants.scope_q(CapabilityCode.PLANNING_MANAGE, "update", "project__unit_id")
             )
+            | (
+                Q(continuity_plan__isnull=False)
+                & grants.scope_q(CapabilityCode.PLANNING_MANAGE, "update", "continuity_plan__unit_id")
+            )
         )
         .exclude(requested_by=user)
         .exclude(_needs_no_coverage())
@@ -384,7 +434,7 @@ def coverage_requests_to_answer(user):
     covered = [
         item.pk
         for item in open_requests.select_related(
-            "risk", "baseline__program", "baseline__release", "indicator", "project"
+            "risk", "baseline__program", "baseline__release", "indicator", "project", "continuity_plan"
         )
         if _covered(item)
     ]
@@ -398,6 +448,8 @@ def _covered(item) -> bool:
             pdca.require_indicator(item.indicator)
         elif item.project_id:
             pdca.require_project(item.project)
+        elif item.continuity_plan_id:
+            pdca.require_continuity(item.continuity_plan)
         else:
             pdca.require_risk(item.risk) if item.risk_id else pdca.require_baseline(item.baseline)
     except ValidationError:
@@ -414,6 +466,7 @@ def _needs_no_coverage():
         | Q(baseline__program__status="ARCHIVED")
         | Q(indicator__active=False)
         | Q(project__status="CANCELLED")
+        | Q(continuity_plan__status=m.ContinuityPlanStatus.RETIRED)
     )
 
 
@@ -433,7 +486,13 @@ def settle_coverage_requests():
     needless = set(pending.filter(_needs_no_coverage()).values_list("pk", flat=True))
     # ponytail: checks every open request on each run; scope them by cycle if they pile up.
     for item in pending.select_for_update(of=("self",)).select_related(
-        "risk", "baseline__program", "baseline__release", "indicator", "project", "requested_by"
+        "risk",
+        "baseline__program",
+        "baseline__release",
+        "indicator",
+        "project",
+        "continuity_plan",
+        "requested_by",
     ):
         if item.pk not in needless and not _covered(item):
             continue
@@ -443,7 +502,7 @@ def settle_coverage_requests():
         settle_notifications(f"planning-coverage-request:{item.subject.pk}:")
         if item.pk in needless:
             continue
-        code = _subject_code(item.risk, item.baseline, item.indicator, item.project)
+        code = _subject_code(item.risk, item.baseline, item.indicator, item.project, item.continuity_plan)
         notify(
             item.requested_by,
             key=f"planning-coverage-granted:{item.pk}",
@@ -844,20 +903,24 @@ def flash_coverage_request(request, *, risk=None, baseline=None):
         )
 
 
-def coverage_request_panel(actor, *, indicator=None, project=None, blocked=False):
+def coverage_request_panel(actor, *, indicator=None, project=None, continuity_plan=None, blocked=False):
     """Contextual hand-off and its history, on an already authorized record detail."""
-    subject = indicator or project
-    unit_id, allowed = _coverage_subject(actor, None, None, indicator, project)
+    subject = indicator or project or continuity_plan
+    unit_id, allowed = _coverage_subject(actor, None, None, indicator, project, continuity_plan)
     rows = list(
         subject.planning_coverage_requests.select_related("requested_by").order_by("-created_at")[:20]
     )
     mine = any(row.requested_by_id == actor.pk and row.fulfilled_at is None for row in rows)
+    route_name = (
+        "management:indicator-planning-request"
+        if indicator
+        else "management:project-planning-request"
+        if project
+        else "management:continuity-planning-request"
+    )
     return {
         "rows": rows,
-        "url": reverse(
-            "management:indicator-planning-request" if indicator else "management:project-planning-request",
-            args=[subject.pk],
-        )
+        "url": reverse(route_name, args=[subject.pk])
         if blocked and allowed and not mine and planning_managers(actor, unit_id).exists()
         else "",
     }

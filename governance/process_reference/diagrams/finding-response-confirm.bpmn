@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Verify the correction in a later assessment" processRef="Process_finding-response-confirm" />
   </bpmn:collaboration>
   <bpmn:process id="Process_finding-response-confirm" isExecutable="false">
-    <bpmn:documentation>For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified. Without a relevant later assessment or linked controls, await reassessment and its independent approval; this alone does not require a new action. Verification is independent of corrective work and formal replies. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.</bpmn:documentation>
+    <bpmn:documentation>Start reassessment from the finding. Retest the specific deficiency for every linked control after the correction and its completed actions, with recorded dates, procedure, sample, result and new evidence. The second line verifies the evidence and approves or returns the assessment. The latest targeted retest for each control must pass with a conforming assessment. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_finding_response_confirm_confirm" name="Verify the correction in a later assessment">
-      <bpmn:documentation>For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified. Without a relevant later assessment or linked controls, await reassessment and its independent approval; this alone does not require a new action. Verification is independent of corrective work and formal replies. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.</bpmn:documentation>
+      <bpmn:documentation>Start reassessment from the finding. Retest the specific deficiency for every linked control after the correction and its completed actions, with recorded dates, procedure, sample, result and new evidence. The second line verifies the evidence and approves or returns the assessment. The latest targeted retest for each control must pass with a conforming assessment. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

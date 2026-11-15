@@ -954,3 +954,32 @@ def test_saving_a_solution_keeps_goals_the_editor_cannot_read(planning_case, mon
     solution.refresh_from_db()
     saved = solutions.save_solution(actor, solution, {"goals": [extra], "description": "Reworded"})
     assert saved.state == "SELECTED" and set(saved.goals.all()) == {hidden, extra}
+
+
+def test_solution_option_transition_cost_and_multi_year_tco_render(planning_case, client):
+    from decimal import Decimal
+
+    actor, *_, action = planning_case
+    solution = action.solution
+    assessment = solution.assessment
+    option = assessment.option
+    m.PlanningSolutionOption.objects.filter(pk=option.pk).update(
+        initial_cost=Decimal("1000.00"),
+        migration_cost=Decimal("250.00"),
+        retirement_cost=Decimal("150.00"),
+        annual_running_cost=Decimal("500.00"),
+    )
+    m.PlanningSolutionAssessment.objects.filter(pk=assessment.pk).update(comparison_years=3)
+    option.refresh_from_db()
+
+    assert option.transition_cost == Decimal("400.00")
+    assert option.total_cost_for_comparison(3) == Decimal("2900.00")
+
+    client.force_login(actor)
+    html = client.get(
+        reverse("management:planning-value-detail", args=["solutions", solution.pk])
+    ).content.decode()
+    assert "Total cost (3 yr)" in html
+    assert 'class="ui-table-scroll operational-table"' in html
+    assert 'data-label="Migration / retirement"' in html
+    assert 'data-label="Total cost (3 yr)"' in html

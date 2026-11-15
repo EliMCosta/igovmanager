@@ -9,8 +9,8 @@
       <span class="ui-chip">{{ supplier.tax_id }}</span>
     </div>
   </div>
-  <div class="page-header-actions" data-action-overflow data-action-limit="3">
-    {% if 'publication.content.create' in global_capabilities or 'publication.content.update' in global_capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'SUPPLIER' supplier.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">{% audit_history_link supplier %}
+    {% if 'publication.content.create' in global_capabilities or 'publication.content.update' in global_capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'SUPPLIER' supplier.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}
     {% if 'contracts.suppliers.update' in global_capabilities %}{% module_link "management:supplier-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:supplier-edit' supplier.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
@@ -81,7 +81,7 @@
     {% endif %}
     <details class="panel"{% if contracts|length <= 5 %} open{% endif %}>
       <summary>{% translate "Contracts in their scope" %} ({{ contracts|length }})</summary>
-      <div data-scroll-region class="ui-table-scroll mt-3">
+      <div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
@@ -126,7 +126,7 @@
       <tbody>
         {% for item in evaluations %}
         <tr>
-          <td data-label="{% translate "Period" %}">{% blocktranslate with start=item.period_start|date:"SHORT_DATE_FORMAT" end=item.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</td>
+          <td data-label="{% translate "Period" %}">{% module_link "management:supplier-evaluation-detail" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-detail' item.pk %}{% endscope_link %}">{% blocktranslate with start=item.period_start|date:"SHORT_DATE_FORMAT" end=item.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</a>{% endmodule_link %}</td>
           <td data-label="{% translate "Unit" %}">{{ item.unit.code }}</td>
           <td data-label="{% translate "Score" %}" class="ui-cell-numeric">
             <strong>{{ item.overall_score }}</strong>

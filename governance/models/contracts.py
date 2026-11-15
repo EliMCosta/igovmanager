@@ -592,7 +592,7 @@ class Contract(TimeStampedUUIDModel):
         evaluation = self.renewal_evaluation
         today = timezone.localdate()
         # ponytail: "recent" is a fixed one-year look-back (annual evaluation cycle); make it a setting if needed.
-        if (
+        if (evaluation is not None or self.renewal_decision == ContractRenewalDecision.RENEW) and (
             evaluation is None
             or evaluation.contract_id != self.pk
             or evaluation.state != EvaluationState.APPROVED
@@ -678,6 +678,8 @@ class ContractAssignmentRole(models.TextChoices):
     MANAGER = "MANAGER", gettext_lazy("Manager")
     INSPECTOR = "INSPECTOR", gettext_lazy("Technical reviewer")
     ADMINISTRATIVE_INSPECTOR = "ADMINISTRATIVE_INSPECTOR", gettext_lazy("Administrative reviewer")
+    REQUESTER_INSPECTOR = "REQUESTER_INSPECTOR", gettext_lazy("Requester inspector")
+    SECTORAL_INSPECTOR = "SECTORAL_INSPECTOR", gettext_lazy("Sectoral inspector")
     SUBSTITUTE_INSPECTOR = "SUBSTITUTE_INSPECTOR", gettext_lazy("Alternate reviewer")
 
 

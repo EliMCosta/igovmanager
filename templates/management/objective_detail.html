@@ -15,6 +15,7 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% if next_action %}{% include "management/_workflow_next_action.html" with steps=workflow_steps steps_label=_("Objective stages") %}{% endif %}
 
 {% if objective.next_definition %}
 <div class="ui-alert ui-alert-info">{% translate "There is an approved definition to apply in" %} {{ objective.next_definition.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "in the plan" %} {{ objective.next_definition.plan_revision.plan.code|record_code }}.</div>
@@ -63,9 +64,81 @@
         </div>
       </dl>
     </section>
+    <details class="panel"{% if key_results|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Key results (committed targets)" %} ({{ key_results|length }})</summary>
+      {% if key_results %}<p class="text-sm text-muted mt-2">{% term "key_result" %}</p><div data-scroll-region class="ui-table-scroll operational-table mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Indicator" %}</th>
+              <th class="ui-cell-numeric">{% translate "Target" %}</th>
+              <th>{% translate "Target date" %}</th>
+              <th>{% translate "Progress" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in key_results %}
+            <tr>
+              <td data-label="{% translate "Indicator" %}">{% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.indicator_id %}{% endscope_link %}">{{ item.definition_snapshot.code|record_code }} · {{ item.definition_snapshot.name }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Target" %}" class="ui-cell-numeric">{{ item.target_value|localized_number }} {{ item.definition_snapshot.unit_of_measure.display_label }}</td>
+              <td data-label="{% translate "Target date" %}">{{ item.target_date|date:"SHORT_DATE_FORMAT" }}</td>
+              <td data-label="{% translate "Progress" %}">{% include "management/_key_result.html" with kr=item.ui_key_result %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="mt-3">{% translate "No key results committed in the approved plan yet." %}</p>{% endif %}
+    </details>
+    <details class="panel"{% if alignments|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Organizational alignment" %} ({{ alignments|length }})</summary>
+      {% if alignments %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Organizational objective" %}</th>
+              <th>{% translate "Contribution" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in alignments %}
+            <tr>
+              <td data-label="{% translate "Organizational objective" %}">{{ item.institutional_objective_version }}</td>
+              <td data-label="{% translate "Contribution" %}">{{ item.contribution }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="mt-3">{% translate "No organizational alignment recorded." %}</p>{% endif %}
+    </details>
+    <details class="panel"{% if tactical_objectives|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Tactical breakdown" %} ({{ tactical_objectives|length }})</summary>
+      {% if tactical_objectives %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Tactical objective" %}</th>
+              <th>{% translate "Plan" %}</th>
+              <th>{% translate "Owner" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in tactical_objectives %}
+            <tr>
+              <td data-label="{% translate "Tactical objective" %}"><strong>{{ item.code|record_code }} · {{ item.title }}</strong></td>
+              <td data-label="{% translate "Plan" %}">{% module_link "management:planning-cycle-detail" %}<a href="{% scope_link %}{% url 'management:planning-cycle-detail' item.plan_revision.plan.cycle_id %}?tab=plan&amp;section=strategy&amp;revision={{ item.plan_revision_id }}&amp;plan={{ item.plan_revision.plan_id }}{% endscope_link %}">{{ item.plan_revision.plan.code|record_code }} {% translate "· review" %} {{ item.plan_revision.revision }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Owner" %}">{{ item.owner|person_label }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="mt-3">{% translate "No approved tactical breakdown recorded yet." %}</p>{% endif %}
+    </details>
     <details class="panel"{% if services|length <= 5 %} open{% endif %}>
       <summary>{% translate "Linked services" %} ({{ services|length }})</summary>
-      {% if services %}<div data-scroll-region class="ui-table-scroll mt-3">
+      {% if services %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
@@ -87,7 +160,7 @@
     </details>
     <details class="panel"{% if processes|length <= 5 %} open{% endif %}>
       <summary>{% translate "Attached cases" %} ({{ processes|length }})</summary>
-      {% if processes %}<div data-scroll-region class="ui-table-scroll mt-3">
+      {% if processes %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
@@ -114,7 +187,7 @@
     {% endif %}
     <details class="panel"{% if indicators|length <= 5 %} open{% endif %}>
       <summary>{% translate "Operational indicators" %} ({{ indicators|length }})</summary>
-      {% if indicators %}<div data-scroll-region class="ui-table-scroll mt-3">
+      {% if indicators %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
@@ -137,7 +210,7 @@
     </details>
     <details class="panel"{% if decisions|length <= 5 %} open{% endif %}>
       <summary>{% translate "Decisions" %} ({{ decisions|length }})</summary>
-      {% if decisions %}<div data-scroll-region class="ui-table-scroll mt-3">
+      {% if decisions %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>

@@ -333,17 +333,35 @@ class GovernanceDecision(TimeStampedUUIDModel):
             models.UniqueConstraint(fields=["unit", "reference"], name="uniq_decision_unit_reference")
         ]
 
-    def clean(self) -> None:
-        self.reference = self.reference.strip().upper()
-        if not self._state.adding:
-            previous_status = type(self).objects.filter(pk=self.pk).values_list("status", flat=True).first()
-            if (
-                previous_status in {DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED}
-                and self.status != previous_status
-            ):
+    def _validate_closed_immutability(self) -> None:
+        if self._state.adding:
+            return
+        previous = type(self).objects.filter(pk=self.pk).first()
+        if previous and previous.status in {DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED}:
+            if self.status != previous.status:
                 raise ValidationError(
                     {"status": gettext("Implemented or cancelled decisions are closed records.")}
                 )
+            immutable_fields = (
+                "reference",
+                "title",
+                "decision",
+                "rationale",
+                "decision_body_id",
+                "objective_id",
+                "unit_id",
+                "owner_id",
+                "decided_on",
+                "due_date",
+                "evidence_url",
+                "status_note",
+            )
+            if any(getattr(self, field) != getattr(previous, field) for field in immutable_fields):
+                raise ValidationError(gettext("Implemented or cancelled decisions are closed records."))
+
+    def clean(self) -> None:
+        self.reference = self.reference.strip().upper()
+        self._validate_closed_immutability()
         if self.decision_body_id:
             if not self.decision_body.active:
                 previous_body_id = (
@@ -392,6 +410,7 @@ class GovernanceDecision(TimeStampedUUIDModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.reference = self.reference.strip().upper()
+        self._validate_closed_immutability()
         super().save(*args, **kwargs)
 
     @property

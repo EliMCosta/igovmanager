@@ -232,6 +232,14 @@ class Service(TimeStampedUUIDModel):
             and self.business_capability.kind != ReferenceValueKind.BUSINESS_CAPABILITY
         ):
             raise ValidationError({"business_capability": gettext("Select a business capability.")})
+        if self.owner_id and not self.owner.is_active:
+            previous_owner_id = (
+                None
+                if self._state.adding
+                else Service.objects.filter(pk=self.pk).values_list("owner_id", flat=True).first()
+            )
+            if self._state.adding or self.owner_id != previous_owner_id:
+                raise ValidationError({"owner": gettext("Select an active guardian.")})
         validate_catalogue_unit_change(self)
         self._validate_type_change()
 
@@ -381,6 +389,14 @@ class TechnicalRecord(TimeStampedUUIDModel):
             and self.business_capability.kind != ReferenceValueKind.BUSINESS_CAPABILITY
         ):
             raise ValidationError({"business_capability": gettext("Select a business capability.")})
+        if self.owner_id and not self.owner.is_active:
+            previous_owner_id = (
+                None
+                if self._state.adding
+                else type(self).objects.filter(pk=self.pk).values_list("owner_id", flat=True).first()
+            )
+            if self._state.adding or self.owner_id != previous_owner_id:
+                raise ValidationError({"owner": gettext("Select an active guardian.")})
         validate_catalogue_unit_change(self)
 
     class Meta:
@@ -449,6 +465,8 @@ class Product(TimeStampedUUIDModel):
         gettext_lazy("Lifecycle"), max_length=12, choices=Lifecycle.choices, default=Lifecycle.PLANNED
     )
     expected_results = models.TextField(gettext_lazy("Expected results"))
+    rto_hours = models.PositiveIntegerField(null=True, blank=True, verbose_name=gettext_lazy("RTO (hours)"))
+    rpo_hours = models.PositiveIntegerField(null=True, blank=True, verbose_name=gettext_lazy("RPO (hours)"))
 
     class Meta:
         ordering = ["name"]
@@ -457,7 +475,13 @@ class Product(TimeStampedUUIDModel):
 
     def clean(self):
         if self.owner_id and not self.owner.is_active:
-            raise ValidationError({"owner": gettext("Select an active guardian.")})
+            previous_owner_id = (
+                None
+                if self._state.adding
+                else Product.objects.filter(pk=self.pk).values_list("owner_id", flat=True).first()
+            )
+            if self._state.adding or self.owner_id != previous_owner_id:
+                raise ValidationError({"owner": gettext("Select an active guardian.")})
         validate_catalogue_unit_change(self)
 
     def __str__(self):

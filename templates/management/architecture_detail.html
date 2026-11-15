@@ -8,16 +8,17 @@
     <p class="page-header-eyebrow">{% translate "Enterprise architecture" %}</p>
     <h1>{{ title }}</h1>
   </div>
-  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">{% audit_history_link item %}
     <a class="ui-button ui-button-secondary"
         href="{% scope_link %}{% url 'management:architecture-list' kind %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back") %}</a>{% if can_edit %}<a class="ui-button ui-button-secondary"
-        href="{% scope_link %}{% url 'management:architecture-edit' kind item.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endif %}{% if can_verify %}<a class="ui-button ui-button-primary"
+        href="{% scope_link %}{% url 'management:architecture-edit' kind item.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endif %}{% if can_verify %}<a class="ui-button {% if next_action.action_url %}ui-button-secondary{% else %}ui-button-primary{% endif %}"
         href="{% scope_link %}{% url 'management:architecture-command' kind item.pk 'verify' %}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Verify realized architecture") %}</a>{% endif %}{% if can_verify and kind == 'relations' %}<a class="ui-button ui-button-destructive"
-        href="{% scope_link %}{% url 'management:architecture-command' kind item.pk 'retire' %}{% endscope_link %}">{% include "_action_icon.html" with name="archive" label=_("Retire") %}</a>{% endif %}{% if can_realize %}<a class="ui-button ui-button-primary"
+        href="{% scope_link %}{% url 'management:architecture-command' kind item.pk 'retire' %}{% endscope_link %}">{% include "_action_icon.html" with name="archive" label=_("Retire") %}</a>{% endif %}{% if can_realize %}<a class="ui-button {% if next_action.action_url %}ui-button-secondary{% else %}ui-button-primary{% endif %}"
         href="{% scope_link %}{% url 'management:architecture-command' kind item.pk 'realize' %}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Confirm transition acceptance") %}</a>{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% if next_action %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}
 {% if current == False %}
 <p class="ui-alert ui-alert-warning">{% translate "This record needs verification or reconciliation. The previous confirmed snapshot remains unchanged." %}</p>
 {% endif %}
@@ -45,12 +46,16 @@
 <section class="panel mb-4">
   <h2>{% translate "Frozen evidence" %}</h2>
   <p class="break-words">{{ item.digest }}</p>
-  <pre class="whitespace-pre-wrap break-words">{{ snapshot }}</pre></section>
+  <details class="mt-2">
+    <summary>{% translate "Baseline content" %}</summary>
+    <pre class="whitespace-pre-wrap break-words mt-2">{{ snapshot|pretty_json }}</pre>
+  </details>
+</section>
 {% endif %}
 {% if comparison %}
 <section class="panel mb-4">
   <h2>{% translate "Current and target architecture" %}</h2>
-  <div class="ui-table-scroll" tabindex="0" role="region" aria-label="{% translate 'Architecture comparison' %}">
+  <div class="ui-table-scroll operational-table" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Architecture comparison' %}">
     <table class="ui-table">
       <thead>
         <tr>
@@ -63,10 +68,10 @@
       <tbody>
         {% for row in comparison %}
         <tr>
-          <td>{{ row.transition.element }}</td>
-          <td class="detail-prose">{{ row.current.description|default:'—' }}</td>
-          <td class="detail-prose">{{ row.transition.get_kind_display }}: {{ row.transition.target_definition }}</td>
-          <td class="detail-prose">{{ row.transition.realization_evidence|default:'—' }}</td>
+          <td data-label="{% translate 'Element' %}">{{ row.transition.element }}</td>
+          <td class="detail-prose" data-label="{% translate 'Frozen baseline' %}">{{ row.current.description|default:'—' }}</td>
+          <td class="detail-prose" data-label="{% translate 'Approved or proposed transition' %}">{{ row.transition.get_kind_display }}: {{ row.transition.target_definition }}</td>
+          <td class="detail-prose" data-label="{% translate 'Realization evidence' %}">{{ row.transition.realization_evidence|default:'—' }}</td>
         </tr>
         {% endfor %}
       </tbody>

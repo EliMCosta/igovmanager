@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import get_object_or_404
@@ -26,9 +28,10 @@ from governance.services import institutional_risks as risks
 
 class StrictSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
     def to_internal_value(self, data):
-        unknown = set(data) - {k for k, f in self.fields.items() if not f.read_only}
-        if unknown:
-            raise ValidationError({key: gettext("Unknown field or read only.") for key in unknown})
+        if isinstance(data, Mapping):
+            unknown = set(data) - {k for k, f in self.fields.items() if not f.read_only}
+            if unknown:
+                raise ValidationError({key: gettext("Unknown field or read only.") for key in unknown})
         return super().to_internal_value(data)
 
 
@@ -59,7 +62,13 @@ class RiskProgramViewSet(viewsets.ReadOnlyModelViewSet):
         if not risks.central_manager(request.user):
             raise PermissionDenied
         item = risks.institutionalize(risk, request.user)
-        return response.Response({"risk": str(item.pk), "institutional_id": item.institutional_id})
+        return response.Response(
+            {
+                "risk": str(item.pk),
+                "institutional_id": item.institutional_id,
+                "enterprise_matrix": item.enterprise_matrix,
+            }
+        )
 
 
 class ReferralSerializer(StrictSerializer):
@@ -102,7 +111,9 @@ class RiskReferralViewSet(viewsets.ModelViewSet):
             RiskTreatmentReferral.objects.filter(risk__in=risks.visible_risks(self.request.user))
             .filter(
                 risk_id__in=[
-                    r.pk for r in risks.visible_risks(self.request.user) if can_manage_risk(self.request.user, r)
+                    r.pk
+                    for r in risks.visible_risks(self.request.user)
+                    if can_manage_risk(self.request.user, r)
                 ]
             )
             .order_by("-sent_on", "-created_at", "pk")
@@ -207,15 +218,11 @@ class GRCReportSerializer(StrictSerializer, ValidatedModelSerializer):
             .exclude(pk=obj.pk)
             .exists()
         ):
-            raise ValidationError(
-                gettext("A scheduled report already exists for this profile and period.")
-            )
+            raise ValidationError(gettext("A scheduled report already exists for this profile and period."))
         try:
             obj.full_clean(validate_unique=False)
         except DjangoValidationError as exc:
-            raise ValidationError(
-                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
-            ) from exc
+            raise ValidationError(exc.message_dict if hasattr(exc, "message_dict") else exc.messages) from exc
         return attrs
 
 

@@ -1,4 +1,4 @@
-{% extends "management/base.html" %}{% load i18n %}
+{% extends "management/base.html" %}{% load i18n igovmanager %}
 {% block title %}{{ routine.title }}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -7,7 +7,7 @@
     <p>{{ routine.unit }} · {{ routine.get_state_display }} · {{ routine.time_zone }}{% if routine.template %} · {% translate "Task template" %}: {{ routine.template.name }}{% endif %}</p>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
-    <a href="{% url 'management:routine-list' %}" class="ui-button ui-button-secondary">{% translate "Routines" %}</a>{% if can_edit and routine.state != 'CLOSED' %}<a href="{% url 'management:routine-edit' routine.pk %}" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a><a href="{% url 'management:routine-schedule' routine.pk %}" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="add" label=_("New schedule version") %}</a>{% endif %}
+    <a href="{% scope_link %}{% url 'management:routine-list' %}{% endscope_link %}" class="ui-button ui-button-secondary">{% translate "Routines" %}</a>{% if can_edit and routine.state != 'CLOSED' %}<a href="{% scope_link %}{% url 'management:routine-edit' routine.pk %}{% endscope_link %}" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a><a href="{% scope_link %}{% url 'management:routine-schedule' routine.pk %}{% endscope_link %}" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="add" label=_("New schedule version") %}</a>{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -40,7 +40,7 @@
   <h2>{% translate "Recent occurrences" %}</h2>
   {% for task in page_obj %}
   <div class="version-row">
-    <a href="{% url 'management:task-detail' task.pk %}">{{ task.display_title }}</a><span>{{ task.routine_occurrence.nominal_date|date:"SHORT_DATE_FORMAT" }} · {{ task.get_status_display }} · {{ task.due_date|date:"SHORT_DATE_FORMAT" }}</span>
+    <a href="{% scope_link %}{% url 'management:task-detail' task.pk %}{% endscope_link %}">{{ task.display_title }}</a><span>{{ task.routine_occurrence.nominal_date|date:"SHORT_DATE_FORMAT" }} · {{ task.get_status_display }} · {{ task.due_date|date:"SHORT_DATE_FORMAT" }}</span>
   </div>
   {% empty %}
   <p>{% translate "No occurrences visible." %}</p>
@@ -59,12 +59,14 @@
   </ul>
 </details>
 <p>{% translate "Last successful generation" %}: {{ routine.last_success_at|date:"SHORT_DATETIME_FORMAT"|default:"—" }}</p>
-<section class="panel">
-  <h2>{% translate "Schedule history" %}</h2>
-  {% for schedule in routine.schedules.all %}
+{% with schedules=routine.schedules.all %}
+<details class="panel"{% if schedules|length <= 3 %} open{% endif %}>
+  <summary>{% translate "Schedule history" %} ({{ schedules|length }})</summary>
+  {% for schedule in schedules %}
   <p>{{ schedule.effective_from|date:"SHORT_DATE_FORMAT" }} · {{ schedule.get_frequency_display }} · {{ schedule.interval_label }}</p>
   {% endfor %}
-</section>
+</details>
+{% endwith %}
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

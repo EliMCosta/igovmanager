@@ -37,7 +37,7 @@
       {% for process in page %}
       <tr>
         <td class="ui-cell-labelled" data-label="{% translate 'Code' %}">{{ process.code|record_code }}</td>
-        <td>
+        <td data-label="{% translate 'Process' %}">
           <div class="process-tree-item" style="--process-depth: {{ process.depth|default:0 }}">
           {% module_link "management:process-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:process-detail' process.pk %}{% endscope_link %}">{{ process.name }}</a>{% endmodule_link %}
           <div class="text-muted">{{ process.get_classification_level_display|default:_("Unclassified") }}{% if process.apqc_element_id %} · APQC {{ process.apqc_element_id }}{% endif %}

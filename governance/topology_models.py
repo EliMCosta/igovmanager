@@ -70,7 +70,7 @@ class TopologyNode(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Configuration item"),
     )
     kind = models.CharField(
-        max_length=24, choices=NodeKind.choices, db_index=True, verbose_name=gettext_lazy("List")
+        max_length=24, choices=NodeKind.choices, db_index=True, verbose_name=gettext_lazy("Node type")
     )
     label = models.CharField(max_length=255, verbose_name=gettext_lazy("Label"))
     unit = models.ForeignKey(

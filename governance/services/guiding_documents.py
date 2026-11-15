@@ -663,7 +663,7 @@ def reassign_revision(
         has_action_capability(actor, role, "reassign", unit_id=unit_id)
         for role in GUIDING_DOCUMENT_REVIEW_ROLES
     ):
-        raise ValidationError(gettext("You do not have the permission to reassign the revision."))
+        raise PermissionDenied(gettext("You do not have the permission to reassign the revision."))
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Give the reason for the reassignment."))

@@ -290,7 +290,7 @@ def test_compliance_review_forms_keep_local_selection_and_parent_breadcrumbs(rou
     if route == "test-revisions":
         assert f'href="{reverse("compliance:program-detail", args=[program.pk])}">PRG-NAV</a>' in breadcrumbs
         assert (
-            f'href="{reverse("compliance:baseline-detail", args=[baseline.pk])}">Baseline 3</a>'
+            f'href="{reverse("compliance:baseline-detail", args=[baseline.pk])}">Control list 3</a>'
             in breadcrumbs
         )
     else:
@@ -445,7 +445,7 @@ def test_risk_pages_share_register_program_report_policy_and_catalog_tabs(route_
     primary = state["local_navigation"]["primary"]
     assert [str(link["label"]) for link in primary] == [
         "Risk register",
-        "Organizational program",
+        "Sectoral IT risk matrix",
         "Periodic reports",
         "Risk policies",
         "SCF catalogs",
@@ -800,12 +800,13 @@ def test_compliance_breadcrumbs_show_the_full_nested_path():
         "Management area",
         "Risks and compliance",
         "Compliance",
-        "Control assessment",
         "Control assessments",
         "AC-01",
     )
     positions = [breadcrumbs.index(label) for label in labels]
     assert positions == sorted(positions)
+    # The branch is the active local tab, not another crumb.
+    assert ">Control assessment<" not in breadcrumbs
     assert breadcrumbs.count('aria-current="page"') == 1
 
 
@@ -865,3 +866,56 @@ def test_only_pages_about_a_record_keep_the_page_eyebrow(route_name, kwargs, rec
     body = _render_management_base(route_name, kwargs=kwargs)
     main = body[body.index('<main id="content"') :].split(">", 1)[0]
     assert ("data-record-page" in main) is record_page
+
+
+@pytest.mark.django_db
+def test_cycle_detail_honors_tactical_plan_query_and_preserves_plan_in_child_breadcrumbs(
+    client, unit, other_unit, user_factory
+):
+    from django.utils import timezone
+
+    from core.mfa import MFA_VERIFIED_USER_SESSION_KEY
+    from core.models import TotpCredential
+    from governance.models import ICTPlanKind, PlanningMode
+    from governance.services.planning import submit_plan_revision
+    from tests.support.planning import (
+        _approve_plan,
+        _approved_foundation,
+        _cycle,
+        _decision,
+        _revision,
+        _strategic_content,
+        _tactical_plan,
+    )
+
+    manager = user_factory(superuser=True, username="tactical.nav.manager")
+    approver = user_factory(superuser=True, username="tactical.nav.approver")
+    cycle = _cycle(mode=PlanningMode.SEPARATE, manager=manager, approver=approver, suffix="TACT-NAV")
+    foundation, _ = _approved_foundation(cycle, manager, approver, unit)
+    strategic_plan = cycle.plans.get(kind=ICTPlanKind.STRATEGIC)
+    strategic_revision = _revision(strategic_plan, foundation, manager)
+    _strategic_content(strategic_revision, manager)
+    submit_plan_revision(strategic_revision, manager, approver)
+    _approve_plan(strategic_revision, approver, **_decision("ATA-STRAT"))
+    strategic_revision.refresh_from_db()
+
+    tactical_plan = _tactical_plan(cycle, other_unit)
+    tactical_revision = _revision(tactical_plan, foundation, manager, strategic=strategic_revision)
+
+    TotpCredential.objects.create(user=manager, secret="JBSWY3DPEHPK3PXP", confirmed_at=timezone.now())
+    client.force_login(manager)
+    session = client.session
+    session[MFA_VERIFIED_USER_SESSION_KEY] = str(manager.pk)
+    session.save()
+
+    cycle_url = reverse("management:planning-cycle-detail", args=[cycle.pk])
+    selected = client.get(cycle_url, {"plan": str(tactical_plan.pk)})
+    assert selected.status_code == 200
+    assert selected.context["focused_plan"].pk == tactical_plan.pk
+    assert client.get(cycle_url, {"plan": str(uuid4())}).status_code == 404
+
+    pdca_page = client.get(reverse("management:planning-pdca", args=[tactical_revision.pk]))
+    assert pdca_page.status_code == 200
+    breadcrumbs = _breadcrumbs(pdca_page.content.decode())
+    assert f'href="{cycle_url}?tab=plan&amp;plan={tactical_plan.pk}' in breadcrumbs
+    assert tactical_plan.code in breadcrumbs

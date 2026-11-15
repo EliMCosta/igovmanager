@@ -52,6 +52,7 @@ from governance.models import (
     ChangeAssessment,
     ChangeStatus,
 )
+from governance.service_management_models import ChangeReview
 from governance.services.oversight import (
     CHANGE_STEPS,
     assess_change,
@@ -64,6 +65,7 @@ from governance.services.oversight import (
     reassign_change,
     return_change,
 )
+from governance.services.service_management import visible as service_visible
 from governance.services.topology import (
     scoped_topology_nodes,
 )
@@ -514,6 +516,7 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
             "workflow_steps": CHANGE_STEPS,
             # Every stage is planned before the one decision, not only the first (R4-XCUT-01).
             "add_stage_url": plan_stages_url if editable else None,
+            "post_review": service_visible(request.user, ChangeReview).filter(change=change).first(),
         },
     )
 

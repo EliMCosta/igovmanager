@@ -19,6 +19,7 @@ from django.views.decorators.http import require_POST
 from compliance.models import (
     ProgramControl,
 )
+from core.forms import person_label
 from core.list_filters import (
     apply_sort,
     choice_filter,
@@ -66,8 +67,11 @@ from governance.models import (
     ITProcess,
     ObjectiveStatus,
     PerformanceIndicator,
+    PlanningIndicatorCommitment,
+    PlanningTacticalObjective,
     Service,
 )
+from governance.services import planning_access, planning_workspace
 from governance.services.objectives import objective_catalog, objective_for_user
 from governance.services.oversight import (
     DECISION_STEPS,
@@ -350,6 +354,97 @@ def objective_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     decisions = visible_decisions.filter(objective=objective).select_related("unit", "owner")
     indicators = visible_indicators.filter(objective=objective)
+    key_results = []
+    alignments = []
+    tactical_objectives = []
+    next_action = None
+    workflow_steps = [
+        gettext("Define strategic objective"),
+        gettext("Commit key results"),
+        gettext("Monitor and deliver"),
+    ]
+    if definition:
+        cycle = definition.plan_revision.plan.cycle
+        scoped_cycles = planning_access.scoped_planning_cycles(request.user)
+        can_open_cycle = scoped_cycles.filter(pk=cycle.pk).exists()
+        can_open_monitoring_period = bool(
+            objective.last_monitoring_period_id
+            and scoped_cycles.filter(pk=objective.last_monitoring_period.plan_revision.plan.cycle_id).exists()
+        )
+        key_results = list(
+            planning_access.visible_indicator_commitments(
+                PlanningIndicatorCommitment.objects.filter(objective=definition).select_related(
+                    "indicator", "plan_revision__plan"
+                ),
+                request.user,
+            )
+        )
+        for item in key_results:
+            item.ui_key_result = item.key_result(user=request.user)
+        alignments = list(
+            planning_workspace.visible(
+                definition.institutional_alignments.select_related(
+                    "institutional_objective_version__objective",
+                    "institutional_objective_version__document_revision__document",
+                ),
+                request.user,
+                cycle,
+            )
+        )
+        tactical_qs = PlanningTacticalObjective.objects.filter(
+            strategic_objective=definition,
+            plan_revision__state="APPROVED",
+            plan_revision__plan__cycle__in=planning_access.scoped_planning_cycles(request.user),
+        ).select_related("plan_revision__plan__cycle", "owner")
+        tactical_objectives = [
+            item
+            for item in tactical_qs
+            if item.visibility != "RESTRICTED"
+            or planning_access.can_view_cycle(request.user, item.plan_revision.plan.cycle, restricted=True)
+        ]
+        if objective.status in {ObjectiveStatus.ACHIEVED, ObjectiveStatus.CANCELLED}:
+            next_action = {"action": gettext("Objective closed"), "responsible": "", "step": 4}
+        elif not key_results:
+            next_action = {
+                "action": gettext("Commit measurable indicator targets (key results) in planning"),
+                "responsible": person_label(definition.owner),
+                "step": 2,
+                "can_act": can_open_cycle,
+                **(
+                    {
+                        "action_label": gettext("Open plan strategy"),
+                        "action_url": reverse("management:planning-cycle-detail", args=[cycle.pk])
+                        + f"?tab=plan&section=strategy&revision={definition.plan_revision_id}",
+                    }
+                    if can_open_cycle
+                    else {}
+                ),
+            }
+        elif objective.last_monitoring_period_id:
+            next_action = {
+                "action": gettext("Follow indicator progress and tactical delivery in monitoring"),
+                "responsible": person_label(definition.owner),
+                "step": 3,
+                "can_act": can_open_monitoring_period,
+                **(
+                    {
+                        "action_label": gettext("Open last monitoring period"),
+                        "action_url": reverse(
+                            "management:planning-monitoring-detail",
+                            args=[objective.last_monitoring_period_id],
+                        ),
+                    }
+                    if can_open_monitoring_period
+                    else {}
+                ),
+            }
+        else:
+            next_action = {
+                "action": gettext("Monitor committed key results across planning periods"),
+                "responsible": person_label(definition.owner),
+                "step": 3,
+                "can_act": False,
+            }
     return render(
         request,
         "management/objective_detail.html",
@@ -360,6 +455,11 @@ def objective_detail(request: HttpRequest, pk) -> HttpResponse:
             "processes": processes,
             "decisions": decisions,
             "indicators": indicators,
+            "key_results": key_results,
+            "alignments": alignments,
+            "tactical_objectives": tactical_objectives,
+            "next_action": next_action,
+            "workflow_steps": workflow_steps,
         },
     )
 

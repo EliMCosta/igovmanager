@@ -191,9 +191,12 @@ def test_finding_with_open_actions_names_their_owners_and_what_awaits_a_decision
     )
     client.force_login(manager)
     action = client.get(reverse("compliance:finding-detail", args=[finding.pk])).context["next_action"]
-    assert action["responsible"] == f"{person_label(manager)}, {person_label(other)}"
+    # The reader is pointed at their own open action; the pending list still names every owner.
+    assert (action["action_label"], action["action"]) == ("Conclude action", "Enforce MFA")
+    assert action["responsible"] == person_label(manager)
     pending = [str(item) for item in action["pending"]]
-    assert any("Enforce MFA" in item for item in pending) and any("Rotate keys" in item for item in pending)
+    assert any(f"Enforce MFA — {person_label(manager)}" in item for item in pending)
+    assert any(f"Rotate keys — {person_label(other)}" in item for item in pending)
     assert "A response awaits review" in pending
     assert any(item.startswith("Deadline extension requested") for item in pending)
     client.force_login(user_factory(role=Role.COMPLIANCE_MANAGER))

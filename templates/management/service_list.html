@@ -30,7 +30,7 @@
     <tbody>
       {% for service in page %}
       <tr>
-        <td>
+        <td data-label="{% translate 'Name' %}">
           {% module_link "management:service-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:service-detail' service.pk %}{% endscope_link %}">{{ service.name }}</a>{% endmodule_link %}
         </td>
         <td class="ui-cell-labelled" data-label="{% translate 'Type' %}">{{ service.get_service_type_display }}</td>

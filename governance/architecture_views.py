@@ -13,6 +13,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 
+from core.forms import person_label
 from core.list_filters import (
     PAGE_SIZE,
     choice_filter,
@@ -287,6 +288,75 @@ def edit(request, kind, pk=None):
     )
 
 
+def _architecture_next_action(kind, item, *, current=None, can_verify=False, can_realize=False):
+    if kind in {"elements", "relations"}:
+        steps = (_("Draft / Unverified"), _("Verified and current"), _("Retired"))
+        if getattr(item, "state", "") == "RETIRED":
+            return ({"action": _("Architecture record retired"), "responsible": "", "step": 4}, steps)
+        responsible = person_label(item.owner) if getattr(item, "owner_id", None) else ""
+        if current is False:
+            payload = {
+                "action": _("Verify this record so the confirmed baseline reflects the latest update"),
+                "responsible": responsible,
+                "step": 1,
+                "can_act": can_verify,
+            }
+            if can_verify:
+                payload["action_label"] = _("Verify realized architecture")
+                payload["action_url"] = reverse(
+                    "management:architecture-command", args=[kind, item.pk, "verify"]
+                )
+            return payload, steps
+        return (
+            {
+                "action": _("Verified in current architecture; review periodically by the next review date"),
+                "responsible": responsible,
+                "step": 2,
+                "deadline": getattr(item, "next_review", None),
+            },
+            steps,
+        )
+    if kind == "transitions":
+        steps = (_("Scenario approval"), _("Change / Release execution"), _("Transition realized"))
+        responsible = person_label(item.owner) if getattr(item, "owner_id", None) else ""
+        if item.realized_at:
+            return (
+                {
+                    "action": _("Transition confirmed in the current architecture"),
+                    "responsible": "",
+                    "step": 4,
+                },
+                steps,
+            )
+        if item.scenario.plan_revision.state != "APPROVED":
+            return (
+                {
+                    "action": _("Approve the planning revision with this target scenario before realization"),
+                    "responsible": responsible,
+                    "step": 1,
+                    "can_act": False,
+                },
+                steps,
+            )
+        payload = {
+            "action": (
+                _("Confirm transition acceptance after an accepted release stage or implemented change")
+                if item.element.kind in {"RESOURCE", "INTERFACE"}
+                else _("Confirm transition acceptance with execution evidence")
+            ),
+            "responsible": responsible,
+            "step": 2,
+            "can_act": can_realize,
+        }
+        if can_realize:
+            payload["action_label"] = _("Confirm transition acceptance")
+            payload["action_url"] = reverse(
+                "management:architecture-command", args=["transitions", item.pk, "realize"]
+            )
+        return payload, steps
+    return None, ()
+
+
 @login_required
 def detail(request, kind, pk):
     check_read(request.user)
@@ -312,6 +382,21 @@ def detail(request, kind, pk):
         else:
             value = display_value(field, value)
         fields.append((field_label(field), value))
+    current = service.is_current(item) if kind in {"elements", "relations"} else None
+    can_edit = kind != "snapshots" and has_action_capability(
+        request.user, service.CAP, "update", unit_id=str(item.unit_id)
+    )
+    can_verify = kind in {"elements", "relations"} and has_action_capability(
+        request.user, service.REVIEW, "review", unit_id=str(item.unit_id)
+    )
+    can_realize = (
+        kind == "transitions"
+        and not item.realized_at
+        and has_action_capability(request.user, service.REVIEW, "review", unit_id=str(item.unit_id))
+    )
+    next_action, workflow_steps = _architecture_next_action(
+        kind, item, current=current, can_verify=can_verify, can_realize=can_realize
+    )
     return render(
         request,
         "management/architecture_detail.html",
@@ -320,7 +405,7 @@ def detail(request, kind, pk):
             "item": item,
             "kind": kind,
             "fields": fields,
-            "current": service.is_current(item) if kind in {"elements", "relations"} else None,
+            "current": current,
             "impact": service.impact(request.user, item) if kind == "elements" else None,
             "snapshot": item.content if kind == "snapshots" else None,
             "comparison": [
@@ -339,13 +424,11 @@ def detail(request, kind, pk):
             ]
             if kind == "scenarios"
             else [],
-            "can_edit": kind != "snapshots"
-            and has_action_capability(request.user, service.CAP, "update", unit_id=str(item.unit_id)),
-            "can_verify": kind in {"elements", "relations"}
-            and has_action_capability(request.user, service.REVIEW, "review", unit_id=str(item.unit_id)),
-            "can_realize": kind == "transitions"
-            and not item.realized_at
-            and has_action_capability(request.user, service.REVIEW, "review", unit_id=str(item.unit_id)),
+            "can_edit": can_edit,
+            "can_verify": can_verify,
+            "can_realize": can_realize,
+            "next_action": next_action,
+            "workflow_steps": workflow_steps,
         },
     )
 

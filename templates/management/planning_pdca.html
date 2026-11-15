@@ -18,12 +18,13 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_workflow_next_action.html" with steps=workflow_steps %}
 
-<p>{% translate "Plan → Do → Check → Act. Execution, evaluation, and improvement continue throughout the plan period." %}</p>
+<p>{% term "pdca" %} — {% translate "Plan → Do → Check → Act. Execution, evaluation, and improvement continue throughout the plan period." %}</p>
 <section class="panel mb-4"><h2>{% translate "Planning commitments" %}</h2>
 {% if editable %}
 <div class="flex flex-wrap gap-2 mb-4">
-  {% module_link "management:planning-baseline-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-baseline-create' revision.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Create compliance baseline") %}</a>{% endmodule_link %}
+  {% module_link "management:planning-baseline-create" hide %}<a class="ui-button {% if decidable_auth_ids or has_open_review_cta %}ui-button-secondary{% else %}ui-button-primary{% endif %}" href="{% scope_link %}{% url 'management:planning-baseline-create' revision.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Create compliance baseline") %}</a>{% endmodule_link %}
   <div data-action-menu="{% translate "More commitment actions" %}">
     {% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'commitment' revision.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="link" label=_("Link baseline or continuity") %}</a>{% endmodule_link %}{% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'annex' revision.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Create theme attachment") %}</a>{% endmodule_link %}{% module_link "management:planning-authorization-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-authorization-request' revision.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="send" label=_("Request urgent start") %}</a>{% endmodule_link %}
   </div>
@@ -53,14 +54,17 @@
   <strong>{{ action.code|record_code }}</strong> — {{ action.title }} · {% if action.planning_coverage.authorized %}<span class="ui-badge ui-tone-success">{% translate "Authorized implementation" %}</span>{% if action.planning_coverage.notice %} {{ action.planning_coverage.notice }}{% endif %}{% else %}<span class="ui-badge ui-tone-warning">{% translate "Pending coverage" %}</span> {{ action.planning_coverage.reason }}{% endif %} · {% module_link "management:planning-action-projects" %}<a href="{% scope_link %}{% url 'management:planning-action-projects' action.pk %}{% endscope_link %}">{% translate "Projects and execution" %}</a>{% endmodule_link %}
 </p>
 {% endfor %}
+{% if authorizations %}
+<p class="text-sm text-muted">{% term "urgent_authorization" %}</p>
+{% endif %}
 {% for auth in authorizations %}
 <article class="version-row">
   <strong>{{ auth.action.code|record_code }} · {{ auth.get_decision_display }}{% if revision.state == 'DISCARDED' %} — {% translate "no longer in effect: revision discarded" %}{% endif %}</strong>
-  <p>{{ auth.justification }}<br>{% translate "Scope:" %} {{ auth.scope }}<br>{% translate "Regularize up to" %} {{ auth.regularize_by|date:"SHORT_DATE_FORMAT" }} {% translate "· applicant:" %} {{ auth.requested_by|person_label }}{% if auth.recorded_by %} {% translate "· register:" %} {{ auth.recorded_by|person_label }}{% endif %}
+  <p>{{ auth.justification }}<br>{% translate "Scope:" %} {{ auth.scope }}<br>{% translate "Regularize by" %} {{ auth.regularize_by|date:"SHORT_DATE_FORMAT" }} {% translate "· applicant:" %} {{ auth.requested_by|person_label }}{% if auth.recorded_by %} {% translate "· register:" %} {{ auth.recorded_by|person_label }}{% endif %}
   </p>
-  {% if auth.decision == 'PENDING' %}{% if revision.state != 'DISCARDED' %}{% module_link "management:planning-authorization-decide" %}<a href="{% scope_link %}{% url 'management:planning-authorization-decide' revision.pk auth.pk %}{% endscope_link %}">{% translate "Register deliberation" %}</a>{% endmodule_link %}{% endif %}{% else %}
+  {% if auth.decision == 'PENDING' %}{% if revision.state == 'DRAFT' or revision.state == 'RETURNED' %}{% if auth.pk in decidable_auth_ids %}{% module_link "management:planning-authorization-decide" %}<a href="{% scope_link %}{% url 'management:planning-authorization-decide' revision.pk auth.pk %}{% endscope_link %}">{% translate "Register deliberation" %}</a>{% endmodule_link %}{% elif auth.requested_by_id == request.user.pk %}<p class="text-muted">{% translate "Awaiting decision by an approver other than the requester." %}</p>{% else %}<p class="text-muted">{% translate "Awaiting decision by an authorized approver." %}</p>{% endif %}{% endif %}{% else %}
   <p>{{ auth.decided_on|date:"SHORT_DATE_FORMAT" }} · {{ auth.opinion }}</p>
-  {% if auth.evidence_url %}{% module_link auth.evidence_url %}<a href="{% scope_link %}{{ auth.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "Consult evidence of the decision" %}</a>{% endmodule_link %}{% elif auth.evidence %}{% module_link "management:planning-authorization-evidence" %}<a href="{% scope_link %}{% url 'management:planning-authorization-evidence' revision.pk auth.pk %}{% endscope_link %}">{% translate "Download" %} {{ auth.evidence_name|default:_("evidence of the decision") }}</a>{% endmodule_link %}{% endif %}{% endif %}
+  {% if auth.evidence_url %}{% module_link auth.evidence_url %}<a href="{% scope_link %}{{ auth.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "View decision evidence" %}</a>{% endmodule_link %}{% elif auth.evidence %}{% module_link "management:planning-authorization-evidence" %}<a href="{% scope_link %}{% url 'management:planning-authorization-evidence' revision.pk auth.pk %}{% endscope_link %}">{% translate "Download" %} {{ auth.evidence_name|default:_("evidence of the decision") }}</a>{% endmodule_link %}{% endif %}{% endif %}
 </article>
 {% endfor %}
 </section>
@@ -70,7 +74,7 @@
 {% if period %}
 <p class="mt-4">{{ period.state_label }} · {% if period.state == 'APPROVED' %}{% translate "Results approved" %}{% else %}{% translate "Provisional results" %}{% endif %} · {% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' period.pk %}?{{ monitoring_query }}{% endscope_link %}">{% translate "Indicators, risks and closure" %}</a>{% endmodule_link %}
 </p>
-{% if can_monitor and period.state == 'OPEN' or can_monitor and period.state == 'RETURNED' %}{% module_link "management:planning-review-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-review-create' revision.pk period.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="search" label=_("Analyze results and decide") %}</a>{% endmodule_link %}{% endif %}
+{% if can_monitor and period.state == 'OPEN' or can_monitor and period.state == 'RETURNED' %}{% module_link "management:planning-review-create" hide %}<a class="ui-button {% if decidable_auth_ids %}ui-button-secondary{% else %}ui-button-primary{% endif %}" href="{% scope_link %}{% url 'management:planning-review-create' revision.pk period.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="search" label=_("Analyze results and decide") %}</a>{% endmodule_link %}{% endif %}
 {% for row in evidence %}
 <article class="version-row">
   <strong>{{ row.action_code }}</strong>{% for assessment in row.assessments %}
@@ -82,7 +86,7 @@
   {% endfor %}
 </article>
 {% endfor %}
-{% else %}<p class="mt-4">{% translate "Follow-up shall be open after approval of the plan." %}</p>{% endif %}
+{% else %}<p class="mt-4">{% translate "Follow-up opens after approval of the plan." %}</p>{% endif %}
 </section>
 <section class="panel"><h2>{% translate "Act and improve" %}</h2>
 {% for review in reviews %}

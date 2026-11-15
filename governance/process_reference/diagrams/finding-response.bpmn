@@ -53,7 +53,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_record" name="Register finding, owner and risk links" calledElement="Process_finding-response-record">
-      <bpmn:documentation>Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Verified correction does not waive mandatory risk linkage; outstanding administrative obligations remain actionable. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task.</bpmn:documentation>
+      <bpmn:documentation>Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for findings coordination with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
@@ -136,7 +136,7 @@
       <bpmn:outgoing>Flow_17</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_confirm" name="Verify the correction in a later assessment" calledElement="Process_finding-response-confirm">
-      <bpmn:documentation>For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified. Without a relevant later assessment or linked controls, await reassessment and its independent approval; this alone does not require a new action. Verification is independent of corrective work and formal replies. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.</bpmn:documentation>
+      <bpmn:documentation>Start reassessment from the finding. Retest the specific deficiency for every linked control after the correction and its completed actions, with recorded dates, procedure, sample, result and new evidence. The second line verifies the evidence and approves or returns the assessment. The latest targeted retest for each control must pass with a conforming assessment. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.</bpmn:documentation>
       <bpmn:incoming>Flow_17</bpmn:incoming>
       <bpmn:outgoing>Flow_18</bpmn:outgoing>
     </bpmn:callActivity>
@@ -295,7 +295,7 @@
       <bpmn:text>The owner records CORRECT, REPLAN or KEEP through finding-dispositions. CORRECT and REPLAN select or create an action; KEEP needs a rationale and creates none. Existing unfinished actions remain obligations in every case.</bpmn:text>
     </bpmn:textAnnotation>
     <bpmn:textAnnotation id="Note_3">
-      <bpmn:text>Program management arranges reassessment and links missing controls in the source screens. The verification wait ends only after a relevant later assessment is independently approved; absence of that assessment does not require a new corrective action.</bpmn:text>
+      <bpmn:text>Program management arranges reassessment and links missing controls in the source screens. The verification wait ends when the required targeted retest is independently approved with its evidence; absence of that assessment does not require a new corrective action.</bpmn:text>
     </bpmn:textAnnotation>
     <bpmn:textAnnotation id="Note_4">
       <bpmn:text>Complete follow-up requires an owner, linked central risks, a corrective-measures decision, no unfinished actions, verified correction and a sent external response when applicable. This is a derived view, not closure or deletion of the historical finding.</bpmn:text>
@@ -305,7 +305,7 @@
     <bpmn:participant id="finding-response-record__Pool" name="Register finding, owner and risk links" processRef="Process_finding-response-record" />
   </bpmn:collaboration>
   <bpmn:process id="Process_finding-response-record" isExecutable="false">
-    <bpmn:documentation>Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Verified correction does not waive mandatory risk linkage; outstanding administrative obligations remain actionable. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task.</bpmn:documentation>
+    <bpmn:documentation>Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for findings coordination with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task.</bpmn:documentation>
     <bpmn:laneSet id="finding-response-record__LaneSet">
       <bpmn:lane id="finding-response-record__Lane_0" name="Finding coordinator">
         <bpmn:flowNodeRef>finding-response-record__Event_start</bpmn:flowNodeRef>
@@ -368,7 +368,7 @@
       <bpmn:outgoing>finding-response-record__Flow_11</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="finding-response-record__Activity_finding_response_record_1" name="Link the finding to central risks">
-      <bpmn:documentation>Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Verified correction does not waive mandatory risk linkage; outstanding administrative obligations remain actionable.</bpmn:documentation>
+      <bpmn:documentation>Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for findings coordination with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage.</bpmn:documentation>
       <bpmn:incoming>finding-response-record__Flow_11</bpmn:incoming>
       <bpmn:outgoing>finding-response-record__Flow_9</bpmn:outgoing>
     </bpmn:userTask>
@@ -579,7 +579,7 @@
     <bpmn:participant id="finding-response-confirm__Pool" name="Verify the correction in a later assessment" processRef="Process_finding-response-confirm" />
   </bpmn:collaboration>
   <bpmn:process id="Process_finding-response-confirm" isExecutable="false">
-    <bpmn:documentation>For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified. Without a relevant later assessment or linked controls, await reassessment and its independent approval; this alone does not require a new action. Verification is independent of corrective work and formal replies. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.</bpmn:documentation>
+    <bpmn:documentation>Start reassessment from the finding. Retest the specific deficiency for every linked control after the correction and its completed actions, with recorded dates, procedure, sample, result and new evidence. The second line verifies the evidence and approves or returns the assessment. The latest targeted retest for each control must pass with a conforming assessment. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.</bpmn:documentation>
     <bpmn:laneSet id="finding-response-confirm__LaneSet">
       <bpmn:lane id="finding-response-confirm__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>finding-response-confirm__Event_start</bpmn:flowNodeRef>
@@ -592,7 +592,7 @@
       <bpmn:outgoing>finding-response-confirm__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="finding-response-confirm__Activity_finding_response_confirm_confirm" name="Verify the correction in a later assessment">
-      <bpmn:documentation>For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified. Without a relevant later assessment or linked controls, await reassessment and its independent approval; this alone does not require a new action. Verification is independent of corrective work and formal replies. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.</bpmn:documentation>
+      <bpmn:documentation>Start reassessment from the finding. Retest the specific deficiency for every linked control after the correction and its completed actions, with recorded dates, procedure, sample, result and new evidence. The second line verifies the evidence and approves or returns the assessment. The latest targeted retest for each control must pass with a conforming assessment. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.</bpmn:documentation>
       <bpmn:incoming>finding-response-confirm__Flow_1</bpmn:incoming>
       <bpmn:outgoing>finding-response-confirm__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

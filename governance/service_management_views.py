@@ -442,11 +442,10 @@ def detail(request, kind, pk):
     obj = get_object_or_404(services.visible_or_owned(request.user, model), pk=pk)
     actions = []
     if kind in {"policies", "agreements"}:
-        # Neither the owner nor whoever asked for the approval approves an agreement revision.
-        independent = kind == "policies" or request.user.pk not in {
-            obj.owner_id,
-            *services.agreement_submitter_ids(obj),
-        }
+        # Neither the owner nor whoever asked for the approval approves a revision.
+        independent = request.user.pk not in (
+            {obj.owner_id} if kind == "policies" else {obj.owner_id, *services.agreement_submitter_ids(obj)}
+        )
         actions = (
             ([("approve", _("Approve revision"))] if independent else [])
             if not obj.approved_at
@@ -650,6 +649,7 @@ def detail(request, kind, pk):
     operational_context = None
     if kind == "operations":
         operational_context = serializer_for(model)(obj, context={"request": request}).data
+    unit_id = str(obj.unit_id or "")
     can_edit = (
         kind
         not in {
@@ -661,9 +661,7 @@ def detail(request, kind, pk):
         }
         and not getattr(obj, "approved_at", None)
         and not getattr(obj, "effective", False)
-        and has_action_capability(
-            request.user, services.CAPABILITIES[model], "update", unit_id=str(obj.unit_id)
-        )
+        and has_action_capability(request.user, services.CAPABILITIES[model], "update", unit_id=unit_id)
     )
     from governance.models import PlanningResultReview
     from governance.services.planning_value import visible as visible_value
@@ -691,11 +689,9 @@ def detail(request, kind, pk):
             "can_create_change": kind == "operations"
             and obj.kind in {"PROBLEM", "REQUEST"}
             and not obj.change_id
+            and has_action_capability(request.user, CapabilityCode.CHANGES_MANAGE, "create", unit_id=unit_id)
             and has_action_capability(
-                request.user, CapabilityCode.CHANGES_MANAGE, "create", unit_id=str(obj.unit_id)
-            )
-            and has_action_capability(
-                request.user, CapabilityCode.SERVICES_MANAGE, "update", unit_id=str(obj.unit_id)
+                request.user, CapabilityCode.SERVICES_MANAGE, "update", unit_id=unit_id
             ),
             "kind": kind,
             "fields": fields,
@@ -714,11 +710,15 @@ def detail(request, kind, pk):
 
 
 def _next_action(user, kind, record):
-    """Who takes the next step of an agreement approval or an improvement treatment."""
+    """Who takes the next step of a policy, agreement, review, improvement or operational correlation."""
     from core.forms import person_label
     from core.people import people
 
-    if kind == "agreements" and not record.approved_at:
+    if kind == "policies" and not record.approved_at and not record.revoked_at:
+        deciders = services.next_actors(record, CapabilityCode.CHANGES_REVIEW, "approve", record.owner_id)
+        step, action, responsible = 2, _("Approve the policy revision"), deciders
+        steps = [_("Draft"), _("Awaiting approval"), _("Approved")]
+    elif kind == "agreements" and not record.approved_at:
         deciders = services.next_actors(
             record,
             CapabilityCode.GOVERNANCE_MANAGE,
@@ -728,6 +728,17 @@ def _next_action(user, kind, record):
         )
         step, action, responsible = 2, _("Approve the agreement revision"), deciders
         steps = [_("Draft"), _("Awaiting approval"), _("Approved")]
+    elif kind == "reviews" and not record.verified_at:
+        steps = [_("Change execution"), _("Post-change review"), _("Verified")]
+        if record.change.status in {"IMPLEMENTED", "FAILED", "CANCELLED"}:
+            verifiers = services.next_actors(record, CapabilityCode.CHANGES_REVIEW, "review", record.owner_id)
+            step, action, responsible = 2, _("Verify effectiveness"), verifiers
+        else:
+            step, action, responsible = (
+                1,
+                _("Complete the change before its post-change review"),
+                get_user_model().objects.filter(pk=record.change.owner_id),
+            )
     elif kind == "improvements" and record.effective is not True:
         owner = get_user_model().objects.filter(pk=record.owner_id)
         steps = [_("Start treatment"), _("Record the action taken"), _("Verify effectiveness")]
@@ -740,6 +751,10 @@ def _next_action(user, kind, record):
             step, action, responsible = 2, _("Record the action taken"), owner
         else:
             step, action, responsible = 1, _("Start treatment"), owner
+    elif kind == "operations" and record.stage_id and not record.correlation_confirmed:
+        operators = services.next_actors(record, CapabilityCode.SERVICES_MANAGE, "update")
+        step, action, responsible = 1, _("Confirm incident association"), operators
+        steps = [_("Candidate correlation"), _("Confirmed")]
     else:
         return None
     responsible = list(people(responsible))

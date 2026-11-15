@@ -123,6 +123,7 @@ class DispositionForm(FieldlessErrorsMixin, forms.Form):
     decision = forms.ChoiceField(
         label=gettext_lazy("Destination"),
         choices=[
+            ("", gettext_lazy("Select…")),
             ("CORRECT", gettext_lazy("Correct execution")),
             ("REPLAN", gettext_lazy("Review planning")),
             ("KEEP", gettext_lazy("Keep planning")),
@@ -145,7 +146,15 @@ class DispositionForm(FieldlessErrorsMixin, forms.Form):
         from core.forms import picker_label
         from core.models import CapabilityCode
 
-        self.fields["action"].queryset = finding.actions.exclude(status="CANCELLED")
+        actions = finding.actions.exclude(status="CANCELLED")
+        self.fields["action"].queryset = actions
+        if not self.is_bound:
+            candidates = list(actions.values_list("pk", flat=True)[:2])
+            if len(candidates) == 1:
+                self.initial.setdefault("action", candidates[0])
+                self.fields["action"].help_text = gettext(
+                    "The existing action is selected. Clear the selection to create a new action."
+                )
         # The action is created by create_finding_action, whose owner needs findings create.
         self.fields["owner"].queryset = _active_users_for_program(
             finding.program, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "create"

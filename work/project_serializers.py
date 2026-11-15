@@ -335,12 +335,13 @@ class ProjectProcessSerializer(serializers.ModelSerializer):
 
     def get_variables(self, instance) -> dict | None:
         """Within one project the answer depends on the process alone, so it is asked once per process."""
+        from core.audit import redact
         from governance.services.bpms_engine import can_read_data
 
         reads = self.context.setdefault("reads_data", {})
         if instance.process_id not in reads:
             reads[instance.process_id] = can_read_data(self.context["request"].user, instance)
-        return instance.variables if reads[instance.process_id] else None
+        return redact(instance.variables) if reads[instance.process_id] else None
 
 
 class ProjectProcessStartSerializer(serializers.Serializer):

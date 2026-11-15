@@ -233,7 +233,7 @@ def findings(user_factory, unit, catalog_factory):
         closed, owner, decision="KEEP", rationale="Correction verified by the later assessment"
     )
     assert with_finding_status(ComplianceFinding.objects.filter(pk=closed.pk)).get().finding_status == "OPEN"
-    later_assessment(verifier, assessment, "CONFORMS")
+    later_assessment(verifier, assessment, "CONFORMS", finding=closed)
     remediating = finding(
         "F-OPEN",
         target_report=other_source,

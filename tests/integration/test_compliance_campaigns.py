@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import timedelta
 
 import pytest
@@ -17,6 +18,7 @@ from compliance.models import (
     ControlResponsibility,
     ControlTest,
     ExecutionMode,
+    ProgramControl,
     ProgramStatus,
     ReportFormat,
     ResponsibilityKind,
@@ -46,13 +48,14 @@ from tests.support.compliance import complete_control_test as complete_control_t
 from tests.support.compliance import configured_baseline as configured_baseline
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.procedure_helpers import prepare_procedures as prepare_procedures
+from tests.support.risk_governance import create_risk
 
 catalog_factory = _fixture_catalog_factory
 
 
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
-def test_concurrent_campaign_cancellation_prevents_assessment_approval(catalog_factory, user_factory):
+def test_concurrent_campaign_cancellation_prevents_assessment_approval(catalog_factory, user_factory, unit):
     import time
     from concurrent.futures import ThreadPoolExecutor
     from queue import Queue
@@ -83,6 +86,7 @@ def test_concurrent_campaign_cancellation_prevents_assessment_approval(catalog_f
     assessment.actual_maturity = 0
     assessment.justification = "Deficiency recorded to test the concurrent decision."
     assessment.save()
+    assessment.risks.add(create_risk(unit, executor))
     submit_assessment(assessment, executor)
     backend_pid = Queue()
 
@@ -958,3 +962,250 @@ def test_dashboard_review_line_counts_every_unit_like_the_decision_list(
     dashboard = build_compliance_dashboard(reviewer)
     listed = client.get(dashboard["urls"]["review_queue"]).context["page"]
     assert dashboard["review_queue_count"] == len(listed.object_list) == 1
+
+
+@pytest.mark.django_db
+def test_per_control_assignment_default_reviewer_and_per_control_sod(catalog_factory, user_factory, client):
+    from compliance.models import BaselineDirectControl, ControlCadence
+    from compliance.services.programs import rebuild_baseline_controls
+    from compliance.services.workflow import reassign_assessment_reviewer
+
+    release, control1, _ = catalog_factory()
+    control2 = release.controls.create(
+        domain=control1.domain,
+        code="CTRL-02",
+        title="Second Control",
+        question="Q2",
+        weight=1,
+        source_order=2,
+    )
+    server_a = user_factory(role=Role.GOVERNANCE_MANAGER)
+    server_b = user_factory(role=Role.GOVERNANCE_MANAGER)
+    rev_default = user_factory(role=Role.COMPLIANCE_MANAGER)
+    rev_override = user_factory(role=Role.COMPLIANCE_MANAGER)
+    server_a.role_assignments.create(role_id=Role.COMPLIANCE_MANAGER)
+    server_b.role_assignments.create(role_id=Role.COMPLIANCE_MANAGER)
+
+    program = ComplianceProgram.objects.create(code="SOD-CTL", name="Per-control assignments")
+    baseline, item1 = configured_baseline(program, release, control1, server_a)
+    item1.default_reviewer = rev_default
+    item1.save()
+    BaselineDirectControl.objects.create(baseline=baseline, control=control2, rationale="Scope")
+    rebuild_baseline_controls(baseline)
+    item2 = baseline.controls.get(control=control2)
+    item2.owner = server_b
+    item2.target_maturity = 3
+    item2.cadence = ControlCadence.QUARTERLY
+    item2.save()
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, server_a)
+    prepare_procedures(program)
+
+    # Default reviewer carries over to next baseline revision.
+    next_draft, warnings = create_next_baseline(program, release, server_a)
+    assert not warnings
+    assert next_draft.controls.get(control=control1).default_reviewer == rev_default
+
+    # Campaign cannot assign the same person as executor AND reviewer of the SAME control.
+    with pytest.raises(ValidationError, match="The reviewer cannot run a campaign control."):
+        start_campaign(
+            program=program,
+            name="Self-review blocked",
+            starts_on=timezone.localdate(),
+            due_date=timezone.localdate() + timedelta(days=10),
+            actor=server_a,
+            controls=[item1, item2],
+            reviewer=rev_override,
+            control_reviewers={item2.pk: server_b},
+        )
+
+    # Server A executes control1 while reviewing control2 in the SAME campaign;
+    # control1 inherits ProgramControl.default_reviewer (rev_default), control2 overrides executor/reviewer.
+    campaign = start_campaign(
+        program=program,
+        name="Cross-control SoD",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=10),
+        actor=server_a,
+        controls=[item1, item2],
+        reviewer=rev_override,
+        control_executors={item2.pk: server_b},
+        control_reviewers={item2.pk: server_a},
+    )
+    a1 = campaign.assessments.get(program_control=item1)
+    a2 = campaign.assessments.get(program_control=item2)
+    assert a1.executor == server_a and a1.reviewer == rev_default
+    assert a2.executor == server_b and a2.reviewer == server_a
+
+    # Reassignment also enforces SoD per control (cannot assign a1's executor as a1's reviewer),
+    # while allowing rev_override to be assigned to a1 even if reviewing other controls.
+    with pytest.raises(ValidationError, match="The reviewer cannot run a campaign control."):
+        reassign_assessment_reviewer(a1, server_a, server_a, reason="Self review attempt")
+    reassign_assessment_reviewer(a1, server_a, rev_override, reason="Valid reviewer change")
+    a1.refresh_from_db()
+    assert a1.reviewer == rev_override
+
+    # Verify web UI form accepts per-control overrides on campaign creation.
+    campaign.status = CampaignStatus.CANCELLED
+    campaign.save()
+    a1.state = AssessmentState.REMOVED
+    a2.state = AssessmentState.REMOVED
+    a1.save()
+    a2.save()
+    client.force_login(server_a)
+    web_resp = client.post(
+        reverse("compliance:campaign-create", args=[program.pk]),
+        {
+            "name": "Web per-control",
+            "starts_on": timezone.localdate().isoformat(),
+            "due_date": (timezone.localdate() + timedelta(days=7)).isoformat(),
+            "controls": [str(item1.pk), str(item2.pk)],
+            "reviewer": str(rev_override.pk),
+            "control_assignments": json.dumps(
+                {"executor": {str(item2.pk): str(server_b.pk)}, "reviewer": {str(item2.pk): str(server_a.pk)}}
+            ),
+        },
+    )
+    assert web_resp.status_code == 302
+    web_campaign = program.campaigns.get(name="Web per-control")
+    assert web_campaign.assessments.get(program_control=item1).reviewer == rev_default
+    assert web_campaign.assessments.get(program_control=item2).reviewer == server_a
+
+    # Also verify API campaign creation with control_assignments.
+    cancel_campaign(web_campaign, server_a, reason="Check API overrides")
+    api_resp = client.post(
+        "/api/v1/management/compliance/campaigns/",
+        {
+            "program": str(program.pk),
+            "name": "API per-control",
+            "starts_on": timezone.localdate().isoformat(),
+            "due_date": (timezone.localdate() + timedelta(days=7)).isoformat(),
+            "controls": [str(item1.pk), str(item2.pk)],
+            "reviewer": str(rev_override.pk),
+            "control_assignments": [
+                {"control": str(item2.pk), "executor": server_b.pk, "reviewer": server_a.pk}
+            ],
+        },
+        content_type="application/json",
+    )
+    assert api_resp.status_code == 201
+    api_campaign = program.campaigns.get(name="API per-control")
+    assert api_campaign.assessments.get(program_control=item1).reviewer == rev_default
+    assert api_campaign.assessments.get(program_control=item2).reviewer == server_a
+
+
+@pytest.mark.django_db
+def test_campaign_preview_and_create_on_a_large_baseline(catalog_factory, user_factory, client):
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="LARGE", name="Large baseline")
+    baseline, item = configured_baseline(program, release, control, manager)
+    extra_controls = SCFControl.objects.bulk_create(
+        [
+            SCFControl(
+                release=release, domain=control.domain, code=f"LARGE-{index}", title="Control", weight=1
+            )
+            for index in range(499)
+        ]
+    )
+    BaselineDirectControl.objects.bulk_create(
+        [BaselineDirectControl(baseline=baseline, control=extra) for extra in extra_controls]
+    )
+    extras = ProgramControl.objects.bulk_create(
+        [
+            ProgramControl(
+                baseline=baseline,
+                control=extra,
+                owner=manager,
+                target_maturity=3,
+                cadence=ControlCadence.ANNUAL,
+            )
+            for extra in extra_controls
+        ]
+    )
+    ControlResponsibility.objects.bulk_create(
+        [
+            ControlResponsibility(program_control=extra, user=manager, responsibility=role)
+            for extra in extras
+            for role in (ResponsibilityKind.RESPONSIBLE, ResponsibilityKind.ACCOUNTABLE)
+        ]
+    )
+    rebuild_baseline_controls(baseline)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, manager)
+    client.force_login(manager)
+    url = reverse("compliance:campaign-create", args=[program.pk])
+    today = timezone.localdate().isoformat()
+    data = {
+        "name": "One control",
+        "starts_on": today,
+        "due_date": today,
+        "controls": str(item.pk),
+        "control_assignments": json.dumps({"reviewer": {str(item.pk): str(reviewer.pk)}}),
+    }
+    preview = client.post(url, {**data, "intent": "preview"})
+    assert preview.status_code == 200
+    markup = preview.content.decode()
+    assert markup.count("data-assignment-role=") == 1000
+    assert markup.count('name="control_assignments"') == 1
+    assert 'name="executor_' not in markup and 'name="reviewer_' not in markup
+    assert next(row for row in preview.context["campaign_preview"] if row["selected"])[
+        "selected_reviewer_id"
+    ] == str(reviewer.pk)
+    assert not program.campaigns.exists()
+
+    response = client.post(url, data)
+    assert response.status_code == 302
+    assessment = program.campaigns.get().assessments.get()
+    assert assessment.program_control_id == item.pk
+    assert assessment.reviewer == reviewer
+
+
+@pytest.mark.django_db
+def test_default_reviewer_enforces_human_active_sod_and_campaign_fallback(catalog_factory, user_factory):
+    from core.models import UserIdentity
+
+    release, control, _ = catalog_factory()
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    owner.role_assignments.create(role_id=Role.COMPLIANCE_MANAGER)
+    alt_executor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    alt_executor.role_assignments.create(role_id=Role.COMPLIANCE_MANAGER)
+    campaign_reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    viewer_only = user_factory(role=Role.VIEWER)
+    inactive_reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    inactive_reviewer.is_active = False
+    inactive_reviewer.save(update_fields=["is_active"])
+    technical_reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    UserIdentity.objects.update_or_create(user=technical_reviewer, defaults={"technical_account": True})
+
+    program = ComplianceProgram.objects.create(code="DEF-REV", name="Default reviewer invariants")
+    baseline, item = configured_baseline(program, release, control, owner)
+
+    for invalid in (owner, viewer_only, inactive_reviewer, technical_reviewer):
+        item.default_reviewer = invalid
+        with pytest.raises(ValidationError):
+            item.full_clean()
+
+    # Valid default_reviewer (alt_executor) saves cleanly; if a campaign later overrides executor to alt_executor,
+    # start_campaign falls back to the campaign-level reviewer instead of failing with a self-review collision.
+    item.default_reviewer = alt_executor
+    item.full_clean()
+    item.save()
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, owner)
+    prepare_procedures(program)
+
+    campaign = start_campaign(
+        program=program,
+        name="Executor collides with control default reviewer",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=10),
+        actor=owner,
+        controls=[item],
+        reviewer=campaign_reviewer,
+        control_executors={item.pk: alt_executor},
+    )
+    assessment = campaign.assessments.get()
+    assert assessment.executor == alt_executor
+    assert assessment.reviewer == campaign_reviewer

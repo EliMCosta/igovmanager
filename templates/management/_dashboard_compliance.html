@@ -55,9 +55,9 @@
       <p>{% translate "No program visible." %}</p>
       {% endfor %}
       <hr>
-        <p class="mb-1">{% translate "Current average maturity:" %} {% module_link compliance_dashboard.urls.maturity_current %}<a href="{% scope_link %}{{ compliance_dashboard.urls.maturity_current }}{% endscope_link %}"><strong>{{ compliance_dashboard.maturity.current|floatformat:1|default:"—" }}</strong></a>{% endmodule_link %}
+        <p class="mb-1">{% translate "Current average maturity:" %} {% if compliance_dashboard.maturity.current is None %}<strong>—</strong>{% else %}{% module_link compliance_dashboard.urls.maturity_current %}<a href="{% scope_link %}{{ compliance_dashboard.urls.maturity_current }}{% endscope_link %}"><strong>{{ compliance_dashboard.maturity.current|floatformat:1|default:"—" }}</strong></a>{% endmodule_link %}{% endif %}
         </p>
-        <p>{% translate "Average target:" %} {% module_link compliance_dashboard.urls.maturity_target %}<a href="{% scope_link %}{{ compliance_dashboard.urls.maturity_target }}{% endscope_link %}"><strong>{{ compliance_dashboard.maturity.target|floatformat:1|default:"—" }}</strong></a>{% endmodule_link %}
+        <p>{% translate "Average target:" %} {% if compliance_dashboard.maturity.target is None %}<strong>—</strong>{% else %}{% module_link compliance_dashboard.urls.maturity_target %}<a href="{% scope_link %}{{ compliance_dashboard.urls.maturity_target }}{% endscope_link %}"><strong>{{ compliance_dashboard.maturity.target|floatformat:1|default:"—" }}</strong></a>{% endmodule_link %}{% endif %}
         </p>
       </section>
     </div>
@@ -106,7 +106,7 @@
 <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-4">
   <div class="min-w-0 xl:col-span-6">
     <section class="panel h-full">
-      <h2 class="text-base" id="dashboard-rcm-dsr-heading">{% translate "Results by MCR/DSR" %} {% include "management/_context_help.html" with label=_("MCR and DSR") text=_("MCR: minimum compliance requirement. DSR: discretionary safety requirement, adopted by organizational decision.") only %}
+      <h2 class="text-base" id="dashboard-rcm-dsr-heading">{% translate "Results by obligation" %} {% term_concept "obligation" as obligation_help %}{% term "obligation" plain_text=True as obligation_label %}{% include "management/_context_help.html" with label=obligation_label text=obligation_help only %}
       </h2>
       <div data-scroll-region class="ui-table-scroll operational-table">
         <table class="ui-table" aria-labelledby="dashboard-rcm-dsr-heading">
@@ -124,10 +124,10 @@
             {% for row in compliance_dashboard.classification_rows %}
             <tr>
               <td data-label="{% translate "Class" %}">
-                {% module_link row.total_url %}<a href="{% scope_link %}{{ row.total_url }}{% endscope_link %}">{{ row.name }}</a>{% endmodule_link %}
+                {% module_link row.total_url %}<a href="{% scope_link %}{{ row.total_url }}{% endscope_link %}">{% term row.name plain_text=True %}</a>{% endmodule_link %}
               </td>
               <td class="ui-cell-labelled" data-label="{% translate "Evaluated" %}">
-                {% module_link row.evaluated_url %}<a href="{% scope_link %}{{ row.evaluated_url }}{% endscope_link %}" aria-label="{% blocktranslate with value0=row.evaluated value1=row.total value2=row.name %}View {{ value0 }} of {{ value1 }} assessed controls in class {{ value2 }}{% endblocktranslate %}">{{ row.evaluated }} {% translate "of" %} {{ row.total }}</a>{% endmodule_link %}
+                {% term row.name plain_text=True as class_label %}{% module_link row.evaluated_url %}<a href="{% scope_link %}{{ row.evaluated_url }}{% endscope_link %}" aria-label="{% blocktranslate with value0=row.evaluated value1=row.total value2=class_label %}View {{ value0 }} of {{ value1 }} assessed controls in class {{ value2 }}{% endblocktranslate %}">{{ row.evaluated }} {% translate "of" %} {{ row.total }}</a>{% endmodule_link %}
               </td>
               <td class="ui-cell-labelled" data-label="{% translate "Compliant" %}">
                 {% module_link row.result_urls.CONFORMS %}<a href="{% scope_link %}{{ row.result_urls.CONFORMS }}{% endscope_link %}">{{ row.results.CONFORMS|default:0 }}</a>{% endmodule_link %}

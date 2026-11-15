@@ -9,7 +9,7 @@
     <p class="page-header-description">{% translate "The formal cycle team prepares the evidence. Coordination consolidates it for committee appraisal with the plan." %}</p>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ workspace_url }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to plan") %}</a>{% if editable %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-assessment-create' revision.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="search" label=_("Assess a solution") %}</a>{% endif %}
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ workspace_url }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to plan") %}</a>{% if editable %}<a class="ui-button {% if has_consolidatable %}ui-button-secondary{% else %}ui-button-primary{% endif %}" href="{% scope_link %}{% url 'management:planning-assessment-create' revision.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="search" label=_("Assess a solution") %}</a>{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -60,23 +60,28 @@
   <h3>{% translate "Additional spending strictly required" %}</h3>
   <p class="detail-prose">{{ row.item.complementary_scope }}</p>
   {% endif %}
-  <dl class="detail-grid">
-    {% for key,dimension in row.dimensions %}
-    <div>
-      <dt>{{ key }}</dt>
-      <dd>
-        {% if not dimension.applicable %}{% translate "Not applicable" %} · {% endif %}{{ dimension.conclusion }}<p class="detail-prose">{{ dimension.evidence }}</p>
-      </dd>
-    </div>
-    {% endfor %}
-  </dl>
+  {% if row.dimensions %}
+  <details class="mt-3"{% if row.issues %} open{% endif %}>
+    <summary>{% translate "Assessment dimensions" %} ({{ row.dimensions|length }})</summary>
+    <dl class="detail-grid mt-2">
+      {% for key,dimension in row.dimensions %}
+      <div>
+        <dt>{{ key }}</dt>
+        <dd>
+          {% if not dimension.applicable %}{% translate "Not applicable" %} · {% endif %}{{ dimension.conclusion }}<p class="detail-prose">{{ dimension.evidence }}</p>
+        </dd>
+      </div>
+      {% endfor %}
+    </dl>
+  </details>
+  {% endif %}
   {% if row.issues %}
-  <ul class="ui-alert ui-alert-warning">
-    {% for issue in row.issues %}<li>{{ issue }}</li>{% endfor %}
+  <ul class="ui-alert ui-alert-warning mt-3">
+    {% for issue in row.issues %}<li>{% if issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{{ issue }}</a>{% else %}{{ issue }}{% endif %}</li>{% endfor %}
   </ul>
   {% endif %}{% if editable %}
-  <div class="flex flex-wrap gap-3 mt-3">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-assessment-edit' revision.pk row.item.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% if can_consolidate %}<form method="post" action="{% scope_link %}{% url 'management:planning-assessment-consolidate' row.item.pk %}?origin=assurance{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="search" label=_("Consolidate technical assessment") %}</button></form>{% endif %}
+  <div class="flex flex-wrap items-center gap-3 mt-3">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-assessment-edit' revision.pk row.item.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% if row.consolidated %}<span class="ui-badge ui-tone-success">{% translate "Consolidated" %}</span>{% elif row.can_consolidate_row %}<form method="post" action="{% scope_link %}{% url 'management:planning-assessment-consolidate' row.item.pk %}?origin=assurance{% endscope_link %}">{% csrf_token %}<button class="ui-button {% if row.primary_consolidate %}ui-button-primary{% else %}ui-button-secondary{% endif %}">{% include "_action_icon.html" with name="search" label=_("Consolidate technical assessment") %}</button></form>{% endif %}
   </div>
   {% endif %}
 </section>

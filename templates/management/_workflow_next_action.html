@@ -1,7 +1,11 @@
 {% load i18n igovmanager %}<section class="panel workflow-next-action mb-4{% if renewal_during_execution %} contract-next-action{% endif %}" aria-labelledby="workflow-next-action">
   <div>
-    <span class="eyebrow">{% translate "Next action" %}</span>
-    {% if next_action.viewer_decides %}{# The reader takes this step: say so and go straight to it. #}
+    <span class="eyebrow block">{% translate "Next action" %}</span>
+    {% if next_action.action_label and next_action.action_url %}
+    {% if next_action.action != next_action.action_label %}<h2 class="text-base" id="workflow-next-action">{{ next_action.action }}</h2>{% endif %}
+    {% module_link next_action.action_url %}{# A jump to a form on this page is secondary: the form's own button is the primary action. #}<a class="ui-button ui-button-small {% if next_action.action_url|same_page:request.path %}ui-button-secondary{% else %}ui-button-primary{% endif %} mt-1" href="{% scope_link %}{{ next_action.action_url }}{% endscope_link %}">{% if next_action.action == next_action.action_label %}<span id="workflow-next-action">{{ next_action.action_label }}</span>{% else %}{{ next_action.action_label }}{% endif %}</a>{% endmodule_link %}
+    {% if next_action.responsible %}<p class="mb-0 mt-1">{% translate "Next in charge:" %} <strong>{{ next_action.responsible }}</strong></p>{% endif %}
+    {% elif next_action.viewer_decides %}{# The reader takes this step: say so and go straight to it. #}
     <h2 class="text-base" id="workflow-next-action">{% translate "You can decide:" %} {% module_link next_action.decide_url %}<a href="{% scope_link %}{{ next_action.decide_url }}{% endscope_link %}">{{ next_action.action }}</a>{% endmodule_link %}</h2>
     {% elif next_action.can_act is False and next_action.responsible %}{# Who cannot act is told whom the work waits for, not what to do. #}
     <h2 class="text-base" id="workflow-next-action">{% blocktranslate with person=next_action.responsible %}Waiting for {{ person }}{% endblocktranslate %}</h2>

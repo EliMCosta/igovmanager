@@ -156,7 +156,7 @@
               <strong>{{ item.label }}</strong><span>{% translate "Criticality:" %} {{ item.criticality|snapshot_label:"Criticality" }}</span>
             </div>
             {% empty %}
-            <p>{% translate "No process achieved." %}</p>
+            <p>{% translate "No impacted processes." %}</p>
             {% endfor %}
           </section>
         </div>
@@ -168,7 +168,7 @@
               <strong>{{ item.label }}</strong><span>{% translate "Criticality:" %} {{ item.criticality|snapshot_label:"Criticality" }}</span>
             </div>
             {% empty %}
-            <p>{% translate "No business service achieved." %}</p>
+            <p>{% translate "No impacted business services." %}</p>
             {% endfor %}
           </section>
         </div>
@@ -180,7 +180,7 @@
               <strong>{{ item.label }}</strong><span>{{ item.supplier }} · {{ item.support_contact|default:_("no contact") }}</span>
             </div>
             {% empty %}
-            <p>{% translate "No contract has been reached." %}</p>
+            <p>{% translate "No impacted contracts." %}</p>
             {% endfor %}{% for item in change.impact_snapshot.suppliers %}
             <div class="person-row">
               <strong>{{ item.label }}</strong><span>{{ item.support_contact|default:_("no contact") }}</span>
@@ -231,9 +231,9 @@
     {% endif %}
 
     {% if workflow.can_reassign %}
-      <section class="panel">
-        <h2>{% translate "Reassign decision" %}</h2>
-        {% module_link "management:change-reassign" hide %}<form method="post" action="{% scope_link %}{% url 'management:change-reassign' change.pk %}{% endscope_link %}" class="grid grid-cols-12 gap-4 items-end">
+      <details class="panel">
+        <summary>{% include "_action_icon.html" with name="assign" label=_("Reassign decision") %}</summary>
+        {% module_link "management:change-reassign" hide %}<form method="post" action="{% scope_link %}{% url 'management:change-reassign' change.pk %}{% endscope_link %}" class="grid grid-cols-12 gap-4 items-end mt-3">
           {% csrf_token %}
           <div class="col-span-12 lg:col-span-4">
             <label class="ui-label">{% translate "New reviewer" %}<select class="ui-select" name="reviewer" required><option value="">{% translate "Select" %}</option>{% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}">{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}</select></label>
@@ -245,7 +245,7 @@
             <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="assign" label=_("Reassign") %}</button>
           </div>
         </form>{% endmodule_link %}
-      </section>
+      </details>
     {% endif %}
 
     {% if change.decision_at %}
@@ -265,7 +265,7 @@
         {% if window_pending %}<p class="ui-hint" id="change-window-pending">{% translate "The window has not started yet; record the result after the planned start." %}</p>{% endif %}
         {% if stages_pending %}<p class="ui-hint" id="change-stages-pending">{% translate "The change closes by itself when its mandatory release stages are accepted." %}</p>{% endif %}
         <form method="post">{% csrf_token %}<label class="ui-label" for="implementation-notes">{% translate "Result of implementation or justification of cancellation/replanning" %}</label><textarea class="ui-input mb-4" id="implementation-notes" name="notes" rows="3" required></textarea><div class="flex gap-2 flex-wrap">
-          <button class="ui-button ui-button-primary" formaction="{% url 'management:change-close' change.pk 'implemented' %}"{% if planning_gate %} disabled aria-describedby="planning-gate"{% elif window_pending %} disabled aria-describedby="change-window-pending"{% elif stages_pending %} disabled aria-describedby="change-stages-pending"{% endif %} data-confirm="{% translate "Do you confirm the conclusion of the change?" %}">{% include "_action_icon.html" with name="check" label=_("Completed") %}</button><button class="ui-button ui-button-destructive" formaction="{% url 'management:change-close' change.pk 'failed' %}"{% if window_pending %} disabled aria-describedby="change-window-pending"{% endif %} data-confirm="{% translate "Do you confirm the failure log of the change?" %}">{% include "_action_icon.html" with name="warning" label=_("Failed") %}</button><button class="ui-button ui-button-destructive" formaction="{% url 'management:change-close' change.pk 'cancelled' %}" data-confirm="{% translate "Do you confirm the cancellation of this change?" %}">{% include "_action_icon.html" with name="delete" label=_("Cancel change") %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:change-close' change.pk 'replan' %}" data-confirm="{% translate "The change returns to editing and will need a new assessment and approval. Continue?" %}">{% include "_action_icon.html" with name="edit" label=_("Replan") %}</button>
+          <button class="ui-button {% if planning_gate or window_pending or stages_pending %}ui-button-secondary{% else %}ui-button-primary{% endif %}" formaction="{% url 'management:change-close' change.pk 'implemented' %}"{% if planning_gate %} disabled aria-describedby="planning-gate"{% elif window_pending %} disabled aria-describedby="change-window-pending"{% elif stages_pending %} disabled aria-describedby="change-stages-pending"{% endif %} data-confirm="{% translate "Do you confirm the conclusion of the change?" %}">{% include "_action_icon.html" with name="check" label=_("Completed") %}</button><button class="ui-button ui-button-destructive" formaction="{% url 'management:change-close' change.pk 'failed' %}"{% if window_pending %} disabled aria-describedby="change-window-pending"{% endif %} data-confirm="{% translate "Do you confirm the failure log of the change?" %}">{% include "_action_icon.html" with name="warning" label=_("Failed") %}</button><button class="ui-button ui-button-destructive" formaction="{% url 'management:change-close' change.pk 'cancelled' %}" data-confirm="{% translate "Do you confirm the cancellation of this change?" %}">{% include "_action_icon.html" with name="delete" label=_("Cancel change") %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:change-close' change.pk 'replan' %}" data-confirm="{% translate "The change returns to editing and will need a new assessment and approval. Continue?" %}">{% include "_action_icon.html" with name="edit" label=_("Replan") %}</button>
         </div>
         </form>
       </section>
@@ -273,6 +273,12 @@
     <section class="panel">
       <h2>{% translate "Post-implementation review" %}</h2>
       <p class="preline detail-prose">{{ change.implementation_notes }}</p>
+    </section>
+    {% endif %}
+    {% if post_review %}
+    <section class="panel">
+      <h2>{% translate "Post-change review" %}</h2>
+      <p><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:service-management-detail' 'reviews' post_review.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=post_review.title %}</a>{% if post_review.verified_at %} · <span class="ui-badge ui-tone-success">{% translate "Verification recorded" %}</span>{% else %} · <span class="ui-badge ui-tone-warning">{% translate "Pending" %}</span>{% endif %}</p>
     </section>
     {% endif %}
   </div>

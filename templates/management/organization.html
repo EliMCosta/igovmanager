@@ -1,6 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
-{% load i18n %}{% load igovmanager %}{% block title %}{% translate "Organization" %}{% endblock %}{% block content %}
+{% load i18n igovmanager %}{% block title %}{% translate "Organization" %}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Structure and accountability" %}</span>
@@ -31,7 +30,7 @@
         <h2>{% translate "Organizational structure" %}</h2>
         {% if can_administer_units %}<a href="{% scope_link %}{% url 'management:unit-list' %}{% endscope_link %}">{% translate "Administer units" %}</a>{% endif %}
       </div>
-      <div data-scroll-region class="ui-table-scroll">
+      <div data-scroll-region class="ui-table-scroll operational-table">
         <table class="ui-table">
           <thead>
             <tr>
@@ -42,10 +41,10 @@
           <tbody>
             {% for unit in units %}
             <tr>
-              <td>
+              <td data-label="{% translate 'Hierarchy' %}">
                 <strong>{{ unit.tree_prefix }}{{ unit.code }}</strong> · {{ unit.name }}{% if unit.is_context_ancestor %}<br><small class="text-muted">{% translate "Ancestral displayed for context" %}</small>{% endif %}
               </td>
-              <td>
+              <td data-label="{% translate 'Status' %}">
                 {% if unit.active %}{% translate "Active" %}{% else %}{% translate "Inactive" %}{% endif %}
               </td>
             </tr>
@@ -87,7 +86,9 @@
       <p class="mb-0 text-muted">{% translate "R: responsible; A: accountable; S: support; C: consulted; I: informed." %}</p>
     </div>
   </div>
-  <div data-scroll-region class="ui-table-scroll">
+  <details class="mt-2"{% if controls|length <= 15 %} open{% endif %}>
+    <summary>{% translate "Show control matrix" %} ({{ controls|length }})</summary>
+  <div data-scroll-region class="ui-table-scroll operational-table mt-2">
     <table class="ui-table align-middle">
       <thead>
         <tr>
@@ -102,12 +103,12 @@
       <tbody>
         {% for control in controls %}
         <tr>
-          <td>
+          <td data-label="{% translate 'Program/control' %}">
             <strong>{{ control.baseline.program.code|record_code }} · {{ control.control.code|record_code }}</strong><br><span class="text-sm">{{ control.control.title }}</span>
           </td>
-          {% for kind in 'RASCI' %}
-          <td>
-            {% for assignment in control.responsibilities.all %}{% if assignment.responsibility == kind %}<span class="block">{{ assignment.user.get_full_name|default:assignment.user.username }}</span>{% endif %}{% endfor %}
+          {% for kind, assigned_users in control.rasci_cells %}
+          <td class="ui-cell-labelled" data-label="{{ kind }}">
+            {% for assigned_user in assigned_users %}<span class="block">{{ assigned_user.get_full_name|default:assigned_user.username }}</span>{% empty %}—{% endfor %}
           </td>
           {% endfor %}
         </tr>
@@ -119,6 +120,7 @@
       </tbody>
     </table>
   </div>
+  </details>
 </section>
 {% endblock %}
 

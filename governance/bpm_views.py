@@ -996,21 +996,22 @@ def cycle_guidance(user, cycle, revisions, labels):
     if cycle.state in {"ANALYZE", "DESIGN"}:
         purpose = "AS_IS" if cycle.state == "ANALYZE" else "TO_BE"
         models = [r for r in revisions if r.purpose == purpose]
-        edit_url = reverse("management:bpm-edit", args=[cycle.pk]) + "#id_analysis_section"
-        missing = [
-            Issue(text, url=edit_url)
-            for text, value in (
-                (_("Record the analysis before submitting a model."), cycle.analysis),
-                (_("Record baseline performance or measurement gaps."), cycle.baseline_evidence),
-            )
-            if not value.strip()
-        ]
-        if missing:
-            return result | {
-                "action": _("Record the analysis and baseline evidence"),
-                "pending": missing,
-                "analysis": True,
-            }
+        if not cycle.light:
+            edit_url = reverse("management:bpm-edit", args=[cycle.pk]) + "#id_analysis_section"
+            missing = [
+                Issue(text, url=edit_url)
+                for text, value in (
+                    (_("Record the analysis before submitting a model."), cycle.analysis),
+                    (_("Record baseline performance or measurement gaps."), cycle.baseline_evidence),
+                )
+                if not value.strip()
+            ]
+            if missing:
+                return result | {
+                    "action": _("Record the analysis and baseline evidence"),
+                    "pending": missing,
+                    "analysis": True,
+                }
         if review := next((r for r in models if r.state == "REVIEW"), None):
             decides = bpm.may_approve_model(user, review)
             return result | {
@@ -1021,7 +1022,7 @@ def cycle_guidance(user, cycle, revisions, labels):
                 "decide_url": reverse("management:bpm-model", args=[review.pk]),
             }
         pending = []
-        if cycle.state == "DESIGN" and not cycle.deliveries.exists():
+        if cycle.state == "DESIGN" and not cycle.light and not cycle.deliveries.exists():
             pending.append(
                 Issue(_("Choose the implementation route before design approval."), url=url + "#delivery")
             )
@@ -1670,8 +1671,10 @@ def model(request, pk):
     )
     if submission and not (submission.metadata or {}).get("evidence", "").strip():
         submission = None
-    needs_analysis = cycle.state in {"ANALYZE", "DESIGN"} and not (
-        cycle.analysis.strip() and cycle.baseline_evidence.strip()
+    needs_analysis = (
+        cycle.state in {"ANALYZE", "DESIGN"}
+        and not cycle.light
+        and not (cycle.analysis.strip() and cycle.baseline_evidence.strip())
     )
     can_approve = (
         revision.state == "REVIEW"

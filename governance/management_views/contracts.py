@@ -90,6 +90,7 @@ from governance.services import planning_value
 from governance.services.contracts import (
     CONTRACT_STEPS,
     PLANNED_DECISIONS,
+    addendum_variation_warning,
     close_contract,
     close_contract_warnings,
     contract_budget_rows,
@@ -655,6 +656,7 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
                 .values_list("pk", flat=True)
             ),
             "close_warnings": close_contract_warnings(contract) if not contract.is_closed else [],
+            "financial_warnings": financial_consistency_warnings(contract),
             "is_expired": contract.renewal_state == RenewalState.EXPIRED,
             "close_targets": [(ContractStatus.CLOSED, gettext("Close contract"), True)],
             "close_url": reverse("management:contract-close", args=[contract.pk]),
@@ -928,9 +930,12 @@ def _settlement_initial(request: HttpRequest, contract_pk) -> dict | None:
 
 
 def financial_consistency_warnings(contract) -> list[str]:
-    return financial_warnings(
+    warnings = financial_warnings(
         contract.committed_amount, contract.settled_amount, contract.paid_amount, contract.available_balance
     )
+    if warning := addendum_variation_warning(contract):
+        warnings.append(warning)
+    return warnings
 
 
 # Financial permissions are independent of inspection and budget administration.

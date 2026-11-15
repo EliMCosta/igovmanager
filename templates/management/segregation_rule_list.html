@@ -9,7 +9,7 @@
       <p class="page-header-description">{% translate "Incompatible roles cannot be accumulated by the same person." %}</p>
     </div>
     <div class="page-header-actions" data-action-overflow data-action-limit="3">
-      <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:segregation-rule-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New incompatibility") %}</a>
+      {% if can_create %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:segregation-rule-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New incompatibility") %}</a>{% endif %}
     </div>
   </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -23,6 +23,7 @@
           <th>{% translate "Reason" %}</th>
           <th>{% translate "Status" %}</th>
           <th class="ui-cell-actions">
+            <span class="sr-only">{% translate "Actions" %}</span>
           </th>
         </tr>
       </thead>
@@ -34,10 +35,10 @@
           <td data-label="{% translate 'Reason' %}">{% translate rule.reason %}</td>
           <td data-label="{% translate 'Status' %}">{{ rule.active|yesno:_("Active,Inactive") }}</td>
           <td class="ui-cell-actions" data-label="{% translate 'Actions' %}">
-            <a class="ui-button ui-button-small ui-button-icon ui-button-secondary" title="{% translate "Edit incompatibility" %}" aria-label="{% blocktranslate with value0=rule.role_a.display_name value1=rule.role_b.display_name %}Edit incompatibility between {{ value0 }} and {{ value1 }}{% endblocktranslate %}" href="{% scope_link %}{% url 'management:segregation-rule-edit' rule.pk %}{% endscope_link %}" data-action-touch-label>{% include "_action_icon.html" with name="edit" label=_("Edit incompatibility") %}</a>
-            <form method="post" class="inline" action="{% scope_link %}{% url 'management:segregation-rule-delete' rule.pk %}{% endscope_link %}">
+            {% if can_update %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" title="{% translate "Edit incompatibility" %}" aria-label="{% blocktranslate with value0=rule.role_a.display_name value1=rule.role_b.display_name %}Edit incompatibility between {{ value0 }} and {{ value1 }}{% endblocktranslate %}" href="{% scope_link %}{% url 'management:segregation-rule-edit' rule.pk %}{% endscope_link %}" data-action-touch-label>{% include "_action_icon.html" with name="edit" label=_("Edit incompatibility") %}</a>{% endif %}
+            {% if can_delete %}<form method="post" class="inline" action="{% scope_link %}{% url 'management:segregation-rule-delete' rule.pk %}{% endscope_link %}">
               {% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" type="submit" data-confirm="{% translate "Do you confirm the removal of this incompatibility rule?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button>
-            </form>
+            </form>{% endif %}
           </td>
         </tr>
       {% empty %}

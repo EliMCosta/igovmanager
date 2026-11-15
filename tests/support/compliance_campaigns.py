@@ -28,7 +28,7 @@ def running_campaign(catalog_factory, user_factory, unit):
     return manager, campaign, campaign.assessments.get()
 
 
-def later_assessment(manager, first, result):
+def later_assessment(manager, first, result, *, finding=None):
     from compliance.models import ControlAssessment
 
     ControlAssessment.objects.filter(pk=first.pk).update(
@@ -42,8 +42,30 @@ def later_assessment(manager, first, result):
         starts_on=today,
         due_date=today + timedelta(days=5),
         actor=manager,
+        finding=finding,
     ).assessments.get()
+    if finding:
+        record_retest(second, manager, result="PASS" if result == "CONFORMS" else "FAIL")
     ControlAssessment.objects.filter(pk=second.pk).update(
         state="APPROVED", result=result, approved_at=timezone.now() + timedelta(seconds=5)
     )
     return second
+
+
+def record_retest(assessment, executor, *, result="PASS"):
+    from compliance.services.evidence import create_evidence
+
+    retest = assessment.finding_retest
+    retest.corrected_at = retest.finding.created_at
+    retest.tested_at = timezone.now()
+    retest.notes = "Repeated the check for the specific deficiency after the correction."
+    retest.result = result
+    retest.evidence = create_evidence(
+        actor=executor,
+        program=assessment.campaign.program,
+        assessment=assessment,
+        title="Sample from the finding retest",
+        url=f"https://example.org/retests/{assessment.pk}",
+    )
+    retest.save()
+    return retest

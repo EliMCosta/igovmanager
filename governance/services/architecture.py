@@ -261,14 +261,14 @@ def editable_fields(model):
 
 
 @transaction.atomic
-def save_record(actor, instance, values):
+def save_record(actor, instance, values, *, _action: str | None = None):
     lock()
     if isinstance(instance, m.ArchitectureSnapshot):
         raise ValidationError(_("Capture a baseline from verified architecture records."))
     adding = instance._state.adding
     if not adding:
         instance = type(instance).objects.select_for_update().get(pk=instance.pk)
-        require(actor, instance)
+        require(actor, instance, _action or "update")
         if isinstance(instance, (m.ArchitectureScenario, m.ArchitectureTransition)):
             revision = (
                 instance.plan_revision
@@ -280,7 +280,7 @@ def save_record(actor, instance, values):
     if set(values) - set(editable_fields(type(instance))):
         raise ValidationError(_("Unsupported or derived fields."))
     many = apply_scoped_values(actor, instance, values, related)
-    require(actor, instance, "create" if adding else "update")
+    require(actor, instance, _action or ("create" if adding else "update"))
     if isinstance(instance, (m.ArchitectureScenario, m.ArchitectureTransition)):
         from governance.services.planning_assurance import team
 
@@ -539,9 +539,7 @@ def repository(actor, unit=None):
         "elements": element_rows,
         "relations": relation_rows,
         "scope_limited": True,
-        "pending": sum(
-            not r["current"] for r in element_rows + relation_rows if r["state"] != "RETIRED"
-        ),
+        "pending": sum(not r["current"] for r in element_rows + relation_rows if r["state"] != "RETIRED"),
     }
 
 
@@ -693,7 +691,22 @@ def realize(actor, transition, evidence, *, stage=None, change=None):
     if transition.element.kind in {"RESOURCE", "INTERFACE"} and not (stage or change):
         raise ValidationError(_("Technical transitions require an accepted release or completed change."))
     if transition.target_attributes:
-        save_record(actor, transition.element, transition.target_attributes)
+        allowed = {
+            "title",
+            "description",
+            "beneficiaries",
+            "inputs",
+            "outputs",
+            "classification",
+            "authoritative_source",
+        }
+        if (
+            not isinstance(transition.target_attributes, dict)
+            or set(transition.target_attributes) - allowed
+            or any(not isinstance(value, str) for value in transition.target_attributes.values())
+        ):
+            raise ValidationError(_("Target metadata contains unsupported fields or values."))
+        save_record(actor, transition.element, transition.target_attributes, _action="review")
     if transition.kind == "RETIRE" and transition.element.resource_id:
         node = transition.element.resource
         for name in ("service", "product", "application", "configuration_item", "process"):

@@ -97,6 +97,8 @@ def serialize_instance(instance: models.Model) -> dict[str, Any]:
 
 SENSITIVE_KEYS = {
     "password",
+    "api_key",
+    "apikey",
     "app_token",
     "user_token",
     "client_secret",
@@ -104,6 +106,7 @@ SENSITIVE_KEYS = {
     "access_token",
     "refresh_token",
     "secret",
+    "hashed_secret",
     "webhook_secret",
     "content",
     "source_content",
@@ -120,13 +123,16 @@ SENSITIVE_KEYS = {
 
 def redact(value):
     if isinstance(value, dict):
-        return {
-            str(key): "<protected: omitted>"
-            if str(key).lower().replace("-", "_") in SENSITIVE_KEYS
-            or str(key).lower().endswith(("_password", "_secret", "_token"))
-            else redact(item)
-            for key, item in value.items()
-        }
+        result = {}
+        for key, item in value.items():
+            normalized = str(key).lower().replace("-", "_")
+            if normalized in SENSITIVE_KEYS or normalized.endswith(
+                ("_password", "_secret", "_token", "_api_key")
+            ):
+                result[str(key)] = "<protected: omitted>"
+            else:
+                result[str(key)] = redact(item)
+        return result
     if isinstance(value, (list, tuple)):
         return [redact(item) for item in value]
     return json_value(value)

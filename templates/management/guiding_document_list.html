@@ -28,7 +28,7 @@
     <tbody>
       {% for item in page %}{% if item.is_scf_catalog %}
       <tr>
-        <td>
+        <td data-label="{% translate 'Code' %}">
           {% module_link "compliance:catalog-list" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:catalog-list' %}{% endscope_link %}">SCF</a>{% endmodule_link %}<small class="block text-muted">{% translate "SCF catalog" %}</small>
         </td>
         <td class="ui-cell-labelled" data-label="{% translate 'Type' %}">{% translate "Framework" %}</td>
@@ -46,7 +46,7 @@
       </tr>
       {% else %}
       <tr>
-        <td>
+        <td data-label="{% translate 'Code' %}">
           {% module_link "management:guiding-document-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:guiding-document-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }}</a>{% endmodule_link %}
         </td>
         <td class="ui-cell-labelled" data-label="{% translate 'Type' %}">{{ item.get_kind_display }}</td>

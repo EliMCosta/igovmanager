@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Include a risk in the organizational program" processRef="Process_risk-treatment-include" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-treatment-include" isExecutable="false">
-    <bpmn:documentation>An organizational governance manager includes a departmental risk, alone or from the suggestions of risks linked to external audit findings. The risk gets an institutional identifier; its owner and the governance managers are notified. Linking risks to a finding includes each one whose assessment is an approved MCR deficiency, and records the finding as origin of risks already in the program.</bpmn:documentation>
+    <bpmn:documentation>An organizational governance manager includes a departmental risk, alone or from the suggestions of risks linked to external audit findings. The risk gets an institutional identifier; its owner and the governance managers are notified. Linking risks to a finding includes each one whose assessment is an approved MCR or DSR deficiency (and new risks created from a finding or assessment enter the sectoral IT risk matrix immediately), and records the finding as origin of risks in the matrix.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Governance manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -33,7 +33,7 @@
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:serviceTask id="Activity_risk_treatment_include_finding" name="Include a risk linked to a confirmed MCR finding">
-      <bpmn:documentation>Linking risks to a finding includes each one whose assessment is an approved MCR deficiency, and records the finding as origin of risks already in the program.</bpmn:documentation>
+      <bpmn:documentation>Linking risks to a finding includes each one whose assessment is an approved MCR or DSR deficiency (and new risks created from a finding or assessment enter the sectoral IT risk matrix immediately), and records the finding as origin of risks in the matrix.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:serviceTask>

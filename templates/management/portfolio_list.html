@@ -29,7 +29,7 @@
     <tbody>
       {% for record in page %}
       <tr>
-        <td>
+        <td data-label="{% translate 'Name' %}">
           {% module_link detail_route %}<a class="record-link" href="{% scope_link %}{% url detail_route record.pk %}{% endscope_link %}">{{ record.name }}</a>{% endmodule_link %}
         </td>
         <td class="ui-cell-labelled" data-label="{% translate 'Unit' %}">{{ record.unit }}</td>

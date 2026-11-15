@@ -116,10 +116,10 @@
 <section class="panel mb-4" aria-labelledby="schedule-heading">
   <h2 id="schedule-heading">{% translate "Planned steps" %}</h2>
   <p>{% translate "Projected end" %}: {{ instance.projected_end|date:"SHORT_DATE_FORMAT"|default:"—" }}{% if instance.schedule_status %} · {{ instance.get_schedule_status_display }}{% endif %}{% if can_read_data and instance.target_date %} · {% translate "Target date" %}: {{ instance.target_date|date:"SHORT_DATE_FORMAT" }}{% endif %}{% if instance.baseline_end %} · {% translate "Baseline end" %}: {{ instance.baseline_end|date:"SHORT_DATE_FORMAT" }}{% endif %}</p>
-  <div data-scroll-region class="ui-table-scroll"><table class="ui-table" aria-labelledby="schedule-heading">
+  <div data-scroll-region class="ui-table-scroll operational-table"><table class="ui-table" aria-labelledby="schedule-heading">
     <thead><tr><th>{% translate "Element" %}</th><th>{% translate "Planned start" %}</th><th>{% translate "Planned end" %}</th><th>{% translate "Status" %}</th></tr></thead>
     <tbody>
-      {% for row in schedule %}<tr><td>{{ row.code|record_code }}{% if row.name != row.code %} · {{ row.name }}{% endif %}</td><td>{{ row.start|date:"SHORT_DATE_FORMAT" }}</td><td>{{ row.end|date:"SHORT_DATE_FORMAT" }}</td><td>{{ row.status|default:"—" }}</td></tr>{% endfor %}
+      {% for row in schedule %}<tr><td data-label="{% translate 'Element' %}">{{ row.code|record_code }}{% if row.name != row.code %} · {{ row.name }}{% endif %}</td><td class="ui-cell-labelled" data-label="{% translate 'Planned start' %}">{{ row.start|date:"SHORT_DATE_FORMAT" }}</td><td class="ui-cell-labelled" data-label="{% translate 'Planned end' %}">{{ row.end|date:"SHORT_DATE_FORMAT" }}</td><td class="ui-cell-labelled" data-label="{% translate 'Status' %}">{{ row.status|default:"—" }}</td></tr>{% endfor %}
     </tbody>
   </table></div>
 </section>

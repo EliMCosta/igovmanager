@@ -60,7 +60,7 @@ def grc_case(catalog_factory, user_factory, unit):
     return owner, reviewer, baseline, test, risk
 
 
-def failed_assessment(case, classification="MCR"):
+def failed_assessment(case, classification="MCR", *, finding=None):
     owner, reviewer, baseline, test, risk = case
     today = timezone.localdate()
     campaign = start_campaign(
@@ -70,6 +70,7 @@ def failed_assessment(case, classification="MCR"):
         due_date=today + timedelta(days=5),
         actor=owner,
         reviewer=reviewer,
+        finding=finding,
     )
     a = campaign.assessments.get()
     a.snapshot["classification"] = classification
@@ -79,6 +80,10 @@ def failed_assessment(case, classification="MCR"):
     run = a.test_runs.get()
     run.result = "FAIL"
     run.save()
+    if finding:
+        from tests.support.compliance_campaigns import record_retest
+
+        record_retest(a, owner, result="FAIL")
     submit_assessment(a, owner)
     approve_assessment(a, reviewer)
     a.refresh_from_db()

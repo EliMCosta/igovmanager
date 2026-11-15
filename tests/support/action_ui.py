@@ -71,7 +71,10 @@ def render_action_pages():
             "management/notification_list.html", common | {"page": Paginator([notification], 10).page(1)}
         ),
         "evidence": render_to_string("compliance/evidence_list.html", common | {"evidence": [evidence]}),
-        "rules": render_to_string("management/segregation_rule_list.html", common | {"rules": [rule]}),
+        "rules": render_to_string(
+            "management/segregation_rule_list.html",
+            common | {"rules": [rule], "can_create": True, "can_update": True, "can_delete": True},
+        ),
         "contracts": render_to_string(
             "management/contract_list.html", common | {"page": Paginator([], 10).page(1)}
         ),

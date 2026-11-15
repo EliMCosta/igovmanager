@@ -1,16 +1,8 @@
 {% extends "management/base.html" %}
 {% load process_cycles %}
-{% load i18n %}
 {% load i18n igovmanager %}{% load static %}
 {% block title %}{{ subject|default:_("Programs and portfolios") }}{% endblock %}
 {% block content %}
-{% if planning_plan %}
-<section class="panel mb-4">
-  <h2>{% translate "Associated tactical IT plan" %}</h2>
-  <a href="{% scope_link %}{% url 'management:planning-tactical-detail' planning_plan.pk %}{% endscope_link %}">{{ planning_plan }}</a>
-  <p>{% translate "Projects linked to actions of any IT tactical plan revision appear here once, as your access allows. Manage these links in the plan's actions." %}</p>
-</section>
-{% endif %}
 {% if project %}
 {% include "management/_project_heading.html" with detailed=True %}
 {% else %}
@@ -29,6 +21,13 @@
 {% endif %}
 {% if project %}{% include "management/_project_tabs.html" %}{% endif %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% if planning_plan %}
+<section class="panel mb-4">
+  <h2>{% translate "Associated tactical IT plan" %}</h2>
+  <a href="{% scope_link %}{% url 'management:planning-tactical-detail' planning_plan.pk %}{% endscope_link %}">{{ planning_plan }}</a>
+  <p>{% translate "Projects linked to actions of any IT tactical plan revision appear here once, as your access allows. Manage these links in the plan's actions." %}</p>
+</section>
+{% endif %}
 
 {% if subject %}
 <section class="panel mb-4">
@@ -77,7 +76,7 @@
         <a href="{% scope_link %}{% url 'management:ppm-detail' 'program' record.pk %}{% endscope_link %}">{{ record }}</a>
       </p>
       {% empty %}
-      <p>{% translate "No show." %}</p>
+      <p>{% translate "No program." %}</p>
       {% endfor %}
     </div>
   </div>
@@ -87,7 +86,7 @@
 <form data-filter-manual method="get" action="{% scope_link %}{{ dashboard_url }}{% endscope_link %}" class="panel ppm-filters mb-4" aria-label="{% translate "Filter consolidated management" %}">{% scope_fields %}{{ filter_form.non_field_errors }}
 <div>{{ filter_form.q.label_tag }}{{ filter_form.q }}{{ filter_form.q.errors }}</div>
 <details class="ppm-advanced" {% if advanced_filters or invalid_filters %}open{% endif %}>
-  <summary>{% translate "More filters" %}{% if advanced_filters %} {% translate "· assets" %}{% endif %}
+  <summary>{% translate "More filters" %}{% if advanced_filters %} {% translate "· active" %}{% endif %}
   </summary>
   <div class="ppm-filter-fields">
     {% for field in filter_form %}{% if field.name != 'q' %}

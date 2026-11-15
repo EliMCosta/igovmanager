@@ -33,6 +33,7 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_workflow_next_action.html" with steps=workflow_steps %}
 
 {% if evaluation.action_deadline_past and evaluation.state != 'APPROVED' %}
 <div class="ui-alert ui-alert-warning" role="alert">{% blocktranslate with date=evaluation.action_due|date:"SHORT_DATE_FORMAT" %}The action deadline ({{ date }}) has already passed: the action plan would be overdue as soon as the evaluation is approved. Change the deadline before submitting or approving.{% endblocktranslate %}</div>
@@ -141,7 +142,7 @@
         </dl>
       </section>
     {% elif can_complete_action %}
-      <section class="panel">
+      <section class="panel" id="action-completion" tabindex="-1">
         <h2>{% translate "Conclude action plan" %}</h2>
         <p>{% translate "Log all completion data. The pending item will be closed only after this confirmation." %}</p>
         {% module_link "management:supplier-evaluation-complete-action" hide %}<form data-track-unsaved method="post" action="{% scope_link %}{% url 'management:supplier-evaluation-complete-action' evaluation.pk %}{% endscope_link %}">{% csrf_token %}{% for field in action_form %}{% include "management/_form_field.html" with field_class="mb-3" %}{% endfor %}<button class="ui-button ui-button-success" data-confirm="{% translate "Do you confirm the conclusion of this action plan?" %}" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Conclude plan") %}</button></form>{% endmodule_link %}

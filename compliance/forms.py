@@ -36,6 +36,7 @@ from compliance.models import (
     FindingDeadlineExtension,
     FindingDeadlineKind,
     FindingResponseStatus,
+    FindingRetest,
     FindingSeverity,
     ObjectiveResult,
     ProgramControl,
@@ -323,7 +324,14 @@ class ProgramControlForm(ComplianceStyledForm):
     layout_sections = (
         {
             "title": gettext_lazy("Responsibility and execution"),
-            "fields": ("owner", "execution_mode", "cadence", "next_due", "target_maturity"),
+            "fields": (
+                "owner",
+                "default_reviewer",
+                "execution_mode",
+                "cadence",
+                "next_due",
+                "target_maturity",
+            ),
         },
         {"title": gettext_lazy("Local guidance"), "fields": ("local_title", "implementation_guidance")},
         {
@@ -344,6 +352,7 @@ class ProgramControlForm(ComplianceStyledForm):
         model = ProgramControl
         fields = [
             "owner",
+            "default_reviewer",
             "target_maturity",
             "cadence",
             "execution_mode",
@@ -368,6 +377,16 @@ class ProgramControlForm(ComplianceStyledForm):
             _change(self.instance),
             include=[self.instance.owner_id],
         )
+        reviewer_qs = reviewer_queryset(
+            roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,),
+            unit_id=unit_id,
+        )
+        if self.instance.default_reviewer_id:
+            # Show the saved selection even if its reviewer has since lost eligibility.
+            reviewer_qs = get_user_model().objects.filter(
+                Q(pk__in=reviewer_qs.order_by().values("pk")) | Q(pk=self.instance.default_reviewer_id)
+            )
+        self.fields["default_reviewer"].queryset = reviewer_qs.order_by("username")
         if unit_id:
             for field in ("products", "applications", "configuration_items"):
                 self.fields[field].queryset = self.fields[field].queryset.filter(unit_id=unit_id)
@@ -376,6 +395,7 @@ class ProgramControlForm(ComplianceStyledForm):
             self.fields["contracts"].queryset = self.fields["contracts"].queryset.filter(unit_id=unit_id)
         for name in (
             "owner",
+            "default_reviewer",
             "services",
             "products",
             "applications",
@@ -534,7 +554,12 @@ class CampaignForm(ComplianceStyledForm):
     )
 
     reviewer = forms.ModelChoiceField(
-        label=gettext_lazy("Second-line reviewer"), queryset=get_user_model().objects.none(), required=False
+        label=gettext_lazy("Default second-line reviewer"),
+        queryset=get_user_model().objects.none(),
+        required=False,
+        help_text=gettext_lazy(
+            "Applied when a control has neither a per-control override nor a baseline default assurance reviewer."
+        ),
     )
     domains = forms.ModelMultipleChoiceField(
         label=gettext_lazy("Domains"), queryset=SCFDomain.objects.none(), required=False
@@ -545,6 +570,7 @@ class CampaignForm(ComplianceStyledForm):
     controls = forms.ModelMultipleChoiceField(
         label=gettext_lazy("Controls"), queryset=ProgramControl.objects.none(), required=False
     )
+    control_assignments = forms.JSONField(widget=forms.HiddenInput, required=False)
 
     class Meta:
         model = AssessmentCampaign
@@ -561,6 +587,17 @@ class CampaignForm(ComplianceStyledForm):
             roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,),
             unit_id=program.unit_id if program else None,
         ).order_by("username")
+        self.executor_queryset = (
+            _active_users_for_program(
+                program,
+                CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+                "execute",
+            )
+            if program
+            else get_user_model().objects.none()
+        )
+        self.raw_control_executors = {}
+        self.raw_control_reviewers = {}
         if program and program.current_baseline:
             release = program.current_baseline.release
             self.fields["domains"].queryset = release.domains.all()
@@ -622,6 +659,25 @@ class CampaignForm(ComplianceStyledForm):
         for name in ("reviewer", "domains", "sources", "controls"):
             self.fields[name].widget.attrs["class"] = "ui-select"
 
+    def clean_control_assignments(self):
+        assignments = self.cleaned_data["control_assignments"]
+        if assignments is None:
+            return {}
+        if not isinstance(assignments, dict) or any(
+            role not in {"executor", "reviewer"}
+            or not isinstance(users, dict)
+            or any(not isinstance(user_id, str) for user_id in users.values())
+            for role, users in assignments.items()
+        ):
+            raise ValidationError(self.fields["control_assignments"].error_messages["invalid"])
+        self.raw_control_executors = {
+            key: value for key, value in assignments.get("executor", {}).items() if value
+        }
+        self.raw_control_reviewers = {
+            key: value for key, value in assignments.get("reviewer", {}).items() if value
+        }
+        return assignments
+
     def clean(self):
         cleaned_data = super().clean()
         if not self.errors:
@@ -630,8 +686,42 @@ class CampaignForm(ComplianceStyledForm):
             controls = cleaned_data.get("controls")
             if not controls and not domains and not sources:
                 self.add_error("controls", gettext("Select at least one control, or a field/source filter."))
-            elif not self.selected_controls():
+            elif not (selected := self.selected_controls()):
                 self.add_error("controls", gettext("No baseline control matches the selected filters."))
+            else:
+                selected_ids = {str(item.pk) for item in selected}
+                executors_by_id = {
+                    str(u.pk): u for u in self.executor_queryset if can_execute_program(u, self.program)
+                }
+                reviewers_by_id = {str(u.pk): u for u in self.fields["reviewer"].queryset}
+                control_executors = {}
+                control_reviewers = {}
+                for control_id, raw_user_id in self.raw_control_executors.items():
+                    if control_id not in selected_ids:
+                        continue
+                    user = executors_by_id.get(raw_user_id)
+                    if user is None:
+                        self.add_error(
+                            None,
+                            gettext("The assessor may not perform the assessment in this scope."),
+                        )
+                        break
+                    control_executors[control_id] = user
+                for control_id, raw_user_id in self.raw_control_reviewers.items():
+                    if control_id not in selected_ids:
+                        continue
+                    user = reviewers_by_id.get(raw_user_id)
+                    if user is None:
+                        self.add_error(
+                            None,
+                            gettext(
+                                "The reviewer shall have the role of Conformity Manager within the scope of the program."
+                            ),
+                        )
+                        break
+                    control_reviewers[control_id] = user
+                cleaned_data["control_executors"] = control_executors
+                cleaned_data["control_reviewers"] = control_reviewers
         return cleaned_data
 
     def selected_controls(self):
@@ -658,6 +748,8 @@ class AssessmentForm(ComplianceStyledForm):
             "actual_maturity",
             "justification",
             "risks",
+            "risk_triage_reason",
+            "risk_triage_due_date",
             "examination_notes",
             "interview_notes",
         ]
@@ -665,6 +757,8 @@ class AssessmentForm(ComplianceStyledForm):
             "actual_maturity": forms.RadioSelect,
             "examination_notes": forms.Textarea(attrs={"rows": 3}),
             "interview_notes": forms.Textarea(attrs={"rows": 3}),
+            "risk_triage_reason": forms.Textarea(attrs={"rows": 3}),
+            "risk_triage_due_date": forms.DateInput(attrs={"type": "date"}),
         }
         help_texts = {
             "examination_notes": gettext_lazy("Identify the material examined and record what you observed."),
@@ -686,7 +780,9 @@ class AssessmentForm(ComplianceStyledForm):
         self.fields["risks"].label = gettext("Linked risks")
         self.fields["risks"].help_text = format_lazy(
             "{} {}",
-            gettext("If any test fails, link one or more risks before submitting."),
+            gettext(
+                "For a partial or nonconforming control or a failed test, link a risk or request risk triage."
+            ),
             risk_form.fields["risks"].help_text,
         )
         # Levels only: the long criteria texts sit behind "View criteria" on the execution page.
@@ -695,6 +791,36 @@ class AssessmentForm(ComplianceStyledForm):
             self.fields["justification"].label = gettext("Deficiency observed")
         elif self.instance.result == ConformityResult.NOT_APPLICABLE:
             self.fields["justification"].label = gettext("Justification")
+
+
+class FindingRetestForm(ComplianceStyledForm):
+    class Meta:
+        model = FindingRetest
+        fields = ["corrected_at", "tested_at", "result", "notes", "evidence"]
+        widgets = {
+            name: forms.DateTimeInput(
+                format="%Y-%m-%dT%H:%M:%S", attrs={"type": "datetime-local", "step": "1"}
+            )
+            for name in ("corrected_at", "tested_at")
+        }
+        help_texts = {
+            "notes": gettext_lazy(
+                "Describe how you tested the deficiency above, including the sample, expected result and what you observed."
+            ),
+            "evidence": gettext_lazy(
+                "Select evidence already recorded here or add the new evidence of the retest below."
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        from compliance.services.finding_retests import retest_evidence
+
+        super().__init__(*args, **kwargs)
+        for name in ("corrected_at", "tested_at"):
+            self.fields[name].input_formats = ["%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M"]
+        self.fields["evidence"].queryset = retest_evidence(self.instance.assessment)
+        self.fields["result"].label = gettext("Retest result")
+        self.fields["notes"].label = gettext("Work performed and result observed")
 
 
 class TestExecutionForm(ComplianceStyledForm):

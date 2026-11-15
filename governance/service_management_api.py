@@ -228,6 +228,11 @@ def serializer_for(model):
     )
 
 
+class ImprovementActionInputSerializer(serializers.Serializer):
+    notes = serializers.CharField(required=False, allow_blank=True)
+    action_taken = serializers.CharField(required=False, allow_blank=True)
+
+
 class ManagedViewSet(
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -240,7 +245,7 @@ class ManagedViewSet(
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return self.serializer_class.Meta.model.objects.none()
-        return services.visible(self.request.user, self.serializer_class.Meta.model)
+        return services.visible_or_owned(self.request.user, self.serializer_class.Meta.model)
 
     @extend_schema(
         parameters=[
@@ -286,6 +291,29 @@ class ManagedViewSet(
         )
         return response.Response({"review": str(review.pk), "state": review.state}, status=201)
 
+    @extend_schema(request=None)
+    @decorators.action(detail=True, methods=["post"])
+    def start(self, request, pk=None):
+        record = self.get_object()
+        if not isinstance(record, m.ServiceImprovement):
+            raise serializers.ValidationError(_("Select an improvement."))
+        record = run(services.start_treatment, actor=request.user, record=record)
+        return response.Response(self.get_serializer(record).data)
+
+    @extend_schema(request=ImprovementActionInputSerializer)
+    @decorators.action(detail=True, methods=["post"], url_path="record-action")
+    def record_action(self, request, pk=None):
+        record = self.get_object()
+        if not isinstance(record, m.ServiceImprovement):
+            raise serializers.ValidationError(_("Select an improvement."))
+        payload = ImprovementActionInputSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        notes = data.get("notes") if "notes" in data else data.get("action_taken", "")
+        record = run(services.record_improvement_action, actor=request.user, record=record, notes=notes)
+        return response.Response(self.get_serializer(record).data)
+
+    @extend_schema(request=None)
     @decorators.action(detail=True, methods=["post"], url_path="create-task")
     def create_task(self, request, pk=None):
         record = self.get_object()

@@ -21,7 +21,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
           await expect(page.locator('main')).toBeVisible();
           await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
           if (surface === 'program') {
-            await expect(page.getByRole('heading', { name: 'Revision in preparation', exact: true })).toBeVisible();
+            await expect(page.getByRole('heading', { name: 'Draft list', exact: true })).toBeVisible();
             await expect(page.getByRole('heading', { name: 'Current operations', exact: true })).toBeVisible();
           }
           if (surface === 'finding') {

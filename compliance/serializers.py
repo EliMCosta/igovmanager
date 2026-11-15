@@ -32,6 +32,7 @@ from compliance.models import (
     FindingAction,
     FindingDeadlineExtension,
     FindingResponse,
+    FindingRetest,
     ObjectiveResult,
     ProgramControl,
     SCFAssessmentObjective,
@@ -322,6 +323,7 @@ class ProgramControlSerializer(
             "inherited",
             "execution_mode",
             "owner",
+            "default_reviewer",
             "rasci",
             "target_maturity",
             "cadence",
@@ -438,6 +440,31 @@ class ControlTestSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeri
         read_only_fields = ["approved_revision"]
 
 
+class CampaignControlAssignmentSerializer(serializers.Serializer):
+    control = serializers.PrimaryKeyRelatedField(queryset=ProgramControl.objects.all())
+    executor = serializers.PrimaryKeyRelatedField(
+        queryset=get_user_model().objects.all(), required=False, allow_null=True
+    )
+    reviewer = serializers.PrimaryKeyRelatedField(
+        queryset=get_user_model().objects.all(), required=False, allow_null=True
+    )
+
+    def get_fields(self):
+        from compliance.permissions import scoped_programs
+        from core.people import people
+
+        fields = super().get_fields()
+        request = self.context.get("request")
+        active_users = people(get_user_model().objects.filter(is_active=True))
+        fields["executor"].queryset = active_users
+        fields["reviewer"].queryset = active_users
+        if request and request.user.is_authenticated:
+            fields["control"].queryset = ProgramControl.objects.filter(
+                baseline__program__in=scoped_programs(request.user)
+            )
+        return fields
+
+
 class CampaignSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     controls = serializers.PrimaryKeyRelatedField(
         queryset=ProgramControl.objects.all(), many=True, required=True, write_only=True
@@ -445,6 +472,26 @@ class CampaignSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeriali
     reviewer = serializers.PrimaryKeyRelatedField(
         queryset=get_user_model().objects.all(), required=False, allow_null=True, write_only=True
     )
+    control_assignments = CampaignControlAssignmentSerializer(many=True, required=False, write_only=True)
+    finding = serializers.PrimaryKeyRelatedField(
+        queryset=ComplianceFinding.objects.none(), required=False, write_only=True
+    )
+
+    def get_fields(self):
+        from compliance.permissions import scoped_findings, scoped_programs
+        from core.people import people
+
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if "reviewer" in fields:
+            fields["reviewer"].queryset = people(get_user_model().objects.filter(is_active=True))
+        if request and request.user.is_authenticated and "controls" in fields:
+            fields["controls"].queryset = ProgramControl.objects.filter(
+                baseline__program__in=scoped_programs(request.user)
+            )
+            if "finding" in fields:
+                fields["finding"].queryset = scoped_findings(request.user)
+        return fields
 
     def validate(self, attrs):
         controls = attrs.get("controls") or []
@@ -465,6 +512,16 @@ class CampaignSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeriali
             raise serializers.ValidationError(
                 {"controls": gettext("Unit programs only accept local execution controls.")}
             )
+        selected_ids = {item.pk for item in controls}
+        for row in attrs.get("control_assignments") or []:
+            if row["control"].pk not in selected_ids:
+                raise serializers.ValidationError(
+                    {
+                        "control_assignments": gettext(
+                            "Control assignments must reference controls selected for the campaign."
+                        )
+                    }
+                )
         return attrs
 
     class Meta:
@@ -484,6 +541,8 @@ class CampaignSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeriali
             "cancellation_reason",
             "controls",
             "reviewer",
+            "control_assignments",
+            "finding",
             "created_at",
         ]
         read_only_fields = [
@@ -529,6 +588,14 @@ class AssessmentObjectiveResultSerializer(serializers.Serializer):
         }
 
 
+class FindingRetestSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FindingRetest
+        fields = ["finding", "corrected_at", "tested_at", "result", "notes", "evidence"]
+        read_only_fields = ["finding"]
+        extra_kwargs = {"evidence": {"queryset": EvidenceArtifact.objects.none()}}
+
+
 class AssessmentSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     next_action = serializers.SerializerMethodField()
 
@@ -541,6 +608,31 @@ class AssessmentSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeria
 
     tests = TestExecutionSerializer(source="test_runs", many=True, read_only=True)
     objective_results = AssessmentObjectiveResultSerializer(many=True, required=False)
+    finding_retest = FindingRetestSerializer(required=False)
+
+    def get_fields(self):
+        from compliance.services.finding_retests import retest_evidence
+
+        fields = super().get_fields()
+        if isinstance(self.instance, ControlAssessment) and "finding_retest" in fields:
+            fields["finding_retest"].fields["evidence"].queryset = retest_evidence(self.instance)
+        return fields
+
+    def update(self, instance, validated_data):
+        retest_data = validated_data.pop("finding_retest", None)
+        retest = getattr(instance, "finding_retest", None)
+        if retest_data is not None and retest is None:
+            raise serializers.ValidationError(
+                {
+                    "finding_retest": gettext(
+                        "Start this reassessment from a finding before recording its retest."
+                    )
+                }
+            )
+        instance = super().update(instance, validated_data)
+        if retest_data is not None:
+            self.fields["finding_retest"].update(retest, retest_data)
+        return instance
 
     def validate_objective_results(self, rows):
         try:
@@ -580,6 +672,7 @@ class AssessmentSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeria
             "examination_notes",
             "interview_notes",
             "objective_results",
+            "finding_retest",
             "snapshot",
             "submitted_by",
             "submitted_at",
@@ -588,6 +681,8 @@ class AssessmentSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeria
             "review_notes",
             "tests",
             "risks",
+            "risk_triage_reason",
+            "risk_triage_due_date",
             "created_at",
             "updated_at",
         ]

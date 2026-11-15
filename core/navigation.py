@@ -60,6 +60,7 @@ class NavigationItem:
     branch: str | None = None
     icon: str = ""
     pinned: bool = False
+    url_args: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,7 @@ class BreadcrumbSpec:
     label_prefix: str = ""
     url_arg_sources: tuple[str, ...] = ()
     url_query: str = ""
+    url_query_sources: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -782,6 +784,22 @@ def command_palette_destinations(
             "IT planning; strategic plan; tactical plan; PDTI; monitor plans; request coverage; approve plans"
         ),
         reverse("management:risk-list"): gettext("Treat risks; record external decisions"),
+        reverse("management:decision-list"): gettext(
+            "Governance decisions; deliberations; oversight follow-up"
+        ),
+        reverse("management:guiding-document-list"): gettext(
+            "Guiding documents; policies; PDTI; PEI; revisions"
+        ),
+        reverse("management:continuity-list"): gettext("Continuity plans; RTO; RPO; BIA; recovery exercises"),
+        reverse("management:change-list"): gettext(
+            "Change requests; CAB; impact assessment; post-implementation review"
+        ),
+        reverse("management:release-list"): gettext(
+            "Releases; deployments; stage approval; rollback; versions"
+        ),
+        reverse("management:publication-list"): gettext(
+            "Publications; public portal; transparency; editorial review"
+        ),
         reverse("compliance:external-audit-engagement-list"): gettext(
             "Respond to external audits; register reports and findings"
         ),
@@ -812,9 +830,13 @@ def command_palette_actions(*, allows=_allow_all, availability=None) -> list[dic
     for route, capability in (
         ("task-create", CapabilityCode.TASKS_MANAGE),
         ("risk-create", CapabilityCode.GOVERNANCE_MANAGE),
+        ("planning-cycle-create", CapabilityCode.PLANNING_MANAGE),
     ):
         name = f"management:{route}"
-        if allows(capability, "create", False) and (availability is None or availability.route_enabled(name)):
+        permitted = allows(capability, "create", False) and (
+            route != "planning-cycle-create" or allows(capability, "update", False)
+        )
+        if permitted and (availability is None or availability.route_enabled(name)):
             url = reverse(name)  # Loads the URLconf, which registers the route labels.
             label = ROUTES[("management", route)].current_label
             actions.append({"label": str(label), "url": url, "section": section, "icon": "plus"})
@@ -929,7 +951,7 @@ LOCAL_ITEMS = {
         "risk-catalogs", gettext_lazy("SCF catalogs"), "management:scf-reference-list"
     ),
     "risk-program": NavigationItem(
-        "risk-program", gettext_lazy("Organizational program"), "management:risk-program"
+        "risk-program", gettext_lazy("Sectoral IT risk matrix"), "management:risk-program"
     ),
     "risk-reports": NavigationItem(
         "risk-reports", gettext_lazy("Periodic reports"), "management:grc-report-list"
@@ -941,7 +963,10 @@ LOCAL_ITEMS = {
         "planning-objectives", gettext_lazy("Strategic IT objectives"), "management:objective-list"
     ),
     "planning-value": NavigationItem(
-        "planning-value", gettext_lazy("Demands and value"), "management:planning-value-list"
+        "planning-value",
+        gettext_lazy("Demands and value"),
+        "management:planning-value-list",
+        url_args=("needs",),
     ),
     "contract-reviews": NavigationItem(
         "contract-reviews", gettext_lazy("Contract execution monitoring"), "management:contract-review-list"
@@ -956,6 +981,7 @@ RISK_TABS = ("risk-program", "risk-reports", "risk-policies", "risk-catalogs")
 PALETTE_TABS = {
     "compliance": tuple(key for key, entry in ITEMS.items() if entry.area == "compliance" and not entry.icon),
     "risks": RISK_TABS,
+    "planning": ("planning-objectives", "planning-value"),
 }
 # Lists reached from a tab that people look for by their own name, listed after it.
 PALETTE_PAGES = {
@@ -977,7 +1003,7 @@ def _local_link(
     return {
         "key": key,
         "label": label or item.label,
-        "url": reverse(item.url_name, args=url_args),
+        "url": reverse(item.url_name, args=url_args or item.url_args),
         "active": active,
         "mobile_current": active if mobile_current is None else mobile_current,
     }
@@ -1275,8 +1301,8 @@ def management_navigation_state(
         )
         breadcrumbs.append({"label": area_label, **({"url": area_url} if area_url else {})})
 
-    if item.branch:
-        breadcrumbs.append({"label": BRANCHES[item.branch]})
+    # The branch (e.g. "Assess") is already the active local tab; repeating it as an unlinked crumb
+    # only lengthened the trail.
 
     route_name = f"{resolver_match.namespace}:{resolver_match.url_name}" if resolver_match.namespace else ""
     if owner.current_label is None:
@@ -1305,6 +1331,7 @@ def management_navigation_state(
                     "url_name": parent.url_name,
                     "url_arg_sources": parent.url_arg_sources,
                     "url_query": parent.url_query,
+                    "url_query_sources": parent.url_query_sources,
                     "skip_if_missing": True,
                 }
             )

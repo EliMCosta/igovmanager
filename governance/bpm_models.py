@@ -134,6 +134,8 @@ class ProcessCycle(ValidatedRecord):
         return self.title
 
     def clean(self):
+        if self.previous_cycle_id and self.previous_cycle.process_id != self.process_id:
+            raise ValidationError(_("The source model belongs to another process."))
         if self.priority != self.Priority.NORMAL and not self.priority_reason.strip():
             raise ValidationError(
                 {"priority_reason": _("Explain the urgency and strategic contribution of this priority.")}

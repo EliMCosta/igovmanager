@@ -31,7 +31,7 @@
     <tbody>
       {% for item in page %}
       <tr>
-        <td>
+        <td data-label="{% translate "Reference" %}">
           {% module_link "management:change-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:change-detail' item.pk %}{% endscope_link %}">{{ item.external_reference|record_code }}</a>{% endmodule_link %}
         </td>
         <td data-label="{% translate "Change" %}">{{ item.title }}</td>

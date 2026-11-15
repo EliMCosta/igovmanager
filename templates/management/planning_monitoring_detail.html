@@ -18,6 +18,7 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_workflow_next_action.html" with steps=workflow_steps %}
 
 <section class="panel mb-4" aria-labelledby="monitoring-period-summary">
   <h2 id="monitoring-period-summary">{% translate "Period summary" %}</h2>
@@ -129,31 +130,32 @@
 </section>
 {% endif %}
 {% translate "Contract amounts are cumulative to the end of this period, from the ledger. Earlier manual reports of approved periods up to this one, also of the plan revisions this one revises, are added." as execution_note %}{% include "management/_planning_budget_execution.html" with rows=budget_execution note=execution_note %}
+{% if can_record_finance_entry %}{% module_link "management:finance-entry-create" hide %}<p class="mb-4"><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:finance-entry-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New expense without a contract") %}</a></p>{% endmodule_link %}{% endif %}
 {% if service_levels %}
 <section class="panel mb-4">
   <h2>{% translate "Service levels of the plan services" %}</h2>
   <p>{% translate "Current approved agreements of the services linked to plan actions. Agreements are managed in the service module." %}</p>
-<div class="ui-table-scroll" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Service levels of the plan services' %}">
+<div class="ui-table-scroll operational-table" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Service levels of the plan services' %}">
   <table class="ui-table">
     <thead>
       <tr>
         <th>{% translate "Service" %}</th>
         <th>{% translate "Agreement" %}</th>
-        <th>{% translate "Availability target (%)" %}</th>
-        <th>{% translate "Latest availability (%)" %}</th>
+        <th class="text-end">{% translate "Availability target (%)" %}</th>
+        <th class="text-end">{% translate "Latest availability (%)" %}</th>
         <th>{% translate "Observation period" %}</th>
       </tr>
     </thead>
     <tbody>
       {% for row in service_levels %}
       <tr>
-        <td>{{ row.agreement.service }}</td>
-        <td>{{ row.agreement.title }} · {{ row.agreement.audience }}</td>
-        <td>{{ row.agreement.availability_target }}</td>
-        <td>
+        <td data-label="{% translate 'Service' %}">{{ row.agreement.service }}</td>
+        <td data-label="{% translate 'Agreement' %}">{{ row.agreement.title }} · {{ row.agreement.audience }}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Availability target (%)' %}">{{ row.agreement.availability_target }}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Latest availability (%)' %}">
           {% if row.latest %}{% if row.below_target %}<strong class="text-danger">{{ row.latest.availability }} · {% translate "Below target" %}</strong>{% else %}{{ row.latest.availability }}{% endif %}{% else %}{% translate "No complete observation" %}{% endif %}
         </td>
-        <td>
+        <td data-label="{% translate 'Observation period' %}">
           {% if row.latest %}{{ row.latest.period_start|date:"SHORT_DATE_FORMAT" }}–{{ row.latest.period_end|date:"SHORT_DATE_FORMAT" }}{% else %}—{% endif %}
         </td>
       </tr>

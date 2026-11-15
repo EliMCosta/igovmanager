@@ -70,7 +70,9 @@ def filter_risks(queryset, params, user):
         return values[-1] if values else ""
 
     found = {
-        "management_scope": clean("management_scope", {"departmental", "institutional"}),
+        "management_scope": clean(
+            "management_scope", {"departmental", "sectoral", "institutional", "enterprise"}
+        ),
         "q": str(params.get("q") or "").strip(),
         "focus": clean("focus", RISK_FOCUSES),
         "status": clean("status", set(RiskStatus.values)),
@@ -78,9 +80,17 @@ def filter_risks(queryset, params, user):
         "impact": clean("impact", set("12345")),
     }
     if found["management_scope"]:
-        values = filter_values(params, "management_scope", allowed=("departmental", "institutional"))
-        if len(values) == 1:
-            queryset = queryset.filter(program__isnull=values[0] == "departmental")
+        values = filter_values(
+            params, "management_scope", allowed=("departmental", "sectoral", "institutional", "enterprise")
+        )
+        scope_q = Q()
+        if "departmental" in values:
+            scope_q |= Q(program__isnull=True)
+        if "sectoral" in values or "institutional" in values:
+            scope_q |= Q(program__isnull=False)
+        if "enterprise" in values:
+            scope_q |= Q(enterprise_matrix=True)
+        queryset = queryset.filter(scope_q)
     if query := found["q"]:
         queryset = queryset.filter(
             Q(code__icontains=query)
@@ -171,13 +181,14 @@ def editable_risk(actor, risk):
         raise ValidationError(gettext("Only the authorized owner can maintain the treatment of risk."))
 
 
-def is_confirmed_mcr(finding):
+def is_confirmed_deficiency(finding) -> bool:
+    """Return True for approved MCR or DSR control deficiency findings."""
     if not finding.assessment_id:
         return False
     a = finding.assessment
     return (
         a.state == AssessmentState.APPROVED
-        and a.snapshot.get("classification") == "MCR"
+        and a.snapshot.get("classification") in {"MCR", "DSR"}
         and (
             a.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
             or a.test_runs.filter(result="FAIL").exists()
@@ -185,11 +196,20 @@ def is_confirmed_mcr(finding):
     )
 
 
+def is_confirmed_mcr(finding):
+    return is_confirmed_deficiency(finding)
+
+
 @transaction.atomic
-def institutionalize(risk, actor, *, finding=None, notify_managers=True):
-    if finding is None and not central_manager(actor):
-        raise PermissionDenied(gettext("Only organizational management can include risks manually."))
-    if finding is not None and not is_confirmed_mcr(finding) and not risk.program_id:
+def institutionalize(risk, actor, *, finding=None, notify_managers=True, force_it_matrix=False):
+    if finding is None and not force_it_matrix and not central_manager(actor):
+        raise PermissionDenied(gettext("Only governance management can include risks manually."))
+    if (
+        finding is not None
+        and not force_it_matrix
+        and not is_confirmed_deficiency(finding)
+        and not risk.program_id
+    ):
         return risk
     from work.project_services import lock_graph
 
@@ -229,10 +249,59 @@ def institutionalize(risk, actor, *, finding=None, notify_managers=True):
                 user,
                 key=f"risk-institutional:{risk.pk}:{user.pk}",
                 title=format_lazy(
-                    gettext_lazy("Risk in the organizational program: {value0}"), value0=f"{risk.code}"
+                    gettext_lazy("Risk in the sectoral IT risk matrix (RISCOS-TI): {value0}"),
+                    value0=f"{risk.code}",
                 ),
                 message=gettext_lazy("Follow the treatment and the next mitigation."),
                 link=reverse("management:risk-detail", kwargs={"pk": risk.pk}),
+            )
+    return risk
+
+
+@transaction.atomic
+def set_enterprise_matrix(risk, actor, *, include: bool, reason: str = ""):
+    """Mark or unmark a risk to appear in the Enterprise Risk Matrix (COSO ERM)."""
+    if not central_manager(actor):
+        raise PermissionDenied(
+            gettext("Only governance management can mark risks for the enterprise risk matrix.")
+        )
+    if include and not risk.program_id:
+        risk = institutionalize(risk, actor, notify_managers=True)
+    from work.project_services import lock_graph
+
+    lock_graph()
+    risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
+    if risk.enterprise_matrix == include:
+        return risk
+    risk.enterprise_matrix = include
+    risk.enterprise_marked_at = timezone.now() if include else None
+    risk.enterprise_marked_by = actor if include else None
+    risk.save(
+        update_fields=["enterprise_matrix", "enterprise_marked_at", "enterprise_marked_by", "updated_at"]
+    )
+    record_transition(
+        risk,
+        actor,
+        "RISK_ENTERPRISE_MATRIX_INCLUDED" if include else "RISK_ENTERPRISE_MATRIX_REMOVED",
+        metadata={
+            "institutional_id": risk.institutional_id or "",
+            "reason": str(reason or "").strip(),
+        },
+    )
+    if include:
+        recipients = {risk.owner_id: risk.owner}
+        recipients.update({u.pk: u for u in reviewer_queryset(roles=[CapabilityCode.GOVERNANCE_MANAGE])})
+        for user in recipients.values():
+            notify(
+                user,
+                key=f"risk-enterprise:{risk.pk}:{user.pk}",
+                title=format_lazy(
+                    gettext_lazy("Risk marked for enterprise risk matrix (COSO ERM): {value0}"),
+                    value0=f"{risk.code}",
+                ),
+                message=gettext_lazy("Follow governance treatment and executive reporting."),
+                link=reverse("management:risk-detail", kwargs={"pk": risk.pk}),
+                actor=actor,
             )
     return risk
 
@@ -246,7 +315,8 @@ def announce_inclusions(actor, included) -> None:
             user,
             key=f"risk-institutional-batch:{digest}:{user.pk}",
             title=format_lazy(
-                gettext_lazy("Risks included in the organizational program: {value0}"), value0=len(ids)
+                gettext_lazy("Risks included in the sectoral IT risk matrix (RISCOS-TI): {value0}"),
+                value0=len(ids),
             ),
             message=gettext_lazy("Follow the treatment and the next mitigation."),
             link=reverse("management:risk-list"),
@@ -292,7 +362,7 @@ def inclusion_blocker(risk, checked: dict | None = None) -> str:
 
 
 def treatment_payload(risk):
-    return {
+    payload = {
         "response": risk.response,
         "plan": risk.treatment_plan,
         "owner": str(risk.owner_id),
@@ -302,7 +372,9 @@ def treatment_payload(risk):
         "due_date": str(risk.due_date or ""),
         "resources": risk.requested_resources,
         "actions": list(
-            risk.treatment_actions.order_by("pk").values(
+            risk.treatment_actions.filter(task__isnull=False)
+            .order_by("pk")
+            .values(
                 "task_id",
                 "task__title",
                 "task__description",
@@ -313,6 +385,22 @@ def treatment_payload(risk):
             )
         ),
     }
+    # Keep the treatment identity of existing standalone actions.
+    shared = list(
+        risk.treatment_actions.filter(finding_action__isnull=False)
+        .exclude(finding_action__status="CANCELLED")
+        .order_by("pk")
+        .values(
+            "finding_action_id",
+            "finding_action__title",
+            "finding_action__description",
+            "finding_action__owner_id",
+            "finding_action__due_date",
+        )
+    )
+    if shared:
+        payload["shared_actions"] = shared
+    return payload
 
 
 def treatment_hash(risk):
@@ -574,6 +662,106 @@ def add_treatment_task(risk, actor, *, title, description, assignee, due_date):
     return item.task
 
 
+def shareable_finding_actions(risk, actor):
+    from compliance.models import CLOSED_ACTION_STATUSES, FindingAction
+    from compliance.permissions import scoped_findings
+
+    return (
+        FindingAction.objects.filter(finding__in=scoped_findings(actor).filter(risks=risk))
+        .exclude(status__in=CLOSED_ACTION_STATUSES)
+        .exclude(finding__program__status="ARCHIVED")
+        .exclude(risk_treatment_links__risk=risk)
+        .select_related("finding__assessment__campaign", "finding__assessment__program_control__control")
+    )
+
+
+@transaction.atomic
+def link_finding_treatment(risk, actor, *, finding_action):
+    from work.project_services import lock_graph
+
+    lock_graph()
+    risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
+    editable_risk(actor, risk)
+    if risk.status == "CLOSED":
+        raise ValidationError(gettext("A closed risk does not accept new mitigation actions."))
+    if not shareable_finding_actions(risk, actor).filter(pk=finding_action.pk).exists():
+        raise ValidationError(gettext("Select an open corrective action from a finding linked to this risk."))
+    link = RiskTreatmentAction.objects.create(risk=risk, finding_action=finding_action, created_by=actor)
+    record_transition(
+        risk, actor, "TREATMENT_FINDING_ACTION_LINKED", metadata={"action": str(finding_action.pk)}
+    )
+    return link
+
+
+def treatment_action_rows(actions, actor):
+    from compliance.permissions import scoped_findings
+    from work.permissions import can_view_task
+
+    actions = list(actions)
+    findings = {item.finding_action.finding_id for item in actions if item.finding_action_id}
+    visible = (
+        set(scoped_findings(actor).filter(pk__in=findings).values_list("pk", flat=True))
+        if findings and actor
+        else set()
+    )
+    for item in actions:
+        item.link_url = ""
+        item.label = item.display_title
+        if item.finding_action_id:
+            if item.finding_action.finding_id in visible:
+                item.link_url = (
+                    reverse("compliance:finding-detail", args=[item.finding_action.finding_id])
+                    + f"#finding-action-{item.finding_action_id}"
+                )
+            else:
+                item.label = gettext("Linked corrective action")
+        elif actor and can_view_task(actor, item.task):
+            item.link_url = reverse("management:task-detail", args=[item.task_id])
+    return actions
+
+
+def require_shared_action_decisions(finding_action, actor):
+    waiting = [
+        link.risk
+        for link in finding_action.risk_treatment_links.select_related("risk__owner").exclude(
+            risk__status="CLOSED"
+        )
+        if treatment_issues(link.risk)
+    ]
+    if waiting:
+        # Keep the details of external deliberations in the risk workflow.
+        visible = set(
+            visible_risks(actor).filter(pk__in=[risk.pk for risk in waiting]).values_list("pk", flat=True)
+        )
+        raise ValidationError(
+            [
+                awaiting_decision(risk)
+                if risk.pk in visible
+                else gettext("A risk linked to this action is awaiting its treatment decision.")
+                for risk in waiting
+            ]
+        )
+
+
+def announce_shared_action_outcome(finding_action, actor):
+    for link in finding_action.risk_treatment_links.select_related("risk__owner"):
+        notify(
+            link.risk.owner,
+            key=f"governance:risk:{link.risk_id}:shared-action:{link.pk}:{finding_action.status}",
+            title=format_lazy(
+                gettext_lazy("Mitigation action {value0}: {value1}"),
+                value0=localized_choice_label(finding_action, "status", lower=True),
+                value1=link.risk.code,
+            ),
+            message=gettext_lazy(
+                "Open the risk treatment to see the status of the shared corrective action."
+            ),
+            link=reverse("management:risk-treatment", args=[link.risk_id]),
+            actor=actor,
+            about=link,
+        )
+
+
 def announce_action_outcome(task):
     """Tell the risk owner that one of its mitigation actions was completed or cancelled."""
     item = RiskTreatmentAction.objects.select_related("risk__owner").filter(task=task).first()
@@ -601,10 +789,27 @@ def announce_action_outcome(task):
 @transaction.atomic
 def cancel_treatment_task(risk, actor, *, action, reason):
     from governance.services.grc_work import finish_task
+    from work.project_services import lock_graph
 
+    lock_graph()
+    risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
     editable_risk(actor, risk)
+    if risk.status == "CLOSED":
+        raise ValidationError(gettext("A closed risk does not accept changes to its mitigation actions."))
     if not reason.strip():
         raise ValidationError(gettext("Give the reason for the cancellation."))
+    action = risk.treatment_actions.select_related("finding_action", "task").filter(pk=action.pk).first()
+    if action is None or action.is_terminal:
+        raise ValidationError(gettext("This mitigation action is already finished."))
+    if action.finding_action_id:
+        record_transition(
+            risk,
+            actor,
+            "TREATMENT_FINDING_ACTION_UNLINKED",
+            metadata={"action": str(action.finding_action_id), "reason": reason.strip()},
+        )
+        action.delete()
+        return
     # finish_task locks the graph and then the task, as transition_task does.
     if not finish_task(action, cancelled=True, actor=actor):
         raise ValidationError(gettext("This mitigation action is already finished."))
@@ -629,7 +834,10 @@ def validate_risk_progress(risk, *, previous=None, rationale=""):
                 )
             )
     if risk.status == "CLOSED" and changed_state:
-        if risk.treatment_actions.exclude(task__status__in=["DONE", "CANCELLED"]).exists():
+        if any(
+            not action.is_terminal
+            for action in risk.treatment_actions.select_related("task", "finding_action")
+        ):
             raise ValidationError(gettext("Complete all mitigation actions before closing the risk."))
         if not rationale.strip():
             raise ValidationError(

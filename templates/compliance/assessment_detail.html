@@ -12,7 +12,6 @@
     </div>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">{% audit_history_link assessment %}
-    {% if can_execute %}{% module_link "compliance:assessment-execute" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:assessment-execute' assessment.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="search" label=_("Perform assessment") %}</a>{% endmodule_link %}{% endif %}
     {% if assessment.state == 'APPROVED' and can_export %}{% module_link "compliance:assessment-rta" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:assessment-rta' assessment.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" title="{% translate "Export RTA" %}" aria-label="{% translate "Export RTA" %}">{% include "_action_icon.html" with name="download" label=_("Export RTA") %}</button></form>{% endmodule_link %}{% endif %}
   </div>
 </header>
@@ -20,13 +19,14 @@
 {% if return_context %}{% include "compliance/_assessment_return_guidance.html" with execution=False %}{% endif %}
 {% if assessment.state == 'SUBMITTED' and not assessment|program_archived %}
 <section class="panel mb-4" id="assessment-waiting" tabindex="-1" aria-labelledby="assessment-waiting-title">
+  <span class="eyebrow">{% translate "Next action" %}</span>
   <h2 id="assessment-waiting-title">{% translate "Awaiting second-line review" %}</h2>
   <dl class="detail-grid">
     <div><dt>{% translate "Reviewer" %}</dt><dd>{{ assessment.reviewer|person_label|default:_("Available second-line reviewers") }}</dd></div>
     <div><dt>{% translate "Assessment deadline" %}</dt><dd>{{ assessment.due_date|date:"SHORT_DATE_FORMAT" }}</dd></div>
     <div><dt>{% translate "Submitted version" %}</dt><dd>{{ assessment.submitted_at|date:"SHORT_DATETIME_FORMAT" }}</dd></div>
   </dl>
-  {% if can_review or can_validate %}<p><a class="ui-button ui-button-primary" href="#assessment-review">{% translate "Open review" %}</a></p>{% endif %}
+  {% if next_action.can_act %}<p><a class="ui-button ui-button-secondary" href="#assessment-review">{% translate "Open review" %}</a></p>{% endif %}
   {% if can_withdraw %}{% module_link "compliance:assessment-withdraw" hide %}
   <details><summary class="ui-button ui-button-secondary">{% translate "Withdraw from review" %}</summary>
     <form method="post" action="{% scope_link %}{% url 'compliance:assessment-withdraw' assessment.pk %}{% endscope_link %}" class="mt-3">
@@ -48,27 +48,6 @@
 <div class="ui-alert ui-alert-secondary">
   <strong>{% translate "Campaign cancelled." %}</strong> {% translate "This evaluation remains available only for historical consultation." %}</div>
 {% endif %}
-{% if can_validate or can_review %}
-<section class="panel mb-4" aria-labelledby="assessment-review">
-  <h2 class="text-base" id="assessment-review" tabindex="-1">{% translate "2nd line compliance review" %}</h2>
-  {% if can_validate %}{% module_link "compliance:assessment-review" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:assessment-review' assessment.pk 'approve' %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_errors.html" with form=review_form %}{% include "management/_form_field.html" with field=review_form.notes field_class="mb-2" %}{% if review_form.can_coordinate %}
-  <details class="my-4"{% if review_form.errors %} open{% endif %}>
-    <summary>{% translate "Forward correction in this review" %}</summary>
-    <p>{% translate "Finder's owner:" %} <strong>{{ assessment.program_control.owner|person_label }}</strong>{% translate ". The linked risks will be transferred automatically. The owner can also register the actions." %}</p>
-    {% for field in review_form %}{% if field.name != 'notes' %}{% include "management/_form_field.html" with field_class="mb-2" %}{% endif %}{% endfor %}
-  </details>
-  {% endif %}<p>{% translate "Validate the assessment, preserving its technical result:" %} <strong>{{ assessment.get_result_display }}</strong></p><button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Validate assessment") %}</button> <button class="ui-button ui-button-secondary" type="submit" name="next" value="1">{% include "_action_icon.html" with name="check" label=_("Validate and open next") %}</button></form>{% endmodule_link %}{% endif %}
-  {% if can_review %}{% module_link "compliance:assessment-review" hide %}
-  <details class="mt-3"{% if return_form.errors %} open{% endif %}>
-    <summary class="ui-button ui-button-secondary">{% translate "Return for correction" %}</summary>
-    <form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:assessment-review' assessment.pk 'return' %}{% endscope_link %}">
-      {% csrf_token %}{% include "management/_form_fields.html" with form=return_form %}
-      <button class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="back" label=_("Return") %}</button>
-    </form>
-  </details>
-  {% endmodule_link %}{% endif %}
-</section>
-{% endif %}
 <div class="detail-layout">
   <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
     <section class="panel">
@@ -79,15 +58,15 @@
           <dd>{{ assessment.get_result_display|default:_("Pending") }}</dd>
         </div>
         <div>
-          <dt>{% translate "Current maturity / target" %}</dt>
+          <dt>{% term "maturity" label=_("Current maturity / target") %}</dt>
           <dd>{{ assessment.actual_maturity|default_if_none:"—" }} / {{ assessment.snapshot.target_maturity }}</dd>
         </div>
         <div>
-          <dt>{% translate "First-line assessor" %}</dt>
+          <dt>{% term "first_line" %}</dt>
           <dd>{{ assessment.executor|person_label }}</dd>
         </div>
         <div>
-          <dt>{% translate "Second-line reviewer" %}</dt>
+          <dt>{% term "second_line_reviewer" %}</dt>
           <dd>{{ assessment.approved_by|default:assessment.reviewer|person_label|default:_("Review by the 2nd line") }}</dd>
         </div>
         <div class="detail-field-wide">
@@ -111,7 +90,12 @@
         {% for risk in risks %}
         <p>{{ risk.code|record_code }} — {{ risk.title }}</p>
         {% empty %}
-        <p>{% translate "No linked risk. If a test fails, link at least one risk when performing the assessment." %}</p>
+        {% if assessment.risk_triage_due_date %}
+        <p><strong>{% translate "Risk triage requested" %}</strong> · {% translate "Findings coordination" %} · {{ assessment.risk_triage_due_date|date:"SHORT_DATE_FORMAT" }}</p>
+        <p class="detail-prose">{{ assessment.risk_triage_reason|linebreaksbr }}</p>
+        {% else %}
+        <p>{% translate "No linked risk." %}</p>
+        {% endif %}
         {% endfor %}
         <p>{% translate "Control owner:" %} {{ assessment.program_control.owner|person_label }}{% translate ". Responsible for acknowledging and resolving internal findings." %}</p>
       </div>
@@ -163,7 +147,8 @@
       </div>
     </details>
     <details class="panel" id="assessment-objectives"{% if objective_rows|length <= 5 %} open{% endif %}>
-      <summary>{% translate "SCF assessment objectives" %} ({{ objective_rows|length }})</summary>
+      <summary>{% term "scf_objectives" plain_text=True %} ({{ objective_rows|length }})</summary>
+      <p class="text-sm text-muted mt-2">{% term_concept 'scf_objectives' %}</p>
       {% for row in objective_rows %}
       <div class="detail-section mt-3">
         <strong>{{ row.objective.code|record_code }}</strong>
@@ -196,12 +181,51 @@
       </div>
     </details>
     {% endwith %}
+{% if assessment.finding_retest %}{% with retest=assessment.finding_retest %}
+<section class="panel mb-4" aria-labelledby="assessment-retest">
+  <h2 class="text-base" id="assessment-retest" tabindex="-1">{% translate "Finding retest" %}</h2>
+  <p>{% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' retest.finding_id %}{% endscope_link %}">{{ retest.finding.display_title }}</a>{% endmodule_link %}</p>
+  <div class="detail-prose">{{ retest.finding.description|linebreaksbr }}</div>
+  {% if retest.finding.recommendation %}<p><strong>{% translate "Audit recommendation" %}</strong> · {{ retest.finding.recommendation }}</p>{% endif %}
+  {% if retest.tested_at %}
+  <dl class="detail-grid">
+    <div><dt>{% translate "Correction applied at" %}</dt><dd>{{ retest.corrected_at|date:"SHORT_DATETIME_FORMAT" }}</dd></div>
+    <div><dt>{% translate "Retest performed at" %}</dt><dd>{{ retest.tested_at|date:"SHORT_DATETIME_FORMAT" }}</dd></div>
+    <div><dt>{% translate "Retest result" %}</dt><dd>{{ retest.get_result_display }}</dd></div>
+    <div><dt>{% translate "Retest evidence" %}</dt><dd>{% if retest.evidence %}<a href="#assessment-evidence">{{ retest.evidence.title }}</a>{% else %}—{% endif %}</dd></div>
+  </dl>
+  <p class="detail-prose">{{ retest.notes|linebreaksbr }}</p>
+  {% endif %}
+  {% if can_validate or can_review %}<p>{% translate "Check that the evidence shows this deficiency was tested after the correction. Return the assessment if the evidence does not support the recorded outcome." %}</p>{% endif %}
+</section>
+{% endwith %}{% endif %}
 {% for finding in assessment.findings.all %}
 <div class="panel">
   <h2 class="text-base">{% translate "Conformity finding" %}</h2>
   {% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{{ finding.display_title }}</a>{% endmodule_link %}
 </div>
 {% endfor %}
+{% if can_validate or can_review %}
+<section class="panel" aria-labelledby="assessment-review">
+  <h2 class="text-base" id="assessment-review" tabindex="-1">{% term "second_line" %}</h2>
+  {% if can_validate %}{% module_link "compliance:assessment-review" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:assessment-review' assessment.pk 'approve' %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_errors.html" with form=review_form %}{% include "management/_form_field.html" with field=review_form.notes field_class="mb-2" %}{% if review_form.can_coordinate %}
+  <details class="my-4"{% if review_form.errors %} open{% endif %}>
+    <summary>{% translate "Forward correction in this review" %}</summary>
+    <p>{% translate "Finder's owner:" %} <strong>{{ assessment.program_control.owner|person_label }}</strong>{% translate ". The linked risks will be transferred automatically. The owner can also register the actions." %}</p>
+    {% for field in review_form %}{% if field.name != 'notes' %}{% include "management/_form_field.html" with field_class="mb-2" %}{% endif %}{% endfor %}
+  </details>
+  {% endif %}<p>{% translate "Validate the assessment, preserving its technical result:" %} <strong>{{ assessment.get_result_display }}</strong></p><button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Validate assessment") %}</button> <button class="ui-button ui-button-secondary" type="submit" name="next" value="1">{% include "_action_icon.html" with name="check" label=_("Validate and open next") %}</button></form>{% endmodule_link %}{% endif %}
+  {% if can_review %}{% module_link "compliance:assessment-review" hide %}
+  <details class="mt-3"{% if return_form.errors %} open{% endif %}>
+    <summary class="ui-button ui-button-secondary">{% translate "Return for correction" %}</summary>
+    <form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:assessment-review' assessment.pk 'return' %}{% endscope_link %}">
+      {% csrf_token %}{% include "management/_form_fields.html" with form=return_form %}
+      <button class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="back" label=_("Return") %}</button>
+    </form>
+  </details>
+  {% endmodule_link %}{% endif %}
+</section>
+{% endif %}
 {% if review_history %}
 <section class="panel" aria-labelledby="assessment-review-history">
   <h2 class="text-base" id="assessment-review-history">{% translate "Review history" %}</h2>

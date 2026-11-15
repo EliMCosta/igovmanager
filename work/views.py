@@ -2534,6 +2534,7 @@ def planning_action_projects(request, pk):
                 or bool(permitted_unit_ids(request.user, project_create_capabilities))
             ),
             "navigation_cycle": cycle,
+            "navigation_plan": action.plan_revision.plan,
             "cancel_url": cycle_url(cycle, "plan", revision=action.plan_revision, section="actions"),
         },
     )
@@ -2630,7 +2631,9 @@ def planning_action_project_create(request, pk):
             ),
             "submit_label": gettext("Create and bind project"),
             "cancel_url": reverse("management:planning-action-projects", args=[action.pk]),
+            "action": action,
             "navigation_cycle": cycle,
+            "navigation_plan": action.plan_revision.plan,
         },
     )
 

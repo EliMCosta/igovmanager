@@ -28,7 +28,7 @@
     <tbody>
       {% for item in page_obj %}
       <tr>
-        <td>
+        <td data-label="{% translate 'Record' %}">
           <a class="record-link" href="{% scope_link %}{% url 'management:architecture-detail' kind item.pk %}{% endscope_link %}">{{ item.title }}</a>
           <p>{{ item.get_kind_display }}</p>
         </td>

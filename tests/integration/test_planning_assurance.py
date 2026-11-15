@@ -1282,3 +1282,76 @@ def test_the_plan_gate_ignores_appropriations_with_the_finance_module_off(planni
     assert any("exceed appropriation" in str(issue) for issue in assurance.plan_issues(revision))
     ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["finance"]})
     assert not any("exceed appropriation" in str(issue) for issue in assurance.plan_issues(revision))
+
+
+def test_handover_prefills_single_service_enforces_rbac_and_shows_blockers(
+    planning_case, client, user_factory
+):
+    from django.urls import reverse
+
+    from core.access_control import granular_codes_for_capability
+    from core.models import AccessRole, Capability, CapabilityCode, Role, RoleAssignment
+    from governance.services import architecture as arch
+
+    manager, _, _, _, _, revision, action = planning_case
+    service = m.Service.objects.create(
+        name="Portal Service",
+        service_type=m.ServiceType.BUSINESS,
+        description="Operational service",
+        unit=action.execution_unit,
+    )
+    action.services.add(service)
+    _, _, transition, *_ = investment(planning_case)
+    operational_owner = user_factory(role=Role.VIEWER, unit=action.execution_unit)
+    service_role = AccessRole.objects.create(code="HANDOVER_SERVICE_OWNER", name="Handover service owner")
+    service_role.capabilities.set(
+        Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.SERVICES_MANAGE))
+    )
+    RoleAssignment.objects.create(user=operational_owner, role=service_role, unit=action.execution_unit)
+
+    url = reverse("management:planning-handover", args=[action.pk])
+    client.force_login(manager)
+    initial_page = client.get(url)
+    assert initial_page.status_code == 200
+    assert initial_page.context["form"].initial["service"] == service.pk
+    assert initial_page.context["can_save"]
+    assert not initial_page.context["handover_blockers"]
+
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    revision.refresh_from_db()
+    handover = assurance.save_handover(
+        manager,
+        m.PlanningOperationalHandover(),
+        {
+            "action": action,
+            "owner": operational_owner,
+            "service": service,
+            "support": "Service desk L2",
+            "knowledge": "Runbook published",
+            "service_levels": "SLA 99.9%",
+            "monitoring": "Dashboard alerts",
+            "recovery": "Restore drill verified",
+            "acceptance": "Ops ready",
+        },
+    )
+
+    client.force_login(operational_owner)
+    blocked_page = client.get(url)
+    blocked_html = blocked_page.content.decode()
+    assert not blocked_page.context["can_save"]
+    assert blocked_page.context["can_accept"]
+    assert blocked_page.context["handover_blockers"]
+    assert all(field.field.disabled for field in blocked_page.context["form"])
+    assert 'aria-describedby="handover-accept-blockers"' in blocked_html
+
+    arch.realize(manager, transition, "TI validated the implemented institutional process")
+    ready_page = client.get(url)
+    ready_html = ready_page.content.decode()
+    assert not ready_page.context["handover_blockers"]
+    assert 'name="accept" value="1"' in ready_html
+
+    response = client.post(url, {"accept": "1"})
+    assert response.status_code == 302
+    handover.refresh_from_db()
+    assert handover.accepted_by_id == operational_owner.pk
+    assert handover.accepted_at is not None

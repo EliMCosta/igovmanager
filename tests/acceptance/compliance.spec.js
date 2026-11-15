@@ -96,7 +96,7 @@ test("program drafts, baselines, and RASCI preserve validation and history", asy
   await page.goto(WEB + `programs/${programId}/revisions/create/`);
   await page.locator('[name="release"]').selectOption(release.id);
   await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Controls baseline 1");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Control list 1");
   const baselineId = page.url().split("/").at(-2);
   await expect(page.getByRole("button", { name: "Enable revision" })).toBeDisabled();
   await page.getByRole('link', {name: 'Add control', exact: true}).click();
@@ -295,7 +295,7 @@ test("external findings preserve records and independent response review", async
   const riskForm = page.locator(`form${endsWith("action", "/risks/")}`);
   const riskOption = await riskForm.locator('[name="risks"] option').first().getAttribute("value");
   await riskForm.locator('[name="risks"]').selectOption(riskOption);
-  await submitAndWait(page, riskForm.getByRole("button", { name: "Register triage", exact: true }));
+  await submitAndWait(page, riskForm.getByRole("button", { name: "Save related risks", exact: true }));
   await mutate(page, "post", `external-audits/${engagement.id}/close/`, {}, 400);
   await session(page, "diego.arquiteto");
   await page.goto(url);

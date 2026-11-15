@@ -121,7 +121,7 @@ def start_activation(*, actor, stage, action, notes):
     BackgroundJob.enqueue(
         "release.dispatch",
         {"execution_id": str(operation.pk)},
-        unique_key=f"release-execution:{operation.pk}",
+        unique_key=f"release-dispatch:{operation.pk}",
     )
     releases.event(stage.release, actor, action, notes, stage)
     return operation

@@ -79,24 +79,27 @@ def earned_value(project, actor, rows, *, status_date=None):
         planned_value += estimated * Decimal(str(round(share, 6)))
         earned += estimated * Decimal(package["progress"]) / 100
 
+    CENT = Decimal("0.01")
+
     def ratio(numerator, denominator):
         return round(numerator / denominator, 2) if denominator else None
 
     cpi = ratio(earned, actual)
-    estimate_at_completion = (budget / cpi).quantize(Decimal("0.01")) if cpi else None
+    estimate_at_completion = (budget * actual / earned).quantize(CENT) if earned and actual else None
+    budget_display = budget.quantize(CENT)
     return {
         "status_date": status_date,
         "baseline": baseline,
-        "budget": budget,
-        "planned_value": planned_value.quantize(Decimal("0.01")),
-        "earned_value": earned.quantize(Decimal("0.01")),
-        "actual_cost": actual,
-        "schedule_variance": (earned - planned_value).quantize(Decimal("0.01")),
-        "cost_variance": (earned - actual).quantize(Decimal("0.01")),
+        "budget": budget_display,
+        "planned_value": planned_value.quantize(CENT),
+        "earned_value": earned.quantize(CENT),
+        "actual_cost": actual.quantize(CENT),
+        "schedule_variance": (earned - planned_value).quantize(CENT),
+        "cost_variance": (earned - actual).quantize(CENT),
         "spi": ratio(earned, planned_value),
         "cpi": cpi,
         "estimate_at_completion": estimate_at_completion,
-        "variance_at_completion": budget - estimate_at_completion
+        "variance_at_completion": (budget_display - estimate_at_completion).quantize(CENT)
         if estimate_at_completion is not None
         else None,
     }

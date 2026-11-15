@@ -1077,7 +1077,7 @@ def test_seeded_records_read_in_the_reader_language_until_renamed():
     with translation.override("en"):
         assert str(seeded) == seeded.display_name == "Executive management"
         assert str(renamed) == "EXECUTIVE_MANAGEMENT — Executive board"
-        assert str(program) == "Organizational IT risk management program"
+        assert str(program) == "Sectoral IT risk matrix (RISCOS-TI)"
     with translation.override("pt-br"):
         assert str(seeded) == "Alta administração"
 

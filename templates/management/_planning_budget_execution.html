@@ -1,30 +1,30 @@
 {% load i18n igovmanager %}
 <section class="panel mt-4 mb-4" id="budget-execution" tabindex="-1"><h2>{% translate "Budget execution" %}</h2><p>{{ note }}</p>
-<div class="ui-table-scroll" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Budget execution' %}">
+<div class="ui-table-scroll operational-table" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Budget execution' %}">
   <table class="ui-table">
     <thead>
       <tr>
         <th>{% translate "Fiscal year" %}</th>
         <th>{% translate "Unit" %}</th>
         <th>{% translate "Economic class" %}</th>
-        <th>{% translate "Planned" context "planned value" %}</th>
-        <th>{% translate "Committed" %}</th>
-        <th>{% translate "Executed" %}</th>
-        <th>{% translate "Of which in the ledger (committed / recognized)" %}</th>
-        <th>{% translate "Executed (%)" %}</th>
+        <th class="text-end">{% translate "Planned" context "planned value" %}</th>
+        <th class="text-end">{% translate "Committed" %}</th>
+        <th class="text-end">{% translate "Executed" %}</th>
+        <th class="text-end">{% translate "Of which in the ledger (committed / recognized)" %}</th>
+        <th class="text-end">{% translate "Executed (%)" %}</th>
       </tr>
     </thead>
     <tbody>
       {% for row in rows %}
       <tr>
-        <td>{{ row.fiscal_year }}</td>
-        <td>{{ row.unit|default:"—" }}</td>
-        <td>{{ row.economic_class }}</td>
-        <td>{{ row.planned|money }}</td>
-        <td>{{ row.committed|money }}</td>
-        <td>{{ row.executed|money }}</td>
-        <td>{{ row.contract_committed|money }} / {{ row.contract_executed|money }}</td>
-        <td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Fiscal year' %}">{{ row.fiscal_year }}</td>
+        <td data-label="{% translate 'Unit' %}">{{ row.unit|default:"—" }}</td>
+        <td data-label="{% translate 'Economic class' %}">{{ row.economic_class }}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Planned' context 'planned value' %}">{{ row.planned|money }}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Committed' %}">{{ row.committed|money }}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Executed' %}">{{ row.executed|money }}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Of which in the ledger (committed / recognized)' %}">{{ row.contract_committed|money }} / {{ row.contract_executed|money }}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Executed (%)' %}">
           {% if row.executed_share != None %}{{ row.executed_share }}%{% else %}—{% endif %}
         </td>
       </tr>

@@ -14,7 +14,7 @@
 </header>
 {% include "management/_list_filters.html" %}
 <section class="panel">
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table ui-table-sticky align-middle mb-0" aria-labelledby="process-connector-list-heading">
       <thead>
         <tr>
@@ -29,12 +29,12 @@
       <tbody>
         {% for connector in page %}
         <tr>
-          <td>{{ connector.code|record_code }}</td>
-          <td>{{ connector.name }}</td>
-          <td>{{ connector.base_url }}</td>
-          <td>{{ connector.unit }}</td>
-          <td>{% if connector.enabled %}<span class="ui-badge ui-tone-success">{% translate "Enabled" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Disabled" %}</span>{% endif %}</td>
-          <td class="ui-cell-actions">
+          <td data-label="{% translate 'Code' %}">{{ connector.code|record_code }}</td>
+          <td data-label="{% translate 'Name' %}">{{ connector.name }}</td>
+          <td data-label="{% translate 'Base URL' %}">{{ connector.base_url }}</td>
+          <td data-label="{% translate 'Unit' %}">{{ connector.unit }}</td>
+          <td data-label="{% translate 'Status' %}">{% if connector.enabled %}<span class="ui-badge ui-tone-success">{% translate "Enabled" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Disabled" %}</span>{% endif %}</td>
+          <td class="ui-cell-actions" data-label="{% translate 'Actions' %}">
             <a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{% url 'management:process-connector-edit' connector.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}: {{ connector.name|default:connector.pk }}" data-action-touch-label>{% include "_action_icon.html" with name="edit" label=_("Edit") action_context=connector.name|default:connector.pk %}</a>
           </td>
         </tr>

@@ -28,7 +28,7 @@
 <div class="panel">
   <ul class="divide-y">
     {% for record in page %}<li class="py-3"><a href="{% scope_link %}{% url 'management:service-management-detail' kind record.pk %}{% endscope_link %}">{{ record.title }}</a>
-    <p>{{ record.unit }} · {{ record.owner|person_label }}{% if record.quality %} · {{ record.get_quality_display }}{% endif %}{% if record.verified_at %} · {% translate "Verification recorded" %}{% elif record.approved_at %} · {% translate "Approved" %}{% endif %}
+    <p>{{ record.unit|default:_("Organizational") }} · {{ record.owner|person_label }}{% if record.quality %} · {{ record.get_quality_display }}{% endif %}{% if record.verified_at %} · {% translate "Verification recorded" %}{% elif record.approved_at %} · {% translate "Approved" %}{% endif %}
     </p>
     </li>{% empty %}<li>{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No records.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with title=_("No records.") message=_("Configure the service responsibilities and policies to begin.") variant="compact" %}{% endif %}</li>{% endfor %}
   </ul>

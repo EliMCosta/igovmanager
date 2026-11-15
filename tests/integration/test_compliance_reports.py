@@ -59,6 +59,7 @@ from tests.support.compliance import configured_baseline as configured_baseline
 from tests.support.frontend import Elements
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.procedure_helpers import prepare_procedures as prepare_procedures
+from tests.support.risk_governance import create_risk
 
 catalog_factory = _fixture_catalog_factory
 
@@ -559,7 +560,9 @@ def test_pre_report_diligence_is_linked_reviewed_sent_and_closed(tmp_path, clien
 
 
 @pytest.mark.django_db
-def test_csv_report_uses_snapshot_and_evidence_manifest(tmp_path, catalog_factory, user_factory, monkeypatch):
+def test_csv_report_uses_snapshot_and_evidence_manifest(
+    tmp_path, catalog_factory, user_factory, unit, monkeypatch
+):
     release, control, _ = catalog_factory()
     executor = user_factory(role=Role.GOVERNANCE_MANAGER)
     second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
@@ -582,6 +585,7 @@ def test_csv_report_uses_snapshot_and_evidence_manifest(tmp_path, catalog_factor
     assessment.actual_maturity = 1
     assessment.justification = "Control not yet implemented"
     assessment.save()
+    assessment.risks.add(create_risk(unit, executor))
     evidence = create_evidence(
         actor=executor,
         program=program,
@@ -699,8 +703,6 @@ def test_csv_report_uses_snapshot_and_evidence_manifest(tmp_path, catalog_factor
 def test_report_names_people_and_labels_the_execution_and_risk_columns_alike(
     tmp_path, catalog_factory, user_factory, unit, monkeypatch
 ):
-    from tests.support.risk_governance import create_risk
-
     release, control, _ = catalog_factory()
     executor = user_factory(role=Role.GOVERNANCE_MANAGER)
     executor.first_name, executor.last_name = "Ana", "Souza"
@@ -727,15 +729,9 @@ def test_report_names_people_and_labels_the_execution_and_risk_columns_alike(
     assessment.actual_maturity = 1
     assessment.justification = "Control not yet implemented"
     assessment.save()
+    assessment.risks.add(create_risk(unit, executor, code="ACE-RISK-02"))
     submit_assessment(assessment, executor)
     approve_assessment(assessment, second_line)
-    finding = assessment.findings.get()
-    finding.owner = executor
-    finding.save()
-    ReferenceValue.objects.get_or_create(
-        kind=ReferenceValueKind.RISK_CATEGORY, code="CONTINUITY", defaults={"label": "Continuity"}
-    )
-    finding.risks.add(create_risk(unit, executor, code="ACE-RISK-02"))
 
     def build(format):
         report = ComplianceReport.objects.create(

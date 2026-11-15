@@ -13,10 +13,9 @@
     {% if can_manage and program.status != 'ARCHIVED' %}{% module_link "compliance:program-edit" hide %}<a class="ui-button ui-button-secondary"
         href="{% scope_link %}{% url 'compliance:program-edit' program.pk %}{% endscope_link %}"
         title="{% translate "Edit" %}"
-        aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}{% if can_create and program.status != 'ARCHIVED' %}{% if draft %}{% module_link "compliance:baseline-detail" hide %}<a class="ui-button ui-button-secondary"
-        href="{% scope_link %}{% url 'compliance:baseline-detail' draft.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open the draft revision") %}</a>{% endmodule_link %}{% else %}{% module_link "compliance:baseline-create" hide %}<a class="ui-button ui-button-secondary"
-        href="{% scope_link %}{% url 'compliance:baseline-create' program.pk %}{% endscope_link %}">{% action_icon "add" %}<span data-action-label>{% if program.parent %}{% translate "Adopt revision" %}{% else %}{% translate "New revision" %}{% endif %}</span></a>{% endmodule_link %}{% endif %}{% endif %}{% if can_create and journey.operation.can_assess %}{% module_link "compliance:campaign-create" hide %}<a class="ui-button ui-button-secondary"
-        href="{% scope_link %}{% url 'compliance:campaign-create' program.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New campaign") %}</a>{% endmodule_link %}{% endif %}
+        aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}{% if can_create and program.status != 'ARCHIVED' %}{% if draft %}{# Managers continue the draft from the journey panel below. #}{% if not can_manage or journey.read_only %}{% module_link "compliance:baseline-detail" hide %}<a class="ui-button ui-button-secondary"
+        href="{% scope_link %}{% url 'compliance:baseline-detail' draft.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open the draft revision") %}</a>{% endmodule_link %}{% endif %}{% else %}{% module_link "compliance:baseline-create" hide %}<a class="ui-button ui-button-secondary"
+        href="{% scope_link %}{% url 'compliance:baseline-create' program.pk %}{% endscope_link %}">{% action_icon "add" %}<span data-action-label>{% if program.parent %}{% translate "Adopt revision" %}{% else %}{% translate "New revision" %}{% endif %}</span></a>{% endmodule_link %}{% endif %}{% endif %}
     <div data-action-menu="{% translate "More program actions" %}">
       {% if can_register_external_report and program.status != 'ARCHIVED' %}{% module_link "compliance:external-audit-engagement-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:external-audit-engagement-create' program.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New external audit") %}</a>{% endmodule_link %}{% endif %}{% if can_export and program.current_baseline %}{% module_link "compliance:report-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:report-request' program.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="download" label=_("Export results") %}</a>{% endmodule_link %}{% endif %}
     </div>
@@ -36,7 +35,7 @@
         <div>
           <dt>{{ item.label }}</dt>
           <dd>{% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.value }}</a>{% endmodule_link %}</dd>
-          {% if item.is_coverage %}<dd>{{ item.evaluated }} {% translate "of" %} {% blocktranslate count total=item.total %}{{ total }} effective control{% plural %}{{ total }} effective controls{% endblocktranslate %}. <span class="ui-hint">{% translate "Current approved assessments; overdue reassessments and active exceptions can exclude a result. This is not the percentage of compliant controls." %}</span></dd>{% endif %}
+          {% if item.is_coverage %}<dd>{{ item.evaluated }} {% translate "of" %} {% blocktranslate count total=item.total %}{{ total }} effective control{% plural %}{{ total }} effective controls{% endblocktranslate %}. {% include "management/_context_help.html" with label=_("Approved coverage") text=_("Current approved assessments; overdue reassessments and active exceptions can exclude a result. This is not the percentage of compliant controls.") only %}</dd>{% endif %}
         </div>{% endfor %}
       </dl>
     </section>
@@ -61,7 +60,7 @@
               {% for item in revisions %}
               <tr>
                 <td data-label="{% translate "Review" context "noun" %}">
-                  {% module_link "compliance:baseline-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:baseline-detail' item.pk %}{% endscope_link %}">{% translate "Baseline" %} {{ item.revision }}</a>{% endmodule_link %}
+                  {% module_link "compliance:baseline-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:baseline-detail' item.pk %}{% endscope_link %}">{% term "baseline" plain_text=True %} {{ item.revision }}</a>{% endmodule_link %}
                 </td>
                 <td data-label="SCF">{{ item.release.version }}</td>
                 <td data-label="{% translate "Parent revision" %}">
@@ -121,12 +120,11 @@
       </div>
     </details>
     {% if can_archive %}
-    <section class="panel">
-      <div class="panel-heading">
-        <div>
-          <h2 class="text-base mb-1">{% translate "Close program" %}</h2>
-          <p class="text-sm text-muted mb-0">{% translate "Archiving freezes this program and its records for consultation, preserving their last status. Unit programs remain independent." %}</p>
-        </div>
+    {# Rare and destructive: kept out of the way until asked for. #}
+    <details class="panel">
+      <summary>{% translate "Close program" %}</summary>
+      <div class="panel-heading mt-3">
+        <p class="text-sm text-muted mb-0">{% translate "Archiving freezes this program and its records for consultation, preserving their last status. Unit programs remain independent." %}</p>
         <span class="ui-badge {% if active_campaign_count %}ui-tone-warning{% else %}ui-tone-success{% endif %}">{% if active_campaign_count %}{{ active_campaign_count }} {% blocktranslate count count=active_campaign_count %}active campaign{% plural %}active campaigns{% endblocktranslate %}{% else %}{% translate "No active campaigns" %}{% endif %}</span>
       </div>
       <details class="sensitive-action">
@@ -134,7 +132,7 @@
         <ul class="mt-4">{% for label, count in archive_impact %}{% if count %}<li>{{ label }}: {{ count }}</li>{% endif %}{% endfor %}</ul>
         {% module_link "compliance:program-archive" hide %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'compliance:program-archive' program.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="program-archive-reason">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label><textarea class="ui-input" id="program-archive-reason" name="reason" rows="3" required></textarea><button class="ui-button ui-button-danger ui-button-small mt-4" data-confirm="{% translate "The program and its records will become read only. Their historical status will be preserved." %}">{% include "_action_icon.html" with name="archive" label=_("Confirm archive") %}</button></form>{% endmodule_link %}
       </details>
-    </section>
+    </details>
     {% endif %}
   </div>
 </div>

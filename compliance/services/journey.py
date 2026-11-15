@@ -7,8 +7,10 @@ from django.utils.translation import gettext, gettext_lazy
 
 from compliance.lifecycle import archived
 from compliance.models import CLOSED_ACTION_STATUSES, CLOSED_ASSESSMENT_STATES, ControlAssessment
-from compliance.permissions import can_execute_program, can_manage_program
+from compliance.permissions import can_execute_program, can_manage_program, can_review_program
 from compliance.services.procedures import approved_tests
+from core.forms import person_label
+from core.issues import Issue
 from core.models import CapabilityCode, Role
 from core.permissions import has_action_capability, has_role
 
@@ -46,7 +48,16 @@ def control_readiness(item, *, on_date=None, busy=None):
         )
     ):
         reason = "busy"
-    return {"reason": reason, "tests": tests, "executor": executor}
+    reviewer = (
+        item.default_reviewer
+        if (
+            getattr(item, "default_reviewer_id", None)
+            and item.default_reviewer.is_active
+            and can_review_program(item.default_reviewer, program)
+        )
+        else None
+    )
+    return {"reason": reason, "tests": tests, "executor": executor, "reviewer": reviewer}
 
 
 REASONS = {
@@ -67,7 +78,7 @@ def action_payload(value):
         "step": value.get("step", 0),
         "deadline": value["deadline"].isoformat() if value.get("deadline") else None,
         "can_act": bool(allowed),
-        "url": value.get("action_url", "") if allowed else "",
+        "url": (value.get("action_url") or value.get("decide_url") or "") if allowed else "",
         "pending": [
             {
                 "message": str(issue),
@@ -107,6 +118,9 @@ def assessment_guidance(assessment, user, *, include_pending=True):
     )
     if review:
         result["action_url"] += "#assessment-review"
+        result["action_label"] = gettext("Open review")
+    elif execute:
+        result["action_label"] = gettext("Perform assessment")
     return result
 
 
@@ -133,60 +147,197 @@ def assessment_roles(assessment, user, *, guidance, scope_roles):
     return roles or [gettext("Reader")]
 
 
-def finding_guidance(finding, user, *, verification=None, decides=None):
-    from compliance.permissions import can_create_finding_action, can_edit_finding, can_handle_finding_action
-    from compliance.services.findings import finding_next_action, finding_verifications
+def reassessment_controls(finding):
+    from compliance.models import ProgramControl
+    from compliance.services.findings import finding_control_codes
+
+    # A catalog upgrade preserves control codes, not catalog row identifiers.
+    controls = ProgramControl.objects.filter(
+        baseline_id=finding.program.current_baseline_id, control__code__in=finding_control_codes(finding)
+    )
+    return controls.filter(execution_mode="LOCAL") if finding.program.unit_id else controls
+
+
+def can_start_reassessment(finding, user):
+    return (
+        can_manage_program(user, finding.program, action="create")
+        and finding.program.status == "ACTIVE"
+        and reassessment_controls(finding).exists()
+    )
+
+
+def finding_guidance(finding, user, *, verification=None, can_reassess=None):
+    from compliance.permissions import (
+        can_coordinate_findings,
+        can_create_finding_action,
+        can_edit_finding,
+        can_handle_finding_action,
+    )
+    from compliance.services.findings import (
+        finding_control_choices,
+        finding_next_action,
+        finding_verifications,
+    )
     from compliance.services.followup import finding_followup
 
-    if decides is None:
-        from compliance.permissions import can_review_program
-
-        decides = set()
-        if can_review_program(user, finding.program):
-            decides.update({"review", "extension"})
-        if can_review_program(user, finding.program, action="publish"):
-            decides.add("dispatch")
-        if can_edit_finding(user, finding):
-            decides.add("assign")
-    verification = verification or finding_verifications([finding])[finding.pk]
-    value = finding_next_action(finding, verification, decides=decides)
+    program = finding.program
+    if archived(finding):
+        return finding_next_action(finding)
+    edit = can_edit_finding(user, finding)
+    review = can_review_program(user, program)
+    approve = can_review_program(user, program, action="approve")
+    extensions = [item for item in finding.deadline_extensions.all() if item.status == "REQUESTED"]
+    responses = {item.status: item for item in finding.responses.all()}
     followup = finding_followup(finding)
-    value["deadline"] = (
-        (
-            finding.response_due_date
-            if followup["verification"] == "verified" and followup["response"] == "pending"
-            else finding.remediation_due_date
-        )
-        if followup["pending"]
-        else None
+    review_response = (review or approve) and (
+        "SUBMITTED" in responses and responses["SUBMITTED"].prepared_by_id != user.pk
     )
-    allowed = False
-    anchor = ""
-    if not archived(finding) and followup["pending"]:
-        if not finding.owner_id or followup["risks"] == "pending":
-            allowed = can_edit_finding(user, finding)
-            anchor = "#finding-risks" if finding.owner_id else ""
+    dispatch = can_review_program(user, program, action="publish") and not any(
+        item.kind == "RESPONSE" for item in extensions
+    )
+    decide_extension = any(
+        item.requested_by_id != user.pk
+        and (review or (approve and (item.kind == "RESPONSE" or followup["verification"] != "verified")))
+        for item in extensions
+    )
+    decides = {
+        key
+        for key, allowed in {
+            "assign": edit,
+            "review": review_response,
+            "extension": decide_extension,
+            "dispatch": dispatch,
+        }.items()
+        if allowed
+    }
+    verification = verification or finding_verifications([finding])[finding.pk]
+    value = finding_next_action(finding, verification, decides=decides, viewer=user)
+    page = reverse("compliance:finding-detail", args=[finding.pk])
+    target, label = "", ""
+    deadline = (value.get("deadline") or finding.remediation_due_date) if followup["pending"] else None
+    reply_is_next = followup["verification"] == "verified" and followup["response"] == "pending"
+    can_prepare_response = (
+        edit and finding.external_report_id and not {"SUBMITTED", "APPROVED", "SENT"} & responses.keys()
+    )
+    if followup["pending"]:
+        if not finding.owner_id:
+            pass
+        elif followup["risks"] == "pending":
+            if edit:
+                target, label = page + "#finding-risks", gettext("Link risks")
         elif followup["disposition"] == "pending":
-            allowed = can_create_finding_action(user, finding)
-            anchor = "#finding-disposition"
+            if can_create_finding_action(user, finding):
+                target, label = (
+                    page + "#finding-disposition",
+                    gettext("Decide the corrective measures and planning adjustment"),
+                )
         elif followup["actions"] == "pending":
-            allowed = any(
-                can_handle_finding_action(user, item)
-                for item in finding.actions.all()
-                if item.status not in CLOSED_ACTION_STATUSES
+            action = next(
+                (
+                    item
+                    for item in finding.actions.all()
+                    if item.status not in CLOSED_ACTION_STATUSES
+                    and can_handle_finding_action(user, item, permission_action="execute")
+                ),
+                None,
             )
-            anchor = "#finding-actions"
+            if action:
+                target, label, deadline = (
+                    page + f"#finding-action-{action.pk}",
+                    gettext("Conclude action"),
+                    action.due_date,
+                )
+                value.update(action=action.title, responsible=person_label(action.owner))
         elif followup["verification"] == "controls_missing":
-            allowed = can_edit_finding(user, finding)
-            anchor = "#finding-link-controls"
-        elif followup["verification"] == "verified" and followup["response"] == "pending":
-            allowed = can_edit_finding(user, finding)
-            anchor = "#finding-response"
-        elif followup["verification_work"] == "idle":
-            allowed = can_manage_program(user, finding.program, action="create")
-    value["can_act"] = allowed
-    value["action_url"] = reverse("compliance:finding-detail", args=[finding.pk]) + anchor if allowed else ""
+            if can_coordinate_findings(user, program) and finding_control_choices(finding).exists():
+                target, label = page + "#finding-link-controls", gettext("Link controls")
+        elif followup["verification"] != "verified" and followup["verification_work"] == "idle":
+            if can_reassess if can_reassess is not None else can_start_reassessment(finding, user):
+                target = reverse("compliance:finding-reassess", args=[finding.pk])
+                label = gettext("Reevaluate this control")
+
+        if followup["response"] == "pending":
+            if reply_is_next and not target:
+                if review_response or (dispatch and "APPROVED" in responses):
+                    issue = next(
+                        item
+                        for item in value["pending"]
+                        if item.linked and item.url.endswith("#finding-response")
+                    )
+                    target = issue.url
+                    label = (
+                        gettext("Review formal response")
+                        if review_response
+                        else gettext("Register the external submission of the approved response")
+                    )
+                    value["pending"].remove(issue)
+                elif can_prepare_response:
+                    target, label = page + "#finding-response", gettext("Prepare and submit formal response")
+                if target:
+                    value.update(action=label, responsible="")
+                    deadline = finding.response_due_date
+                else:
+                    deadline = finding.response_due_date
+            elif can_prepare_response:
+                reply = Issue(gettext("Prepare and submit formal response"), url=page + "#finding-response")
+                reply.linked = True
+                value["pending"].append(reply)
+    if not followup["pending"] and not target and decide_extension:
+        issue = next(
+            (item for item in value["pending"] if item.linked and item.url.endswith("#finding-extensions")),
+            None,
+        )
+        if issue:
+            target, label = issue.url, gettext("Decide the pending extension")
+            value.update(action=str(issue), responsible="")
+            value["pending"].remove(issue)
+    # A link to one action must not make the other pending entries available to this reader.
+    for issue in value.get("pending", []):
+        if isinstance(issue, Issue) and issue.url and not issue.linked:
+            issue.url = ""
+    value.update(
+        action_url=target,
+        action_label=label,
+        can_act=bool(target or value.get("viewer_decides")),
+        deadline=deadline,
+    )
     return value
+
+
+def baseline_preparation_step(baseline, checks, user, *, planning_url=""):
+    blocked = [check for check in checks if not check["ready"]]
+    if not blocked:
+        return {"url": "", "label": gettext("Ready to activate"), "guidance": ""}
+    blocker = blocked[0]
+    key = blocker["key"]
+    page = reverse("compliance:baseline-detail", args=[baseline.pk])
+    step = {
+        "url": "",
+        "label": blocker["label"],
+        "guidance": blocker["guidance"],
+        "responsible": gettext("Program managers"),
+        "after": (
+            gettext("Next check after this one: %(check)s.") % {"check": blocked[1]["label"]}
+            if len(blocked) > 1
+            else gettext("Resolving this item makes the revision ready to activate.")
+        ),
+    }
+    if key == "planning":
+        step.update(url=planning_url or page + "#baseline-planning", responsible=gettext("Planning manager"))
+    elif key == "exceptions":
+        step.update(
+            url=reverse("compliance:program-detail", args=[baseline.program_id]) + "#program-exceptions",
+            responsible=gettext("Second-line compliance reviewers"),
+        )
+    elif key == "sources":
+        step["url"] = page + "#baseline-requirements"
+    elif key == "parent_revision" and can_manage_program(user, baseline.program, action="delete"):
+        step["url"] = page + "#baseline-discard-form"
+    elif key == "controls" and can_manage_program(user, baseline.program):
+        step["url"] = page + "#baseline-direct"
+    elif key not in {"parent_revision", "controls"}:
+        step["url"] = page + "#baseline-controls"
+    return step
 
 
 def program_journey(program, user, *, on_date=None):
@@ -235,6 +386,7 @@ def program_journey(program, user, *, on_date=None):
             "can_activate": all(check["ready"] for check in checks),
             "checks": checks,
             "url": reverse("compliance:baseline-detail", args=[draft.pk]),
+            "next_step": baseline_preparation_step(draft, checks, user),
         }
     baseline = program.current_baseline
     operation, actions = None, []
@@ -264,7 +416,9 @@ def program_journey(program, user, *, on_date=None):
         from compliance.models import ControlTest
 
         items = list(
-            baseline.controls.select_related("control", "owner", "baseline__program").prefetch_related(
+            baseline.controls.select_related(
+                "control", "owner", "default_reviewer", "baseline__program"
+            ).prefetch_related(
                 Prefetch(
                     "tests",
                     queryset=ControlTest.objects.select_related("approved_revision", "default_executor"),
@@ -331,8 +485,16 @@ def program_journey(program, user, *, on_date=None):
             actions.append(
                 {
                     "code": "assess",
-                    "label": gettext("Assess now"),
+                    "label": gettext("New campaign"),
                     "url": reverse("compliance:campaign-create", args=[program.pk]),
+                }
+            )
+        if can_create and planning not in {"authorized", "not_required"}:
+            actions.append(
+                {
+                    "code": "planning",
+                    "label": gettext("Review planning coverage"),
+                    "url": operation["url"] + "#baseline-planning",
                 }
             )
         if can_manage:
@@ -362,7 +524,7 @@ def program_journey(program, user, *, on_date=None):
                 "url": reverse("compliance:baseline-create", args=[program.pk]),
             }
         )
-    priority = {"assess": 0, "create": 0, "prepare": 1, "prepare_tests": 2, "schedule": 3}
+    priority = {"assess": 0, "create": 0, "prepare": 1, "planning": 2, "prepare_tests": 3, "schedule": 4}
     actions.sort(key=lambda action: priority[action["code"]])
     return {
         "program": str(program.pk),

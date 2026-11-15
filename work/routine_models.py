@@ -7,6 +7,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 
@@ -205,7 +206,9 @@ class RoutineSchedule(TimeStampedUUIDModel):
             and self.due_after_days >= 0
             and self.start_date > date.max - timedelta(days=self.due_after_days)
         ):
-            raise ValidationError({"start_date": _("The start date is too close to the maximum supported date.")})
+            raise ValidationError(
+                {"start_date": _("The start date is too close to the maximum supported date.")}
+            )
         if self.end_date and self.end_date < self.start_date:
             raise ValidationError({"end_date": _("The end cannot precede the beginning.")})
         if not isinstance(self.weekdays, list) or any(
@@ -225,12 +228,38 @@ class RoutineSchedule(TimeStampedUUIDModel):
         raise ValidationError(_("Schedule history cannot be deleted."))
 
 
+class RoutinePauseQuerySet(models.QuerySet):
+    def delete(self):
+        now = timezone.now()
+        for pause in self.select_related("routine"):
+            today = now.astimezone(ZoneInfo(pause.routine.time_zone)).date()
+            if pause.start_date <= today or (pause.end_date is not None and pause.end_date <= today):
+                raise ValidationError(_("Historical pause records cannot be deleted."))
+        return super().delete()
+
+
 class RoutinePause(TimeStampedUUIDModel):
+    objects = RoutinePauseQuerySet.as_manager()
+
     routine = models.ForeignKey(Routine, on_delete=models.PROTECT, related_name="pauses")
     start_date = models.DateField()
     end_date = models.DateField(null=True, blank=True)
     reason = models.TextField()
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    def clean(self):
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValidationError({"end_date": _("The end cannot precede the beginning.")})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        today = timezone.now().astimezone(ZoneInfo(self.routine.time_zone)).date()
+        if self.start_date <= today or (self.end_date is not None and self.end_date <= today):
+            raise ValidationError(_("Historical pause records cannot be deleted."))
+        return super().delete(*args, **kwargs)
 
 
 class RoutineOccurrence(TimeStampedUUIDModel):

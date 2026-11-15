@@ -20,7 +20,7 @@
 </nav>
 {% if kind == 'releases' %}{% include "management/_list_filters.html" %}{% endif %}
 <section class="panel">
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table ui-table-sticky" aria-labelledby="release-list-heading">
       <thead>
         <tr>
@@ -39,17 +39,17 @@
         {% for row in rows %}
         <tr>
           {% if kind == "versions" %}
-          <td>{{ row.target }}</td>
-          <td>{{ row.target_type }}</td>
-          <td>
-            <a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.version_label }}</a>
+          <td data-label="{% translate "Item" %}">{{ row.target }}</td>
+          <td data-label="{% translate "Type" %}">{{ row.target_type }}</td>
+          <td data-label="{% translate "Version identifier" %}">
+            <a class="record-link" href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.version_label }}</a>
           </td>
           {% else %}
-          <td>
-            <a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.label }}</a>
+          <td data-label="{% translate "Registration" context "record" %}">
+            <a class="record-link" href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.label }}</a>
           </td>
           {% endif %}
-          <td>{{ row.state|default:'—' }}</td>
+          <td data-label="{% translate "Status" %}">{{ row.state|default:'—' }}</td>
         </tr>
         {% empty %}
         <tr>
@@ -66,7 +66,7 @@
 {% if calendar %}
 <section class="panel mt-4">
   <h2 id="release-calendar-heading">{% translate "Release calendar" %}</h2>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table ui-table-sticky" aria-labelledby="release-calendar-heading">
       <thead>
         <tr>
@@ -79,12 +79,12 @@
       <tbody>
         {% for stage in calendar %}
         <tr>
-          <td class="ui-cell-numeric">{{ stage.planned_start|date:"SHORT_DATETIME_FORMAT" }} — {{ stage.planned_end|date:"SHORT_DATETIME_FORMAT" }}</td>
-          <td>
-            <a href="{% scope_link %}{% url 'management:release-record' 'stages' stage.pk %}{% endscope_link %}">{{ stage }}</a>
+          <td data-label="{% translate "Window" %}" class="ui-cell-numeric">{{ stage.planned_start|date:"SHORT_DATETIME_FORMAT" }} — {{ stage.planned_end|date:"SHORT_DATETIME_FORMAT" }}</td>
+          <td data-label="{% translate "Stage" %}">
+            <a class="record-link" href="{% scope_link %}{% url 'management:release-record' 'stages' stage.pk %}{% endscope_link %}">{{ stage }}</a>
           </td>
-          <td>{{ stage.target }}</td>
-          <td>{{ stage.get_state_display }}{% if stage.blocker %}
+          <td data-label="{% translate "Destination" %}">{{ stage.target }}</td>
+          <td data-label="{% translate "Status" %}">{{ stage.get_state_display }}{% if stage.blocker %}
             <p class="text-danger">{{ stage.display_blocker }}</p>
             {% endif %}
           </td>

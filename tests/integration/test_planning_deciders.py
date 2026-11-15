@@ -63,11 +63,16 @@ def test_plan_deliberation_lists_differences_from_the_version_in_force(planning_
     from core.localization import format_date
 
     assert (
-        f"<td>Changed</td><td>Action</td><td>{action.code} — Reworked delivery</td><td>Title: {action.title} → "
+        f'<td data-label="Change">Changed</td><td data-label="Type">Action</td>'
+        f'<td data-label="Item">{action.code} — Reworked delivery</td>'
+        f'<td data-label="Details">Title: {action.title} → '
         f"Reworked delivery<br>Planned start: {format_date(action.planned_start)} → "
         f"{format_date(action.planned_start + timedelta(days=7))}</td>"
     ) in html
-    assert f"<td>Changed</td><td>Capacity</td><td>{envelope}</td>" in html
+    assert (
+        f'<td data-label="Change">Changed</td><td data-label="Type">Capacity</td>'
+        f'<td data-label="Item">{envelope}</td>'
+    ) in html
     assert f"revision={successor.pk}" in html
     assert "('facts'" not in html and "<lazy" not in html
     # Out of force, the compared version is no longer called in force.

@@ -1,22 +1,22 @@
 {% load i18n igovmanager %}
 <tr>
-  <td>
+  <td data-label="{% translate 'Project / Program' %}">
     <a href="{% scope_link %}{{ row.url }}{% endscope_link %}"><strong>{{ row.code|record_code }}</strong> — {{ row.title }}</a>{% if row.shared %}<small class="block text-muted">{% translate "Shared project" %}</small>{% endif %}
   </td>
-  <td>{{ row.manager }}</td>
-  <td>{{ row.status_label }}{% for release in row.releases %}<small class="block"><a href="{% scope_link %}{{ release.url }}{% endscope_link %}">{{ release.title }}</a> · {{ release.state_label }}{% for blocker in release.blockers %}<span class="text-danger block">{{ blocker }}</span>{% endfor %}</small>{% endfor %}
+  <td data-label="{% translate 'Owner' %}">{{ row.manager }}</td>
+  <td data-label="{% translate 'Status' %}">{{ row.status_label }}{% for release in row.releases %}<small class="block"><a href="{% scope_link %}{{ release.url }}{% endscope_link %}">{{ release.title }}</a> · {{ release.state_label }}{% for blocker in release.blockers %}<span class="text-danger block">{{ blocker }}</span>{% endfor %}</small>{% endfor %}
   </td>
-  <td>
+  <td data-label="{% translate 'Assessment and alerts' %}">
     {% if row.report %}<span class="ui-badge ui-tone-{% if row.report.health == 'CRITICAL' %}danger{% elif row.report.health == 'ATTENTION' %}warning{% else %}success{% endif %}">{{ row.report.health_label }}</span>{% else %}{% translate "No report" %}{% endif %}<small class="block">{% if row.automatic_health == "ATTENTION" %}{% translate "Automatic signal: attention ·" %} {% endif %}{% if row.metrics.overdue %}{% blocktranslate count count=row.metrics.overdue %}{{ count }} overdue project{% plural %}{{ count }} overdue projects{% endblocktranslate %}{% endif %}{% if row.pending or row.metrics.pending_dependencies %} {% translate "· Dependence pending" %}{% endif %}</small>
   </td>
-  <td>{{ row.metrics.deliveries_done }}/{{ row.metrics.deliveries_total }}</td>
-  <td>{{ row.metrics.progress|default_if_none:_("No data") }}{% if row.metrics.progress != None %}%{% endif %}
+  <td data-label="{% translate 'Deliverables' %}">{{ row.metrics.deliveries_done }}/{{ row.metrics.deliveries_total }}</td>
+  <td data-label="{% translate 'Implementation' %}">{{ row.metrics.progress|default_if_none:_("No data") }}{% if row.metrics.progress != None %}%{% endif %}
   </td>
-  <td>
+  <td data-label="{% translate 'Variance' %}">
     {% if row.metrics.finish_variance_days != None %}<span class="{% if row.metrics.finish_variance_days > 0 %}text-danger{% else %}text-success{% endif %}">{% blocktranslate with days=row.metrics.finish_variance_days|stringformat:"+d" %}Forecast end {{ days }} days vs plan{% endblocktranslate %}</span>{% else %}<span class="text-muted">{% translate "No open dated tasks" %}</span>{% endif %}{% if row.metrics.cost_estimated != None %}<small class="block">{% translate "Cost" %} {{ row.metrics.cost_actual|money }} / {{ row.metrics.cost_estimated|money }}{% if row.metrics.cost_variance > 0 %} <span class="text-danger">(+{{ row.metrics.cost_variance|money }})</span>{% endif %}</small>{% endif %}
   </td>
-  <td>{{ row.planned_start|localized_date }}<br>{{ row.planned_end|localized_date }}</td>
-  <td class="ppm-comment">
+  <td data-label="{% translate 'Planned period' %}">{{ row.planned_start|localized_date }}<br>{{ row.planned_end|localized_date }}</td>
+  <td class="ppm-comment" data-label="{% translate 'Last report' %}">
     {% if row.report %}{{ row.report.comment|truncatechars:200 }}<small class="block text-muted">{{ row.report.date_label }} · {{ row.report.author }}{% if row.report.stale %} · <span class="text-warning">{% translate "Outdated report" %}</span>{% endif %}</small>{% else %}{% translate "No report" %}{% endif %}
   </td>
 </tr>

@@ -30,7 +30,7 @@
   {% else %}
   <p class="ui-alert ui-alert-info" role="status">{% translate "All rows are valid. Send the file with Import to record them." %}</p>
   {% endif %}
-<div data-scroll-region class="ui-table-scroll">
+<div data-scroll-region class="ui-table-scroll operational-table">
   <table class="ui-table">
     <thead>
       <tr>
@@ -44,11 +44,11 @@
     <tbody>
       {% for result in results %}
       <tr>
-        <td>{{ result.line }}</td>
-        <td>{{ result.data.entry_type }}</td>
-        <td>{{ result.data.reference|record_code }}</td>
-        <td class="text-end">{{ result.data.amount }}</td>
-        <td>
+        <td data-label="{% translate "Line" %}">{{ result.line }}</td>
+        <td data-label="{% translate "Type" %}">{{ result.data.entry_type }}</td>
+        <td data-label="{% translate "Reference" %}">{{ result.data.reference|record_code }}</td>
+        <td data-label="{% translate "Amount" %}" class="text-end">{{ result.data.amount }}</td>
+        <td data-label="{% translate "Result" %}">
           {% if result.error %}<span class="text-danger">{{ result.error }}</span>{% else %}{% translate "Valid" %}{% endif %}
         </td>
       </tr>

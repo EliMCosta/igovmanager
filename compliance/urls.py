@@ -78,7 +78,7 @@ urlpatterns = [
                 gettext_lazy("Baseline"),
                 url_name="compliance:baseline-detail",
                 label_source="test.program_control.baseline.revision",
-                label_prefix=gettext_lazy("Baseline "),
+                label_prefix=gettext_lazy("Control list "),
                 url_arg_sources=("test.program_control.baseline_id",),
             ),
         ),
@@ -100,7 +100,7 @@ urlpatterns = [
                 gettext_lazy("Baseline"),
                 url_name="compliance:baseline-detail",
                 label_source="baseline.revision",
-                label_prefix=gettext_lazy("Baseline "),
+                label_prefix=gettext_lazy("Control list "),
                 url_arg_sources=("baseline.pk",),
             ),
         ),
@@ -245,7 +245,7 @@ urlpatterns = [
         item="compliance-programs",
         label=gettext_lazy("Baseline"),
         label_source="baseline.revision",
-        label_prefix=gettext_lazy("Baseline "),
+        label_prefix=gettext_lazy("Control list "),
         context_parents=(
             BreadcrumbSpec(
                 gettext_lazy("Program"),

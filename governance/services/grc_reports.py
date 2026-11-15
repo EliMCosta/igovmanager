@@ -342,7 +342,9 @@ def risk_rows(report):
             tasks = risk.treatment_actions.all()
             row["progress"] = format_lazy(
                 gettext_lazy("{completed}/{total} completed"),
-                completed=tasks.filter(task__status="DONE").count(),
+                completed=tasks.filter(
+                    Q(task__status="DONE") | Q(finding_action__status="COMPLETED")
+                ).count(),
                 total=tasks.count(),
             )
         referral = risk.referrals.filter(created_at__date__lte=report.as_of).first()

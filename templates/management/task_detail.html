@@ -122,7 +122,7 @@
         {% endmodule_link %}{% endif %}
         {% if not task.project_id and can_manage and task.is_terminal and not task.source_managed %}{% module_link "management:task-transition" hide %}
         <details class="workflow-action task-action" data-secondary-action>
-          <summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="undo" label=_("Reopen") action_context=item.title %}</summary>
+          <summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="undo" label=_("Reopen") action_context=task.display_title %}</summary>
           <form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'reopen' %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Justification of the reopening" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="undo" label=_("Reopen task") %}</button></form>
         </details>
         {% endmodule_link %}{% endif %}

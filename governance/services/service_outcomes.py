@@ -122,19 +122,28 @@ def improvement_queue(actor, service=None):
                 "url": reverse("compliance:finding-detail", args=[finding.pk]),
             }
         )
+    from governance.services.institutional_risks import treatment_action_rows
     from work.permissions import task_queryset_for_user
 
-    for action in RiskTreatmentAction.objects.filter(
-        risk__in=scope_queryset(GovernanceRisk.objects.all(), actor),
-        task__in=task_queryset_for_user(actor).exclude(status__in=["DONE", "CANCELLED"]),
-    ).select_related("task")[:100]:
+    actions = (
+        RiskTreatmentAction.objects.filter(risk__in=scope_queryset(GovernanceRisk.objects.all(), actor))
+        .filter(
+            Q(task__in=task_queryset_for_user(actor).exclude(status__in=["DONE", "CANCELLED"]))
+            | Q(
+                finding_action__finding__in=scoped_findings(actor).exclude(program__status="ARCHIVED"),
+                finding_action__status__in=["OPEN", "IN_PROGRESS"],
+            )
+        )
+        .select_related("task__assignee", "finding_action__owner")[:100]
+    )
+    for action in treatment_action_rows(actions, actor):
         rows.append(
             {
-                "title": action.task.title,
+                "title": action.label,
                 "origin": _("Risk treatment"),
-                "owner": person_label(action.task.assignee),
-                "due": action.task.due_date,
-                "url": reverse("management:task-detail", args=[action.task_id]),
+                "owner": person_label(action.assignee),
+                "due": action.due_date,
+                "url": action.link_url,
             }
         )
     return rows

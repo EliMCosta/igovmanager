@@ -31,7 +31,7 @@ from compliance.models import (
     ResponsibilityKind,
     SCFControl,
 )
-from compliance.permissions import can_manage_program
+from compliance.permissions import can_manage_program, can_review_program
 from core.models import AuditEvent, RoleAssignment
 from governance.models import (
     GuidingDocumentKind,
@@ -191,7 +191,16 @@ def rebuild_baseline_controls(baseline: BaselineRevision) -> list[ProgramControl
             },
         )
 
-    existing = {str(item.control_id): item for item in baseline.controls.select_related("control")}
+    existing = {
+        str(item.control_id): item
+        for item in baseline.controls.select_related(
+            "baseline__program",
+            "control",
+            "owner",
+            "default_reviewer",
+            "default_reviewer__identity_metadata",
+        )
+    }
     retained: list[ProgramControl] = []
     for control_id, data in effective.items():
         item = existing.get(control_id)
@@ -375,6 +384,7 @@ def _snapshot_hash(items: list[ProgramControl]) -> str:
             "inherited": item.inherited,
             "mode": item.execution_mode,
             "owner": str(item.owner_id or ""),
+            **({"default_reviewer": str(item.default_reviewer_id)} if item.default_reviewer_id else {}),
             "rasci": sorted(
                 f"{assignment.responsibility}:{assignment.user_id}"
                 for assignment in item.responsibilities.all()
@@ -401,7 +411,9 @@ def _snapshot_hash(items: list[ProgramControl]) -> str:
 def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = True) -> list[dict]:
     baseline = BaselineRevision.objects.select_related("program", "parent_revision").get(pk=baseline.pk)
     items = list(
-        baseline.controls.select_related("control", "owner").prefetch_related(
+        baseline.controls.select_related(
+            "control", "owner", "default_reviewer", "default_reviewer__identity_metadata"
+        ).prefetch_related(
             "responsibilities__user",
             "services",
             "processes",
@@ -436,7 +448,23 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
         .exclude(classification=RequirementClass.MCR)
         .count()
     )
-    owner_issues = sum(not item.owner_id or not item.owner.is_active for item in items)
+    owner_issues = sum(
+        not item.owner_id
+        or not item.owner.is_active
+        or bool(
+            item.default_reviewer_id
+            and (
+                not item.default_reviewer.is_active
+                or bool(
+                    item.default_reviewer._state.fields_cache.get("identity_metadata")
+                    and item.default_reviewer._state.fields_cache["identity_metadata"].technical_account
+                )
+                or item.default_reviewer_id == item.owner_id
+                or not can_review_program(item.default_reviewer, baseline.program)
+            )
+        )
+        for item in items
+    )
     rasci_issues = 0
     for item in items:
         responsibilities = list(item.responsibilities.all())
@@ -661,6 +689,19 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
             raise ValidationError(
                 gettext("The controller {value0} is inactive.").format(value0=f"{item.control.code}")
             )
+        if item.default_reviewer_id:
+            if not item.default_reviewer.is_active:
+                raise ValidationError(
+                    f"{item.control.code}: {gettext('The default assurance reviewer must be active.')}"
+                )
+            if item.default_reviewer_id == item.owner_id:
+                raise ValidationError(
+                    f"{item.control.code}: {gettext('The reviewer cannot run a campaign control.')}"
+                )
+            if not can_review_program(item.default_reviewer, baseline.program):
+                raise ValidationError(
+                    f"{item.control.code}: {gettext('The reviewer shall have the role of Conformity Manager within the scope of the program.')}"
+                )
         responsibilities = list(item.responsibilities.all())
         responsible_ids = {
             assignment.user_id
@@ -966,13 +1007,17 @@ def create_next_baseline(
             copied.controls.set(mapped)
     rebuild_baseline_controls(baseline)
     if source:
-        old_config = {item.control.code: item for item in source.controls.select_related("control")}
+        old_config = {
+            item.control.code: item
+            for item in source.controls.select_related("control", "owner", "default_reviewer")
+        }
         for item in baseline.controls.select_related("control"):
             old = old_config.get(item.control.code)
             if not old:
                 continue
             item.execution_mode = old.execution_mode
             item.owner = old.owner
+            item.default_reviewer = old.default_reviewer
             item.target_maturity = old.target_maturity
             item.cadence = old.cadence
             item.next_due = old.next_due
@@ -981,15 +1026,24 @@ def create_next_baseline(
             try:
                 item.full_clean(exclude=["services", "processes", "contracts"])
             except ValidationError as exc:
-                if "owner" not in getattr(exc, "error_dict", {}):
+                errors = getattr(exc, "error_dict", {})
+                if not set(errors).issubset({"owner", "default_reviewer"}):
                     raise
-                item.owner = None
+                if "owner" in errors:
+                    item.owner = None
+                    warnings.append(
+                        gettext(
+                            "Responsible for {value0} was not copied; select an active person in the scope."
+                        ).format(value0=f"{item.control.code}")
+                    )
+                if "default_reviewer" in errors:
+                    item.default_reviewer = None
+                    warnings.append(
+                        gettext(
+                            "Default assurance reviewer for {value0} was not copied; select an active reviewer in the scope."
+                        ).format(value0=f"{item.control.code}")
+                    )
                 item.full_clean(exclude=["services", "processes", "contracts"])
-                warnings.append(
-                    gettext(
-                        "Responsible for {value0} was not copied; select an active person in the scope."
-                    ).format(value0=f"{item.control.code}")
-                )
             item.save()
             item.services.set(old.services.all())
             for field in ("products", "applications", "configuration_items"):

@@ -1507,3 +1507,62 @@ def test_daily_planning_job_settles_coverage_that_starts_after_the_approval(
     )
     # A record that no longer needs coverage is closed without telling anyone it was granted.
     assert list(granted.values_list("dedup_key", flat=True)) == [f"planning-coverage-granted:{waiting.pk}"]
+
+
+def test_continuity_plan_coverage_request_is_created_and_fulfilled_on_approval(
+    planning_case, client, user_factory
+):
+    from core.models import RoleAssignment
+    from tests.support.governance_oversight import reference
+
+    manager, approver, *_, need, revision, action = planning_case
+    continuity_role, _ = AccessRole.objects.get_or_create(
+        code="CONT_COVERAGE_REQ_TEST", name="Continuity coverage requester"
+    )
+    continuity_role.capabilities.set(
+        Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.CONTINUITY_MANAGE))
+    )
+    owner = user_factory(role=Role.VIEWER, unit=need.unit)
+    RoleAssignment.objects.create(user=owner, role=continuity_role, unit=need.unit)
+
+    service = m.Service.objects.create(
+        name="Continuity service",
+        service_type=m.ServiceType.BUSINESS,
+        description="Critical business service",
+        unit=need.unit,
+    )
+    plan = m.ContinuityPlan.objects.create(
+        code="PC-REQ-01",
+        title="Disaster recovery plan",
+        service=service,
+        unit=need.unit,
+        owner=owner,
+        strategy=reference(m.ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Site outage.",
+        recovery_procedure="Failover and restore.",
+        communication_plan="Notify stakeholders.",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+
+    client.force_login(owner)
+    response = client.post(
+        reverse("management:continuity-planning-request", args=[plan.pk]),
+        {"reason": "Cover continuity exercise in annual PDTIC"},
+    )
+    assert response.status_code == 302
+    coverage_request = m.PlanningCoverageRequest.objects.get(
+        continuity_plan=plan, requested_by=owner, fulfilled_at__isnull=True
+    )
+
+    m.PlanningManagementCommitment.objects.create(
+        plan_revision=revision,
+        action=action,
+        continuity_plan=plan,
+        scope="Annual continuity drill",
+        expected_result="Recovery objectives verified",
+        verification_method="Exercise report",
+        resources="Action budget",
+    )
+    approve(revision, manager, approver)
+    coverage_request.refresh_from_db()
+    assert coverage_request.fulfilled_at is not None

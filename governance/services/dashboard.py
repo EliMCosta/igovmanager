@@ -2247,7 +2247,7 @@ def _operation_overview(user, raw_unit):
     if availability.route_enabled("management:publication-list") and can_read_navigation(
         user, "publications"
     ):
-        publications = scoped_publications(user)
+        publications = scoped_publications(user, scope=collection_scope(selected))
         counts = dict(publications.order_by().values_list("display_state").annotate(total=Count("pk")))
         charts["publications"] = _status_donut(
             counts,

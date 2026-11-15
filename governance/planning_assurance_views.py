@@ -16,8 +16,9 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from core.forms import person_label
 from core.localization import format_money
-from core.models import OrganizationUnit
+from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import has_action_capability
 from governance import models as m
 from governance.forms import StyledModelForm
@@ -26,6 +27,7 @@ from governance.services import architecture as arch
 from governance.services import planning_access
 from governance.services import planning_assurance as service
 from governance.services.planning_workspace import cycle_url
+from work.models import TaskStatus
 
 
 def assessment_form(actor, *args, **kwargs):
@@ -107,18 +109,33 @@ def workspace(request, pk):
     revision = get_object_or_404(arch.related(request.user, m.ICTPlanRevision), pk=pk)
     arch.require_module("planning-cycles")
     assessments = service.visible_assessments(request.user).filter(plan_revision=revision)
-    rows = [
-        {
-            "item": item,
-            "dimensions": [
-                (service.DIMENSIONS[key], value)
-                for key, value in item.dimensions.items()
-                if key in service.DIMENSIONS
-            ],
-            "issues": service.assessment_issues(item, current=True),
-        }
-        for item in assessments
-    ]
+    editable = revision.state in {"DRAFT", "RETURNED"} and allowed(service.team, request.user, revision)
+    can_consolidate = allowed(service.team, request.user, revision, consolidate=True)
+    rows = []
+    has_consolidatable = False
+    for item in assessments:
+        raw_issues = service.assessment_issues(item, current=True)
+        real_issues = [issue for issue in raw_issues if issue != service.unconsolidated()]
+        can_consolidate_row = bool(
+            editable and can_consolidate and not real_issues and service.unconsolidated() in raw_issues
+        )
+        primary_consolidate = can_consolidate_row and not has_consolidatable
+        if primary_consolidate:
+            has_consolidatable = True
+        rows.append(
+            {
+                "item": item,
+                "dimensions": [
+                    (service.DIMENSIONS[key], value)
+                    for key, value in item.dimensions.items()
+                    if key in service.DIMENSIONS
+                ],
+                "issues": real_issues,
+                "can_consolidate_row": can_consolidate_row,
+                "primary_consolidate": primary_consolidate,
+                "consolidated": not raw_issues,
+            }
+        )
     from governance.services.planning_solutions import visible as visible_solutions
 
     missing_assessments = (
@@ -158,13 +175,15 @@ def workspace(request, pk):
                 revision.plan.cycle, "plan", revision=revision, section="approvals", filters=request.GET
             ),
             "rows": rows,
+            "has_consolidatable": has_consolidatable,
             "issues": service.plan_issues(revision),
-            "editable": revision.state in {"DRAFT", "RETURNED"}
-            and allowed(service.team, request.user, revision),
-            "can_consolidate": allowed(service.team, request.user, revision, consolidate=True),
+            "editable": editable,
+            "can_consolidate": can_consolidate,
             "can_configure_authority": allowed(
                 planning_access.ensure_cycle_manager, request.user, revision.plan.cycle
             ),
+            "navigation_cycle": revision.plan.cycle,
+            "navigation_plan": revision.plan,
             "scenarios": arch.visible(request.user, m.ArchitectureScenario).filter(plan_revision=revision),
             "actions": service.related(request.user, m.PlanningAction).filter(plan_revision=revision),
         },
@@ -173,13 +192,29 @@ def workspace(request, pk):
 
 @login_required
 def handover(request, pk):
-    action = get_object_or_404(service.related(request.user, m.PlanningAction), pk=pk)
+    action = get_object_or_404(
+        service.related(request.user, m.PlanningAction).select_related("plan_revision__plan__cycle__owner"),
+        pk=pk,
+    )
     existing = m.PlanningOperationalHandover.objects.filter(action=action).first()
     instance = (
-        get_object_or_404(service.related(request.user, m.PlanningOperationalHandover), pk=existing.pk)
+        get_object_or_404(
+            service.related(request.user, m.PlanningOperationalHandover).select_related(
+                "owner", "service", "task", "release_stage", "accepted_by"
+            ),
+            pk=existing.pk,
+        )
         if existing
         else m.PlanningOperationalHandover(action=action, owner=request.user)
     )
+    can_manage = allowed(planning_access.ensure_cycle_manager, request.user, action.plan_revision.plan.cycle)
+    can_save = bool(can_manage and action.plan_revision.state == "APPROVED" and not instance.accepted_at)
+    if instance._state.adding and request.method != "POST":
+        action_services = list(action.services.filter(pk__in=service.related(request.user, m.Service))[:2])
+        if len(action_services) == 1:
+            instance.service = action_services[0]
+            if action_services[0].owner_id and action_services[0].owner.is_active:
+                instance.owner = action_services[0].owner
     form_class = forms.modelform_factory(
         m.PlanningOperationalHandover,
         form=StyledModelForm,
@@ -196,23 +231,93 @@ def handover(request, pk):
         if hasattr(field, "queryset"):
             field.queryset = service.related(request.user, field.queryset.model)
     form.fields["action"].disabled = True
-    if instance.accepted_at:
+    if not can_save:
         for field in form.fields.values():
             field.disabled = True
-    if request.method == "POST" and form.is_valid():
-        try:
-            if request.POST.get("accept"):
-                if instance._state.adding:
-                    raise ValidationError(_("Save the handover before the operational owner accepts it."))
-                service.accept_handover(request.user, instance)
-                messages.success(request, _("Handover accepted."))
-            else:
-                service.save_handover(request.user, instance, form.cleaned_data)
-                messages.success(request, _("Handover saved."))
-        except ValidationError as exc:
-            form.add_error(None, exc)
+    handover_blockers = []
+    if not instance._state.adding and not instance.accepted_at:
+        if instance.task_id and instance.task.status != TaskStatus.DONE:
+            handover_blockers.append(_("Complete the linked task before accepting delivery."))
+        if instance.release_stage_id and instance.release_stage.state != "ACCEPTED":
+            handover_blockers.append(_("Accept the release before operational handover."))
+        if action.architecture_transitions.filter(realized_at__isnull=True).exists():
+            handover_blockers.append(_("Confirm the architecture transitions before operational handover."))
+    can_accept = False
+    if not instance._state.adding and not instance.accepted_at and instance.owner_id == request.user.pk:
+        if instance.service_id:
+            can_accept = has_action_capability(
+                request.user, CapabilityCode.SERVICES_MANAGE, "execute", unit_id=str(instance.service.unit_id)
+            )
         else:
-            return redirect("management:planning-handover", pk=action.pk)
+            can_accept = allowed(
+                planning_access.ensure_cycle_manager,
+                request.user,
+                action.plan_revision.plan.cycle,
+                action="execute",
+            )
+    if request.method == "POST":
+        if request.POST.get("accept"):
+            if instance._state.adding:
+                form.add_error(None, _("Save the handover before the operational owner accepts it."))
+            else:
+                try:
+                    service.accept_handover(request.user, instance)
+                except ValidationError as exc:
+                    form.add_error(None, exc)
+                else:
+                    messages.success(request, _("Handover accepted."))
+                    return redirect("management:planning-handover", pk=action.pk)
+        else:
+            if not can_save:
+                raise PermissionDenied
+            if form.is_valid():
+                try:
+                    service.save_handover(request.user, instance, form.cleaned_data)
+                except ValidationError as exc:
+                    form.add_error(None, exc)
+                else:
+                    messages.success(request, _("Handover saved."))
+                    return redirect("management:planning-handover", pk=action.pk)
+    workflow_steps = [
+        _("Prepare handover"),
+        _("Verify delivery prerequisites"),
+        _("Accept operational responsibility"),
+    ]
+    if instance.accepted_at:
+        next_action = {
+            "action": _("Operational responsibility accepted"),
+            "responsible": "",
+            "step": 4,
+        }
+    elif action.plan_revision.state != "APPROVED":
+        next_action = {
+            "action": _("Approve the plan revision before recording operational handover"),
+            "responsible": person_label(action.plan_revision.plan.cycle.owner),
+            "step": 1,
+            "can_act": False,
+        }
+    elif instance._state.adding:
+        next_action = {
+            "action": _("Record support, monitoring, recovery and acceptance evidence"),
+            "responsible": person_label(action.plan_revision.plan.cycle.owner),
+            "step": 1,
+            "can_act": can_save,
+        }
+    elif handover_blockers:
+        next_action = {
+            "action": _("Resolve delivery prerequisites before accepting handover"),
+            "responsible": person_label(instance.owner),
+            "step": 2,
+            "can_act": False,
+            "pending": handover_blockers,
+        }
+    else:
+        next_action = {
+            "action": _("Accept operational responsibility"),
+            "responsible": person_label(instance.owner),
+            "step": 3,
+            "can_act": can_accept,
+        }
     return render(
         request,
         "management/planning_handover.html",
@@ -220,8 +325,15 @@ def handover(request, pk):
             "form": form,
             "record": instance,
             "saved": not instance._state.adding,
+            "can_save": can_save,
+            "can_accept": can_accept,
+            "handover_blockers": handover_blockers,
+            "next_action": next_action,
+            "workflow_steps": workflow_steps,
             "title": _("Operational handover"),
             "action": action,
+            "navigation_cycle": action.plan_revision.plan.cycle,
+            "navigation_plan": action.plan_revision.plan,
             "back_url": cycle_url(
                 action.plan_revision.plan.cycle, "plan", revision=action.plan_revision, section="actions"
             )
@@ -361,6 +473,8 @@ def edit(request, revision_pk, pk=None):
             "cancel_url": reverse("management:planning-value-detail", args=["solutions", item.solution_id])
             if item.solution_id
             else reverse("management:planning-assurance", args=[revision.pk]),
+            "navigation_cycle": revision.plan.cycle,
+            "navigation_plan": revision.plan,
         },
     )
 
@@ -546,6 +660,8 @@ def authority(request, pk):
             "title": _("Plan approval authority"),
             "form": form,
             "cancel_url": return_url,
+            "navigation_cycle": plan.cycle,
+            "navigation_plan": plan,
         },
     )
 
@@ -587,5 +703,6 @@ def tactical(request, pk):
             "form": form,
             "title": _("New IT tactical plan"),
             "cancel_url": cycle_url(cycle, filters=request.GET),
+            "navigation_cycle": cycle,
         },
     )

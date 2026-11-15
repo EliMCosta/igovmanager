@@ -86,7 +86,9 @@ CONTINUITY_SORT_FIELDS = {"code": "code", "title": "title", "review": "next_revi
 @navigation_read_required("continuity")
 def continuity_list(request: HttpRequest) -> HttpResponse:
     queryset = _scoped(
-        ContinuityPlan.objects.select_related("unit", "service", "process", "owner", "strategy"),
+        ContinuityPlan.objects.select_related(
+            "unit", "service", "product", "application", "configuration_item", "process", "owner", "strategy"
+        ),
         request,
     )
     query = request.GET.get("q", "").strip()
@@ -101,6 +103,9 @@ def continuity_list(request: HttpRequest) -> HttpResponse:
             Q(code__icontains=query)
             | Q(title__icontains=query)
             | Q(service__name__icontains=query)
+            | Q(product__name__icontains=query)
+            | Q(application__name__icontains=query)
+            | Q(configuration_item__name__icontains=query)
             | Q(process__code__icontains=query)
             | Q(process__name__icontains=query)
             | Q(strategy__label__icontains=query)
@@ -148,7 +153,7 @@ def continuity_list(request: HttpRequest) -> HttpResponse:
                 gettext("Focus"),
                 focus,
                 [
-                    ("active", gettext("Watchers")),
+                    ("active", gettext("Active")),
                     ("attention", gettext("In attention")),
                     ("overdue", gettext("Review overdue")),
                 ],
@@ -210,7 +215,7 @@ def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
     _limit_linked_choices(form, request, *CONTINUITY_WRITE_ROLES)
     # The target sets the plan's unit, so offer only units where the action is allowed.
     writable = _action_capabilities(CONTINUITY_WRITE_ROLES, action)
-    for name in ("service", "process"):
+    for name in ("service", "process", "product", "application", "configuration_item"):
         if name in form.fields:
             form.fields[name].queryset = scope_queryset(
                 form.fields[name].queryset, request.user, roles=writable
@@ -267,6 +272,9 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
                 "unit",
                 "service",
                 "process",
+                "product",
+                "application",
+                "configuration_item",
                 "owner",
                 "strategy",
                 "reviewer",
@@ -323,21 +331,32 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     # Completing an exercise runs the planning gate: show it before one is planned.
     gate = planning_gate(plan, request.user) if plan.status != ContinuityPlanStatus.RETIRED else None
+    from governance.services.risk_planning import coverage_request_panel
+
     # Each exercise links the improvements its result opened (R4-XCUT-03).
-    improvements = _exercise_improvements(request.user, plan.exercises.all())
-    for exercise in plan.exercises.all():
+    exercises = list(plan.exercises.all())
+    improvements = _exercise_improvements(request.user, exercises)
+    for exercise in exercises:
         exercise.improvement_links = improvements.get(exercise.pk, [])
+    show_rto = plan.target.rto_hours is not None or any(ex.achieved_rto_hours is not None for ex in exercises)
+    show_rpo = plan.target.rpo_hours is not None or any(ex.achieved_rpo_hours is not None for ex in exercises)
     return render(
         request,
         "management/continuity_detail.html",
         {
             "plan": plan,
+            "show_rto": show_rto,
+            "show_rpo": show_rpo,
+            "exercise_colspan": 4 + int(show_rto) + int(show_rpo),
             # One note after the table explains the rows recorded before integrated planning.
-            "exercises_legacy": any(item.legacy_unplanned for item in plan.exercises.all()),
+            "exercises_legacy": any(item.legacy_unplanned for item in exercises),
             "workflow": workflow,
             "next_action": continuity_next_action(plan, workflow, can_operate=can_operate, gate=gate),
             "workflow_steps": REVIEW_STEPS,
             "planning_gate": gate,
+            "coverage_request": coverage_request_panel(
+                request.user, continuity_plan=plan, blocked=bool(gate)
+            ),
             "approval_changes": _changes_since_approval(plan),
             "planning_notice": pdca.CONTINUITY_CHANGED
             if plan.status != ContinuityPlanStatus.RETIRED and pdca.continuity_changed(plan)
