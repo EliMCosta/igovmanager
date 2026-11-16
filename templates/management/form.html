@@ -30,6 +30,7 @@
 
 {% if treatment_decision_required and risk_planning and not risk_planning.new and not risk_planning.closed %}<p class="ui-alert ui-alert-warning mb-4">{% translate "Changes to the treatment or its actions require an external decision on the updated treatment before execution. If it has already been sent, submit it again. Planning approval does not renew that decision." %}</p>{% endif %}
 {% include "management/_risk_planning.html" with risk_planning_form=True %}
+{% include "management/_risk_control_review.html" %}
 {% include "management/_planning_gate.html" %}
 {% if form_warning %}<div class="ui-alert ui-alert-warning mb-4" role="status" id="form-warning">{{ form_warning }}{% if form_warning_link %} {% module_link form_warning_link.url hide %}<a href="{% scope_link %}{{ form_warning_link.url }}{% endscope_link %}">{{ form_warning_link.label }}</a>{% endmodule_link %}{% endif %}</div>{% endif %}
 {% include "management/_decision_summary.html" %}

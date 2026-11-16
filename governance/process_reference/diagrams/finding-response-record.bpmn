@@ -4,9 +4,9 @@
     <bpmn:participant id="Pool" name="Register finding, owner and risk links" processRef="Process_finding-response-record" />
   </bpmn:collaboration>
   <bpmn:process id="Process_finding-response-record" isExecutable="false">
-    <bpmn:documentation>Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for findings coordination with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task.</bpmn:documentation>
+    <bpmn:documentation>Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for GRC support with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives GRC support a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Finding coordinator">
+      <bpmn:lane id="Lane_0" name="GRC support">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_origin</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_join_owned</bpmn:flowNodeRef>
@@ -34,7 +34,7 @@
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:serviceTask id="Activity_finding_response_record_raise" name="Raise the finding from the approved assessment">
-      <bpmn:documentation>When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one.</bpmn:documentation>
+      <bpmn:documentation>When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives GRC support a task to assign one.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -67,7 +67,7 @@
       <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="Activity_finding_response_record_1" name="Link the finding to central risks">
-      <bpmn:documentation>Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for findings coordination with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage.</bpmn:documentation>
+      <bpmn:documentation>Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for GRC support with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage.</bpmn:documentation>
       <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:userTask>

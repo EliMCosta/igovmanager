@@ -2375,6 +2375,7 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
             "enterprise_marked_at",
             "enterprise_marked_by",
             "risk_factors",
+            "potential_consequences",
             "observations",
             "external_decision_required",
             "requested_resources",

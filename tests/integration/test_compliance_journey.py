@@ -157,6 +157,9 @@ def test_verification_work_is_idempotent_and_closes_only_after_retest(catalog_fa
     )
     finding.risks.add(create_risk(unit, manager))
     FindingDisposition.objects.create(finding=finding, decision="KEEP", rationale="Retest existing control")
+    from core.models import Role
+
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
     reconcile_verification_tasks()
     reconcile_verification_tasks()
     tasks = Task.objects.filter(source_object_id=str(finding.pk), source_key__endswith=":verify-correction")
@@ -168,7 +171,9 @@ def test_verification_work_is_idempotent_and_closes_only_after_retest(catalog_fa
     notices = Notification.objects.filter(
         dedup_key__startswith=f"compliance-verification-work:{tasks.get().pk}:"
     )
-    assert notices.filter(recipient=manager).count() == 1
+    # The finding owner answers for the correction; only an independent reviewer is asked to confirm it.
+    assert notices.filter(recipient=reviewer).count() == 1
+    assert not notices.filter(recipient=manager).exists()
     assert notices.count() == notices.values("recipient_id").distinct().count()
     second = _later_assessment(manager, first, "CONFORMS", finding=finding)
     from compliance.models import ControlAssessment
@@ -194,7 +199,7 @@ def test_verification_work_is_idempotent_and_closes_only_after_retest(catalog_fa
     reconcile_verification_tasks()
     assert tasks.get().status == "TODO"
     assert finding_followup(finding)["verification_work"] == "idle"
-    assert finding_guidance(finding, manager)["can_act"]
+    assert finding_guidance(finding, reviewer)["can_act"]
     finding.related_controls.remove(other)
     ControlAssessment.objects.filter(pk=second.pk).update(state="APPROVED", approved_at=timezone.now())
 

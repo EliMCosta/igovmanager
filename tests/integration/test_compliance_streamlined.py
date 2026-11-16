@@ -341,7 +341,7 @@ def test_owner_can_create_and_complete_action_with_evidence(client, execution, u
     }
     response = client.post(url, data)
     assert response.status_code == 302
-    assert "Action completed; awaiting verification by a new assessment." in [
+    assert "Action completed; awaiting independent confirmation of its evidence." in [
         str(m) for m in get_messages(response.wsgi_request)
     ]
     action.refresh_from_db()

@@ -51,7 +51,7 @@ def test_catalog_search_ratings_and_persisted_risk_references(
             "heading": gettext("SCF catalogs"),
             "apply": gettext("Apply filters"),
             "save": gettext("Save"),
-            "references": gettext("SCF references"),
+            "references": gettext("SCF catalog references"),
         }
     before = risk.assessments.count()
     result = subprocess.run(

@@ -288,7 +288,6 @@ def test_verified_external_finding_keeps_its_unsent_reply_open(client, catalog_f
     _later_assessment(manager, first, "CONFORMS", finding=finding)
     client.force_login(manager)
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
-    assert page.context["can_reassess"]
     reassess = client.get(reverse("compliance:finding-reassess", args=[finding.pk]))
     assert reassess.status_code == 200
     assert reassess.context["finding"].pk == finding.pk
@@ -413,7 +412,7 @@ def test_verified_finding_still_lists_the_dispatch_and_hides_the_frozen_triage_t
     client.force_login(manager)
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
     assert page.context["next_action"]["action_url"].endswith("#finding-risks")
-    assert "Link with pending risk" in page.text
+    assert "Create or select a risk to proceed." in page.text
     client.force_login(user_factory(role="COMPLIANCE_MANAGER"))
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
     assert "#finding-response" in page.text
@@ -447,7 +446,7 @@ def test_external_finding_without_controls_asks_to_link_them_and_hides_assessmen
     page = client.get(url)
     assert (
         page.context["next_action"]["action"]
-        == "Link the controls this finding concerns so later assessments can verify it."
+        == "Link the controls concerned so the correction can be confirmed."
     )
     assert "#finding-link-controls" in page.text and 'id="finding-link-controls"' in page.text
     assert "Analyze control adjustment" not in page.text
@@ -456,12 +455,15 @@ def test_external_finding_without_controls_asks_to_link_them_and_hides_assessmen
     finding.related_controls.add(first.program_control.control)
     page = client.get(url)
     assert "Analyze control adjustment" not in page.text
-    assert page.context["next_action"]["action"] == "Verify the remediation in a new control assessment"
+    assert page.context["next_action"]["action"] == "Review the correction evidence and confirm or return it"
+    # The manager owns the completed action, so only someone independent may confirm it.
+    assert not page.context["next_action"]["action_url"]
+    client.force_login(user_factory(role="COMPLIANCE_MANAGER"))
+    page = client.get(url)
     assert page.context["next_action"]["action_url"] == reverse(
-        "compliance:finding-reassess", args=[finding.pk]
+        "compliance:finding-confirm", args=[finding.pk]
     )
-    reassessment = client.get(page.context["next_action"]["action_url"])
-    assert reassessment.status_code == 200
+    assert client.get(page.context["next_action"]["action_url"]).status_code == 200
     client.force_login(user_factory(role="AUDITOR"))
     assert not client.get(url).context["next_action"]["action_url"]
 

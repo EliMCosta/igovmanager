@@ -2705,7 +2705,7 @@ class ComplianceFinding(TimeStampedUUIDModel):
 
     @property
     def risk_link_label(self) -> str:
-        return gettext("Linked risks") if self.risks.exists() else gettext("Liaison with pending risk")
+        return gettext("Related institutional risks") if self.risks.exists() else gettext("Liaison with pending risk")
 
     @property
     def overdue(self) -> bool:
@@ -2832,6 +2832,30 @@ class FindingAction(TimeStampedUUIDModel):
         if self.status in CLOSED_ACTION_STATUSES:
             raise ValidationError(gettext("Actions completed cannot be deleted."))
         return super().delete(*args, **kwargs)
+
+
+class FindingConfirmation(TimeStampedUUIDModel):
+    """Independent decision on correction evidence, without another assessment."""
+
+    finding = models.ForeignKey(ComplianceFinding, on_delete=models.PROTECT, related_name="confirmations")
+    reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    result = models.CharField(max_length=16, choices=TestResult.choices)
+    notes = models.TextField()
+    controls = models.ManyToManyField(SCFControl, related_name="finding_confirmations")
+    evidence = models.ManyToManyField(EvidenceArtifact, related_name="correction_confirmations")
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    @program_write("self")
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError(gettext("Correction confirmation decisions are immutable."))
+        return super().save(*args, **kwargs)
+
+    @program_write("self")
+    def delete(self, *args, **kwargs):
+        raise ValidationError(gettext("Correction confirmation decisions are immutable."))
 
 
 class FindingRetest(TimeStampedUUIDModel):

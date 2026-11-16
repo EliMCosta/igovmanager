@@ -30,6 +30,7 @@ from governance.models import (
     RiskTreatmentAction,
     RiskTreatmentReferral,
 )
+from governance.models.risk import late_treatment_action_exists, treatment_overdue_q
 from governance.services.files import inspect_safe_pdf
 
 
@@ -64,6 +65,8 @@ def filter_risks(queryset, params, user):
     from governance.models import RiskPolicy, RiskStatus
 
     params = query_params(params)
+    # GovernanceRisk.treatment_overdue reads this instead of querying once per listed risk.
+    queryset = queryset.annotate(late_treatment_action=late_treatment_action_exists())
 
     def clean(name, allowed):
         values = filter_values(params, name, allowed=allowed)
@@ -126,7 +129,7 @@ def filter_risks(queryset, params, user):
         elif focus == "overdue":
             queryset = queryset.filter(next_review__lt=timezone.localdate())
         elif focus == "treatment_overdue":
-            queryset = queryset.filter(status=RiskStatus.TREATING, due_date__lt=timezone.localdate())
+            queryset = queryset.filter(treatment_overdue_q())
         elif focus == "acceptance_pending":
             from governance.services.risks import acceptances_awaiting_approval
 
@@ -404,9 +407,19 @@ def treatment_payload(risk):
 
 
 def treatment_hash(risk):
-    return hashlib.sha256(
-        json.dumps(treatment_payload(risk), sort_keys=True, default=str).encode()
-    ).hexdigest()
+    return treatment_payload_hash(treatment_payload(risk))
+
+
+def treatment_payload_hash(payload):
+    """The external decision authorizes which finding actions make up the treatment.
+
+    Their title, owner and deadline follow the finding's own workflow (edits, reassignment,
+    deadline extensions) and stay in the sent snapshot, but do not reopen the decision.
+    """
+    payload = dict(payload)
+    if payload.get("shared_actions"):
+        payload["shared_actions"] = sorted(str(row["finding_action_id"]) for row in payload["shared_actions"])
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
 
 
 def requires_external_decision(risk):
@@ -660,6 +673,108 @@ def add_treatment_task(risk, actor, *, title, description, assignee, due_date):
         about=item,
     )
     return item.task
+
+
+@transaction.atomic
+def sync_finding_treatments(finding, actor, *, risks=None, actions=None):
+    """Derive shared treatment links after an authorized finding mutation.
+
+    Never duplicate execution, reopen closed risks, or silently re-add a deliberately
+    removed association. Existing completed actions also remain useful evidence.
+    """
+    from compliance.models import ComplianceFinding
+    from work.project_services import lock_graph
+
+    lock_graph()
+    finding = (
+        ComplianceFinding.objects.select_for_update(of=("self",)).select_related("program").get(pk=finding.pk)
+    )
+    if finding.program.status == "ARCHIVED":
+        return 0
+    risk_ids = [r.pk for r in risks] if risks is not None else finding.risks.values_list("pk", flat=True)
+    targets = finding.risks.filter(pk__in=risk_ids).exclude(status="CLOSED").order_by("pk")
+    actions = actions if actions is not None else finding.actions.exclude(status="CANCELLED")
+    count = 0
+    for risk in GovernanceRisk.objects.select_for_update().filter(pk__in=targets.values("pk")).order_by("pk"):
+        for action in actions:
+            if action.finding_id != finding.pk or action.status == "CANCELLED":
+                continue
+            # Preserve the risk owner's explicit, justified exclusion during reconciliation.
+            from core.models import AuditEvent
+
+            if AuditEvent.objects.filter(
+                action="WORKFLOW_TREATMENT_FINDING_ACTION_UNLINKED",
+                object_id=str(risk.pk),
+                metadata__action=str(action.pk),
+            ).exists():
+                continue
+            link, created = RiskTreatmentAction.objects.get_or_create(
+                risk=risk,
+                finding_action=action,
+                defaults={"created_by": actor},
+            )
+            if created:
+                record_transition(
+                    risk,
+                    actor,
+                    "TREATMENT_FINDING_ACTION_LINKED",
+                    metadata={
+                        "action": str(action.pk),
+                        "finding": str(finding.pk),
+                        "automatic": True,
+                    },
+                )
+                # The treatment's composition changed: its owner reviews it (and any external decision).
+                notify(
+                    risk.owner,
+                    key=f"governance:risk:{risk.pk}:shared-action:{link.pk}:linked",
+                    title=format_lazy(
+                        gettext_lazy("Corrective action added to the treatment of {value0}"),
+                        value0=risk.code,
+                    ),
+                    message=action.title,
+                    link=reverse("management:risk-treatment", args=[risk.pk]),
+                    actor=actor,
+                    about=link,
+                )
+                count += 1
+    return count
+
+
+def detach_finding_risks(finding, actor, risk_ids):
+    """Undo what linking derived: the shared actions and the origin of risks removed from the finding.
+
+    A closed risk keeps its treatment history, so it cannot lose actions this way.
+    """
+    risks = list(GovernanceRisk.objects.select_for_update().filter(pk__in=risk_ids).order_by("pk"))
+    links = RiskTreatmentAction.objects.filter(risk__in=risks, finding_action__finding=finding)
+    if links.filter(risk__status="CLOSED").exists():
+        raise ValidationError(
+            gettext("A closed risk keeps the corrective actions of this finding in its treatment history.")
+        )
+    for risk in risks:
+        removed = [str(pk) for pk in links.filter(risk=risk).values_list("finding_action_id", flat=True)]
+        if removed:
+            links.filter(risk=risk).delete()
+            # Not the owner's deliberate exclusion: linking the risk again shares the actions again.
+            record_transition(
+                risk,
+                actor,
+                "TREATMENT_FINDING_RISK_UNLINKED",
+                metadata={"finding": str(finding.pk), "actions": removed},
+            )
+            notify(
+                risk.owner,
+                key=f"governance:risk:{risk.pk}:finding-unlinked:{finding.pk}:{timezone.now().isoformat()}",
+                title=format_lazy(gettext_lazy("Finding no longer linked to {value0}"), value0=risk.code),
+                message=gettext_lazy(
+                    "Its corrective actions left the treatment. Review the treatment and the residual risk."
+                ),
+                link=reverse("management:risk-treatment", args=[risk.pk]),
+                actor=actor,
+                about=risk,
+            )
+    RiskInstitutionalOrigin.objects.filter(finding=finding, risk__in=risks).delete()
 
 
 def shareable_finding_actions(risk, actor):

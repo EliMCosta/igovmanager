@@ -1,0 +1,14 @@
+{% load i18n igovmanager %}
+{% if risk_review.rows %}
+<section class="panel mb-4" id="risk-control-review" aria-labelledby="risk-control-review-title">
+  <h2 id="risk-control-review-title">{% translate "Reassessment integrated with controls" %}</h2>
+  <p>{% translate "Use the approved results and their existing evidence to maintain or update probability, consequences and treatment. No new campaign or control test is required." %}</p>
+  {% if risk_review.pending %}<p class="ui-alert ui-alert-warning">{% translate "Control results are available for the next risk reassessment." %}</p>{% endif %}
+  <ul>{% for row in risk_review.rows %}<li>
+    <strong>{{ row.control.control.code }}</strong> · {{ row.assessment.get_result_display }} · {{ row.assessment.approved_at|date:"SHORT_DATE_FORMAT" }}
+    {% if row.suspended %}<span class="ui-badge ui-tone-warning">{% translate "Effective result suspended by exception" %}</span>{% endif %}
+    {% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' row.assessment.pk %}{% endscope_link %}">{% translate "View assessment and existing evidence" %}</a>{% endmodule_link %}
+  </li>{% endfor %}</ul>
+  {% if risk and can_manage_risk and request.user.pk == risk.owner_id %}<a class="ui-button" href="{% scope_link %}{% url 'management:risk-edit' risk.pk %}{% endscope_link %}">{% translate "Reassess using these results" %}</a>{% endif %}
+</section>
+{% endif %}

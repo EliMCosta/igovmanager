@@ -146,22 +146,27 @@ def sync_risk_triage_task(finding, actor):
         upsert_source_task(spec)
 
 
+@transaction.atomic
 def link_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFinding:
     """Link already authorized risks: record the change, institutionalize them and tell new owners."""
+    from work.project_services import lock_graph
+
+    lock_graph()
+    finding = (
+        ComplianceFinding.objects.select_for_update(of=("self",)).select_related("program").get(pk=finding.pk)
+    )
     risks = list(risks)
     risk_ids = {risk.pk for risk in risks}
     previous_ids = set(finding.risks.values_list("pk", flat=True))
-    if (
-        previous_ids - risk_ids
-        and finding.actions.filter(risk_treatment_links__risk_id__in=previous_ids - risk_ids).exists()
-    ):
-        raise ValidationError(
-            gettext("This finding still has an action linked to one of the risks being removed.")
-        )
+    from governance.services.institutional_risks import detach_finding_risks, sync_finding_treatments
+
+    if previous_ids - risk_ids:
+        detach_finding_risks(finding, actor, previous_ids - risk_ids)
     finding.risks.set(risks)
     finding.risk_disposition = RiskDisposition.LINKED
     finding.save(update_fields=["risk_disposition", "updated_at"])
     sync_risk_triage_task(finding, actor)
+    sync_finding_treatments(finding, actor)
     if previous_ids != risk_ids:
         AuditEvent.append(
             action="COMPLIANCE_FINDING_RISKS_LINKED",
@@ -345,6 +350,9 @@ def create_finding_action(
     )
     action.full_clean()
     action.save()
+    from governance.services.institutional_risks import sync_finding_treatments
+
+    sync_finding_treatments(finding, actor, actions=[action])
     notify(
         recipient=action.owner,
         key=f"compliance-finding-action-assigned:{action.pk}:{action.owner_id}",
@@ -567,6 +575,9 @@ def transition_finding_action(
     record_transition(action, actor, f"ACTION_{target}", metadata={"notes": action.completion_notes})
     if target == FindingActionStatus.COMPLETED:
         announce_shared_action_outcome(action, actor)
+        from compliance.services.followup import reconcile_verification_tasks
+
+        reconcile_verification_tasks()
     return action
 
 
@@ -978,7 +989,7 @@ def finding_control_codes(finding) -> set[str]:
 
 
 def finding_verifications(findings) -> dict:
-    """Show the approved, evidenced retest of this finding for each related control."""
+    """Show independent confirmations and historical approved retests for related controls."""
     from compliance.services.finding_retests import approved_finding_retests
 
     findings = list(findings)
@@ -995,6 +1006,17 @@ def finding_verifications(findings) -> dict:
         latest_by_target.setdefault(
             (retest.finding_id, retest.assessment.program_control.control.code), retest
         )
+    from compliance.services.confirmation import current_confirmations
+
+    confirmations = {}
+    for decision in (
+        current_confirmations()
+        .filter(finding_id__in=controls)
+        .select_related("reviewer")
+        .prefetch_related("controls", "evidence")
+    ):
+        for control in decision.controls.all():
+            confirmations.setdefault((decision.finding_id, control.code), decision)
     result = {}
     for finding in findings:
         actions = [
@@ -1028,11 +1050,40 @@ def finding_verifications(findings) -> dict:
             state = AWAITING_VERIFICATION
         else:
             state = None
+        decisions, outcomes = {}, []
+        for code in sorted(controls[finding.pk]):
+            retest = latest_by_target.get((finding.pk, code))
+            decision = confirmations.get((finding.pk, code))
+            if decision and (not retest or decision.created_at >= retest.assessment.approved_at):
+                decisions[decision.pk] = decision
+                outcomes.append(decision.result)
+            elif retest:
+                # Same classification as with_followup's effective_result.
+                if retest.result == "PASS" and retest.assessment.result == ConformityResult.CONFORMS:
+                    outcomes.append("PASS")
+                elif retest.result == "FAIL" or retest.assessment.result in {
+                    ConformityResult.PARTIAL,
+                    ConformityResult.NONCONFORMING,
+                }:
+                    outcomes.append("FAIL")
+                else:
+                    outcomes.append(None)
+            else:
+                outcomes.append(None)
+        if decisions:
+            state = (
+                VERIFIED
+                if outcomes and all(value == "PASS" for value in outcomes)
+                else NOT_VERIFIED
+                if "FAIL" in outcomes
+                else AWAITING_VERIFICATION
+            )
         # The counts displayed in the finding list, excluding cancelled actions.
         result[finding.pk] = {
             "state": state,
             "assessments": [item.assessment for item in latest],
             "retests": latest,
+            "confirmations": list(decisions.values()),
             "actions_done": done,
             "actions_total": len(actions),
         }
@@ -1159,7 +1210,7 @@ def finding_next_action(
         triage_due = finding.assessment.risk_triage_due_date if finding.assessment_id else None
         return {
             "action": gettext("Link the exposed risks in the central risk register"),
-            "responsible": gettext("Findings coordination") if triage_due else owner,
+            "responsible": gettext("GRC support") if triage_due else owner,
             "deadline": triage_due or finding.remediation_due_date,
             "step": 2,
             "pending": waiting,
@@ -1219,7 +1270,7 @@ def finding_next_action(
     if not finding_control_ids(finding):
         # Without a control no later assessment can verify the correction.
         return {
-            "action": gettext("Link the controls this finding concerns so later assessments can verify it."),
+            "action": gettext("Link the controls concerned so the correction can be confirmed."),
             "responsible": owner,
             "step": 4,
             "pending": [Issue(gettext("Link controls"), url=page + "#finding-link-controls")] + waiting,
@@ -1232,6 +1283,13 @@ def finding_next_action(
             "action_url": page + "#finding-response",
             "pending": waiting,
         }
+    if verification and verification.get("confirmations") and verification["state"] == NOT_VERIFIED:
+        return {
+            "action": gettext("Address the reviewer's observations and record the corrective action"),
+            "responsible": owner,
+            "step": 3,
+            "pending": waiting,
+        }
     if followup["verification_work"] == "in_progress":
         return {
             "action": gettext("Awaiting reassessment execution and independent review"),
@@ -1240,8 +1298,8 @@ def finding_next_action(
             "pending": waiting,
         }
     return {
-        "action": gettext("Verify the remediation in a new control assessment"),
-        "responsible": gettext("Program managers"),
+        "action": gettext("Review the correction evidence and confirm or return it"),
+        "responsible": gettext("Independent reviewer"),
         "step": 4,
         "pending": waiting,
     }

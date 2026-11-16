@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const { chromium, expect } = require('@playwright/test');
-const { dateTimeInForm, reveal } = require('./helpers');
+const { reveal } = require('./helpers');
 
 (async () => {
   const setup = JSON.parse(fs.readFileSync('/fixtures/setup.json', 'utf8'));
@@ -55,21 +55,15 @@ const { dateTimeInForm, reveal } = require('./helpers');
     if (name === 'evidence-file') await scope.locator('[name="evidence-source"][value="file"]').check();
     await scope.locator(`[name="${name}"]`).setInputFiles({ name: 'training-evidence.txt', mimeType: 'text/plain', buffer: Buffer.from(text) });
   }
-  async function evaluate(passed, correctionAt) {
+  async function evaluate() {
     await link('Perform assessment').click();
-    await fields({ result: passed ? 'CONFORMS' : 'PARTIAL', actual_maturity: passed ? '3' : '2',
-      justification: passed ? 'New sample: ten authorized accounts, no excess permissions.' : 'Two of the ten sampled accounts have excess permissions.',
-      'tests-0-result': passed ? 'PASS' : 'FAIL', 'tests-0-notes': passed ? '10/10 accounts authorized.' : '8/10 accounts authorized; two require correction.' });
-    if (!passed) await fields({ risks: setup.risk });
-    if (passed) await fields({
-      'retest-corrected_at': dateTimeInForm(correctionAt, setup.timeZone),
-      'retest-tested_at': dateTimeInForm(Date.now(), setup.timeZone),
-      'retest-result': 'PASS',
-      'retest-notes': 'Retested the two accounts named in the finding and checked eight more against the authorization register. All ten match the approved permissions.',
-    });
+    await fields({ result: 'PARTIAL', actual_maturity: '2',
+      justification: 'Two of the ten sampled accounts have excess permissions.',
+      'tests-0-result': 'FAIL', 'tests-0-notes': '8/10 accounts authorized; two require correction.' });
+    await fields({ risks: setup.risk });
     await page.getByText('Add evidence', { exact: true }).click();
-    await fields({ 'evidence-title': passed ? 'New sample after correction' : 'Initial access sample' });
-    await file('evidence-file', passed ? 'FICTITIOUS DATA: ten accounts authorized after the correction.' : 'FICTITIOUS DATA: two accounts with excess permissions.');
+    await fields({ 'evidence-title': 'Initial access sample' });
+    await file('evidence-file', 'FICTITIOUS DATA: two accounts with excess permissions.');
   }
   try {
     if (phase === 'internal') {
@@ -80,11 +74,12 @@ const { dateTimeInForm, reveal } = require('./helpers');
       await shot('Create the campaign and check the assignees', 'In Compliance → Programs, open the program and start a campaign. For a single control, use “Evaluate this control” in the list of effective controls. Check the selected control, the initial owner / executor, the dates and Carla as reviewer. Click Create Campaign. The campaign generates the assessments with the corresponding assignments.');
       await submit('Create campaign');
       await expect(page).toHaveURL(/\/campaigns\/[\w-]+\/(\?.*)?$/);
+      const campaignURL = page.url();
       await page.locator('tbody a').filter({ hasText: 'DEMO-ACESSO' }).click();
       const assessmentURL = page.url();
       await as('diego');
       await page.reload();
-      await evaluate(false);
+      await evaluate();
       await shot('Assess, attach evidence and submit on the same screen', 'As Diego, open Perform assessment. Record the overall conclusion, maturity, justification and Pass or Fail for each test. Choose Partially compliant and Fail and select DEMO-RISCO-01 in Linked risks. If the right risk is unclear, use Request risk triage and give the findings coordinators a reason and deadline. Open Add evidence, enter a title and file, then click Save and submit.');
       await Promise.all([page.waitForNavigation(), button('Save and submit').click()]);
       await expect(page).toHaveURL(assessmentURL);
@@ -114,34 +109,22 @@ const { dateTimeInForm, reveal } = require('./helpers');
       const completion = page.locator('form[action*="/move/COMPLETED/"]');
       await fields({ title: 'Proof of remediation', completion_notes: 'Excess permissions removed from both accounts.' }, completion);
       await file('file', 'FICTITIOUS DATA: permissions corrected on two accounts.', completion);
-      await shot('Prove and complete the action in one operation', 'Carry out the correction outside the system. In the action form, enter the evidence title, attach the proof and describe the completion. Click Conclude action. Initiate action is optional. The original observation remains in the finding; effectiveness will be examined in the reassessment.');
+      await shot('Prove and complete the action in one operation', 'Carry out the correction outside the system. In the action form, enter the evidence title, attach the proof and describe the completion. Click Conclude action. Initiate action is optional. The original observation remains in the finding; an independent reviewer will examine the proof.');
       await completion.getByRole('button', { name: 'Conclude action', exact: true }).click();
       await expect(page.locator('form[action*="/move/COMPLETED/"]')).toHaveCount(0);
-      const correctionAt = Date.now();
-      await as('bruno');
-      await page.reload();
-      await link('Reevaluate this control').click();
-      await expect(page.locator('[data-control-picker]')).toContainText('DEMO-ACESSO');
-      await fields({ due_date: setup.due });
-      await shot('Open the reassessment from the finding itself', 'Bruno uses Reevaluate this control. The system prepares another campaign with the corresponding control in the current baseline, name, start date and an eligible reviewer. Check the data, set the deadline and click Create Campaign. Previous results and evidence are not copied.');
-      await submit('Create campaign');
-      await expect(page).toHaveURL(/\/campaigns\/[\w-]+\/(\?.*)?$/);
-      const campaignURL = page.url();
-      await page.locator('tbody a').filter({ hasText: 'DEMO-ACESSO' }).click();
-      await as('diego');
-      await page.reload();
-      await evaluate(true, correctionAt);
-      await shot('Retest the specific deficiency after correcting it', 'Diego rechecks the two accounts named in the finding and eight other accounts. He records the correction and retest timestamps, procedure, sample and result, and attaches the new evidence of the retest. All ten accounts match the authorized permissions. Choose Compliant, set maturity to 3 and click Save and submit.');
-      await Promise.all([page.waitForNavigation(), button('Save and submit').click()]);
+      await expect(page.getByRole('link', { name: 'Confirm correction', exact: true })).toHaveCount(0);
       await as('carla');
-      await page.reload();
-      await shot('Independently review the targeted retest', 'Carla checks the result and dated evidence against the deficiency in the finding. When the evidence supports the result, click Validate assessment. The original partial assessment and the proof of the correction remain available.');
-      await Promise.all([page.waitForNavigation(), button('Validate assessment').click()]);
-      await expect(link('Perform assessment')).toHaveCount(0);
       await page.goto(findingURL);
+      await link('Confirm correction').click();
+      await expect(page.locator('main')).toContainText('Excess permissions removed from both accounts.');
+      await fields({ result: 'PASS', notes: 'The proof shows both accounts without the excess permissions named in the finding.' });
+      await shot('Confirm the correction independently', 'Carla did not take part in the correction, so she can confirm it. In the finding, click Confirm correction, check each completed action and its proof, choose Confirm correction or Return for correction and explain what the evidence shows. Click Record decision. No new campaign or assessment is needed; Diego, who executed the action, cannot confirm it.');
+      await submit('Record decision');
       await expect(page.locator('#finding-followup-title').locator('..')).toContainText('Correction verified');
+      await expect(page.locator('[aria-labelledby="finding-verification"]')).toContainText('without the excess permissions');
+      await shot('Check the confirmed correction', 'The finding shows Correction verified with the reviewer, date and conclusion. The original Partially compliant assessment is preserved. If the correction is returned, Diego receives the explanation, records a new corrective action and the confirmation starts again.');
       await as('bruno');
-      await moveRisk('MONITORING', 'Both affected accounts passed the retest. Keep reviewing changes to access permissions.', {
+      await moveRisk('MONITORING', 'The independent review confirmed the correction of both accounts. Keep reviewing changes to access permissions.', {
         residual_probability: '2', residual_impact: '3', next_review: setup.due,
       });
       await expect(page.locator('.content-heading')).toContainText('In monitoring');
@@ -151,7 +134,7 @@ const { dateTimeInForm, reveal } = require('./helpers');
       await page.getByText('Campaign administration', {exact: true}).click();
       await link('Export results').click();
       await fields({ format: 'BOTH' });
-      await shot('Request PDF and CSV together from the campaign shortcut', 'In the reassessment campaign, open Campaign administration and use Export results. The campaign is already selected and identified by name. Choose PDF and CSV and click Generate report. The application queues both files and opens the list, which refreshes automatically during generation. The general path remains Compliance → Reports.');
+      await shot('Request PDF and CSV together from the campaign shortcut', 'In the assessment campaign, open Campaign administration and use Export results. The campaign is already selected and identified by name. Choose PDF and CSV and click Generate report. The application queues both files and opens the list, which refreshes automatically during generation. The general path remains Compliance → Reports.');
       await submit('Generate report');
       await expect(page.locator('#report-results tbody tr')).toHaveCount(2);
       fs.writeFileSync(`${out}/state.json`, JSON.stringify({ findingURL }));
@@ -165,10 +148,10 @@ const { dateTimeInForm, reveal } = require('./helpers');
         expect(response.status()).toBe(200);
         expect((await response.body()).length).toBeGreaterThan(100);
       }
-      await shot('Download the files and view the records as auditor', 'When each file is ready, click Download. Both reports from this reassessment are embedded at the end of the guide. As Hugo, view assessments, findings and evidence with read permissions; the auditor profile receives no execution, forwarding or approval actions.');
+      await shot('Download the files and view the records as auditor', 'When each file is ready, click Download. Both reports from this campaign are embedded at the end of the guide. As Hugo, view assessments, findings and evidence with read permissions; the auditor profile receives no execution, forwarding or approval actions.');
       await as('hugo');
       await page.goto(JSON.parse(fs.readFileSync(`${out}/state.json`, 'utf8')).findingURL);
-      await expect(link('Reevaluate this control')).toHaveCount(0);
+      await expect(link('Confirm correction')).toHaveCount(0);
       await expect(link('People responsible and deadlines')).toHaveCount(0);
       await expect(button('Conclude action')).toHaveCount(0);
       await as('carla');
@@ -218,8 +201,9 @@ const { dateTimeInForm, reveal } = require('./helpers');
       await shot('Record the external finding and its owners individually', 'Use Register finding in the report. Preserve the audit observation and recommendation and enter severity, owner and the response and action deadlines. Click Save. Risk links for this external finding must be handled on the record itself; they are not inherited from the internal assessment in the previous example.');
       await submit('Save');
       const externalFindingURL = page.url();
+      await page.locator('#finding-link-risks > summary').click();
       await fields({ risks: setup.risk });
-      await submit('Save related risks');
+      await submit('Save related institutional risks');
       await as('diego');
       await page.goto(externalFindingURL);
       await button('More actions').click();
@@ -260,8 +244,8 @@ const { dateTimeInForm, reveal } = require('./helpers');
       const requests = [];
       page.on('request', request => { if (/^https?:/.test(request.url())) requests.push(request.url()); });
       await page.goto('file:///screenshots/index.html');
-      await expect(page.locator('article.step')).toHaveCount(25);
-      await expect(page.locator('img')).toHaveCount(25);
+      await expect(page.locator('article.step')).toHaveCount(24);
+      await expect(page.locator('img')).toHaveCount(24);
       await page.locator('#expand').click();
       await page.locator('img').evaluateAll(images => Promise.all(images.map(image => { image.loading = 'eager'; return image.decode(); })));
       expect(await page.locator('img').evaluateAll(images => images.every(image => image.naturalWidth > 0))).toBeTruthy();

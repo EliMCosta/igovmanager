@@ -12,7 +12,7 @@
   <details class="text-sm mt-3"><summary>{% translate "How it works" %}</summary>
     <p class="mt-2{% if not finding.assessment %} mb-0{% endif %}">{% translate "Completing actions does not verify correction. Verification does not waive risk linkage or an external response." %}</p>
     {% if finding.assessment %}<p>{% translate "The finding records what an assessment found and stays linked to its source. It has no completion, closing or reopening stages." %}</p>
-    <p class="mb-0">{% translate "A new assessment of the control, in another cycle or campaign, shows the later situation and keeps the previous result." %}</p>{% endif %}
+    <p class="mb-0">{% translate "Independent confirmation uses the corrective action evidence and preserves the original assessment result." %}</p>{% endif %}
   </details>
 </section>
 {% if can_analyze_adjustment %}

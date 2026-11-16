@@ -82,6 +82,8 @@ def test_simplified_workflow_in_browser(request, tmp_path, settings):
         "timeZone": timezone.get_current_timezone_name(),
         "controlCode": assessment.program_control.control.code,
         "dueDate": (timezone.localdate() + timedelta(days=5)).isoformat(),
+        "campaignURL": reverse("compliance:campaign-detail", args=[assessment.campaign_id]),
+        "campaignName": assessment.campaign.name,
     }
     (tmp_path / "setup.json").write_text(json.dumps(setup))
     screenshots = ARTIFACTS / "acceptance" / "compliance-simplified"
@@ -121,10 +123,10 @@ def test_simplified_workflow_in_browser(request, tmp_path, settings):
     corrective = finding.actions.get()
     assert corrective.status == FindingActionStatus.COMPLETED
     assert finding_followup(finding)["verification"] == "verified"
-    retest = finding.retests.select_related("assessment", "evidence").get()
-    assert retest.assessment.approved_by_id == reviewer.pk
-    assert retest.tested_at > corrective.completed_at
-    assert retest.evidence.title == "Dated targeted retest log"
+    confirmation = finding.confirmations.get()
+    assert confirmation.reviewer_id == reviewer.pk and confirmation.result == "PASS"
+    assert set(confirmation.evidence.all()) == set(corrective.evidence.all())
+    assert not finding.retests.exists()
     assert corrective.evidence.count() == 1
     assert risk.treatment_actions.get().finding_action_id == corrective.pk
     assert not Task.objects.filter(source_type="governance.risktreatmentaction").exists()

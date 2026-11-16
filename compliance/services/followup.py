@@ -1,7 +1,7 @@
 """One read projection for finding follow-up; business history is never rewritten."""
 
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q, Subquery
+from django.db.models import Case, CharField, Exists, F, OuterRef, Q, Subquery, Value, When
 
 from compliance.models import (
     CLOSED_ACTION_STATUSES,
@@ -16,6 +16,13 @@ from compliance.services.finding_retests import approved_finding_retests
 
 
 def with_followup(queryset):
+    from compliance.services.confirmation import current_confirmations
+
+    direct = (
+        current_confirmations()
+        .filter(finding_id=OuterRef(OuterRef("pk")), controls__code=OuterRef("code"))
+        .order_by("-created_at", "-pk")
+    )
     target = {
         "finding_id": OuterRef(OuterRef("pk")),
         "assessment__program_control__control__code": OuterRef("code"),
@@ -26,24 +33,42 @@ def with_followup(queryset):
         assessment__campaign__status="ACTIVE",
         assessment__state__in=["DRAFT", "IN_PROGRESS", "RETURNED", "SUBMITTED"],
     )
-    controls = SCFControl.objects.filter(
-        Q(pk=OuterRef("assessment__program_control__control_id")) | Q(linked_findings__pk=OuterRef("pk"))
-    ).annotate(
-        latest_result=Subquery(latest.values("assessment__result")[:1]),
-        latest_retest=Subquery(latest.values("result")[:1]),
-        running=Exists(running),
+    controls = (
+        SCFControl.objects.filter(
+            Q(pk=OuterRef("assessment__program_control__control_id")) | Q(linked_findings__pk=OuterRef("pk"))
+        )
+        .annotate(
+            confirmation_at=Subquery(direct.values("created_at")[:1]),
+            confirmation_result=Subquery(direct.values("result")[:1]),
+            retest_at=Subquery(latest.values("assessment__approved_at")[:1]),
+            latest_result=Subquery(latest.values("assessment__result")[:1]),
+            latest_retest=Subquery(latest.values("result")[:1]),
+            running=Exists(running),
+        )
+        .annotate(
+            effective_result=Case(
+                When(
+                    Q(confirmation_at__isnull=False)
+                    & (Q(retest_at__isnull=True) | Q(confirmation_at__gte=F("retest_at"))),
+                    then=F("confirmation_result"),
+                ),
+                When(latest_result="CONFORMS", latest_retest="PASS", then=Value("PASS")),
+                When(
+                    Q(latest_retest="FAIL") | Q(latest_result__in=["PARTIAL", "NONCONFORMING"]),
+                    then=Value("FAIL"),
+                ),
+                default=Value(""),
+                output_field=CharField(),
+            )
+        )
     )
-    unverified = controls.filter(
-        Q(latest_result__isnull=True) | ~Q(latest_result="CONFORMS") | ~Q(latest_retest="PASS")
-    )
+    unverified = controls.filter(~Q(effective_result="PASS"))
     return queryset.annotate(
         followup_has_controls=Exists(controls),
         followup_needs_reassessment=Exists(unverified.filter(running=False)),
         followup_reassessment_running=Exists(controls.filter(running=True)),
         followup_unverified=Exists(unverified),
-        followup_failed=Exists(
-            controls.filter(Q(latest_retest="FAIL") | Q(latest_result__in=["PARTIAL", "NONCONFORMING"]))
-        ),
+        followup_failed=Exists(controls.filter(effective_result="FAIL")),
         followup_has_risks=Exists(
             ComplianceFinding.risks.through.objects.filter(compliancefinding_id=OuterRef("pk"))
         ),
@@ -100,7 +125,7 @@ def finding_followup(finding):
 
 @transaction.atomic
 def reconcile_verification_tasks():
-    """Idempotent manager work, separate from the review of a submitted assessment."""
+    """Route one correction confirmation task to the independent review team."""
     from django.urls import reverse
     from django.utils.translation import gettext
 
@@ -122,37 +147,54 @@ def reconcile_verification_tasks():
             followup_open_actions=False,
         )
         .filter(followup_needs_reassessment=True)
-        .select_related("program")
+        .select_related("program", "assessment__program_control__control")
+        .prefetch_related("actions", "related_controls")
     )
+    from compliance.services.confirmation import can_confirm_correction
+    from compliance.services.findings import finding_verifications
+
+    findings = list(findings)
+    verifications = finding_verifications(findings)
     live = set()
     for finding in findings:
+        verification = verifications[finding.pk]
+        returned = bool(verification["confirmations"]) and verification["state"] == "not_verified"
+        capability = (
+            CapabilityCode.COMPLIANCE_FINDINGS_MANAGE
+            if returned
+            else CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW
+        )
+        permission_action = "create" if returned else "approve"
+        title = gettext("Address review observations") if returned else gettext("Confirm correction evidence")
         spec = SourceTaskSpec(
             source_type="compliance.compliancefinding",
             source_object_id=str(finding.pk),
             responsibility_key="verify-correction",
-            title=gettext("Arrange correction verification"),
+            title=title,
+            assignee_id=finding.owner_id if returned else None,
             unit_id=str(finding.program.unit_id) if finding.program.unit_id else None,
-            required_capability_id=action_capability_candidates(
-                CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "create"
-            )[0],
+            required_capability_id=action_capability_candidates(capability, permission_action)[0],
             source_url=reverse("compliance:finding-detail", args=[finding.pk]),
             domain="GRC",
             kind="FOLLOW_UP",
         )
         task, outcome = upsert_source_task(spec)
-        if outcome in {"created", "reopened"}:
+        # A returned correction already notified its owner with the reviewer's notes.
+        if outcome in {"created", "reopened"} and not returned:
             from core.review import notify
             from work.permissions import eligible_users
 
             for recipient in eligible_users(
                 {finding.program.unit_id},
-                capability=CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
-                action="create",
+                capability=capability,
+                action=permission_action,
             ):
+                if not can_confirm_correction(recipient, finding):
+                    continue
                 notify(
                     recipient,
                     key=f"compliance-verification-work:{task.pk}:{task.updated_at.isoformat()}:{recipient.pk}",
-                    title=gettext("Arrange correction verification"),
+                    title=title,
                     message=finding.display_title,
                     link=spec.source_url,
                     about=task,

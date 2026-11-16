@@ -2996,14 +2996,19 @@ class PlanningNeedAlignmentForm(StyledModelForm):
 
 
 class GovernanceRiskForm(StyledModelForm):
+    field_labels = {
+        "next_review": gettext_lazy("Reassess risk by"),
+        "description": gettext_lazy("Risk event"),
+        "risk_factors": gettext_lazy("Causes and risk factors"),
+    }
     layout_sections = (
         {
             "title": gettext_lazy("Identification"),
-            "fields": ("code", "title", "description", "risk_factors", "category"),
+            "fields": ("code", "title", "description", "risk_factors", "potential_consequences", "category"),
         },
         {"title": gettext_lazy("Scope and responsibility"), "fields": ("unit", "owner")},
         {
-            "title": gettext_lazy("SCF references"),
+            "title": gettext_lazy("SCF catalog references"),
             "fields": ("scf_risks", "scf_threats"),
             "secondary": True,
             "include": "management/_scf_reference_help.html",
@@ -3024,6 +3029,7 @@ class GovernanceRiskForm(StyledModelForm):
                 # A status change is justified: the justification sits right under the status.
                 "status",
                 "rationale",
+                "record_reassessment",
                 "external_decision_required",
                 "requested_resources",
             ),
@@ -3049,6 +3055,13 @@ class GovernanceRiskForm(StyledModelForm):
         "status": {"size": "compact"},
     }
 
+    record_reassessment = forms.BooleanField(
+        label=gettext_lazy("Record reassessment using existing control results"),
+        required=False,
+        help_text=gettext_lazy(
+            "Keep or update the risk assessment and justify the decision. No new control test is created."
+        ),
+    )
     accepted_until = forms.DateField(
         label=gettext_lazy("Validity of acceptance"),
         required=False,
@@ -3066,6 +3079,13 @@ class GovernanceRiskForm(StyledModelForm):
         widget=forms.SelectMultiple,
     )
     field_descriptions = {
+        "description": gettext_lazy("Describe the event that may occur and the affected process or assets."),
+        "risk_factors": gettext_lazy(
+            "Describe causes and conditions that favor the event, including threats and vulnerabilities when applicable."
+        ),
+        "potential_consequences": gettext_lazy(
+            "Describe the possible effects of the event on institutional objectives, services or assets."
+        ),
         "accepted_until": gettext_lazy("Enter the date until which the risk acceptance remains valid."),
         "rationale": gettext_lazy("Record the justification for the assessment or acceptance of the risk."),
         "program_control_ids": gettext_lazy("Select the compliance controls that treat this risk."),
@@ -3144,7 +3164,7 @@ class GovernanceRiskForm(StyledModelForm):
             "Review on or before the acceptance validity ({date})"
         )
         review.widget.attrs["data-review-hint"] = review.help_text = gettext(
-            "When the risk is accepted, review it on or before the acceptance validity"
+            "Use periodic control results and existing evidence. Reassess by this date or earlier if the context changes; do not repeat control tests. For accepted risks, respect the acceptance validity."
         )
         try:
             limit = self["response"].value() == "ACCEPT" and self.fields["accepted_until"].to_python(
@@ -3183,7 +3203,21 @@ class GovernanceRiskForm(StyledModelForm):
         # A new risk always gets its initial assessment; an edit only when it reassesses the risk.
         editing = not self.instance._state.adding
         changed = set(self.changed_data)
-        self.records_assessment = not editing or bool({*RISK_ASSESSMENT_FIELDS, "accepted_until"} & changed)
+        self.records_assessment = (
+            not editing
+            or bool({*RISK_ASSESSMENT_FIELDS, "accepted_until"} & changed)
+            or bool(cleaned.get("record_reassessment"))
+        )
+        if (
+            cleaned.get("record_reassessment")
+            and editing
+            and self.actor
+            and self.actor.pk != self.instance.owner_id
+        ):
+            self.add_error(
+                "record_reassessment",
+                gettext("Only the person responsible for the risk can register treatment or acceptance."),
+            )
         # The instance still holds the stored row: _post_clean applies the form after clean().
         message = self.records_assessment and missing_justification(
             response=cleaned.get("response"),
@@ -3222,6 +3256,7 @@ class GovernanceRiskForm(StyledModelForm):
             "title",
             "description",
             "risk_factors",
+            "potential_consequences",
             "scf_risks",
             "scf_threats",
             "observations",

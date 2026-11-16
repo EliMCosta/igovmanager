@@ -42977,8 +42977,8 @@ msgid "Finding actions and current deadlines."
 msgstr "Acciones de hallazgos y plazos vigentes."
 
 msgctxt "process reference"
-msgid "Finding coordinator"
-msgstr "Coordinador de hallazgos"
+msgid "GRC support"
+msgstr "Apoyo GRC"
 
 msgctxt "process reference"
 msgid "Record finding and risk links"
@@ -52502,9 +52502,6 @@ msgstr "Aceptar entrega"
 msgid "File integrity"
 msgstr "Integridad del archivo"
 
-msgid "Risk event"
-msgstr "Evento de riesgo"
-
 msgid "MCR controls"
 msgstr "Controles MCR"
 
@@ -59917,8 +59914,8 @@ msgid "External audits"
 msgstr "Auditorías externas"
 
 msgctxt "process reference"
-msgid "The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent."
-msgstr "El responsable del requerimiento, u otro coordinador de hallazgos, adjunta la evidencia de la respuesta; el primer documento de respuesta inicia el trabajo (de RECEIVED a IN_PROGRESS). Mientras el requerimiento no esté respondido, solicite una prórroga de plazo con justificación; una prórroga pendiente debe decidirse antes de enviar la respuesta."
+msgid "The diligence owner, or another GRC support member, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent."
+msgstr "El responsable del requerimiento, u otro miembro del apoyo GRC, adjunta la evidencia de la respuesta; el primer documento de respuesta inicia el trabajo (de RECEIVED a IN_PROGRESS). Mientras el requerimiento no esté respondido, solicite una prórroga de plazo con justificación; una prórroga pendiente debe decidirse antes de enviar la respuesta."
 
 msgctxt "process reference"
 msgid "Response evidence and any extension request"
@@ -60105,8 +60102,8 @@ msgid "Not verified"
 msgstr "No verificada"
 
 msgctxt "process reference"
-msgid "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Risk links no longer change once a later assessment verifies the correction. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task."
-msgstr "Vincule al menos un riesgo central accesible en el alcance del programa, creándolo en el registro central de riesgos cuando sea necesario; los riesgos de la evaluación de origen ya están vinculados. Los vínculos de riesgo ya no cambian una vez que una evaluación posterior verifica la corrección. Cuando la segunda línea aprueba una evaluación de control deficiente, cree su hallazgo con el responsable del control como responsable, vincule los riesgos de la evaluación, abra el destino pendiente y, cuando se indique, la primera acción correctiva. Un hallazgo sin responsable genera para los coordinadores de hallazgos una tarea para asignarlo. Registre el informe del auditor con su archivo original y el plazo de respuesta; el trabajo de auditoría pasa a REPORT_RECEIVED. Registre cada hallazgo con severidad, responsable, plazos de respuesta y de remediación y los controles de la línea base a los que se refiere; se notifica al responsable. Asigne un responsable a un hallazgo que no lo tenga, o reasígnelo después con un motivo; el nuevo responsable es notificado y recibe la tarea abierta del destino."
+msgid "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Risk links no longer change once a later assessment verifies the correction. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives GRC support a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task."
+msgstr "Vincule al menos un riesgo central accesible en el alcance del programa, creándolo en el registro central de riesgos cuando sea necesario; los riesgos de la evaluación de origen ya están vinculados. Los vínculos de riesgo ya no cambian una vez que una evaluación posterior verifica la corrección. Cuando la segunda línea aprueba una evaluación de control deficiente, cree su hallazgo con el responsable del control como responsable, vincule los riesgos de la evaluación, abra el destino pendiente y, cuando se indique, la primera acción correctiva. Un hallazgo sin responsable genera para el apoyo GRC una tarea para asignarlo. Registre el informe del auditor con su archivo original y el plazo de respuesta; el trabajo de auditoría pasa a REPORT_RECEIVED. Registre cada hallazgo con severidad, responsable, plazos de respuesta y de remediación y los controles de la línea base a los que se refiere; se notifica al responsable. Asigne un responsable a un hallazgo que no lo tenga, o reasígnelo después con un motivo; el nuevo responsable es notificado y recibe la tarea abierta del destino."
 
 msgctxt "process reference"
 msgid "Approved deficient assessment or external audit report, owner and central risks"
@@ -60165,8 +60162,8 @@ msgid "Findings"
 msgstr "Hallazgos"
 
 msgctxt "process reference"
-msgid "When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one."
-msgstr "Cuando la segunda línea aprueba una evaluación de control deficiente, cree su hallazgo con el responsable del control como responsable, vincule los riesgos de la evaluación, abra el destino pendiente y, cuando se indique, la primera acción correctiva. Un hallazgo sin responsable genera para los coordinadores de hallazgos una tarea para asignarlo."
+msgid "When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives GRC support a task to assign one."
+msgstr "Cuando la segunda línea aprueba una evaluación de control deficiente, cree su hallazgo con el responsable del control como responsable, vincule los riesgos de la evaluación, abra el destino pendiente y, cuando se indique, la primera acción correctiva. Un hallazgo sin responsable genera para el apoyo GRC una tarea para asignarlo."
 
 msgctxt "process reference"
 msgid "Approved assessment with a deficient result or failed test"
@@ -60325,8 +60322,8 @@ msgid "Decided extension with decider, notes and the resulting deadline."
 msgstr "Prórroga decidida con quién decidió, notas y el plazo resultante."
 
 msgctxt "process reference"
-msgid "Submit the formal response to an external finding; the second line receives a review task. Any finding coordinator in the program unit may submit it; ownership is not checked. Only one response may be under review or approved, and none after one is sent."
-msgstr "Envíe la respuesta formal a un hallazgo externo; la segunda línea recibe una tarea de revisión. Cualquier coordinador de hallazgos de la unidad del programa puede enviarla; no se verifica quién es el responsable. Solo una respuesta puede estar en revisión o aprobada, y ninguna después de enviada una."
+msgid "Submit the formal response to an external finding; the second line receives a review task. Any GRC support member in the program unit may submit it; ownership is not checked. Only one response may be under review or approved, and none after one is sent."
+msgstr "Envíe la respuesta formal a un hallazgo externo; la segunda línea recibe una tarea de revisión. Cualquier miembro del apoyo GRC de la unidad del programa puede enviarla; no se verifica quién es el responsable. Solo una respuesta puede estar en revisión o aprobada, y ninguna después de enviada una."
 
 msgctxt "process reference"
 msgid "External audit finding awaiting its reply"
@@ -71956,8 +71953,8 @@ msgid "Link at least one accessible central risk within the program scope, creat
 msgstr "Vincule al menos un riesgo central accesible dentro del alcance del programa, creándolo en el registro central de riesgos cuando sea necesario; los riesgos de la evaluación de origen ya están vinculados. La corrección verificada no exime del vínculo obligatorio con riesgos; las obligaciones administrativas pendientes siguen pudiendo resolverse."
 
 msgctxt "process reference"
-msgid "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Verified correction does not waive mandatory risk linkage; outstanding administrative obligations remain actionable. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task."
-msgstr "Vincule al menos un riesgo central accesible dentro del alcance del programa, creándolo en el registro central de riesgos cuando sea necesario; los riesgos de la evaluación de origen ya están vinculados. La corrección verificada no exime del vínculo obligatorio con riesgos; las obligaciones administrativas pendientes siguen pudiendo resolverse. Cuando la segunda línea aprueba una evaluación de control deficiente, cree su hallazgo con el responsable del control como responsable, vincule los riesgos de la evaluación, abra el destino pendiente y, cuando se indique, la primera acción correctiva. Un hallazgo sin responsable genera para los coordinadores de hallazgos una tarea para asignarlo. Registre el informe del auditor con su archivo original y el plazo de respuesta; el trabajo de auditoría pasa a REPORT_RECEIVED. Registre cada hallazgo con severidad, responsable, plazos de respuesta y de remediación y los controles de la línea base a los que se refiere; se notifica al responsable. Asigne un responsable a un hallazgo que no lo tenga, o reasígnelo después con un motivo; el nuevo responsable es notificado y recibe la tarea abierta del destino."
+msgid "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Verified correction does not waive mandatory risk linkage; outstanding administrative obligations remain actionable. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives GRC support a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task."
+msgstr "Vincule al menos un riesgo central accesible dentro del alcance del programa, creándolo en el registro central de riesgos cuando sea necesario; los riesgos de la evaluación de origen ya están vinculados. La corrección verificada no exime del vínculo obligatorio con riesgos; las obligaciones administrativas pendientes siguen pudiendo resolverse. Cuando la segunda línea aprueba una evaluación de control deficiente, cree su hallazgo con el responsable del control como responsable, vincule los riesgos de la evaluación, abra el destino pendiente y, cuando se indique, la primera acción correctiva. Un hallazgo sin responsable genera para el apoyo GRC una tarea para asignarlo. Registre el informe del auditor con su archivo original y el plazo de respuesta; el trabajo de auditoría pasa a REPORT_RECEIVED. Registre cada hallazgo con severidad, responsable, plazos de respuesta y de remediación y los controles de la línea base a los que se refiere; se notifica al responsable. Asigne un responsable a un hallazgo que no lo tenga, o reasígnelo después con un motivo; el nuevo responsable es notificado y recibe la tarea abierta del destino."
 
 msgctxt "process reference"
 msgid "No; decide in finding-dispositions"
@@ -77125,8 +77122,8 @@ msgstr "Motivo de la solicitud de análisis inicial"
 msgid "Risk triage deadline"
 msgstr "Plazo del análisis inicial del riesgo"
 
-msgid "Findings coordination"
-msgstr "Coordinación de hallazgos"
+msgid "GRC support"
+msgstr "Apoyo GRC"
 
 msgid "Resolve risk triage"
 msgstr "Resolver el análisis inicial del riesgo"
@@ -77134,8 +77131,8 @@ msgstr "Resolver el análisis inicial del riesgo"
 msgid "For a partial or nonconforming control or a failed test, link a risk or request risk triage."
 msgstr "Para un control parcial, no conforme o una prueba fallida, vincule un riesgo o solicite su análisis inicial."
 
-msgid "Use this when you cannot identify or link a risk before review. If the assessment is approved, findings coordination receives the triage task with the deadline below."
-msgstr "Use esta opción si no puede identificar o vincular un riesgo antes de la revisión. Tras la aprobación, la coordinación de hallazgos recibe la tarea de análisis inicial con el plazo indicado."
+msgid "Use this when you cannot identify or link a risk before review. If the assessment is approved, GRC support receives the triage task with the deadline below."
+msgstr "Use esta opción si no puede identificar o vincular un riesgo antes de la revisión. Tras la aprobación, el apoyo GRC recibe la tarea de análisis inicial con el plazo indicado."
 
 msgid "Link at least one risk or request risk triage with a reason and deadline."
 msgstr "Vincule al menos un riesgo o solicite su análisis inicial con motivo y plazo."
@@ -77201,12 +77198,12 @@ msgid "The verification wait ends when the required targeted retest is independe
 msgstr "La espera de verificación termina con la aprobación independiente de la prueba dirigida y su evidencia"
 
 msgctxt "process reference"
-msgid "Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for findings coordination with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage."
-msgstr "Vincule al menos un riesgo accesible del registro central dentro del alcance. La aprobación de una evaluación con solicitud de triaje abre una tarea para la coordinación de hallazgos con el motivo y el plazo registrados. Vincule un riesgo existente o cree el registro correspondiente para completar la tarea de triaje. El vínculo con el riesgo sigue siendo obligatorio tras verificar la corrección."
+msgid "Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for GRC support with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage."
+msgstr "Vincule al menos un riesgo accesible del registro central dentro del alcance. La aprobación de una evaluación con solicitud de triaje abre una tarea para el apoyo GRC con el motivo y el plazo registrados. Vincule un riesgo existente o cree el registro correspondiente para completar la tarea de triaje. El vínculo con el riesgo sigue siendo obligatorio tras verificar la corrección."
 
 msgctxt "process reference"
-msgid "Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for findings coordination with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task."
-msgstr "Vincule al menos un riesgo accesible del registro central dentro del alcance. La aprobación de una evaluación con solicitud de triaje abre una tarea para la coordinación de hallazgos con el motivo y el plazo registrados. Vincule un riesgo existente o cree el registro correspondiente para completar la tarea de triaje. El vínculo con el riesgo sigue siendo obligatorio tras verificar la corrección. Cuando la segunda línea apruebe una evaluación con deficiencias, registre el hallazgo con el responsable del control, vincule los riesgos de la evaluación, abra la decisión pendiente y, cuando se indique, registre la primera acción correctiva. Un hallazgo sin responsable genera una tarea de asignación para la coordinación. Registre el informe de auditoría con el archivo original y el plazo de respuesta. La auditoría pasa a Informe recibido. Registre cada hallazgo con la gravedad, el responsable, los plazos de respuesta y corrección y los controles pertinentes de la línea base. El responsable recibe una notificación. Asigne un responsable a los hallazgos pendientes de asignación o indique el motivo del cambio. El nuevo responsable recibe una notificación y la tarea de decisión abierta."
+msgid "Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for GRC support with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives GRC support a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task."
+msgstr "Vincule al menos un riesgo accesible del registro central dentro del alcance. La aprobación de una evaluación con solicitud de triaje abre una tarea para el apoyo GRC con el motivo y el plazo registrados. Vincule un riesgo existente o cree el registro correspondiente para completar la tarea de triaje. El vínculo con el riesgo sigue siendo obligatorio tras verificar la corrección. Cuando la segunda línea apruebe una evaluación con deficiencias, registre el hallazgo con el responsable del control, vincule los riesgos de la evaluación, abra la decisión pendiente y, cuando se indique, registre la primera acción correctiva. Un hallazgo sin responsable genera una tarea de asignación para la coordinación. Registre el informe de auditoría con el archivo original y el plazo de respuesta. La auditoría pasa a Informe recibido. Registre cada hallazgo con la gravedad, el responsable, los plazos de respuesta y corrección y los controles pertinentes de la línea base. El responsable recibe una notificación. Asigne un responsable a los hallazgos pendientes de asignación o indique el motivo del cambio. El nuevo responsable recibe una notificación y la tarea de decisión abierta."
 
 msgctxt "process reference"
 msgid "Only the assigned executor submits. An applicable assessment needs documented examination, interview or completed tests, an overall result and maturity. Planned tests need a result or a reason to skip. Each captured SCF objective needs a justified result and supporting work when applicable. A justified not-applicable conclusion can cover the whole control. Conforming and partial results need current evidence. For a failed test or partial/nonconforming result, link at least one risk or submit a risk triage request with a reason and deadline. A finding retest also requires the correction and test times, test notes, outcome and new evidence. The reviewers are notified."
@@ -77223,3 +77220,381 @@ msgstr "Inicie la reevaluación desde el hallazgo. Vuelva a probar la deficienci
 msgctxt "process reference"
 msgid "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions."
 msgstr "El responsable del riesgo registra el plan de tratamiento y crea una tarea de mitigación o vincula una acción correctiva abierta de un hallazgo relacionado. La acción compartida conserva el responsable, el plazo, el estado y la evidencia en el hallazgo. El responsable del riesgo puede quitar el vínculo con un motivo o cancelar una tarea de mitigación abierta. Un riesgo cerrado queda disponible para consulta."
+
+#. Institutional risk terminology.
+msgid "Institutional risk register"
+msgstr "Registro de riesgos institucionales"
+
+#. Institutional risk terminology.
+msgid "New institutional risk"
+msgstr "Nuevo riesgo institucional"
+
+#. Institutional risk terminology.
+msgid "Edit institutional risk"
+msgstr "Editar riesgo institucional"
+
+#. Institutional risk terminology.
+msgid "Institutional risk"
+msgstr "Riesgo institucional"
+
+#. Institutional risk terminology.
+msgid "Risk scenario"
+msgstr "Escenario de riesgo"
+
+#. Institutional risk terminology.
+msgid "Risk factors: threats, vulnerabilities and other causes"
+msgstr "Factores de riesgo: amenazas, vulnerabilidades y otras causas"
+
+#. Institutional risk terminology.
+msgid "SCF catalog references"
+msgstr "Referencias de los catálogos SCF"
+
+#. Institutional risk terminology.
+msgid "Risk references from the SCF catalog"
+msgstr "Referencias de riesgo del catálogo SCF"
+
+#. Institutional risk terminology.
+msgid "Threat references from the SCF catalog"
+msgstr "Referencias de amenaza del catálogo SCF"
+
+#. Institutional risk terminology.
+msgid "SCF risk catalog"
+msgstr "Catálogo de riesgos SCF"
+
+#. Institutional risk terminology.
+msgid "SCF threat catalog"
+msgstr "Catálogo de amenazas SCF"
+
+#. Institutional risk terminology.
+msgid "Describe what may happen, in which process or assets, and the consequences for institutional objectives."
+msgstr "Describa qué puede suceder, en qué proceso o activos y las consecuencias para los objetivos institucionales."
+
+#. Institutional risk terminology.
+msgid "Identify threats (agents or circumstances capable of causing harm), vulnerabilities (weaknesses they may exploit) and other causes of this scenario."
+msgstr "Identifique amenazas (agentes o circunstancias capaces de causar daños), vulnerabilidades (debilidades que pueden explotar) y otras causas de este escenario."
+
+#. Institutional risk terminology.
+msgid "SCF catalogs provide standard risk and threat references. Each institutional risk describes its own scenario, scope, owner, assessment and treatment."
+msgstr "Los catálogos SCF proporcionan referencias normalizadas de riesgos y amenazas. Cada riesgo institucional describe su propio escenario, alcance, responsable, evaluación y tratamiento."
+
+#. Institutional risk terminology.
+msgid "Findings record evidence from control assessments and may reveal weaknesses related to this scenario. A finding alone does not prove that the risk event occurred."
+msgstr "Los hallazgos registran evidencias de las evaluaciones de controles y pueden revelar debilidades relacionadas con este escenario. Un hallazgo por sí solo no demuestra que el evento de riesgo haya ocurrido."
+
+#. Institutional risk terminology.
+msgid "Link this finding to an institutional risk scenario. SCF catalog references are associated in the risk record; probability, impact and treatment are assessed in risk management."
+msgstr "Vincule este hallazgo a un escenario de riesgo institucional. Las referencias de los catálogos SCF se asocian en el registro del riesgo; la probabilidad, el impacto y el tratamiento se evalúan en la gestión de riesgos."
+
+#. Institutional risk terminology.
+msgid "Institutional risk scenarios, with scope, owners, assessments and treatment. Standard references are available in the SCF catalogs."
+msgstr "Escenarios de riesgos institucionales, con alcance, responsables, evaluaciones y tratamiento. Las referencias normalizadas están disponibles en los catálogos SCF."
+
+#. Institutional risk terminology.
+msgid "Existing institutional risks"
+msgstr "Riesgos institucionales existentes"
+
+#. Institutional risk terminology.
+msgid "Related institutional risks"
+msgstr "Riesgos institucionales relacionados"
+
+
+
+#. Institutional risk terminology.
+msgid "Search institutional risks by code or title. Selected risks stay visible while you search. Closed risks cannot receive new links; existing links are preserved."
+msgstr "Busque riesgos institucionales por código o título. Los seleccionados permanecen visibles durante la búsqueda. Los riesgos cerrados no reciben nuevos vínculos; se conservan los existentes."
+
+#. Institutional risk terminology.
+msgid "No SCF catalog references associated."
+msgstr "No hay referencias de los catálogos SCF asociadas."
+
+msgid "Risk event"
+msgstr "Evento de riesgo"
+
+msgid "Causes and risk factors"
+msgstr "Causas y factores de riesgo"
+
+msgid "Potential consequences"
+msgstr "Consecuencias potenciales"
+
+msgid "Describe the event that may occur and the affected process or assets."
+msgstr "Describa el evento que puede ocurrir y el proceso o los activos afectados."
+
+msgid "Describe causes and conditions that favor the event, including threats and vulnerabilities when applicable."
+msgstr "Describa las causas y condiciones que favorecen el evento, incluidas amenazas y vulnerabilidades cuando corresponda."
+
+msgid "Describe the possible effects of the event on institutional objectives, services or assets."
+msgstr "Describa los posibles efectos del evento sobre los objetivos institucionales, servicios o activos."
+
+msgid "Create or select a risk to proceed."
+msgstr "Cree o seleccione un riesgo para continuar."
+
+msgid "Link existing institutional risk"
+msgstr "Vincular riesgo institucional existente"
+
+msgid "Create linked institutional risk"
+msgstr "Crear riesgo institucional vinculado"
+
+msgid "Save related institutional risks"
+msgstr "Guardar riesgos institucionales relacionados"
+
+msgid "Search institutional risks by code or title. Selected risks stay visible while you search. SCF catalog entries are references associated in each risk record. Closed risks cannot receive new links; existing links are preserved."
+msgstr "Busque riesgos institucionales por código o título. Los seleccionados permanecen visibles durante la búsqueda. Los elementos de los catálogos SCF son referencias asociadas en el registro de cada riesgo. Los riesgos cerrados no reciben nuevos vínculos; los existentes se conservan."
+
+msgid "Confirm correction"
+msgstr "Confirmar corrección"
+
+msgid "Confirm correction evidence"
+msgstr "Revisar las evidencias de la corrección"
+
+msgid "Evidence review and conclusion"
+msgstr "Revisión de las evidencias y conclusión"
+
+msgid "Explain what you checked in the action evidence and why the correction is confirmed or returned."
+msgstr "Explique qué revisó en las evidencias de la acción y por qué confirma o devuelve la corrección."
+
+msgid "Review the completed actions and their evidence, then confirm the correction or return it with an explanation. No new assessment is required."
+msgstr "Revise las acciones concluidas y sus evidencias. Luego confirme la corrección o devuélvala con una justificación. No se requiere una nueva evaluación."
+
+msgid "An independent reviewer confirms the correction using the evidence attached to its completed actions. No new assessment is required."
+msgstr "Un revisor independiente confirma la corrección con base en las evidencias de las acciones concluidas. No se requiere una nueva evaluación."
+
+msgid "Correction confirmed."
+msgstr "Corrección confirmada."
+
+msgid "Correction returned with the reviewer's explanation."
+msgstr "Corrección devuelta con la justificación del revisor."
+
+msgid "Action completed; awaiting independent confirmation of its evidence."
+msgstr "Acción concluida; pendiente de revisión independiente de las evidencias."
+
+msgid "Review the correction evidence and confirm or return it"
+msgstr "Revisar las evidencias de la corrección y confirmarla o devolverla"
+
+msgid "Address the reviewer's observations and record the corrective action"
+msgstr "Atender las observaciones del revisor y registrar la acción correctiva"
+
+msgid "Address review observations"
+msgstr "Atender las observaciones de la revisión"
+
+msgid "Correction returned for adjustment"
+msgstr "Corrección devuelta para ajuste"
+
+msgid "Correction confirmation decisions are immutable."
+msgstr "Las decisiones de confirmación de la corrección son inmutables."
+
+msgid "An independent reviewer must confirm the correction; its executor cannot confirm it."
+msgstr "La corrección debe confirmarla un revisor independiente; quien la ejecutó no puede confirmarla."
+
+msgid "Complete the corrective actions and attach their evidence before confirmation."
+msgstr "Concluya las acciones correctivas y adjunte sus evidencias antes de la confirmación."
+
+msgid "Link the controls concerned before confirming the correction."
+msgstr "Vincule los controles relacionados antes de confirmar la corrección."
+
+msgid "Record the decision and explain what the correction evidence demonstrates."
+msgstr "Registre la decisión y explique lo que demuestran las evidencias de la corrección."
+
+msgid "Each completed corrective action needs current evidence for confirmation."
+msgstr "Cada acción correctiva concluida necesita evidencias vigentes para la confirmación."
+
+msgid "This correction is already confirmed."
+msgstr "Esta corrección ya está confirmada."
+
+msgid "Link the controls concerned so the correction can be confirmed."
+msgstr "Vincule los controles relacionados para permitir la confirmación de la corrección."
+
+msgid "Independent confirmation uses the corrective action evidence and preserves the original assessment result."
+msgstr "La confirmación independiente usa las evidencias de la acción correctiva y conserva el resultado de la evaluación original."
+
+msgid "Correction verification: an independent reviewer checks the completed action evidence and confirms or returns the correction. No new assessment is required."
+msgstr "Confirmación de la corrección: un revisor independiente revisa las evidencias de la acción concluida y confirma o devuelve la corrección. No se requiere una nueva evaluación."
+
+msgid "This correction was returned; record new corrective work before another decision."
+msgstr "Esta corrección fue devuelta; registre nuevo trabajo correctivo antes de otra decisión."
+
+msgid "Independent reviewer"
+msgstr "Revisor independiente"
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Additional corrective action needed?: Yes → Plan corrective actions; No; await verification evidence → Evidence, linked controls or verification decision updated."
+msgstr "¿Se necesita una acción correctiva adicional?: Sí → Planificar acciones correctivas; No; esperar evidencias de verificación → Evidencias, controles vinculados o decisión de verificación actualizados."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "An independent second-line reviewer confirms the evidence already attached to completed corrective actions or returns it to the finding owner for adjustment. Historical targeted retests remain evidence. KEEP without corrective actions does not qualify for direct confirmation. Missing controls or current evidence keep verification pending."
+msgstr "Un revisor independiente de segunda línea confirma las evidencias ya adjuntas a las acciones completadas o las devuelve al responsable del hallazgo para ajustes. Las pruebas dirigidas históricas siguen siendo evidencias. KEEP sin acciones no habilita la confirmación directa. La falta de controles o evidencias vigentes mantiene la verificación pendiente."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Authorized finding mutation; open program and related open risks; non-cancelled actions without a justified link removal."
+msgstr "Modificación autorizada del hallazgo; programa abierto y riesgos relacionados abiertos; acciones no canceladas sin exclusión justificada del vínculo."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Completed corrective actions, current evidence and linked controls"
+msgstr "Acciones correctivas completadas, evidencias vigentes y controles vinculados"
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Confirmation with reviewer, result, explanation, controls and evidence; CONFIRM_CORRECTION or RETURN_CORRECTION audit transition."
+msgstr "Confirmación con revisor, resultado, explicación, controles y evidencias; transición de auditoría CONFIRM_CORRECTION o RETURN_CORRECTION."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Correction evidence or review decision changed"
+msgstr "Evidencias de la corrección o decisión de revisión modificadas"
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Correction state?: Verified → All follow-up obligations satisfied?; Awaiting evidence, controls or review → Evidence, linked controls or verification decision updated; Failed targeted retest → Additional corrective action needed?; Returned for correction → Plan corrective actions."
+msgstr "¿Estado de la corrección?: Verificada → ¿Todas las obligaciones de seguimiento satisfechas?; Pendiente de evidencias, controles o revisión → Evidencias, controles vinculados o decisión de verificación actualizados; Prueba dirigida fallida → ¿Se necesita una acción correctiva adicional?; Devuelta para corrección → Planificar acciones correctivas."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Determine correction and follow-up state"
+msgstr "Determinar el estado de la corrección y del seguimiento"
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable."
+msgstr "Determinar la corrección mediante la confirmación independiente vigente o la prueba dirigida aprobada más reciente de cada control relacionado. Nuevas acciones no canceladas invalidan la confirmación anterior. Conservar las decisiones y evaluaciones históricas. La corrección verificada congela el plazo de remediación; el seguimiento aún exige responsable, riesgos vinculados, decisión sobre medidas, ausencia de acciones pendientes y respuesta externa enviada cuando corresponda."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable. Review the current evidence of every completed, non-cancelled corrective action on the finding. Record PASS to confirm or FAIL to return, with an explanation of the evidence and conclusion. The reviewer cannot own the finding or any action, have completed an action or have uploaded its evidence. A return notifies the finding owner and requires new corrective work before another decision. No new campaign or control test is required for this confirmation."
+msgstr "Determinar la corrección mediante la confirmación independiente vigente o la prueba dirigida aprobada más reciente de cada control relacionado. Nuevas acciones no canceladas invalidan la confirmación anterior. Conservar las decisiones y evaluaciones históricas. La corrección verificada congela el plazo de remediación; el seguimiento aún exige responsable, riesgos vinculados, decisión sobre medidas, ausencia de acciones pendientes y respuesta externa enviada cuando corresponda. Revisar las evidencias vigentes de todas las acciones completadas y no canceladas del hallazgo. Registrar PASS para confirmar o FAIL para devolver, explicando las evidencias y la conclusión. El revisor no puede ser responsable del hallazgo o de una acción, haber completado una acción ni cargado sus evidencias. La devolución notifica al responsable del hallazgo y exige nuevas acciones antes de otra decisión. Esta confirmación no exige una nueva campaña ni prueba de control."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications."
+msgstr "Todos los días, para cada riesgo abierto, mantenga abierta la tarea de aceptación de la segunda línea exactamente mientras una aceptación la espere, y notifique al responsable cuando venza la revisión o la aceptación deje de ser válida; en el umbral de escalamiento o por encima, también se notifica a los gestores de riesgos. Un aviso por situación. Notificar también al responsable cuando resultados efectivos de controles aprobados aún no se han considerado en la evaluación del riesgo, incluso antes del plazo de reevaluación. El registro de una nueva evaluación resuelve esas notificaciones de revisión."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Evidence, linked controls or verification decision updated"
+msgstr "Evidencias, controles vinculados o decisión de verificación actualizados"
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Finding risks linked or corrective action created"
+msgstr "Riesgos vinculados al hallazgo o acción correctiva creada"
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Independent confirmation ready?"
+msgstr "¿Confirmación independiente lista?"
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Link finding actions automatically"
+msgstr "Vincular acciones del hallazgo automáticamente"
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Open program; independent reviewer with approval authority in scope; linked controls; at least one non-cancelled action, all completed with current evidence; correction neither already verified nor awaiting new work after a return."
+msgstr "Programa abierto; revisor independiente con autoridad de aprobación en el ámbito; controles vinculados; al menos una acción no cancelada, todas completadas con evidencias vigentes; corrección aún no verificada ni pendiente de nuevas acciones tras una devolución."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Read the finding within the authorized scope; compare effective confirmation and targeted retest dates per control."
+msgstr "Consultar el hallazgo en el ámbito autorizado; comparar las fechas de confirmaciones vigentes y pruebas dirigidas por control."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval. Use effective approved results and existing evidence of linked controls, assessments and findings, respecting access scope, inherited results and suspending exceptions. The owner may explicitly record a justified reassessment with unchanged values. Record the control assessment sources in the snapshot and set the reassessment deadline, including risks without controls and acceptance validity. Do not create another campaign or repeat control tests; approval of a control does not itself change residual risk or renew acceptance."
+msgstr "Reevalúe el riesgo según la política vigente cuando venza su revisión, se devuelva una aceptación o cambie la evidencia. Cualquier gestor de riesgos de la unidad puede actualizar la probabilidad y el impacto inherentes; solo el responsable cambia el residual, la respuesta, el tratamiento, las fechas o el estado. Cambiar un campo evaluado exige una justificación y registra una nueva evaluación; un nuevo residual o una nueva aceptación anula la aprobación anterior de la segunda línea. Usar resultados aprobados efectivos y evidencias existentes de los controles, evaluaciones y hallazgos vinculados, respetando el ámbito de acceso, resultados heredados y excepciones suspensivas. El responsable puede registrar expresamente una reevaluación justificada sin cambiar los valores. Registrar las evaluaciones de control utilizadas en el historial y definir el plazo de reevaluación, incluso para riesgos sin controles y para la vigencia de la aceptación. No crear otra campaña ni repetir pruebas de control; la aprobación de un control no modifica por sí sola el riesgo residual ni renueva la aceptación."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record."
+msgstr "Registre el riesgo en su unidad con un responsable que pueda actualizar riesgos en ella y vincule los controles afectados. El mismo formulario registra probabilidad, impacto y respuesta, y al guardar se registra la primera evaluación; solo el responsable puede registrar una aceptación. Los gestores de planificación vinculan las acciones de la planificación: pídales cobertura desde la página del riesgo cuando necesite tratamiento. Describir por separado el evento de riesgo, sus causas y factores, y sus consecuencias potenciales. Las referencias de riesgos y amenazas del SCF apoyan el escenario; no sustituyen el registro del riesgo institucional."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Review and confirm correction evidence"
+msgstr "Revisar y confirmar las evidencias de la corrección"
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Review due, acceptance returned or control results changed"
+msgstr "Reevaluación pendiente, aceptación devuelta o resultados de controles modificados"
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Review the current evidence of every completed, non-cancelled corrective action on the finding. Record PASS to confirm or FAIL to return, with an explanation of the evidence and conclusion. The reviewer cannot own the finding or any action, have completed an action or have uploaded its evidence. A return notifies the finding owner and requires new corrective work before another decision. No new campaign or control test is required for this confirmation."
+msgstr "Revisar las evidencias vigentes de todas las acciones completadas y no canceladas del hallazgo. Registrar PASS para confirmar o FAIL para devolver, explicando las evidencias y la conclusión. El revisor no puede ser responsable del hallazgo o de una acción, haber completado una acción ni cargado sus evidencias. La devolución notifica al responsable del hallazgo y exige nuevas acciones antes de otra decisión. Esta confirmación no exige una nueva campaña ni prueba de control."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "The action owner or the finding owner starts and completes each action; completion needs conclusion notes and at least one evidence file. Completed actions are immutable. Completion reconciles the independent correction review task; the reviewer decides on the action evidence from the finding."
+msgstr "El responsable de la acción o del hallazgo inicia y completa cada acción; la finalización exige notas de conclusión y al menos un archivo de evidencia. Las acciones completadas son inmutables. La finalización concilia la tarea de revisión independiente de la corrección; el revisor decide sobre las evidencias de las acciones en la página del hallazgo."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions. Finding actions are normally linked automatically. Use manual sharing only for an eligible unlinked action, including restoring a removed association."
+msgstr "El responsable del riesgo registra el plan de tratamiento y crea una tarea de mitigación o vincula una acción correctiva abierta de un hallazgo relacionado. La acción compartida conserva el responsable, el plazo, el estado y la evidencia en el hallazgo. El responsable del riesgo puede quitar el vínculo con un motivo o cancelar una tarea de mitigación abierta. Un riesgo cerrado queda disponible para consulta. Las acciones del hallazgo normalmente se vinculan automáticamente. Usar el enlace manual solo para una acción elegible aún no vinculada, incluso para restaurar una asociación eliminada."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions. Finding actions are normally linked automatically. Use manual sharing only for an eligible unlinked action, including restoring a removed association. When risks are linked to a finding or a corrective action is created, automatically link its non-cancelled actions to the treatment of related open risks. Keep one execution, owner, deadline, status and evidence on the finding. Preserve justified removals; skip archived programs and closed risks. These links do not grant planning or treatment authorization; changes to the action set remain subject to the current external decision when required."
+msgstr "El responsable del riesgo registra el plan de tratamiento y crea una tarea de mitigación o vincula una acción correctiva abierta de un hallazgo relacionado. La acción compartida conserva el responsable, el plazo, el estado y la evidencia en el hallazgo. El responsable del riesgo puede quitar el vínculo con un motivo o cancelar una tarea de mitigación abierta. Un riesgo cerrado queda disponible para consulta. Las acciones del hallazgo normalmente se vinculan automáticamente. Usar el enlace manual solo para una acción elegible aún no vinculada, incluso para restaurar una asociación eliminada. Al vincular riesgos a un hallazgo o crear una acción correctiva, vincular automáticamente las acciones no canceladas al tratamiento de los riesgos relacionados aún abiertos. Mantener una única ejecución, responsable, plazo, estado y evidencias en el hallazgo. Conservar las exclusiones justificadas; omitir programas archivados y riesgos cerrados. Estos vínculos no otorgan autorización de planificación ni tratamiento; los cambios en el conjunto de acciones siguen sujetos a la decisión externa vigente cuando sea exigida."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Unfinished corrective actions?: Yes → Carry out corrective actions; No → Review and confirm correction evidence."
+msgstr "¿Hay acciones correctivas sin finalizar?: Sí → Ejecutar acciones correctivas; No → Revisar y confirmar las evidencias de la corrección."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Unique shared treatment links and audited TREATMENT_FINDING_ACTION_LINKED transitions."
+msgstr "Vínculos únicos de tratamiento compartido y transiciones auditadas TREATMENT_FINDING_ACTION_LINKED."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "When risks are linked to a finding or a corrective action is created, automatically link its non-cancelled actions to the treatment of related open risks. Keep one execution, owner, deadline, status and evidence on the finding. Preserve justified removals; skip archived programs and closed risks. These links do not grant planning or treatment authorization; changes to the action set remain subject to the current external decision when required."
+msgstr "Al vincular riesgos a un hallazgo o crear una acción correctiva, vincular automáticamente las acciones no canceladas al tratamiento de los riesgos relacionados aún abiertos. Mantener una única ejecución, responsable, plazo, estado y evidencias en el hallazgo. Conservar las exclusiones justificadas; omitir programas archivados y riesgos cerrados. Estos vínculos no otorgan autorización de planificación ni tratamiento; los cambios en el conjunto de acciones siguen sujetos a la decisión externa vigente cuando sea exigida."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Awaiting evidence, controls or review"
+msgstr "Pendiente de evidencias, controles o revisión"
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Failed targeted retest"
+msgstr "Prueba dirigida fallida"
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "No; await verification evidence"
+msgstr "No; esperar evidencias de verificación"
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so an independent reviewer can confirm the correction. A new action is automatically linked to the treatment of the finding's related open risks. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason. Request a new remediation deadline, or for an external finding a new response deadline, with justification; the second line receives a decision task. Remediation deadlines no longer change after the correction is verified, nor response deadlines after the reply is sent. Approve or reject the request; a rejection needs a reason. Approval applies only if the deadline has not changed since the request; an approved remediation extension also moves open actions due on or after the previous deadline."
+msgstr "Cree acciones correctivas con título, descripción, responsable y plazo; se notifica al responsable de la acción. Vincule los controles a los que se refiere el hallazgo para que un revisor independiente pueda confirmar la corrección. Una nueva acción se vincula automáticamente al tratamiento de los riesgos abiertos relacionados con el hallazgo. Los coordinadores pueden reasignar una acción con un motivo; las acciones abiertas pueden editarse o cancelarse con un motivo. Solicite un nuevo plazo de remediación o, para un hallazgo externo, un nuevo plazo de respuesta, con justificación; la segunda línea recibe una tarea de decisión. Los plazos de remediación ya no cambian una vez verificada la corrección, ni los plazos de respuesta una vez enviada la respuesta. Apruebe o rechace la solicitud; el rechazo exige un motivo. La aprobación solo se aplica si el plazo no cambió desde la solicitud; una prórroga de remediación aprobada también mueve las acciones abiertas con plazo igual o posterior al plazo anterior."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so an independent reviewer can confirm the correction. A new action is automatically linked to the treatment of the finding's related open risks. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason."
+msgstr "Cree acciones correctivas con título, descripción, responsable y plazo; se notifica al responsable de la acción. Vincule los controles a los que se refiere el hallazgo para que un revisor independiente pueda confirmar la corrección. Una nueva acción se vincula automáticamente al tratamiento de los riesgos abiertos relacionados con el hallazgo. Los coordinadores pueden reasignar una acción con un motivo; las acciones abiertas pueden editarse o cancelarse con un motivo."
+
+#: governance/process_reference/catalog.json:1
+msgctxt "process reference"
+msgid "Risk event, causes, potential consequences, unit, eligible owner and affected controls"
+msgstr "Evento de riesgo, causas, consecuencias potenciales, unidad, responsable elegible y controles afectados"
+
+#, python-brace-format
+msgid "Corrective action added to the treatment of {value0}"
+msgstr "Acción correctiva incluida en el tratamiento de {value0}"
+
+msgid "A closed risk keeps the corrective actions of this finding in its treatment history."
+msgstr "Un riesgo cerrado conserva las acciones correctivas de este hallazgo en el historial de su tratamiento."
+
+#, python-brace-format
+msgid "Finding no longer linked to {value0}"
+msgstr "Hallazgo desvinculado de {value0}"
+
+msgid "Its corrective actions left the treatment. Review the treatment and the residual risk."
+msgstr "Sus acciones correctivas salieron del tratamiento. Revise el tratamiento y el riesgo residual."

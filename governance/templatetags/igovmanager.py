@@ -203,10 +203,9 @@ GLOSSARY = {
         ),
     ),
     "risk_triage": (
-        gettext_lazy("Related risks"),
+        gettext_lazy("Related institutional risks"),
         gettext_lazy(
-            "Referral to risk management (triage): link the finding to at least one risk in the central "
-            "register. Assessing and treating the risk happens in risk management."
+            "Link this finding to an institutional risk scenario. SCF catalog references are associated in the risk record; probability, impact and treatment are assessed in risk management."
         ),
     ),
     "disposition": (
@@ -223,8 +222,8 @@ GLOSSARY = {
     "verification": (
         gettext_lazy("Correction check"),
         gettext_lazy(
-            "Correction verification: only a later approved assessment of the related controls concluding "
-            "Compliant confirms it. Completing the actions is not enough."
+            "Correction verification: an independent reviewer checks the completed action evidence and "
+            "confirms or returns the correction. No new assessment is required."
         ),
     ),
     "external_response": (

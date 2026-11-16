@@ -19,7 +19,6 @@
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="2">{% audit_history_link finding finding.responses.all finding.actions.all action_evidence %}
     {% if can_analyze_adjustment and next_action.action_label != _("Decide the corrective measures and planning adjustment") %}{% module_link "compliance:finding-disposition" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-disposition' finding.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="search" label=_("Analyze control adjustment") %}</a>{% endmodule_link %}{% endif %}
-    {% if can_reassess and next_action.action_label != _("Reevaluate this control") %}{% module_link "compliance:finding-reassess" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-reassess' finding.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="search" label=_("Reevaluate this control") %}</a>{% endmodule_link %}{% endif %}
     {% if finding.external_report %}{% module_link "compliance:external-report-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:external-report-detail' finding.external_report.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("View source report") %}</a>{% endmodule_link %}{% endif %}
     {% if can_edit and next_action.action_label != _("People responsible and deadlines") %}{% module_link "compliance:finding-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-edit' finding.pk %}{% endscope_link %}">{% translate "People responsible and deadlines" %}</a>{% endmodule_link %}{% endif %}{% if can_add_action %}{% module_link "compliance:finding-action-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-action-create' finding.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Add action") %}</a>{% endmodule_link %}{% endif %}{% if can_request_extension %}{% module_link "compliance:finding-deadline-extension-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-deadline-extension-request' finding.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="send" label=_("Request extension") %}</a>{% endmodule_link %}{% endif %}
   </div>
@@ -163,15 +162,21 @@
       <p>
         {% include "compliance/_finding_verification.html" with state=verification.state %}
       </p>
+      {% for confirmation in verification.confirmations %}
+      <p class="text-sm">{{ confirmation.reviewer|person_label }} · {{ confirmation.created_at|date:"SHORT_DATETIME_FORMAT" }} · {{ confirmation.get_result_display }}</p>
+      <p>{{ confirmation.notes }}</p>
+      {% endfor %}
       {% for retest in verification.retests %}
       <p class="text-sm">
         {% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' retest.assessment_id %}{% endscope_link %}#assessment-retest">{{ retest.assessment.program_control.control.code|record_code }} · {{ retest.evidence.title }}</a>{% endmodule_link %}
         · {{ retest.get_result_display }} · {{ retest.tested_at|date:"SHORT_DATETIME_FORMAT" }}</p>
       {% endfor %}{% else %}
       <p class="text-sm text-muted">
-        {% if linked_control_ids or finding.assessment_id %}{% translate "Start a reassessment from this finding. Verification requires a successful, approved retest with evidence for each related control." %}{% else %}{% translate "Link the controls this finding concerns so later assessments can verify it." %}{% endif %}
+        {% if linked_control_ids or finding.assessment_id %}{% translate "An independent reviewer confirms the correction using the evidence attached to its completed actions. No new assessment is required." %}{% else %}{% translate "Link the controls concerned so the correction can be confirmed." %}{% endif %}
       </p>
-      {% endif %}{% if finding.related_controls.all %}
+      {% endif %}
+      {% if can_confirm %}{% module_link "compliance:finding-confirm" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:finding-confirm' finding.pk %}{% endscope_link %}">{% translate "Confirm correction" %}</a>{% endmodule_link %}{% endif %}
+      {% if finding.related_controls.all %}
       <p class="text-sm">{% translate "Related controls:" %} {% for control in finding.related_controls.all %}{{ control.code|record_code }}{% if not forloop.last %}, {% endif %}{% endfor %}
       </p>
       {% endif %}{% if control_choices is not None %}{% module_link "compliance:finding-link-controls" hide %}
@@ -183,25 +188,25 @@
     </section>
     <section class="panel">
       <h2 class="text-base" id="finding-risks" tabindex="-1">{% term "risk_triage" %}</h2>
-      <p>
-        {% if finding.risk_disposition == 'NOT_APPLICABLE' %}{% translate "Historical link waiver; referral to the risk register pending." %}{% else %}{{ finding.get_risk_disposition_display }}{% endif %}
-      </p>
+      {% if finding.risks.all %}
+      <p class="ui-hint">{% translate "Findings record evidence from control assessments and may reveal weaknesses related to this scenario. A finding alone does not prove that the risk event occurred." %}</p>
+      <p>{{ finding.get_risk_disposition_display }}</p>
+      {% else %}
+      <div class="ui-alert ui-alert-danger" role="status">
+        <p><strong>{% if finding.risk_disposition == 'NOT_APPLICABLE' %}{% translate "Historical link waiver; referral to the risk register pending." %}{% else %}{{ finding.get_risk_disposition_display }}{% endif %}</strong>{% if finding.assessment.risk_triage_due_date %} · {% translate "Risk triage deadline" %} {{ finding.assessment.risk_triage_due_date|date:"SHORT_DATE_FORMAT" }}{% endif %}</p>
+        <p>{% translate "Create or select a risk to proceed." %}</p>
+        {% if finding.assessment.risk_triage_reason %}<p class="detail-prose text-sm">{{ finding.assessment.risk_triage_reason|linebreaksbr }}</p>{% endif %}
+        {% if finding.risk_justification %}<p class="text-sm">{% translate "Historical justification:" %} {{ finding.risk_justification }}</p>{% endif %}
+      </div>
+      {% endif %}
       {% for risk in finding.risks.all %}
       <p>
         {% if risk.pk in readable_risk_ids %}{% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{{ risk.code|record_code }} — {{ risk.title }}</a>{% endmodule_link %}{% else %}{{ risk.code|record_code }} — {{ risk.title }} ({% translate "no access" %}){% endif %} · {{ risk|archive_status:risk.get_status_display }}{% if risk.program_id %}<small class="block text-muted">{% translate "Sectoral IT risk matrix (RISCOS-TI):" %} {{ risk.code|record_code }}{% if risk.enterprise_matrix %} · {% translate "Enterprise risk matrix (COSO ERM)" %}{% endif %}</small>{% endif %}
       </p>
-      {% empty %}
-      <p>{% translate "Link with pending risk. Create or select a risk to proceed." %}</p>
-      {% if finding.assessment.risk_triage_due_date %}
-      <p><strong>{% translate "Findings coordination" %}</strong> · {% translate "Risk triage deadline" %} · {{ finding.assessment.risk_triage_due_date|date:"SHORT_DATE_FORMAT" }}</p>
-      <p class="detail-prose">{{ finding.assessment.risk_triage_reason|linebreaksbr }}</p>
-      {% endif %}
-      {% if finding.risk_justification %}
-      <p>{% translate "Historical justification:" %} {{ finding.risk_justification }}</p>
-      {% endif %}{% endfor %}{% if can_triage %}{% module_link "compliance:finding-link-risks" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:finding-link-risks' finding.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=risk_form %}<button class="ui-button ui-button-small ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Save related risks") %}</button></form>{% endmodule_link %}{% if 'governance.strategy.create' in capabilities %}{% module_link "management:risk-create" hide %}<a class="ui-button ui-button-small ui-button-secondary mt-2" href="{% scope_link %}{% url 'management:risk-create' %}?finding={{ finding.pk }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Create linked risk") %}</a>{% endmodule_link %}{% else %}
-      <p class="mt-2">{% translate "Ask the risk manager to register new risks and link them here." %}</p>
-      {% endif %}{% endif %}
-      {% if not settled %}<p class="mt-2 text-sm">{% module_link "management:risk-list" %}<a href="{% scope_link %}{% url 'management:risk-list' %}{% endscope_link %}">{% translate "Risk register" %}</a>{% endmodule_link %}</p>{% endif %}
+{% endfor %}{% if can_triage %}
+      <div class="ui-action-row mt-2">{% module_link "compliance:finding-link-risks" hide %}<details id="finding-link-risks" tabindex="-1"{% if risk_form.errors %} open{% endif %}><summary class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="link" label=_("Link existing institutional risk") %}</summary><form method="post" class="mt-2" action="{% scope_link %}{% url 'compliance:finding-link-risks' finding.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_errors.html" with form=risk_form %}{% include "management/_form_field.html" with field=risk_form.risks %}<button class="ui-button ui-button-small ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Save related institutional risks") %}</button></form></details>{% endmodule_link %}{% if 'governance.strategy.create' in capabilities %}{% module_link "management:risk-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:risk-create' %}?finding={{ finding.pk }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Create linked institutional risk") %}</a>{% endmodule_link %}{% endif %}</div>
+      {% if 'governance.strategy.create' not in capabilities %}<p class="mt-2">{% translate "Ask the risk manager to register new risks and link them here." %}</p>{% endif %}{% endif %}
+      {% if not settled %}<p class="mt-2 text-sm">{% module_link "management:risk-list" %}<a href="{% scope_link %}{% url 'management:risk-list' %}{% endscope_link %}">{% translate "Institutional risk register" %}</a>{% endmodule_link %}</p>{% endif %}
     </section>
     <section class="panel">
       <div class="panel-heading">

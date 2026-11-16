@@ -1,8 +1,9 @@
 {% load i18n igovmanager %}
+<section class="panel mb-4" aria-labelledby="risk-scf-references"><h2 id="risk-scf-references">{% translate "SCF catalog references" %}</h2>
 {% if risk.scf_risks.all or risk.scf_threats.all %}
-<section class="panel mb-4" aria-labelledby="risk-scf-references"><h2 id="risk-scf-references">{% translate "SCF references" %}</h2>
-<p class="ui-hint">{% translate "Source references support identification. Assess probability, impact and treatment for the institutional context." %}</p>
+<p class="ui-hint">{% translate "SCF catalogs provide standard risk and threat references. Each institutional risk describes its own scenario, scope, owner, assessment and treatment." %}</p>
 <dl class="detail-grid">
-<div><dt>{% translate "SCF catalog risks" %}</dt><dd><ul>{% for item in risk.scf_risks.all %}<li>{% module_link "management:scf-reference-detail" %}<a href="{% scope_link %}{% url 'management:scf-reference-detail' 'risks' item.pk %}{% endscope_link %}" lang="en">{{ item }}</a>{% endmodule_link %}</li>{% empty %}<li>—</li>{% endfor %}</ul></dd></div>
-<div><dt>{% translate "SCF catalog threats" %}</dt><dd><ul>{% for item in risk.scf_threats.all %}<li>{% module_link "management:scf-reference-detail" %}<a href="{% scope_link %}{% url 'management:scf-reference-detail' 'threats' item.pk %}{% endscope_link %}" lang="en">{{ item }}</a>{% endmodule_link %}</li>{% empty %}<li>—</li>{% endfor %}</ul></dd></div>
-</dl></section>{% endif %}
+<div><dt>{% translate "Risk references from the SCF catalog" %}</dt><dd><ul>{% for item in risk.scf_risks.all %}<li>{% module_link "management:scf-reference-detail" %}<a href="{% scope_link %}{% url 'management:scf-reference-detail' 'risks' item.pk %}{% endscope_link %}" lang="en">{{ item }}</a>{% endmodule_link %}</li>{% empty %}<li>—</li>{% endfor %}</ul></dd></div>
+<div><dt>{% translate "Threat references from the SCF catalog" %}</dt><dd><ul>{% for item in risk.scf_threats.all %}<li>{% module_link "management:scf-reference-detail" %}<a href="{% scope_link %}{% url 'management:scf-reference-detail' 'threats' item.pk %}{% endscope_link %}" lang="en">{{ item }}</a>{% endmodule_link %}</li>{% empty %}<li>—</li>{% endfor %}</ul></dd></div>
+</dl>{% else %}<p>{% translate "No SCF catalog references associated." %}</p>{% endif %}
+</section>

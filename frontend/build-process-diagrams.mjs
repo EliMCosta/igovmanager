@@ -9,6 +9,9 @@ const root = 'governance/process_reference';
 const catalog = JSON.parse(await readFile(`${root}/catalog.json`, 'utf8'));
 const screenshots = process.argv.includes('--screenshots');
 const validateOnly = process.argv.includes('--validate-only');
+// --check fails when a committed diagram differs from the generated one, without writing.
+const check = process.argv.includes('--check');
+const drifted = [];
 const requested = process.argv.filter(arg => arg.startsWith('--key=')).map(arg => arg.slice(6));
 const drawings = catalog.entries.filter(entry => ['PROCESS', 'ACTIVITY'].includes(entry.level) && (!requested.length || requested.includes(entry.key)));
 if (requested.some(key => !drawings.some(entry => entry.key === key))) throw new Error('Unknown diagram key.');
@@ -45,13 +48,19 @@ try {
       viewer.get('canvas').zoom('fit-viewport');
       return { svg: (await viewer.saveSVG()).svg, xml: (await viewer.saveXML({ format: true })).xml };
     }, xml);
-    if (!validateOnly) await writeFile(`${root}/diagrams/${entry.key}.bpmn`, rendered.xml);
+    const target = `${root}/diagrams/${entry.key}.bpmn`;
+    if (check && rendered.xml !== await readFile(target, 'utf8').catch(() => null)) drifted.push(entry.key);
+    if (!validateOnly && !check) await writeFile(target, rendered.xml);
     if (screenshots) {
       await writeFile(`${artifacts}/${entry.key}.svg`, rendered.svg);
       await page.screenshot({ path: `${artifacts}/${entry.key}.png` });
     }
     await page.evaluate(() => window.lastViewer.destroy());
-    console.log(`Validated ${entry.key}${validateOnly ? '' : ' and saved'}.`);
+    if (!check) console.log(`Validated ${entry.key}${validateOnly ? '' : ' and saved'}.`);
   }
-  console.log(`${validateOnly ? "Validated" : "Generated and validated"} ${drawings.length} diagrams (${catalog.version}).`);
+  if (drifted.length) {
+    console.error(`${drifted.length} committed diagrams differ from the generator; run node frontend/build-process-diagrams.mjs:\n${drifted.join('\n')}`);
+    process.exitCode = 1;
+  }
+  console.log(`${validateOnly || check ? "Validated" : "Generated and validated"} ${drawings.length} diagrams (${catalog.version}).`);
 } finally { await browser.close(); }

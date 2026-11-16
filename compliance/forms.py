@@ -777,7 +777,7 @@ class AssessmentForm(ComplianceStyledForm):
         self.fields["risks"].queryset = risk_form.fields["risks"].queryset
         self.fields["risks"].label_from_instance = risk_form.fields["risks"].label_from_instance
         self.fields["risks"].widget.attrs.update(risk_form.fields["risks"].widget.attrs)
-        self.fields["risks"].label = gettext("Linked risks")
+        self.fields["risks"].label = gettext("Related institutional risks")
         self.fields["risks"].help_text = format_lazy(
             "{} {}",
             gettext(
@@ -1502,12 +1502,8 @@ class FindingActionEvidenceForm(forms.Form):
 
 class RiskLinkForm(forms.Form):
     risks = forms.ModelMultipleChoiceField(
-        label=gettext_lazy("Existing risks"),
+        label=gettext_lazy("Existing institutional risks"),
         queryset=GovernanceRisk.objects.none(),
-        help_text=gettext_lazy(
-            "Link the risks the finding exposes; assessing and treating them is done in risk management. "
-            "Closed risks are not listed: reopen the risk in the register first."
-        ),
     )
 
     def __init__(self, *args, program=None, finding=None, user=None, linked=None, **kwargs):
@@ -1534,9 +1530,7 @@ class RiskLinkForm(forms.Form):
         self.fields["risks"].widget.attrs["data-searchable"] = "true"
         self.fields["risks"].widget.attrs["size"] = 6
         self.fields["risks"].help_text = gettext(
-            "Search by code or title. Selected risks stay visible while you search. "
-            "Assessing and treating linked risks is done in risk management. "
-            "Closed risks cannot receive new links; existing links are preserved."
+            "Search institutional risks by code or title. Selected risks stay visible while you search. Closed risks cannot receive new links; existing links are preserved."
         )
         if finding and not self.is_bound:
             self.fields["risks"].initial = finding.risks.all()

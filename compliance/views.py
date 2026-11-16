@@ -4100,7 +4100,7 @@ def finding_list(request: HttpRequest) -> HttpResponse:
 @compliance_access
 def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_forms=None) -> HttpResponse:
     from compliance.review_views import DispositionForm
-    from compliance.services.journey import can_start_reassessment, finding_guidance
+    from compliance.services.journey import finding_guidance
 
     finding = _finding_for_user(request, pk)
     for action in finding.actions.all():
@@ -4133,7 +4133,13 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_f
     can_triage = can_edit
     evidence = [item for action in finding.actions.all() for item in action.evidence.all()]
     can_add_action = can_create_finding_action(request.user, finding)
-    can_reassess = can_start_reassessment(finding, request.user)
+    from compliance.services.confirmation import can_confirm_correction, correction_returned
+
+    can_confirm = (
+        verification["state"] != "verified"
+        and can_confirm_correction(request.user, finding)
+        and not correction_returned(finding)
+    )
     followup = finding_followup(finding)
     return render(
         request,
@@ -4143,7 +4149,7 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_f
             "disposition_form": DispositionForm(actor=request.user, finding=finding),
             "can_coordinate": can_coordinate_findings(request.user, finding.program),
             "can_edit": can_edit,
-            "can_reassess": can_reassess,
+            "can_confirm": can_confirm,
             "can_add_action": can_add_action,
             "can_analyze_adjustment": can_add_action
             and not FindingDisposition.objects.filter(finding=finding).exclude(decision="PENDING").exists(),
@@ -4174,7 +4180,7 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_f
             "response_send_form": FindingResponseSendForm(),
             "deadline_extension_form": deadline_extension_form,
             "next_action": finding_guidance(
-                finding, request.user, verification=verification, can_reassess=can_reassess
+                finding, request.user, verification=verification
             ),
             "workflow_steps": FINDING_STEPS,
             "verification": verification,
@@ -4351,7 +4357,7 @@ def finding_action_move(request: HttpRequest, pk, target: str) -> HttpResponse:
         else:
             messages.success(
                 request,
-                gettext("Action completed; awaiting verification by a new assessment.")
+                gettext("Action completed; awaiting independent confirmation of its evidence.")
                 if target == FindingActionStatus.COMPLETED
                 else gettext("Status of the updated action."),
             )

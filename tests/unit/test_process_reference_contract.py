@@ -173,7 +173,7 @@ def test_independent_business_and_registry_coverage():
     from work.flow_types import flow_types
 
     assert reference.catalog()["schema_version"] == 2
-    assert reference.catalog()["version"] == "2.5.6"
+    assert reference.catalog()["version"] == "2.5.7"
     assert {r["workflow"] for r in INVENTORY["business_operations"]} == {p["key"] for p in PROCESSES}
     for operation in INVENTORY["business_operations"]:
         task = reference.get(operation["task"])
@@ -529,7 +529,7 @@ def test_keep_without_open_actions_can_wait_for_reassessment_without_creating_an
         {
             "Gateway_disposition": "KEEP; no new action required",
             "Gateway_actions": "No",
-            "Gateway_verified": "Awaiting later assessment or linked controls",
+            "Gateway_verified": "Awaiting evidence, controls or review",
         },
     )
     assert {"Activity_confirm", "Event_wait_assessment"} <= steps
@@ -549,3 +549,35 @@ def test_verified_correction_keeps_other_followup_obligations_open():
     )
     assert "Event_wait_obligations" in steps
     assert {"Event_end", "Activity_correct", "Activity_send"}.isdisjoint(steps)
+
+
+def test_correction_confirmation_is_an_independent_human_decision_on_existing_evidence():
+    process = ET.fromstring(reference.diagram("finding-response-confirm")).find("b:process", NS)
+    ready = steps_before_wait(process, "Event_start", {"Gateway_ready": "Yes"})
+    pending = steps_before_wait(process, "Event_start", {"Gateway_ready": "No"})
+    review = "Activity_finding_response_confirm_review"
+    projection = "Activity_finding_response_confirm_confirm"
+    assert review in ready and review not in pending
+    assert projection in ready and projection in pending
+    assert process.find(f"b:userTask[@id='{review}']", NS) is not None
+    assert process.find(f"b:serviceTask[@id='{projection}']", NS) is not None
+    assert all("assessment" not in step for step in ready)
+
+
+def test_returned_correction_requires_new_work_before_confirmation():
+    process = ET.fromstring(reference.diagram("finding-response")).find("b:process", NS)
+    steps = steps_before_wait(
+        process,
+        "Gateway_verified",
+        {"Gateway_verified": "Returned for correction", "Gateway_actions": "Yes"},
+    )
+    assert {"Activity_correct", "Activity_verify", "Activity_confirm"} <= steps
+    assert {"Event_end", "Activity_send"}.isdisjoint(steps)
+
+
+def test_automatic_finding_treatment_links_do_not_require_manual_planning():
+    process = ET.fromstring(reference.diagram("risk-treatment-plan")).find("b:process", NS)
+    automatic = steps_before_wait(process, "Event_sync_start")
+    assert "Activity_risk_treatment_plan_sync" in automatic
+    assert "Activity_risk_treatment_plan_1" not in automatic
+    assert process.find("b:serviceTask[@id='Activity_risk_treatment_plan_sync']", NS) is not None

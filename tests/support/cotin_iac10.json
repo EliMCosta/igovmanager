@@ -1,0 +1,167 @@
+{
+  "personas": {
+    "owner": {
+      "name": "D. Pessoa",
+      "username": "d.pessoa",
+      "role": "Avaliador e responsável pelo controle",
+      "division": "DISEG",
+      "access_role": "COTIN_IAC10_AVALIADOR",
+      "scope_unit": "COTIN",
+      "capabilities": [
+        "compliance.read",
+        "compliance.export",
+        "compliance.programs.read",
+        "compliance.programs.execute",
+        "compliance.programs.update",
+        "compliance.findings.read",
+        "compliance.findings.create",
+        "compliance.findings.execute"
+      ]
+    },
+    "reviewer": {
+      "name": "F. Tabosa",
+      "username": "f.tabosa",
+      "role": "Revisor da segunda linha",
+      "division": "DIGTI",
+      "access_role": "COTIN_IAC10_REVISAO",
+      "scope_unit": "COTIN",
+      "capabilities": [
+        "compliance.read",
+        "compliance.export",
+        "compliance.programs.read",
+        "compliance.programs.review",
+        "compliance.programs.approve"
+      ]
+    },
+    "risk": {
+      "name": "D. Reis",
+      "username": "d.reis",
+      "role": "Responsável pelo risco",
+      "division": "DIRAU",
+      "access_role": "COTIN_IAC10_RISCO",
+      "scope_unit": "COTIN",
+      "capabilities": [
+        "compliance.read",
+        "governance.strategy.read",
+        "governance.strategy.update"
+      ]
+    },
+    "coord": {
+      "name": "Eli",
+      "username": "eli.triagem",
+      "role": "Apoio GRC",
+      "division": "DIGTI",
+      "access_role": "COTIN_IAC10_COORD",
+      "scope_unit": "COTIN",
+      "capabilities": [
+        "compliance.read",
+        "compliance.programs.read",
+        "compliance.programs.create",
+        "compliance.programs.update",
+        "compliance.findings.read",
+        "compliance.findings.update",
+        "governance.strategy.read",
+        "management.tasks.read"
+      ]
+    },
+    "auditor": {
+      "name": "Hugo",
+      "username": "hugo.auditoria",
+      "role": "Auditor",
+      "access_role": "AUDITOR",
+      "scope_unit": "COTIN",
+      "demonstration_only": true
+    }
+  },
+  "program": {
+    "code": "COTIN-TI-2026",
+    "name": "Conformidade de TI da COTIN"
+  },
+  "campaign": "1ª campanha 2026 · Avaliar controle de TI · IAC-10",
+  "control": {
+    "code": "IAC-10",
+    "legacy": "IAC-16",
+    "title": "Gestão de acessos privilegiados (PAM)",
+    "release": "2026.3",
+    "rank": 1,
+    "execution_division": "DISEG",
+    "review_division": "DIGTI",
+    "review_days": 90,
+    "role_scope": "Avaliação do normativo de segurança da informação de IAC-10",
+    "findings_coordination_division": "DIGTI"
+  },
+  "procedures": [
+    {
+      "title": "Teste de controle IAC-10 — Gestão de acessos privilegiados (PAM) (código anterior: IAC-16)",
+      "objective": "Verificar se os acessos privilegiados (administração de domínio, servidores, bancos de dados, rede e sistemas) estão restritos a funções autorizadas e são concedidos somente por processo formal de autorização.",
+      "steps": "1. Obter o normativo de gestão de dados confidenciais de usuários de acesso privilegiado (PAM) e verificar se está aprovado e vigente.\n2. Verificar se o normativo define quem pode ter acesso privilegiado, como ele é autorizado (aprovador e registro no SEI/chamado), a separação entre conta administrativa e conta de uso diário e a revisão periódica.\n3. Obter o relatório de implementação da solução PAM e verificar quais contas e ativos privilegiados estão sob a solução.\n4. Conferir com o operador, na solução PAM, 10 contas privilegiadas (todas, se menos de 10): titular identificado, ativo no RH e autorização conforme o normativo. Registrar o resultado na justificativa.\n5. Registrar as divergências e concluir.",
+      "expected": "Normativo aprovado e vigente; solução PAM implantada cobrindo as contas privilegiadas; contas da amostra com titular ativo e autorização conforme o normativo.",
+      "sample": "10 contas privilegiadas da solução PAM (ou todas, se menos de 10)",
+      "kri": "Nº de contas privilegiadas; nº sem autorização formal; nº de desligados com acesso privilegiado (meta: 0)."
+    }
+  ],
+  "objectives": [
+    {
+      "code": "IAC-10_A01",
+      "criteria": "Os acessos privilegiados estão restritos a funções autorizadas (inventário conferido com RH e atribuições).",
+      "method": "Exame"
+    },
+    {
+      "code": "IAC-10_A02",
+      "criteria": "Os acessos privilegiados são concedidos somente por processo documentado de autorização (amostra com autorização formal).",
+      "method": "Teste"
+    }
+  ],
+  "sources": [
+    {
+      "id": "EV-IAC-10-01",
+      "measure": "PM2024-057",
+      "risk_label": "1075 · TI002 Acesso indevido a sistemas e dados",
+      "description": "Normativo com procedimentos para gerenciar, armazenar e distribuir dados confidenciais de usuários de acesso privilegiado (PAM)"
+    },
+    {
+      "id": "EV-IAC-10-02",
+      "measure": "PM2024-058",
+      "risk_label": "1076 · TI002 Acesso indevido a sistemas e dados",
+      "description": "Relatório de implementação de solução de tecnologia para gerenciamento de dados confidenciais de usuários de acesso privilegiado (PAM)"
+    }
+  ],
+  "risk": {
+    "code": "1075",
+    "title": "TI002 · Acesso indevido a sistemas e dados",
+    "linked_measure": "PM2024-057",
+    "owner_division": "DIRAU",
+    "ownership_basis": "D. Reis responde pelos riscos de Gestão de acessos privilegiados (PAM) por ser gestor da infraestrutura de TIC da DIRAU.",
+    "registry_unit": "COTIN"
+  },
+  "example": {
+    "mode": "demonstração",
+    "affected_accounts": [
+      "PAM-03",
+      "PAM-08"
+    ],
+    "action_title": "Revogar acessos PAM sem autorização formal",
+    "retest_evidence_title": "Reteste IAC-10 · PAM-03 e PAM-08"
+  },
+  "schema_version": 1,
+  "scope_unit": "COTIN",
+  "validation": {
+    "environment": "Demonstração isolada em Chromium e PostgreSQL",
+    "date": "2026-11-15",
+    "permissions_scope": "COTIN",
+    "operational_profiles": [
+      "owner",
+      "reviewer",
+      "coord",
+      "risk"
+    ],
+    "risk_permissions_note": "Na execução de validação, D. Reis recebeu leitura de conformidade e gestão de risco em duas concessões no mesmo escopo COTIN. O perfil de carga reúne as mesmas capacidades.",
+    "checks": [
+      "A aprovação pelo próprio avaliador foi bloqueada.",
+      "A revisora não executou a avaliação.",
+      "A coordenação abriu a reavaliação e teve a edição do risco negada.",
+      "O responsável pelo risco conduziu o tratamento e o monitoramento."
+    ],
+    "example_results": "Contas, evidências e resultados de demonstração. A carga usa as referências das evidências esperadas e não registra seus resultados."
+  }
+}

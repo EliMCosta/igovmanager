@@ -162,6 +162,6 @@ The project's Processes tab has its API under the project: `GET /api/v1/portfoli
 
 To open a targeted reassessment, pass the finding UUID in `finding` when creating a compliance campaign. Select controls of the finding from the program's active baseline. Each created assessment carries a `finding_retest`. The executor updates its `corrected_at`, `tested_at` (ISO 8601 timestamps), `result` (`PASS` or `FAIL`), `notes` and `evidence` (UUID). Register the evidence in that assessment using the existing evidence endpoint. An independent approval freezes the retest and its evidence together with the assessment.
 
-For a deficient assessment whose risk is still unidentified, send `risk_triage_reason` and `risk_triage_due_date` through the assessment update API before submission. The approval opens the findings coordination task. Use the existing finding risk endpoint to link risks and complete triage.
+For a deficient assessment whose risk is still unidentified, send `risk_triage_reason` and `risk_triage_due_date` through the assessment update API before submission. The approval opens the GRC support task. Use the existing finding risk endpoint to link risks and complete triage.
 
 In `POST /api/v1/management/risks/{id}/add-mitigation/`, send `finding_action` (UUID) to use an open corrective action from a finding linked to the risk. The response includes `id` of the link and `finding_action`. Standalone mitigation accepts `title`, `description`, `assignee` and `due_date` and returns `task`.

@@ -43,7 +43,7 @@ from governance.services.planning_access import visible_indicator_measurements
 RISK_COLUMNS = {
     "event": gettext_lazy("Risk event"),
     "id": gettext_lazy("Risk ID"),
-    "factors": gettext_lazy("Risk factors"),
+    "factors": gettext_lazy("Causes and risk factors"),
     "owner": gettext_lazy("Risk owner"),
     "due_date": gettext_lazy("Planned mitigating date"),
     "plan": gettext_lazy("Mitigation plan"),
@@ -61,7 +61,7 @@ RISK_COLUMNS = {
     "residual_impact": gettext_lazy("Residual impact"),
     "residual": gettext_lazy("Residual level"),
     "overdue": gettext_lazy("Deadline passed"),
-    "next_review": gettext_lazy("Next revision"),
+    "next_review": gettext_lazy("Reassess risk by"),
     "accepted_until": gettext_lazy("Validity of acceptance"),
     "progress": gettext_lazy("Mitigation actions"),
     "external_status": gettext_lazy("External referral"),
@@ -69,6 +69,7 @@ RISK_COLUMNS = {
     "updated_at": gettext_lazy("Last updated"),
     "findings": gettext_lazy("Findings of origin"),
     "history": gettext_lazy("Historical availability"),
+    "consequences": gettext_lazy("Potential consequences"),
 }
 PERFORMANCE_COLUMNS = {
     "type": gettext_lazy("Type"),
@@ -80,7 +81,7 @@ PERFORMANCE_COLUMNS = {
     "observations": gettext_lazy("Result / observation"),
 }
 DEFAULT_COLUMNS = list(RISK_COLUMNS)[:8]
-NARRATIVE = {"event", "factors", "plan", "observations", "findings", "origins"}
+NARRATIVE = {"consequences", "event", "factors", "plan", "observations", "findings", "origins"}
 FILTERS = {"unit", "status", "owner"}
 
 
@@ -272,6 +273,7 @@ def risk_rows(report):
                 "id": risk.code,
                 "event": historical_value("title", risk.title),
                 "factors": historical_value("risk_factors", risk.risk_factors),
+                "consequences": historical_value("potential_consequences", risk.potential_consequences),
                 "owner": historical_value("owner", risk.owner.get_full_name() or risk.owner.username),
                 "unit": historical_value("unit", risk.unit.name),
                 "category": historical_value("category", reference_label(risk.category, translatable=True)),

@@ -292,10 +292,11 @@ test("external findings preserve records and independent response review", async
   await expect(page).toHaveURL(url);
   await session(page, "carla.conformidade");
   await page.goto(url);
+  await page.locator("#finding-link-risks > summary").click();
   const riskForm = page.locator(`form${endsWith("action", "/risks/")}`);
   const riskOption = await riskForm.locator('[name="risks"] option').first().getAttribute("value");
   await riskForm.locator('[name="risks"]').selectOption(riskOption);
-  await submitAndWait(page, riskForm.getByRole("button", { name: "Save related risks", exact: true }));
+  await submitAndWait(page, riskForm.getByRole("button", { name: "Save related institutional risks", exact: true }));
   await mutate(page, "post", `external-audits/${engagement.id}/close/`, {}, 400);
   await session(page, "diego.arquiteto");
   await page.goto(url);

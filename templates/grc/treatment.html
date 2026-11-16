@@ -44,6 +44,7 @@
 {% endif %}
 <section class="panel mb-4">
   <h2>{% translate "Mitigation actions" %}</h2>
+  <p class="ui-hint">{% translate "Corrective actions from related findings are linked automatically, preserving their owner, deadline and evidence. Required treatment approvals still apply." %}</p>
   <p class="ui-hint">{% translate "The treatment plan describes the response. Actions are separately assigned work with an owner and deadline; an action is not required for every response." %}</p>
 {% if can_edit and risk.status != 'CLOSED' %}
   <details id="treatment-add-action" class="my-3"{% if task_form.is_bound %} open{% endif %}>
@@ -52,12 +53,14 @@
     <form method="post"{% if treatment_decision_required %} aria-describedby="treatment-change-warning"{% endif %}>{% csrf_token %}<input type="hidden" name="action" value="task">{% include "management/_form_fields.html" with form=task_form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="add" label=_("Create action") %}</button></form>
   </details>
   {% if shared_form %}
+  {% if shared_form.is_bound or shared_form.fields.finding_action.queryset.exists %}
   <details class="my-3" id="treatment-share-action"{% if shared_form.is_bound %} open{% endif %}>
     <summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="link" label=_("Use an existing corrective action") %}</summary>
     <p>{% translate "The finding keeps the responsible person, deadline and completion evidence. The same action counts towards this risk treatment." %}</p>
     {% if treatment_decision_required %}<p class="ui-alert ui-alert-warning">{% translate "Changes to the treatment or its actions require an external decision on the updated treatment before execution. If it has already been sent, submit it again. Planning approval does not renew that decision." %}</p>{% endif %}
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="share">{% include "management/_form_fields.html" with form=shared_form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="link" label=_("Link corrective action") %}</button></form>
   </details>
+  {% endif %}
   {% endif %}
   {% endif %}
   {% for item in actions %}

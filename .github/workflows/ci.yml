@@ -42,7 +42,7 @@ jobs:
   assets:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -53,6 +53,9 @@ jobs:
       - run: npm run build
       # Committed assets must match a fresh build of the frontend sources.
       - run: git diff --exit-code -- static/
+      # Committed process diagrams must match the shared generator (layout measured in Chromium).
+      - run: npx playwright install --with-deps chromium
+      - run: npm run diagrams:check
 
   # Specs that stub their own pages and only need /jsi18n/, / and static files from a
   # local runserver; specs needing the seeded acceptance stack are not run here.

@@ -54,15 +54,15 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_identify" name="Register risk and ownership" calledElement="Process_risk-assessment-identify">
-      <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment.</bpmn:documentation>
+      <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:startEvent id="Event_review_start" name="Review due, acceptance returned or evidence changed">
-      <bpmn:documentation>Review due, acceptance returned or evidence changed</bpmn:documentation>
+    <bpmn:startEvent id="Event_review_start" name="Review due, acceptance returned or control results changed">
+      <bpmn:documentation>Review due, acceptance returned or control results changed</bpmn:documentation>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
       <bpmn:conditionalEventDefinition id="Condition_review_start">
-        <bpmn:condition xsi:type="bpmn:tFormalExpression">Review due, acceptance returned or evidence changed</bpmn:condition>
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Review due, acceptance returned or control results changed</bpmn:condition>
       </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:exclusiveGateway id="Gateway_join_assess">
@@ -73,7 +73,7 @@
       <bpmn:outgoing>Flow_24</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_assess" name="Assess under current policy" calledElement="Process_risk-assessment-assess">
-      <bpmn:documentation>Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval.</bpmn:documentation>
+      <bpmn:documentation>Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval. Use effective approved results and existing evidence of linked controls, assessments and findings, respecting access scope, inherited results and suspending exceptions. The owner may explicitly record a justified reassessment with unchanged values. Record the control assessment sources in the snapshot and set the reassessment deadline, including risks without controls and acceptance validity. Do not create another campaign or repeat control tests; approval of a control does not itself change residual risk or renew acceptance.</bpmn:documentation>
       <bpmn:incoming>Flow_24</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
@@ -184,7 +184,7 @@
       </bpmn:timerEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_reviews" name="Flag due risk reviews" calledElement="Process_risk-assessment-reviews">
-      <bpmn:documentation>Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation.</bpmn:documentation>
+      <bpmn:documentation>Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications.</bpmn:documentation>
       <bpmn:incoming>Flow_22</bpmn:incoming>
       <bpmn:outgoing>Flow_23</bpmn:outgoing>
     </bpmn:callActivity>
@@ -287,7 +287,7 @@
     <bpmn:participant id="risk-assessment-identify__Pool" name="Register risk and ownership" processRef="Process_risk-assessment-identify" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-assessment-identify" isExecutable="false">
-    <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment.</bpmn:documentation>
+    <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record.</bpmn:documentation>
     <bpmn:laneSet id="risk-assessment-identify__LaneSet">
       <bpmn:lane id="risk-assessment-identify__Lane_0" name="Risk manager">
         <bpmn:flowNodeRef>risk-assessment-identify__Event_start</bpmn:flowNodeRef>
@@ -295,12 +295,12 @@
         <bpmn:flowNodeRef>risk-assessment-identify__Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="risk-assessment-identify__Event_start" name="Risk description, unit, eligible owner and affected controls">
+    <bpmn:startEvent id="risk-assessment-identify__Event_start" name="Risk event, causes, potential consequences, unit, eligible owner and affected controls">
       <bpmn:documentation>Risk identified from the risk list, a compliance finding or a failed control test</bpmn:documentation>
       <bpmn:outgoing>risk-assessment-identify__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="risk-assessment-identify__Activity_risk_assessment_identify_1" name="Register risk and ownership">
-      <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment.</bpmn:documentation>
+      <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record.</bpmn:documentation>
       <bpmn:incoming>risk-assessment-identify__Flow_1</bpmn:incoming>
       <bpmn:outgoing>risk-assessment-identify__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -315,7 +315,7 @@
     <bpmn:participant id="risk-assessment-assess__Pool" name="Assess under current policy" processRef="Process_risk-assessment-assess" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-assessment-assess" isExecutable="false">
-    <bpmn:documentation>Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval.</bpmn:documentation>
+    <bpmn:documentation>Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval. Use effective approved results and existing evidence of linked controls, assessments and findings, respecting access scope, inherited results and suspending exceptions. The owner may explicitly record a justified reassessment with unchanged values. Record the control assessment sources in the snapshot and set the reassessment deadline, including risks without controls and acceptance validity. Do not create another campaign or repeat control tests; approval of a control does not itself change residual risk or renew acceptance.</bpmn:documentation>
     <bpmn:laneSet id="risk-assessment-assess__LaneSet">
       <bpmn:lane id="risk-assessment-assess__Lane_0" name="Risk manager">
         <bpmn:flowNodeRef>risk-assessment-assess__Event_start</bpmn:flowNodeRef>
@@ -328,7 +328,7 @@
       <bpmn:outgoing>risk-assessment-assess__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="risk-assessment-assess__Activity_risk_assessment_assess_1" name="Assess under current policy">
-      <bpmn:documentation>Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval.</bpmn:documentation>
+      <bpmn:documentation>Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval. Use effective approved results and existing evidence of linked controls, assessments and findings, respecting access scope, inherited results and suspending exceptions. The owner may explicitly record a justified reassessment with unchanged values. Record the control assessment sources in the snapshot and set the reassessment deadline, including risks without controls and acceptance validity. Do not create another campaign or repeat control tests; approval of a control does not itself change residual risk or renew acceptance.</bpmn:documentation>
       <bpmn:incoming>risk-assessment-assess__Flow_1</bpmn:incoming>
       <bpmn:outgoing>risk-assessment-assess__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -548,7 +548,7 @@
     <bpmn:participant id="risk-assessment-reviews__Pool" name="Flag due risk reviews" processRef="Process_risk-assessment-reviews" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-assessment-reviews" isExecutable="false">
-    <bpmn:documentation>Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation.</bpmn:documentation>
+    <bpmn:documentation>Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications.</bpmn:documentation>
     <bpmn:laneSet id="risk-assessment-reviews__LaneSet">
       <bpmn:lane id="risk-assessment-reviews__Lane_0" name="Worker">
         <bpmn:flowNodeRef>risk-assessment-reviews__Event_start</bpmn:flowNodeRef>
@@ -561,7 +561,7 @@
       <bpmn:outgoing>risk-assessment-reviews__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="risk-assessment-reviews__Activity_risk_assessment_reviews_schedule" name="Flag due risk reviews">
-      <bpmn:documentation>Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation.</bpmn:documentation>
+      <bpmn:documentation>Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications.</bpmn:documentation>
       <bpmn:incoming>risk-assessment-reviews__Flow_1</bpmn:incoming>
       <bpmn:outgoing>risk-assessment-reviews__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

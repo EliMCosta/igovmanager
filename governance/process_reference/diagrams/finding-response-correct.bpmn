@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Plan corrective actions" processRef="Process_finding-response-correct" />
   </bpmn:collaboration>
   <bpmn:process id="Process_finding-response-correct" isExecutable="false">
-    <bpmn:documentation>Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so a later assessment can verify the correction. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason. Request a new remediation deadline, or for an external finding a new response deadline, with justification; the second line receives a decision task. Remediation deadlines no longer change after the correction is verified, nor response deadlines after the reply is sent. Approve or reject the request; a rejection needs a reason. Approval applies only if the deadline has not changed since the request; an approved remediation extension also moves open actions due on or after the previous deadline.</bpmn:documentation>
+    <bpmn:documentation>Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so an independent reviewer can confirm the correction. A new action is automatically linked to the treatment of the finding's related open risks. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason. Request a new remediation deadline, or for an external finding a new response deadline, with justification; the second line receives a decision task. Remediation deadlines no longer change after the correction is verified, nor response deadlines after the reply is sent. Approve or reject the request; a rejection needs a reason. Approval applies only if the deadline has not changed since the request; an approved remediation extension also moves open actions due on or after the previous deadline.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Finding owner with applicable authority">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -13,7 +13,7 @@
         <bpmn:flowNodeRef>Gateway_join_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Finding coordinator">
+      <bpmn:lane id="Lane_1" name="GRC support">
         <bpmn:flowNodeRef>Activity_finding_response_correct_request</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_2" name="Independent second-line reviewer">
@@ -25,7 +25,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_finding_response_correct_1" name="Create corrective actions">
-      <bpmn:documentation>Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so a later assessment can verify the correction. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason.</bpmn:documentation>
+      <bpmn:documentation>Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so an independent reviewer can confirm the correction. A new action is automatically linked to the treatment of the finding's related open risks. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

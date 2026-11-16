@@ -20,6 +20,7 @@ from compliance.models import (
     ExternalAuditDiligence,
     ExternalAuditEngagement,
     FindingAction,
+    FindingConfirmation,
 )
 from core.models import BackgroundJob, User, UserIdentity
 from governance.models import GovernanceRisk, GRCReport, PlanningAction
@@ -169,6 +170,9 @@ else:
             )
         ),
         "findings": list(ComplianceFinding.objects.filter(risks=risk).values("title", "assessment_id")),
+        "confirmations": list(
+            FindingConfirmation.objects.filter(finding__risks=risk).values("result", "reviewer__username")
+        ),
         "reports": list(
             ComplianceReport.objects.filter(pk__in=state["reports"]).values("status", "format", "error")
         ),
@@ -187,7 +191,9 @@ else:
     assert all(row["task__status"] == "DONE" for row in result["risk"]["mitigations"])
     assert result["new_revision"][0]["state"] == "APPROVED"
     assert result["baseline"][0]["state"] == "ACTIVE"
-    assert [row["result"] for row in result["assessments"]].count("CONFORMS") == 1
+    # The partial result stays; the correction is confirmed once without a new assessment.
+    assert [row["result"] for row in result["assessments"]] == ["PARTIAL"]
+    assert [row["result"] for row in result["confirmations"]] == ["PASS"]
     assert all(row["state"] == AssessmentState.APPROVED for row in result["assessments"])
     assert all(row["status"] == "READY" for row in result["reports"])
     assert all(row["generation_state"] == "READY" for row in result["grc_reports"])

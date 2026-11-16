@@ -397,6 +397,16 @@
       "workflow": "risk-assessment",
       "task": "risk-assessment-policy-approve",
       "implementation": "governance/services/risks.py#approve_risk_policy"
+    },
+    {
+      "workflow": "finding-response",
+      "task": "finding-response-confirm-review",
+      "implementation": "compliance/services/confirmation.py#confirm_correction"
+    },
+    {
+      "workflow": "risk-treatment",
+      "task": "risk-treatment-plan-sync",
+      "implementation": "governance/services/institutional_risks.py#sync_finding_treatments"
     }
   ],
   "flow_types": {

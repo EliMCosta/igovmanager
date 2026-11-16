@@ -7,6 +7,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
@@ -236,13 +237,13 @@ class GovernanceRisk(TimeStampedUUIDModel):
         "compliance.SCFRiskCatalogEntry",
         blank=True,
         related_name="institutional_risks",
-        verbose_name=gettext_lazy("SCF catalog risks"),
+        verbose_name=gettext_lazy("Risk references from the SCF catalog"),
     )
     scf_threats = models.ManyToManyField(
         "compliance.SCFThreatCatalogEntry",
         blank=True,
         related_name="institutional_risks",
-        verbose_name=gettext_lazy("SCF catalog threats"),
+        verbose_name=gettext_lazy("Threat references from the SCF catalog"),
     )
     products = models.ManyToManyField(
         Product, blank=True, related_name="governancerisks", verbose_name=gettext_lazy("Products")
@@ -294,7 +295,8 @@ class GovernanceRisk(TimeStampedUUIDModel):
         related_name="marked_enterprise_risks",
         verbose_name=gettext_lazy("Marked for enterprise matrix by"),
     )
-    risk_factors = models.TextField(gettext_lazy("Risk factors"), blank=True)
+    risk_factors = models.TextField(gettext_lazy("Causes and risk factors"), blank=True)
+    potential_consequences = models.TextField(gettext_lazy("Potential consequences"), blank=True)
     observations = models.TextField(gettext_lazy("Observation"), blank=True)
     external_decision_required = models.BooleanField(
         gettext_lazy("Depends on external decision"), default=False
@@ -302,7 +304,7 @@ class GovernanceRisk(TimeStampedUUIDModel):
     requested_resources = models.TextField(gettext_lazy("Resources requested"), blank=True)
     code = models.CharField(max_length=40, verbose_name=gettext_lazy("Code"))
     title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
-    description = models.TextField(verbose_name=gettext_lazy("Description"))
+    description = models.TextField(verbose_name=gettext_lazy("Risk event"))
     category = models.ForeignKey(
         ReferenceValue,
         on_delete=models.PROTECT,
@@ -340,7 +342,7 @@ class GovernanceRisk(TimeStampedUUIDModel):
     )
     treatment_plan = models.TextField(verbose_name=gettext_lazy("Treatment plan"))
     due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Deadline"))
-    next_review = models.DateField(verbose_name=gettext_lazy("Next revision"))
+    next_review = models.DateField(verbose_name=gettext_lazy("Reassess risk by"))
     status = models.CharField(
         max_length=12,
         choices=RiskStatus.choices,
@@ -440,11 +442,15 @@ class GovernanceRisk(TimeStampedUUIDModel):
 
     @property
     def treatment_overdue(self) -> bool:
-        return (
-            self.status == RiskStatus.TREATING
-            and self.due_date is not None
-            and self.due_date < timezone.localdate()
-        )
+        """The treatment deadline passed, or one of its open actions (task or finding action) is late."""
+        if self.status != RiskStatus.TREATING:
+            return False
+        if self.due_date is not None and self.due_date < timezone.localdate():
+            return True
+        late = getattr(self, "late_treatment_action", None)  # annotated by risk lists
+        if late is None:
+            late = type(self).objects.filter(pk=self.pk).filter(late_treatment_action_exists()).exists()
+        return late
 
     @property
     def acceptance_valid(self) -> bool:
@@ -464,6 +470,26 @@ class GovernanceRisk(TimeStampedUUIDModel):
 
     def __str__(self) -> str:
         return f"{self.code} — {self.title}"
+
+
+def late_treatment_action_exists():
+    """Exists() over a risk's open treatment actions whose own deadline has passed."""
+    from governance.grc_models import RiskTreatmentAction
+
+    today = timezone.localdate()
+    late_task = Q(task__due_date__lt=today) & ~Q(task__status__in=["DONE", "CANCELLED"])
+    late_finding_action = Q(finding_action__due_date__lt=today) & ~Q(
+        finding_action__status__in=["COMPLETED", "CANCELLED"]
+    )
+    return Exists(
+        RiskTreatmentAction.objects.filter(risk=OuterRef("pk")).filter(late_task | late_finding_action)
+    )
+
+
+def treatment_overdue_q():
+    return Q(status=RiskStatus.TREATING) & (
+        Q(due_date__lt=timezone.localdate()) | Q(late_treatment_action_exists())
+    )
 
 
 class GovernanceRiskControl(TimeStampedUUIDModel):
@@ -567,7 +593,7 @@ class GovernanceRiskAssessment(TimeStampedUUIDModel):
     )
     treatment_plan = models.TextField(verbose_name=gettext_lazy("Treatment plan"))
     due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Deadline"))
-    next_review = models.DateField(verbose_name=gettext_lazy("Next revision"))
+    next_review = models.DateField(verbose_name=gettext_lazy("Reassess risk by"))
     status = models.CharField(max_length=12, choices=RiskStatus.choices, verbose_name=gettext_lazy("Status"))
     rationale = models.TextField(blank=True, verbose_name=gettext_lazy("Reason"))
     accepted_until = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Accepted until"))

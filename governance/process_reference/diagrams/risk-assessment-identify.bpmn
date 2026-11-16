@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Register risk and ownership" processRef="Process_risk-assessment-identify" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-assessment-identify" isExecutable="false">
-    <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment.</bpmn:documentation>
+    <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Risk manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -12,12 +12,12 @@
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_start" name="Risk description, unit, eligible owner and affected controls">
+    <bpmn:startEvent id="Event_start" name="Risk event, causes, potential consequences, unit, eligible owner and affected controls">
       <bpmn:documentation>Risk identified from the risk list, a compliance finding or a failed control test</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_risk_assessment_identify_1" name="Register risk and ownership">
-      <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment.</bpmn:documentation>
+      <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

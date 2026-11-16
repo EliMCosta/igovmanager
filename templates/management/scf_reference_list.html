@@ -4,7 +4,7 @@
 <header class="page-header"><div class="page-header-main">
   <span class="page-header-eyebrow">{% translate "Built-in references" %}</span>
   <h1>{% translate "SCF catalogs" %}</h1>
-  <p class="page-header-description">{% translate "Original risk and threat references for institutional risk identification." %}</p>
+  <p class="page-header-description">{% translate "SCF catalogs provide standard risk and threat references. Each institutional risk describes its own scenario, scope, owner, assessment and treatment." %}</p>
 </div></header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_scf_reference_tabs.html" %}
@@ -18,7 +18,7 @@
 </form>
 <p class="text-muted">{% blocktranslate count count=page.paginator.count %}{{ count }} reference{% plural %}{{ count }} references{% endblocktranslate %}</p>
 <div class="panel ui-table-scroll operational-table" data-scroll-region><table class="ui-table ui-table-compact">
-  <caption class="sr-only">{% if kind == 'risks' %}{% translate "Risk catalog" %}{% else %}{% translate "Threat catalog" %}{% endif %}</caption>
+  <caption class="sr-only">{% if kind == 'risks' %}{% translate "SCF risk catalog" %}{% else %}{% translate "SCF threat catalog" %}{% endif %}</caption>
   <thead><tr><th>{% translate "Code" %}</th><th>{% translate "Title" %}</th><th>{% translate "Grouping" %}</th><th>{% translate "Edition" %}</th></tr></thead>
   <tbody>{% for item in page %}<tr>
     <td data-label="{% translate 'Code' %}"><a class="record-link" href="{% scope_link %}{% url 'management:scf-reference-detail' kind item.pk %}{% endscope_link %}">{{ item.code|record_code }}</a></td>

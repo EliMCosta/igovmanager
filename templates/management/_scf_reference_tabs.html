@@ -1,5 +1,5 @@
 {% load i18n igovmanager %}
 <nav class="ui-tabs ui-tabs-line mb-4" aria-label="{% translate 'SCF catalogs' %}">
-  <a class="ui-tab{% if kind == 'risks' %} active{% endif %}" href="{% scope_link %}{% url 'management:scf-reference-kind-list' 'risks' %}{% endscope_link %}"{% if kind == 'risks' %} aria-current="page"{% endif %}>{% translate "Risk catalog" %}</a>
-  <a class="ui-tab{% if kind == 'threats' %} active{% endif %}" href="{% scope_link %}{% url 'management:scf-reference-kind-list' 'threats' %}{% endscope_link %}"{% if kind == 'threats' %} aria-current="page"{% endif %}>{% translate "Threat catalog" %}</a>
+  <a class="ui-tab{% if kind == 'risks' %} active{% endif %}" href="{% scope_link %}{% url 'management:scf-reference-kind-list' 'risks' %}{% endscope_link %}"{% if kind == 'risks' %} aria-current="page"{% endif %}>{% translate "SCF risk catalog" %}</a>
+  <a class="ui-tab{% if kind == 'threats' %} active{% endif %}" href="{% scope_link %}{% url 'management:scf-reference-kind-list' 'threats' %}{% endscope_link %}"{% if kind == 'threats' %} aria-current="page"{% endif %}>{% translate "SCF threat catalog" %}</a>
 </nav>

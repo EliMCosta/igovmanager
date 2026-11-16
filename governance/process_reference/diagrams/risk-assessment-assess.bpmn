@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Assess under current policy" processRef="Process_risk-assessment-assess" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-assessment-assess" isExecutable="false">
-    <bpmn:documentation>Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval.</bpmn:documentation>
+    <bpmn:documentation>Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval. Use effective approved results and existing evidence of linked controls, assessments and findings, respecting access scope, inherited results and suspending exceptions. The owner may explicitly record a justified reassessment with unchanged values. Record the control assessment sources in the snapshot and set the reassessment deadline, including risks without controls and acceptance validity. Do not create another campaign or repeat control tests; approval of a control does not itself change residual risk or renew acceptance.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Risk manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_risk_assessment_assess_1" name="Assess under current policy">
-      <bpmn:documentation>Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval.</bpmn:documentation>
+      <bpmn:documentation>Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval. Use effective approved results and existing evidence of linked controls, assessments and findings, respecting access scope, inherited results and suspending exceptions. The owner may explicitly record a justified reassessment with unchanged values. Record the control assessment sources in the snapshot and set the reassessment deadline, including risks without controls and acceptance validity. Do not create another campaign or repeat control tests; approval of a control does not itself change residual risk or renew acceptance.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

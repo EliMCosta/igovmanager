@@ -85,13 +85,13 @@
     </section>
     {% with risks=assessment.risks.all %}
     <details class="panel"{% if risks|length <= 5 %} open{% endif %}>
-      <summary>{% translate "Linked risks" %} ({{ risks|length }})</summary>
+      <summary>{% translate "Related institutional risks" %} ({{ risks|length }})</summary>
       <div class="detail-section mt-3">
         {% for risk in risks %}
         <p>{{ risk.code|record_code }} — {{ risk.title }}</p>
         {% empty %}
         {% if assessment.risk_triage_due_date %}
-        <p><strong>{% translate "Risk triage requested" %}</strong> · {% translate "Findings coordination" %} · {{ assessment.risk_triage_due_date|date:"SHORT_DATE_FORMAT" }}</p>
+        <p><strong>{% translate "Risk triage requested" %}</strong> · {% translate "GRC support" %} · {{ assessment.risk_triage_due_date|date:"SHORT_DATE_FORMAT" }}</p>
         <p class="detail-prose">{{ assessment.risk_triage_reason|linebreaksbr }}</p>
         {% else %}
         <p>{% translate "No linked risk." %}</p>

@@ -194,3 +194,206 @@ msgstr "Consult historical SCF catalog imports. Catalog updates are shipped with
 
 msgid "Application distribution"
 msgstr "Application distribution"
+
+#. Institutional risk terminology.
+msgid "Institutional risk register"
+msgstr "Institutional risk register"
+
+#. Institutional risk terminology.
+msgid "New institutional risk"
+msgstr "New institutional risk"
+
+#. Institutional risk terminology.
+msgid "Edit institutional risk"
+msgstr "Edit institutional risk"
+
+#. Institutional risk terminology.
+msgid "Institutional risk"
+msgstr "Institutional risk"
+
+#. Institutional risk terminology.
+msgid "Risk scenario"
+msgstr "Risk scenario"
+
+#. Institutional risk terminology.
+msgid "Risk factors: threats, vulnerabilities and other causes"
+msgstr "Risk factors: threats, vulnerabilities and other causes"
+
+#. Institutional risk terminology.
+msgid "SCF catalog references"
+msgstr "SCF catalog references"
+
+#. Institutional risk terminology.
+msgid "Risk references from the SCF catalog"
+msgstr "Risk references from the SCF catalog"
+
+#. Institutional risk terminology.
+msgid "Threat references from the SCF catalog"
+msgstr "Threat references from the SCF catalog"
+
+#. Institutional risk terminology.
+msgid "SCF risk catalog"
+msgstr "SCF risk catalog"
+
+#. Institutional risk terminology.
+msgid "SCF threat catalog"
+msgstr "SCF threat catalog"
+
+#. Institutional risk terminology.
+msgid "Describe what may happen, in which process or assets, and the consequences for institutional objectives."
+msgstr "Describe what may happen, in which process or assets, and the consequences for institutional objectives."
+
+#. Institutional risk terminology.
+msgid "Identify threats (agents or circumstances capable of causing harm), vulnerabilities (weaknesses they may exploit) and other causes of this scenario."
+msgstr "Identify threats (agents or circumstances capable of causing harm), vulnerabilities (weaknesses they may exploit) and other causes of this scenario."
+
+#. Institutional risk terminology.
+msgid "SCF catalogs provide standard risk and threat references. Each institutional risk describes its own scenario, scope, owner, assessment and treatment."
+msgstr "SCF catalogs provide standard risk and threat references. Each institutional risk describes its own scenario, scope, owner, assessment and treatment."
+
+#. Institutional risk terminology.
+msgid "Findings record evidence from control assessments and may reveal weaknesses related to this scenario. A finding alone does not prove that the risk event occurred."
+msgstr "Findings record evidence from control assessments and may reveal weaknesses related to this scenario. A finding alone does not prove that the risk event occurred."
+
+#. Institutional risk terminology.
+msgid "Link this finding to an institutional risk scenario. SCF catalog references are associated in the risk record; probability, impact and treatment are assessed in risk management."
+msgstr "Link this finding to an institutional risk scenario. SCF catalog references are associated in the risk record; probability, impact and treatment are assessed in risk management."
+
+#. Institutional risk terminology.
+msgid "Institutional risk scenarios, with scope, owners, assessments and treatment. Standard references are available in the SCF catalogs."
+msgstr "Institutional risk scenarios, with scope, owners, assessments and treatment. Standard references are available in the SCF catalogs."
+
+#. Institutional risk terminology.
+msgid "Existing institutional risks"
+msgstr "Existing institutional risks"
+
+#. Institutional risk terminology.
+msgid "Related institutional risks"
+msgstr "Related institutional risks"
+
+
+
+#. Institutional risk terminology.
+msgid "Search institutional risks by code or title. Selected risks stay visible while you search. Closed risks cannot receive new links; existing links are preserved."
+msgstr "Search institutional risks by code or title. Selected risks stay visible while you search. Closed risks cannot receive new links; existing links are preserved."
+
+#. Institutional risk terminology.
+msgid "No SCF catalog references associated."
+msgstr "No SCF catalog references associated."
+
+msgid "Create or select a risk to proceed."
+msgstr "Create or select a risk to proceed."
+
+msgid "Link existing institutional risk"
+msgstr "Link existing institutional risk"
+
+msgid "Create linked institutional risk"
+msgstr "Create linked institutional risk"
+
+msgid "Save related institutional risks"
+msgstr "Save related institutional risks"
+
+msgid "Search institutional risks by code or title. Selected risks stay visible while you search. SCF catalog entries are references associated in each risk record. Closed risks cannot receive new links; existing links are preserved."
+msgstr "Search institutional risks by code or title. Selected risks stay visible while you search. SCF catalog entries are references associated in each risk record. Closed risks cannot receive new links; existing links are preserved."
+
+msgid "Confirm correction"
+msgstr "Confirm correction"
+
+msgid "Confirm correction evidence"
+msgstr "Confirm correction evidence"
+
+msgid "Return for correction"
+msgstr "Return for correction"
+
+msgid "Evidence review and conclusion"
+msgstr "Evidence review and conclusion"
+
+msgid "Explain what you checked in the action evidence and why the correction is confirmed or returned."
+msgstr "Explain what you checked in the action evidence and why the correction is confirmed or returned."
+
+msgid "Review the completed actions and their evidence, then confirm the correction or return it with an explanation. No new assessment is required."
+msgstr "Review the completed actions and their evidence, then confirm the correction or return it with an explanation. No new assessment is required."
+
+msgid "An independent reviewer confirms the correction using the evidence attached to its completed actions. No new assessment is required."
+msgstr "An independent reviewer confirms the correction using the evidence attached to its completed actions. No new assessment is required."
+
+msgid "Record decision"
+msgstr "Record decision"
+
+msgid "No evidence attached."
+msgstr "No evidence attached."
+
+msgid "Correction confirmed."
+msgstr "Correction confirmed."
+
+msgid "Correction returned with the reviewer's explanation."
+msgstr "Correction returned with the reviewer's explanation."
+
+msgid "Action completed; awaiting independent confirmation of its evidence."
+msgstr "Action completed; awaiting independent confirmation of its evidence."
+
+msgid "Review the correction evidence and confirm or return it"
+msgstr "Review the correction evidence and confirm or return it"
+
+msgid "Independent reviewer"
+msgstr "Independent reviewer"
+
+msgid "Address the reviewer's observations and record the corrective action"
+msgstr "Address the reviewer's observations and record the corrective action"
+
+msgid "Address review observations"
+msgstr "Address review observations"
+
+msgid "Correction returned for adjustment"
+msgstr "Correction returned for adjustment"
+
+msgid "Correction confirmation decisions are immutable."
+msgstr "Correction confirmation decisions are immutable."
+
+msgid "An independent reviewer must confirm the correction; its executor cannot confirm it."
+msgstr "An independent reviewer must confirm the correction; its executor cannot confirm it."
+
+msgid "Complete the corrective actions and attach their evidence before confirmation."
+msgstr "Complete the corrective actions and attach their evidence before confirmation."
+
+msgid "Link the controls concerned before confirming the correction."
+msgstr "Link the controls concerned before confirming the correction."
+
+msgid "Record the decision and explain what the correction evidence demonstrates."
+msgstr "Record the decision and explain what the correction evidence demonstrates."
+
+msgid "Each completed corrective action needs current evidence for confirmation."
+msgstr "Each completed corrective action needs current evidence for confirmation."
+
+msgid "This correction is already confirmed."
+msgstr "This correction is already confirmed."
+
+msgid "Link the controls concerned so the correction can be confirmed."
+msgstr "Link the controls concerned so the correction can be confirmed."
+
+msgid "Independent confirmation uses the corrective action evidence and preserves the original assessment result."
+msgstr "Independent confirmation uses the corrective action evidence and preserves the original assessment result."
+
+msgid "Correction verification: an independent reviewer checks the completed action evidence and confirms or returns the correction. No new assessment is required."
+msgstr "Correction verification: an independent reviewer checks the completed action evidence and confirms or returns the correction. No new assessment is required."
+
+msgid "Risk event"
+msgstr "Risk event"
+
+msgid "Causes and risk factors"
+msgstr "Causes and risk factors"
+
+msgid "Potential consequences"
+msgstr "Potential consequences"
+
+msgid "Describe the event that may occur and the affected process or assets."
+msgstr "Describe the event that may occur and the affected process or assets."
+
+msgid "Describe causes and conditions that favor the event, including threats and vulnerabilities when applicable."
+msgstr "Describe causes and conditions that favor the event, including threats and vulnerabilities when applicable."
+
+msgid "Describe the possible effects of the event on institutional objectives, services or assets."
+msgstr "Describe the possible effects of the event on institutional objectives, services or assets."
+
+msgid "This correction was returned; record new corrective work before another decision."
+msgstr "This correction was returned; record new corrective work before another decision."

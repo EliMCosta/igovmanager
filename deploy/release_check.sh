@@ -20,6 +20,7 @@ npm ci
 npm run build
 # Committed assets must match a fresh build of the frontend sources.
 git diff --exit-code -- static/
+npm run diagrams:check
 .venv/bin/python -m tests.sast.run
 .venv/bin/python -m tests.audit.run dependencies
 .venv/bin/python -m tests.audit.run images

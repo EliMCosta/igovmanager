@@ -3,7 +3,7 @@
 {% load igovmanager static %}{% block title %}{{ risk.code }}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ risk.code|record_code }} · {{ risk.category.display_label }}</span>
+    <span class="page-header-eyebrow">{% translate "Institutional risk" %} · {{ risk.code|record_code }} · {{ risk.category.display_label }}</span>
     <h1>{{ risk.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{% if risk.status == 'OPEN' %}info{% elif risk.status == 'TREATING' %}warning{% elif risk.status == 'CLOSED' %}success{% else %}secondary{% endif %}">{{ risk.get_status_display }}</span>{% if risk.treatment_overdue %}
@@ -115,7 +115,7 @@
         {% if risk.status == 'CLOSED' %}{% if risk_closure %}<article class="metric-card compact">
           <span>{% blocktranslate with date=risk_closure.created_at|date:"SHORT_DATE_FORMAT" person=risk_closure.assessed_by|person_label %}Closed on {{ date }} by {{ person }}{% endblocktranslate %}</span><small>{{ risk_closure.rationale|default:"—" }}</small>
         </article>{% endif %}{% else %}<article class="metric-card compact">
-          <span>{% translate "Next revision" %}</span><strong class="metric-date">{{ risk.next_review|date:"SHORT_DATE_FORMAT" }}</strong>{% if risk.review_overdue %}<small class="text-danger">{% translate "Review overdue" %}</small>{% endif %}
+          <span>{% translate "Reassess risk by" %}</span><strong class="metric-date">{{ risk.next_review|date:"SHORT_DATE_FORMAT" }}</strong>{% if risk.review_overdue %}<small class="text-danger">{% translate "Review overdue" %}</small>{% endif %}
         </article>{% endif %}
       </div>
     </div>
@@ -181,18 +181,23 @@
     </details>
   </aside>
   <div class="detail-layout-main">
+    {% include "management/_risk_control_review.html" %}
     <section class="panel">
       <section class="detail-section" aria-labelledby="risk-description-title">
-        <h2 id="risk-description-title">{% translate "Risk description" %}</h2>
+        <h2 id="risk-description-title">{% translate "Risk event" %}</h2>
         <p class="detail-prose">{{ risk.description }}</p>
+      </section>
+      <section class="detail-section" aria-labelledby="risk-factors-title">
+        <h2 id="risk-factors-title">{% translate "Causes and risk factors" %}</h2>
+        <p class="detail-prose">{{ risk.risk_factors|default:_("Not reported") }}</p>
+      </section>
+      <section class="detail-section" aria-labelledby="risk-consequences-title">
+        <h2 id="risk-consequences-title">{% translate "Potential consequences" %}</h2>
+        <p class="detail-prose">{{ risk.potential_consequences|default:_("Not reported") }}</p>
       </section>
       <details class="detail-section">
         <summary>{% translate "Risk assessment details" %}</summary>
-        <section class="detail-section mt-4" aria-labelledby="risk-factors-title">
-        <h2 id="risk-factors-title">{% translate "Risk factors" %}</h2>
-        <p class="detail-prose">{{ risk.risk_factors|default:_("Not reported") }}</p>
-      </section>
-      <section class="detail-section" aria-labelledby="risk-observation-title">
+        <section class="detail-section mt-4" aria-labelledby="risk-observation-title">
         <h2 id="risk-observation-title">{% translate "Observation" %}</h2>
         <p class="detail-prose">{{ risk.observations|default:_("Not informed") }}</p>
       </section>
@@ -265,6 +270,7 @@
     {% if source_findings %}
     <details class="panel" id="risk-findings"{% if source_findings|length <= 5 %} open{% endif %}>
       <summary>{% translate "Conformity findings linked" %} ({{ source_findings|length }})</summary>
+      <p class="ui-hint mt-3">{% translate "Findings record evidence from control assessments and may reveal weaknesses related to this scenario. A finding alone does not prove that the risk event occurred." %}</p>
       <p class="text-sm text-muted mt-3">{% translate "Counted apart from the directly linked controls. Closing the risk does not fulfill compliance obligations." %}</p>
       <div data-scroll-region class="ui-table-scroll operational-table">
         <table class="ui-table ui-table-compact">

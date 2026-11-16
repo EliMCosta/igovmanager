@@ -1,10 +1,10 @@
 {% extends "management/base.html" %}
-{% load i18n %}{% load igovmanager %}{% block title %}{% translate "Risk register" %}{% endblock %}{% block content %}
+{% load i18n %}{% load igovmanager %}{% block title %}{% translate "Institutional risk register" %}{% endblock %}{% block content %}
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Risks" %}</span>
-    <h1 id="management-risk-list-heading">{% translate "Risk register" %}</h1>
-    <p class="page-header-description">{% translate "Inherent risk, controls, treatment and residual exposure." %}</p>
+    <h1 id="management-risk-list-heading">{% translate "Institutional risk register" %}</h1>
+    <p class="page-header-description">{% translate "Institutional risk scenarios, with scope, owners, assessments and treatment. Standard references are available in the SCF catalogs." %}</p>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% if can_export %}{% translate "Export risks" as export_label %}{% include "management/_export_menu.html" with resource="RISKS" label=export_label %}{% endif %}{% if 'governance.strategy.create' in capabilities %}{% module_link "management:risk-create" hide %}<a class="ui-button ui-button-primary"
@@ -25,7 +25,7 @@
         {% sort_header "owner" _("Owner") %}
         <th>{% translate "Inherent" %}</th>
         <th>{% translate "Residual" %}</th>
-        {% translate "Review" context "noun" as review_label %}{% sort_header "review" review_label "ui-cell-numeric" %}
+        {% translate "Reassess risk by" as review_label %}{% sort_header "review" review_label "ui-cell-numeric" %}
         <th>{% translate "Status" %}</th>
       </tr>
     </thead>
@@ -43,7 +43,7 @@
         <td data-label="{% translate "Residual" %}" class="ui-cell-labelled">
           {% with level=item.residual_level_code %}<span class="ui-badge ui-tone-{{ level|status_class }}">{{ level.label }} ({{ item.residual_score }})</span>{% endwith %}
         </td>
-        <td data-label="{% translate "Review" context "noun" %}" class="ui-cell-numeric">
+        <td data-label="{% translate "Reassess risk by" %}" class="ui-cell-numeric">
           {{ item.next_review|date:"SHORT_DATE_FORMAT" }}{% if item.review_overdue %}{{ item.next_review|due_hint }}{% endif %}
         </td>
         <td data-label="{% translate "Status" %}">

@@ -86,6 +86,7 @@ from governance.services.risks import (
     risk_control_posture,
     risk_next_action,
     risk_policy_authors,
+    risk_review_context,
     set_risk_controls,
     start_monitoring,
 )
@@ -535,8 +536,9 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("Edit risk") if risk else gettext_lazy("New risk"),
+            "title": gettext_lazy("Edit institutional risk") if risk else gettext_lazy("New institutional risk"),
             "risk_planning": risk_planning,
+            "risk_review": risk_review_context(planning_risk, request.user) if planning_risk else None,
             "treatment_decision_required": bool(planning_risk and requires_external_decision(planning_risk)),
             "description": (
                 gettext(
@@ -669,6 +671,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
             if risk.status == RiskStatus.CLOSED
             else None,
             "risk_posture": risk_control_posture(risk, request.user),
+            "risk_review": risk_review_context(risk, request.user),
             "source_findings": findings,
             "verified_finding_count": sum(finding.verification_state == "verified" for finding in findings),
             # One note explains the dash of every finding whose later approved assessments the reader cannot see.

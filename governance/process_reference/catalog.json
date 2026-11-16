@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "version": "2.5.6",
-  "verified_against": "Process lifecycle: change advisory board, critical process releases and owner adoption, 2026-10-15",
+  "version": "2.5.7",
+  "verified_against": "Independent correction confirmation, automatic finding treatment links and risk reassessment using control results, 2026-11-15",
   "classification": "iGovManager hierarchy inspired by APQC; no official PCF element mapping.",
   "entries": [
     {
@@ -22125,7 +22125,7 @@
         {
           "id": "review_start",
           "type": "startEvent",
-          "name": "Review due, acceptance returned or evidence changed",
+          "name": "Review due, acceptance returned or control results changed",
           "actor": "Risk manager",
           "event_kind": "conditional"
         },
@@ -22483,6 +22483,7 @@
         }
       ],
       "sources": [
+        "governance/forms.py#GovernanceRiskForm",
         "governance/jobs.py#risk_reviews",
         "governance/management_views/risks.py#risk_edit",
         "governance/management_views/risks.py#risk_policy_edit",
@@ -22503,6 +22504,7 @@
         "governance/services/risks.py#record_risk_snapshot",
         "governance/services/risks.py#return_risk_acceptance",
         "governance/services/risks.py#risk_policy_authors",
+        "governance/services/risks.py#risk_review_context",
         "governance/services/risks.py#schedule_risk_reviews",
         "governance/services/risks.py#set_risk_controls",
         "governance/services/risks.py#start_monitoring",
@@ -22564,13 +22566,14 @@
       "level_label": "Activity",
       "parent": "risk-assessment",
       "operational_category": "GOVERNANCE",
-      "description": "Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment.",
+      "description": "Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record.",
       "purpose": "Register risk and ownership",
-      "inputs": "Risk description, unit, eligible owner and affected controls",
+      "inputs": "Risk event, causes, potential consequences, unit, eligible owner and affected controls",
       "outputs": "Registered risk with controls and its first assessment",
       "actor": "Risk manager",
       "element_id": "Activity_identify",
       "sources": [
+        "governance/forms.py#GovernanceRiskForm",
         "governance/management_views/risks.py#risk_edit",
         "governance/services/institutional_risks.py#requires_external_decision",
         "governance/services/risk_planning.py#request_planning_coverage",
@@ -22583,7 +22586,7 @@
           "id": "start",
           "type": "startEvent",
           "actor": "Risk manager",
-          "name": "Risk description, unit, eligible owner and affected controls",
+          "name": "Risk event, causes, potential consequences, unit, eligible owner and affected controls",
           "documentation": "Risk identified from the risk list, a compliance finding or a failed control test"
         },
         {
@@ -22619,20 +22622,21 @@
       "level_label": "Task",
       "parent": "risk-assessment-identify",
       "operational_category": "GOVERNANCE",
-      "description": "Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment.",
+      "description": "Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record.",
       "purpose": "Register risk and ownership",
-      "inputs": "Risk description, unit, eligible owner and affected controls",
+      "inputs": "Risk event, causes, potential consequences, unit, eligible owner and affected controls",
       "outputs": "Registered risk with controls and its first assessment",
       "actor": "Risk manager",
       "element_id": "Activity_risk_assessment_identify_1",
       "sources": [
+        "governance/forms.py#GovernanceRiskForm",
         "governance/management_views/risks.py#risk_edit",
         "governance/services/institutional_risks.py#requires_external_decision",
         "governance/services/risk_planning.py#request_planning_coverage",
         "governance/services/risks.py#set_risk_controls",
         "governance/services/risks.py#validate_risk_owner"
       ],
-      "instructions": "Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment.",
+      "instructions": "Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Risk identified from the risk list, a compliance finding or a failed control test",
@@ -22657,18 +22661,21 @@
       "level_label": "Activity",
       "parent": "risk-assessment",
       "operational_category": "GOVERNANCE",
-      "description": "Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval.",
+      "description": "Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval. Use effective approved results and existing evidence of linked controls, assessments and findings, respecting access scope, inherited results and suspending exceptions. The owner may explicitly record a justified reassessment with unchanged values. Record the control assessment sources in the snapshot and set the reassessment deadline, including risks without controls and acceptance validity. Do not create another campaign or repeat control tests; approval of a control does not itself change residual risk or renew acceptance.",
       "purpose": "Assess under current policy",
       "inputs": "Risk evidence and the approved policy in effect",
       "outputs": "Likelihood, impact and response assessment",
       "actor": "Risk manager",
       "element_id": "Activity_assess",
       "sources": [
+        "governance/forms.py#GovernanceRiskForm",
         "governance/management_views/risks.py#risk_edit",
         "governance/services/institutional_risks.py#requires_external_decision",
         "governance/services/risks.py#assess_risk",
         "governance/services/risks.py#ensure_risk_treatment_owner",
-        "governance/services/risks.py#missing_justification"
+        "governance/services/risks.py#missing_justification",
+        "governance/services/risks.py#record_risk_snapshot",
+        "governance/services/risks.py#risk_review_context"
       ],
       "trigger": "Review due, acceptance returned or new evidence",
       "nodes": [
@@ -22712,20 +22719,23 @@
       "level_label": "Task",
       "parent": "risk-assessment-assess",
       "operational_category": "GOVERNANCE",
-      "description": "Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval.",
+      "description": "Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval. Use effective approved results and existing evidence of linked controls, assessments and findings, respecting access scope, inherited results and suspending exceptions. The owner may explicitly record a justified reassessment with unchanged values. Record the control assessment sources in the snapshot and set the reassessment deadline, including risks without controls and acceptance validity. Do not create another campaign or repeat control tests; approval of a control does not itself change residual risk or renew acceptance.",
       "purpose": "Assess under current policy",
       "inputs": "Risk evidence and the approved policy in effect",
       "outputs": "Likelihood, impact and response assessment",
       "actor": "Risk manager",
       "element_id": "Activity_risk_assessment_assess_1",
       "sources": [
+        "governance/forms.py#GovernanceRiskForm",
         "governance/management_views/risks.py#risk_edit",
         "governance/services/institutional_risks.py#requires_external_decision",
         "governance/services/risks.py#assess_risk",
         "governance/services/risks.py#ensure_risk_treatment_owner",
-        "governance/services/risks.py#missing_justification"
+        "governance/services/risks.py#missing_justification",
+        "governance/services/risks.py#record_risk_snapshot",
+        "governance/services/risks.py#risk_review_context"
       ],
-      "instructions": "Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval.",
+      "instructions": "Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval. Use effective approved results and existing evidence of linked controls, assessments and findings, respecting access scope, inherited results and suspending exceptions. The owner may explicitly record a justified reassessment with unchanged values. Record the control assessment sources in the snapshot and set the reassessment deadline, including risks without controls and acceptance validity. Do not create another campaign or repeat control tests; approval of a control does not itself change residual risk or renew acceptance.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Review due, acceptance returned or new evidence",
@@ -23125,6 +23135,13 @@
           "type": "endEvent",
           "name": "Due returns queued for risk managers",
           "actor": "Worker"
+        },
+        {
+          "id": "sync_start",
+          "type": "startEvent",
+          "name": "Finding risks linked or corrective action created",
+          "actor": "iGovManager",
+          "event_kind": "conditional"
         }
       ],
       "flows": [
@@ -23211,10 +23228,16 @@
           "source": "join_follow",
           "target": "follow",
           "label": ""
+        },
+        {
+          "source": "sync_start",
+          "target": "join_plan",
+          "label": ""
         }
       ],
       "sources": [
         "compliance/lifecycle.py",
+        "compliance/services/findings.py#create_finding_action",
         "compliance/services/findings.py#link_finding_risks",
         "governance/jobs.py#grc_report_schedule",
         "governance/services/institutional_risks.py#add_treatment_task",
@@ -23223,11 +23246,14 @@
         "governance/services/institutional_risks.py#inclusion_blocker",
         "governance/services/institutional_risks.py#institutionalize",
         "governance/services/institutional_risks.py#is_confirmed_mcr",
+        "governance/services/institutional_risks.py#link_finding_treatment",
         "governance/services/institutional_risks.py#require_treatment",
         "governance/services/institutional_risks.py#requires_external_decision",
         "governance/services/institutional_risks.py#return_treatment",
         "governance/services/institutional_risks.py#schedule_referral_followups",
         "governance/services/institutional_risks.py#send_treatment",
+        "governance/services/institutional_risks.py#shareable_finding_actions",
+        "governance/services/institutional_risks.py#sync_finding_treatments",
         "governance/services/institutional_risks.py#treatment_issues",
         "governance/services/institutional_risks.py#validate_risk_progress"
       ],
@@ -23283,15 +23309,20 @@
       "level_label": "Activity",
       "parent": "risk-treatment",
       "operational_category": "GOVERNANCE",
-      "description": "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions.",
+      "description": "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions. Finding actions are normally linked automatically. Use manual sharing only for an eligible unlinked action, including restoring a removed association. When risks are linked to a finding or a corrective action is created, automatically link its non-cancelled actions to the treatment of related open risks. Keep one execution, owner, deadline, status and evidence on the finding. Preserve justified removals; skip archived programs and closed risks. These links do not grant planning or treatment authorization; changes to the action set remain subject to the current external decision when required.",
       "purpose": "Define treatment and actions",
       "inputs": "Risk response and accountable actors",
       "outputs": "Treatment plan and linked tasks",
       "actor": "Risk owner",
       "element_id": "Activity_plan",
       "sources": [
+        "compliance/services/findings.py#create_finding_action",
+        "compliance/services/findings.py#link_finding_risks",
         "governance/services/institutional_risks.py#add_treatment_task",
-        "governance/services/institutional_risks.py#cancel_treatment_task"
+        "governance/services/institutional_risks.py#cancel_treatment_task",
+        "governance/services/institutional_risks.py#link_finding_treatment",
+        "governance/services/institutional_risks.py#shareable_finding_actions",
+        "governance/services/institutional_risks.py#sync_finding_treatments"
       ],
       "trigger": "Ready to define treatment and actions: Risk response and accountable actors.",
       "nodes": [
@@ -23312,6 +23343,23 @@
           "actor": "Risk owner",
           "name": "Treatment plan and linked tasks",
           "documentation": "Treatment plan and linked tasks"
+        },
+        {
+          "id": "sync_start",
+          "type": "startEvent",
+          "name": "Finding risks linked or corrective action created",
+          "actor": "iGovManager",
+          "event_kind": "conditional"
+        },
+        {
+          "id": "sync",
+          "task_key": "risk-treatment-plan-sync"
+        },
+        {
+          "id": "sync_end",
+          "type": "endEvent",
+          "name": "Treatment plan and linked tasks",
+          "actor": "iGovManager"
         }
       ],
       "flows": [
@@ -23324,6 +23372,16 @@
           "source": "risk-treatment-plan-1",
           "target": "end",
           "label": ""
+        },
+        {
+          "source": "sync_start",
+          "target": "sync",
+          "label": ""
+        },
+        {
+          "source": "sync",
+          "target": "sync_end",
+          "label": ""
         }
       ]
     },
@@ -23335,7 +23393,7 @@
       "level_label": "Task",
       "parent": "risk-treatment-plan",
       "operational_category": "GOVERNANCE",
-      "description": "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions.",
+      "description": "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions. Finding actions are normally linked automatically. Use manual sharing only for an eligible unlinked action, including restoring a removed association.",
       "purpose": "Define treatment and actions",
       "inputs": "Risk response and accountable actors",
       "outputs": "Treatment plan and linked tasks",
@@ -23343,9 +23401,11 @@
       "element_id": "Activity_risk_treatment_plan_1",
       "sources": [
         "governance/services/institutional_risks.py#add_treatment_task",
-        "governance/services/institutional_risks.py#cancel_treatment_task"
+        "governance/services/institutional_risks.py#cancel_treatment_task",
+        "governance/services/institutional_risks.py#link_finding_treatment",
+        "governance/services/institutional_risks.py#shareable_finding_actions"
       ],
-      "instructions": "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions.",
+      "instructions": "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions. Finding actions are normally linked automatically. Use manual sharing only for an eligible unlinked action, including restoring a removed association.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to define treatment and actions: Risk response and accountable actors.",
@@ -25694,7 +25754,7 @@
       "level_label": "Activity",
       "parent": "audit-diligence",
       "operational_category": "GOVERNANCE",
-      "description": "The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.",
+      "description": "The diligence owner, or another GRC support member, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.",
       "purpose": "Prepare response and evidence",
       "inputs": "Requested information and response evidence",
       "outputs": "Response evidence and any extension request",
@@ -25748,7 +25808,7 @@
       "level_label": "Task",
       "parent": "audit-diligence-prepare",
       "operational_category": "GOVERNANCE",
-      "description": "The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.",
+      "description": "The diligence owner, or another GRC support member, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.",
       "purpose": "Prepare response and evidence",
       "inputs": "Requested information and response evidence",
       "outputs": "Response evidence and any extension request",
@@ -25760,7 +25820,7 @@
         "compliance/services/diligences.py#request_diligence_extension",
         "governance/services/execution_authority.py#guard_source_save"
       ],
-      "instructions": "The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.",
+      "instructions": "The diligence owner, or another GRC support member, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Diligence assigned to its owner",
@@ -26229,13 +26289,13 @@
           "id": "start",
           "type": "startEvent",
           "name": "Finding raised by an assessment or an audit report",
-          "actor": "Finding coordinator"
+          "actor": "GRC support"
         },
         {
           "id": "record",
           "type": "userTask",
           "name": "Register finding, owner and risk links",
-          "actor": "Finding coordinator"
+          "actor": "GRC support"
         },
         {
           "id": "decided",
@@ -26302,7 +26362,7 @@
         {
           "id": "verification_start",
           "type": "startEvent",
-          "name": "Correction verification requested or assessment evidence changed",
+          "name": "Correction evidence or review decision changed",
           "actor": "iGovManager",
           "event_kind": "conditional"
         },
@@ -26314,9 +26374,9 @@
         },
         {
           "id": "confirm",
-          "type": "serviceTask",
-          "name": "Verify the correction in a later assessment",
-          "actor": "iGovManager"
+          "type": "userTask",
+          "name": "Review and confirm correction evidence",
+          "actor": "Independent second-line reviewer"
         },
         {
           "id": "verified",
@@ -26339,7 +26399,7 @@
         {
           "id": "wait_assessment",
           "type": "intermediateCatchEvent",
-          "name": "Relevant later control assessment approved",
+          "name": "Evidence, linked controls or verification decision updated",
           "actor": "iGovManager",
           "event_kind": "conditional"
         },
@@ -26366,20 +26426,20 @@
           "id": "response_start",
           "type": "startEvent",
           "name": "Unsent external finding requires a formal response",
-          "actor": "Finding coordinator",
+          "actor": "GRC support",
           "event_kind": "conditional"
         },
         {
           "id": "join_respond",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "Finding coordinator"
+          "actor": "GRC support"
         },
         {
           "id": "respond",
           "type": "userTask",
           "name": "Prepare formal response",
-          "actor": "Finding coordinator"
+          "actor": "GRC support"
         },
         {
           "id": "review",
@@ -26512,14 +26572,14 @@
         {
           "source": "verified",
           "target": "join_wait_assessment",
-          "label": "Awaiting later assessment or linked controls",
-          "condition": "Correction state? — Awaiting later assessment or linked controls"
+          "label": "Awaiting evidence, controls or review",
+          "condition": "Correction state? — Awaiting evidence, controls or review"
         },
         {
           "source": "verified",
           "target": "more_correction",
-          "label": "Not verified by a later assessment",
-          "condition": "Correction state? — Not verified by a later assessment"
+          "label": "Failed targeted retest",
+          "condition": "Correction state? — Failed targeted retest"
         },
         {
           "source": "more_correction",
@@ -26530,8 +26590,8 @@
         {
           "source": "more_correction",
           "target": "join_wait_assessment",
-          "label": "No; reassess the existing control",
-          "condition": "Additional corrective action needed? — No; reassess the existing control"
+          "label": "No; await verification evidence",
+          "condition": "Additional corrective action needed? — No; await verification evidence"
         },
         {
           "source": "join_wait_assessment",
@@ -26596,10 +26656,19 @@
           "source": "send",
           "target": "response_end",
           "label": ""
+        },
+        {
+          "source": "verified",
+          "target": "join_correct",
+          "label": "Returned for correction",
+          "condition": "Correction state? — Returned for correction"
         }
       ],
       "sources": [
         "compliance/lifecycle.py",
+        "compliance/services/confirmation.py#can_confirm_correction",
+        "compliance/services/confirmation.py#confirm_correction",
+        "compliance/services/confirmation.py#current_confirmations",
         "compliance/services/dispositions.py#refresh_pending",
         "compliance/services/evidence.py#create_action_evidence",
         "compliance/services/finding_retests.py",
@@ -26622,6 +26691,7 @@
         "compliance/services/findings.py#sync_owner_task",
         "compliance/services/findings.py#transition_finding_action",
         "compliance/services/followup.py",
+        "compliance/services/followup.py#reconcile_verification_tasks",
         "compliance/services/workflow.py#approve_assessment",
         "governance/services/execution_authority.py#guard_source_save"
       ],
@@ -26637,14 +26707,14 @@
         "Risk creation/linking preserves source assessment and authority; it does not automatically reassess the risk.",
         "Likelihood, impact, treatment and acceptance remain in the central risk register.",
         "Formal responses are available only for external audit findings. Assessment findings proceed through corrective actions without formal audit dispatch.",
-        "A later conforming assessment verifies correction and freezes the remediation deadline. Risk linkage, corrective-measures decisions, unfinished actions and external replies remain actionable until fulfilled. Follow-up is complete only when every applicable obligation is satisfied."
+        "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable."
       ],
       "measures": [
         {
           "name": "Overdue corrective actions",
           "calculation": "Count unfinished finding actions with a due date before the reporting date.",
           "source": "Finding actions and current deadlines.",
-          "owner": "Finding coordinator",
+          "owner": "GRC support",
           "frequency": "Monthly",
           "limits": "Collect from authorized records in a consistent scope and period. Collection and target selection are manual; no automatic measurement is created by this catalog."
         }
@@ -26652,9 +26722,9 @@
       "decisions": [
         "Corrective-measures decision recorded?: Yes → Recorded disposition?; No; decide in finding-dispositions → Finding disposition recorded.",
         "Recorded disposition?: CORRECT or REPLAN; action selected or created → Unfinished corrective actions?; KEEP; no new action required → Unfinished corrective actions?.",
-        "Unfinished corrective actions?: Yes → Carry out corrective actions; No → Verify the correction in a later assessment.",
-        "Correction state?: Verified → All follow-up obligations satisfied?; Awaiting later assessment or linked controls → Relevant later control assessment approved; Not verified by a later assessment → Additional corrective action needed?.",
-        "Additional corrective action needed?: Yes → Plan corrective actions; No; reassess the existing control → Relevant later control assessment approved.",
+        "Unfinished corrective actions?: Yes → Carry out corrective actions; No → Review and confirm correction evidence.",
+        "Correction state?: Verified → All follow-up obligations satisfied?; Awaiting evidence, controls or review → Evidence, linked controls or verification decision updated; Failed targeted retest → Additional corrective action needed?; Returned for correction → Plan corrective actions.",
+        "Additional corrective action needed?: Yes → Plan corrective actions; No; await verification evidence → Evidence, linked controls or verification decision updated.",
         "All follow-up obligations satisfied?: Yes → Correction verified; follow-up complete; No → Outstanding follow-up obligations resolved.",
         "Response approved?: Return → Prepare formal response; Approve → Record formal dispatch."
       ],
@@ -26679,7 +26749,7 @@
       "annotations": [
         "Formal response, corrective work and verification have independent entries on the same finding. Sending a response does not authorize or precede correction, and verification may occur while administrative obligations remain pending.",
         "The owner records CORRECT, REPLAN or KEEP through finding-dispositions. CORRECT and REPLAN select or create an action; KEEP needs a rationale and creates none. Existing unfinished actions remain obligations in every case.",
-        "Program management arranges reassessment and links missing controls in the source screens. The verification wait ends when the required targeted retest is independently approved with its evidence; absence of that assessment does not require a new corrective action.",
+        "An independent second-line reviewer confirms the evidence already attached to completed corrective actions or returns it to the finding owner for adjustment. Historical targeted retests remain evidence. KEEP without corrective actions does not qualify for direct confirmation. Missing controls or current evidence keep verification pending.",
         "Complete follow-up requires an owner, linked central risks, a corrective-measures decision, no unfinished actions, verified correction and a sent external response when applicable. This is a derived view, not closure or deletion of the historical finding."
       ]
     },
@@ -26691,11 +26761,11 @@
       "level_label": "Activity",
       "parent": "finding-response",
       "operational_category": "GOVERNANCE",
-      "description": "Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for findings coordination with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task.",
+      "description": "Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for GRC support with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives GRC support a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task.",
       "purpose": "Register finding, owner and risk links",
       "inputs": "Approved deficient assessment or external audit report, owner and central risks",
       "outputs": "Owned finding with risk lineage",
-      "actor": "Finding coordinator",
+      "actor": "GRC support",
       "element_id": "Activity_record",
       "sources": [
         "compliance/lifecycle.py",
@@ -26713,14 +26783,14 @@
           "id": "start",
           "type": "startEvent",
           "name": "Approved deficient assessment or external audit report, owner…",
-          "actor": "Finding coordinator",
+          "actor": "GRC support",
           "documentation": "Finding raised by an assessment or an audit report"
         },
         {
           "id": "origin",
           "type": "exclusiveGateway",
           "name": "Finding source?",
-          "actor": "Finding coordinator"
+          "actor": "GRC support"
         },
         {
           "id": "raise",
@@ -26734,13 +26804,13 @@
           "id": "join_owned",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "Finding coordinator"
+          "actor": "GRC support"
         },
         {
           "id": "owned",
           "type": "exclusiveGateway",
           "name": "Owner set?",
-          "actor": "Finding coordinator"
+          "actor": "GRC support"
         },
         {
           "id": "assign",
@@ -26750,7 +26820,7 @@
           "id": "join_finding-response-record-1",
           "type": "exclusiveGateway",
           "name": "",
-          "actor": "Finding coordinator"
+          "actor": "GRC support"
         },
         {
           "id": "finding-response-record-1",
@@ -26760,7 +26830,7 @@
           "id": "end",
           "type": "endEvent",
           "name": "Owned finding with risk lineage",
-          "actor": "Finding coordinator",
+          "actor": "GRC support",
           "documentation": "Owned finding with risk lineage"
         }
       ],
@@ -26834,17 +26904,17 @@
       "level_label": "Task",
       "parent": "finding-response-record",
       "operational_category": "GOVERNANCE",
-      "description": "Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for findings coordination with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage.",
+      "description": "Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for GRC support with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage.",
       "purpose": "Link the finding to central risks",
       "inputs": "Finding evidence and central risks",
       "outputs": "Finding with risk lineage",
-      "actor": "Finding coordinator",
+      "actor": "GRC support",
       "element_id": "Activity_finding_response_record_1",
       "sources": [
         "compliance/lifecycle.py",
         "compliance/services/findings.py#set_finding_risks"
       ],
-      "instructions": "Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for findings coordination with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage.",
+      "instructions": "Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for GRC support with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Finding with an owner",
@@ -26870,7 +26940,7 @@
       "level_label": "Task",
       "parent": "finding-response-record",
       "operational_category": "GOVERNANCE",
-      "description": "When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one.",
+      "description": "When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives GRC support a task to assign one.",
       "purpose": "Raise the finding from the approved assessment",
       "inputs": "Approved assessment with a deficient result or failed test",
       "outputs": "Finding, pending disposition and optional first action",
@@ -26881,7 +26951,7 @@
         "compliance/services/findings.py#sync_owner_task",
         "compliance/services/workflow.py#approve_assessment"
       ],
-      "instructions": "When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one.",
+      "instructions": "When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives GRC support a task to assign one.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Deficient control assessment approved",
@@ -26948,7 +27018,7 @@
       "purpose": "Assign the finding owner",
       "inputs": "Finding and eligible owner",
       "outputs": "Owned finding",
-      "actor": "Finding coordinator",
+      "actor": "GRC support",
       "element_id": "Activity_finding_response_record_assign",
       "sources": [
         "compliance/lifecycle.py",
@@ -26981,7 +27051,7 @@
       "level_label": "Activity",
       "parent": "finding-response",
       "operational_category": "GOVERNANCE",
-      "description": "Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so a later assessment can verify the correction. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason. Request a new remediation deadline, or for an external finding a new response deadline, with justification; the second line receives a decision task. Remediation deadlines no longer change after the correction is verified, nor response deadlines after the reply is sent. Approve or reject the request; a rejection needs a reason. Approval applies only if the deadline has not changed since the request; an approved remediation extension also moves open actions due on or after the previous deadline.",
+      "description": "Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so an independent reviewer can confirm the correction. A new action is automatically linked to the treatment of the finding's related open risks. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason. Request a new remediation deadline, or for an external finding a new response deadline, with justification; the second line receives a decision task. Remediation deadlines no longer change after the correction is verified, nor response deadlines after the reply is sent. Approve or reject the request; a rejection needs a reason. Approval applies only if the deadline has not changed since the request; an approved remediation extension also moves open actions due on or after the previous deadline.",
       "purpose": "Plan corrective actions",
       "inputs": "Finding and correction requirements",
       "outputs": "Actions with owners and deadlines",
@@ -27086,7 +27156,7 @@
       "level_label": "Task",
       "parent": "finding-response-correct",
       "operational_category": "GOVERNANCE",
-      "description": "Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so a later assessment can verify the correction. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason.",
+      "description": "Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so an independent reviewer can confirm the correction. A new action is automatically linked to the treatment of the finding's related open risks. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason.",
       "purpose": "Create corrective actions",
       "inputs": "Finding and correction requirements",
       "outputs": "Actions with owners and deadlines",
@@ -27100,7 +27170,7 @@
         "compliance/services/findings.py#link_finding_controls",
         "compliance/services/findings.py#reassign_finding_action"
       ],
-      "instructions": "Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so a later assessment can verify the correction. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason.",
+      "instructions": "Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so an independent reviewer can confirm the correction. A new action is automatically linked to the treatment of the finding's related open risks. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Owned finding with risk links",
@@ -27130,7 +27200,7 @@
       "purpose": "Request a deadline extension",
       "inputs": "Current deadline, requested date and justification",
       "outputs": "Requested deadline extension",
-      "actor": "Finding coordinator",
+      "actor": "GRC support",
       "element_id": "Activity_finding_response_correct_request",
       "sources": [
         "compliance/lifecycle.py",
@@ -27198,11 +27268,11 @@
       "level_label": "Activity",
       "parent": "finding-response",
       "operational_category": "GOVERNANCE",
-      "description": "Submit the formal response to an external finding; the second line receives a review task. Any finding coordinator in the program unit may submit it; ownership is not checked. Only one response may be under review or approved, and none after one is sent.",
+      "description": "Submit the formal response to an external finding; the second line receives a review task. Any GRC support member in the program unit may submit it; ownership is not checked. Only one response may be under review or approved, and none after one is sent.",
       "purpose": "Prepare formal response",
       "inputs": "Finding and formal response evidence",
       "outputs": "Submitted response or extension request",
-      "actor": "Finding coordinator",
+      "actor": "GRC support",
       "element_id": "Activity_respond",
       "sources": [
         "compliance/lifecycle.py",
@@ -27213,7 +27283,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "Finding coordinator",
+          "actor": "GRC support",
           "name": "Finding and formal response evidence",
           "documentation": "External audit finding awaiting its reply"
         },
@@ -27224,7 +27294,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "Finding coordinator",
+          "actor": "GRC support",
           "name": "Submitted response or extension request",
           "documentation": "Submitted response or extension request"
         }
@@ -27250,17 +27320,17 @@
       "level_label": "Task",
       "parent": "finding-response-respond",
       "operational_category": "GOVERNANCE",
-      "description": "Submit the formal response to an external finding; the second line receives a review task. Any finding coordinator in the program unit may submit it; ownership is not checked. Only one response may be under review or approved, and none after one is sent.",
+      "description": "Submit the formal response to an external finding; the second line receives a review task. Any GRC support member in the program unit may submit it; ownership is not checked. Only one response may be under review or approved, and none after one is sent.",
       "purpose": "Prepare formal response",
       "inputs": "Finding and formal response evidence",
       "outputs": "Submitted response or extension request",
-      "actor": "Finding coordinator",
+      "actor": "GRC support",
       "element_id": "Activity_finding_response_respond_1",
       "sources": [
         "compliance/lifecycle.py",
         "compliance/services/findings.py#submit_finding_response"
       ],
-      "instructions": "Submit the formal response to an external finding; the second line receives a review task. Any finding coordinator in the program unit may submit it; ownership is not checked. Only one response may be under review or approved, and none after one is sent.",
+      "instructions": "Submit the formal response to an external finding; the second line receives a review task. Any GRC support member in the program unit may submit it; ownership is not checked. Only one response may be under review or approved, and none after one is sent.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "External audit finding awaiting its reply",
@@ -27464,7 +27534,7 @@
       "level_label": "Activity",
       "parent": "finding-response",
       "operational_category": "GOVERNANCE",
-      "description": "The action owner or the finding owner starts and completes each action; completion needs conclusion notes and at least one evidence file. Completed actions are immutable.",
+      "description": "The action owner or the finding owner starts and completes each action; completion needs conclusion notes and at least one evidence file. Completed actions are immutable. Completion reconciles the independent correction review task; the reviewer decides on the action evidence from the finding.",
       "purpose": "Carry out corrective actions",
       "inputs": "Open corrective actions and evidence",
       "outputs": "Completed actions with evidence",
@@ -27474,6 +27544,7 @@
         "compliance/lifecycle.py",
         "compliance/services/evidence.py#create_action_evidence",
         "compliance/services/findings.py#transition_finding_action",
+        "compliance/services/followup.py#reconcile_verification_tasks",
         "governance/services/execution_authority.py#guard_source_save"
       ],
       "trigger": "Corrective actions planned",
@@ -27518,7 +27589,7 @@
       "level_label": "Task",
       "parent": "finding-response-verify",
       "operational_category": "GOVERNANCE",
-      "description": "The action owner or the finding owner starts and completes each action; completion needs conclusion notes and at least one evidence file. Completed actions are immutable.",
+      "description": "The action owner or the finding owner starts and completes each action; completion needs conclusion notes and at least one evidence file. Completed actions are immutable. Completion reconciles the independent correction review task; the reviewer decides on the action evidence from the finding.",
       "purpose": "Carry out corrective actions",
       "inputs": "Open corrective actions and evidence",
       "outputs": "Completed actions with evidence",
@@ -27528,9 +27599,10 @@
         "compliance/lifecycle.py",
         "compliance/services/evidence.py#create_action_evidence",
         "compliance/services/findings.py#transition_finding_action",
+        "compliance/services/followup.py#reconcile_verification_tasks",
         "governance/services/execution_authority.py#guard_source_save"
       ],
-      "instructions": "The action owner or the finding owner starts and completes each action; completion needs conclusion notes and at least one evidence file. Completed actions are immutable.",
+      "instructions": "The action owner or the finding owner starts and completes each action; completion needs conclusion notes and at least one evidence file. Completed actions are immutable. Completion reconciles the independent correction review task; the reviewer decides on the action evidence from the finding.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Corrective actions planned",
@@ -27551,32 +27623,51 @@
     {
       "key": "finding-response-confirm",
       "code": "GOVTIC-5.3.2.7",
-      "name": "Verify the correction in a later assessment",
+      "name": "Review and confirm correction evidence",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "finding-response",
       "operational_category": "GOVERNANCE",
-      "description": "Start reassessment from the finding. Retest the specific deficiency for every linked control after the correction and its completed actions, with recorded dates, procedure, sample, result and new evidence. The second line verifies the evidence and approves or returns the assessment. The latest targeted retest for each control must pass with a conforming assessment. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.",
-      "purpose": "Verify the correction in a later assessment",
-      "inputs": "Finding follow-up and available later assessments",
+      "description": "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable. Review the current evidence of every completed, non-cancelled corrective action on the finding. Record PASS to confirm or FAIL to return, with an explanation of the evidence and conclusion. The reviewer cannot own the finding or any action, have completed an action or have uploaded its evidence. A return notifies the finding owner and requires new corrective work before another decision. No new campaign or control test is required for this confirmation.",
+      "purpose": "Review and confirm correction evidence",
+      "inputs": "Completed corrective actions, current evidence and linked controls",
       "outputs": "Correction state and outstanding follow-up obligations",
-      "actor": "iGovManager",
+      "actor": "Independent second-line reviewer",
       "element_id": "Activity_confirm",
       "sources": [
         "compliance/lifecycle.py",
+        "compliance/services/confirmation.py#can_confirm_correction",
+        "compliance/services/confirmation.py#confirm_correction",
+        "compliance/services/confirmation.py#current_confirmations",
         "compliance/services/finding_retests.py",
         "compliance/services/findings.py#finding_next_action",
         "compliance/services/findings.py#finding_verifications",
         "compliance/services/followup.py"
       ],
-      "trigger": "Correction verification requested or assessment evidence changed",
+      "trigger": "Correction evidence or review decision changed",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "name": "Finding follow-up and available later assessments",
-          "actor": "iGovManager",
-          "documentation": "Correction verification requested or assessment evidence changed"
+          "name": "Completed corrective actions, current evidence and linked controls",
+          "actor": "Independent second-line reviewer",
+          "documentation": "Correction evidence or review decision changed"
+        },
+        {
+          "id": "ready",
+          "type": "exclusiveGateway",
+          "name": "Independent confirmation ready?",
+          "actor": "Independent second-line reviewer"
+        },
+        {
+          "id": "review",
+          "task_key": "finding-response-confirm-review"
+        },
+        {
+          "id": "join_state",
+          "type": "exclusiveGateway",
+          "name": "",
+          "actor": "iGovManager"
         },
         {
           "id": "finding-response-confirm-confirm",
@@ -27593,6 +27684,28 @@
       "flows": [
         {
           "source": "start",
+          "target": "ready",
+          "label": ""
+        },
+        {
+          "source": "ready",
+          "target": "review",
+          "label": "Yes",
+          "condition": "Independent confirmation ready? — Yes"
+        },
+        {
+          "source": "ready",
+          "target": "join_state",
+          "label": "No",
+          "condition": "Independent confirmation ready? — No"
+        },
+        {
+          "source": "review",
+          "target": "join_state",
+          "label": ""
+        },
+        {
+          "source": "join_state",
           "target": "finding-response-confirm-confirm",
           "label": ""
         },
@@ -27606,29 +27719,30 @@
     {
       "key": "finding-response-confirm-confirm",
       "code": "GOVTIC-5.3.2.7.1",
-      "name": "Verify the correction in a later assessment",
+      "name": "Determine correction and follow-up state",
       "level": "TASK",
       "level_label": "Task",
       "parent": "finding-response-confirm",
       "operational_category": "GOVERNANCE",
-      "description": "Start reassessment from the finding. Retest the specific deficiency for every linked control after the correction and its completed actions, with recorded dates, procedure, sample, result and new evidence. The second line verifies the evidence and approves or returns the assessment. The latest targeted retest for each control must pass with a conforming assessment. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.",
-      "purpose": "Verify the correction in a later assessment",
-      "inputs": "Finding follow-up and available later assessments",
+      "description": "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable.",
+      "purpose": "Determine correction and follow-up state",
+      "inputs": "Completed corrective actions, current evidence and linked controls",
       "outputs": "Correction state and outstanding follow-up obligations",
       "actor": "iGovManager",
       "element_id": "Activity_finding_response_confirm_confirm",
       "sources": [
         "compliance/lifecycle.py",
+        "compliance/services/confirmation.py#current_confirmations",
         "compliance/services/finding_retests.py",
         "compliance/services/findings.py#finding_next_action",
         "compliance/services/findings.py#finding_verifications",
         "compliance/services/followup.py"
       ],
-      "instructions": "Start reassessment from the finding. Retest the specific deficiency for every linked control after the correction and its completed actions, with recorded dates, procedure, sample, result and new evidence. The second line verifies the evidence and approves or returns the assessment. The latest targeted retest for each control must pass with a conforming assessment. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable.",
+      "instructions": "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
-      "trigger": "Correction verification requested or assessment evidence changed",
-      "prerequisites": "Authorized consultation of the finding; correction is determined from the available later approved assessments of its linked controls.",
+      "trigger": "Correction evidence or review decision changed",
+      "prerequisites": "Read the finding within the authorized scope; compare effective confirmation and targeted retest dates per control.",
       "completion_evidence": "Correction state, deciding assessments and remaining follow-up obligations on the finding page.",
       "destinations": [
         {
@@ -53214,7 +53328,7 @@
       "level_label": "Activity",
       "parent": "risk-assessment",
       "operational_category": "GOVERNANCE",
-      "description": "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation.",
+      "description": "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications.",
       "purpose": "Flag due risk reviews",
       "inputs": "Open risks, review dates and policy in effect",
       "outputs": "Review notices and reconciled acceptance tasks",
@@ -53223,6 +53337,7 @@
       "sources": [
         "governance/jobs.py#risk_reviews",
         "governance/services/risks.py#reconcile_acceptance_task",
+        "governance/services/risks.py#risk_review_context",
         "governance/services/risks.py#schedule_risk_reviews"
       ],
       "trigger": "Daily schedule",
@@ -53267,10 +53382,10 @@
       "level_label": "Task",
       "parent": "risk-assessment-reviews",
       "operational_category": "GOVERNANCE",
-      "description": "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation.",
+      "description": "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications.",
       "purpose": "Flag due risk reviews",
       "actor": "Worker",
-      "instructions": "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation.",
+      "instructions": "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Daily schedule",
@@ -53287,8 +53402,9 @@
       ],
       "sources": [
         "governance/jobs.py#risk_reviews",
-        "governance/services/risks.py#schedule_risk_reviews",
-        "governance/services/risks.py#reconcile_acceptance_task"
+        "governance/services/risks.py#reconcile_acceptance_task",
+        "governance/services/risks.py#risk_review_context",
+        "governance/services/risks.py#schedule_risk_reviews"
       ],
       "element_id": "Activity_risk_assessment_reviews_schedule",
       "rules": [
@@ -53698,6 +53814,79 @@
         {
           "route": "management:task-list",
           "label": "Tasks",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "finding-response-confirm-review",
+      "code": "GOVTIC-5.3.2.7.2",
+      "name": "Review and confirm correction evidence",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "finding-response-confirm",
+      "operational_category": "GOVERNANCE",
+      "description": "Review the current evidence of every completed, non-cancelled corrective action on the finding. Record PASS to confirm or FAIL to return, with an explanation of the evidence and conclusion. The reviewer cannot own the finding or any action, have completed an action or have uploaded its evidence. A return notifies the finding owner and requires new corrective work before another decision. No new campaign or control test is required for this confirmation.",
+      "purpose": "Review and confirm correction evidence",
+      "inputs": "Completed corrective actions, current evidence and linked controls",
+      "outputs": "Correction state and outstanding follow-up obligations",
+      "actor": "Independent second-line reviewer",
+      "element_id": "Activity_finding_response_confirm_review",
+      "sources": [
+        "compliance/lifecycle.py",
+        "compliance/services/confirmation.py#can_confirm_correction",
+        "compliance/services/confirmation.py#confirm_correction"
+      ],
+      "instructions": "Review the current evidence of every completed, non-cancelled corrective action on the finding. Record PASS to confirm or FAIL to return, with an explanation of the evidence and conclusion. The reviewer cannot own the finding or any action, have completed an action or have uploaded its evidence. A return notifies the finding owner and requires new corrective work before another decision. No new campaign or control test is required for this confirmation.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Correction evidence or review decision changed",
+      "prerequisites": "Open program; independent reviewer with approval authority in scope; linked controls; at least one non-cancelled action, all completed with current evidence; correction neither already verified nor awaiting new work after a return.",
+      "completion_evidence": "Confirmation with reviewer, result, explanation, controls and evidence; CONFIRM_CORRECTION or RETURN_CORRECTION audit transition.",
+      "destinations": [
+        {
+          "route": "compliance:finding-list",
+          "label": "Findings",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner.",
+        "When changing compliance records, their owning program must not be archived; historical consultation and exports remain available. Unit programs are independent."
+      ]
+    },
+    {
+      "key": "risk-treatment-plan-sync",
+      "code": "GOVTIC-5.1.2.1.2",
+      "name": "Link finding actions automatically",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "risk-treatment-plan",
+      "operational_category": "GOVERNANCE",
+      "description": "When risks are linked to a finding or a corrective action is created, automatically link its non-cancelled actions to the treatment of related open risks. Keep one execution, owner, deadline, status and evidence on the finding. Preserve justified removals; skip archived programs and closed risks. These links do not grant planning or treatment authorization; changes to the action set remain subject to the current external decision when required.",
+      "purpose": "Link finding actions automatically",
+      "inputs": "Risk response and accountable actors",
+      "outputs": "Treatment plan and linked tasks",
+      "actor": "iGovManager",
+      "element_id": "Activity_risk_treatment_plan_sync",
+      "sources": [
+        "governance/services/institutional_risks.py#sync_finding_treatments",
+        "compliance/services/findings.py#link_finding_risks",
+        "compliance/services/findings.py#create_finding_action"
+      ],
+      "instructions": "When risks are linked to a finding or a corrective action is created, automatically link its non-cancelled actions to the treatment of related open risks. Keep one execution, owner, deadline, status and evidence on the finding. Preserve justified removals; skip archived programs and closed risks. These links do not grant planning or treatment authorization; changes to the action set remain subject to the current external decision when required.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Finding risks linked or corrective action created",
+      "prerequisites": "Authorized finding mutation; open program and related open risks; non-cancelled actions without a justified link removal.",
+      "completion_evidence": "Unique shared treatment links and audited TREATMENT_FINDING_ACTION_LINKED transitions.",
+      "destinations": [
+        {
+          "route": "management:risk-list",
+          "label": "Risk treatment",
           "args": []
         }
       ],

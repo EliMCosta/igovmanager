@@ -311,6 +311,7 @@ def record_risk_snapshot(
         "code": risk.code,
         "description": risk.description,
         "risk_factors": risk.risk_factors,
+        "potential_consequences": risk.potential_consequences,
         "observations": risk.observations,
         "owner": risk.owner.get_full_name() or risk.owner.username,
         "unit": risk.unit.name,
@@ -318,7 +319,15 @@ def record_risk_snapshot(
         "owner_id": str(risk.owner_id),
         "unit_id": str(risk.unit_id),
     }
+    # Only the owner's reassessment considers the control results; other edits carry them forward.
+    values["reporting_snapshot"]["control_review_sources"] = (
+        risk_review_context(risk)["sources"]
+        if actor.pk == risk.owner_id
+        else recorded_review_sources(risk, previous)
+    )
     history = GovernanceRiskAssessment.objects.create(**values)
+    if actor.pk == risk.owner_id:
+        settle_notifications(f"risk-review:{risk.pk}:")
     AuditEvent.append(
         action="RISK_ASSESSED",
         object_type="governance.governancerisk",
@@ -1148,7 +1157,13 @@ def schedule_risk_reviews() -> dict:
             reconcile_acceptance_task(risk)
         posture = risk_exposure_posture(risk)
         invalid_acceptance = risk.response == RiskResponse.ACCEPT and not posture["acceptance_valid"]
-        if risk.next_review > today and not invalid_acceptance and not posture["escalation_required"]:
+        review_context = risk_review_context(risk)
+        if (
+            risk.next_review > today
+            and not invalid_acceptance
+            and not posture["escalation_required"]
+            and not review_context["pending"]
+        ):
             continue
         attention += 1
         recipients = {risk.owner.pk: risk.owner}
@@ -1160,6 +1175,8 @@ def schedule_risk_reviews() -> dict:
             if posture["escalation_required"]
             else "acceptance"
             if invalid_acceptance
+            else "controls:" + review_context["signature"]
+            if review_context["pending"]
             else "review"
         )
         for recipient in recipients.values():
@@ -1171,7 +1188,7 @@ def schedule_risk_reviews() -> dict:
                     gettext_lazy("The risk exposure requires deliberation of organizational governance.")
                     if posture["escalation_required"]
                     else gettext_lazy(
-                        "The review is due or the acceptance has lost its validity. Register a new review."
+                        "Reassess the risk using periodic control results and existing evidence. Record whether the assessment and treatment remain appropriate; do not repeat control tests."
                     )
                 ),
                 link=reverse("management:risk-detail", kwargs={"pk": risk.pk}),
@@ -1323,3 +1340,83 @@ def validate_risk_owner(owner, unit_id):
         raise ValidationError(
             {"owner": gettext("The risk owner must be active and able to update risks in this unit.")}
         )
+
+
+def risk_review_context(risk, user=None):
+    """Reuse effective approved results; never execute tests or infer residual risk.
+
+    ``pending`` and ``signature`` read every linked result whoever asks, so the owner's
+    reassessment and the scheduler compare the same set. With a ``user``, ``rows`` and
+    ``sources`` disclose only what that user may read; without one, ``sources`` is the full set
+    recorded in the risk history and ``rows`` is empty.
+    """
+    import hashlib
+    import json
+
+    from compliance.permissions import scoped_assessments, scoped_programs
+
+    findings = list(ComplianceFinding.objects.filter(risks=risk).prefetch_related("related_controls"))
+    linked = Q(risk_links__risk=risk) | Q(assessments__risks=risk) | Q(assessments__findings__in=findings)
+    for finding in findings:
+        linked |= Q(baseline__program_id=finding.program_id, control__in=finding.related_controls.all())
+    targets = set(ProgramControl.objects.filter(linked).values_list("baseline__program_id", "control__code"))
+    programs = ComplianceProgram.objects.filter(pk__in={program for program, code in targets})
+    found = []
+    for row in effective_control_rows(programs) if targets else []:
+        control = row["program_control"]
+        assessment = row["assessment"]
+        if (
+            (control.baseline.program_id, control.control.code) in targets
+            and assessment
+            and assessment.approved_at
+        ):
+            found.append(row)
+
+    def source(row):
+        return {
+            "control_id": str(row["program_control"].pk),
+            "assessment_id": str(row["assessment"].pk),
+            "result": row["assessment"].result,
+            "approved_at": row["assessment"].approved_at.isoformat(),
+            "exception": bool(row["exception"]),
+        }
+
+    found.sort(key=lambda row: str(row["program_control"].pk))
+    sources = [source(row) for row in found]
+    pending = bool(sources) and sources != recorded_review_sources(risk)
+    signature = hashlib.sha256(json.dumps(sources, sort_keys=True).encode()).hexdigest()[:20]
+    readable = []
+    if user is not None and found:
+        allowed = set(
+            scoped_assessments(user)
+            .filter(pk__in=[row["assessment"].pk for row in found])
+            .values_list("pk", flat=True)
+        )
+        readable_programs = set(
+            scoped_programs(user).filter(pk__in=programs.values("pk")).values_list("pk", flat=True)
+        )
+        readable = [
+            row
+            for row in found
+            if row["assessment"].pk in allowed
+            and row["program_control"].baseline.program_id in readable_programs
+        ]
+    return {
+        "rows": [
+            {
+                "control": row["program_control"],
+                "assessment": row["assessment"],
+                "suspended": bool(row["exception"]),
+            }
+            for row in readable
+        ],
+        "sources": sources if user is None else [source(row) for row in readable],
+        "pending": pending,
+        "signature": signature,
+    }
+
+
+def recorded_review_sources(risk, previous=None):
+    """The control results the owner last considered in a recorded assessment."""
+    previous = previous or risk.assessments.first()
+    return previous.reporting_snapshot.get("control_review_sources", []) if previous else []

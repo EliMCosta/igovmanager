@@ -972,7 +972,7 @@ def record_detail(request, kind="releases", pk=None):
         if groups[0]["create"] and _can_write(request.user, ItemVersion, "create"):
             groups[0]["new_version"] = reverse("management:release-version-create") + f"?release={obj.pk}"
         for relation, label, route in (
-            ("risks", gettext("Related risks"), "management:risk-detail"),
+            ("risks", gettext("Related institutional risks"), "management:risk-detail"),
             ("contracts", gettext("Related contracts"), "management:contract-detail"),
             ("continuity_plans", gettext("Continuity plans"), "management:continuity-detail"),
             ("evidence", gettext("Evidence of compliance"), None),

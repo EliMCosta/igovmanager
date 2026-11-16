@@ -1,0 +1,23 @@
+{% extends "management/base.html" %}
+{% load i18n igovmanager %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<header class="page-header"><h1>{{ title }}</h1><p>{{ finding.display_title }}</p></header>
+<p>{% translate "Review the completed actions and their evidence, then confirm the correction or return it with an explanation. No new assessment is required." %}</p>
+{% for action in actions %}
+<section class="panel">
+  <h2>{{ action.title }}</h2>
+  <p>{{ action.completed_by|person_label }} · {{ action.completed_at|date:"SHORT_DATETIME_FORMAT" }}</p>
+  <p>{{ action.completion_notes }}</p>
+  {% for evidence in action.evidence.all %}
+  <p>{% if not evidence.file %}<a href="{{ evidence.access_url }}" target="_blank" rel="noopener">{{ evidence.title }}</a>{% elif evidence.pk in downloadable_evidence %}<a href="{% url 'compliance:evidence-download' evidence.pk %}" target="_blank" rel="noopener">{{ evidence.title }}</a>{% else %}{{ evidence.title }}{% endif %}</p>
+  {% empty %}<p>{% translate "No evidence attached." %}</p>{% endfor %}
+</section>
+{% endfor %}
+<section class="panel"><form method="post">{% csrf_token %}
+  {% include "management/_form_errors.html" %}
+  {% include "management/_form_fields.html" %}
+  <button class="ui-button ui-button-primary" type="submit">{% translate "Record decision" %}</button>
+  <a class="ui-button ui-button-secondary" href="{{ cancel_url }}">{% translate "Cancel" %}</a>
+</form></section>
+{% endblock %}

@@ -38,6 +38,7 @@ PROGRAM_PATHS = {
     "compliancefinding": "program",
     "findingaction": "finding__program",
     "findingretest": "assessment__campaign__program",
+    "findingconfirmation": "finding__program",
     "findingresponse": "finding__program",
     "findingdeadlineextension": "finding__program",
     "findingdisposition": "finding__program",

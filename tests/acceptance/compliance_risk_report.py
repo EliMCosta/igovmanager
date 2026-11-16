@@ -81,7 +81,7 @@ def build(output: Path):
             "Main and complementary journeys; visibility regressions",
         ),
         (
-            "Control correction and reassessment; separate residual; close with justification",
+            "Control correction and independent confirmation; separate residual; close with justification",
             "SSDP/TDA-06 journey and persisted history",
         ),
         (

@@ -1019,7 +1019,7 @@ def _local_navigation(state: dict[str, object]) -> dict[str, object]:
         return {
             "label": ITEMS[item].label,
             "primary": [
-                _local_link("risks", label=gettext("Risk register"), active=local_item == "risks"),
+                _local_link("risks", label=gettext("Institutional risk register"), active=local_item == "risks"),
                 *(_local_link(key, active=local_item == key) for key in RISK_TABS),
             ],
             "secondary": [],

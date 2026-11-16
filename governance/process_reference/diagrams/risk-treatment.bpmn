@@ -16,6 +16,7 @@
       </bpmn:lane>
       <bpmn:lane id="Lane_1" name="iGovManager">
         <bpmn:flowNodeRef>Gateway_external</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_sync_start</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_2" name="Risk manager">
         <bpmn:flowNodeRef>Activity_refer</bpmn:flowNodeRef>
@@ -42,10 +43,11 @@
       <bpmn:documentation />
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:incoming>Flow_17</bpmn:incoming>
       <bpmn:outgoing>Flow_15</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_plan" name="Define treatment and actions" calledElement="Process_risk-treatment-plan">
-      <bpmn:documentation>The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions.</bpmn:documentation>
+      <bpmn:documentation>The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions. Finding actions are normally linked automatically. Use manual sharing only for an eligible unlinked action, including restoring a removed association. When risks are linked to a finding or a corrective action is created, automatically link its non-cancelled actions to the treatment of related open risks. Keep one execution, owner, deadline, status and evidence on the finding. Preserve justified removals; skip archived programs and closed risks. These links do not grant planning or treatment authorization; changes to the action set remain subject to the current external decision when required.</bpmn:documentation>
       <bpmn:incoming>Flow_15</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
@@ -124,6 +126,13 @@
       <bpmn:documentation>Due returns queued for risk managers</bpmn:documentation>
       <bpmn:incoming>Flow_13</bpmn:incoming>
     </bpmn:endEvent>
+    <bpmn:startEvent id="Event_sync_start" name="Finding risks linked or corrective action created">
+      <bpmn:documentation>Finding risks linked or corrective action created</bpmn:documentation>
+      <bpmn:outgoing>Flow_17</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_sync_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Finding risks linked or corrective action created</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_join_plan" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_plan" targetRef="Gateway_external" />
     <bpmn:sequenceFlow id="Flow_3" name="Yes" sourceRef="Gateway_external" targetRef="Activity_refer">
@@ -148,17 +157,23 @@
     <bpmn:sequenceFlow id="Flow_14" sourceRef="Event_authority_response" targetRef="Activity_decide" />
     <bpmn:sequenceFlow id="Flow_15" sourceRef="Gateway_join_plan" targetRef="Activity_plan" />
     <bpmn:sequenceFlow id="Flow_16" sourceRef="Gateway_join_follow" targetRef="Activity_follow" />
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="Event_sync_start" targetRef="Gateway_join_plan" />
   </bpmn:process>
   <bpmn:collaboration id="risk-treatment-plan__Collaboration_risk-treatment-plan">
     <bpmn:participant id="risk-treatment-plan__Pool" name="Define treatment and actions" processRef="Process_risk-treatment-plan" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-treatment-plan" isExecutable="false">
-    <bpmn:documentation>The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions.</bpmn:documentation>
+    <bpmn:documentation>The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions. Finding actions are normally linked automatically. Use manual sharing only for an eligible unlinked action, including restoring a removed association. When risks are linked to a finding or a corrective action is created, automatically link its non-cancelled actions to the treatment of related open risks. Keep one execution, owner, deadline, status and evidence on the finding. Preserve justified removals; skip archived programs and closed risks. These links do not grant planning or treatment authorization; changes to the action set remain subject to the current external decision when required.</bpmn:documentation>
     <bpmn:laneSet id="risk-treatment-plan__LaneSet">
       <bpmn:lane id="risk-treatment-plan__Lane_0" name="Risk owner">
         <bpmn:flowNodeRef>risk-treatment-plan__Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>risk-treatment-plan__Activity_risk_treatment_plan_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>risk-treatment-plan__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="risk-treatment-plan__Lane_1" name="iGovManager">
+        <bpmn:flowNodeRef>risk-treatment-plan__Event_sync_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-treatment-plan__Activity_risk_treatment_plan_sync</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-treatment-plan__Event_sync_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="risk-treatment-plan__Event_start" name="Risk response and accountable actors">
@@ -166,7 +181,7 @@
       <bpmn:outgoing>risk-treatment-plan__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="risk-treatment-plan__Activity_risk_treatment_plan_1" name="Define treatment and actions">
-      <bpmn:documentation>The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions.</bpmn:documentation>
+      <bpmn:documentation>The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions. Finding actions are normally linked automatically. Use manual sharing only for an eligible unlinked action, including restoring a removed association.</bpmn:documentation>
       <bpmn:incoming>risk-treatment-plan__Flow_1</bpmn:incoming>
       <bpmn:outgoing>risk-treatment-plan__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -174,8 +189,26 @@
       <bpmn:documentation>Treatment plan and linked tasks</bpmn:documentation>
       <bpmn:incoming>risk-treatment-plan__Flow_2</bpmn:incoming>
     </bpmn:endEvent>
+    <bpmn:startEvent id="risk-treatment-plan__Event_sync_start" name="Finding risks linked or corrective action created">
+      <bpmn:documentation>Finding risks linked or corrective action created</bpmn:documentation>
+      <bpmn:outgoing>risk-treatment-plan__Flow_3</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="risk-treatment-plan__Condition_sync_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Finding risks linked or corrective action created</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="risk-treatment-plan__Activity_risk_treatment_plan_sync" name="Link finding actions automatically">
+      <bpmn:documentation>When risks are linked to a finding or a corrective action is created, automatically link its non-cancelled actions to the treatment of related open risks. Keep one execution, owner, deadline, status and evidence on the finding. Preserve justified removals; skip archived programs and closed risks. These links do not grant planning or treatment authorization; changes to the action set remain subject to the current external decision when required.</bpmn:documentation>
+      <bpmn:incoming>risk-treatment-plan__Flow_3</bpmn:incoming>
+      <bpmn:outgoing>risk-treatment-plan__Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="risk-treatment-plan__Event_sync_end" name="Treatment plan and linked tasks">
+      <bpmn:documentation>Treatment plan and linked tasks</bpmn:documentation>
+      <bpmn:incoming>risk-treatment-plan__Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
     <bpmn:sequenceFlow id="risk-treatment-plan__Flow_1" sourceRef="risk-treatment-plan__Event_start" targetRef="risk-treatment-plan__Activity_risk_treatment_plan_1" />
     <bpmn:sequenceFlow id="risk-treatment-plan__Flow_2" sourceRef="risk-treatment-plan__Activity_risk_treatment_plan_1" targetRef="risk-treatment-plan__Event_end" />
+    <bpmn:sequenceFlow id="risk-treatment-plan__Flow_3" sourceRef="risk-treatment-plan__Event_sync_start" targetRef="risk-treatment-plan__Activity_risk_treatment_plan_sync" />
+    <bpmn:sequenceFlow id="risk-treatment-plan__Flow_4" sourceRef="risk-treatment-plan__Activity_risk_treatment_plan_sync" targetRef="risk-treatment-plan__Event_sync_end" />
   </bpmn:process>
   <bpmn:collaboration id="risk-treatment-refer__Collaboration_risk-treatment-refer">
     <bpmn:participant id="risk-treatment-refer__Pool" name="Send treatment for external decision" processRef="Process_risk-treatment-refer" />
@@ -442,6 +475,12 @@
           <dc:Bounds x="645" y="1050" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_sync_start_di" bpmnElement="Event_sync_start">
+        <dc:Bounds x="160" y="340" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="390" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
         <di:waypoint x="200" y="140" />
         <di:waypoint x="400" y="140" />
@@ -531,15 +570,24 @@
         <di:waypoint x="2360" y="140" />
         <di:waypoint x="2500" y="140" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
+        <di:waypoint x="200" y="360" />
+        <di:waypoint x="380" y="360" />
+        <di:waypoint x="380" y="146" />
+        <di:waypoint x="406" y="146" />
+      </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
   <bpmndi:BPMNDiagram id="risk-treatment-plan__Diagram">
     <bpmndi:BPMNPlane id="risk-treatment-plan__Plane" bpmnElement="risk-treatment-plan__Collaboration_risk-treatment-plan">
       <bpmndi:BPMNShape id="risk-treatment-plan__Pool_di" bpmnElement="risk-treatment-plan__Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="900" height="220" />
+        <dc:Bounds x="40" y="40" width="900" height="440" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="risk-treatment-plan__Lane_0_di" bpmnElement="risk-treatment-plan__Lane_0" isHorizontal="true">
         <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-plan__Lane_1_di" bpmnElement="risk-treatment-plan__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="260" width="870" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="risk-treatment-plan__Event_start_di" bpmnElement="risk-treatment-plan__Event_start">
         <dc:Bounds x="160" y="120" width="40" height="40" />
@@ -556,6 +604,21 @@
           <dc:Bounds x="645" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-plan__Event_sync_start_di" bpmnElement="risk-treatment-plan__Event_sync_start">
+        <dc:Bounds x="160" y="340" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="390" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-plan__Activity_risk_treatment_plan_sync_di" bpmnElement="risk-treatment-plan__Activity_risk_treatment_plan_sync">
+        <dc:Bounds x="340" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-plan__Event_sync_end_di" bpmnElement="risk-treatment-plan__Event_sync_end">
+        <dc:Bounds x="700" y="340" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="390" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="risk-treatment-plan__Flow_1_di" bpmnElement="risk-treatment-plan__Flow_1">
         <di:waypoint x="200" y="140" />
         <di:waypoint x="340" y="140" />
@@ -563,6 +626,14 @@
       <bpmndi:BPMNEdge id="risk-treatment-plan__Flow_2_di" bpmnElement="risk-treatment-plan__Flow_2">
         <di:waypoint x="500" y="140" />
         <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-treatment-plan__Flow_3_di" bpmnElement="risk-treatment-plan__Flow_3">
+        <di:waypoint x="200" y="360" />
+        <di:waypoint x="340" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-treatment-plan__Flow_4_di" bpmnElement="risk-treatment-plan__Flow_4">
+        <di:waypoint x="500" y="360" />
+        <di:waypoint x="700" y="360" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

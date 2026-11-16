@@ -3289,7 +3289,7 @@ urlpatterns = [
         risks.risk_edit,
         name="risk-create",
         item="risks",
-        label=gettext_lazy("New risk"),
+        label=gettext_lazy("New institutional risk"),
     ),
     nav_path(
         "management/risks/<uuid:pk>/",
@@ -3325,7 +3325,7 @@ urlpatterns = [
         risks.risk_edit,
         name="risk-edit",
         item="risks",
-        label=gettext_lazy("Edit risk"),
+        label=gettext_lazy("Edit institutional risk"),
     ),
     nav_path(
         "management/risks/policies/",

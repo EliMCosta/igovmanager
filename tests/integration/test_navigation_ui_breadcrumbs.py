@@ -444,7 +444,7 @@ def test_risk_pages_share_register_program_report_policy_and_catalog_tabs(route_
     state = management_navigation_state(_request_for(route_name, kwargs=kwargs))
     primary = state["local_navigation"]["primary"]
     assert [str(link["label"]) for link in primary] == [
-        "Risk register",
+        "Institutional risk register",
         "Sectoral IT risk matrix",
         "Periodic reports",
         "Risk policies",

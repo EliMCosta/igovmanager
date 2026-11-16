@@ -97,7 +97,7 @@
 {% endif %}
 <details class="mt-3" id="assessment-risk-triage"{% if form.risk_triage_due_date.value or form.risk_triage_reason.value or form.risk_triage_due_date.errors %} open{% endif %}>
   <summary>{% translate "Request risk triage" %}</summary>
-  <p>{% translate "Use this when you cannot identify or link a risk before review. If the assessment is approved, findings coordination receives the triage task with the deadline below." %}</p>
+  <p>{% translate "Use this when you cannot identify or link a risk before review. If the assessment is approved, GRC support receives the triage task with the deadline below." %}</p>
   <div class="form-fields-grid">
     {% include "management/_form_field.html" with field=form.risk_triage_reason %}
     {% include "management/_form_field.html" with field=form.risk_triage_due_date %}

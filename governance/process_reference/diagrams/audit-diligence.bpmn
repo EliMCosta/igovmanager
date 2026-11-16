@@ -44,7 +44,7 @@
       <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_prepare" name="Prepare response and evidence" calledElement="Process_audit-diligence-prepare">
-      <bpmn:documentation>The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.</bpmn:documentation>
+      <bpmn:documentation>The diligence owner, or another GRC support member, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.</bpmn:documentation>
       <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
@@ -133,7 +133,7 @@
     <bpmn:participant id="audit-diligence-prepare__Pool" name="Prepare response and evidence" processRef="Process_audit-diligence-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_audit-diligence-prepare" isExecutable="false">
-    <bpmn:documentation>The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.</bpmn:documentation>
+    <bpmn:documentation>The diligence owner, or another GRC support member, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.</bpmn:documentation>
     <bpmn:laneSet id="audit-diligence-prepare__LaneSet">
       <bpmn:lane id="audit-diligence-prepare__Lane_0" name="Response owner">
         <bpmn:flowNodeRef>audit-diligence-prepare__Event_start</bpmn:flowNodeRef>
@@ -146,7 +146,7 @@
       <bpmn:outgoing>audit-diligence-prepare__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="audit-diligence-prepare__Activity_audit_diligence_prepare_1" name="Prepare response and evidence">
-      <bpmn:documentation>The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.</bpmn:documentation>
+      <bpmn:documentation>The diligence owner, or another GRC support member, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.</bpmn:documentation>
       <bpmn:incoming>audit-diligence-prepare__Flow_1</bpmn:incoming>
       <bpmn:outgoing>audit-diligence-prepare__Flow_2</bpmn:outgoing>
     </bpmn:userTask>

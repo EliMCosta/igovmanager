@@ -1,0 +1,127 @@
+"""Periodic control evidence is reused by a deliberate risk decision, without retesting."""
+
+from datetime import timedelta
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.translation import override
+
+from compliance.models import AssessmentCampaign, ControlAssessment
+from compliance.models import TestExecution as ControlTestExecution
+from compliance.services.workflow import approve_assessment, submit_assessment
+from core.models import Notification, Role
+from governance.services.risks import record_risk_snapshot, risk_review_context, schedule_risk_reviews
+from tests.support import compliance as cases
+from tests.support.compliance_campaigns import running_campaign
+from tests.support.risk_governance import create_risk, risk_payload
+
+catalog_factory = cases.catalog_factory
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def review_case(catalog_factory, user_factory, unit):
+    owner, campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    risk = create_risk(unit, owner)
+    risk.program_controls.add(assessment.program_control, through_defaults={"linked_by": owner})
+    record_risk_snapshot(risk, owner)
+    cases.complete_control_test(assessment, owner)
+    assessment.result = "CONFORMS"
+    assessment.actual_maturity = 3
+    assessment.justification = "Periodic evidence confirms the control."
+    assessment.reviewer = reviewer
+    assessment.save()
+    from compliance.services.evidence import create_evidence
+
+    create_evidence(
+        actor=owner,
+        program=campaign.program,
+        assessment=assessment,
+        title="Periodic control evidence",
+        url="https://example.org/periodic-evidence",
+    )
+    return owner, reviewer, risk, assessment
+
+
+def counts():
+    return tuple(
+        model.objects.count() for model in (AssessmentCampaign, ControlAssessment, ControlTestExecution)
+    )
+
+
+@pytest.mark.locale("pt-br")
+def test_approved_cycle_reused_without_retesting(client, review_case):
+    owner, reviewer, risk, assessment = review_case
+    assert not risk_review_context(risk, owner)["sources"]
+    submit_assessment(assessment, owner)
+    assert not risk_review_context(risk, owner)["sources"]
+    approve_assessment(assessment, reviewer)
+    before = counts()
+    context = risk_review_context(risk, owner)
+    assert context["pending"]
+    assert context["sources"][0]["assessment_id"] == str(assessment.pk)
+    schedule_risk_reviews()
+    notifications = Notification.objects.filter(dedup_key__startswith=f"risk-review:{risk.pk}:")
+    assert notifications.count() == 1
+    schedule_risk_reviews()
+    assert notifications.count() == 1
+    client.force_login(owner)
+    url = reverse("management:risk-edit", args=[risk.pk])
+    with override("pt-br"):
+        page = client.get(url)
+        assert page.status_code == 200
+        assert "Reavaliar o risco até" in page.text
+        assert "Ver avaliação e evidências existentes" in page.text
+        assert reverse("compliance:assessment-detail", args=[assessment.pk]) in page.text
+    data = risk_payload(risk, program_control_ids=[assessment.program_control_id], record_reassessment="on")
+    response = client.post(url, data)
+    assert response.status_code == 200
+    assert "rationale" in response.context["form"].errors
+    data["rationale"] = "Existing evidence and unchanged context support maintaining the risk assessment."
+    response = client.post(url, data)
+    assert response.status_code == 302, response.context["form"].errors
+    risk.refresh_from_db()
+    assert risk.residual_probability == 2 and risk.residual_impact == 3
+    assert risk.assessments.first().reporting_snapshot["control_review_sources"] == context["sources"]
+    assert not risk_review_context(risk, owner)["pending"]
+    assert not notifications.filter(read_at=None).exists()
+    assert counts() == before
+    schedule_risk_reviews()
+    assert notifications.count() == 1
+
+
+def test_only_owner_can_confirm_unchanged_assessment(client, review_case, user_factory):
+    owner, reviewer, risk, assessment = review_case
+    other = user_factory(role=Role.GOVERNANCE_MANAGER)
+    client.force_login(other)
+    before = risk.assessments.count()
+    response = client.post(
+        reverse("management:risk-edit", args=[risk.pk]),
+        risk_payload(
+            risk,
+            program_control_ids=[assessment.program_control_id],
+            record_reassessment="on",
+            rationale="Keep assessment",
+        ),
+    )
+    assert response.status_code == 200
+    assert "record_reassessment" in response.context["form"].errors
+    assert risk.assessments.count() == before
+
+
+def test_deadline_still_applies_without_controls(unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    risk = create_risk(unit, owner, next_review=timezone.localdate() - timedelta(days=1))
+    assert not risk_review_context(risk, owner)["sources"]
+    schedule_risk_reviews()
+    assert Notification.objects.filter(dedup_key__startswith=f"risk-review:{risk.pk}:").exists()
+
+
+def test_out_of_scope_sources_are_not_disclosed(review_case, user_factory, other_unit):
+    owner, reviewer, risk, assessment = review_case
+    submit_assessment(assessment, owner)
+    approve_assessment(assessment, reviewer)
+    outsider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit)
+    assert not risk_review_context(risk, outsider)["sources"]

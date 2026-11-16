@@ -148,7 +148,8 @@ def test_regenerate_compliance_tutorial(request, tmp_path, settings):
     assert ComplianceReport.objects.count() == 2
     for report in ComplianceReport.objects.all():
         report = generate_report(report)
-        assert report.snapshot["results"][0]["result"] == ConformityResult.CONFORMS
+        assert report.snapshot["results"][0]["result"] == ConformityResult.PARTIAL
+        assert report.snapshot["findings"][0]["followup"]["verification"] == "verified"
         (output / f"compliance-result.{report.format.lower()}").write_bytes(report.file.read())
     record("external")
     render_tutorial(output, setup["today"])
@@ -166,16 +167,16 @@ def test_regenerate_compliance_tutorial(request, tmp_path, settings):
 
 def render_tutorial(output, date):
     steps = json.loads((output / "steps.json").read_text())
-    assert len(steps) == 25
+    assert len(steps) == 24
 
     def data_uri(path, mime):
         return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode()
 
     body = []
     for index, step in enumerate(steps, 1):
-        if index in {1, 13}:
+        if index in {1, 12}:
             title = (
-                "Assessment, correction and reassessment"
+                "Assessment, correction and confirmation"
                 if index == 1
                 else "External audit — when applicable"
             )
@@ -194,18 +195,18 @@ def render_tutorial(output, date):
 <title>iGovManager — simplified compliance tutorial</title><style>
 :root{font-family:system-ui,sans-serif;color:#182c3f;background:#f1f5f8;line-height:1.65}*{box-sizing:border-box}body{margin:0}header{background:#123c50;color:white;padding:48px max(24px,calc((100% - 1120px)/2))}h1{font-size:clamp(28px,4vw,44px);line-height:1.2}h2{margin-top:40px}h3{margin:0;font-size:21px}main,nav{max-width:1120px;margin:auto;padding:24px}nav{display:flex;gap:20px;flex-wrap:wrap}a{color:#075d78}header p{max-width:850px}.notice,.step{background:white;border:1px solid #d5e1e7;border-radius:12px;padding:24px;margin-bottom:22px}.notice{border-left:5px solid #087f8c}.step-head{display:flex;gap:16px;align-items:center}.step-head label{margin-left:auto;white-space:nowrap;font-size:14px}.number{background:#e4f3f4;color:#096579;font-size:25px;font-weight:700;padding:8px 14px;border-radius:10px}.persona{font-size:13px;font-weight:700;color:#4a6875}figure{margin:16px 0 0}img{width:100%;height:auto;border:1px solid #c8d5db}figcaption{font-size:13px;color:#526875}summary{cursor:pointer;color:#075d78;font-weight:600}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:12px;border-bottom:1px solid #d5e1e7;vertical-align:top}.ui-table{overflow:auto}.button,button{display:inline-block;border:0;background:#075d78;color:white;padding:10px 18px;border-radius:6px;cursor:pointer;font:inherit;text-decoration:none;margin:6px 6px 6px 0}footer{padding:24px;text-align:center;color:#526875}.flow{display:flex;flex-wrap:wrap;gap:10px;list-style:none;padding:0}.flow li{background:#e4f3f4;padding:10px 16px;border-radius:6px}.flow li+li:before{content:'→ ';color:#087f8c}@media(max-width:600px){main,nav{padding:16px}.step,.notice{padding:16px}.step-head{flex-wrap:wrap}.step-head label{margin-left:0}th,td{padding:8px}}@media print{header{background:white;color:#182c3f;padding:0}nav,button,.step-head label{display:none}body{background:white}.step{break-inside:avoid}main{padding:0}details{display:block}h2{break-before:page}}
 </style></head><body><header><p>GOVTIC · ILLUSTRATED GUIDE</p><h1>Compliance management with less back and forth</h1>
-<p>12 steps to assess, correct, retest and monitor the residual risk. Follow the 13 external audit steps when there is an external request.</p>
-<p>Updated on DATE · 25 screenshots</p></header>
+<p>11 steps to assess, correct, confirm the correction and monitor the residual risk. Follow the 13 external audit steps when there is an external request.</p>
+<p>Updated on DATE · 24 screenshots</p></header>
 <nav aria-label="Contents"><a href="#preparation">Preparation and roles</a><a href="#internal">Main flow</a><a href="#external">External audit</a><a href="#exceptions">Optional situations</a><a href="#files">Reports</a></nav><main>
 <section id="preparation" class="notice"><h2 style="margin-top:0">Before you start</h2><p>Use a program with an active baseline, execution planning and defined owners. Register the applicable tests before the campaign. This guide starts with these prerequisites prepared.</p>
 <p>The screenshots were retaken in a real application with an isolated demonstration database. The DEMO-TIC program, the DEMO-ACESSO training control and the DEMO-RISCO-01 risk are fictitious. The profiles reproduce the roles of the previous tutorial. Sign in to your environment with the matching account; the temporary records in the screenshots are not links to production or to the acceptance stack.</p>
 <p>All images and reports are embedded in this HTML for offline reading. Open “View application screenshot” in each step. The “Checked” marks are personal and saved only in this browser.</p></section>
 <div class="ui-table"><table><thead><tr><th>Illustrated profile</th><th>Retained responsibility</th></tr></thead><tbody>
-<tr><td>bruno.governanca</td><td>Organize campaigns and reassessments; follow risk registration and treatment.</td></tr>
+<tr><td>bruno.governanca</td><td>Organize campaigns; follow risk registration and treatment.</td></tr>
 <tr><td>diego.arquiteto</td><td>Run tests and prepare evidence and responses. In this example, also the control Owner and the executor of the actions. Assigning an action to someone else does not transfer the Owner's accountability.</td></tr>
-<tr><td>carla.conformidade</td><td>Review independently, route corrections and coordinate diligences, deadlines and external submission records.</td></tr>
+<tr><td>carla.conformidade</td><td>Review independently, confirm or return corrections, route corrections and coordinate diligences, deadlines and external submission records.</td></tr>
 <tr><td>hugo.auditor</td><td>Consult records and evidence in read-only mode, without executing or approving management actions.</td></tr></tbody></table></div>
-<ol class="flow" aria-label="Main flow"><li>Plan</li><li>Assess and provide evidence</li><li>Review and route</li><li>Correct</li><li>Retest and review</li><li>Monitor residual risk</li><li>Export and consult</li></ol>
+<ol class="flow" aria-label="Main flow"><li>Plan</li><li>Assess and provide evidence</li><li>Review and route</li><li>Correct</li><li>Confirm the correction</li><li>Monitor residual risk</li><li>Export and consult</li></ol>
 BODY
 <section id="exceptions" class="notice"><h2 style="margin-top:0">Optional situations — use only when needed</h2>
 <p><strong>Pausing the assessment:</strong> use “Save draft” to continue later. If submission requirements are missing, complete the pending items shown. An invalid file must be fixed before saving.</p>
@@ -216,8 +217,8 @@ BODY
 <p><strong>Correction planned later:</strong> the routing fields in the review are optional and depend on the coordination permission. You can approve the assessment and later use “Owner and deadlines” and “Add action” in the finding. Other actions remain available; deadlines must respect the current limit of the finding.</p>
 <p><strong>Work in progress:</strong> “Start action” lets you track execution, but it is optional. When done, attach the proof and complete. Completion requires evidence and a completion text.</p>
 <p><strong>Failed export:</strong> the list refreshes automatically while a generation is pending. Check the status and error shown; request again after fixing the cause.</p></section>
-<section class="notice"><h2 style="margin-top:0">How to read the result</h2><p>Approving an assessment confirms the recorded analysis: a partially conforming assessment remains partially conforming. The campaign ends when its assessments are approved. Completing the action does not turn the previous result into Conforms.</p><p>The finding preserves the original observation and has no closing or reopening steps. The later situation is proven by a new assessment and a new review. The risk remains under monitoring in the central risk register.</p><p>Closing the audit is administrative: it requires a received report, closed diligences and formal responses sent. Actions and risk monitoring may continue after that closing. The “Reassess this control” shortcut is shown in the internal finding, which has an originating assessment.</p></section>
-<section id="files" class="notice"><h2 style="margin-top:0">Reports from this run</h2><p>PDF and CSV of the reassessment campaign, after the Conforms result was approved. They were generated by the application report service and the downloads were checked in the browser.</p>DOWNLOADS</section>
+<section class="notice"><h2 style="margin-top:0">How to read the result</h2><p>Approving an assessment confirms the recorded analysis: a partially conforming assessment remains partially conforming. The campaign ends when its assessments are approved. Completing the action does not turn the previous result into Conforms.</p><p>The finding preserves the original observation and has no closing or reopening steps. An independent reviewer who took no part in the correction confirms it from the action evidence, without a new assessment. The risk remains under monitoring in the central risk register.</p><p>Closing the audit is administrative: it requires a received report, closed diligences and formal responses sent. Actions and risk monitoring may continue after that closing.</p></section>
+<section id="files" class="notice"><h2 style="margin-top:0">Reports from this run</h2><p>PDF and CSV of the assessment campaign: the Partially compliant result is preserved and the finding shows the confirmed correction. They were generated by the application report service and the downloads were checked in the browser.</p>DOWNLOADS</section>
 <button id="expand" type="button">Open all screenshots</button><button id="print" type="button">Print / save guide as PDF</button><button id="reset" type="button">Clear marks</button>
 </main><footer>iGovManager · Tutorial updated · DATE</footer><script>
 const key='govtic-tutorial-compliance-v2';let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch{};document.querySelectorAll('[data-step]').forEach(input=>{input.checked=!!saved[input.dataset.step];input.addEventListener('change',()=>{saved[input.dataset.step]=input.checked;try{localStorage.setItem(key,JSON.stringify(saved))}catch{}})});document.querySelector('#reset').onclick=()=>{saved={};try{localStorage.removeItem(key)}catch{};document.querySelectorAll('[data-step]').forEach(input=>input.checked=false)};const expand=()=>document.querySelectorAll('details').forEach(item=>item.open=true);document.querySelector('#expand').onclick=expand;document.querySelector('#print').onclick=()=>{expand();window.print()};window.addEventListener('beforeprint',expand);

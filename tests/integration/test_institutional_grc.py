@@ -210,7 +210,8 @@ def test_shared_mitigation_uses_the_finding_action_and_its_evidence(grc_case, se
     risk.save()
     client.force_login(owner)
     treatment = reverse("management:risk-treatment", args=[risk.pk])
-    assert client.post(treatment, {"action": "share", "finding_action": corrective.pk}).status_code == 302
+    # The finding already identifies the risk: creating its action shares it automatically.
+    assert risk.treatment_actions.filter(finding_action=corrective).exists()
     link = risk.treatment_actions.get()
     assert link.finding_action == corrective and link.task_id is None
     assert not Task.objects.filter(source_type="governance.risktreatmentaction").exists()

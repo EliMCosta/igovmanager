@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium, firefox, webkit, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const {login, reveal, csrfToken, dateTimeInForm} = require('./helpers');
+const {login, reveal, csrfToken} = require('./helpers');
 const out = process.env.GRC_JOURNEY_OUTPUT;
 const setup = JSON.parse(fs.readFileSync(path.join(out,'setup.json')));
 const engine = process.env.GRC_JOURNEY_BROWSER;
@@ -128,19 +128,13 @@ async function a11y(screen) {
   expect(width.document).toBeLessThanOrEqual(width.viewport+1);
   await page.setViewportSize({width:1440,height:1000});
 }
-async function evaluate(passed, correctionAt) {
+async function evaluate() {
   await link('Perform assessment').click();
-  await fields({result:passed?'CONFORMS':'PARTIAL',actual_maturity:passed?'3':'2',justification:passed?'New sample: ten releases approved after the correction.':'V09/V10 lack a checklist and security approval.', 'tests-0-result':passed?'PASS':'FAIL','tests-0-notes':passed?'10/10 releases with checklist and approval.':'8/10 releases compliant; V09/V10 need correction.'});
-  if(!passed) await fields({risks:setup.risk});
-  if(passed) await fields({
-    'retest-corrected_at':dateTimeInForm(correctionAt),
-    'retest-tested_at':dateTimeInForm(Date.now()),
-    'retest-result':'PASS',
-    'retest-notes':'Retested the V09 and V10 release approvals named in the finding and sampled the other releases. Each has its checklist and independent approval.',
-  });
+  await fields({result:'PARTIAL',actual_maturity:'2',justification:'V09/V10 lack a checklist and security approval.', 'tests-0-result':'FAIL','tests-0-notes':'8/10 releases compliant; V09/V10 need correction.'});
+  await fields({risks:setup.risk});
   await page.getByText('Add evidence',{exact:true}).click();
-  await fields({'evidence-title':passed?'New SSDP sample':'Initial SSDP sample'});
-  await file('evidence-file',passed?'FICTITIOUS: V01 to V10 with checklist and security approval.':'FICTITIOUS: V01-V08 compliant; V09 and V10 lack a checklist and security approval.');
+  await fields({'evidence-title':'Initial SSDP sample'});
+  await file('evidence-file','FICTITIOUS: V01-V08 compliant; V09 and V10 lack a checklist and security approval.');
   await a11y('assessment');
 }
 
@@ -151,6 +145,7 @@ async function ssdp() {
       await shot("Create the campaign and check owners", "Bruno selects TDA-06 from the new baseline, the period and Carla as reviewer. The campaign creates the assessment assigned to Diego.");
       await button('Create campaign').click();
       await expect(page).toHaveURL(/\/campaigns\/[\w-]+\/(\?.*)?$/);
+      const campaignURL = page.url();
       await page.locator('tbody a').filter({ hasText: 'TDA-06' }).click();
       const assessmentURL = page.url();
       await page.goto(setup.campaignCreate);
@@ -161,7 +156,7 @@ async function ssdp() {
       await page.goto(assessmentURL);
       await as('diego');
       await page.reload();
-      await evaluate(false);
+      await evaluate();
       await fields({'evidence-valid_until':'2000-01-01'});
       await button('Save and submit').click();
       await expect(page.locator('.ui-alert-warning')).toContainText('not expired');
@@ -217,33 +212,19 @@ async function ssdp() {
       const completion = page.locator('form[action*="/move/COMPLETED/"]');
       await fields({ title: 'Proof of remediation', completion_notes: 'V09 and V10 reviewed; checklist and approver recorded. Release gate reviewed.' }, completion);
       await file('file', 'FICTITIOUS — SSDP: review of V09 and V10 completed. All ten releases have checklist and approval. The release gate requires security validation.', completion);
-      await shot("Prove and complete the corrective action", "Diego attaches fictitious proof of the V09/V10 review and completes the action. Effectiveness depends on a new assessment.");
+      await shot("Prove and complete the corrective action", "Diego attaches fictitious proof of the V09/V10 review and completes the action. An independent reviewer examines the proof.");
       await submitAndWait(completion.getByRole('button', { name: 'Conclude action', exact: true }));
-      await expect(page.locator('form[action*="/move/COMPLETED/"]')).toHaveCount(0);await shot('Correction completed; effectiveness still depends on reassessment');
-      const correctionAt = Date.now();
-      await as('bruno');
-      await page.reload();
-      await link('Reevaluate this control').click();
-      await expect(page.locator('[data-control-picker]')).toContainText('TDA-06');
-      await fields({ due_date: setup.due });
-      await shot("Open the reassessment from the finding", "Bruno creates another campaign for TDA-06 in the current baseline. Earlier evidence and results remain in history.");
-      await button('Create campaign').click();
-      await expect(page).toHaveURL(/\/campaigns\/[\w-]+\/(\?.*)?$/);
-      const campaignURL = page.url();
-      await page.locator('tbody a').filter({ hasText: 'TDA-06' }).click();
-      fs.writeFileSync(`${out}/ssdp-reassessment.json`,JSON.stringify({assessmentURL:page.url(),campaignURL}));
-      await as('diego');
-      await page.reload();
-      await evaluate(true, correctionAt);
-      await shot("Record new tests and evidence", "Diego assesses a new sample after the correction: ten releases with checklist and security approval, passed test and compliant conclusion.");
-      await button('Save and submit').click();
-      await expect(page).toHaveURL(/\/assessments\/[\w-]+\/(\?.*)?$/);
+      await expect(page.locator('form[action*="/move/COMPLETED/"]')).toHaveCount(0);await shot('Correction completed; awaiting independent confirmation');
+      await expect(page.getByRole('link', { name: 'Confirm correction', exact: true })).toHaveCount(0);
       await as('carla');
-      await page.reload();
-      await shot("Review the new situation and preserve history", "Carla checks the new sample and approves the later assessment. The earlier partial assessment and correction are preserved.");
-      await button('Approve').click();
-      await expect(link('Perform assessment')).toHaveCount(0);await shot('New compliant assessment approved; earlier result preserved');
-      state.assessments.push(page.url().split('?')[0].split('/').at(-2));
+      await page.goto(findingURL);
+      await link('Confirm correction').click();
+      await expect(page.locator('main')).toContainText('V09 and V10 reviewed; checklist and approver recorded.');
+      await fields({ result: 'PASS', notes: 'The proof shows V09 and V10 with checklist and approver, and the release gate requires security validation.' });
+      await a11y('confirmation');
+      await shot("Confirm the correction independently", "Carla, who took no part in the correction, checks the completed action and its proof and confirms it. No new campaign or assessment is created; the partial assessment is preserved.");
+      await button('Record decision').click();
+      await expect(page.locator('#finding-followup-title').locator('..')).toContainText('Correction verified');
       const findingId = new URL(findingURL).pathname.split('/').filter(Boolean).at(-1);
       const verified = await page.request.get(`/api/v1/management/compliance/findings/${findingId}/`);
       expect(verified.status()).toBe(200);
@@ -259,7 +240,7 @@ async function ssdp() {
       await button('Generate report').click();
       await expect(page).toHaveURL(url=>url.pathname===setup.reports);
       await expect(page.locator('#report-results tbody tr').nth(1)).toBeVisible();
-      state.assessments.unshift(assessmentURL.split('?')[0].split('/').at(-2));
+      state.assessments.push(assessmentURL.split('?')[0].split('/').at(-2));
       state.findingURL=findingURL; state.campaignURL=campaignURL; fs.writeFileSync(`${out}/ssdp-state.json`, JSON.stringify({findingURL,campaignURL,assessmentURL}));
 
 }
@@ -313,8 +294,9 @@ async function externalAudit() {
       await button('Save').click();
       await expect(page).toHaveURL(/\/findings\/[\w-]+\/(\?.*)?$/);
       const externalFindingURL = page.url();
+      await page.locator('#finding-link-risks > summary').click();
       await fields({ risks: setup.risk });
-      await button('Save related risks').click();
+      await button('Save related institutional risks').click();
       await as('diego');
       await page.goto(externalFindingURL);
       await link('Add action').click();

@@ -166,7 +166,7 @@ def can_start_reassessment(finding, user):
     )
 
 
-def finding_guidance(finding, user, *, verification=None, can_reassess=None):
+def finding_guidance(finding, user, *, verification=None):
     from compliance.permissions import (
         can_coordinate_findings,
         can_create_finding_action,
@@ -248,13 +248,19 @@ def finding_guidance(finding, user, *, verification=None, can_reassess=None):
                     action.due_date,
                 )
                 value.update(action=action.title, responsible=person_label(action.owner))
+        elif verification.get("confirmations") and verification["state"] == "not_verified":
+            if can_create_finding_action(user, finding):
+                target = reverse("compliance:finding-action-create", args=[finding.pk])
+                label = gettext("Address review observations")
         elif followup["verification"] == "controls_missing":
             if can_coordinate_findings(user, program) and finding_control_choices(finding).exists():
                 target, label = page + "#finding-link-controls", gettext("Link controls")
         elif followup["verification"] != "verified" and followup["verification_work"] == "idle":
-            if can_reassess if can_reassess is not None else can_start_reassessment(finding, user):
-                target = reverse("compliance:finding-reassess", args=[finding.pk])
-                label = gettext("Reevaluate this control")
+            from compliance.services.confirmation import can_confirm_correction
+
+            if can_confirm_correction(user, finding):
+                target = reverse("compliance:finding-confirm", args=[finding.pk])
+                label = gettext("Confirm correction")
 
         if followup["response"] == "pending":
             if reply_is_next and not target:

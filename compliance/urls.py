@@ -4,7 +4,7 @@ from django.urls import register_converter
 from django.utils.translation import gettext_lazy
 
 from compliance import catalog_views as compliance_catalog_views
-from compliance import review_views, views
+from compliance import confirmation_views, review_views, views
 from core.navigation import BreadcrumbSpec, nav_path
 from work import discussion_views
 
@@ -60,6 +60,14 @@ FINDING_SOURCE_PARENTS = (
 )
 
 urlpatterns = [
+    compliance_path(
+        "findings/<uuid:pk>/confirm/",
+        confirmation_views.finding_confirm,
+        name="finding-confirm",
+        item="compliance-findings",
+        label=gettext_lazy("Confirm correction"),
+        context_parents=FINDING_SOURCE_PARENTS,
+    ),
     compliance_path("", views.dashboard, name="dashboard", item="compliance-dashboard"),
     compliance_path(
         "tests/<uuid:pk>/revisions/",

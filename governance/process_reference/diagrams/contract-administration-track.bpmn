@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_contract-administration-track" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_contract-administration-track" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_contract-administration-track">
     <bpmn:participant id="Pool" name="Record finances and obligations" processRef="Process_contract-administration-track" />
   </bpmn:collaboration>
@@ -46,12 +46,12 @@
       <bpmn:incoming>Flow_5</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_kind" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Gateway_kind" targetRef="Activity_contract_administration_track_1" name="Obligation">
-      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Record type? — Obligation</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="Flow_2" name="Obligation" sourceRef="Gateway_kind" targetRef="Activity_contract_administration_track_1">
+      <bpmn:conditionExpression>Record type? — Obligation</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_contract_administration_track_1" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Gateway_kind" targetRef="Activity_contract_administration_track_finance" name="Financial entry">
-      <bpmn:conditionExpression xsi:type="bpmn:tExpression">Record type? — Financial entry</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="Flow_4" name="Financial entry" sourceRef="Gateway_kind" targetRef="Activity_contract_administration_track_finance">
+      <bpmn:conditionExpression>Record type? — Financial entry</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_contract_administration_track_finance" targetRef="Event_end_finance" />
   </bpmn:process>
@@ -104,7 +104,7 @@
         <di:waypoint x="440" y="140" />
         <di:waypoint x="580" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="480" y="112" width="60" height="18" />
+          <dc:Bounds x="484" y="112" width="52" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
@@ -116,7 +116,7 @@
         <di:waypoint x="420" y="360" />
         <di:waypoint x="580" y="360" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="320" y="201" width="90" height="18" />
+          <dc:Bounds x="338" y="194.5" width="72" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
